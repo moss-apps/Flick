@@ -100,7 +100,7 @@ class _WidgetSettingsScreenState extends ConsumerState<WidgetSettingsScreen> {
   }
 }
 
-class _TabBar extends StatelessWidget {
+class _TabBar extends StatefulWidget {
   const _TabBar({
     required this.selectedIndex,
     required this.onSelected,
@@ -108,6 +108,40 @@ class _TabBar extends StatelessWidget {
 
   final int selectedIndex;
   final ValueChanged<int> onSelected;
+
+  @override
+  State<_TabBar> createState() => _TabBarState();
+}
+
+class _TabBarState extends State<_TabBar> {
+  static const _tabCount = 5;
+  final _tabKeys = List.generate(_tabCount, (_) => GlobalKey());
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _revealSelected());
+  }
+
+  @override
+  void didUpdateWidget(covariant _TabBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.selectedIndex != widget.selectedIndex) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _revealSelected());
+    }
+  }
+
+  void _revealSelected() {
+    if (!mounted) return;
+    final tabContext = _tabKeys[widget.selectedIndex].currentContext;
+    if (tabContext == null) return;
+    Scrollable.ensureVisible(
+      tabContext,
+      alignment: 0.5,
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -118,18 +152,21 @@ class _TabBar extends StatelessWidget {
       'Replay',
       l10n.nowPlaying,
     ];
-    return Row(
-      children: List.generate(tabs.length * 2 - 1, (i) {
-        if (i.isOdd) {
-          return SizedBox(width: AppConstants.spacingXs);
-        }
-        final index = i ~/ 2;
-        final selected = index == selectedIndex;
-        return Expanded(
-          child: GestureDetector(
-            onTap: () => onSelected(index),
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: List.generate(tabs.length * 2 - 1, (i) {
+          if (i.isOdd) {
+            return SizedBox(width: AppConstants.spacingXs);
+          }
+          final index = i ~/ 2;
+          final selected = index == widget.selectedIndex;
+          return GestureDetector(
+            key: _tabKeys[index],
+            onTap: () => widget.onSelected(index),
             child: Container(
               padding: const EdgeInsets.symmetric(
+                horizontal: AppConstants.spacingMd,
                 vertical: AppConstants.spacingSm,
               ),
               decoration: BoxDecoration(
@@ -143,7 +180,7 @@ class _TabBar extends StatelessWidget {
               ),
               child: Text(
                 tabs[index],
-                textAlign: TextAlign.center,
+                maxLines: 1,
                 style: Theme.of(context).textTheme.titleSmall?.copyWith(
                       color: selected
                           ? context.adaptiveTextPrimary
@@ -152,9 +189,9 @@ class _TabBar extends StatelessWidget {
                     ),
               ),
             ),
-          ),
-        );
-      }),
+          );
+        }),
+      ),
     );
   }
 }
