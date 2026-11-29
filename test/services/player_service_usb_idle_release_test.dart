@@ -590,6 +590,12 @@ void main() {
     });
 
     testWidgets('stop cancels it', (tester) async {
+      const channel = MethodChannel('com.mossapps.flick/player');
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(channel, (_) async => null);
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
       final f = _Fixture();
       await f.pauseAt(const Duration(seconds: 42));
       expect(f.player.isUsbIdleReleaseTimerArmed, isTrue);
