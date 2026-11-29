@@ -21,6 +21,9 @@
 ### Playlists
 - **Playlist grid** — switch between the list and a two-column artwork grid from the Playlists header. Flick remembers your preferred view, and playlist actions are available in both layouts.
 
+### Startup
+- Fixed a Flutter debug startup error that blocked the main screen after the splash logo.
+
 ## 0.23.3-beta.5 (2026-11-20)
 
 ### Equalizer
