@@ -12,7 +12,7 @@ import 'package:flick/l10n/settings_l10n.dart';
 
 class WidgetSettingsScreen extends ConsumerStatefulWidget {
   const WidgetSettingsScreen({super.key, this.initialSection, this.initialTab = 0})
-      : assert(initialTab >= 0 && initialTab < 4);
+      : assert(initialTab >= 0 && initialTab < 5);
 
   final String? initialSection;
   final int initialTab;
@@ -23,7 +23,7 @@ class WidgetSettingsScreen extends ConsumerStatefulWidget {
 }
 
 class _WidgetSettingsScreenState extends ConsumerState<WidgetSettingsScreen> {
-  static const _tabCount = 4;
+  static const _tabCount = 5;
   late int _tab = widget.initialTab;
   int _dir = 1;
 
@@ -87,7 +87,9 @@ class _WidgetSettingsScreenState extends ConsumerState<WidgetSettingsScreen> {
                     ? const _FlagshipTab()
                     : _tab == 2
                     ? const _CompactTab()
-                    : const _ReplayTab(),
+                    : _tab == 3
+                    ? const _ReplayTab()
+                    : const _NowPlayingTab(),
               ),
             ),
           ),
@@ -109,7 +111,13 @@ class _TabBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tabs = [l10n.miniPlayer, '4×3 Flagship', '2×2', 'Replay'];
+    final tabs = [
+      l10n.miniPlayer,
+      '4×3 Flagship',
+      '2×2',
+      'Replay',
+      l10n.nowPlaying,
+    ];
     return Row(
       children: List.generate(tabs.length * 2 - 1, (i) {
         if (i.isOdd) {
@@ -658,6 +666,104 @@ class _CompactTab extends ConsumerWidget {
     final prefs = ref.read(appPreferencesProvider);
     WidgetSyncService.instance.pushCustomization(
       prefs.copyWith(widgetCompactTextScale: value),
+    );
+  }
+}
+
+class _NowPlayingTab extends ConsumerWidget {
+  const _NowPlayingTab();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final prefs = ref.watch(appPreferencesProvider);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SettingsSectionHeader(l10n.englishForFilipino.content, sectionId: 'content'),
+        SettingsCard(
+          children: [
+            ToggleSetting(
+              icon: LucideIcons.image,
+              title: l10n.englishForFilipino.albumArt,
+              subtitle: l10n.showAlbumArtwork,
+              value: prefs.widgetNowPlayingShowAlbumArt,
+              onChanged: (v) => _updateShowAlbumArt(ref, v),
+            ),
+            const SettingsDivider(),
+            ToggleSetting(
+              icon: LucideIcons.mic,
+              title: l10n.englishForFilipino.artistName,
+              subtitle: l10n.showArtistBelowSongTitle,
+              value: prefs.widgetNowPlayingShowArtist,
+              onChanged: (v) => _updateShowArtist(ref, v),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppConstants.spacingLg),
+        SettingsSectionHeader(l10n.englishForFilipino.textSize2, sectionId: 'textSize2'),
+        SettingsCard(
+          children: [
+            SliderSetting(
+              icon: LucideIcons.type,
+              title: l10n.englishForFilipino.fontScale,
+              subtitle: l10n.scalesWithWidgetSizeAutomatically,
+              value: prefs.widgetNowPlayingTextScale,
+              displayValue:
+                  '${(prefs.widgetNowPlayingTextScale * 100).round()}%',
+              min: 0.8,
+              max: 2.5,
+              divisions: 34,
+              onChanged: (v) => _updateTextScale(ref, v),
+              onDisplayTap: () => _showManualScaleDialog(
+                context,
+                value: prefs.widgetNowPlayingTextScale,
+                min: 0.8,
+                max: 2.5,
+                onChanged: (v) => _updateTextScale(ref, v),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppConstants.spacingSm),
+        _WidgetTextPreview(
+          titleBaseSp: 17,
+          artistBaseSp: 13,
+          baselineDp: 320,
+          manualScale: prefs.widgetNowPlayingTextScale,
+          accentColor: Colors.white70,
+          centered: false,
+        ),
+      ],
+    );
+  }
+
+  void _updateShowAlbumArt(WidgetRef ref, bool value) {
+    ref
+        .read(appPreferencesProvider.notifier)
+        .setWidgetNowPlayingShowAlbumArt(value);
+    final prefs = ref.read(appPreferencesProvider);
+    WidgetSyncService.instance.pushCustomization(
+      prefs.copyWith(widgetNowPlayingShowAlbumArt: value),
+    );
+  }
+
+  void _updateShowArtist(WidgetRef ref, bool value) {
+    ref
+        .read(appPreferencesProvider.notifier)
+        .setWidgetNowPlayingShowArtist(value);
+    final prefs = ref.read(appPreferencesProvider);
+    WidgetSyncService.instance.pushCustomization(
+      prefs.copyWith(widgetNowPlayingShowArtist: value),
+    );
+  }
+
+  void _updateTextScale(WidgetRef ref, double value) {
+    ref
+        .read(appPreferencesProvider.notifier)
+        .setWidgetNowPlayingTextScale(value);
+    final prefs = ref.read(appPreferencesProvider);
+    WidgetSyncService.instance.pushCustomization(
+      prefs.copyWith(widgetNowPlayingTextScale: value),
     );
   }
 }

@@ -61,6 +61,25 @@ class WidgetResourcesTest {
     }
 
     @Test
+    fun nowPlayingUsesTheSharedFontBitmapsAndLucideTransport() {
+        val metadata = resource("layout/widget_now_playing_metadata.xml")
+        assertEquals(0, metadata.getElementsByTagName("TextView").length)
+        assertEquals(2, metadata.getElementsByTagName("ImageView").length)
+
+        val transport = resource("layout/widget_now_playing_transport.xml")
+        val buttons = transport.getElementsByTagName("ImageButton")
+        val icons = (0 until buttons.length).map { (buttons.item(it) as Element).android("src") }
+        assertEquals(
+            listOf(
+                "@drawable/widget_ic_lucide_skip_back",
+                "@drawable/widget_ic_lucide_play",
+                "@drawable/widget_ic_lucide_skip_forward",
+            ),
+            icons,
+        )
+    }
+
+    @Test
     fun compactUsesCompatibleMinimumsWithoutOverridingItsTwoByTwoTarget() {
         val provider = resource("xml/compact_widget_info.xml")
         assertEquals("@dimen/widget_compact_min_width", provider.android("minWidth"))

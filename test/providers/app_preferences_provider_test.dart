@@ -47,6 +47,29 @@ void main() {
     expect(restored.read(appPreferencesProvider).widgetReplayLook, 'acid');
   });
 
+  test('Now Playing options persist independently', () async {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    container.read(appPreferencesProvider);
+    await pumpEventQueue();
+    final notifier = container.read(appPreferencesProvider.notifier);
+
+    await notifier.setWidgetNowPlayingShowAlbumArt(false);
+    await notifier.setWidgetNowPlayingShowArtist(false);
+    await notifier.setWidgetNowPlayingTextScale(1.4);
+
+    final restored = ProviderContainer();
+    addTearDown(restored.dispose);
+    restored.read(appPreferencesProvider);
+    await pumpEventQueue();
+    final prefs = restored.read(appPreferencesProvider);
+    expect(prefs.widgetNowPlayingShowAlbumArt, isFalse);
+    expect(prefs.widgetNowPlayingShowArtist, isFalse);
+    expect(prefs.widgetNowPlayingTextScale, 1.4);
+    expect(prefs.widgetCompactShowAlbumArt, isTrue);
+    expect(prefs.widgetCompactTextScale, 1.0);
+  });
+
   test(
     'visualizer colors default to album art on existing installations',
     () async {

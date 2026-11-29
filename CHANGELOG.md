@@ -4,6 +4,7 @@
 
 ### Home Widgets
 - **Flick Now Playing** — a resizable 4×1 home-screen widget with cover art, track details, transport controls, and playback progress. Tap the artwork or title to open the full player.
+- **Now Playing customization** — choose whether the widget shows artwork or the artist, and set its font scale from Settings → Widgets. The widget uses Flick's Google Sans Flex type and the same Lucide transport icons as the other home-screen widgets.
 
 ### Playback
 - **Now Playing** — fixed an error when opening or reopening the full player with a track already loaded.

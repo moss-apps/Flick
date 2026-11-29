@@ -209,6 +209,24 @@ internal object WidgetPrefs {
         }
     }
 
+    // --- Now Playing widget preferences ---
+
+    private const val KEY_NOW_PLAYING_SHOW_ALBUM_ART =
+        "flick_widget_now_playing_show_album_art"
+    private const val KEY_NOW_PLAYING_SHOW_ARTIST =
+        "flick_widget_now_playing_show_artist"
+    private const val KEY_NOW_PLAYING_TEXT_SCALE =
+        "flick_widget_now_playing_text_scale"
+
+    fun getNowPlayingShowAlbumArt(context: Context): Boolean =
+        get(context).getBoolean(KEY_NOW_PLAYING_SHOW_ALBUM_ART, true)
+
+    fun getNowPlayingShowArtist(context: Context): Boolean =
+        get(context).getBoolean(KEY_NOW_PLAYING_SHOW_ARTIST, true)
+
+    fun getNowPlayingTextScale(context: Context): Float =
+        getWidgetDouble(context, KEY_NOW_PLAYING_TEXT_SCALE, 1.0f)
+
     // --- Replay widget preferences ---
 
     fun getReplayLook(context: Context): String =

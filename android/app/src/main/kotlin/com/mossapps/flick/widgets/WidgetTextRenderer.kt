@@ -13,6 +13,8 @@ import android.util.TypedValue
 import android.util.LruCache
 import androidx.annotation.FontRes
 import androidx.core.content.res.ResourcesCompat
+import com.mossapps.flick.R
+import kotlin.math.ceil
 
 
 object WidgetTextRenderer {
@@ -38,6 +40,25 @@ object WidgetTextRenderer {
                 ResourcesCompat.getFont(context, fallback) ?: Typeface.DEFAULT
             }
         }
+
+    /** Height of one rendered line, in dp, using the same bundled font as [createTextBitmap]. */
+    fun lineHeight(context: Context, textSizeSp: Int, bold: Boolean): Int {
+        val dm = context.resources.displayMetrics
+        val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = font(
+                context,
+                if (bold) R.font.product_sans_bold else R.font.product_sans_regular,
+                if (bold) 600 else 400,
+            )
+            textSize = TypedValue.applyDimension(
+                TypedValue.COMPLEX_UNIT_SP,
+                textSizeSp.toFloat(),
+                dm,
+            )
+        }
+        val metrics = paint.fontMetricsInt
+        return ceil((metrics.descent - metrics.ascent) / dm.density).toInt()
+    }
 
     fun createTextBitmap(
         context: Context,

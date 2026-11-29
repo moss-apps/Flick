@@ -427,16 +427,16 @@ List<SettingsSearchPage> buildSettingsSearchCatalog() {
         ),
       ],
     ),
-    for (var tab = 0; tab < 4; tab++)
+    for (var tab = 0; tab < 5; tab++)
       page(
         'widget_settings_$tab',
-        '${l10n.widgets} · ${[l10n.miniPlayer, '4×3 Flagship', '2×2', 'Replay'][tab]}',
+        '${l10n.widgets} · ${[l10n.miniPlayer, '4×3 Flagship', '2×2', 'Replay', l10n.nowPlaying][tab]}',
         system,
         LucideIcons.layoutGrid,
         (id) => WidgetSettingsScreen(initialTab: tab, initialSection: id),
         keywords: 'home screen widget',
         sections: [
-          if (tab != 1)
+          if (tab != 1 && tab != 4)
             _section(
               'background',
               l10n.background,
@@ -460,12 +460,13 @@ List<SettingsSearchPage> buildSettingsSearchCatalog() {
             _section('textSize2', l10n.textSize2, [
               ('fontScale', l10n.fontScale),
             ]),
-            _section(
-              'accentColor',
-              l10n.accentColor,
-              [],
-              keywords: 'color colour',
-            ),
+            if (tab != 4)
+              _section(
+                'accentColor',
+                l10n.accentColor,
+                [],
+                keywords: 'color colour',
+              ),
           ],
         ],
       ),

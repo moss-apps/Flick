@@ -11,18 +11,18 @@
         android:id="@+id/now_playing_prev"
         style="@style/WidgetTransportButton"
         android:contentDescription="@string/widget_previous"
-        android:src="@drawable/widget_ic_previous" />
+        android:src="@drawable/widget_ic_lucide_skip_back" />
 
     <ImageButton
         android:id="@+id/now_playing_play"
         style="@style/WidgetTransportButton"
         android:background="@drawable/widget_now_playing_play_dark"
         android:contentDescription="@string/widget_play"
-        android:src="@drawable/widget_ic_play" />
+        android:src="@drawable/widget_ic_lucide_play" />
 
     <ImageButton
         android:id="@+id/now_playing_next"
         style="@style/WidgetTransportButton"
         android:contentDescription="@string/widget_next"
-        android:src="@drawable/widget_ic_next" />
+        android:src="@drawable/widget_ic_lucide_skip_forward" />
 </LinearLayout>

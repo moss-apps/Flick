@@ -41,6 +41,12 @@ class WidgetSyncService {
   static const String keyMiniTextScale = 'flick_widget_text_scale';
   static const String keyFlagshipTextScale = 'flick_widget_flagship_text_scale';
   static const String keyCompactTextScale = 'flick_widget_compact_text_scale';
+  static const String keyNowPlayingShowAlbumArt =
+      'flick_widget_now_playing_show_album_art';
+  static const String keyNowPlayingShowArtist =
+      'flick_widget_now_playing_show_artist';
+  static const String keyNowPlayingTextScale =
+      'flick_widget_now_playing_text_scale';
 
   static const String keySongId = 'flick_widget_song_id';
   static const String keyTitle = 'flick_widget_title';
@@ -473,6 +479,20 @@ class WidgetSyncService {
       await HomeWidget.saveWidgetData<double>(
         keyCompactTextScale,
         prefs.widgetCompactTextScale,
+      );
+
+      // Now Playing widget customization
+      await HomeWidget.saveWidgetData<bool>(
+        keyNowPlayingShowAlbumArt,
+        prefs.widgetNowPlayingShowAlbumArt,
+      );
+      await HomeWidget.saveWidgetData<bool>(
+        keyNowPlayingShowArtist,
+        prefs.widgetNowPlayingShowArtist,
+      );
+      await HomeWidget.saveWidgetData<double>(
+        keyNowPlayingTextScale,
+        prefs.widgetNowPlayingTextScale,
       );
 
       // Replay widget customization

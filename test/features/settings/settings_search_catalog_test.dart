@@ -144,14 +144,15 @@ void main() {
     'tab destinations select the requested tab without mounting or applying settings',
     () {
       final pages = buildSettingsSearchCatalog();
-      for (var tab = 0; tab < 4; tab++) {
+      for (var tab = 0; tab < 5; tab++) {
+        final section = tab == 4 ? 'content' : 'background';
         final screen =
             pages
                     .singleWhere((p) => p.id == 'widget_settings_$tab')
-                    .buildPage('background')
+                    .buildPage(section)
                 as WidgetSettingsScreen;
         expect(screen.initialTab, tab);
-        expect(screen.initialSection, 'background');
+        expect(screen.initialSection, section);
       }
       expect(
         (pages.singleWhere((p) => p.id == 'equalizer_dynamics').buildPage(null)

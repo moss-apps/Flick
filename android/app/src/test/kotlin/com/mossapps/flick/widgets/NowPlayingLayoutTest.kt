@@ -73,4 +73,26 @@ class NowPlayingLayoutTest {
         assertTrue(four.showArtist)
         assertTrue(four.showProgress)
     }
+
+    @Test
+    fun hidingArtworkGivesItsWidthBackToTheText() {
+        val shown = WidgetLayoutPolicy.nowPlaying(WidgetSize(344, 106), hasSong = true)
+        val hidden = WidgetLayoutPolicy.nowPlaying(WidgetSize(344, 106), hasSong = true,
+            showArt = false)
+
+        assertEquals(0, hidden.artDp)
+        assertTrue(hidden.metadataWidthDp > shown.metadataWidthDp)
+        assertTrue(hidden.showProgress)
+    }
+
+    @Test
+    fun hidingTheArtistDropsItsLineWithoutLosingProgress() {
+        val shown = WidgetLayoutPolicy.nowPlaying(WidgetSize(344, 106), hasSong = true)
+        val hidden = WidgetLayoutPolicy.nowPlaying(WidgetSize(344, 106), hasSong = true,
+            allowArtist = false)
+
+        assertTrue(shown.showArtist)
+        assertFalse(hidden.showArtist)
+        assertTrue(hidden.showProgress)
+    }
 }

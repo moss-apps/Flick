@@ -456,6 +456,30 @@ class AppPreferencesNotifier extends Notifier<AppPreferences> {
         .setWidgetCompactTextScale(value);
   }
 
+  Future<void> setWidgetNowPlayingShowAlbumArt(bool value) async {
+    if (state.widgetNowPlayingShowAlbumArt == value) return;
+    state = state.copyWith(widgetNowPlayingShowAlbumArt: value);
+    await ref
+        .read(appPreferencesServiceProvider)
+        .setWidgetNowPlayingShowAlbumArt(value);
+  }
+
+  Future<void> setWidgetNowPlayingShowArtist(bool value) async {
+    if (state.widgetNowPlayingShowArtist == value) return;
+    state = state.copyWith(widgetNowPlayingShowArtist: value);
+    await ref
+        .read(appPreferencesServiceProvider)
+        .setWidgetNowPlayingShowArtist(value);
+  }
+
+  Future<void> setWidgetNowPlayingTextScale(double value) async {
+    if (state.widgetNowPlayingTextScale == value) return;
+    state = state.copyWith(widgetNowPlayingTextScale: value);
+    await ref
+        .read(appPreferencesServiceProvider)
+        .setWidgetNowPlayingTextScale(value);
+  }
+
   Future<void> setWidgetReplayLook(String value) async {
     if (state.widgetReplayLook == value) return;
     state = state.copyWith(widgetReplayLook: value);

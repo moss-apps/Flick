@@ -8,28 +8,23 @@
     android:orientation="vertical"
     android:importantForAccessibility="yes">
 
-    <TextView
+    <ImageView
         android:id="@+id/now_playing_title"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:ellipsize="end"
-        android:fontFamily="@font/product_sans_bold"
+        android:adjustViewBounds="true"
+        android:contentDescription="@string/widget_open_app"
         android:importantForAccessibility="no"
-        android:includeFontPadding="false"
-        android:maxLines="1"
-        android:text="@string/widget_open_app"
-        android:textColor="#22251B"
-        android:textSize="17sp" />
+        android:scaleType="fitStart" />
 
-    <TextView
+    <ImageView
         android:id="@+id/now_playing_artist"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="3dp"
-        android:ellipsize="end"
-        android:fontFamily="@font/product_sans_regular"
+        android:adjustViewBounds="true"
+        android:contentDescription="@string/widget_nothing_playing"
         android:importantForAccessibility="no"
-        android:includeFontPadding="false"
-        android:maxLines="1"
+        android:scaleType="fitStart"
         android:visibility="gone" />
 </LinearLayout>

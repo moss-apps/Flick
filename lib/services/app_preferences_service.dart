@@ -58,6 +58,9 @@ class AppPreferences {
   final double widgetTextScale;
   final double widgetFlagshipTextScale;
   final double widgetCompactTextScale;
+  final bool widgetNowPlayingShowAlbumArt;
+  final bool widgetNowPlayingShowArtist;
+  final double widgetNowPlayingTextScale;
   final String widgetReplayLook;
   final bool lyricsMatchAudioFilename;
   final String leftActionButton;
@@ -193,6 +196,9 @@ class AppPreferences {
     this.widgetTextScale = 1.0,
     this.widgetFlagshipTextScale = 1.0,
     this.widgetCompactTextScale = 1.0,
+    this.widgetNowPlayingShowAlbumArt = true,
+    this.widgetNowPlayingShowArtist = true,
+    this.widgetNowPlayingTextScale = 1.0,
     this.widgetReplayLook = 'acid',
     this.lyricsMatchAudioFilename = false,
     this.leftActionButton = 'lyrics',
@@ -325,6 +331,9 @@ class AppPreferences {
     double? widgetTextScale,
     double? widgetFlagshipTextScale,
     double? widgetCompactTextScale,
+    bool? widgetNowPlayingShowAlbumArt,
+    bool? widgetNowPlayingShowArtist,
+    double? widgetNowPlayingTextScale,
     String? widgetReplayLook,
     bool? lyricsMatchAudioFilename,
     String? leftActionButton,
@@ -479,6 +488,12 @@ class AppPreferences {
           widgetFlagshipTextScale ?? this.widgetFlagshipTextScale,
       widgetCompactTextScale:
           widgetCompactTextScale ?? this.widgetCompactTextScale,
+      widgetNowPlayingShowAlbumArt:
+          widgetNowPlayingShowAlbumArt ?? this.widgetNowPlayingShowAlbumArt,
+      widgetNowPlayingShowArtist:
+          widgetNowPlayingShowArtist ?? this.widgetNowPlayingShowArtist,
+      widgetNowPlayingTextScale:
+          widgetNowPlayingTextScale ?? this.widgetNowPlayingTextScale,
       widgetReplayLook: widgetReplayLook ?? this.widgetReplayLook,
       lyricsMatchAudioFilename:
           lyricsMatchAudioFilename ?? this.lyricsMatchAudioFilename,
@@ -645,6 +660,11 @@ class AppPreferencesService {
   static const _widgetTextScaleKey = 'widget_text_scale';
   static const _widgetFlagshipTextScaleKey = 'widget_flagship_text_scale';
   static const _widgetCompactTextScaleKey = 'widget_compact_text_scale';
+  static const _widgetNowPlayingShowAlbumArtKey =
+      'widget_now_playing_show_album_art';
+  static const _widgetNowPlayingShowArtistKey =
+      'widget_now_playing_show_artist';
+  static const _widgetNowPlayingTextScaleKey = 'widget_now_playing_text_scale';
   static const _widgetReplayLookKey = 'widget_replay_look';
   static const _lyricsMatchAudioFilenameKey = 'lyrics_match_audio_filename';
   static const _leftActionButtonKey = 'left_action_button';
@@ -821,6 +841,12 @@ class AppPreferencesService {
           prefs.getDouble(_widgetFlagshipTextScaleKey) ?? 1.0,
       widgetCompactTextScale:
           prefs.getDouble(_widgetCompactTextScaleKey) ?? 1.0,
+      widgetNowPlayingShowAlbumArt:
+          prefs.getBool(_widgetNowPlayingShowAlbumArtKey) ?? true,
+      widgetNowPlayingShowArtist:
+          prefs.getBool(_widgetNowPlayingShowArtistKey) ?? true,
+      widgetNowPlayingTextScale:
+          prefs.getDouble(_widgetNowPlayingTextScaleKey) ?? 1.0,
       widgetReplayLook: prefs.getString(_widgetReplayLookKey) ?? 'acid',
       lyricsMatchAudioFilename:
           prefs.getBool(_lyricsMatchAudioFilenameKey) ?? false,
@@ -1459,6 +1485,36 @@ class AppPreferencesService {
   Future<void> setWidgetCompactTextScale(double value) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setDouble(_widgetCompactTextScaleKey, value);
+  }
+
+  Future<bool> getWidgetNowPlayingShowAlbumArt() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_widgetNowPlayingShowAlbumArtKey) ?? true;
+  }
+
+  Future<void> setWidgetNowPlayingShowAlbumArt(bool value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_widgetNowPlayingShowAlbumArtKey, value);
+  }
+
+  Future<bool> getWidgetNowPlayingShowArtist() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_widgetNowPlayingShowArtistKey) ?? true;
+  }
+
+  Future<void> setWidgetNowPlayingShowArtist(bool value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_widgetNowPlayingShowArtistKey, value);
+  }
+
+  Future<double> getWidgetNowPlayingTextScale() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getDouble(_widgetNowPlayingTextScaleKey) ?? 1.0;
+  }
+
+  Future<void> setWidgetNowPlayingTextScale(double value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setDouble(_widgetNowPlayingTextScaleKey, value);
   }
 
   Future<String> getWidgetReplayLook() async {

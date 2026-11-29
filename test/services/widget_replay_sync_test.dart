@@ -331,4 +331,25 @@ void main() {
       }
     },
   );
+
+  test('Now Playing customization is pushed with the other widgets', () async {
+    await service.pushCustomization(
+      const AppPreferences(
+        widgetNowPlayingShowAlbumArt: false,
+        widgetNowPlayingShowArtist: false,
+        widgetNowPlayingTextScale: 1.4,
+      ),
+    );
+
+    expect(saved[WidgetSyncService.keyNowPlayingShowAlbumArt], isFalse);
+    expect(saved[WidgetSyncService.keyNowPlayingShowArtist], isFalse);
+    expect(saved[WidgetSyncService.keyNowPlayingTextScale], 1.4);
+    expect(updates, [
+      WidgetSyncService.miniPlayerProvider,
+      WidgetSyncService.flagshipProvider,
+      WidgetSyncService.compactProvider,
+      WidgetSyncService.nowPlayingProvider,
+      WidgetSyncService.replayProvider,
+    ]);
+  });
 }

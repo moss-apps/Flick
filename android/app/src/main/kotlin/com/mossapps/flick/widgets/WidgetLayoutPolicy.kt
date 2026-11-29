@@ -226,6 +226,7 @@ internal object WidgetLayoutPolicy {
 
     fun nowPlaying(
         size: WidgetSize, hasSong: Boolean, titleHeightDp: Int = 22, artistHeightDp: Int = 16,
+        showArt: Boolean = true, allowArtist: Boolean = true,
     ): NowPlayingGeometry {
         val (width, height) = size
         val preferredPadding = when {
@@ -243,15 +244,15 @@ internal object WidgetLayoutPolicy {
         val minCover = 24
         val titleWithArtworkMin = 64
         val coverBudget = textAndArtWidth - titleWithArtworkMin - artworkGap
-        val coverFits = !controlsBelow && coverBudget >= minCover && height >= minCover + 8
+        val coverFits = showArt && !controlsBelow && coverBudget >= minCover && height >= minCover + 8
         val paddingBudget = if (coverFits) coverBudget - minCover else textAndArtWidth - metadataMin
         val padding = minOf(preferredPadding, (paddingBudget / 2).coerceAtLeast(0))
         val preferredCover = (width * 18 / 100).coerceIn(minCover, 80)
         val art = if (coverFits) minOf(preferredCover, height - 8, coverBudget - 2 * padding) else 0
         val textWidth = textAndArtWidth - 2 * padding - if (art > 0) art + artworkGap else 0
-        val metadataHeight = titleHeightDp + artistHeightDp + 3
+        val metadataHeight = titleHeightDp + if (allowArtist) artistHeightDp + 3 else 0
         // Reserve the progress line before deciding whether two text lines fit.
-        val showArtist = hasSong && !controlsBelow && textWidth >= titleWithArtworkMin && metadataHeight + 2 <= height
+        val showArtist = hasSong && allowArtist && !controlsBelow && textWidth >= titleWithArtworkMin && metadataHeight + 2 <= height
         val textHeight = if (showArtist) metadataHeight else titleHeightDp
         val rowHeight = maxOf(48, textHeight) + if (controlsBelow) 48 else 0
         val progressSpace = height - rowHeight - 2
