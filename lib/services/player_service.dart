@@ -3,7 +3,6 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'package:audio_session/audio_session.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 import 'package:just_audio/just_audio.dart' as just_audio;
 import 'package:flick/models/advance_list_order.dart';
 import 'package:flick/models/audio_engine_type.dart';
@@ -13,6 +12,7 @@ import 'package:flick/models/playback_state.dart';
 import 'package:flick/models/shuffle_mode.dart';
 import 'package:flick/models/song.dart';
 import 'package:flick/src/rust/api/audio_api.dart' as rust_audio;
+import 'package:flick/services/car/car_models.dart';
 import 'package:flick/services/notification_service.dart';
 import 'package:flick/services/floating_player_service.dart';
 import 'package:flick/services/android_audio_device_service.dart';
@@ -43,7 +43,7 @@ import 'package:flick/models/album_color_mode.dart';
 import 'package:flick/services/uac2_service.dart';
 import 'package:flick/services/usb_dac_volume_restore.dart';
 import 'package:flick/services/alac_converter_service.dart';
-import 'package:flick/services/playback_cache_preferences_service.dart';
+import 'package:flick/services/playback_staging.dart';
 import 'package:flick/services/authenticated_http_audio_source.dart';
 import 'package:flick/services/remote_source_service.dart';
 import 'package:flick/services/sources/network_source_service.dart';
@@ -206,6 +206,15 @@ enum LoopMode {
     LoopMode.advanceFolder ||
     LoopMode.advancePlaylist => true,
     _ => false,
+  };
+
+  /// Repeat state as the media session and the car show it: `off`, `all` or
+  /// `one`. Advance modes keep going, so they read as `all`; stop-after-current
+  /// ends playback, so it reads as `off`.
+  String get sessionRepeat => switch (this) {
+    LoopMode.one => 'one',
+    LoopMode.off || LoopMode.stopAfterCurrent => 'off',
+    _ => 'all',
   };
 
   String get label => switch (this) {
@@ -650,9 +659,6 @@ class PlayerService {
   final RecentlyPlayedRepository _recentlyPlayedRepository =
       RecentlyPlayedRepository();
   final ReplayPlayTracker _replayPlayTracker = ReplayPlayTracker();
-  static const MethodChannel _storageChannel = MethodChannel(
-    'com.mossapps.flick/storage',
-  );
   final Map<String, String> _stagedPlaybackPathCache = {};
   final Map<String, String> _convertedPlaybackPathCache = {};
   final Set<String> _unsupportedWavConversionSources = <String>{};
@@ -889,6 +895,7 @@ class PlayerService {
   final List<Song> _originalPlaylist = []; // For shuffle restore
   final List<int?> _playlistQueueEntryIds = [];
   final List<_QueueEntry> _queuedEntries = [];
+  final _carQueueIds = CarQueueIds();
   int _currentIndex = -1;
   bool _isRebuildingPlaylist =
       false; // Flag to prevent unwanted updates during rebuild
@@ -924,6 +931,36 @@ class PlayerService {
     return List.unmodifiable(_playlist.sublist(startIndex));
   }
 
+  /// For each entry of [upNext]: whether the user queued it (as opposed to it
+  /// being the rest of the playing list). [upNext] holds queued songs at its
+  /// head, so this is how the two are told apart.
+  List<bool> get upNextIsQueued {
+    if (_playlist.isEmpty) return const [];
+    final startIndex = (_currentIndex + 1).clamp(0, _playlist.length);
+    return List.unmodifiable([
+      for (var i = startIndex; i < _playlist.length; i++)
+        i < _playlistQueueEntryIds.length && _playlistQueueEntryIds[i] != null,
+    ]);
+  }
+
+  /// [upNext] split into the user's queue and the rest of the list, as the car
+  /// and the media session show it.
+  CarUpcoming get upcoming => CarUpcoming.split(
+    upNext: upNext,
+    queued: upNextIsQueued,
+    manualQueue: queue,
+  );
+
+  Map<String, Object?> carQueue(int limit) => carQueueMap(
+    current: currentSongNotifier.value,
+    upcoming: upcoming,
+    limit: limit,
+    ids: _carQueueIds,
+    context: playbackContextNotifier.value,
+    shuffle: isShuffleNotifier.value,
+    loop: loopModeNotifier.value.sessionRepeat,
+  );
+
   void _init() {
     // Initialize notification service with callbacks
     _notificationService.init(
@@ -935,6 +972,7 @@ class PlayerService {
       onStop: _stopPlayback,
       onSeek: seek,
       onToggleShuffle: toggleShuffle,
+      onToggleLoop: toggleLoopMode,
       onToggleFavorite: _toggleFavoriteFromNotification,
       onDisconnectCast: () => unawaited(_castingService.disconnect()),
       onSetCastVolume: (volume) {
@@ -1691,12 +1729,14 @@ class PlayerService {
       (_isGaplessActive || _isCrossfadeActive);
 
   void _notifyQueueChanged() {
+    _carQueueIds.invalidate();
     queueNotifier.value = List.unmodifiable(
       _queuedEntries.map((entry) => entry.song),
     );
   }
 
   void _notifyUpNextChanged() {
+    _carQueueIds.invalidate();
     upNextNotifier.value = upNext;
   }
 
@@ -4742,6 +4782,10 @@ class PlayerService {
     );
   }
 
+  /// Toggles the current song's favorite state and refreshes the notification.
+  /// Shared by the notification button and the car.
+  Future<void> toggleCurrentFavorite() => _toggleFavoriteFromNotification();
+
   Future<void> _toggleFavoriteFromNotification() async {
     final song = currentSongNotifier.value;
     if (_allowsFavoriteActions(song)) {
@@ -4795,6 +4839,7 @@ class PlayerService {
       duration: durationNotifier.value,
       position: positionNotifier.value,
       isShuffle: isShuffleNotifier.value,
+      loopMode: loopModeNotifier.value.sessionRepeat,
       isFavorite: isFav,
       color: notificationColor,
       isCasting: _castingService.isActive,
@@ -5239,20 +5284,13 @@ class PlayerService {
     required String extensionHint,
   }) async {
     final cached = _stagedPlaybackPathCache[uri];
-    if (cached != null && cached.isNotEmpty) {
-      return cached;
-    }
-
     try {
-      final maxStagingBytes = await PlaybackCachePreferencesService()
-          .getMaxCacheBytes();
-      final stagedPath = await _storageChannel.invokeMethod<String>(
-        'cacheUriForPlayback',
-        {
-          'uri': uri,
-          'extensionHint': extensionHint,
-          'maxStagingBytes': maxStagingBytes,
-        },
+      if (cached != null && cached.isNotEmpty && await File(cached).exists()) {
+        return cached;
+      }
+      final stagedPath = await stagePlaybackUri(
+        uri,
+        extensionHint: extensionHint,
       );
       if (stagedPath != null && stagedPath.isNotEmpty) {
         _stagedPlaybackPathCache[uri] = stagedPath;
@@ -6369,27 +6407,116 @@ class PlayerService {
     );
   }
 
-  Future<void> _enqueuePlaybackRequest(Future<void> Function() action) {
+  Future<void> _enqueuePlaybackRequest(
+    Future<void> Function() action, {
+    bool propagateErrors = false,
+  }) {
     _debugLog('[PlayerService] _enqueuePlaybackRequest called');
-    final operation = _playRequestQueue
-        .then<void>((_) async {
-          _debugLog(
-            '[PlayerService] _enqueuePlaybackRequest: previous operation complete, executing action',
+    final operation = _playRequestQueue.then<void>((_) async {
+      _debugLog(
+        '[PlayerService] _enqueuePlaybackRequest: previous operation complete, executing action',
+      );
+      try {
+        await action();
+      } catch (e, stack) {
+        _debugLog(
+          '[PlayerService] _enqueuePlaybackRequest action error: $e\n$stack',
+        );
+        rethrow;
+      }
+    });
+    _playRequestQueue = operation.catchError((Object e) {
+      _debugLog('[PlayerService] _enqueuePlaybackRequest queue error: $e');
+    });
+    return propagateErrors ? operation : _playRequestQueue;
+  }
+
+  Future<void> playForCar(
+    Song song, {
+    required List<Song> playlist,
+    required PlaybackContext context,
+  }) {
+    _cancelUsbReconnect();
+    return _enqueuePlaybackRequest(
+      () => _startCarPlayback(song, () async {
+        setPlaybackContext(context);
+        await _playInternal(song, playlist: playlist, propagateErrors: true);
+      }),
+      propagateErrors: true,
+    );
+  }
+
+  Future<void> resumeForCar() {
+    _cancelUsbReconnect();
+    return _enqueuePlaybackRequest(() async {
+      final song = currentSongNotifier.value ?? _songAtCurrentIndex();
+      if (song == null) throw StateError('There is no track to resume');
+      await _startCarPlayback(song, () async {
+        if (!await _resumeInternal()) {
+          throw StateError('The track could not be resumed');
+        }
+      });
+    }, propagateErrors: true);
+  }
+
+  Future<void> playCarQueueItem(int queueId) {
+    _cancelUsbReconnect();
+    return _enqueuePlaybackRequest(() async {
+      final row = _carQueueIds.rowFor(queueId);
+      if (row == null) throw StateError('The upcoming queue has changed');
+      final snapshot = upcoming;
+      final song = row < snapshot.fromYou.length
+          ? snapshot.fromYou[row]
+          : snapshot.fromContext[row - snapshot.fromYou.length];
+      await _startCarPlayback(song, () {
+        // The phone can edit the queue while the foreground service starts.
+        if (_carQueueIds.rowFor(queueId) != row) {
+          throw StateError('The upcoming queue has changed');
+        }
+        final index = snapshot.order[row];
+        return snapshot.fromManualQueue
+            ? _playFromQueueIndexInternal(index, propagateErrors: true)
+            : _playFromUpNextIndexInternal(index, propagateErrors: true);
+      });
+    }, propagateErrors: true);
+  }
+
+  Future<void> _startCarPlayback(
+    Song song,
+    Future<void> Function() start,
+  ) async {
+    if (song.filePath == null) {
+      throw StateError('The track has no audio source');
+    }
+    final preparation = await _notificationService.beginCarPlayback(song.title);
+    var started = false;
+    try {
+      await start();
+      bool accepted(PlaybackState? state) =>
+          state?.isPlaying == true && state?.currentTrack?.id == song.id;
+      final castStarted =
+          _castingService.isActive &&
+          isPlayingNotifier.value &&
+          currentSongNotifier.value?.id == song.id;
+      if (!castStarted && !accepted(_playbackManager.latestState)) {
+        await _playbackManager.playbackState
+            .where(accepted)
+            .timeout(const Duration(seconds: 3))
+            .first;
+      }
+      started = true;
+    } finally {
+      if (preparation != 0) {
+        try {
+          await _notificationService.finishCarPlayback(
+            preparation,
+            started: started,
           );
-          try {
-            await action();
-          } catch (e, stack) {
-            _debugLog(
-              '[PlayerService] _enqueuePlaybackRequest action error: $e\n$stack',
-            );
-            rethrow;
-          }
-        })
-        .catchError((e) {
-          _debugLog('[PlayerService] _enqueuePlaybackRequest queue error: $e');
-        });
-    _playRequestQueue = operation;
-    return operation;
+        } catch (e) {
+          _debugLog('[Car] Failed to finish playback preparation: $e');
+        }
+      }
+    }
   }
 
   List<Song> _wrapAroundPlaylist(List<Song> songs, Song current) {
@@ -6398,7 +6525,12 @@ class PlayerService {
     return [...songs.sublist(start), ...songs.sublist(0, start)];
   }
 
-  Future<void> _playInternal(Song song, {List<Song>? playlist}) async {
+  Future<void> _playInternal(
+    Song song, {
+    List<Song>? playlist,
+    bool atCurrentIndex = false,
+    bool propagateErrors = false,
+  }) async {
     final playbackIntent = _usbPlaybackIntentRevision;
     await initAudio();
     await _ensurePhysicalOutputVolumeBeforePlayback();
@@ -6433,7 +6565,7 @@ class PlayerService {
           _setCurrentIndex(0);
         }
         _insertQueuedEntriesAfterCurrent();
-      } else {
+      } else if (!atCurrentIndex || _songAtCurrentIndex()?.id != song.id) {
         final existingIndex = _playlist.indexWhere(
           (entry) => entry.id == song.id,
         );
@@ -6503,6 +6635,7 @@ class PlayerService {
     } catch (e, stackTrace) {
       if (e is SmbFailure) {
         _reportSmbPlaybackFailure(e);
+        if (propagateErrors) rethrow;
         return;
       }
       final recovered = await _handleDirectUsbStartupRefusal(
@@ -6523,6 +6656,7 @@ class PlayerService {
       }
       if (song.sourceType == 'smb') {
         _reportSmbPlaybackFailure(const SmbFailure('decode', 'protocol'));
+        if (propagateErrors) rethrow;
         return;
       }
       _debugLog(
@@ -6549,12 +6683,16 @@ class PlayerService {
     networkPlaybackErrorNotifier.value = '${failure.message} ($failure)';
   }
 
-  Future<void> _playSongAtCurrentIndex() async {
+  Future<void> _playSongAtCurrentIndex({bool propagateErrors = false}) async {
     final song = _songAtCurrentIndex();
     if (song == null) {
       return;
     }
-    await _playInternal(song);
+    await _playInternal(
+      song,
+      atCurrentIndex: true,
+      propagateErrors: propagateErrors,
+    );
   }
 
   Future<void> _queueNextTrackForGapless() async {
@@ -7770,6 +7908,7 @@ class PlayerService {
             insertionIndex: _currentIndex,
           );
 
+    _carQueueIds.invalidate();
     _playlist
       ..clear()
       ..addAll(reorderedBasePlaylist);
@@ -7783,6 +7922,7 @@ class PlayerService {
       _setCurrentIndex(0);
     }
     _insertQueuedEntriesAfterCurrent();
+    _notifyUpNextChanged();
 
     if (!_usingRustBackend) {
       await _syncPlaylistAfterShuffle(oldCurrentIndex: oldCurrentIndex);
@@ -7885,6 +8025,8 @@ class PlayerService {
     if (!_usingRustBackend && mode == LoopMode.all) {
       await _rebuildPlaylist();
     }
+    // The media session shows the repeat state.
+    unawaited(_updateNotificationState());
   }
 
   // ==================== Volume ====================
@@ -8357,6 +8499,7 @@ class PlayerService {
   }
 
   Future<int> addToQueue(Song song) async {
+    _carQueueIds.invalidate();
     final entry = _QueueEntry(id: _nextQueueEntryId++, song: song);
     _queuedEntries.add(entry);
     final index = _queuedEntries.length - 1;
@@ -8387,7 +8530,10 @@ class PlayerService {
     return _enqueuePlaybackRequest(() => _playFromQueueIndexInternal(index));
   }
 
-  Future<void> _playFromQueueIndexInternal(int index) async {
+  Future<void> _playFromQueueIndexInternal(
+    int index, {
+    bool propagateErrors = false,
+  }) async {
     if (index < 0 || index >= _queuedEntries.length) return;
     final entry = _queuedEntries.removeAt(index);
     final playlistIndex = _findPlaylistIndexForQueueEntry(entry.id);
@@ -8395,13 +8541,13 @@ class PlayerService {
       _playlistQueueEntryIds[playlistIndex] = null;
       _notifyQueueChanged();
       _setCurrentIndex(playlistIndex);
-      await _playSongAtCurrentIndex();
+      await _playSongAtCurrentIndex(propagateErrors: propagateErrors);
       return;
     }
 
     _notifyQueueChanged();
     _notifyUpNextChanged();
-    await _playInternal(entry.song);
+    await _playInternal(entry.song, propagateErrors: propagateErrors);
   }
 
   Future<void> clearQueue() async {
@@ -8502,14 +8648,17 @@ class PlayerService {
     return _enqueuePlaybackRequest(() => _playFromUpNextIndexInternal(index));
   }
 
-  Future<void> _playFromUpNextIndexInternal(int index) async {
+  Future<void> _playFromUpNextIndexInternal(
+    int index, {
+    bool propagateErrors = false,
+  }) async {
     final playlistIndex = _currentIndex + 1 + index;
     if (playlistIndex < 0 || playlistIndex >= _playlist.length) {
       return;
     }
 
     _setCurrentIndex(playlistIndex);
-    await _playSongAtCurrentIndex();
+    await _playSongAtCurrentIndex(propagateErrors: propagateErrors);
   }
 
   Future<void> moveQueueItemToNext(int index) async {

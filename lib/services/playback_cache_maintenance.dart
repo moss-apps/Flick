@@ -1,13 +1,11 @@
 import 'dart:io';
 
-import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'alac_converter_service.dart';
 import 'package:flick/core/utils/dev_log.dart';
 import 'playback_cache_preferences_service.dart';
-
-const MethodChannel _storageChannel = MethodChannel('com.mossapps.flick/storage');
+import 'playback_staging.dart';
 
 /// One-shot cache housekeeping at app launch:
 /// 1. Enforces the WAV conversion cache cap (prunes caches grown huge under
@@ -21,10 +19,7 @@ Future<void> runPlaybackCacheMaintenance() async {
     await AlacConverterService.enforceCacheCap(maxBytes);
     await _sweepLegacyTempWavs();
     if (Platform.isAndroid) {
-      await _storageChannel.invokeMethod<void>(
-        'prunePlaybackStaging',
-        {'maxBytes': maxBytes},
-      );
+      await prunePlaybackStaging(maxBytes);
     }
   } catch (e) {
     devLog('[cache-maintenance] failed: $e');

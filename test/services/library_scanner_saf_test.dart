@@ -16,6 +16,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const _storage = MethodChannel('com.mossapps.flick/storage');
+const _staging = MethodChannel('com.mossapps.flick/playback_staging');
 const _permissions = MethodChannel('flutter.baseflow.com/permissions/methods');
 const _provider = 'content://com.android.externalstorage.documents';
 const _root = '$_provider/tree/primary%3AMusic';
@@ -187,6 +188,7 @@ void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
   tearDown(() {
     messenger.setMockMethodCallHandler(_storage, null);
+    messenger.setMockMethodCallHandler(_staging, null);
     messenger.setMockMethodCallHandler(_permissions, null);
   });
 
@@ -674,14 +676,12 @@ FILE "album.flac" WAVE
         const staged = '/cache/track.dsf';
         final attempts = <String>[];
         Object? stagingArgs;
-        useStorage(
-          list: (_) => throw StateError('Unexpected SAF listing'),
-          extra: (call) {
-            expect(call.method, 'cacheUriForPlayback');
-            stagingArgs = call.arguments;
-            return staged;
-          },
-        );
+        useStorage(list: (_) => throw StateError('Unexpected SAF listing'));
+        messenger.setMockMethodCallHandler(_staging, (call) async {
+          expect(call.method, 'cacheUriForPlayback');
+          stagingArgs = call.arguments;
+          return staged;
+        });
         RustLib.initMock(
           api: _ScannerApi(
             extract: (path) async {

@@ -11,6 +11,24 @@ class NotificationService {
 
   static const _channel = MethodChannel('com.mossapps.flick/player');
 
+  /// Android 15+ requires a foreground service for background audio focus.
+  Future<int> beginCarPlayback(String title) async {
+    final preparation = await _channel
+        .invokeMethod<int>('beginCarPlayback', {'title': title})
+        .timeout(const Duration(seconds: 5));
+    if (preparation == null) {
+      throw PlatformException(code: 'foreground_not_started');
+    }
+    return preparation;
+  }
+
+  Future<void> finishCarPlayback(int preparation, {required bool started}) {
+    return _channel.invokeMethod<void>('finishCarPlayback', {
+      'preparation': preparation,
+      'started': started,
+    });
+  }
+
   bool _isNotificationVisible = false;
   bool get isNotificationVisible => _isNotificationVisible;
 
@@ -26,6 +44,7 @@ class NotificationService {
     required Function(Duration) onSeek,
     required VoidCallback onToggleShuffle,
     required VoidCallback onToggleFavorite,
+    VoidCallback? onToggleLoop,
     VoidCallback? onDisconnectCast,
     Function(double)? onSetCastVolume,
     Future<void> Function(double volume, int generation)? onSetDacVolume,
@@ -63,6 +82,9 @@ class NotificationService {
           break;
         case 'toggleFavorite':
           onToggleFavorite();
+          break;
+        case 'toggleLoop':
+          onToggleLoop?.call();
           break;
         case 'disconnectCast':
           onDisconnectCast?.call();
@@ -102,6 +124,7 @@ class NotificationService {
     Duration? duration,
     Duration? position,
     bool isShuffle = false,
+    String? loopMode,
     bool isFavorite = false,
     int? color,
     bool isCasting = false,
@@ -112,6 +135,8 @@ class NotificationService {
       final args = <String, dynamic>{
         'title': song.title,
         'artist': song.artist,
+        'album': song.album ?? '',
+        'mediaId': song.id,
         'albumArtPath': song.albumArt,
         'isPlaying': isPlaying,
         'duration': duration?.inMilliseconds ?? 0,
@@ -120,6 +145,7 @@ class NotificationService {
         'isFavorite': isFavorite,
         'isCasting': isCasting,
       };
+      if (loopMode != null) args['loopMode'] = loopMode;
       if (castDeviceName != null) args['castDeviceName'] = castDeviceName;
       if (castVolumePercent != null) {
         args['castVolume'] = castVolumePercent;
@@ -157,6 +183,7 @@ class NotificationService {
     Duration? duration,
     Duration? position,
     bool? isShuffle,
+    String? loopMode,
     bool? isFavorite,
     int? color,
     bool? isCasting,
@@ -167,6 +194,8 @@ class NotificationService {
       final args = <String, dynamic>{
         'title': song.title,
         'artist': song.artist,
+        'album': song.album ?? '',
+        'mediaId': song.id,
         'albumArtPath': song.albumArt,
         'isPlaying': isPlaying,
         'duration': duration?.inMilliseconds ?? 0,
@@ -174,6 +203,7 @@ class NotificationService {
       };
 
       if (isShuffle != null) args['isShuffle'] = isShuffle;
+      if (loopMode != null) args['loopMode'] = loopMode;
       if (isFavorite != null) args['isFavorite'] = isFavorite;
       if (color != null) args['color'] = color;
       if (isCasting != null) {

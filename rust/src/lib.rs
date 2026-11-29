@@ -15,7 +15,7 @@ use std::{ffi::c_void, sync::OnceLock};
 
 #[cfg(target_os = "android")]
 use jni::{
-    objects::{Global, JIntArray, JObject, JString},
+    objects::{Global, JClass, JIntArray, JObject, JString},
     sys::{jboolean, jdouble, jint, jlong, jstring},
     JNIEnv, JavaVM,
 };
@@ -115,9 +115,9 @@ pub fn assert_android_debug_logging() {}
 
 #[cfg(target_os = "android")]
 #[no_mangle]
-pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeInitRustAndroidContext<'local>(
+pub extern "system" fn Java_com_mossapps_flick_FlickEngine_nativeInitRustAndroidContext<'local>(
     mut env: JNIEnv<'local>,
-    _activity: JObject<'_>,
+    _engine: JObject<'_>,
     context: JObject<'local>,
 ) -> jboolean {
     env.with_env(|env| -> jni::errors::Result<()> {
@@ -348,7 +348,7 @@ pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeGetRustDirectU
 #[no_mangle]
 pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeGetRustDirectUsbHardwareVolumeGeneration(
     _env: JNIEnv<'_>,
-    _activity: JObject<'_>,
+    _class: JClass<'_>,
     require_hardware_control: jboolean,
 ) -> jlong {
     crate::uac2::android_direct_hardware_volume_generation(require_hardware_control)
@@ -359,7 +359,7 @@ pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeGetRustDirectU
 #[no_mangle]
 pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeGetRustDirectUsbHardwareVolumeGeneration(
     _env: JNIEnv<'_>,
-    _activity: JObject<'_>,
+    _class: JClass<'_>,
     _require_hardware_control: jboolean,
 ) -> jlong {
     -1

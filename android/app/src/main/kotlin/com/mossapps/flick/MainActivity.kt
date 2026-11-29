@@ -71,12 +71,8 @@ import androidx.documentfile.provider.DocumentFile
 import com.mossapps.flick.audiofx.JustAudioProcessingController
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
-import io.flutter.embedding.engine.FlutterEngineCache
-import io.flutter.embedding.engine.dart.DartExecutor
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
-import io.flutter.plugin.common.StandardMethodCodec
-import io.flutter.plugins.GeneratedPluginRegistrant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -93,14 +89,12 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import java.security.MessageDigest
 import java.util.UUID
 import kotlin.math.roundToInt
 import kotlin.math.min
 
 class MainActivity: FlutterActivity() {
     private val CHANNEL = "com.mossapps.flick/storage"
-    private val PLAYER_CHANNEL = "com.mossapps.flick/player"
     private val INTEGRATION_CHANNEL = "com.mossapps.flick/integration"
     private val UAC2_CHANNEL = "com.mossapps.flick/uac2"
     private val AUDIO_DEVICE_CHANNEL = "com.mossapps.flick/audio_device"
@@ -182,20 +176,8 @@ class MainActivity: FlutterActivity() {
     private var castEventSink: EventChannel.EventSink? = null
     private var dlnaRouteProvider: DlnaRouteProvider? = null
 
-    // Load the Rust shared library before calling into native startup hooks.
-    init {
-        System.loadLibrary("rust_lib_flick_player")
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
-        if (!nativeInitRustAndroidContext(applicationContext)) {
-            Log.e("Flick", "Failed to initialize Rust Android audio context")
-        } else {
-            Log.i("Flick", "Rust Android audio context initialized")
-        }
-
         handleExternalPlaybackIntent(intent)
         handleUsbAttachIntent(intent)
         maybeRequestPermissionForConnectedUsbAudioDevices(reason = "activity create")
@@ -217,21 +199,10 @@ class MainActivity: FlutterActivity() {
     }
 
     override fun provideFlutterEngine(context: android.content.Context): FlutterEngine? {
-        var engine = FlutterEngineCache.getInstance().get("main_engine")
-        if (engine == null) {
-            engine = FlutterEngine(context.applicationContext)
-            ensurePluginsRegistered(engine)
-            engine.dartExecutor.executeDartEntrypoint(
-                DartExecutor.DartEntrypoint.createDefault()
-            )
-            FlutterEngineCache.getInstance().put("main_engine", engine)
-        }
-        return engine
+        return FlickEngine.ensure(context)
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
-        // Idempotent: cached engines skip duplicate GeneratedPluginRegistrant.
-        ensurePluginsRegistered(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL).setMethodCallHandler { call, result ->
             when (call.method) {
                 "openDocumentTree" -> {
@@ -387,39 +358,6 @@ class MainActivity: FlutterActivity() {
                         }
                     } else {
                         result.error("INVALID_ARGUMENT", "URI is required", null)
-                    }
-                }
-                "cacheUriForPlayback" -> {
-                    val uri = call.argument<String>("uri")
-                    val extensionHint = call.argument<String>("extensionHint")
-                    val maxSizeBytes = call.argument<Number>("maxSizeBytes")?.toLong()
-                    val maxStagingBytes = call.argument<Number>("maxStagingBytes")?.toLong()
-                    if (uri != null) {
-                        mainScope.launch {
-                            try {
-                                val stagedPath = withContext(Dispatchers.IO) {
-                                    cacheUriForPlayback(uri, extensionHint, maxSizeBytes, maxStagingBytes)
-                                }
-                                result.success(stagedPath)
-                            } catch (e: Exception) {
-                                result.error("CACHE_URI_ERROR", "Failed to stage audio URI: ${e.message}", null)
-                            }
-                        }
-                    } else {
-                        result.error("INVALID_ARGUMENT", "URI is required", null)
-                    }
-                }
-                "prunePlaybackStaging" -> {
-                    val maxBytes = call.argument<Number>("maxBytes")?.toLong()
-                    mainScope.launch {
-                        try {
-                            withContext(Dispatchers.IO) {
-                                prunePlaybackStaging(maxBytes, null)
-                            }
-                            result.success(null)
-                        } catch (e: Exception) {
-                            result.error("PRUNE_STAGING_ERROR", "Failed to prune playback staging: ${e.message}", null)
-                        }
                     }
                 }
                 "readSiblingArtwork" -> {
@@ -698,139 +636,7 @@ class MainActivity: FlutterActivity() {
             }
         )
 
-        // Cache the Flutter engine for notification service to use
-        // Engine is already cached in provideFlutterEngine
-        
-        // Player channel for notification control
-        playerChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, PLAYER_CHANNEL)
-        playerChannel?.setMethodCallHandler { call, result ->
-            when (call.method) {
-                "showNotification" -> {
-                    val title = call.argument<String>("title")
-                    val artist = call.argument<String>("artist")
-                    val albumArtPath = call.argument<String>("albumArtPath")
-                    val isPlaying = call.argument<Boolean>("isPlaying") ?: true
-                    // Handle both Integer and Long types from Flutter
-                    val duration = when (val d = call.argument<Any>("duration")) {
-                        is Long -> d
-                        is Int -> d.toLong()
-                        else -> 0L
-                    }
-                    val position = when (val p = call.argument<Any>("position")) {
-                        is Long -> p
-                        is Int -> p.toLong()
-                        else -> 0L
-                    }
-                    val isShuffle = call.argument<Boolean>("isShuffle") ?: false
-                    val isFavorite = call.argument<Boolean>("isFavorite") ?: false
-                    val color = call.argument<Any>("color")?.let { c ->
-                        when (c) {
-                            is Int -> c
-                            is Long -> c.toInt()
-                            else -> null
-                        }
-                    }
-                    val isCasting = call.argument<Boolean>("isCasting") ?: false
-                    val castDeviceName = call.argument<String>("castDeviceName")
-                    val castVolume = call.argument<Int>("castVolume")
-
-                    val intent = Intent(this, MusicNotificationService::class.java).apply {
-                        putExtra("title", title)
-                        putExtra("artist", artist)
-                        putExtra("albumArtPath", albumArtPath)
-                        putExtra("isPlaying", isPlaying)
-                        putExtra("duration", duration)
-                        putExtra("position", position)
-                        putExtra("isShuffle", isShuffle)
-                        putExtra("isFavorite", isFavorite)
-                        putExtra("isCasting", isCasting)
-                        castDeviceName?.let { putExtra("castDeviceName", it) }
-                        castVolume?.let { putExtra("castVolume", it) }
-                        color?.let { putExtra("color", it) }
-                    }
-                    
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                        startForegroundService(intent)
-                    } else {
-                        startService(intent)
-                    }
-                    result.success(null)
-                }
-                "updateNotification" -> {
-                    val title = call.argument<String>("title")
-                    val artist = call.argument<String>("artist")
-                    val albumArtPath = call.argument<String>("albumArtPath")
-                    val isPlaying = call.argument<Boolean>("isPlaying")
-                    // Handle both Integer and Long types from Flutter
-                    val duration = call.argument<Any>("duration")?.let { d ->
-                        when (d) {
-                            is Long -> d
-                            is Int -> d.toLong()
-                            else -> null
-                        }
-                    }
-                    val position = call.argument<Any>("position")?.let { p ->
-                        when (p) {
-                            is Long -> p
-                            is Int -> p.toLong()
-                            else -> null
-                        }
-                    }
-                    val isShuffle = call.argument<Boolean>("isShuffle")
-                    val isFavorite = call.argument<Boolean>("isFavorite")
-                    val color = call.argument<Any>("color")?.let { c ->
-                        when (c) {
-                            is Int -> c
-                            is Long -> c.toInt()
-                            else -> null
-                        }
-                    }
-                    val isCasting = call.argument<Boolean>("isCasting")
-                    val castDeviceName = call.argument<String>("castDeviceName")
-                    val castVolume = call.argument<Int>("castVolume")
-
-                    val intent = Intent(this, MusicNotificationService::class.java).apply {
-                        title?.let { putExtra("title", it) }
-                        artist?.let { putExtra("artist", it) }
-                        putExtra("albumArtPath", albumArtPath)
-                        isPlaying?.let { putExtra("isPlaying", it) }
-                        duration?.let { putExtra("duration", it) }
-                        position?.let { putExtra("position", it) }
-                        isShuffle?.let { putExtra("isShuffle", it) }
-                        isFavorite?.let { putExtra("isFavorite", it) }
-                        isCasting?.let { putExtra("isCasting", it) }
-                        castDeviceName?.let { putExtra("castDeviceName", it) }
-                        castVolume?.let { putExtra("castVolume", it) }
-                        color?.let { putExtra("color", it) }
-                    }
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                        startForegroundService(intent)
-                    } else {
-                        startService(intent)
-                    }
-                    result.success(null)
-                }
-                "updateDacVolume" -> {
-                    val generation = call.argument<Number>("generation")?.toLong()
-                    val percent = call.argument<Int>("volume")
-                    if (generation == null) {
-                        DacVolumeKeys.state = null
-                    } else if (percent != null && activeDirectUsbDeviceName != null &&
-                        hasExpectedHardwareVolumeGeneration(generation)
-                    ) {
-                        DacVolumeKeys.state = DacVolumeState(generation, percent.coerceIn(0, 100))
-                    } else if (DacVolumeKeys.state?.generation == generation) {
-                        DacVolumeKeys.state = null
-                    }
-                    result.success(null)
-                }
-                "hideNotification" -> {
-                    stopService(Intent(this, MusicNotificationService::class.java))
-                    result.success(null)
-                }
-                else -> result.notImplemented()
-            }
-        }
+        playerChannel = FlickEngine.playerChannel(flutterEngine)
 
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
@@ -1953,8 +1759,8 @@ class MainActivity: FlutterActivity() {
         val stagedFile = try {
             stagingDir.mkdirs()
             pruneMetadataEditStaging(stagingDir)
-            val extension = resolveStagedExtension(uri, extensionHint)
-            File(stagingDir, "${md5(uriString)}-${UUID.randomUUID()}.$extension")
+            val extension = resolveStagedExtension(contentResolver, uri, extensionHint)
+            File(stagingDir, "${stagedUriHash(uriString)}-${UUID.randomUUID()}.$extension")
         } catch (e: Exception) {
             Log.w("MainActivity", "stageContentUriForEdit: could not prepare staging: ${e.message}", e)
             return mapOf("path" to null, "reason" to "failed")
@@ -2922,118 +2728,6 @@ class MainActivity: FlutterActivity() {
         mediaFilesContentObserver = null
     }
 
-    private fun cacheUriForPlayback(
-        uriString: String,
-        extensionHint: String?,
-        maxSizeBytes: Long? = null,
-        maxStagingBytes: Long? = null,
-    ): String? {
-        val uri = Uri.parse(uriString)
-        val normalizedExt = resolveStagedExtension(uri, extensionHint)
-        val stagingDir = java.io.File(cacheDir, "playback_staging").apply { mkdirs() }
-        val fileHash = md5(uriString)
-        val stagedFile = java.io.File(stagingDir, "$fileHash.$normalizedExt")
-        val tempFile = java.io.File(stagingDir, "$fileHash.$normalizedExt.tmp")
-
-        try {
-            // Reuse cached file only when non-empty and likely complete.
-            val expectedLength = try {
-                contentResolver.openAssetFileDescriptor(uri, "r")?.use { afd ->
-                    if (afd.length > 0L) afd.length else null
-                }
-            } catch (_: Exception) {
-                null
-            }
-            if (stagedFile.exists() && stagedFile.length() > 0L) {
-                if (expectedLength == null || stagedFile.length() == expectedLength) {
-                    prunePlaybackStaging(maxStagingBytes, stagedFile)
-                    return stagedFile.absolutePath
-                }
-            }
-
-            // Optional caller-supplied cap (metadata enrichment on huge files):
-            // bail before copying when the source is larger than allowed.
-            if (maxSizeBytes != null && expectedLength != null && expectedLength > maxSizeBytes) {
-                return null
-            }
-
-            if (tempFile.exists()) {
-                tempFile.delete()
-            }
-
-            val inputStream = contentResolver.openInputStream(uri)
-            if (inputStream == null) {
-                // If provider temporarily fails, keep using last known-good staged file.
-                if (stagedFile.exists() && stagedFile.length() > 0L) {
-                    return stagedFile.absolutePath
-                }
-                return null
-            }
-
-            inputStream.use { input ->
-                tempFile.outputStream().use { output ->
-                    input.copyTo(output)
-                }
-            }
-
-            if (!tempFile.exists() || tempFile.length() <= 0L) {
-                tempFile.delete()
-                return null
-            }
-
-            if (stagedFile.exists()) {
-                stagedFile.delete()
-            }
-            if (!tempFile.renameTo(stagedFile)) {
-                // Fallback: explicit copy and cleanup if rename fails.
-                tempFile.inputStream().use { input ->
-                    stagedFile.outputStream().use { output ->
-                        input.copyTo(output)
-                    }
-                }
-                tempFile.delete()
-            }
-
-            if (stagedFile.length() <= 0L) return null
-            prunePlaybackStaging(maxStagingBytes, stagedFile)
-            return stagedFile.absolutePath
-        } catch (e: Exception) {
-            android.util.Log.e("FlickPlayback", "cacheUriForPlayback failed for $uriString: ${e.message}", e)
-            return null
-        } finally {
-            if (tempFile.exists()) {
-                tempFile.delete()
-            }
-        }
-    }
-
-    /// Keeps the SAF staging dir under [maxBytes] by deleting the oldest
-    /// staged files (by mtime) until it fits. null or <= 0 disables pruning.
-    /// [protect] (the file just staged, or null for a maintenance pass) is
-    /// never deleted.
-    private fun prunePlaybackStaging(maxBytes: Long?, protect: java.io.File?) {
-        if (maxBytes == null || maxBytes <= 0L) return
-        try {
-            val stagingDir = java.io.File(cacheDir, "playback_staging")
-            if (!stagingDir.isDirectory) return
-            val files = stagingDir.listFiles { f -> f.isFile && !f.name.endsWith(".tmp") }
-                ?: return
-            var total = files.sumOf { it.length() }
-            if (total <= maxBytes) return
-            val byOldest = files.sortedBy { it.lastModified() }
-            for (file in byOldest) {
-                if (total <= maxBytes) break
-                if (protect != null && file.absolutePath == protect.absolutePath) continue
-                val len = file.length()
-                if (file.delete()) {
-                    total -= len
-                }
-            }
-        } catch (e: Exception) {
-            android.util.Log.w("FlickPlayback", "prunePlaybackStaging failed: ${e.message}")
-        }
-    }
-
     private fun readSiblingLyrics(audioUriString: String): Map<String, String>? {
         return try {
             val audioUri = Uri.parse(audioUriString)
@@ -3874,102 +3568,6 @@ class MainActivity: FlutterActivity() {
             inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
         } catch (_: Exception) {
             null
-        }
-    }
-
-    private fun normalizeAudioExtension(extensionHint: String?): String {
-        val ext = extensionHint
-            ?.trim()
-            ?.lowercase()
-            ?.removePrefix(".")
-            ?.ifEmpty { null } ?: return "m4a"
-
-        return when (ext) {
-            "aif", "aiff" -> "aiff"
-            "m4a", "alac" -> "m4a"
-            else -> ext
-        }
-    }
-
-    // The provider's display name carries the real container extension (e.g.
-    // .dsf/.dff for DSD), which generic mime-derived hints (e.g. "dsd") lose.
-    private fun resolveStagedExtension(uri: Uri, extensionHint: String?): String {
-        val providerExt = try {
-            contentResolver
-                .query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
-                ?.use { cursor ->
-                    val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                    if (nameIndex >= 0 && cursor.moveToFirst()) {
-                        cursor.getString(nameIndex)
-                            ?.substringAfterLast('.', "")
-                            ?.lowercase()
-                            ?.ifEmpty { null }
-                    } else {
-                        null
-                    }
-                }
-        } catch (_: Exception) {
-            null
-        }
-
-        // Only trust the provider name when it is a plausible audio extension.
-        return if (providerExt != null && providerExt.length in 2..5 && providerExt.all { it.isLetterOrDigit() }) {
-            providerExt
-        } else {
-            normalizeAudioExtension(extensionHint)
-        }
-    }
-
-    private fun md5(input: String): String {
-        val digest = MessageDigest.getInstance("MD5").digest(input.toByteArray())
-        return digest.joinToString("") { "%02x".format(it) }
-    }
-
-    private fun ensurePluginsRegistered(engine: FlutterEngine) {
-        synchronized(pluginRegistrationLock) {
-            val engineIdentity = System.identityHashCode(engine)
-            if (registeredMainEngineIdentity == engineIdentity) {
-                return
-            }
-
-            GeneratedPluginRegistrant.registerWith(engine)
-            engine.plugins.add(FlickVisualizerPlugin())
-            registerNetworkCredentialChannel(engine)
-            registeredMainEngineIdentity = engineIdentity
-        }
-    }
-
-    private fun registerNetworkCredentialChannel(engine: FlutterEngine) {
-        val messenger = engine.dartExecutor.binaryMessenger
-        val appContext = applicationContext
-        MethodChannel(
-            messenger,
-            "com.mossapps.flick/network_credentials",
-            StandardMethodCodec.INSTANCE,
-            messenger.makeBackgroundTaskQueue(),
-        ).setMethodCallHandler { call, result ->
-            if (call.method != "flush") {
-                result.notImplemented()
-                return@setMethodCallHandler
-            }
-            // flutter_secure_storage 10.3.x uses apply(). Commit a non-secret
-            // marker with each prefs snapshot to persist it before Isar is
-            // updated, even if an earlier asynchronous write failed.
-            val prefs = listOf(
-                "FlutterSecureKeyStorage:network_credentials",
-                "FlutterSecureStorageConfiguration:network_credentials",
-                "network_credentials",
-            )
-            try {
-                result.success(prefs.all { name ->
-                    appContext.getSharedPreferences(name, Context.MODE_PRIVATE)
-                        .edit()
-                        .putString("flick_flush_marker", System.nanoTime().toString())
-                        .commit()
-                })
-            } catch (_: Exception) {
-                result.success(false)
-            }
         }
     }
 
@@ -5966,8 +5564,6 @@ class MainActivity: FlutterActivity() {
     companion object {
         private const val ACTION_USB_PERMISSION = "com.mossapps.flick.USB_PERMISSION"
         private var nextUsbPermissionRequestId = 1002
-        private val pluginRegistrationLock = Any()
-        private var registeredMainEngineIdentity: Int? = null
         // The native route and its USB interface ownership outlive Activity recreation.
         private var directUsbConnection: DirectUsbConnection? = null
         private var directUsbReleasePending = false
@@ -5976,9 +5572,23 @@ class MainActivity: FlutterActivity() {
         private const val MAX_DIRECT_USB_VOLUME_OPERATIONS = 4
         private val directUsbVolumeDispatcher = Dispatchers.IO.limitedParallelism(1)
         private val directUsbVolumePermits = Semaphore(MAX_DIRECT_USB_VOLUME_OPERATIONS)
+
+        internal fun updateDacVolume(generation: Long?, percent: Int?) {
+            if (generation == null) {
+                DacVolumeKeys.state = null
+            } else if (percent != null && !directUsbReleasePending && directUsbConnection != null &&
+                nativeGetRustDirectUsbHardwareVolumeGeneration(true) == generation
+            ) {
+                DacVolumeKeys.state = DacVolumeState(generation, percent.coerceIn(0, 100))
+            } else if (DacVolumeKeys.state?.generation == generation) {
+                DacVolumeKeys.state = null
+            }
+        }
+
+        @JvmStatic
+        private external fun nativeGetRustDirectUsbHardwareVolumeGeneration(requireHardwareControl: Boolean): Long
     }
 
-    private external fun nativeInitRustAndroidContext(context: Context): Boolean
     private external fun nativeRegisterRustDirectUsbDevice(
         fd: Int,
         vendorId: Int,
@@ -5997,7 +5607,6 @@ class MainActivity: FlutterActivity() {
     private external fun nativeSetRustDirectUsbLockEnabled(enabled: Boolean): Boolean
     private external fun nativeHasRustDirectUsbHardwareVolume(): Boolean
     private external fun nativeGetRustDirectUsbHardwareVolume(): Double
-    private external fun nativeGetRustDirectUsbHardwareVolumeGeneration(requireHardwareControl: Boolean): Long
     private external fun nativeGetRustDirectUsbHardwareVolumeSliderFloor(generation: Long): Double
     private external fun nativeSetRustDirectUsbHardwareVolume(volume: Double, generation: Long, sliderCurve: Boolean): Boolean
     private external fun nativeQueueRustDirectUsbHardwareVolumeRestore(
