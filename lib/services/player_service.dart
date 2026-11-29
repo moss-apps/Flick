@@ -5073,11 +5073,11 @@ class PlayerService {
     }
   }
 
-  void _stopPlayback() {
+  Future<void> _stopPlayback() {
     _cancelUsbReconnect();
     _wasPlayingBeforeAudioInterruption = false;
     _audioInterruptionGeneration++;
-    unawaited(_enqueuePlaybackRequest(_stopPlaybackInternal));
+    return _enqueuePlaybackRequest(_stopPlaybackInternal);
   }
 
   Future<void> _stopPlaybackInternal() async {
@@ -5095,6 +5095,7 @@ class PlayerService {
     }
     _releasedUsbOutput = null;
     isPlayingNotifier.value = false;
+    await _notificationService.hideNotification();
     _updatePriorityAnchor();
     if (currentEngineType != AudioEngineType.usbDacExperimental) {
       await _deactivateAndroidAudioSession();
@@ -8779,7 +8780,7 @@ class PlayerService {
     sleepTimerRemainingNotifier.value = duration;
 
     _sleepTimer = Timer(duration, () {
-      _stopPlayback();
+      unawaited(_stopPlayback());
       sleepTimerRemainingNotifier.value = null;
     });
 

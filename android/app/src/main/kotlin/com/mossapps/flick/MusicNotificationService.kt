@@ -121,8 +121,6 @@ class MusicNotificationService : Service() {
                 ACTION_STOP -> {
                     android.util.Log.d("MusicNotification", "Stop action triggered")
                     sendCommandToFlutter("stop")
-                    stopForeground(STOP_FOREGROUND_REMOVE)
-                    stopSelf()
                 }
                 ACTION_SHUFFLE -> {
                     android.util.Log.d("MusicNotification", "Shuffle action triggered")
@@ -488,8 +486,6 @@ class MusicNotificationService : Service() {
                 override fun onSkipToPrevious() { sendCommandToFlutter("previous") }
                 override fun onStop() {
                     sendCommandToFlutter("stop")
-                    stopForeground(STOP_FOREGROUND_REMOVE)
-                    stopSelf()
                 }
                 override fun onSeekTo(pos: Long) {
                     sendCommandToFlutter("seek", mapOf("position" to pos))

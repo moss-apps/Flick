@@ -30,6 +30,7 @@ class NotificationService {
   }
 
   bool _isNotificationVisible = false;
+  bool _playbackStopped = false;
   bool get isNotificationVisible => _isNotificationVisible;
 
   /// Initialize the notification service and set up method call handler
@@ -40,7 +41,7 @@ class NotificationService {
     required VoidCallback onPause,
     required VoidCallback onNext,
     required VoidCallback onPrevious,
-    required VoidCallback onStop,
+    required Future<void> Function() onStop,
     required Function(Duration) onSeek,
     required VoidCallback onToggleShuffle,
     required VoidCallback onToggleFavorite,
@@ -69,7 +70,7 @@ class NotificationService {
           onPrevious();
           break;
         case 'stop':
-          onStop();
+          await onStop();
           break;
         case 'seek':
           final position = call.arguments['position'] as int?;
@@ -131,6 +132,7 @@ class NotificationService {
     String? castDeviceName,
     int? castVolumePercent,
   }) async {
+    _playbackStopped = false;
     try {
       final args = <String, dynamic>{
         'title': song.title,
@@ -152,7 +154,7 @@ class NotificationService {
       }
       if (color != null) args['color'] = color;
       await _channel.invokeMethod('showNotification', args);
-      _isNotificationVisible = true;
+      _isNotificationVisible = !_playbackStopped;
     } catch (e) {
       devLog('Failed to show notification: $e');
     }
@@ -190,6 +192,10 @@ class NotificationService {
     String? castDeviceName,
     int? castVolumePercent,
   }) async {
+    // Stop can still be followed by late metadata and paused-state updates.
+    // Only a new playback start may create the notification again.
+    if (_playbackStopped && !isPlaying) return;
+    _playbackStopped = false;
     try {
       final args = <String, dynamic>{
         'title': song.title,
@@ -212,7 +218,7 @@ class NotificationService {
         if (castVolumePercent != null) args['castVolume'] = castVolumePercent;
       }
       await _channel.invokeMethod('updateNotification', args);
-      _isNotificationVisible = true;
+      _isNotificationVisible = !_playbackStopped;
     } catch (e) {
       devLog('Failed to update notification: $e');
     }
@@ -258,9 +264,10 @@ class NotificationService {
 
   /// Hide the notification and stop the foreground service.
   Future<void> hideNotification() async {
+    _playbackStopped = true;
+    _isNotificationVisible = false;
     try {
       await _channel.invokeMethod('hideNotification');
-      _isNotificationVisible = false;
     } catch (e) {
       devLog('Failed to hide notification: $e');
     }

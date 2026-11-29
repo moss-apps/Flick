@@ -1,7 +1,51 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flick/models/song.dart';
+import 'package:flick/services/notification_service.dart';
 import 'package:flick/services/player_service.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  test(
+    'stopped notification stays hidden until playback starts again',
+    () async {
+      const channel = MethodChannel('com.mossapps.flick/player');
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      final calls = <String>[];
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        calls.add(call.method);
+        return null;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+      const song = Song(
+        id: 'notification-track',
+        title: 'Track',
+        artist: 'Artist',
+        duration: Duration(minutes: 1),
+        fileType: 'WAV',
+      );
+      final service = NotificationService();
+      await service.updateNotification(song: song, isPlaying: true);
+      await service.hideNotification();
+      await service.updateNotification(song: song, isPlaying: false);
+      expect(service.isNotificationVisible, isFalse);
+      expect(calls, ['updateNotification', 'hideNotification']);
+
+      await service.updateNotification(song: song, isPlaying: true);
+      await service.updateNotification(song: song, isPlaying: false);
+      expect(service.isNotificationVisible, isTrue);
+      expect(calls, [
+        'updateNotification',
+        'hideNotification',
+        'updateNotification',
+        'updateNotification',
+      ]);
+    },
+  );
+
   group('shouldSyncNotificationForRepeatOneLoop', () {
     test('returns true when repeat-one wraps from the end to the start', () {
       expect(
