@@ -120,7 +120,11 @@ class Render(
         }
         for (end in spec.end) header.addEndHeaderAction(action(end))
         val modern = spec.modern
-        if (modern != null && usable(modern)) Render9.headerModern(header, modern, ::image)
+        if (modern != null && usable(modern)) {
+            Render9.headerModern(header, modern) { headerImage ->
+                if (headerImage.icon == null) style.headerArt(headerImage.art) else image(headerImage)
+            }
+        }
         return header.build()
     }
 

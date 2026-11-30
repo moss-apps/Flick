@@ -12,8 +12,8 @@ import com.mossapps.flick.R
  * Icons and covers for the car, and the one place the negotiated level is read
  * (docs/ANDROID_AUTO_DESIGN.md, 6).
  *
- * Covers are only ever `content://` URIs from [CarArtProvider]; a missing or unreadable
- * cover falls back to the bundled placeholder. No bitmap crosses the binder.
+ * Covers normally use `content://` URIs from [CarArtProvider]. The collection header
+ * needs a small bitmap because the host rejects URI icons there.
  */
 class CarStyle(private val context: CarContext) {
     private val icons = HashMap<IconId, CarIcon>()
@@ -47,6 +47,15 @@ class CarStyle(private val context: CarContext) {
             Log.w(TAG, "cover unavailable: ${t.message}")
             null
         } ?: return icon(IconId.PLACEHOLDER)
+    }
+
+    internal fun headerArt(art: String?): CarIcon {
+        if (!art.isNullOrEmpty() && context.hostInfo != null) {
+            CarArtProvider.headerCover(context, art)?.let { bitmap ->
+                return CarIcon.Builder(IconCompat.createWithBitmap(bitmap)).build()
+            }
+        }
+        return icon(IconId.PLACEHOLDER)
     }
 
     private fun resourceOf(id: IconId): Int = when (id) {

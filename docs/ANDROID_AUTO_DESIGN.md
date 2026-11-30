@@ -279,7 +279,9 @@ serves read-only `content://…/art/{opaque-id}` URIs that Flick grants to the v
   512 px, cached in `cacheDir/car_art/`. Raw private files are never streamed;
 - anything else → `FileNotFoundException`; the UI falls back to a bundled placeholder.
 
-Icons are `CarIcon.Builder(IconCompat.createWithContentUri(uri))`; no bitmaps cross the binder.
+List, grid and spotlight covers use URI icons. The Android Auto host rejects URI icons in
+`Header.setStartHeaderImage`, so the API 9 collection header sends one bitmap with a maximum
+edge of 128 px. It uses the same artwork path and file size checks as the provider.
 
 ### 4.5 Refresh
 

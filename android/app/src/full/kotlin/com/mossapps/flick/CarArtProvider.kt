@@ -10,6 +10,7 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.util.Log
+import android.util.LruCache
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
@@ -62,7 +63,7 @@ class CarArtProvider : ContentProvider() {
         }
         val temp = File(cacheDir, ".tmp-${UUID.randomUUID()}")
         try {
-            val bitmap = decodeScaled(source) ?: throw FileNotFoundException("not an image")
+            val bitmap = decodeScaled(source, MAX_EDGE_PX) ?: throw FileNotFoundException("not an image")
             try {
                 val ok = temp.outputStream().use { out ->
                     bitmap.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, out)
@@ -85,35 +86,6 @@ class CarArtProvider : ContentProvider() {
         } finally {
             temp.delete()
         }
-    }
-
-    // Bounds first, then a power-of-two sample that keeps at least MAX_EDGE_PX, then an
-    // exact scale down, so a 600 px cover is not halved to 300 px.
-    private fun decodeScaled(source: File): Bitmap? {
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeFile(source.path, bounds)
-        val longEdge = maxOf(bounds.outWidth, bounds.outHeight)
-        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
-
-        var sample = 1
-        while (longEdge / (sample * 2) >= MAX_EDGE_PX) sample *= 2
-        val options = BitmapFactory.Options().apply {
-            inSampleSize = sample
-            inPreferredConfig = Bitmap.Config.ARGB_8888
-        }
-        val decoded = BitmapFactory.decodeFile(source.path, options) ?: return null
-
-        val edge = maxOf(decoded.width, decoded.height)
-        if (edge <= MAX_EDGE_PX) return decoded
-        val scale = MAX_EDGE_PX.toFloat() / edge
-        val scaled = Bitmap.createScaledBitmap(
-            decoded,
-            maxOf(1, (decoded.width * scale).toInt()),
-            maxOf(1, (decoded.height * scale).toInt()),
-            true,
-        )
-        if (scaled !== decoded) decoded.recycle()
-        return scaled
     }
 
     private fun trimCache(cacheDir: File) {
@@ -154,6 +126,7 @@ class CarArtProvider : ContentProvider() {
         private const val MIME_TYPE = "image/jpeg"
         private const val CACHE_DIR = "car_art"
         private const val MAX_EDGE_PX = 512
+        private const val HEADER_EDGE_PX = 128
         private const val JPEG_QUALITY = 88
         private const val MAX_SOURCE_BYTES = 64L * 1024 * 1024
         private const val CACHE_LIMIT = 600
@@ -163,6 +136,7 @@ class CarArtProvider : ContentProvider() {
         private val decodeLock = Any()
         private val writes = AtomicInteger(0)
         private val issuedCovers = PublishedCarCovers(4096)
+        private val headerCovers = LruCache<Pair<File, Long>, Bitmap>(8)
 
         /** Called only after the car service has authorized [host]. */
         fun uriFor(context: Context, path: String?, host: String?): Uri? {
@@ -181,6 +155,53 @@ class CarArtProvider : ContentProvider() {
                     Log.w(TAG, "Could not grant cover access to $host", e)
                     null
                 }
+            }
+        }
+
+        /** A single small thumbnail for the header slot, which does not accept URI icons. */
+        internal fun headerCover(context: Context, path: String): Bitmap? {
+            val source = CarArtPaths.resolve(path, artworkRoots(context)) ?: return null
+            if (!source.isFile || source.length() !in 1..MAX_SOURCE_BYTES) return null
+            val key = source to source.lastModified()
+            headerCovers.get(key)?.let { return it }
+            return try {
+                decodeScaled(source, HEADER_EDGE_PX)?.also { headerCovers.put(key, it) }
+            } catch (e: RuntimeException) {
+                Log.w(TAG, "Header cover decode failed", e)
+                null
+            } catch (e: OutOfMemoryError) {
+                Log.w(TAG, "Header cover decode ran out of memory", e)
+                null
+            }
+        }
+
+        // Sample close to the requested edge, then scale exactly to keep small covers sharp.
+        private fun decodeScaled(source: File, maxEdge: Int): Bitmap? {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(source.path, bounds)
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+            val longEdge = maxOf(bounds.outWidth, bounds.outHeight)
+
+            var sample = 1
+            while (longEdge / (sample * 2) >= maxEdge) sample *= 2
+            val options = BitmapFactory.Options().apply {
+                inSampleSize = sample
+                inPreferredConfig = Bitmap.Config.ARGB_8888
+            }
+            val decoded = BitmapFactory.decodeFile(source.path, options) ?: return null
+
+            val edge = maxOf(decoded.width, decoded.height)
+            if (edge <= maxEdge) return decoded
+            val scale = maxEdge.toFloat() / edge
+            return try {
+                Bitmap.createScaledBitmap(
+                    decoded,
+                    maxOf(1, (decoded.width * scale).toInt()),
+                    maxOf(1, (decoded.height * scale).toInt()),
+                    true,
+                )
+            } finally {
+                decoded.recycle()
             }
         }
 

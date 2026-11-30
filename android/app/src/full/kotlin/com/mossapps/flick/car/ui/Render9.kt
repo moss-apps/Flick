@@ -49,7 +49,7 @@ internal object Render9 {
 
     // ---------------------------------------------------------------- headers
 
-    fun headerModern(header: Header.Builder, spec: HeaderModern, image: (ImageSpec?) -> CarIcon) {
+    fun headerModern(header: Header.Builder, spec: HeaderModern, image: (ImageSpec) -> CarIcon) {
         spec.subtitle?.let { header.setSubtitle(it) }
         spec.startImage?.let { header.setStartHeaderImage(image(it)) }
     }
