@@ -164,7 +164,7 @@ class FlickCarSession : Session(), CarHost {
     override fun showPlayer() {
         if (destroyed) return
         val screens = carContext.getCarService(ScreenManager::class.java)
-        if (screens.top is PlayerScreen) return
+        if (screens.stackSize == 0 || screens.top is PlayerScreen) return
         if (screens.screenStack.any { it is PlayerScreen }) {
             screens.popTo(PlayerScreen.MARKER)
             return
@@ -181,11 +181,10 @@ class FlickCarSession : Session(), CarHost {
         }
     }
 
-    private fun topScreen(): Screen? = try {
-        carContext.getCarService(ScreenManager::class.java).top
-    } catch (t: IllegalStateException) {
-        // The first screen has not been created yet.
-        null
+    private fun topScreen(): Screen? {
+        val screens = carContext.getCarService(ScreenManager::class.java)
+        // The host adds the first screen after onCreateScreen returns.
+        return if (screens.stackSize == 0) null else screens.top
     }
 
     private fun titleOf(kind: ListKind): String = when (kind) {
