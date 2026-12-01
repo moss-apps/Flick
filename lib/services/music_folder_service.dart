@@ -6,7 +6,7 @@ import 'package:flick/core/utils/uri_display_utils.dart';
 
 import 'permission_service.dart';
 import 'fingerprint_cache_service.dart';
-import 'playback_cache_preferences_service.dart';
+import 'playback_staging.dart';
 import '../data/repositories/folder_repository.dart';
 import '../data/repositories/song_repository.dart';
 import '../data/entities/folder_entity.dart';
@@ -574,15 +574,12 @@ class MusicFolderService {
     int? maxStagingBytes,
   }) async {
     try {
-      final stagingCap =
-          maxStagingBytes ??
-          await PlaybackCachePreferencesService().getMaxCacheBytes();
-      return await _channel.invokeMethod<String>('cacheUriForPlayback', {
-        'uri': uri,
-        'extensionHint': ?extensionHint,
-        'maxSizeBytes': ?maxSizeBytes,
-        'maxStagingBytes': stagingCap,
-      });
+      return await stagePlaybackUri(
+        uri,
+        extensionHint: extensionHint,
+        maxSizeBytes: maxSizeBytes,
+        maxStagingBytes: maxStagingBytes,
+      );
     } catch (e) {
       return null;
     }

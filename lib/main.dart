@@ -7,6 +7,7 @@ import 'package:flick/src/rust/frb_generated.dart';
 import 'package:flick/app/app.dart';
 import 'package:flick/data/database.dart';
 import 'package:flick/services/album_color_mode_preference_service.dart';
+import 'package:flick/services/car/car_bridge.dart';
 import 'package:flick/services/app_preferences_service.dart';
 import 'package:flick/services/display_mode_service.dart';
 import 'package:flick/services/external_playback_service.dart';
@@ -71,6 +72,9 @@ Future<void> main() async {
   if (!externalPlaybackHandled) {
     await _restoreLastPlayedSong();
   }
+  // A car can start this engine with no activity. Its resume and queue
+  // commands must see the restored playback context.
+  CarBridge.instance.init();
 
   runZonedGuarded(() {
     runApp(const ProviderScope(child: FlickPlayerApp()));

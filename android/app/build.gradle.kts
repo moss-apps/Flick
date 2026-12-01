@@ -224,6 +224,10 @@ dependencies {
     implementation("androidx.documentfile:documentfile:1.1.0")
     implementation("androidx.media:media:1.7.0")
     implementation("androidx.lifecycle:lifecycle-service:2.7.0")
+
+    // Templated Android Auto is full-only. The classic browser and the
+    // notification session both use androidx.media.
+    "fullImplementation"("androidx.car.app:app:1.9.0-alpha03")
     
     // Jetpack Glance for Widgets
     val glanceVersion = "1.2.0-rc01"

@@ -11,7 +11,26 @@ class NotificationService {
 
   static const _channel = MethodChannel('com.mossapps.flick/player');
 
+  /// Android 15+ requires a foreground service for background audio focus.
+  Future<int> beginCarPlayback(String title) async {
+    final preparation = await _channel
+        .invokeMethod<int>('beginCarPlayback', {'title': title})
+        .timeout(const Duration(seconds: 5));
+    if (preparation == null) {
+      throw PlatformException(code: 'foreground_not_started');
+    }
+    return preparation;
+  }
+
+  Future<void> finishCarPlayback(int preparation, {required bool started}) {
+    return _channel.invokeMethod<void>('finishCarPlayback', {
+      'preparation': preparation,
+      'started': started,
+    });
+  }
+
   bool _isNotificationVisible = false;
+  bool _playbackStopped = false;
   bool get isNotificationVisible => _isNotificationVisible;
 
   /// Initialize the notification service and set up method call handler
@@ -22,10 +41,11 @@ class NotificationService {
     required VoidCallback onPause,
     required VoidCallback onNext,
     required VoidCallback onPrevious,
-    required VoidCallback onStop,
+    required Future<void> Function() onStop,
     required Function(Duration) onSeek,
     required VoidCallback onToggleShuffle,
     required VoidCallback onToggleFavorite,
+    VoidCallback? onToggleLoop,
     VoidCallback? onDisconnectCast,
     Function(double)? onSetCastVolume,
     Future<void> Function(double volume, int generation)? onSetDacVolume,
@@ -50,7 +70,7 @@ class NotificationService {
           onPrevious();
           break;
         case 'stop':
-          onStop();
+          await onStop();
           break;
         case 'seek':
           final position = call.arguments['position'] as int?;
@@ -63,6 +83,9 @@ class NotificationService {
           break;
         case 'toggleFavorite':
           onToggleFavorite();
+          break;
+        case 'toggleLoop':
+          onToggleLoop?.call();
           break;
         case 'disconnectCast':
           onDisconnectCast?.call();
@@ -102,16 +125,20 @@ class NotificationService {
     Duration? duration,
     Duration? position,
     bool isShuffle = false,
+    String? loopMode,
     bool isFavorite = false,
     int? color,
     bool isCasting = false,
     String? castDeviceName,
     int? castVolumePercent,
   }) async {
+    _playbackStopped = false;
     try {
       final args = <String, dynamic>{
         'title': song.title,
         'artist': song.artist,
+        'album': song.album ?? '',
+        'mediaId': song.id,
         'albumArtPath': song.albumArt,
         'isPlaying': isPlaying,
         'duration': duration?.inMilliseconds ?? 0,
@@ -120,13 +147,14 @@ class NotificationService {
         'isFavorite': isFavorite,
         'isCasting': isCasting,
       };
+      if (loopMode != null) args['loopMode'] = loopMode;
       if (castDeviceName != null) args['castDeviceName'] = castDeviceName;
       if (castVolumePercent != null) {
         args['castVolume'] = castVolumePercent;
       }
       if (color != null) args['color'] = color;
       await _channel.invokeMethod('showNotification', args);
-      _isNotificationVisible = true;
+      _isNotificationVisible = !_playbackStopped;
     } catch (e) {
       devLog('Failed to show notification: $e');
     }
@@ -157,16 +185,23 @@ class NotificationService {
     Duration? duration,
     Duration? position,
     bool? isShuffle,
+    String? loopMode,
     bool? isFavorite,
     int? color,
     bool? isCasting,
     String? castDeviceName,
     int? castVolumePercent,
   }) async {
+    // Stop can still be followed by late metadata and paused-state updates.
+    // Only a new playback start may create the notification again.
+    if (_playbackStopped && !isPlaying) return;
+    _playbackStopped = false;
     try {
       final args = <String, dynamic>{
         'title': song.title,
         'artist': song.artist,
+        'album': song.album ?? '',
+        'mediaId': song.id,
         'albumArtPath': song.albumArt,
         'isPlaying': isPlaying,
         'duration': duration?.inMilliseconds ?? 0,
@@ -174,6 +209,7 @@ class NotificationService {
       };
 
       if (isShuffle != null) args['isShuffle'] = isShuffle;
+      if (loopMode != null) args['loopMode'] = loopMode;
       if (isFavorite != null) args['isFavorite'] = isFavorite;
       if (color != null) args['color'] = color;
       if (isCasting != null) {
@@ -182,7 +218,7 @@ class NotificationService {
         if (castVolumePercent != null) args['castVolume'] = castVolumePercent;
       }
       await _channel.invokeMethod('updateNotification', args);
-      _isNotificationVisible = true;
+      _isNotificationVisible = !_playbackStopped;
     } catch (e) {
       devLog('Failed to update notification: $e');
     }
@@ -228,9 +264,10 @@ class NotificationService {
 
   /// Hide the notification and stop the foreground service.
   Future<void> hideNotification() async {
+    _playbackStopped = true;
+    _isNotificationVisible = false;
     try {
       await _channel.invokeMethod('hideNotification');
-      _isNotificationVisible = false;
     } catch (e) {
       devLog('Failed to hide notification: $e');
     }
