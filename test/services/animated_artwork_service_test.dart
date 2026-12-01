@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -404,6 +405,59 @@ void main() {
       expect(refreshed, isNotNull);
       expect(refreshed!.hasMotion, isTrue);
       expect(boiduCalls, greaterThan(callsAfterFirst));
+    });
+
+    test('orders an overlapping write, refresh and lookup', () async {
+      final writeStarted = Completer<void>();
+      final releaseWrite = Completer<void>();
+      var diskOperations = 0;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(
+            const MethodChannel('plugins.flutter.io/path_provider'),
+            (call) async {
+              if (++diskOperations == 2) {
+                writeStarted.complete();
+                await releaseWrite.future;
+              }
+              return cacheDir.path;
+            },
+          );
+
+      var hasMotion = false;
+      final service = AnimatedArtworkService.create(
+        client: MockClient((request) async {
+          if (request.url.host == 'itunes.apple.com') {
+            return _json({'resultCount': 0, 'results': []});
+          }
+          return hasMotion
+              ? _motion('42', 'DRIVE', 'Tiësto')
+              : _staticOnly('42', 'DRIVE', 'Tiësto');
+        }),
+      );
+      Future<AnimatedArtwork?> lookup() => service.getAnimatedArtworkForAlbum(
+        albumName: 'DRIVE',
+        artist: 'Tiësto',
+      );
+
+      final first = lookup();
+      await writeStarted.future;
+
+      hasMotion = true;
+      final refresh = service.refreshAlbumArtwork(
+        artist: 'Tiësto',
+        albumName: 'DRIVE',
+      );
+      final second = lookup();
+      await Future<void>.delayed(Duration.zero);
+      final operationsWhileWriteWasPending = diskOperations;
+      releaseWrite.complete();
+
+      final firstResult = await first;
+      await refresh;
+      final secondResult = await second;
+      expect(operationsWhileWriteWasPending, 2);
+      expect(firstResult, isNull);
+      expect(secondResult?.hasMotion, isTrue);
     });
   });
 

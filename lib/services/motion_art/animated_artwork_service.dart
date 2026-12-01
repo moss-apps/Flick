@@ -186,6 +186,7 @@ class AnimatedArtworkService {
 
   final Map<String, _CacheEntry> _mem = {};
   final Map<String, Future<MotionArtLookup>> _inflight = {};
+  final Map<String, Future<void>> _diskOperations = {};
 
   /// Per-key generation used to drop results of lookups that were invalidated
   /// while still in flight.
@@ -312,12 +313,14 @@ class AnimatedArtworkService {
       if (album.isNotEmpty) _cacheKey('album:$album', artist, '', sf),
       if (song.isNotEmpty) _cacheKey('song:$song', artist, album, sf),
     };
-    for (final key in keys) {
-      _epoch[key] = _epochFor(key) + 1;
-      _mem.remove(key);
-      _inflight.remove(key);
-      await _deleteDiskCache(key);
-    }
+    await Future.wait(
+      keys.map((key) {
+        _epoch[key] = _epochFor(key) + 1;
+        _mem.remove(key);
+        _inflight.remove(key);
+        return _withDiskCache(key, () => _deleteDiskCache(key));
+      }),
+    );
     _revision.value++;
   }
 
@@ -695,9 +698,9 @@ class AnimatedArtworkService {
 
     final epoch = _epochFor(key);
     final future = () async {
-      final disk = await _readDiskCache(key);
+      final disk = await _withDiskCache(key, () => _readDiskCache(key));
       if (disk != null) {
-        _mem[key] = disk;
+        if (_epochFor(key) == epoch) _mem[key] = disk;
         return MotionArtLookup(artwork: disk.artwork);
       }
 
@@ -730,7 +733,9 @@ class AnimatedArtworkService {
       );
       _mem[key] = entry;
       // Only persist definitive outcomes; transient failures retry next launch.
-      if (!transient) unawaited(_writeDiskCache(key, entry));
+      if (!transient) {
+        unawaited(_withDiskCache(key, () => _writeDiskCache(key, entry)));
+      }
       return MotionArtLookup(artwork: entry.artwork, transient: transient);
     }();
 
@@ -741,6 +746,25 @@ class AnimatedArtworkService {
   }
 
   int _epochFor(String key) => _epoch[key] ?? 0;
+
+  // A refresh deletes after earlier writes and before any later lookup reads.
+  // Keep the queue per key and leave network requests outside it.
+  Future<T> _withDiskCache<T>(String key, Future<T> Function() operation) {
+    final previous = _diskOperations[key];
+    final next = previous == null
+        ? operation()
+        : previous.then((_) => operation());
+    final completion = next.then<void>(
+      (_) {},
+      onError: (Object _, StackTrace _) {},
+    );
+    _diskOperations[key] = completion;
+    return next.whenComplete(() {
+      if (identical(_diskOperations[key], completion)) {
+        _diskOperations.remove(key);
+      }
+    });
+  }
 
   String _cacheKey(String prefix, String artist, String album, String sf) {
     final raw =

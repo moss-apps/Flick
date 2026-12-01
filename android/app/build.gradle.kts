@@ -6,6 +6,7 @@ plugins {
     id("com.google.gms.google-services")
 }
 
+import com.flutter.gradle.FlutterPluginConstants
 import java.io.File
 import java.util.Properties
 
@@ -50,10 +51,6 @@ android {
         versionCode = flutter.versionCode
         versionName = flutter.versionName
 
-        ndk {
-            abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86")
-        }
-
         externalNativeBuild {
             cmake {
                 arguments += "-DANDROID_STL=c++_shared"
@@ -86,6 +83,22 @@ android {
             signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = false
             isShrinkResources = false
+        }
+    }
+}
+
+androidComponents {
+    finalizeDsl { app ->
+        // Dependencies can supply JNI libraries for ABIs Flutter did not build,
+        // causing Android to select an ABI without the app's native libraries.
+        // With ABI splits, Flutter already limits the generated APKs by target.
+        if (!app.splits.abi.isEnable) {
+            val platforms = providers.gradleProperty("target-platform").orNull
+                ?.split(",") ?: FlutterPluginConstants.DEFAULT_PLATFORMS
+            app.defaultConfig.ndk.abiFilters.apply {
+                clear()
+                addAll(platforms.map { FlutterPluginConstants.PLATFORM_ARCH_MAP.getValue(it) })
+            }
         }
     }
 }

@@ -20,6 +20,8 @@ impl TestDir {
             std::process::id()
         ));
         fs::create_dir_all(&path).unwrap();
+        // Scanners resolve symlinks such as macOS's /var -> /private/var.
+        let path = path.canonicalize().unwrap();
         Self { path }
     }
 
