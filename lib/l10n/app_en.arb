@@ -950,6 +950,8 @@
   "@artworkCard": {
     "description": "lib/features/player/widgets/player_layout_sheet.dart:203"
   },
+  "fluidBackground": "Fluid background",
+  "fluidBackgroundSubtitle": "Shows Diffuse when available; otherwise animates album artwork",
   "artworkLookupFailed": "Artwork lookup failed (HTTP {status}).",
   "@artworkLookupFailed": {
     "description": "l10n pass: user-visible service error",

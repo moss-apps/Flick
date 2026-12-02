@@ -888,6 +888,13 @@ class AppLocalizationsTl extends AppLocalizations {
   String get artworkCard => 'Card ng larawan';
 
   @override
+  String get fluidBackground => 'Fluid na background';
+
+  @override
+  String get fluidBackgroundSubtitle =>
+      'Ipinapakita ang Diffuse kung available; kung wala, ginagalaw ang cover ng album';
+
+  @override
   String artworkLookupFailed(int status) {
     return 'Hindi mahanap ang larawan (HTTP $status).';
   }

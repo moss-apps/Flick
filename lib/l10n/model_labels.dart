@@ -170,6 +170,7 @@ extension ImmersiveBackgroundStyleL10n on ImmersiveBackgroundStyle {
   String labelFor(AppLocalizations l10n) => switch (this) {
     ImmersiveBackgroundStyle.colorGradient => l10n.colorGradient,
     ImmersiveBackgroundStyle.blurGradient => l10n.blurGradient,
+    ImmersiveBackgroundStyle.fluid => l10n.fluidBackground,
   };
 }
 

@@ -878,6 +878,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get artworkCard => 'Artwork Card';
 
   @override
+  String get fluidBackground => 'Fluid background';
+
+  @override
+  String get fluidBackgroundSubtitle =>
+      'Shows Diffuse when available; otherwise animates album artwork';
+
+  @override
   String artworkLookupFailed(int status) {
     return 'Artwork lookup failed (HTTP $status).';
   }

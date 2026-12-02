@@ -889,6 +889,13 @@ class AppLocalizationsEs extends AppLocalizations {
   String get artworkCard => 'Tarjeta con portada';
 
   @override
+  String get fluidBackground => 'Fondo fluido';
+
+  @override
+  String get fluidBackgroundSubtitle =>
+      'Muestra Diffuse si está disponible; si no, anima la portada del álbum';
+
+  @override
   String artworkLookupFailed(int status) {
     return 'No se pudo obtener la portada (HTTP $status).';
   }
