@@ -12,6 +12,14 @@ void main() {
     }
   });
 
+  test('fluid uses a stable storage value', () {
+    expect(ImmersiveBackgroundStyle.fluid.storageValue, 'fluid');
+    expect(
+      ImmersiveBackgroundStyleX.fromStorageValue('fluid'),
+      ImmersiveBackgroundStyle.fluid,
+    );
+  });
+
   test('unknown or missing values fall back to the color gradient', () {
     expect(
       ImmersiveBackgroundStyleX.fromStorageValue(null),
