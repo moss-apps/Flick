@@ -42,6 +42,7 @@ object FlickEngine {
         val engine = FlutterEngine(appContext)
         try {
             engine.plugins.add(FlickVisualizerPlugin())
+            engine.plugins.add(FlickDiffuseWallpaperPlugin())
             registerNetworkCredentialChannel(appContext, engine)
             PlaybackStaging(appContext).attach(engine.dartExecutor.binaryMessenger)
             registerPlayerChannel(appContext, engine)
