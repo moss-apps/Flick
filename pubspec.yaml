@@ -130,6 +130,10 @@ flutter:
     - assets/fonts/NotoSansSC-OFL.txt
     - assets/fonts/NotoSansTagalog-OFL.txt
 
+  shaders:
+    - shaders/fluid_background.frag
+    - shaders/fluid_art_background.frag
+
   fonts:
     # Google Sans Flex replaces Product Sans, which was not licensed for
     # third-party redistribution. The four faces are instanced from the

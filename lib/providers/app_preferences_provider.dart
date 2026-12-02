@@ -316,6 +316,14 @@ class AppPreferencesNotifier extends Notifier<AppPreferences> {
         .setArtworkCardShowFrame(value);
   }
 
+  Future<void> setArtworkCardFluidEnabled(bool value) async {
+    if (state.artworkCardFluidEnabled == value) return;
+    state = state.copyWith(artworkCardFluidEnabled: value);
+    await ref
+        .read(appPreferencesServiceProvider)
+        .setArtworkCardFluidEnabled(value);
+  }
+
   Future<void> setImmersiveTextScale(double value) async {
     if (state.immersiveTextScale == value) return;
     state = state.copyWith(immersiveTextScale: value);
