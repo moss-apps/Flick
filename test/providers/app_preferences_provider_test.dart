@@ -270,4 +270,44 @@ void main() {
       expect(prefs.getString('immersive_background_style'), 'blur_gradient');
     },
   );
+
+  test('artwork card fluid background defaults to off', () async {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    container.read(appPreferencesProvider);
+    await pumpEventQueue();
+    expect(
+      container.read(appPreferencesProvider).artworkCardFluidEnabled,
+      isFalse,
+    );
+  });
+
+  test(
+    'artwork card fluid background survives reopening the preferences',
+    () async {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      container.read(appPreferencesProvider);
+      await pumpEventQueue();
+      await container
+          .read(appPreferencesProvider.notifier)
+          .setArtworkCardFluidEnabled(true);
+      expect(
+        container.read(appPreferencesProvider).artworkCardFluidEnabled,
+        isTrue,
+      );
+
+      final restored = ProviderContainer();
+      addTearDown(restored.dispose);
+      restored.read(appPreferencesProvider);
+      await pumpEventQueue();
+      expect(
+        restored.read(appPreferencesProvider).artworkCardFluidEnabled,
+        isTrue,
+      );
+
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getBool('artwork_card_fluid_enabled'), isTrue);
+    },
+  );
 }

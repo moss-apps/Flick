@@ -1543,6 +1543,18 @@ abstract class AppLocalizations {
   /// **'Artwork Card'**
   String get artworkCard;
 
+  /// No description provided for @fluidBackground.
+  ///
+  /// In en, this message translates to:
+  /// **'Fluid background'**
+  String get fluidBackground;
+
+  /// No description provided for @fluidBackgroundSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Shows Diffuse when available; otherwise animates album artwork'**
+  String get fluidBackgroundSubtitle;
+
   /// l10n pass: user-visible service error
   ///
   /// In en, this message translates to:

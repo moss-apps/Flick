@@ -950,6 +950,8 @@
   "@artworkCard": {
     "description": "lib/features/player/widgets/player_layout_sheet.dart:203"
   },
+  "fluidBackground": "Fondo fluido",
+  "fluidBackgroundSubtitle": "Muestra Diffuse si está disponible; si no, anima la portada del álbum",
   "artworkLookupFailed": "No se pudo obtener la portada (HTTP {status}).",
   "@artworkLookupFailed": {
     "description": "l10n pass: user-visible service error",

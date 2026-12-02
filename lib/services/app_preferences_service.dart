@@ -38,6 +38,7 @@ class AppPreferences {
   final bool artworkCardShowAlbum;
   final bool artworkCardShowFileInfo;
   final bool artworkCardShowFrame;
+  final bool artworkCardFluidEnabled;
   final double immersiveTextScale;
   final double immersiveVerticalOffset;
   final double immersiveFullViewScale;
@@ -176,6 +177,7 @@ class AppPreferences {
     this.artworkCardShowAlbum = true,
     this.artworkCardShowFileInfo = true,
     this.artworkCardShowFrame = true,
+    this.artworkCardFluidEnabled = false,
     this.immersiveTextScale = 1.0,
     this.immersiveVerticalOffset = 0.0,
     this.immersiveFullViewScale = 1.0,
@@ -311,6 +313,7 @@ class AppPreferences {
     bool? artworkCardShowAlbum,
     bool? artworkCardShowFileInfo,
     bool? artworkCardShowFrame,
+    bool? artworkCardFluidEnabled,
     double? immersiveTextScale,
     double? immersiveVerticalOffset,
     double? immersiveFullViewScale,
@@ -459,6 +462,8 @@ class AppPreferences {
       artworkCardShowFileInfo:
           artworkCardShowFileInfo ?? this.artworkCardShowFileInfo,
       artworkCardShowFrame: artworkCardShowFrame ?? this.artworkCardShowFrame,
+      artworkCardFluidEnabled:
+          artworkCardFluidEnabled ?? this.artworkCardFluidEnabled,
       immersiveTextScale: immersiveTextScale ?? this.immersiveTextScale,
       immersiveVerticalOffset:
           immersiveVerticalOffset ?? this.immersiveVerticalOffset,
@@ -640,6 +645,7 @@ class AppPreferencesService {
   static const _artworkCardShowAlbumKey = 'artwork_card_show_album';
   static const _artworkCardShowFileInfoKey = 'artwork_card_show_file_info';
   static const _artworkCardShowFrameKey = 'artwork_card_show_frame';
+  static const _artworkCardFluidEnabledKey = 'artwork_card_fluid_enabled';
   static const _immersiveTextScaleKey = 'immersive_text_scale';
   static const _immersiveVerticalOffsetKey = 'immersive_vertical_offset';
   static const _immersiveFullViewScaleKey = 'immersive_full_view_scale';
@@ -812,6 +818,8 @@ class AppPreferencesService {
       artworkCardShowFileInfo:
           prefs.getBool(_artworkCardShowFileInfoKey) ?? true,
       artworkCardShowFrame: prefs.getBool(_artworkCardShowFrameKey) ?? true,
+      artworkCardFluidEnabled:
+          prefs.getBool(_artworkCardFluidEnabledKey) ?? false,
       immersiveTextScale: prefs.getDouble(_immersiveTextScaleKey) ?? 1.0,
       immersiveVerticalOffset:
           prefs.getDouble(_immersiveVerticalOffsetKey) ?? 0.0,
@@ -1335,6 +1343,16 @@ class AppPreferencesService {
   Future<void> setArtworkCardShowFrame(bool value) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_artworkCardShowFrameKey, value);
+  }
+
+  Future<bool> getArtworkCardFluidEnabled() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_artworkCardFluidEnabledKey) ?? false;
+  }
+
+  Future<void> setArtworkCardFluidEnabled(bool value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_artworkCardFluidEnabledKey, value);
   }
 
   Future<void> setImmersiveTextScale(double value) async {

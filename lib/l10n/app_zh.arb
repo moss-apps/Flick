@@ -239,6 +239,8 @@
   "artwork": "封面",
   "artworkCacheCleared": "封面缓存已清除",
   "artworkCard": "封面卡片",
+  "fluidBackground": "流体背景",
+  "fluidBackgroundSubtitle": "有可用的 Diffuse 时显示其画面，否则使用动态专辑封面",
   "artworkLookupFailed": "封面查询失败（HTTP {status}）。",
   "artworkLookupInvalidData": "封面查询返回了无效数据。",
   "artworkLookupTemporarilyUnavailable": "封面查询暂时不可用。",

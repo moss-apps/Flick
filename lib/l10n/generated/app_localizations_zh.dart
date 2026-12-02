@@ -810,6 +810,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get artworkCard => '封面卡片';
 
   @override
+  String get fluidBackground => '流体背景';
+
+  @override
+  String get fluidBackgroundSubtitle => '有可用的 Diffuse 时显示其画面，否则使用动态专辑封面';
+
+  @override
   String artworkLookupFailed(int status) {
     return '封面查询失败（HTTP $status）。';
   }

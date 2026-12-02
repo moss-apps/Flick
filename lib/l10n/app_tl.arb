@@ -230,6 +230,8 @@
   "artwork": "Larawan",
   "artworkCacheCleared": "Nabura ang cache ng larawan",
   "artworkCard": "Card ng larawan",
+  "fluidBackground": "Fluid na background",
+  "fluidBackgroundSubtitle": "Ipinapakita ang Diffuse kung available; kung wala, ginagalaw ang cover ng album",
   "artworkLookupFailed": "Hindi mahanap ang larawan (HTTP {status}).",
   "artworkLookupInvalidData": "Hindi wastong datos ang ibinalik ng paghahanap ng larawan.",
   "artworkLookupTemporarilyUnavailable": "Pansamantalang hindi magamit ang paghahanap ng larawan.",

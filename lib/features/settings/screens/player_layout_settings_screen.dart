@@ -8,6 +8,7 @@ import 'package:flick/models/player_screen_mode.dart';
 import 'package:flick/models/player_action_button.dart';
 import 'package:flick/models/song.dart';
 import 'package:flick/providers/providers.dart';
+import 'package:flick/features/player/widgets/fluid_background.dart';
 import 'package:flick/features/settings/widgets/settings_widgets.dart';
 import 'package:flick/widgets/common/cached_image_widget.dart';
 import 'package:flick/widgets/common/flick_artwork_placeholder.dart';
@@ -30,6 +31,8 @@ class PlayerLayoutSettingsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final appPrefs = ref.watch(appPreferencesProvider);
     final playerScreenMode = ref.watch(playerScreenModeProvider);
+    final diffuseAvailable =
+        ref.watch(diffuseWallpaperAvailableProvider).value ?? false;
 
     return SettingsScaffold(
       title: l10n.englishForFilipino.playerLayout,
@@ -53,6 +56,8 @@ class PlayerLayoutSettingsScreen extends ConsumerWidget {
                   artworkCardShowAlbum: appPrefs.artworkCardShowAlbum,
                   artworkCardShowFileInfo: appPrefs.artworkCardShowFileInfo,
                   artworkCardShowFrame: appPrefs.artworkCardShowFrame,
+                  artworkCardFluidEnabled:
+                      appPrefs.artworkCardFluidEnabled && diffuseAvailable,
                   immersiveTextScale: appPrefs.immersiveTextScale,
                   immersiveVerticalOffset: appPrefs.immersiveVerticalOffset,
                   immersiveFullViewScale: appPrefs.immersiveFullViewScale,
@@ -241,6 +246,20 @@ class PlayerLayoutSettingsScreen extends ConsumerWidget {
           SettingsSectionHeader(l10n.englishForFilipino.artworkCard, sectionId: 'artworkCard'),
           SettingsCard(
             children: [
+              if (diffuseAvailable) ...[
+                ToggleSetting(
+                  icon: LucideIcons.waves,
+                  title: l10n.englishForFilipino.fluidBackground,
+                  subtitle: l10n.fluidBackgroundSubtitle,
+                  value: appPrefs.artworkCardFluidEnabled,
+                  onChanged: (value) {
+                    ref
+                        .read(appPreferencesProvider.notifier)
+                        .setArtworkCardFluidEnabled(value);
+                  },
+                ),
+                const SettingsDivider(),
+              ],
               SliderSetting(
                 icon: LucideIcons.rectangleHorizontal,
                 title: l10n.englishForFilipino.artworkSize2,
@@ -508,6 +527,9 @@ class PlayerLayoutSettingsScreen extends ConsumerWidget {
               builder: (context, ref, _) {
                 final appPrefs = ref.watch(appPreferencesProvider);
                 final mode = ref.watch(playerScreenModeProvider);
+                final diffuseAvailable =
+                    ref.watch(diffuseWallpaperAvailableProvider).value ??
+                    false;
                 return SafeArea(
                   child: Stack(
                     children: [
@@ -528,6 +550,9 @@ class PlayerLayoutSettingsScreen extends ConsumerWidget {
                           artworkCardShowFileInfo:
                               appPrefs.artworkCardShowFileInfo,
                           artworkCardShowFrame: appPrefs.artworkCardShowFrame,
+                          artworkCardFluidEnabled:
+                              appPrefs.artworkCardFluidEnabled &&
+                              diffuseAvailable,
                           immersiveTextScale: appPrefs.immersiveTextScale,
                           immersiveVerticalOffset:
                               appPrefs.immersiveVerticalOffset,
@@ -623,6 +648,7 @@ class _LayoutPreview extends StatelessWidget {
     required this.artworkCardShowAlbum,
     required this.artworkCardShowFileInfo,
     required this.artworkCardShowFrame,
+    required this.artworkCardFluidEnabled,
     required this.immersiveTextScale,
     required this.immersiveVerticalOffset,
     required this.immersiveFullViewScale,
@@ -642,6 +668,7 @@ class _LayoutPreview extends StatelessWidget {
   final bool artworkCardShowAlbum;
   final bool artworkCardShowFileInfo;
   final bool artworkCardShowFrame;
+  final bool artworkCardFluidEnabled;
   final double immersiveTextScale;
   final double immersiveVerticalOffset;
   final double immersiveFullViewScale;
@@ -715,7 +742,14 @@ class _LayoutPreview extends StatelessWidget {
                 else
                   Positioned.fill(
                     child: mode == PlayerScreenMode.artworkCard
-                        ? _buildArtworkCardPreview(context)
+                        ? Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              if (artworkCardFluidEnabled)
+                                const FluidPreviewBackground(),
+                              _buildArtworkCardPreview(context),
+                            ],
+                          )
                         : _buildImmersivePreview(context),
                   ),
               ],
@@ -1015,6 +1049,7 @@ class _FullScreenPreview extends StatelessWidget {
     this.artworkCardShowAlbum = true,
     this.artworkCardShowFileInfo = true,
     this.artworkCardShowFrame = true,
+    this.artworkCardFluidEnabled = false,
     required this.immersiveTextScale,
     required this.immersiveVerticalOffset,
     required this.immersiveFullViewScale,
@@ -1034,6 +1069,7 @@ class _FullScreenPreview extends StatelessWidget {
   final bool artworkCardShowAlbum;
   final bool artworkCardShowFileInfo;
   final bool artworkCardShowFrame;
+  final bool artworkCardFluidEnabled;
   final double immersiveTextScale;
   final double immersiveVerticalOffset;
   final double immersiveFullViewScale;
@@ -1056,7 +1092,13 @@ class _FullScreenPreview extends StatelessWidget {
         ),
       ),
       child: mode == PlayerScreenMode.artworkCard
-          ? _buildArtworkCardFullScreen(context)
+          ? Stack(
+              fit: StackFit.expand,
+              children: [
+                if (artworkCardFluidEnabled) const FluidPreviewBackground(),
+                _buildArtworkCardFullScreen(context),
+              ],
+            )
           : _buildImmersiveFullScreen(context),
     );
   }
