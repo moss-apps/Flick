@@ -11,6 +11,8 @@ import 'package:flick/core/utils/responsive.dart';
 import 'package:flick/data/repositories/song_repository.dart';
 import 'package:flick/features/player/widgets/ambient_background.dart';
 import 'package:flick/features/player/widgets/audio_visualizer.dart';
+import 'package:flick/features/player/widgets/diffuse_wallpaper_background.dart';
+import 'package:flick/features/player/widgets/fluid_background.dart';
 import 'package:flick/features/player/widgets/player_action_button_row.dart';
 import 'package:flick/features/player/widgets/player_controls.dart';
 import 'package:flick/features/player/widgets/player_layout_sheet.dart';
@@ -526,6 +528,7 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
     String visMove,
     bool animatedArtwork,
     ImmersiveBackgroundStyle backgroundStyle,
+    bool artworkCardFluidEnabled,
   ) {
     final bgBlend = albumColorMode.backgroundBlend;
     final hasAlbumTint = albumColor != null && bgBlend > 0;
@@ -550,6 +553,7 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
             visMove,
             animatedArtwork,
             backgroundStyle,
+            artworkCardFluidEnabled,
           ),
         ),
         Positioned.fill(
@@ -568,6 +572,27 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
     );
   }
 
+  Widget _buildFluidBackground(
+    Song song,
+    Color? albumColor,
+    double backgroundBlend, {
+    Widget? fallback,
+  }) {
+    return DiffuseWallpaperBackground(
+      fallback:
+          fallback ??
+          ValueListenableBuilder<bool>(
+            valueListenable: _playerService.isPlayingNotifier,
+            builder: (context, isPlaying, _) => FluidBackground(
+              song: song,
+              albumColor: albumColor,
+              backgroundBlend: backgroundBlend,
+              isPlaying: isPlaying,
+            ),
+          ),
+    );
+  }
+
   Widget _buildBaseBackground(
     BuildContext context,
     Song song,
@@ -579,6 +604,7 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
     String visMove,
     bool animatedArtwork,
     ImmersiveBackgroundStyle backgroundStyle,
+    bool artworkCardFluidEnabled,
   ) {
     final bgBlend = albumColorMode.backgroundBlend;
     final hasAlbumTint = albumColor != null && bgBlend > 0;
@@ -642,24 +668,80 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
       );
     }
 
-    if (_playerScreenMode == PlayerScreenMode.artworkCard) {
+    if (_playerScreenMode == PlayerScreenMode.immersive &&
+        backgroundStyle == ImmersiveBackgroundStyle.fluid) {
+      final scrimBase = hasAlbumTint
+          ? albumSurface(albumColor, bgBlend * 0.5)
+          : const Color(0xFF07080A);
       return Stack(
         children: [
           Positioned.fill(
-            child: (song.albumArt != null || song.filePath != null)
-                ? AmbientBackground(song: song)
-                : Container(
-                    decoration: const BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [Color(0xFF181818), AppColors.background],
-                      ),
-                    ),
-                    child: const Center(
-                      child: FlickArtworkPlaceholder(size: 96, opacity: 0.22),
-                    ),
-                  ),
+            child: _buildFluidBackground(song, albumColor, bgBlend),
+          ),
+          Positioned.fill(
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: sideImmersiveLayout
+                      ? LinearGradient(
+                          begin: Alignment.centerLeft,
+                          end: Alignment.centerRight,
+                          colors: [
+                            Colors.transparent,
+                            Colors.transparent,
+                            scrimBase.withValues(alpha: 0.3),
+                            scrimBase.withValues(alpha: 0.78),
+                          ],
+                          stops: const [0.0, 0.42, 0.68, 1.0],
+                        )
+                      : LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            scrimBase.withValues(alpha: 0.58),
+                            scrimBase.withValues(alpha: 0.22),
+                            Colors.transparent,
+                            Colors.transparent,
+                            scrimBase.withValues(alpha: 0.3),
+                            scrimBase.withValues(alpha: 0.82),
+                          ],
+                          stops: const [0.0, 0.14, 0.3, 0.6, 0.8, 1.0],
+                        ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+
+    if (_playerScreenMode == PlayerScreenMode.artworkCard) {
+      final hasArtSource = song.albumArt != null || song.filePath != null;
+      final background = hasArtSource
+          ? AmbientBackground(song: song)
+          : Container(
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0xFF181818), AppColors.background],
+                ),
+              ),
+              child: const Center(
+                child: FlickArtworkPlaceholder(size: 96, opacity: 0.22),
+              ),
+            );
+      return Stack(
+        children: [
+          Positioned.fill(
+            child: artworkCardFluidEnabled
+                ? _buildFluidBackground(
+                    song,
+                    albumColor,
+                    bgBlend,
+                    fallback: hasArtSource ? null : background,
+                  )
+                : background,
           ),
           Positioned.fill(
             child: DecoratedBox(
@@ -1127,6 +1209,13 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
     final immersiveBackgroundStyle = ImmersiveBackgroundStyleX.fromStorageValue(
       appPrefs.immersiveBackgroundStyle,
     );
+    final diffuseAvailable =
+        ref.watch(diffuseWallpaperAvailableProvider).value ?? false;
+    final effectiveBackgroundStyle =
+        !diffuseAvailable &&
+            immersiveBackgroundStyle == ImmersiveBackgroundStyle.fluid
+        ? ImmersiveBackgroundStyle.colorGradient
+        : immersiveBackgroundStyle;
 
     final colorMode = ref.watch(albumColorModeProvider);
     final dominantColor = ref.watch(albumDominantColorSyncProvider);
@@ -1223,7 +1312,8 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
                   visMove,
                   showImmersiveFullView,
                   showVisualizerOnly,
-                  immersiveBackgroundStyle,
+                  effectiveBackgroundStyle,
+                  appPrefs.artworkCardFluidEnabled && diffuseAvailable,
                 ),
               ),
             );
@@ -1245,6 +1335,7 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
     bool showImmersiveFullView,
     bool showVisualizerOnly,
     ImmersiveBackgroundStyle backgroundStyle,
+    bool artworkCardFluidEnabled,
   ) {
     final visualizationMode =
         _isVisualizationMode && appPrefs.visualizerEnabled;
@@ -1320,6 +1411,7 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
       visMove,
       appPrefs.animatedAlbumArt && appPrefs.animationsEnabled,
       backgroundStyle,
+      artworkCardFluidEnabled,
     );
 
     if (showVisualizerOnly) {
