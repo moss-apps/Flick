@@ -68,6 +68,12 @@ class AudioSessionManager {
   String? get fallbackReason => fallbackReasonNotifier.value;
   AudioEngineType? get fallbackRequestedMode => _fallbackRequestedMode;
 
+  /// The player disposed its engine for an external live source. Preserve the
+  /// user's selected mode, but require a fresh engine on their next local play.
+  void markEngineDetached() {
+    initializedModeNotifier.value = null;
+  }
+
   void _debugLog(String message) {
     devLog(message);
   }

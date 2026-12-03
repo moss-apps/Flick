@@ -16,6 +16,7 @@ import 'package:flick/services/car/car_models.dart';
 import 'package:flick/services/notification_service.dart';
 import 'package:flick/services/floating_player_service.dart';
 import 'package:flick/services/android_audio_device_service.dart';
+import 'package:flick/services/app_router_service.dart';
 import 'package:flick/services/bluetooth_service.dart';
 import 'package:flick/services/audio_engine_manager.dart';
 import 'package:flick/services/audio_session_manager.dart';
@@ -569,6 +570,7 @@ class PlayerService {
 
   PlayerService._internal()
     : _uac2Service = Uac2Service.instance,
+      _appRouterService = AppRouterService.instance,
       _rustAudioService = RustAudioService(),
       _audioSessionActivationOverride = null,
       _interruptionResumerOverride = null,
@@ -581,6 +583,7 @@ class PlayerService {
     _bindPlaybackState();
     _init();
     _watchUsbIdleRelease();
+    _appRouterService.blocksPlayback.addListener(_onAppRouterOwnershipChanged);
   }
 
   /// Exercise route handoffs after launch without starting native engines.
@@ -591,10 +594,12 @@ class PlayerService {
     RustAudioService? rustAudioService,
     AndroidAudioEngine? androidAudioEngine,
     AudioEngineManager? playbackManager,
+    AppRouterService? appRouterService,
     Future<bool> Function(bool active)? audioSessionActivation,
     Future<void> Function()? interruptionResumer,
     bool directUsb = false,
   }) : _uac2Service = uac2Service,
+       _appRouterService = appRouterService ?? AppRouterService.instance,
        _rustAudioService = rustAudioService ?? RustAudioService(),
        _audioSessionActivationOverride = audioSessionActivation,
        _interruptionResumerOverride = interruptionResumer,
@@ -604,6 +609,7 @@ class PlayerService {
     _audioInitialized = true;
     _androidEngine = androidAudioEngine;
     _watchUsbIdleRelease();
+    _appRouterService.blocksPlayback.addListener(_onAppRouterOwnershipChanged);
   }
 
   just_audio.AudioPlayer? _justAudioPlayer;
@@ -633,6 +639,7 @@ class PlayerService {
   final Future<void> Function()? _interruptionResumerOverride;
   final bool _testDirectUsb;
   final Uac2Service _uac2Service;
+  final AppRouterService _appRouterService;
   final CastingService _castingService = CastingService.instance;
   bool get isCasting => _castingService.isActive;
   final ColorExtractionService _colorExtractionService =
@@ -1667,7 +1674,10 @@ class PlayerService {
     if (_floatingPlayerActive) {
       await _deactivateFloatingPlayer();
     }
-    unawaited(_restoreBitPerfectEngineAfterForeground());
+    await _appRouterService.refresh();
+    if (!_appRouterService.blocksLocalPlayback) {
+      unawaited(_restoreBitPerfectEngineAfterForeground());
+    }
   }
 
   /// One UI suspends userspace USB transfers while the app is backgrounded,
@@ -2114,11 +2124,13 @@ class PlayerService {
   /// paths (native DIRECT AudioTrack / ALSA direct) that can preempt the
   /// native stream, so suppress it unless the user explicitly opted in.
   void _updateMotionArtSuppression() {
-    final suppressed = shouldSuppressMotionArt(
-      bitPerfectEnabled: isBitPerfectModeEnabled,
-      engine: currentEngineType,
-      allowDuringBitPerfect: _motionArtDuringBitPerfect,
-    );
+    final suppressed =
+        _appRouterService.blocksLocalPlayback ||
+        shouldSuppressMotionArt(
+          bitPerfectEnabled: isBitPerfectModeEnabled,
+          engine: currentEngineType,
+          allowDuringBitPerfect: _motionArtDuringBitPerfect,
+        );
     if (motionArtSuppressedNotifier.value != suppressed) {
       motionArtSuppressedNotifier.value = suppressed;
     }
@@ -2184,6 +2196,7 @@ class PlayerService {
 
   Future<void> _prepareForAppLaunchInternal() async {
     await initAudio();
+    if (_appRouterService.blocksLocalPlayback) return;
     if (Platform.isAndroid && !_sessionManager.selectedMode.usesRustBackend) {
       await _ensureAndroidPlayer();
     }
@@ -2303,6 +2316,7 @@ class PlayerService {
     _debugLog('[Engine] Initializing audio manager');
 
     try {
+      await _appRouterService.initialize();
       await Future.wait<void>([
         _preferencesService.initializeDeveloperModeCache(),
         _preferencesService.initializeKillIsochronousUsbOnQuitCache(),
@@ -2352,7 +2366,7 @@ class PlayerService {
       _playbackManager.publishIdleState(_sessionManager.selectedMode);
       _audioInitialized = true;
       await _refreshAudioOutputDiagnostics(reason: 'audio initialized');
-      if (Platform.isAndroid) {
+      if (Platform.isAndroid && !_appRouterService.blocksLocalPlayback) {
         final info = await AndroidAudioDeviceService.instance.refresh();
         await _maybeApplyPhysicalOutputGuard(info, force: true);
       }
@@ -3194,7 +3208,9 @@ class PlayerService {
     AudioEngineType? playbackMode,
     bool? passthroughActive,
   }) async {
+    if (_appRouterService.blocksLocalPlayback) return;
     await _waitForPhysicalOutputVolumeGuard();
+    if (_appRouterService.blocksLocalPlayback) return;
     if (_physicalOutputVolumeSafetyBlocked || _usbIdleSuspended) return;
     // Route callbacks can wait behind the output guard. Take their authority
     // from the current route, since a callback queued before the DAC was
@@ -3535,6 +3551,7 @@ class PlayerService {
     AndroidPlaybackDeviceInfo info, {
     bool force = false,
   }) async {
+    if (_appRouterService.blocksLocalPlayback) return;
     if (!info.hasPhysicalOutput) {
       // AndroidAudioDeviceService emits the [unknown] placeholder when a
       // platform refresh fails. Keep the key so that transient failure cannot
@@ -3753,6 +3770,10 @@ class PlayerService {
     Map<String, dynamic>? debugStateOverride,
   }) async {
     final generation = ++_audioOutputDiagnosticsGeneration;
+    if (_appRouterService.blocksLocalPlayback) {
+      audioOutputDiagnosticsNotifier.value = null;
+      return;
+    }
     final usbIdle = _usbIdleSuspended;
     final mode = currentEngineType;
     final activeEngineType = _playbackManager.activeEngineType ?? mode;
@@ -4147,7 +4168,8 @@ class PlayerService {
           )
         : null;
 
-    if (generation != _audioOutputDiagnosticsGeneration) {
+    if (generation != _audioOutputDiagnosticsGeneration ||
+        _appRouterService.blocksLocalPlayback) {
       return;
     }
 
@@ -4469,6 +4491,7 @@ class PlayerService {
   void syncRustPlaybackStateForTesting() => _handleRustPlaybackStateChanged();
 
   void _handleRustPlaybackStateChanged() {
+    if (_appRouterService.blocksLocalPlayback) return;
     if (!_usingRustBackend || _usbIdleSuspended) return;
 
     final rustState = _rustAudioService.stateNotifier.value;
@@ -4510,6 +4533,7 @@ class PlayerService {
       _handleDirectUsbRuntimeFailure(message);
 
   Future<void> _handleDirectUsbRuntimeFailure(String message) {
+    if (_appRouterService.blocksLocalPlayback) return Future.value();
     _midStreamUsbFallbackActive = true;
     final failedEngine = _rustEngine;
     final normalized = message.toLowerCase();
@@ -4520,7 +4544,8 @@ class PlayerService {
     final generation = _usbConnectionGeneration;
     return _enqueuePlaybackRequest(() async {
       try {
-        if (generation != _usbConnectionGeneration ||
+        if (_appRouterService.blocksLocalPlayback ||
+            generation != _usbConnectionGeneration ||
             _sessionManager.initializedMode != AudioEngineType.usbDacExperimental ||
             !identical(failedEngine, _rustEngine)) {
           return;
@@ -4574,6 +4599,7 @@ class PlayerService {
       if (_usingRustBackend) unawaited(handleRustCrossfadeStarted(from, to));
     };
     _rustAudioService.onError = (message) {
+      if (_appRouterService.blocksLocalPlayback) return;
       _debugLog('[PlayerService] Rust backend error: $message');
       // The in-flight direct-only attempt owns its startup failure. Do not
       // let the generic error listener queue a second recovery or fallback.
@@ -4613,6 +4639,7 @@ class PlayerService {
     _playbackDiagnosticsDebounceTimer = null;
     _playbackStateSubscription?.cancel();
     _playbackStateSubscription = _playbackManager.playbackState.listen((state) {
+      if (_appRouterService.blocksLocalPlayback) return;
       _captureActiveDirectUsbPlayback();
       final previous = _lastPlaybackState;
       _lastPlaybackState = state;
@@ -5102,6 +5129,50 @@ class PlayerService {
     }
     await _refreshAudioOutputDiagnostics(reason: 'playback stopped');
     cancelSleepTimer();
+  }
+
+  void _onAppRouterOwnershipChanged() {
+    _updateMotionArtSuppression();
+    if (!_appRouterService.blocksLocalPlayback) return;
+    ++_audioOutputDiagnosticsGeneration;
+    audioOutputDiagnosticsNotifier.value = null;
+    _cancelUsbReconnect();
+    _cancelUsbIdleReleaseTimer();
+    _wasPlayingBeforeAudioInterruption = false;
+    _audioInterruptionGeneration++;
+  }
+
+  /// Stop and fully detach local output without changing its playlist or mode.
+  /// AppRouterService reserves playback before calling this serialized handoff.
+  Future<void> prepareForAppRouter() {
+    _cancelUsbReconnect();
+    return _enqueuePlaybackRequest(() async {
+      if (_castingService.isActive) {
+        throw StateError('Stop casting before starting App Router.');
+      }
+      final song = currentSongNotifier.value;
+      final position = positionNotifier.value;
+      await _audioInitInFlight;
+      await _stopPlaybackInternal();
+      await _playbackManager.detachEngine(disposeCurrent: false);
+      await _disposeUsbEngine();
+      await _disposeAndroidEngine();
+      _usingRustBackend = false;
+      await _deactivateAndroidAudioSession();
+      await _uac2Service.releaseAndroidDirectUsbRuntime();
+      _sessionManager.markEngineDetached();
+      if (song != null) _rememberRestoredPlaybackContext(song, position);
+      audioOutputDiagnosticsNotifier.value = null;
+    }, propagateErrors: true);
+  }
+
+  Future<void> _requireLocalPlayback() async {
+    await _appRouterService.initialize();
+    await _appRouterService.refresh();
+    if (_appRouterService.blocksLocalPlayback) {
+      isNetworkLoadingNotifier.value = false;
+      throw StateError('Stop App Router before playing music in Flick.');
+    }
   }
 
   /// Build audio sources for the playlist (gapless playback).
@@ -6000,6 +6071,9 @@ class PlayerService {
     required bool initializeNewEngine,
     required String reason,
   }) async {
+    if (initializeNewEngine && _appRouterService.blocksLocalPlayback) {
+      throw StateError('App Router owns audio output.');
+    }
     _cancelUsbIdleReleaseTimer();
     _releasedUsbOutput = null;
     if (!initializeNewEngine) {
@@ -6134,6 +6208,9 @@ class PlayerService {
     required String reason,
     _UsbReconnectAttempt? reconnect,
   }) async {
+    if (_appRouterService.blocksLocalPlayback) {
+      throw StateError('App Router owns audio output.');
+    }
     final preparedEngine = await _prepareRequestedEngineForSong(
       desiredEngine,
       song: song,
@@ -6486,6 +6563,7 @@ class PlayerService {
     Song song,
     Future<void> Function() start,
   ) async {
+    await _requireLocalPlayback();
     if (song.filePath == null) {
       throw StateError('The track has no audio source');
     }
@@ -6532,6 +6610,7 @@ class PlayerService {
     bool atCurrentIndex = false,
     bool propagateErrors = false,
   }) async {
+    await _requireLocalPlayback();
     final playbackIntent = _usbPlaybackIntentRevision;
     await initAudio();
     await _ensurePhysicalOutputVolumeBeforePlayback();
@@ -7053,6 +7132,7 @@ class PlayerService {
     Duration? retainedPosition,
     bool Function()? canStart,
   }) async {
+    await _requireLocalPlayback();
     final playbackIntent = _usbPlaybackIntentRevision;
     bool requestIsCurrent() =>
         (reconnect?.isCurrent() ?? true) && (canStart?.call() ?? true);
@@ -7415,6 +7495,7 @@ class PlayerService {
     required Duration initialPosition,
     bool autoResumeAfterFallback = true,
   }) async {
+    if (_appRouterService.blocksLocalPlayback) return false;
     if (!Platform.isAndroid ||
         currentEngineType != AudioEngineType.usbDacExperimental) {
       return false;
@@ -7511,6 +7592,7 @@ class PlayerService {
     required Song? song,
     required Duration initialPosition,
   }) async {
+    if (_appRouterService.blocksLocalPlayback) return false;
     if (!Platform.isAndroid || !_usingRustBackend) {
       return false;
     }
@@ -7548,6 +7630,7 @@ class PlayerService {
       if (!forceFallback) {
         try {
           await _rustAudioService.prepareEngine();
+          if (_appRouterService.blocksLocalPlayback) return false;
           revived = true;
         } catch (e) {
           _debugLog('[Engine] Rust engine respawn failed: $e');
@@ -7576,6 +7659,7 @@ class PlayerService {
       }
 
       if (!revived) {
+        if (_appRouterService.blocksLocalPlayback) return false;
         await _rustAudioService.setHighResMode(false);
         await _sessionManager.recordFallback(
           requestedMode: currentEngineType,
@@ -7594,6 +7678,7 @@ class PlayerService {
 
       if (song != null) {
         await _prepareImmediatePlaybackAsset(song);
+        if (_appRouterService.blocksLocalPlayback) return false;
         await _runWithSuppressedSequenceStateUpdates(() async {
           await _playbackManager.playTrack(
             song,
@@ -9049,6 +9134,7 @@ class PlayerService {
   }
 
   void dispose() {
+    _appRouterService.blocksPlayback.removeListener(_onAppRouterOwnershipChanged);
     _playbackDiagnosticsDebounceTimer?.cancel();
     _playbackDiagnosticsDebounceTimer = null;
     _queueDebounceTimer?.cancel();
