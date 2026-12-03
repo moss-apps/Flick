@@ -12542,8 +12542,20 @@
   "@discordRichPresence": {
     "description": "lib/features/settings/widgets/discord_presence_settings_tile.dart"
   },
-  "discordRichPresenceSubtitle": "Show what you're listening to on your Discord profile. Requires the Discord app.",
+  "discordRichPresenceSubtitle": "Show what you're listening to on your Discord profile. Tap for more information and setup steps.",
   "@discordRichPresenceSubtitle": {
+    "description": "lib/features/settings/widgets/discord_presence_settings_tile.dart"
+  },
+  "discordPresenceSheetIntro": "Show your current track, artist, album, artwork, and elapsed time on your Discord profile.",
+  "@discordPresenceSheetIntro": {
+    "description": "lib/features/settings/widgets/discord_presence_settings_tile.dart"
+  },
+  "discordPresenceSetupHeading": "Setup",
+  "@discordPresenceSetupHeading": {
+    "description": "lib/features/settings/widgets/discord_presence_settings_tile.dart"
+  },
+  "discordPresenceSetupBody": "1. Install the Discord Android app and sign in on this device.\n2. Play a track in Flick.\n3. Turn on Discord Rich Presence.\n4. Open your Discord profile to check it. Pausing or stopping clears it.\n\nIf it stays unavailable, this build was compiled without the Discord Social SDK. A custom build needs discord_partner_sdk.aar (Social SDK 1.10.18247 or newer; latest 1.11.24259 as of Nov 2026) and a Discord Application ID.",
+  "@discordPresenceSetupBody": {
     "description": "lib/features/settings/widgets/discord_presence_settings_tile.dart"
   },
   "discordPresenceHowItWorksHeading": "How it works",
@@ -12556,6 +12568,22 @@
   },
   "discordPresencePrivacyHeading": "Privacy",
   "@discordPresencePrivacyHeading": {
+    "description": "lib/features/settings/widgets/discord_presence_settings_tile.dart"
+  },
+  "discordPresenceDocsHeading": "Official Discord documentation",
+  "@discordPresenceDocsHeading": {
+    "description": "lib/features/settings/widgets/discord_presence_settings_tile.dart"
+  },
+  "discordPresenceDocsMobileLabel": "Discord Social SDK on Mobile",
+  "@discordPresenceDocsMobileLabel": {
+    "description": "lib/features/settings/widgets/discord_presence_settings_tile.dart"
+  },
+  "discordPresenceDocsPresenceLabel": "Rich Presence without authentication",
+  "@discordPresenceDocsPresenceLabel": {
+    "description": "lib/features/settings/widgets/discord_presence_settings_tile.dart"
+  },
+  "discordPresenceDocsReleasesLabel": "Social SDK release notes",
+  "@discordPresenceDocsReleasesLabel": {
     "description": "lib/features/settings/widgets/discord_presence_settings_tile.dart"
   },
   "integrationsDiscordHeading": "Discord",

@@ -40,10 +40,17 @@ void main() {
     await tester.tap(find.text(copy.discordRichPresence));
     await tester.pumpAndSettle();
 
+    expect(find.text(copy.discordPresenceSheetIntro), findsOneWidget);
+    expect(find.text(copy.discordPresenceSetupHeading), findsOneWidget);
+    expect(find.text(copy.discordPresenceSetupBody), findsOneWidget);
     expect(find.text(copy.discordPresenceHowItWorksHeading), findsOneWidget);
     expect(find.text(copy.discordPresenceHowItWorksBody), findsOneWidget);
     expect(find.text(copy.discordPresencePrivacyHeading), findsOneWidget);
     expect(find.text(copy.integrationsDiscordBody), findsOneWidget);
+    expect(find.text(copy.discordPresenceDocsHeading), findsOneWidget);
+    expect(find.text(copy.discordPresenceDocsMobileLabel), findsOneWidget);
+    expect(find.text(copy.discordPresenceDocsPresenceLabel), findsOneWidget);
+    expect(find.text(copy.discordPresenceDocsReleasesLabel), findsOneWidget);
     expect(
       tester.widget<CustomSwitch>(find.byType(CustomSwitch)).value,
       isFalse,

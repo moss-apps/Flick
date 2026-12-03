@@ -10113,7 +10113,18 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get discordRichPresenceSubtitle =>
-      'Ipakita sa Discord profile mo ang pinapakinggan mo. Kailangan ang Discord app.';
+      'Ipakita sa Discord profile mo ang pinapakinggan mo. I-tap para sa karagdagang impormasyon at mga hakbang sa setup.';
+
+  @override
+  String get discordPresenceSheetIntro =>
+      'Ipakita sa Discord profile mo ang kasalukuyang kanta, artist, album, album art, at elapsed time.';
+
+  @override
+  String get discordPresenceSetupHeading => 'Setup';
+
+  @override
+  String get discordPresenceSetupBody =>
+      '1. I-install at mag-sign in sa Discord Android app sa device na ito.\n2. Magpatugtog ng kanta sa Flick.\n3. I-on ang Discord Rich Presence.\n4. Buksan ang Discord profile mo para tingnan. Nabubura ito kapag nag-pause o nag-stop.\n\nKung wala pa rin itong lumalabas, maaaring hindi kasama sa build na ito ang Discord Social SDK. Kailangan ng custom build ng discord_partner_sdk.aar (Social SDK 1.10.18247 o mas bago; pinakabago 1.11.24259, Nob. 2026) at Discord Application ID.';
 
   @override
   String get discordPresenceHowItWorksHeading => 'Paano ito gumagana';
@@ -10124,6 +10135,20 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get discordPresencePrivacyHeading => 'Privacy';
+
+  @override
+  String get discordPresenceDocsHeading =>
+      'Opisyal na dokumentasyon ng Discord';
+
+  @override
+  String get discordPresenceDocsMobileLabel => 'Discord Social SDK sa Mobile';
+
+  @override
+  String get discordPresenceDocsPresenceLabel =>
+      'Rich Presence nang walang authentication';
+
+  @override
+  String get discordPresenceDocsReleasesLabel => 'Social SDK release notes';
 
   @override
   String get integrationsDiscordHeading => 'Discord';

@@ -16883,8 +16883,26 @@ abstract class AppLocalizations {
   /// lib/features/settings/widgets/discord_presence_settings_tile.dart
   ///
   /// In en, this message translates to:
-  /// **'Show what you\'re listening to on your Discord profile. Requires the Discord app.'**
+  /// **'Show what you\'re listening to on your Discord profile. Tap for more information and setup steps.'**
   String get discordRichPresenceSubtitle;
+
+  /// lib/features/settings/widgets/discord_presence_settings_tile.dart
+  ///
+  /// In en, this message translates to:
+  /// **'Show your current track, artist, album, artwork, and elapsed time on your Discord profile.'**
+  String get discordPresenceSheetIntro;
+
+  /// lib/features/settings/widgets/discord_presence_settings_tile.dart
+  ///
+  /// In en, this message translates to:
+  /// **'Setup'**
+  String get discordPresenceSetupHeading;
+
+  /// lib/features/settings/widgets/discord_presence_settings_tile.dart
+  ///
+  /// In en, this message translates to:
+  /// **'1. Install the Discord Android app and sign in on this device.\n2. Play a track in Flick.\n3. Turn on Discord Rich Presence.\n4. Open your Discord profile to check it. Pausing or stopping clears it.\n\nIf it stays unavailable, this build was compiled without the Discord Social SDK. A custom build needs discord_partner_sdk.aar (Social SDK 1.10.18247 or newer; latest 1.11.24259 as of Nov 2026) and a Discord Application ID.'**
+  String get discordPresenceSetupBody;
 
   /// lib/features/settings/widgets/discord_presence_settings_tile.dart
   ///
@@ -16903,6 +16921,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Privacy'**
   String get discordPresencePrivacyHeading;
+
+  /// lib/features/settings/widgets/discord_presence_settings_tile.dart
+  ///
+  /// In en, this message translates to:
+  /// **'Official Discord documentation'**
+  String get discordPresenceDocsHeading;
+
+  /// lib/features/settings/widgets/discord_presence_settings_tile.dart
+  ///
+  /// In en, this message translates to:
+  /// **'Discord Social SDK on Mobile'**
+  String get discordPresenceDocsMobileLabel;
+
+  /// lib/features/settings/widgets/discord_presence_settings_tile.dart
+  ///
+  /// In en, this message translates to:
+  /// **'Rich Presence without authentication'**
+  String get discordPresenceDocsPresenceLabel;
+
+  /// lib/features/settings/widgets/discord_presence_settings_tile.dart
+  ///
+  /// In en, this message translates to:
+  /// **'Social SDK release notes'**
+  String get discordPresenceDocsReleasesLabel;
 
   /// lib/features/settings/screens/integrations_settings_screen.dart
   ///
