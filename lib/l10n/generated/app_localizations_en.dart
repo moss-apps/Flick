@@ -9820,5 +9820,5 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get integrationsDiscordBody =>
-      'While playback is active, Flick sends Discord your current track, artist, album, and album art, plus a live elapsed timer. Nothing is sent until you turn this on.';
+      'While playback is active, Flick sends Discord your current track, artist, album, and album art, plus a live elapsed timer. If the album art is stored only on your device, Flick looks the album up on the public Apple iTunes Search API. Nothing is sent until you turn this on.';
 }

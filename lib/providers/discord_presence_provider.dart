@@ -63,7 +63,7 @@ final discordPresenceEnabledProvider =
 /// 250 ms position tick. Presence is re-published only when the track, play
 /// state, artwork, or playback position (a seek) changes.
 class DiscordPresenceController {
-  DiscordPresenceController(this._ref) {
+  DiscordPresenceController(this._ref, this._service) {
     _lifecycle = AppLifecycleListener(onResume: _handleResume);
     _ref.listen<PlayerState>(
       playerProvider,
@@ -78,6 +78,7 @@ class DiscordPresenceController {
   }
 
   final Ref _ref;
+  final DiscordPresenceService _service;
   late final AppLifecycleListener _lifecycle;
 
   bool _enabled = false;
@@ -91,9 +92,6 @@ class DiscordPresenceController {
   bool _lastPlaying = false;
   int _lastPositionMs = 0;
   DateTime _lastPositionAt = DateTime.now();
-
-  DiscordPresenceService get _service =>
-      _ref.read(discordPresenceServiceProvider);
 
   void _handleEnabledChanged(bool enabled) {
     _enabled = enabled;
@@ -274,7 +272,10 @@ class DiscordPresenceController {
 final discordPresenceControllerProvider = Provider<DiscordPresenceController>((
   ref,
 ) {
-  final controller = DiscordPresenceController(ref);
+  final controller = DiscordPresenceController(
+    ref,
+    ref.read(discordPresenceServiceProvider),
+  );
   ref.onDispose(controller.dispose);
   return controller;
 });
