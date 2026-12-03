@@ -49,6 +49,7 @@ import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.media.MediaMetadataRetriever
 import android.media.MediaScannerConnection
+import android.media.projection.MediaProjectionManager
 import android.database.ContentObserver
 import android.database.Cursor
 import android.os.Handler
@@ -114,6 +115,11 @@ class MainActivity: FlutterActivity() {
     private val REQUEST_OPEN_DOCUMENT = 1003
     private val REQUEST_CREATE_DOCUMENT = 1004
     private val REQUEST_OVERLAY_PERMISSION = 1005
+    private val REQUEST_APP_ROUTER_CAPTURE = 1006
+    private var pendingAppRouterResult: MethodChannel.Result? = null
+    private var appRouterConsentPending = false
+    private var pendingAppRouterUid = -1
+    private var pendingAppRouterHardwareVolume = 0.40
 
     private var pendingDocumentTreeResult: MethodChannel.Result? = null
     private var pendingOpenDocumentResult: MethodChannel.Result? = null
@@ -702,7 +708,28 @@ class MainActivity: FlutterActivity() {
         // UAC 2.0 USB Host API (Android): list devices and request permission
         uac2Channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, UAC2_CHANNEL)
         uac2Channel?.setMethodCallHandler { call, result ->
+            if (AppRouterRuntime.ownsUsb && call.method in setOf(
+                    "activateDirectUsb", "deactivateDirectUsb", "setExclusiveDacMode",
+                    "setDirectUsbPlaybackFormat", "clearDirectUsbPlaybackFormat",
+                    "setDirectUsbPlaybackActive", "markDirectUsbFallback",
+                    "setDirectUsbReconnectTarget",
+                )) {
+                result.error("APP_ROUTER_BUSY", "Stop App Router before changing local playback.", null)
+                return@setMethodCallHandler
+            }
             when (call.method) {
+                "listAppRouterApps" -> result.success(listAppRouterApps())
+                "getAppRouterState" -> result.success(AppRouterRuntime.snapshot())
+                "startAppRouter" -> beginAppRouter(
+                    call.argument<String>("packageName"),
+                    call.argument<String>("deviceName"),
+                    call.argument<Double>("restoreVolume"),
+                    result,
+                )
+                "stopAppRouter" -> {
+                    stopAppRouter()
+                    result.success(AppRouterRuntime.snapshot())
+                }
                 "listDevices" -> {
                     val refresh = call.argument<Boolean>("refresh") ?: false
                     val devices = listUac2Devices(refresh)
@@ -1186,7 +1213,9 @@ class MainActivity: FlutterActivity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
 
-        if (requestCode == REQUEST_OPEN_DOCUMENT_TREE) {
+        if (requestCode == REQUEST_APP_ROUTER_CAPTURE) {
+            finishAppRouterConsent(resultCode, data)
+        } else if (requestCode == REQUEST_OPEN_DOCUMENT_TREE) {
             if (resultCode == RESULT_OK && data?.data != null) {
                 val uri = data.data!!
                 pendingDocumentTreeResult?.success(uri.toString())
@@ -1213,6 +1242,148 @@ class MainActivity: FlutterActivity() {
         } else if (requestCode == REQUEST_OVERLAY_PERMISSION) {
             pendingOverlayPermissionResult?.success(Settings.canDrawOverlays(this))
             pendingOverlayPermissionResult = null
+        }
+    }
+
+    private fun listAppRouterApps(): List<Map<String, Any>> {
+        if (Build.VERSION.SDK_INT < 29) return emptyList()
+        val query = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        @Suppress("DEPRECATION")
+        return packageManager.queryIntentActivities(query, 0)
+            .filter { it.activityInfo.applicationInfo.uid != applicationInfo.uid }
+            .distinctBy { it.activityInfo.packageName }
+            .map {
+                mapOf(
+                    "packageName" to it.activityInfo.packageName,
+                    "label" to it.loadLabel(packageManager).toString(),
+                )
+            }
+            .sortedBy { (it["label"] as String).lowercase() }
+    }
+
+    private fun appRouterEnabled(): Boolean =
+        getSharedPreferences("FlutterSharedPreferences", MODE_PRIVATE)
+            .getBoolean("flutter.app_router_enabled", false)
+
+    private fun beginAppRouter(
+        packageName: String?,
+        deviceName: String?,
+        restoreVolume: Double?,
+        result: MethodChannel.Result,
+    ) {
+        if (Build.VERSION.SDK_INT < 29) {
+            result.error("UNSUPPORTED", "App Router requires Android 10 or newer.", null)
+            return
+        }
+        if (!appRouterEnabled() ||
+            checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            result.error("PERMISSION_REQUIRED", "Enable App Router and grant audio-capture permission first.", null)
+            return
+        }
+        if (AppRouterRuntime.ownsUsb || pendingAppRouterResult != null || appRouterConsentPending) {
+            result.error("APP_ROUTER_BUSY", "A router session is already starting or running.", null)
+            return
+        }
+        if (packageName == null || deviceName == null ||
+            listAppRouterApps().none { it["packageName"] == packageName } ||
+            (restoreVolume != null && (!restoreVolume.isFinite() || restoreVolume !in 0.0..1.0))) {
+            result.error("INVALID_ARGUMENT", "Choose a source app and a connected USB DAC.", null)
+            return
+        }
+        try {
+            @Suppress("DEPRECATION")
+            val app = packageManager.getApplicationInfo(packageName, 0)
+            check(app.uid != applicationInfo.uid)
+            AppRouterRuntime.ownsUsb = true
+            AppRouterRuntime.phase = "awaitingConsent"
+            AppRouterRuntime.sourcePackage = packageName
+            AppRouterRuntime.sourceLabel = packageManager.getApplicationLabel(app).toString()
+            AppRouterRuntime.deviceName = deviceName
+            AppRouterRuntime.error = null
+            AppRouterRuntime.nonSilentSamples = 0
+            AppRouterRuntime.capturedSamples = 0
+            AppRouterRuntime.stopRequested = false
+            AppRouterRuntime.serviceStarted = false
+            AppRouterRuntime.phoneOutputSilenced = false
+            AppRouterRuntime.beginDiagnostics(this)
+            pendingAppRouterUid = app.uid
+            pendingAppRouterHardwareVolume = restoreVolume ?: 0.40
+            pendingAppRouterResult = result
+            abandonDirectUsbAudioFocus()
+            val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+            appRouterConsentPending = true
+            startActivityForResult(manager.createScreenCaptureIntent(), REQUEST_APP_ROUTER_CAPTURE)
+        } catch (error: Exception) {
+            appRouterConsentPending = false
+            pendingAppRouterResult = null
+            AppRouterRuntime.ownsUsb = false
+            AppRouterRuntime.phase = "error"
+            AppRouterRuntime.error = error.message
+            AppRouterRuntime.finishDiagnostics("startup_failed")
+            result.error("CAPTURE_FAILED", error.message, null)
+        }
+    }
+
+    private fun finishAppRouterConsent(resultCode: Int, data: Intent?) {
+        // A cancelled prompt may still return later. Do not let a second start
+        // consume its consent or capture a different source with that token.
+        appRouterConsentPending = false
+        val result = pendingAppRouterResult ?: return
+        pendingAppRouterResult = null
+        if (Build.VERSION.SDK_INT < 29 || resultCode != RESULT_OK || data == null || !appRouterEnabled()) {
+            AppRouterRuntime.ownsUsb = false
+            AppRouterRuntime.phase = "stopped"
+            AppRouterRuntime.finishDiagnostics(if (appRouterEnabled()) "consent_denied" else "disabled")
+            result.success(AppRouterRuntime.snapshot())
+            return
+        }
+        AppRouterRuntime.phase = "starting"
+        val uid = pendingAppRouterUid
+        mainScope.launch {
+            try {
+                check(AppRouterRuntime.ownsUsb && !AppRouterRuntime.stopRequested) { "App Router start was cancelled." }
+                check(activateDirectUsb(
+                    checkNotNull(AppRouterRuntime.deviceName),
+                    restoreVolume = pendingAppRouterHardwareVolume,
+                )) { "Could not claim the USB DAC. Grant USB access and stop local playback first." }
+                check(AppRouterRuntime.ownsUsb && !AppRouterRuntime.stopRequested && appRouterEnabled()) {
+                    "App Router start was cancelled."
+                }
+                val start = Intent(this@MainActivity, AppRouterService::class.java)
+                    .setAction(AppRouterService.ACTION_START)
+                    .putExtra(AppRouterService.EXTRA_RESULT, resultCode)
+                    .putExtra(AppRouterService.EXTRA_CONSENT, data)
+                    .putExtra(AppRouterService.EXTRA_UID, uid)
+                AppRouterRuntime.serviceStarted = true
+                startForegroundService(start)
+                result.success(AppRouterRuntime.snapshot())
+            } catch (error: Exception) {
+                AppRouterRuntime.error = error.message
+                AppRouterRuntime.phase = "error"
+                // No service started: normal release still waits for native drain.
+                deactivateDirectUsb()
+                AppRouterRuntime.ownsUsb = false
+                AppRouterRuntime.serviceStarted = false
+                AppRouterRuntime.finishDiagnostics("startup_failed")
+                result.error("CAPTURE_FAILED", error.message, null)
+            }
+        }
+    }
+
+    private fun stopAppRouter(reason: String? = null) {
+        if (Build.VERSION.SDK_INT < 29 || !AppRouterRuntime.ownsUsb) return
+        AppRouterRuntime.stopRequested = true
+        AppRouterRuntime.diagnostics.requestStop(
+            reason ?: if (appRouterEnabled()) "user_stop" else "disabled",
+        )
+        if (AppRouterRuntime.phase == "awaitingConsent") {
+            AppRouterRuntime.ownsUsb = false
+            AppRouterRuntime.phase = "stopped"
+            AppRouterRuntime.finishDiagnostics()
+            pendingAppRouterResult?.success(AppRouterRuntime.snapshot())
+            pendingAppRouterResult = null
+        } else if (AppRouterRuntime.serviceStarted) {
+            startService(Intent(this, AppRouterService::class.java).setAction(AppRouterService.ACTION_STOP))
         }
     }
 
@@ -4244,7 +4415,7 @@ class MainActivity: FlutterActivity() {
     }
 
     private fun shouldHoldDirectUsbAudioFocus(): Boolean {
-        return activeDirectUsbDeviceName != null &&
+        return !AppRouterRuntime.ownsUsb && activeDirectUsbDeviceName != null &&
             (directUsbPlaybackActive || nativeIsRustDirectUsbSessionActive())
     }
 
@@ -5106,7 +5277,7 @@ class MainActivity: FlutterActivity() {
                         val detachedName = detachedDevice?.deviceName
                         val wasDirect = detachedName != null && detachedName == activeDirectUsbDeviceName
                         if (wasDirect) {
-                            deactivateDirectUsb()
+                            if (AppRouterRuntime.ownsUsb) stopAppRouter("usb_disconnected") else deactivateDirectUsb()
                         }
                         detachedName?.let { promptedUsbPermissionDeviceNames.remove(it) }
                         pendingUac2Permission?.takeIf { it.deviceName == detachedName }?.let {
@@ -5556,7 +5727,14 @@ class MainActivity: FlutterActivity() {
             Log.w("Bluetooth", "closeProfileProxy failed: ${e.message}")
         }
         a2dpProxy = null
-        if (killIsochronousUsbOnQuit) {
+        if (pendingAppRouterResult != null) {
+            pendingAppRouterResult?.error("CANCELLED", "Activity closed before capture consent.", null)
+            pendingAppRouterResult = null
+            AppRouterRuntime.ownsUsb = false
+            AppRouterRuntime.phase = "stopped"
+            AppRouterRuntime.finishDiagnostics("activity_destroyed")
+        }
+        if (killIsochronousUsbOnQuit && !AppRouterRuntime.ownsUsb) {
             deactivateDirectUsb()
         }
     }
@@ -5572,6 +5750,17 @@ class MainActivity: FlutterActivity() {
         private const val MAX_DIRECT_USB_VOLUME_OPERATIONS = 4
         private val directUsbVolumeDispatcher = Dispatchers.IO.limitedParallelism(1)
         private val directUsbVolumePermits = Semaphore(MAX_DIRECT_USB_VOLUME_OPERATIONS)
+
+        /** Called on the main thread, only after the router native session stopped. */
+        internal fun releaseAppRouterDirectUsb() {
+            directUsbConnection?.claims?.release()
+            directUsbConnection = null
+            directUsbReleasePending = false
+            DacVolumeKeys.state = null
+            directUsbReleaseWaiters.toList().also {
+                directUsbReleaseWaiters.clear()
+            }.forEach { it.success(true) }
+        }
 
         internal fun updateDacVolume(generation: Long?, percent: Int?) {
             if (generation == null) {
