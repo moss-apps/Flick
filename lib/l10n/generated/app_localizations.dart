@@ -16886,6 +16886,24 @@ abstract class AppLocalizations {
   /// **'Show what you\'re listening to on your Discord profile. Requires the Discord app.'**
   String get discordRichPresenceSubtitle;
 
+  /// lib/features/settings/widgets/discord_presence_settings_tile.dart
+  ///
+  /// In en, this message translates to:
+  /// **'How it works'**
+  String get discordPresenceHowItWorksHeading;
+
+  /// lib/features/settings/widgets/discord_presence_settings_tile.dart
+  ///
+  /// In en, this message translates to:
+  /// **'Install and sign in to the Discord Android app on this device. Play a track, then turn this on. Your Discord profile shows the track, artist, album, album art, and elapsed time. Pausing or stopping clears it.'**
+  String get discordPresenceHowItWorksBody;
+
+  /// lib/features/settings/widgets/discord_presence_settings_tile.dart
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy'**
+  String get discordPresencePrivacyHeading;
+
   /// lib/features/settings/screens/integrations_settings_screen.dart
   ///
   /// In en, this message translates to:

@@ -9259,6 +9259,16 @@ class AppLocalizationsZh extends AppLocalizations {
       '在 Discord 个人资料中显示你正在收听的内容。需要安装 Discord 应用。';
 
   @override
+  String get discordPresenceHowItWorksHeading => '工作原理';
+
+  @override
+  String get discordPresenceHowItWorksBody =>
+      '在此设备上安装并登录 Discord Android 应用。播放歌曲后开启此功能。你的 Discord 个人资料会显示歌曲、艺人、专辑、专辑封面和已播放时间。暂停或停止播放后会清除。';
+
+  @override
+  String get discordPresencePrivacyHeading => '隐私';
+
+  @override
   String get integrationsDiscordHeading => 'Discord';
 
   @override

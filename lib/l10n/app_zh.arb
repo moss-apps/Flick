@@ -2823,6 +2823,18 @@
   "@discordRichPresenceSubtitle": {
     "description": "lib/features/settings/widgets/discord_presence_settings_tile.dart"
   },
+  "discordPresenceHowItWorksHeading": "工作原理",
+  "@discordPresenceHowItWorksHeading": {
+    "description": "lib/features/settings/widgets/discord_presence_settings_tile.dart"
+  },
+  "discordPresenceHowItWorksBody": "在此设备上安装并登录 Discord Android 应用。播放歌曲后开启此功能。你的 Discord 个人资料会显示歌曲、艺人、专辑、专辑封面和已播放时间。暂停或停止播放后会清除。",
+  "@discordPresenceHowItWorksBody": {
+    "description": "lib/features/settings/widgets/discord_presence_settings_tile.dart"
+  },
+  "discordPresencePrivacyHeading": "隐私",
+  "@discordPresencePrivacyHeading": {
+    "description": "lib/features/settings/widgets/discord_presence_settings_tile.dart"
+  },
   "integrationsDiscordHeading": "Discord",
   "@integrationsDiscordHeading": {
     "description": "lib/features/settings/screens/integrations_settings_screen.dart"

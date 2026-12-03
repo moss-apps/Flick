@@ -2815,6 +2815,18 @@
   "@discordRichPresenceSubtitle": {
     "description": "lib/features/settings/widgets/discord_presence_settings_tile.dart"
   },
+  "discordPresenceHowItWorksHeading": "Paano ito gumagana",
+  "@discordPresenceHowItWorksHeading": {
+    "description": "lib/features/settings/widgets/discord_presence_settings_tile.dart"
+  },
+  "discordPresenceHowItWorksBody": "I-install at mag-sign in sa Discord Android app sa device na ito. Magpatugtog ng kanta, pagkatapos i-on ito. Makikita sa Discord profile mo ang kanta, artist, album, album art, at elapsed time. Nabubura ito kapag nag-pause o nag-stop.",
+  "@discordPresenceHowItWorksBody": {
+    "description": "lib/features/settings/widgets/discord_presence_settings_tile.dart"
+  },
+  "discordPresencePrivacyHeading": "Privacy",
+  "@discordPresencePrivacyHeading": {
+    "description": "lib/features/settings/widgets/discord_presence_settings_tile.dart"
+  },
   "integrationsDiscordHeading": "Discord",
   "@integrationsDiscordHeading": {
     "description": "lib/features/settings/screens/integrations_settings_screen.dart"

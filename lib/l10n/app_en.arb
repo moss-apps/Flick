@@ -12546,6 +12546,18 @@
   "@discordRichPresenceSubtitle": {
     "description": "lib/features/settings/widgets/discord_presence_settings_tile.dart"
   },
+  "discordPresenceHowItWorksHeading": "How it works",
+  "@discordPresenceHowItWorksHeading": {
+    "description": "lib/features/settings/widgets/discord_presence_settings_tile.dart"
+  },
+  "discordPresenceHowItWorksBody": "Install and sign in to the Discord Android app on this device. Play a track, then turn this on. Your Discord profile shows the track, artist, album, album art, and elapsed time. Pausing or stopping clears it.",
+  "@discordPresenceHowItWorksBody": {
+    "description": "lib/features/settings/widgets/discord_presence_settings_tile.dart"
+  },
+  "discordPresencePrivacyHeading": "Privacy",
+  "@discordPresencePrivacyHeading": {
+    "description": "lib/features/settings/widgets/discord_presence_settings_tile.dart"
+  },
   "integrationsDiscordHeading": "Discord",
   "@integrationsDiscordHeading": {
     "description": "lib/features/settings/screens/integrations_settings_screen.dart"

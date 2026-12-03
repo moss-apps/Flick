@@ -10125,6 +10125,16 @@ class AppLocalizationsEs extends AppLocalizations {
       'Muestra lo que escuchas en tu perfil de Discord. Requiere la app de Discord.';
 
   @override
+  String get discordPresenceHowItWorksHeading => 'Cómo funciona';
+
+  @override
+  String get discordPresenceHowItWorksBody =>
+      'Instala la app de Discord para Android e inicia sesión en este dispositivo. Reproduce una canción y activa esta opción. Tu perfil de Discord muestra la canción, el artista, el álbum, la carátula y el tiempo transcurrido. Al pausar o detener la reproducción, se borra.';
+
+  @override
+  String get discordPresencePrivacyHeading => 'Privacidad';
+
+  @override
   String get integrationsDiscordHeading => 'Discord';
 
   @override

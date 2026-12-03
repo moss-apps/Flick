@@ -10116,6 +10116,16 @@ class AppLocalizationsTl extends AppLocalizations {
       'Ipakita sa Discord profile mo ang pinapakinggan mo. Kailangan ang Discord app.';
 
   @override
+  String get discordPresenceHowItWorksHeading => 'Paano ito gumagana';
+
+  @override
+  String get discordPresenceHowItWorksBody =>
+      'I-install at mag-sign in sa Discord Android app sa device na ito. Magpatugtog ng kanta, pagkatapos i-on ito. Makikita sa Discord profile mo ang kanta, artist, album, album art, at elapsed time. Nabubura ito kapag nag-pause o nag-stop.';
+
+  @override
+  String get discordPresencePrivacyHeading => 'Privacy';
+
+  @override
   String get integrationsDiscordHeading => 'Discord';
 
   @override

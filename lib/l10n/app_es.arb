@@ -12550,6 +12550,18 @@
   "@discordRichPresenceSubtitle": {
     "description": "lib/features/settings/widgets/discord_presence_settings_tile.dart"
   },
+  "discordPresenceHowItWorksHeading": "Cómo funciona",
+  "@discordPresenceHowItWorksHeading": {
+    "description": "lib/features/settings/widgets/discord_presence_settings_tile.dart"
+  },
+  "discordPresenceHowItWorksBody": "Instala la app de Discord para Android e inicia sesión en este dispositivo. Reproduce una canción y activa esta opción. Tu perfil de Discord muestra la canción, el artista, el álbum, la carátula y el tiempo transcurrido. Al pausar o detener la reproducción, se borra.",
+  "@discordPresenceHowItWorksBody": {
+    "description": "lib/features/settings/widgets/discord_presence_settings_tile.dart"
+  },
+  "discordPresencePrivacyHeading": "Privacidad",
+  "@discordPresencePrivacyHeading": {
+    "description": "lib/features/settings/widgets/discord_presence_settings_tile.dart"
+  },
   "integrationsDiscordHeading": "Discord",
   "@integrationsDiscordHeading": {
     "description": "lib/features/settings/screens/integrations_settings_screen.dart"
