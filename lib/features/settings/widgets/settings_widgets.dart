@@ -112,6 +112,7 @@ class ToggleSetting extends StatelessWidget {
     required this.subtitle,
     required this.value,
     required this.onChanged,
+    this.onTap,
   });
 
   final IconData icon;
@@ -121,6 +122,10 @@ class ToggleSetting extends StatelessWidget {
   final String subtitle;
   final bool value;
   final ValueChanged<bool> onChanged;
+
+  /// Optional action for tapping the row itself. When provided, the row opens
+  /// details instead of toggling; the switch remains the toggle control.
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -136,7 +141,12 @@ class ToggleSetting extends StatelessWidget {
       child: InkWell(
         onTap: () {
           AppHaptics.tap();
-          onChanged(!value);
+          final tap = onTap;
+          if (tap != null) {
+            tap();
+          } else {
+            onChanged(!value);
+          }
         },
         child: Padding(
           padding: const EdgeInsets.all(AppConstants.spacingLg),

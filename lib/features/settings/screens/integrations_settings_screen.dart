@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flick/core/constants/app_constants.dart';
 import 'package:flick/features/settings/widgets/apple_music_settings_tile.dart';
+import 'package:flick/features/settings/widgets/discord_presence_settings_tile.dart';
 import 'package:flick/features/settings/widgets/lastfm_settings_tile.dart';
 import 'package:flick/features/settings/widgets/listenbrainz_settings_tile.dart';
 import 'package:flick/features/settings/widgets/settings_info_sheet.dart';
@@ -40,6 +41,10 @@ class IntegrationsSettingsScreen extends StatelessWidget {
                   body: l10n.integrationsListenBrainzBody,
                 ),
                 SettingsInfoSection(
+                  heading: l10n.integrationsDiscordHeading,
+                  body: l10n.integrationsDiscordBody,
+                ),
+                SettingsInfoSection(
                   heading: l10n.integrationsAppleMusicHeading,
                   body: l10n.integrationsAppleMusicBody,
                 ),
@@ -53,7 +58,11 @@ class IntegrationsSettingsScreen extends StatelessWidget {
           const SizedBox(height: AppConstants.spacingLg),
           SettingsSectionHeader(l10n.englishForFilipino.integrations, sectionId: 'integrations'),
           const SettingsCard(
-            children: [LastFmSettingsTile(), ListenBrainzSettingsTile()],
+            children: [
+              LastFmSettingsTile(),
+              ListenBrainzSettingsTile(),
+              DiscordPresenceSettingsTile(),
+            ],
           ),
           const SizedBox(height: AppConstants.spacingLg),
           SettingsSectionHeader(l10n.englishForFilipino.metadata, sectionId: 'metadata'),

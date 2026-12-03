@@ -3,6 +3,7 @@ import 'package:flick/core/theme/app_colors.dart';
 import 'package:flick/widgets/common/glass_bottom_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 /// One labelled paragraph in a settings information sheet.
 class SettingsInfoSection {
@@ -10,6 +11,14 @@ class SettingsInfoSection {
 
   final String heading;
   final String body;
+}
+
+/// One tappable external reference in a settings information sheet.
+class SettingsInfoLink {
+  const SettingsInfoLink({required this.label, required this.url});
+
+  final String label;
+  final String url;
 }
 
 /// Explains how a setting or integration handles data. Kept to plain
@@ -20,6 +29,8 @@ Future<void> showSettingsInfoSheet(
   required String title,
   required String intro,
   required List<SettingsInfoSection> sections,
+  List<SettingsInfoLink> links = const [],
+  String? linksHeading,
   bool warning = false,
 }) {
   const warningColor = Color(0xFFD4A030);
@@ -108,9 +119,63 @@ Future<void> showSettingsInfoSheet(
               ),
             ),
           ],
+          if (links.isNotEmpty) ...[
+            const SizedBox(height: AppConstants.spacingLg),
+            if (linksHeading != null) ...[
+              Text(
+                linksHeading,
+                style: Theme.of(ctx).textTheme.titleSmall?.copyWith(
+                  color: AppColors.textPrimary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 4),
+            ],
+            for (final link in links)
+              Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(AppConstants.radiusSm),
+                  onTap: () => _openInfoLink(link.url),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            link.label,
+                            style: Theme.of(ctx).textTheme.bodyMedium?.copyWith(
+                              color: AppColors.textSecondary,
+                              decoration: TextDecoration.underline,
+                              decorationColor: AppColors.textTertiary,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        const Icon(
+                          LucideIcons.externalLink,
+                          size: 14,
+                          color: AppColors.textTertiary,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+          ],
           const SizedBox(height: AppConstants.spacingSm),
         ],
       ),
     ),
   );
+}
+
+Future<void> _openInfoLink(String url) async {
+  final uri = Uri.tryParse(url);
+  if (uri == null) return;
+  try {
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
+  } catch (_) {
+    // Ignore launch failures; the link is supplemental.
+  }
 }

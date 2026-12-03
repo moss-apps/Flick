@@ -10,6 +10,7 @@ Flick is an Android music player with a Rust audio engine: bit-perfect PCM and n
 | `docs/UAC2_IMPLEMENTATION_CHECKLIST.md` | USB audio work and constraints |
 | `docs/DSD_ARCHITECTURE.md` | DSD paths (DSF/DFF/WavPack, DoP) |
 | `docs/LIBRARY_SCAN_ARCHITECTURE.md` | MediaStore/SAF scanner design |
+| `docs/DISCORD_RICH_PRESENCE.md` | Optional Discord Rich Presence setup and constraints |
 | `CONTRIBUTING.md` | Scope, invariants, PR rules |
 
 ## Commands

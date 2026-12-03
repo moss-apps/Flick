@@ -10107,6 +10107,55 @@ class AppLocalizationsTl extends AppLocalizations {
   @override
   String get castStopBody =>
       'Isinasara ang lumang link kapag nagpalit ng track, nag-stop ng cast, o nag-disconnect.';
+
+  @override
+  String get discordRichPresence => 'Discord Rich Presence';
+
+  @override
+  String get discordRichPresenceSubtitle =>
+      'Ipakita sa Discord profile mo ang pinapakinggan mo. I-tap para sa karagdagang impormasyon at mga hakbang sa setup.';
+
+  @override
+  String get discordPresenceSheetIntro =>
+      'Ipakita sa Discord profile mo ang kasalukuyang kanta, artist, album, album art, at elapsed time.';
+
+  @override
+  String get discordPresenceSetupHeading => 'Setup';
+
+  @override
+  String get discordPresenceSetupBody =>
+      '1. I-install at mag-sign in sa Discord Android app sa device na ito.\n2. Magpatugtog ng kanta sa Flick.\n3. I-on ang Discord Rich Presence.\n4. Buksan ang Discord profile mo para tingnan. Nabubura ito kapag nag-pause o nag-stop.\n\nKung wala pa rin itong lumalabas, maaaring hindi kasama sa build na ito ang Discord Social SDK. Kailangan ng custom build ng discord_partner_sdk.aar (Social SDK 1.10.18247 o mas bago; pinakabago 1.11.24259, Nob. 2026) at Discord Application ID.';
+
+  @override
+  String get discordPresenceHowItWorksHeading => 'Paano ito gumagana';
+
+  @override
+  String get discordPresenceHowItWorksBody =>
+      'I-install at mag-sign in sa Discord Android app sa device na ito. Magpatugtog ng kanta, pagkatapos i-on ito. Makikita sa Discord profile mo ang kanta, artist, album, album art, at elapsed time. Nabubura ito kapag nag-pause o nag-stop.';
+
+  @override
+  String get discordPresencePrivacyHeading => 'Privacy';
+
+  @override
+  String get discordPresenceDocsHeading =>
+      'Opisyal na dokumentasyon ng Discord';
+
+  @override
+  String get discordPresenceDocsMobileLabel => 'Discord Social SDK sa Mobile';
+
+  @override
+  String get discordPresenceDocsPresenceLabel =>
+      'Rich Presence nang walang authentication';
+
+  @override
+  String get discordPresenceDocsReleasesLabel => 'Social SDK release notes';
+
+  @override
+  String get integrationsDiscordHeading => 'Discord';
+
+  @override
+  String get integrationsDiscordBody =>
+      'Habang tumutugtog, ipinapadala ng Flick sa Discord ang kasalukuyang kanta, artist, album, at album art, kasama ang live na timer. Kung ang album art ay nasa device mo lang, hinahanap ng Flick ang album sa public na Apple iTunes Search API. Walang ipinapadala hanggang i-on mo ito.';
 }
 
 /// The translations for Tagalog, using the Tagalog Baybayin Alibata script (`tl_Tglg`).

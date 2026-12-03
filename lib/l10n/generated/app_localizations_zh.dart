@@ -9250,4 +9250,51 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get castStopBody => '切换曲目、停止投屏或断开连接都会关闭旧链接。';
+
+  @override
+  String get discordRichPresence => 'Discord 丰富状态';
+
+  @override
+  String get discordRichPresenceSubtitle =>
+      '在 Discord 个人资料中显示你正在收听的内容。点按查看更多信息和设置步骤。';
+
+  @override
+  String get discordPresenceSheetIntro =>
+      '在 Discord 个人资料中显示当前歌曲、艺人、专辑、封面和已播放时间。';
+
+  @override
+  String get discordPresenceSetupHeading => '设置';
+
+  @override
+  String get discordPresenceSetupBody =>
+      '1. 在此设备上安装并登录 Discord Android 应用。\n2. 在 Flick 中播放歌曲。\n3. 开启 Discord Rich Presence。\n4. 打开你的 Discord 个人资料查看。暂停或停止播放后会清除。\n\n如果仍未显示，此版本可能未包含 Discord Social SDK。自定义版本需要 discord_partner_sdk.aar（Social SDK 1.10.18247 或更高版本；最新版本为 2026 年 11 月的 1.11.24259）和 Discord Application ID。';
+
+  @override
+  String get discordPresenceHowItWorksHeading => '工作原理';
+
+  @override
+  String get discordPresenceHowItWorksBody =>
+      '在此设备上安装并登录 Discord Android 应用。播放歌曲后开启此功能。你的 Discord 个人资料会显示歌曲、艺人、专辑、专辑封面和已播放时间。暂停或停止播放后会清除。';
+
+  @override
+  String get discordPresencePrivacyHeading => '隐私';
+
+  @override
+  String get discordPresenceDocsHeading => 'Discord 官方文档';
+
+  @override
+  String get discordPresenceDocsMobileLabel => '移动端 Discord Social SDK';
+
+  @override
+  String get discordPresenceDocsPresenceLabel => '无需认证的 Rich Presence';
+
+  @override
+  String get discordPresenceDocsReleasesLabel => 'Social SDK 发行说明';
+
+  @override
+  String get integrationsDiscordHeading => 'Discord';
+
+  @override
+  String get integrationsDiscordBody =>
+      '播放时，Flick 会将当前歌曲、艺人、专辑和专辑封面发送到 Discord，并显示实时计时。如果专辑封面只保存在你的设备上，Flick 会在公开的 Apple iTunes Search API 中查找该专辑。开启前不会发送任何内容。';
 }

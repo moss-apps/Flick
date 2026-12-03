@@ -10116,4 +10116,53 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get castStopBody =>
       'Cambiar de pista, detener la transmisión o desconectarte cierra el enlace anterior.';
+
+  @override
+  String get discordRichPresence => 'Presencia enriquecida de Discord';
+
+  @override
+  String get discordRichPresenceSubtitle =>
+      'Muestra lo que escuchas en tu perfil de Discord. Toca para más información y pasos de configuración.';
+
+  @override
+  String get discordPresenceSheetIntro =>
+      'Muestra tu canción, artista, álbum, carátula y tiempo transcurrido actuales en tu perfil de Discord.';
+
+  @override
+  String get discordPresenceSetupHeading => 'Configuración';
+
+  @override
+  String get discordPresenceSetupBody =>
+      '1. Instala la app de Discord para Android e inicia sesión en este dispositivo.\n2. Reproduce una canción en Flick.\n3. Activa Discord Rich Presence.\n4. Abre tu perfil de Discord para comprobarlo. Al pausar o detener la reproducción, se borra.\n\nSi sigue sin aparecer, es posible que esta compilación no incluya el SDK de Discord Social. Una compilación personalizada necesita discord_partner_sdk.aar (Social SDK 1.10.18247 o posterior; última versión 1.11.24259, nov. 2026) y un ID de aplicación de Discord.';
+
+  @override
+  String get discordPresenceHowItWorksHeading => 'Cómo funciona';
+
+  @override
+  String get discordPresenceHowItWorksBody =>
+      'Instala la app de Discord para Android e inicia sesión en este dispositivo. Reproduce una canción y activa esta opción. Tu perfil de Discord muestra la canción, el artista, el álbum, la carátula y el tiempo transcurrido. Al pausar o detener la reproducción, se borra.';
+
+  @override
+  String get discordPresencePrivacyHeading => 'Privacidad';
+
+  @override
+  String get discordPresenceDocsHeading => 'Documentación oficial de Discord';
+
+  @override
+  String get discordPresenceDocsMobileLabel => 'Discord Social SDK en móviles';
+
+  @override
+  String get discordPresenceDocsPresenceLabel =>
+      'Rich Presence sin autenticación';
+
+  @override
+  String get discordPresenceDocsReleasesLabel =>
+      'Notas de la versión del Social SDK';
+
+  @override
+  String get integrationsDiscordHeading => 'Discord';
+
+  @override
+  String get integrationsDiscordBody =>
+      'Mientras la reproducción está activa, Flick envía a Discord tu canción, artista, álbum y carátula actuales, junto con un temporizador en vivo. Si la carátula solo está guardada en tu dispositivo, Flick busca el álbum en la API pública de búsqueda de Apple iTunes. No se envía nada hasta que lo actives.';
 }

@@ -9993,4 +9993,52 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get castStopBody =>
       'Switching tracks, stopping the cast, or disconnecting closes the old link.';
+
+  @override
+  String get discordRichPresence => 'Discord Rich Presence';
+
+  @override
+  String get discordRichPresenceSubtitle =>
+      'Show what you\'re listening to on your Discord profile. Tap for more information and setup steps.';
+
+  @override
+  String get discordPresenceSheetIntro =>
+      'Show your current track, artist, album, artwork, and elapsed time on your Discord profile.';
+
+  @override
+  String get discordPresenceSetupHeading => 'Setup';
+
+  @override
+  String get discordPresenceSetupBody =>
+      '1. Install the Discord Android app and sign in on this device.\n2. Play a track in Flick.\n3. Turn on Discord Rich Presence.\n4. Open your Discord profile to check it. Pausing or stopping clears it.\n\nIf it stays unavailable, this build was compiled without the Discord Social SDK. A custom build needs discord_partner_sdk.aar (Social SDK 1.10.18247 or newer; latest 1.11.24259 as of Nov 2026) and a Discord Application ID.';
+
+  @override
+  String get discordPresenceHowItWorksHeading => 'How it works';
+
+  @override
+  String get discordPresenceHowItWorksBody =>
+      'Install and sign in to the Discord Android app on this device. Play a track, then turn this on. Your Discord profile shows the track, artist, album, album art, and elapsed time. Pausing or stopping clears it.';
+
+  @override
+  String get discordPresencePrivacyHeading => 'Privacy';
+
+  @override
+  String get discordPresenceDocsHeading => 'Official Discord documentation';
+
+  @override
+  String get discordPresenceDocsMobileLabel => 'Discord Social SDK on Mobile';
+
+  @override
+  String get discordPresenceDocsPresenceLabel =>
+      'Rich Presence without authentication';
+
+  @override
+  String get discordPresenceDocsReleasesLabel => 'Social SDK release notes';
+
+  @override
+  String get integrationsDiscordHeading => 'Discord';
+
+  @override
+  String get integrationsDiscordBody =>
+      'While playback is active, Flick sends Discord your current track, artist, album, and album art, plus a live elapsed timer. If the album art is stored only on your device, Flick looks the album up on the public Apple iTunes Search API. Nothing is sent until you turn this on.';
 }

@@ -2806,5 +2806,61 @@
   "castDownloadHeading": "Bago mag-play",
   "castDownloadBody": "Maaaring ma-download nang buo ang mga track mula sa server na may sign-in bago magsimula ang casting, dahil hindi magagamit ng receiver ang sign-in sa server.",
   "castStopHeading": "Pag-stop",
-  "castStopBody": "Isinasara ang lumang link kapag nagpalit ng track, nag-stop ng cast, o nag-disconnect."
+  "castStopBody": "Isinasara ang lumang link kapag nagpalit ng track, nag-stop ng cast, o nag-disconnect.",
+  "discordRichPresence": "Discord Rich Presence",
+  "@discordRichPresence": {
+    "description": "lib/features/settings/widgets/discord_presence_settings_tile.dart"
+  },
+  "discordRichPresenceSubtitle": "Ipakita sa Discord profile mo ang pinapakinggan mo. I-tap para sa karagdagang impormasyon at mga hakbang sa setup.",
+  "@discordRichPresenceSubtitle": {
+    "description": "lib/features/settings/widgets/discord_presence_settings_tile.dart"
+  },
+  "discordPresenceSheetIntro": "Ipakita sa Discord profile mo ang kasalukuyang kanta, artist, album, album art, at elapsed time.",
+  "@discordPresenceSheetIntro": {
+    "description": "lib/features/settings/widgets/discord_presence_settings_tile.dart"
+  },
+  "discordPresenceSetupHeading": "Setup",
+  "@discordPresenceSetupHeading": {
+    "description": "lib/features/settings/widgets/discord_presence_settings_tile.dart"
+  },
+  "discordPresenceSetupBody": "1. I-install at mag-sign in sa Discord Android app sa device na ito.\n2. Magpatugtog ng kanta sa Flick.\n3. I-on ang Discord Rich Presence.\n4. Buksan ang Discord profile mo para tingnan. Nabubura ito kapag nag-pause o nag-stop.\n\nKung wala pa rin itong lumalabas, maaaring hindi kasama sa build na ito ang Discord Social SDK. Kailangan ng custom build ng discord_partner_sdk.aar (Social SDK 1.10.18247 o mas bago; pinakabago 1.11.24259, Nob. 2026) at Discord Application ID.",
+  "@discordPresenceSetupBody": {
+    "description": "lib/features/settings/widgets/discord_presence_settings_tile.dart"
+  },
+  "discordPresenceHowItWorksHeading": "Paano ito gumagana",
+  "@discordPresenceHowItWorksHeading": {
+    "description": "lib/features/settings/widgets/discord_presence_settings_tile.dart"
+  },
+  "discordPresenceHowItWorksBody": "I-install at mag-sign in sa Discord Android app sa device na ito. Magpatugtog ng kanta, pagkatapos i-on ito. Makikita sa Discord profile mo ang kanta, artist, album, album art, at elapsed time. Nabubura ito kapag nag-pause o nag-stop.",
+  "@discordPresenceHowItWorksBody": {
+    "description": "lib/features/settings/widgets/discord_presence_settings_tile.dart"
+  },
+  "discordPresencePrivacyHeading": "Privacy",
+  "@discordPresencePrivacyHeading": {
+    "description": "lib/features/settings/widgets/discord_presence_settings_tile.dart"
+  },
+  "discordPresenceDocsHeading": "Opisyal na dokumentasyon ng Discord",
+  "@discordPresenceDocsHeading": {
+    "description": "lib/features/settings/widgets/discord_presence_settings_tile.dart"
+  },
+  "discordPresenceDocsMobileLabel": "Discord Social SDK sa Mobile",
+  "@discordPresenceDocsMobileLabel": {
+    "description": "lib/features/settings/widgets/discord_presence_settings_tile.dart"
+  },
+  "discordPresenceDocsPresenceLabel": "Rich Presence nang walang authentication",
+  "@discordPresenceDocsPresenceLabel": {
+    "description": "lib/features/settings/widgets/discord_presence_settings_tile.dart"
+  },
+  "discordPresenceDocsReleasesLabel": "Social SDK release notes",
+  "@discordPresenceDocsReleasesLabel": {
+    "description": "lib/features/settings/widgets/discord_presence_settings_tile.dart"
+  },
+  "integrationsDiscordHeading": "Discord",
+  "@integrationsDiscordHeading": {
+    "description": "lib/features/settings/screens/integrations_settings_screen.dart"
+  },
+  "integrationsDiscordBody": "Habang tumutugtog, ipinapadala ng Flick sa Discord ang kasalukuyang kanta, artist, album, at album art, kasama ang live na timer. Kung ang album art ay nasa device mo lang, hinahanap ng Flick ang album sa public na Apple iTunes Search API. Walang ipinapadala hanggang i-on mo ito.",
+  "@integrationsDiscordBody": {
+    "description": "lib/features/settings/screens/integrations_settings_screen.dart"
+  }
 }
