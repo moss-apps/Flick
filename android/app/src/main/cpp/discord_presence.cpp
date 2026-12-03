@@ -10,7 +10,6 @@
 #include <memory>
 #include <mutex>
 #include <string>
-#include <string_view>
 #include <utility>
 
 #define DISCORDPP_IMPLEMENTATION
@@ -101,22 +100,24 @@ Java_com_mossapps_flick_DiscordPresenceBridge_nativeUpdateActivity(
         discordpp::Activity activity;
         activity.SetType(discordpp::ActivityTypes::Listening);
 
-        // Discord requires details and state to be 2-128 characters.
+        // Discord requires details and state to be 2-128 characters. The SDK
+        // takes optional strings here; passing std::string also compiles with
+        // older SDKs whose setters took std::string_view.
         if (titleValue.size() >= 2) {
-            activity.SetDetails(std::string_view(titleValue));
+            activity.SetDetails(titleValue);
         }
         if (subtitleValue.size() >= 2) {
-            activity.SetState(std::string_view(subtitleValue));
+            activity.SetState(subtitleValue);
         }
 
         discordpp::ActivityAssets assets;
         if (!largeImageValue.empty()) {
-            assets.SetLargeImage(std::string_view(largeImageValue));
-            assets.SetLargeText(std::string_view("Album art"));
+            assets.SetLargeImage(largeImageValue);
+            assets.SetLargeText("Album art");
         }
         if (!smallImageValue.empty()) {
-            assets.SetSmallImage(std::string_view(smallImageValue));
-            assets.SetSmallText(std::string_view("Flick"));
+            assets.SetSmallImage(smallImageValue);
+            assets.SetSmallText("Flick");
         }
         activity.SetAssets(assets);
 
