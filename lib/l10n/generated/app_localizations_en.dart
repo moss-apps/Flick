@@ -9,6 +9,192 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get appRouterTitle => 'App Router';
+
+  @override
+  String get appRouterSubtitle =>
+      'Experimental · Play another app through Flick’s USB output.';
+
+  @override
+  String get appRouterEnable => 'Enable App Router';
+
+  @override
+  String get appRouterEnableHint =>
+      'Shows the controls. You still start each session manually.';
+
+  @override
+  String get appRouterSilencePhoneOutput =>
+      'Silence phone output while routing';
+
+  @override
+  String get appRouterPhoneOutputSummary =>
+      'Sets Android Media volume to zero, which also affects other apps. DAC volume stays the same.';
+
+  @override
+  String get appRouterSilencePhoneOutputHint =>
+      'Sets Android Media volume to zero, not DAC volume. Other media apps are silenced too. Restores the previous level on Stop unless you change volume or audio outputs. Change this before starting.';
+
+  @override
+  String get appRouterPhoneOutputSilenced =>
+      'Android media output silenced · DAC volume unchanged';
+
+  @override
+  String get appRouterUnavailable =>
+      'Requires Android 10 or newer and a compatible USB DAC.';
+
+  @override
+  String get appRouterEchoTitle => 'Check for sound from the phone';
+
+  @override
+  String get appRouterEchoWarning =>
+      'Android copies audio instead of replacing normal output. If both the phone and DAC sound, use the optional phone-output silencing or lower Android Media volume to zero. The source app keeps playing after Stop or DAC disconnection.';
+
+  @override
+  String get appRouterCaptureExplanation =>
+      'Only audio that the selected app allows Android to capture can be routed. Android may mix or resample it before Flick receives it. This is not verified source-to-DAC bit-perfect playback, and latency makes it unsuitable for video.';
+
+  @override
+  String get appRouterSource => 'Music app';
+
+  @override
+  String get appRouterChooseSource => 'Choose an app';
+
+  @override
+  String get appRouterDac => 'USB DAC';
+
+  @override
+  String get appRouterChooseDac => 'Choose a connected DAC';
+
+  @override
+  String get appRouterNoDacs => 'No USB DAC found. Connect one, then refresh.';
+
+  @override
+  String get appRouterRefresh => 'Refresh DACs';
+
+  @override
+  String get appRouterFormat => 'Capture: 48 kHz · 16-bit · stereo PCM';
+
+  @override
+  String get appRouterSourceUnverified => 'Source fidelity unverified';
+
+  @override
+  String appRouterDacRate(int rate) {
+    return 'DAC: $rate Hz';
+  }
+
+  @override
+  String appRouterBufferFill(int buffer) {
+    return 'Buffer: $buffer ms';
+  }
+
+  @override
+  String get appRouterNoAudio =>
+      'Only silence has arrived so far. Start music in the selected app. If phone-output silencing is enabled, stop routing, turn it off and retry; some devices also silence capture. Otherwise, the app or device may block capture.';
+
+  @override
+  String get appRouterStop => 'Stop routing';
+
+  @override
+  String get appRouterStart => 'Start routing';
+
+  @override
+  String get appRouterStartHint =>
+      'Grant Android audio access and capture permission, then play in the selected app.';
+
+  @override
+  String get appRouterAfterStart =>
+      'Then open your music app and play there. Flick’s playback stays stopped until you stop routing and explicitly play in Flick again.';
+
+  @override
+  String get appRouterHowItWorks => 'How routing works';
+
+  @override
+  String get appRouterPermissions =>
+      'Android will ask for audio access (labelled microphone) and capture consent. Flick captures playback only, not the microphone. Nothing is saved or sent over the network.';
+
+  @override
+  String get appRouterPermissionDenied =>
+      'Audio capture or USB permission was not granted.';
+
+  @override
+  String get appRouterSearchApps => 'Search installed apps';
+
+  @override
+  String get appRouterNoApps => 'No matching apps.';
+
+  @override
+  String get appRouterCheckingPermissions =>
+      'Checking audio and USB permissions…';
+
+  @override
+  String get appRouterPreparing => 'Stopping Flick playback…';
+
+  @override
+  String get appRouterConsent => 'Waiting for Android consent…';
+
+  @override
+  String get appRouterStarting => 'Starting audio capture…';
+
+  @override
+  String get appRouterCapturing => 'Routing audio';
+
+  @override
+  String get appRouterStopping => 'Stopping and releasing USB…';
+
+  @override
+  String get appRouterFailed => 'Routing stopped with an error';
+
+  @override
+  String get appRouterStopped => 'Not routing';
+
+  @override
+  String get appRouterEnableRequired =>
+      'Enable App Router on Android 10 or newer first.';
+
+  @override
+  String get appRouterAlreadyRunning =>
+      'An App Router session is already starting or running.';
+
+  @override
+  String get appRouterStopBeforeChanging =>
+      'Stop App Router before changing phone-output silencing.';
+
+  @override
+  String get appRouterSaveFailed => 'Could not save the App Router setting.';
+
+  @override
+  String get appRouterDiagnosticsTitle => 'Session diagnostics';
+
+  @override
+  String get appRouterDiagnosticsHint =>
+      'Copy device, app and stream details—no audio or track information. The last session is kept only while Flick’s process is running. Review the report before sharing.';
+
+  @override
+  String get appRouterDiagnosticsEmpty =>
+      'Start a routing session to collect diagnostics. Copying never starts playback or capture.';
+
+  @override
+  String get appRouterDiagnosticsCurrent => 'Current session';
+
+  @override
+  String get appRouterDiagnosticsLast => 'Last session';
+
+  @override
+  String appRouterDiagnosticsSummary(
+    int seconds,
+    String underruns,
+    String dropped,
+  ) {
+    return '$seconds s · Underruns: $underruns · Dropped samples: $dropped';
+  }
+
+  @override
+  String get appRouterCopyDiagnostics => 'Copy diagnostics';
+
+  @override
+  String get appRouterDiagnosticsCopied => 'App Router diagnostics copied';
+
+  @override
   String get lockScreenVisualizerTitle => 'Lock-screen visualizer';
 
   @override

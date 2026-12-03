@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flick/features/settings/data/settings_search.dart';
 import 'package:flick/features/settings/data/settings_search_catalog.dart';
+import 'package:flick/features/settings/screens/app_router_screen.dart';
 import 'package:flick/features/settings/screens/equalizer_screen.dart';
 import 'package:flick/features/settings/screens/visualizer_settings_screen.dart';
 import 'package:flick/features/settings/screens/widget_settings_screen.dart';
@@ -76,6 +77,7 @@ void main() {
     // in the parent. Every other row must be covered by its own page's index.
     const destinationKeys = {
       'usbAudioUac2',
+      'appRouterTitle',
       'equalizer',
       'bottomBar',
       'visualizer',
@@ -139,6 +141,27 @@ void main() {
       );
     }
   });
+
+  test(
+    'App Router and phone silencing searches open the manual router page',
+    () {
+      for (final locale in kSupportedLocales) {
+        LocaleController.instance.bindLocale(locale);
+        final pages = buildSettingsSearchCatalog();
+        for (final query in [
+          l10n.appRouterTitle,
+          l10n.appRouterSilencePhoneOutput,
+          'silence phone',
+        ]) {
+          final result = searchSettings(
+            query,
+            pages,
+          ).singleWhere((result) => result.page.id == 'app_router');
+          expect(result.page.buildPage(null), isA<AppRouterScreen>());
+        }
+      }
+    },
+  );
 
   test(
     'tab destinations select the requested tab without mounting or applying settings',

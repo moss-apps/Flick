@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flick/l10n/l10n.dart';
 import 'package:flick/services/uac2_service.dart';
 import 'package:flick/core/utils/dev_log.dart';
 import 'package:flick/src/rust/audio/engine.dart' show AudioApiPreference;
@@ -70,6 +71,33 @@ class Uac2PreferencesService {
   static const _keyPromptedUsbDevices = 'uac2_prompted_usb_devices';
   static const _keyDeclinedUsbDevices = 'uac2_declined_usb_devices';
   static const _keyAutoEngageUsbDac = 'uac2_auto_engage_usb_dac';
+  static const _keyAppRouterEnabled = 'app_router_enabled';
+  static const _keyAppRouterSilencePhoneOutput = 'app_router_silence_phone_output';
+
+  Future<bool> getAppRouterEnabled() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_keyAppRouterEnabled) ?? false;
+  }
+
+  /// Availability only: never persists a running session or projection consent.
+  Future<void> setAppRouterEnabled(bool enabled) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!await prefs.setBool(_keyAppRouterEnabled, enabled)) {
+      throw StateError(l10n.appRouterSaveFailed);
+    }
+  }
+
+  Future<bool> getAppRouterSilencePhoneOutput() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_keyAppRouterSilencePhoneOutput) ?? false;
+  }
+
+  Future<void> setAppRouterSilencePhoneOutput(bool enabled) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!await prefs.setBool(_keyAppRouterSilencePhoneOutput, enabled)) {
+      throw StateError(l10n.appRouterSaveFailed);
+    }
+  }
 
   static final ValueNotifier<bool> autoEngageUsbDacNotifier = ValueNotifier(true);
   static bool get isAutoEngageUsbDacEnabledSync => autoEngageUsbDacNotifier.value;

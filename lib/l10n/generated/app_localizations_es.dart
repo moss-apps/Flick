@@ -9,6 +9,194 @@ class AppLocalizationsEs extends AppLocalizations {
   AppLocalizationsEs([String locale = 'es']) : super(locale);
 
   @override
+  String get appRouterTitle => 'App Router';
+
+  @override
+  String get appRouterSubtitle =>
+      'Experimental · Reproduce otra app a través de la salida USB de Flick.';
+
+  @override
+  String get appRouterEnable => 'Activar App Router';
+
+  @override
+  String get appRouterEnableHint =>
+      'Muestra los controles. Cada sesión se inicia manualmente.';
+
+  @override
+  String get appRouterSilencePhoneOutput =>
+      'Silenciar el teléfono durante el enrutamiento';
+
+  @override
+  String get appRouterPhoneOutputSummary =>
+      'Pone a cero el volumen multimedia de Android, lo que también afecta a otras apps. El volumen del DAC no cambia.';
+
+  @override
+  String get appRouterSilencePhoneOutputHint =>
+      'Pone a cero el volumen multimedia de Android, no el del DAC. También silencia otras apps multimedia. Al detener, restaura el nivel anterior salvo que cambies el volumen o las salidas de audio. Configúralo antes de empezar.';
+
+  @override
+  String get appRouterPhoneOutputSilenced =>
+      'Salida multimedia de Android silenciada · Volumen del DAC sin cambios';
+
+  @override
+  String get appRouterUnavailable =>
+      'Requiere Android 10 o posterior y un DAC USB compatible.';
+
+  @override
+  String get appRouterEchoTitle => 'Comprueba si el teléfono también suena';
+
+  @override
+  String get appRouterEchoWarning =>
+      'Android copia el audio en vez de sustituir la salida normal. Si suenan el teléfono y el DAC, activa el silenciamiento opcional del teléfono o baja a cero el volumen multimedia de Android. La app de origen sigue reproduciendo tras detener o desconectar el DAC.';
+
+  @override
+  String get appRouterCaptureExplanation =>
+      'Solo se puede enrutar el audio cuya captura permita la app seleccionada. Android puede mezclarlo o remuestrearlo antes de que llegue a Flick. No es reproducción bit-perfect verificada de origen a DAC y su latencia no es adecuada para vídeo.';
+
+  @override
+  String get appRouterSource => 'App de música';
+
+  @override
+  String get appRouterChooseSource => 'Elegir una app';
+
+  @override
+  String get appRouterDac => 'DAC USB';
+
+  @override
+  String get appRouterChooseDac => 'Elegir un DAC conectado';
+
+  @override
+  String get appRouterNoDacs =>
+      'No se encontró ningún DAC USB. Conecta uno y actualiza.';
+
+  @override
+  String get appRouterRefresh => 'Actualizar DAC';
+
+  @override
+  String get appRouterFormat => 'Captura: 48 kHz · 16 bits · PCM estéreo';
+
+  @override
+  String get appRouterSourceUnverified => 'Fidelidad del origen sin verificar';
+
+  @override
+  String appRouterDacRate(int rate) {
+    return 'DAC: $rate Hz';
+  }
+
+  @override
+  String appRouterBufferFill(int buffer) {
+    return 'Búfer: $buffer ms';
+  }
+
+  @override
+  String get appRouterNoAudio =>
+      'Hasta ahora solo ha llegado silencio. Reproduce música en la app seleccionada. Si activaste silenciar el teléfono, detén el enrutamiento, desactiva esa opción y reintenta; algunos dispositivos también silencian la captura. Si no, la app o el dispositivo pueden bloquearla.';
+
+  @override
+  String get appRouterStop => 'Detener enrutamiento';
+
+  @override
+  String get appRouterStart => 'Iniciar enrutamiento';
+
+  @override
+  String get appRouterStartHint =>
+      'Concede a Android acceso al audio y permiso de captura y luego reproduce en la app seleccionada.';
+
+  @override
+  String get appRouterAfterStart =>
+      'Después abre tu app de música y reproduce allí. La reproducción de Flick seguirá detenida hasta que detengas el enrutamiento y vuelvas a reproducir en Flick manualmente.';
+
+  @override
+  String get appRouterHowItWorks => 'Cómo funciona el enrutamiento';
+
+  @override
+  String get appRouterPermissions =>
+      'Android pedirá acceso al audio (etiquetado como micrófono) y permiso de captura. Flick solo captura la reproducción, no el micrófono. No se guarda ni se envía nada por la red.';
+
+  @override
+  String get appRouterPermissionDenied =>
+      'No se concedió el permiso de captura de audio o USB.';
+
+  @override
+  String get appRouterSearchApps => 'Buscar apps instaladas';
+
+  @override
+  String get appRouterNoApps => 'No hay apps coincidentes.';
+
+  @override
+  String get appRouterCheckingPermissions =>
+      'Comprobando los permisos de audio y USB…';
+
+  @override
+  String get appRouterPreparing => 'Deteniendo la reproducción de Flick…';
+
+  @override
+  String get appRouterConsent => 'Esperando el permiso de Android…';
+
+  @override
+  String get appRouterStarting => 'Iniciando la captura de audio…';
+
+  @override
+  String get appRouterCapturing => 'Enrutando audio';
+
+  @override
+  String get appRouterStopping => 'Deteniendo y liberando USB…';
+
+  @override
+  String get appRouterFailed => 'El enrutamiento se detuvo por un error';
+
+  @override
+  String get appRouterStopped => 'Sin enrutamiento';
+
+  @override
+  String get appRouterEnableRequired =>
+      'Primero activa App Router en Android 10 o posterior.';
+
+  @override
+  String get appRouterAlreadyRunning =>
+      'Ya se está iniciando o ejecutando una sesión de App Router.';
+
+  @override
+  String get appRouterStopBeforeChanging =>
+      'Detén App Router antes de cambiar el silenciamiento del teléfono.';
+
+  @override
+  String get appRouterSaveFailed =>
+      'No se pudo guardar el ajuste de App Router.';
+
+  @override
+  String get appRouterDiagnosticsTitle => 'Diagnóstico de la sesión';
+
+  @override
+  String get appRouterDiagnosticsHint =>
+      'Copia datos del dispositivo, la app y el flujo, sin audio ni información de canciones. La última sesión solo se conserva mientras se ejecuta el proceso de Flick. Revisa el informe antes de compartirlo.';
+
+  @override
+  String get appRouterDiagnosticsEmpty =>
+      'Inicia una sesión de enrutamiento para obtener datos de diagnóstico. Copiar nunca inicia la reproducción ni la captura.';
+
+  @override
+  String get appRouterDiagnosticsCurrent => 'Sesión actual';
+
+  @override
+  String get appRouterDiagnosticsLast => 'Última sesión';
+
+  @override
+  String appRouterDiagnosticsSummary(
+    int seconds,
+    String underruns,
+    String dropped,
+  ) {
+    return '$seconds s · Subdesbordamientos: $underruns · Muestras perdidas: $dropped';
+  }
+
+  @override
+  String get appRouterCopyDiagnostics => 'Copiar diagnóstico';
+
+  @override
+  String get appRouterDiagnosticsCopied => 'Diagnóstico de App Router copiado';
+
+  @override
   String get lockScreenVisualizerTitle => 'Visualizador en pantalla de bloqueo';
 
   @override

@@ -4,6 +4,7 @@ import 'package:flick/features/manual/screens/manual_screen.dart';
 import 'package:flick/features/milestone/screens/milestones_screen.dart';
 import 'package:flick/l10n/settings_l10n.dart';
 import '../screens/app_info_settings_screen.dart';
+import '../screens/app_router_screen.dart';
 import '../screens/audio_settings_screen.dart';
 import '../screens/bluetooth_settings_screen.dart';
 import '../screens/bottom_bar_settings_screen.dart';
@@ -637,6 +638,16 @@ List<SettingsSearchPage> buildSettingsSearchCatalog({
       LucideIcons.usb,
       (_) => const Uac2SettingsScreen(),
       keywords: 'dac usb devices capabilities native dsd dop volume',
+    ),
+    page(
+      'app_router',
+      l10n.appRouterTitle,
+      media,
+      LucideIcons.route,
+      (_) => const AppRouterScreen(),
+      keywords:
+          'router capture other apps usb dac silence phone speaker media volume '
+          '${l10n.appRouterEnable} ${l10n.appRouterSilencePhoneOutput}',
     ),
     page(
       'uac2_preferences',

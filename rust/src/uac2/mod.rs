@@ -6,6 +6,8 @@
 #[cfg(all(feature = "uac2", target_os = "android"))]
 mod android_direct;
 #[cfg(feature = "uac2")]
+mod app_router_pcm;
+#[cfg(feature = "uac2")]
 mod audio_format;
 #[cfg(feature = "uac2")]
 mod audio_pipeline;
@@ -86,6 +88,8 @@ pub(crate) use android_direct::{
 };
 #[cfg(all(feature = "uac2", target_os = "android"))]
 pub use android_direct::{
+    android_app_router_status_json, is_android_app_router_active, push_android_app_router_pcm,
+    start_android_app_router, stop_android_app_router,
     android_direct_cached_hardware_mute, android_direct_cached_hardware_volume,
     android_direct_debug_state, android_direct_hardware_volume_generation,
     android_direct_hardware_volume_slider_floor, android_direct_has_hardware_volume_control,

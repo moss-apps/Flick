@@ -9,6 +9,180 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get appRouterTitle => '应用音频路由';
+
+  @override
+  String get appRouterSubtitle => '实验性功能 · 通过 Flick 的 USB 输出播放其他应用的音频。';
+
+  @override
+  String get appRouterEnable => '启用应用音频路由';
+
+  @override
+  String get appRouterEnableHint => '显示路由控件。每次会话仍需手动开始。';
+
+  @override
+  String get appRouterSilencePhoneOutput => '路由时静音手机输出';
+
+  @override
+  String get appRouterPhoneOutputSummary =>
+      '将 Android 媒体音量设为零，其他应用也会受影响。DAC 音量保持不变。';
+
+  @override
+  String get appRouterSilencePhoneOutputHint =>
+      '将 Android 媒体音量设为零，不改变 DAC 音量。其他媒体应用也会静音。停止时恢复原音量，但若你更改了音量或音频输出，则不恢复。请在开始前设置。';
+
+  @override
+  String get appRouterPhoneOutputSilenced => 'Android 媒体输出已静音 · DAC 音量未改变';
+
+  @override
+  String get appRouterUnavailable => '需要 Android 10 或更高版本以及兼容的 USB DAC。';
+
+  @override
+  String get appRouterEchoTitle => '检查手机是否也在发声';
+
+  @override
+  String get appRouterEchoWarning =>
+      'Android 会复制音频，而不是替代正常输出。如果手机和 DAC 同时发声，可启用手机输出静音选项，或将 Android 媒体音量降至零。停止路由或拔出 DAC 后，源应用仍会继续播放。';
+
+  @override
+  String get appRouterCaptureExplanation =>
+      '只能路由所选应用允许 Android 采集的音频。音频到达 Flick 前可能已被 Android 混音或重采样。这不是经过验证的源到 DAC 位完美播放，延迟也不适合视频。';
+
+  @override
+  String get appRouterSource => '音乐应用';
+
+  @override
+  String get appRouterChooseSource => '选择应用';
+
+  @override
+  String get appRouterDac => 'USB 数模转换器';
+
+  @override
+  String get appRouterChooseDac => '选择已连接的 DAC';
+
+  @override
+  String get appRouterNoDacs => '未发现 USB DAC。请连接后刷新。';
+
+  @override
+  String get appRouterRefresh => '刷新 DAC';
+
+  @override
+  String get appRouterFormat => '采集：48 kHz · 16 位 · 立体声 PCM';
+
+  @override
+  String get appRouterSourceUnverified => '源音频保真度未验证';
+
+  @override
+  String appRouterDacRate(int rate) {
+    return 'DAC：$rate Hz';
+  }
+
+  @override
+  String appRouterBufferFill(int buffer) {
+    return '缓冲：$buffer ms';
+  }
+
+  @override
+  String get appRouterNoAudio =>
+      '目前只收到静音。请在所选应用中播放音乐。如果启用了手机输出静音，请停止路由、关闭该选项后重试；部分设备也会将采集静音。否则，可能是应用或设备禁止采集。';
+
+  @override
+  String get appRouterStop => '停止路由';
+
+  @override
+  String get appRouterStart => '开始路由';
+
+  @override
+  String get appRouterStartHint => '在 Android 中授予音频访问和采集权限，然后在所选应用中播放。';
+
+  @override
+  String get appRouterAfterStart =>
+      '然后打开音乐应用并在那里播放。Flick 将保持停止，直到你停止路由并手动在 Flick 中再次播放。';
+
+  @override
+  String get appRouterHowItWorks => '路由如何工作';
+
+  @override
+  String get appRouterPermissions =>
+      'Android 将请求音频权限（标为麦克风）及采集授权。Flick 只采集播放音频，不使用麦克风。不保存音频，也不通过网络发送。';
+
+  @override
+  String get appRouterPermissionDenied => '未授予音频采集或 USB 权限。';
+
+  @override
+  String get appRouterSearchApps => '搜索已安装的应用';
+
+  @override
+  String get appRouterNoApps => '没有匹配的应用。';
+
+  @override
+  String get appRouterCheckingPermissions => '正在检查音频和 USB 权限…';
+
+  @override
+  String get appRouterPreparing => '正在停止 Flick 播放…';
+
+  @override
+  String get appRouterConsent => '正在等待 Android 授权…';
+
+  @override
+  String get appRouterStarting => '正在启动音频采集…';
+
+  @override
+  String get appRouterCapturing => '正在路由音频';
+
+  @override
+  String get appRouterStopping => '正在停止并释放 USB…';
+
+  @override
+  String get appRouterFailed => '路由因错误而停止';
+
+  @override
+  String get appRouterStopped => '未在路由';
+
+  @override
+  String get appRouterEnableRequired => '请先在 Android 10 或更高版本上启用应用音频路由。';
+
+  @override
+  String get appRouterAlreadyRunning => '已有应用音频路由会话正在启动或运行。';
+
+  @override
+  String get appRouterStopBeforeChanging => '请先停止应用音频路由，再更改手机输出静音设置。';
+
+  @override
+  String get appRouterSaveFailed => '无法保存应用音频路由设置。';
+
+  @override
+  String get appRouterDiagnosticsTitle => '会话诊断';
+
+  @override
+  String get appRouterDiagnosticsHint =>
+      '复制设备、应用和音频流信息，不包含音频或曲目信息。上一会话仅在 Flick 进程运行期间保留。分享前请检查报告。';
+
+  @override
+  String get appRouterDiagnosticsEmpty => '开始路由会话以收集诊断信息。复制操作不会开始播放或采集。';
+
+  @override
+  String get appRouterDiagnosticsCurrent => '当前会话';
+
+  @override
+  String get appRouterDiagnosticsLast => '上一会话';
+
+  @override
+  String appRouterDiagnosticsSummary(
+    int seconds,
+    String underruns,
+    String dropped,
+  ) {
+    return '$seconds 秒 · 欠载：$underruns · 丢失采样：$dropped';
+  }
+
+  @override
+  String get appRouterCopyDiagnostics => '复制诊断信息';
+
+  @override
+  String get appRouterDiagnosticsCopied => '已复制应用音频路由诊断信息';
+
+  @override
   String get lockScreenVisualizerTitle => '锁屏可视化';
 
   @override

@@ -836,6 +836,7 @@ class SettingsScaffold extends ConsumerWidget {
     required this.body,
     this.initialSection,
     this.pinnedHeader,
+    this.footer,
   });
 
   final String title;
@@ -845,12 +846,16 @@ class SettingsScaffold extends ConsumerWidget {
   /// Optional content that stays visible above the scrollable body.
   final Widget? pinnedHeader;
 
+  /// Optional actions that stay visible below the scrollable body.
+  final Widget? footer;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final currentSong = ref.watch(currentSongProvider);
 
     return Scaffold(
       backgroundColor: Colors.transparent,
+      bottomNavigationBar: footer,
       body: Stack(
         children: [
           Container(

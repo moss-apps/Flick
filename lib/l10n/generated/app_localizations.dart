@@ -103,6 +103,322 @@ abstract class AppLocalizations {
     Locale('zh'),
   ];
 
+  /// No description provided for @appRouterTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'App Router'**
+  String get appRouterTitle;
+
+  /// No description provided for @appRouterSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Experimental · Play another app through Flick’s USB output.'**
+  String get appRouterSubtitle;
+
+  /// No description provided for @appRouterEnable.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable App Router'**
+  String get appRouterEnable;
+
+  /// No description provided for @appRouterEnableHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Shows the controls. You still start each session manually.'**
+  String get appRouterEnableHint;
+
+  /// No description provided for @appRouterSilencePhoneOutput.
+  ///
+  /// In en, this message translates to:
+  /// **'Silence phone output while routing'**
+  String get appRouterSilencePhoneOutput;
+
+  /// No description provided for @appRouterPhoneOutputSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Sets Android Media volume to zero, which also affects other apps. DAC volume stays the same.'**
+  String get appRouterPhoneOutputSummary;
+
+  /// No description provided for @appRouterSilencePhoneOutputHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Sets Android Media volume to zero, not DAC volume. Other media apps are silenced too. Restores the previous level on Stop unless you change volume or audio outputs. Change this before starting.'**
+  String get appRouterSilencePhoneOutputHint;
+
+  /// No description provided for @appRouterPhoneOutputSilenced.
+  ///
+  /// In en, this message translates to:
+  /// **'Android media output silenced · DAC volume unchanged'**
+  String get appRouterPhoneOutputSilenced;
+
+  /// No description provided for @appRouterUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Requires Android 10 or newer and a compatible USB DAC.'**
+  String get appRouterUnavailable;
+
+  /// No description provided for @appRouterEchoTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Check for sound from the phone'**
+  String get appRouterEchoTitle;
+
+  /// No description provided for @appRouterEchoWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Android copies audio instead of replacing normal output. If both the phone and DAC sound, use the optional phone-output silencing or lower Android Media volume to zero. The source app keeps playing after Stop or DAC disconnection.'**
+  String get appRouterEchoWarning;
+
+  /// No description provided for @appRouterCaptureExplanation.
+  ///
+  /// In en, this message translates to:
+  /// **'Only audio that the selected app allows Android to capture can be routed. Android may mix or resample it before Flick receives it. This is not verified source-to-DAC bit-perfect playback, and latency makes it unsuitable for video.'**
+  String get appRouterCaptureExplanation;
+
+  /// No description provided for @appRouterSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Music app'**
+  String get appRouterSource;
+
+  /// No description provided for @appRouterChooseSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose an app'**
+  String get appRouterChooseSource;
+
+  /// No description provided for @appRouterDac.
+  ///
+  /// In en, this message translates to:
+  /// **'USB DAC'**
+  String get appRouterDac;
+
+  /// No description provided for @appRouterChooseDac.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a connected DAC'**
+  String get appRouterChooseDac;
+
+  /// No description provided for @appRouterNoDacs.
+  ///
+  /// In en, this message translates to:
+  /// **'No USB DAC found. Connect one, then refresh.'**
+  String get appRouterNoDacs;
+
+  /// No description provided for @appRouterRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh DACs'**
+  String get appRouterRefresh;
+
+  /// No description provided for @appRouterFormat.
+  ///
+  /// In en, this message translates to:
+  /// **'Capture: 48 kHz · 16-bit · stereo PCM'**
+  String get appRouterFormat;
+
+  /// No description provided for @appRouterSourceUnverified.
+  ///
+  /// In en, this message translates to:
+  /// **'Source fidelity unverified'**
+  String get appRouterSourceUnverified;
+
+  /// No description provided for @appRouterDacRate.
+  ///
+  /// In en, this message translates to:
+  /// **'DAC: {rate} Hz'**
+  String appRouterDacRate(int rate);
+
+  /// No description provided for @appRouterBufferFill.
+  ///
+  /// In en, this message translates to:
+  /// **'Buffer: {buffer} ms'**
+  String appRouterBufferFill(int buffer);
+
+  /// No description provided for @appRouterNoAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Only silence has arrived so far. Start music in the selected app. If phone-output silencing is enabled, stop routing, turn it off and retry; some devices also silence capture. Otherwise, the app or device may block capture.'**
+  String get appRouterNoAudio;
+
+  /// No description provided for @appRouterStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop routing'**
+  String get appRouterStop;
+
+  /// No description provided for @appRouterStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Start routing'**
+  String get appRouterStart;
+
+  /// No description provided for @appRouterStartHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Grant Android audio access and capture permission, then play in the selected app.'**
+  String get appRouterStartHint;
+
+  /// No description provided for @appRouterAfterStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Then open your music app and play there. Flick’s playback stays stopped until you stop routing and explicitly play in Flick again.'**
+  String get appRouterAfterStart;
+
+  /// No description provided for @appRouterHowItWorks.
+  ///
+  /// In en, this message translates to:
+  /// **'How routing works'**
+  String get appRouterHowItWorks;
+
+  /// No description provided for @appRouterPermissions.
+  ///
+  /// In en, this message translates to:
+  /// **'Android will ask for audio access (labelled microphone) and capture consent. Flick captures playback only, not the microphone. Nothing is saved or sent over the network.'**
+  String get appRouterPermissions;
+
+  /// No description provided for @appRouterPermissionDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio capture or USB permission was not granted.'**
+  String get appRouterPermissionDenied;
+
+  /// No description provided for @appRouterSearchApps.
+  ///
+  /// In en, this message translates to:
+  /// **'Search installed apps'**
+  String get appRouterSearchApps;
+
+  /// No description provided for @appRouterNoApps.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching apps.'**
+  String get appRouterNoApps;
+
+  /// No description provided for @appRouterCheckingPermissions.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking audio and USB permissions…'**
+  String get appRouterCheckingPermissions;
+
+  /// No description provided for @appRouterPreparing.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopping Flick playback…'**
+  String get appRouterPreparing;
+
+  /// No description provided for @appRouterConsent.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for Android consent…'**
+  String get appRouterConsent;
+
+  /// No description provided for @appRouterStarting.
+  ///
+  /// In en, this message translates to:
+  /// **'Starting audio capture…'**
+  String get appRouterStarting;
+
+  /// No description provided for @appRouterCapturing.
+  ///
+  /// In en, this message translates to:
+  /// **'Routing audio'**
+  String get appRouterCapturing;
+
+  /// No description provided for @appRouterStopping.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopping and releasing USB…'**
+  String get appRouterStopping;
+
+  /// No description provided for @appRouterFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Routing stopped with an error'**
+  String get appRouterFailed;
+
+  /// No description provided for @appRouterStopped.
+  ///
+  /// In en, this message translates to:
+  /// **'Not routing'**
+  String get appRouterStopped;
+
+  /// No description provided for @appRouterEnableRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable App Router on Android 10 or newer first.'**
+  String get appRouterEnableRequired;
+
+  /// No description provided for @appRouterAlreadyRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'An App Router session is already starting or running.'**
+  String get appRouterAlreadyRunning;
+
+  /// No description provided for @appRouterStopBeforeChanging.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop App Router before changing phone-output silencing.'**
+  String get appRouterStopBeforeChanging;
+
+  /// No description provided for @appRouterSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save the App Router setting.'**
+  String get appRouterSaveFailed;
+
+  /// No description provided for @appRouterDiagnosticsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Session diagnostics'**
+  String get appRouterDiagnosticsTitle;
+
+  /// No description provided for @appRouterDiagnosticsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy device, app and stream details—no audio or track information. The last session is kept only while Flick’s process is running. Review the report before sharing.'**
+  String get appRouterDiagnosticsHint;
+
+  /// No description provided for @appRouterDiagnosticsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Start a routing session to collect diagnostics. Copying never starts playback or capture.'**
+  String get appRouterDiagnosticsEmpty;
+
+  /// No description provided for @appRouterDiagnosticsCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'Current session'**
+  String get appRouterDiagnosticsCurrent;
+
+  /// No description provided for @appRouterDiagnosticsLast.
+  ///
+  /// In en, this message translates to:
+  /// **'Last session'**
+  String get appRouterDiagnosticsLast;
+
+  /// No description provided for @appRouterDiagnosticsSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{seconds} s · Underruns: {underruns} · Dropped samples: {dropped}'**
+  String appRouterDiagnosticsSummary(
+    int seconds,
+    String underruns,
+    String dropped,
+  );
+
+  /// No description provided for @appRouterCopyDiagnostics.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy diagnostics'**
+  String get appRouterCopyDiagnostics;
+
+  /// No description provided for @appRouterDiagnosticsCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'App Router diagnostics copied'**
+  String get appRouterDiagnosticsCopied;
+
   /// No description provided for @lockScreenVisualizerTitle.
   ///
   /// In en, this message translates to:

@@ -3389,7 +3389,7 @@ fn set_clock_verification(
 }
 
 fn direct_path_is_bit_perfect(state: &AndroidDirectUsbState) -> bool {
-    if !state.stream_active {
+    if !state.stream_active || APP_ROUTER_ACTIVE.load(Ordering::Acquire) {
         return false;
     }
 
@@ -4683,6 +4683,9 @@ pub fn create_android_usb_backend(
     event_tx: Sender<AudioEvent>,
     preferred_sample_rate: u32,
 ) -> Result<Option<AndroidDirectUsbBackend>, String> {
+    if APP_ROUTER_ACTIVE.load(Ordering::Acquire) {
+        return Err("Stop App Router before starting local USB playback".into());
+    }
     if USB_SESSION_CLEAR_PENDING.load(Ordering::SeqCst) {
         dev_eprintln!(
             "Android USB direct backend skipped: clear requested before startup for preferred {} Hz",
@@ -4706,6 +4709,9 @@ pub fn create_android_usb_backend(
 
     let session = {
         let _session_gate = USB_SESSION_GATE.lock();
+        if APP_ROUTER_ACTIVE.load(Ordering::Acquire) {
+            return Err("App Router owns the USB DAC".into());
+        }
         if USB_SESSION_CLEAR_PENDING.load(Ordering::SeqCst) {
             return Ok(None);
         }
@@ -4714,19 +4720,28 @@ pub fn create_android_usb_backend(
         }
         Arc::new(AndroidUsbSessionGuard::start_locked())
     };
-    create_android_usb_backend_inner(callback_data, event_tx, preferred_sample_rate, &session)
+    create_android_usb_backend_inner(
+        AndroidUsbSource::Local(callback_data),
+        event_tx,
+        preferred_sample_rate,
+        &session,
+    )
 }
 
 fn create_android_usb_backend_inner(
-    callback_data: Arc<AudioCallbackData>,
+    source: AndroidUsbSource,
     event_tx: Sender<AudioEvent>,
     mut preferred_sample_rate: u32,
     session: &Arc<AndroidUsbSessionGuard>,
 ) -> Result<Option<AndroidDirectUsbBackend>, String> {
     // An idle resume is read-only, even if a restore was staged while the
     // stream was closed. Refuse a new registration before configuring it.
+    // App Router sessions never own an idle resume ticket.
     #[cfg(target_os = "android")]
-    let idle_ticket = crate::api::audio_api::armed_usb_idle_resume();
+    let idle_ticket = match &source {
+        AndroidUsbSource::Local(_) => crate::api::audio_api::armed_usb_idle_resume(),
+        AndroidUsbSource::AppRouter(_) => None,
+    };
     #[cfg(not(target_os = "android"))]
     let idle_ticket: Option<u64> = None;
     if idle_ticket.is_some_and(|ticket| !owns_usb_idle_resume(ticket)) {
@@ -5837,6 +5852,16 @@ fn create_android_usb_backend_inner(
         candidate.max_packet_bytes,
     );
 
+    if matches!(&source, AndroidUsbSource::AppRouter(_))
+        && (playback_format.sample_rate != 48_000
+            || playback_format.channels != 2
+            || candidate.bit_resolution < 16
+            || candidate.channels != 2
+            || !clock_verification_passed)
+    {
+        cleanup_claimed_handle(claimed_handle, Some(candidate.interface_number), lock_requested);
+        return Err("App Router requires a verified 48 kHz stereo PCM USB transport (at least 16-bit)".into());
+    }
     set_last_error(None);
     set_direct_mode_refusal_reason(None);
     set_stream_active(true);
@@ -5874,68 +5899,88 @@ fn create_android_usb_backend_inner(
         playback_format.channels as usize,
     )));
     let stop = Arc::new(AtomicBool::new(false));
-    let producer_stop = Arc::clone(&stop);
-    let producer_buffer = Arc::clone(&pcm_buffer);
-    let producer_stats = Arc::clone(&runtime_stats);
-    let producer_callback_data = Arc::clone(&callback_data);
-    let producer_event_tx = event_tx.clone();
-    let producer_thread_handle = match thread::Builder::new()
-        .name("android-usb-direct-render".to_string())
-        .spawn(move || {
-            #[cfg(target_os = "android")]
-            if set_audio_thread_priority().is_err() {
-                dev_eprintln!("[AudioSched] Render thread running without SCHED_FIFO");
+    let producer_thread_handle = match &source {
+        AndroidUsbSource::Local(callback_data) => {
+            let producer_stop = Arc::clone(&stop);
+            let producer_buffer = Arc::clone(&pcm_buffer);
+            let producer_stats = Arc::clone(&runtime_stats);
+            let producer_callback_data = Arc::clone(callback_data);
+            let producer_event_tx = event_tx.clone();
+            match thread::Builder::new()
+                .name("android-usb-direct-render".to_string())
+                .spawn(move || {
+                    #[cfg(target_os = "android")]
+                    if set_audio_thread_priority().is_err() {
+                        dev_eprintln!("[AudioSched] Render thread running without SCHED_FIFO");
+                    }
+                    let panic_event_tx = producer_event_tx.clone();
+                    let panic_stop = Arc::clone(&producer_stop);
+                    let result =
+                        std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || {
+                            run_usb_render_loop(
+                                producer_callback_data,
+                                producer_event_tx,
+                                producer_buffer,
+                                producer_stats,
+                                playback_format,
+                                producer_stop,
+                            );
+                        }));
+                    if let Err(payload) = result {
+                        let message = format!(
+                            "Android USB direct render thread panicked: {}",
+                            panic_payload_message(payload.as_ref())
+                        );
+                        dev_eprintln!("{}", message);
+                        set_last_error(Some(message.clone()));
+                        panic_stop.store(true, Ordering::Release);
+                        let _ = panic_event_tx.try_send(AudioEvent::Error { message });
+                    }
+                }) {
+                Ok(handle) => Some(handle),
+                Err(error) => {
+                    set_stream_active(false);
+                    set_runtime_stats(None);
+                    set_android_usb_engine_state(
+                        AndroidDirectUsbEngineState::Error,
+                        Some(format!(
+                            "Failed to spawn Android USB direct render thread: {}",
+                            error
+                        )),
+                    );
+                    cleanup_claimed_handle(
+                        claimed_handle,
+                        Some(candidate.interface_number),
+                        lock_requested,
+                    );
+                    return Err(format!(
+                        "Failed to spawn Android USB direct render thread: {}",
+                        error
+                    ));
+                }
             }
-            let panic_event_tx = producer_event_tx.clone();
-            let panic_stop = Arc::clone(&producer_stop);
-            let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || {
-                run_usb_render_loop(
-                    producer_callback_data,
-                    producer_event_tx,
-                    producer_buffer,
-                    producer_stats,
-                    playback_format,
-                    producer_stop,
-                );
-            }));
-            if let Err(payload) = result {
-                let message = format!(
-                    "Android USB direct render thread panicked: {}",
-                    panic_payload_message(payload.as_ref())
-                );
-                dev_eprintln!("{}", message);
-                set_last_error(Some(message.clone()));
-                panic_stop.store(true, Ordering::Release);
-                let _ = panic_event_tx.try_send(AudioEvent::Error { message });
-            }
-        }) {
-        Ok(handle) => handle,
-        Err(error) => {
-            set_stream_active(false);
-            set_runtime_stats(None);
-            set_android_usb_engine_state(
-                AndroidDirectUsbEngineState::Error,
-                Some(format!(
-                    "Failed to spawn Android USB direct render thread: {}",
-                    error
-                )),
+        }
+        AndroidUsbSource::AppRouter(router) => {
+            router.publish(
+                Arc::clone(&pcm_buffer),
+                Arc::clone(&runtime_stats),
+                playback_format,
             );
-            cleanup_claimed_handle(
-                claimed_handle,
-                Some(candidate.interface_number),
-                lock_requested,
-            );
-            return Err(format!(
-                "Failed to spawn Android USB direct render thread: {}",
-                error
-            ));
+            None
         }
     };
 
     let usb_stop = Arc::clone(&stop);
     let usb_buffer = Arc::clone(&pcm_buffer);
     let usb_stats = Arc::clone(&runtime_stats);
-    let usb_callback_data = Arc::clone(&callback_data);
+    let usb_control = match &source {
+        AndroidUsbSource::Local(callback_data) => {
+            UsbPayloadControl::Local(Arc::clone(callback_data))
+        }
+        AndroidUsbSource::AppRouter(router) => {
+            UsbPayloadControl::AppRouter(Arc::clone(&router.control))
+        }
+    };
     let backend_product_name = state.device.product_name.clone();
     let backend_endpoint_address = candidate.endpoint_address;
     let backend_interface_number = candidate.interface_number;
@@ -5955,6 +6000,7 @@ fn create_android_usb_backend_inner(
             }
             let panic_event_tx = event_tx.clone();
             let panic_stop = Arc::clone(&usb_stop);
+            let completion_control = usb_control.clone();
             let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || {
                 run_usb_output_loop(
                     claimed_handle,
@@ -5963,7 +6009,7 @@ fn create_android_usb_backend_inner(
                     event_tx,
                     usb_buffer,
                     usb_stats,
-                    usb_callback_data,
+                    usb_control,
                     usb_stop,
                 );
             }));
@@ -5985,13 +6031,16 @@ fn create_android_usb_backend_inner(
                 set_runtime_stats(None);
                 set_usb_stream_stable(false);
             }
+            completion_control.mark_stopped();
         }) {
         Ok(handle) => handle,
         Err(error) => {
             set_stream_active(false);
             set_runtime_stats(None);
             stop.store(true, Ordering::Release);
-            let _ = producer_thread_handle.join();
+            if let Some(handle) = producer_thread_handle {
+                let _ = handle.join();
+            }
             set_android_usb_engine_state(
                 AndroidDirectUsbEngineState::Error,
                 Some(format!(
@@ -6025,7 +6074,7 @@ fn create_android_usb_backend_inner(
     );
     Ok(Some(AndroidDirectUsbBackend {
         stop,
-        producer_thread_handle: Some(producer_thread_handle),
+        producer_thread_handle,
         usb_thread_handle: Some(thread_handle),
     }))
 }
@@ -6065,6 +6114,339 @@ impl Drop for AndroidDirectUsbBackend {
     fn drop(&mut self) {
         let _ = self.stop();
     }
+}
+
+/// Where the direct USB payload loop gets its pause/flush/gain policy.
+///
+/// Local playback keeps the full `AudioCallbackData` path (software volume,
+/// payload verification). App Router PCM comes from another app's Android
+/// playback capture, so it is already at listening level and its payload is
+/// never eligible for the local bit-perfect badge.
+#[derive(Clone)]
+enum UsbPayloadControl {
+    Local(Arc<AudioCallbackData>),
+    AppRouter(Arc<AppRouterControlState>),
+}
+
+impl UsbPayloadControl {
+    fn is_paused(&self) -> bool {
+        match self {
+            Self::Local(callback_data) => callback_data.is_paused(),
+            Self::AppRouter(control) => control.paused.load(Ordering::Relaxed),
+        }
+    }
+
+    fn output_flush_generation(&self) -> u64 {
+        match self {
+            Self::Local(callback_data) => callback_data.output_flush_generation(),
+            Self::AppRouter(control) => control.flush_generation.load(Ordering::Relaxed),
+        }
+    }
+
+    fn apply_pcm_gain(&self, samples: &mut [i32]) {
+        if let Self::Local(callback_data) = self {
+            apply_usb_pcm_gain(samples, callback_data);
+        }
+    }
+
+    fn audits_payload(&self) -> bool {
+        matches!(self, Self::Local(_))
+    }
+
+    fn mark_stopped(&self) {
+        if let Self::AppRouter(control) = self {
+            control.active.store(false, Ordering::Release);
+            control.stopped.store(true, Ordering::Release);
+        }
+    }
+}
+
+struct AppRouterControlState {
+    paused: AtomicBool,
+    flush_generation: AtomicU64,
+    active: AtomicBool,
+    stopped: AtomicBool,
+}
+
+impl AppRouterControlState {
+    fn new() -> Self {
+        Self {
+            paused: AtomicBool::new(false),
+            flush_generation: AtomicU64::new(0),
+            active: AtomicBool::new(true),
+            stopped: AtomicBool::new(false),
+        }
+    }
+}
+
+/// Live PCM input for the experimental App Router path.
+///
+/// Kotlin pushes 16-bit stereo frames here over JNI; the normal USB output
+/// thread consumes the same bounded ring used by local direct playback. The
+/// router owns no decoder and no render thread: Android's capture clock is the
+/// producer, and the DAC feedback path remains the consumer clock.
+struct AndroidAppRouterInput {
+    control: Arc<AppRouterControlState>,
+    ring: Mutex<Option<Arc<Mutex<AndroidDirectUsbPcmRingBuffer>>>>,
+    runtime_stats: Mutex<Option<Arc<AndroidDirectUsbRuntimeStats>>>,
+    playback_format: Mutex<Option<AndroidDirectUsbPlaybackFormat>>,
+    captured_samples: AtomicU64,
+    dropped_samples: AtomicU64,
+}
+
+impl AndroidAppRouterInput {
+    fn new() -> Self {
+        Self {
+            control: Arc::new(AppRouterControlState::new()),
+            ring: Mutex::new(None),
+            runtime_stats: Mutex::new(None),
+            playback_format: Mutex::new(None),
+            captured_samples: AtomicU64::new(0),
+            dropped_samples: AtomicU64::new(0),
+        }
+    }
+
+    fn publish(
+        &self,
+        ring: Arc<Mutex<AndroidDirectUsbPcmRingBuffer>>,
+        runtime_stats: Arc<AndroidDirectUsbRuntimeStats>,
+        playback_format: AndroidDirectUsbPlaybackFormat,
+    ) {
+        *self.ring.lock() = Some(ring);
+        *self.runtime_stats.lock() = Some(runtime_stats);
+        *self.playback_format.lock() = Some(playback_format);
+    }
+
+    fn push_i16(&self, samples: &[i16]) -> usize {
+        let channels = self
+            .playback_format
+            .lock()
+            .map(|format| format.channels as usize)
+            .unwrap_or(2)
+            .max(1);
+        let aligned = samples.len() / channels * channels;
+        if aligned == 0 {
+            return 0;
+        }
+
+        // Router words are already linear PCM. Skipping the local gain stage
+        // requires left-aligned integers, NOT the decoder's f32 bit patterns.
+        let converted = super::app_router_pcm::capture_to_linear_pcm(&samples[..aligned]);
+        let ring = self.ring.lock().clone();
+        let Some(ring) = ring else {
+            self.dropped_samples
+                .fetch_add(aligned as u64, Ordering::Relaxed);
+            return 0;
+        };
+        let mut guard = ring.lock();
+        let pushed = guard.push_samples(&converted);
+        if let Some(stats) = self.runtime_stats.lock().as_ref() {
+            stats.buffered_samples.store(guard.len_samples(), Ordering::Relaxed);
+            stats.producer_frames.fetch_add((pushed / channels) as u64, Ordering::Relaxed);
+        }
+        self.captured_samples
+            .fetch_add(aligned as u64, Ordering::Relaxed);
+        if pushed < aligned {
+            self.dropped_samples
+                .fetch_add((aligned - pushed) as u64, Ordering::Relaxed);
+        }
+        pushed
+    }
+}
+
+#[derive(Clone)]
+enum AndroidUsbSource {
+    Local(Arc<AudioCallbackData>),
+    AppRouter(Arc<AndroidAppRouterInput>),
+}
+
+static APP_ROUTER_INPUT: Lazy<Mutex<Option<Arc<AndroidAppRouterInput>>>> =
+    Lazy::new(|| Mutex::new(None));
+static APP_ROUTER_BACKEND: Lazy<Mutex<Option<AndroidDirectUsbBackend>>> =
+    Lazy::new(|| Mutex::new(None));
+static APP_ROUTER_LAST_ERROR: Lazy<Mutex<Option<String>>> = Lazy::new(|| Mutex::new(None));
+static APP_ROUTER_LIFECYCLE: Mutex<()> = Mutex::new(());
+static APP_ROUTER_ACTIVE: AtomicBool = AtomicBool::new(false);
+
+pub fn start_android_app_router(
+    sample_rate: u32,
+    bit_depth: u8,
+    channels: u16,
+) -> Result<(), String> {
+    super::app_router_pcm::validate_capture_format(sample_rate, bit_depth, channels)?;
+    let _lifecycle = APP_ROUTER_LIFECYCLE.lock();
+    if APP_ROUTER_BACKEND.lock().is_some() {
+        return Err("Stop the existing App Router session first".into());
+    }
+    let input = Arc::new(AndroidAppRouterInput::new());
+    *APP_ROUTER_INPUT.lock() = Some(Arc::clone(&input));
+    *APP_ROUTER_LAST_ERROR.lock() = None;
+
+    let playback_format = AndroidDirectUsbPlaybackFormat {
+        sample_rate,
+        bit_depth,
+        channels,
+        is_dop: false,
+        dsd_transport: DsdTransportMode::None,
+        dsd_bit_rate: 0,
+    };
+    for attempt in 0..15 {
+        if !USB_SESSION_ACTIVE.load(Ordering::SeqCst) {
+            break;
+        }
+        if attempt == 0 {
+            dev_eprintln!(
+                "Android App Router: previous USB session still active, waiting for cleanup..."
+            );
+        }
+        thread::sleep(Duration::from_millis(100));
+    }
+
+    let session = {
+        let _session_gate = USB_SESSION_GATE.lock();
+        if USB_SESSION_CLEAR_PENDING.load(Ordering::SeqCst) {
+            *APP_ROUTER_INPUT.lock() = None;
+            return Err("Android USB session is clearing".to_string());
+        }
+        if is_usb_session_active() {
+            *APP_ROUTER_INPUT.lock() = None;
+            return Err("Previous Android direct USB session is still stopping".to_string());
+        }
+        APP_ROUTER_ACTIVE.store(true, Ordering::Release);
+        Arc::new(AndroidUsbSessionGuard::start_locked())
+    };
+
+    if let Err(error) = set_android_usb_playback_format(Some(playback_format)) {
+        APP_ROUTER_ACTIVE.store(false, Ordering::Release);
+        *APP_ROUTER_INPUT.lock() = None;
+        return Err(error);
+    }
+    let (event_tx, event_rx) = crossbeam_channel::bounded(8);
+    let result = create_android_usb_backend_inner(
+        AndroidUsbSource::AppRouter(Arc::clone(&input)),
+        event_tx,
+        sample_rate,
+        &session,
+    );
+    drop(event_rx);
+    match result {
+        Ok(Some(backend)) => {
+            *APP_ROUTER_BACKEND.lock() = Some(backend);
+            Ok(())
+        }
+        Ok(None) => {
+            APP_ROUTER_ACTIVE.store(false, Ordering::Release);
+            *APP_ROUTER_INPUT.lock() = None;
+            let message = "Android App Router did not start a USB stream".to_string();
+            *APP_ROUTER_LAST_ERROR.lock() = Some(message.clone());
+            Err(message)
+        }
+        Err(error) => {
+            APP_ROUTER_ACTIVE.store(false, Ordering::Release);
+            *APP_ROUTER_INPUT.lock() = None;
+            *APP_ROUTER_LAST_ERROR.lock() = Some(error.clone());
+            Err(error)
+        }
+    }
+}
+
+pub fn push_android_app_router_pcm(samples: &[i16]) -> usize {
+    let Some(input) = APP_ROUTER_INPUT.lock().clone() else {
+        return 0;
+    };
+    if !input.control.active.load(Ordering::Acquire) {
+        return 0;
+    }
+    let pushed = input.push_i16(samples);
+    if pushed < samples.len() {
+        *APP_ROUTER_LAST_ERROR.lock() = Some(
+            "Capture buffer overflow: the Android and DAC clocks drifted or USB stalled. Routing stopped; no resampling was applied.".into()
+        );
+        input.control.active.store(false, Ordering::Release);
+        if let Some(backend) = APP_ROUTER_BACKEND.lock().as_ref() {
+            backend.stop.store(true, Ordering::Release);
+        }
+    }
+    pushed
+}
+
+pub fn stop_android_app_router() {
+    let _lifecycle = APP_ROUTER_LIFECYCLE.lock();
+    let backend = APP_ROUTER_BACKEND.lock().take();
+    if let Some(mut backend) = backend {
+        if let Err(error) = backend.stop() {
+            dev_eprintln!("Android App Router stop error: {error}");
+        }
+    }
+    if let Some(input) = APP_ROUTER_INPUT.lock().take() {
+        input.control.active.store(false, Ordering::Release);
+        input.control.stopped.store(true, Ordering::Release);
+        *input.ring.lock() = None;
+        *input.runtime_stats.lock() = None;
+    }
+    APP_ROUTER_ACTIVE.store(false, Ordering::Release);
+}
+
+pub fn is_android_app_router_active() -> bool {
+    APP_ROUTER_ACTIVE.load(Ordering::Acquire)
+        && APP_ROUTER_INPUT
+            .lock()
+            .as_ref()
+            .is_some_and(|input| input.control.active.load(Ordering::Acquire))
+}
+
+pub fn android_app_router_status_json() -> String {
+    let Some(input) = APP_ROUTER_INPUT.lock().clone() else {
+        return serde_json::json!({
+            "active": false,
+            "error": APP_ROUTER_LAST_ERROR.lock().clone(),
+        })
+        .to_string();
+    };
+
+    let playback_format = *input.playback_format.lock();
+    let ring = input.ring.lock().clone();
+    let runtime_stats = input.runtime_stats.lock().clone();
+    let buffered_samples = ring
+        .as_ref()
+        .map(|ring| ring.lock().len_samples())
+        .unwrap_or(0);
+    let buffer_fill_ms = runtime_stats
+        .as_ref()
+        .map(|stats| stats.buffer_fill_ms())
+        .unwrap_or(0);
+    let buffer_capacity_ms = runtime_stats
+        .as_ref()
+        .map(|stats| stats.buffer_capacity_ms())
+        .unwrap_or(0);
+    let underruns = runtime_stats
+        .as_ref()
+        .map(|stats| stats.underrun_count.load(Ordering::Relaxed))
+        .unwrap_or(0);
+    let transport_unverified = runtime_stats
+        .as_ref()
+        .is_some_and(|stats| stats.transport_unverified());
+    let active = APP_ROUTER_ACTIVE.load(Ordering::Acquire)
+        && input.control.active.load(Ordering::Acquire);
+
+    serde_json::json!({
+        "active": active,
+        "sampleRate": playback_format.map(|format| format.sample_rate),
+        "bitDepth": playback_format.map(|format| format.bit_depth),
+        "channels": playback_format.map(|format| format.channels),
+        "bufferedSamples": buffered_samples,
+        "bufferFillMs": buffer_fill_ms,
+        "bufferCapacityMs": buffer_capacity_ms,
+        "capturedSamples": input.captured_samples.load(Ordering::Relaxed),
+        "droppedSamples": input.dropped_samples.load(Ordering::Relaxed),
+        "underruns": underruns,
+        "transportUnverified": transport_unverified,
+        "stopped": input.control.stopped.load(Ordering::Acquire),
+        "error": APP_ROUTER_LAST_ERROR.lock().clone().or_else(|| {
+            (!active).then(|| DIRECT_USB_STATE.lock().as_ref().and_then(|state| state.last_error.clone())).flatten()
+        }),
+    })
+    .to_string()
 }
 
 fn run_usb_render_loop(
@@ -6256,7 +6638,7 @@ fn prepare_iso_transfer_payload(
     dsd_transport: DsdTransportMode,
     dsd_big_endian: bool,
     dsd_bit_reverse: bool,
-    callback_data: &AudioCallbackData,
+    control: &UsbPayloadControl,
 ) -> Result<Option<IsoTransferPayload>, String> {
     let packet_sizes = scheduler.next_transfer_packet_bytes();
     let total_bytes: usize = packet_sizes.iter().sum();
@@ -6296,8 +6678,8 @@ fn prepare_iso_transfer_payload(
     // must not clear the verified state.
     let (underrun, held) = {
         let mut guard = pcm_buffer.lock();
-        guard.observe_flush(callback_data.output_flush_generation());
-        let paused = callback_data.is_paused();
+        guard.observe_flush(control.output_flush_generation());
+        let paused = control.is_paused();
         if paused {
             guard.refill_pending = true;
         }
@@ -6315,7 +6697,7 @@ fn prepare_iso_transfer_payload(
     };
 
     if !held && dsd_transport == DsdTransportMode::None {
-        apply_usb_pcm_gain(&mut packet_samples, callback_data);
+        control.apply_pcm_gain(&mut packet_samples);
     }
     let mut transfer_buffer = vec![0u8; total_bytes];
     encode_usb_pcm_slots(
@@ -6328,7 +6710,7 @@ fn prepare_iso_transfer_payload(
         dsd_big_endian,
         dsd_bit_reverse,
     )?;
-    if held {
+    if held || !control.audits_payload() {
         // Expected silence: leave the audit latch alone.
     } else if dsd_transport != DsdTransportMode::None {
         observe_dsd_payload_audit(audit_dsd_payload(
@@ -6651,7 +7033,7 @@ fn run_usb_output_loop(
     event_tx: Sender<AudioEvent>,
     pcm_buffer: Arc<Mutex<AndroidDirectUsbPcmRingBuffer>>,
     runtime_stats: Arc<AndroidDirectUsbRuntimeStats>,
-    callback_data: Arc<AudioCallbackData>,
+    control: UsbPayloadControl,
     stop: Arc<AtomicBool>,
 ) {
     let AndroidDirectUsbClaimedHandle {
@@ -6819,7 +7201,7 @@ fn run_usb_output_loop(
         // Pause or seek can arrive before priming finishes. Start with valid
         // silence instead of waiting on a held or cleared ring. Protect the
         // first transfer even if the user resumes before we prepare it.
-        if callback_data.is_paused() || callback_data.output_flush_generation() != 0 {
+        if control.is_paused() || control.output_flush_generation() != 0 {
             pcm_buffer.lock().refill_pending = true;
             break;
         }
@@ -6872,7 +7254,7 @@ fn run_usb_output_loop(
                 playback_format.dsd_transport,
                 dsd_big_endian,
                 dsd_bit_reverse,
-                &callback_data,
+                &control,
             ) {
                 Ok(Some(payload)) => payload,
                 Ok(None) => continue,
@@ -7134,7 +7516,7 @@ fn run_usb_output_loop(
                     playback_format.dsd_transport,
                     dsd_big_endian,
                     dsd_bit_reverse,
-                    &callback_data,
+                    &control,
                 ) {
                     Ok(Some(payload)) => {
                         record_prepared_iso_transfer(
@@ -10160,7 +10542,7 @@ mod pcm_ring_hold_tests {
     fn prepare(
         ring: &Arc<Mutex<AndroidDirectUsbPcmRingBuffer>>,
         stats: &AndroidDirectUsbRuntimeStats,
-        callback_data: &AudioCallbackData,
+        callback_data: &Arc<AudioCallbackData>,
     ) -> IsoTransferPayload {
         let candidate = pcm_candidate();
         let mut scheduler = IsoPacketScheduler::new(48_000, 4, candidate.service_interval_us);
@@ -10175,7 +10557,7 @@ mod pcm_ring_hold_tests {
             DsdTransportMode::None,
             false,
             false,
-            callback_data,
+            &UsbPayloadControl::Local(Arc::clone(callback_data)),
         )
         .unwrap()
         .unwrap()
@@ -10190,13 +10572,13 @@ mod pcm_ring_hold_tests {
             2,
         )));
         let (finished_tx, _finished_rx) = bounded(1);
-        let callback_data = AudioCallbackData::new(
+        let callback_data = Arc::new(AudioCallbackData::new(
             48_000,
             2,
             finished_tx,
             PipelineMode::Passthrough,
             EngineDsdMode::Pcm,
-        );
+        ));
         let music: Vec<i32> = (0..2_000)
             .map(|i| (0.5_f32 + i as f32 / 8_000.0).to_bits() as i32)
             .collect();

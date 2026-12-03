@@ -21,9 +21,12 @@
     <!-- Background playback permissions -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
-    <!-- Visualizer API requires RECORD_AUDIO to read the output mix -->
+    <!-- Optional App Router phone-output silencing; never changes DAC volume. -->
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <!-- Visualizer and opt-in App Router playback capture (never microphone input) -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- System-level floating mini-player overlay -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
@@ -94,6 +97,10 @@
             android:name=".MusicNotificationService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
+        <service
+            android:name=".AppRouterService"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection" />
 
         <!-- Publishes DLNA renderers as MediaRouter routes for system UI -->
         <service
@@ -171,6 +178,11 @@
 
          In particular, this is used by the Flutter engine in io.flutter.plugin.text.ProcessTextPlugin. -->
     <queries>
+        <!-- Local-only source chooser; no QUERY_ALL_PACKAGES permission. -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
         <package android:name="com.depthware.lwp.diffuse.v2" />
         <package android:name="com.depthware.lwp.diffuse.v2.flick" />
         <intent>
