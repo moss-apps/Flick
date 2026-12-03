@@ -496,7 +496,27 @@ void main() {
     await databaseDir.delete(recursive: true);
   });
 
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    // Keep the real local-resume guard, with a deterministically idle router.
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('com.mossapps.flick/uac2'),
+          (_) async => {
+            'supported': false,
+            'ownsUsb': false,
+            'phase': 'stopped',
+          },
+        );
+  });
+
+  tearDown(() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('com.mossapps.flick/uac2'),
+          null,
+        );
+  });
 
   test('the delay is 30 seconds', () {
     expect(PlayerService.usbIdleReleaseDelay, const Duration(seconds: 30));

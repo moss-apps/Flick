@@ -162,7 +162,25 @@ void main() {
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
+    // Resume now checks the independent router owner before using local audio.
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('com.mossapps.flick/uac2'),
+          (_) async => {
+            'supported': false,
+            'ownsUsb': false,
+            'phase': 'stopped',
+          },
+        );
     manager = _Manager();
+  });
+
+  tearDown(() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('com.mossapps.flick/uac2'),
+          null,
+        );
   });
 
   PlayerService createPlayer() {

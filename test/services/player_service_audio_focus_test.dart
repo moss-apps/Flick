@@ -6,9 +6,11 @@ import 'dart:io';
 import 'package:audio_session/audio_session.dart';
 import 'package:flick/data/database.dart';
 import 'package:flick/models/audio_engine_type.dart';
+import 'package:flick/models/song.dart';
 import 'package:flick/services/android_audio_engine.dart';
 import 'package:flick/services/audio_engine_manager.dart';
 import 'package:flick/services/audio_session_manager.dart';
+import 'package:flick/services/app_router_service.dart';
 import 'package:flick/services/player_service.dart';
 import 'package:flick/services/uac2_service.dart';
 import 'package:flutter/foundation.dart';
@@ -32,6 +34,9 @@ class _Session extends Fake implements AudioSessionManager {
   AudioEngineType? get initializedMode => initializedModeNotifier.value;
   @override
   String? get fallbackReason => null;
+
+  @override
+  void markEngineDetached() => initializedModeNotifier.value = null;
 }
 
 class _Manager extends Fake implements AudioEngineManager {
@@ -48,6 +53,16 @@ class _Manager extends Fake implements AudioEngineManager {
     await pauseCompletion?.future;
     calls.add('paused');
   }
+
+  @override
+  Future<void> stop() async => calls.add('stop');
+
+  @override
+  Future<void> detachEngine({bool disposeCurrent = true}) async {
+    expect(disposeCurrent, isFalse);
+    calls.add('detached');
+    hasAttachedEngine = false;
+  }
 }
 
 class _Usb extends Fake implements Uac2Service {
@@ -55,6 +70,9 @@ class _Usb extends Fake implements Uac2Service {
   Uac2DeviceStatus? get currentDeviceStatus => null;
   @override
   bool get isBitPerfectEnabledSync => false;
+
+  @override
+  Future<void> releaseAndroidDirectUsbRuntime() async {}
 }
 
 class _Android extends Fake implements AndroidAudioEngine {
@@ -114,13 +132,14 @@ void main() {
     await databaseDir.delete(recursive: true);
   });
 
-  void createPlayer(AudioEngineType mode) {
+  _Session createPlayer(AudioEngineType mode, {AppRouterService? router}) {
     final session = _Session(mode);
     player = PlayerService.forTesting(
       sessionManager: session,
       uac2Service: _Usb(),
       playbackManager: manager,
       androidAudioEngine: android,
+      appRouterService: router,
       interruptionResumer: () async {
         resumes++;
         player.isPlayingNotifier.value = true;
@@ -135,6 +154,7 @@ void main() {
     addTearDown(session.selectedModeNotifier.dispose);
     addTearDown(session.initializedModeNotifier.dispose);
     addTearDown(player.isPlayingNotifier.dispose);
+    return session;
   }
 
   setUp(() {
@@ -143,6 +163,96 @@ void main() {
     android = _Android();
     focus = [];
     resumes = 0;
+  });
+
+  Future<AppRouterService> createRouter() async {
+    const channel = MethodChannel('flick/router-player-test');
+    var ownsUsb = false;
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'startAppRouter') {
+        expect(manager.calls, ['stop', 'detached', 'focus:false']);
+        ownsUsb = true;
+      } else if (call.method == 'stopAppRouter') {
+        ownsUsb = false;
+      }
+      return {
+        'supported': true,
+        'ownsUsb': ownsUsb,
+        'active': ownsUsb,
+        'phase': ownsUsb ? 'capturing' : 'stopped',
+      };
+    });
+    final router = AppRouterService.forTesting(channel: channel);
+    addTearDown(router.dispose);
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    await router.initialize();
+    await router.setEnabled(true);
+    return router;
+  }
+
+  test(
+    'router handoff disposes local output before capture, preserving context',
+    () async {
+      final router = await createRouter();
+      final session = createPlayer(
+        AudioEngineType.usbDacExperimental,
+        router: router,
+      );
+      const song = Song(
+        id: 'router-track',
+        title: 'Track',
+        artist: 'Artist',
+        duration: Duration(minutes: 3),
+        fileType: 'FLAC',
+      );
+      player.currentSongNotifier.value = song;
+      player.positionNotifier.value = const Duration(seconds: 12);
+      await router.start(
+        source: const AppRouterSource(
+          packageName: 'org.example.music',
+          label: 'Music',
+        ),
+        deviceName: '/dev/usb/dac',
+        hardwareVolume: 0.4,
+        prepareLocalPlayback: player.prepareForAppRouter,
+      );
+      expect(player.currentSongNotifier.value, song);
+      expect(player.positionNotifier.value, const Duration(seconds: 12));
+      expect(player.isPlayingNotifier.value, isFalse);
+      expect(player.audioOutputDiagnosticsNotifier.value, isNull);
+      expect(session.initializedMode, isNull);
+      expect(session.selectedMode, AudioEngineType.usbDacExperimental);
+      expect(focus, [false]); // Routing never requests Flick playback focus.
+      await player.resume();
+      expect(manager.calls, ['stop', 'detached', 'focus:false']);
+      await router.stop();
+      expect(resumes, 0);
+      expect(player.isPlayingNotifier.value, isFalse);
+    },
+  );
+
+  test('router reservation cancels interruption auto-resume', () async {
+    final router = await createRouter();
+    createPlayer(AudioEngineType.usbDacExperimental, router: router);
+    await player.handleAudioInterruptionForTesting(
+      AudioInterruptionEvent(true, AudioInterruptionType.pause),
+    );
+    manager.calls.clear();
+    await router.start(
+      source: const AppRouterSource(
+        packageName: 'org.example.music',
+        label: 'Music',
+      ),
+      deviceName: '/dev/usb/dac',
+      hardwareVolume: 0.4,
+      prepareLocalPlayback: player.prepareForAppRouter,
+    );
+    await player.handleAudioInterruptionForTesting(
+      AudioInterruptionEvent(false, AudioInterruptionType.pause),
+    );
+    expect(resumes, 0);
   });
 
   for (final mode in [
