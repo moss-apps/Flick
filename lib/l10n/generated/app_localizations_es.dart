@@ -10116,4 +10116,18 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get castStopBody =>
       'Cambiar de pista, detener la transmisión o desconectarte cierra el enlace anterior.';
+
+  @override
+  String get discordRichPresence => 'Presencia enriquecida de Discord';
+
+  @override
+  String get discordRichPresenceSubtitle =>
+      'Muestra lo que escuchas en tu perfil de Discord. Requiere la app de Discord.';
+
+  @override
+  String get integrationsDiscordHeading => 'Discord';
+
+  @override
+  String get integrationsDiscordBody =>
+      'Mientras la reproducción está activa, Flick envía a Discord tu canción, artista, álbum y carátula actuales, junto con un temporizador en vivo. Si la carátula solo está guardada en tu dispositivo, Flick busca el álbum en la API pública de búsqueda de Apple iTunes. No se envía nada hasta que lo actives.';
 }

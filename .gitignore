@@ -57,6 +57,9 @@ target/rust-analyzer/flycheck0/stdout
 android/app/google-services.json
 android/app/src/main/assets/adi-registration.properties
 
+# Proprietary Discord Social SDK (see docs/DISCORD_RICH_PRESENCE.md)
+/android/app/libs/
+
 # Flutter tool logs
 flutter_*.log
 

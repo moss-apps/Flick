@@ -2814,5 +2814,21 @@
   "castDownloadHeading": "开始播放前",
   "castDownloadBody": "需要登录的服务器上的曲目可能会先完整下载再开始投屏，因为接收设备无法使用服务器登录信息。",
   "castStopHeading": "停止",
-  "castStopBody": "切换曲目、停止投屏或断开连接都会关闭旧链接。"
+  "castStopBody": "切换曲目、停止投屏或断开连接都会关闭旧链接。",
+  "discordRichPresence": "Discord 丰富状态",
+  "@discordRichPresence": {
+    "description": "lib/features/settings/widgets/discord_presence_settings_tile.dart"
+  },
+  "discordRichPresenceSubtitle": "在 Discord 个人资料中显示你正在收听的内容。需要安装 Discord 应用。",
+  "@discordRichPresenceSubtitle": {
+    "description": "lib/features/settings/widgets/discord_presence_settings_tile.dart"
+  },
+  "integrationsDiscordHeading": "Discord",
+  "@integrationsDiscordHeading": {
+    "description": "lib/features/settings/screens/integrations_settings_screen.dart"
+  },
+  "integrationsDiscordBody": "播放时，Flick 会将当前歌曲、艺人、专辑和专辑封面发送到 Discord，并显示实时计时。如果专辑封面只保存在你的设备上，Flick 会在公开的 Apple iTunes Search API 中查找该专辑。开启前不会发送任何内容。",
+  "@integrationsDiscordBody": {
+    "description": "lib/features/settings/screens/integrations_settings_screen.dart"
+  }
 }

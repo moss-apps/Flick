@@ -2806,5 +2806,21 @@
   "castDownloadHeading": "Bago mag-play",
   "castDownloadBody": "Maaaring ma-download nang buo ang mga track mula sa server na may sign-in bago magsimula ang casting, dahil hindi magagamit ng receiver ang sign-in sa server.",
   "castStopHeading": "Pag-stop",
-  "castStopBody": "Isinasara ang lumang link kapag nagpalit ng track, nag-stop ng cast, o nag-disconnect."
+  "castStopBody": "Isinasara ang lumang link kapag nagpalit ng track, nag-stop ng cast, o nag-disconnect.",
+  "discordRichPresence": "Discord Rich Presence",
+  "@discordRichPresence": {
+    "description": "lib/features/settings/widgets/discord_presence_settings_tile.dart"
+  },
+  "discordRichPresenceSubtitle": "Ipakita sa Discord profile mo ang pinapakinggan mo. Kailangan ang Discord app.",
+  "@discordRichPresenceSubtitle": {
+    "description": "lib/features/settings/widgets/discord_presence_settings_tile.dart"
+  },
+  "integrationsDiscordHeading": "Discord",
+  "@integrationsDiscordHeading": {
+    "description": "lib/features/settings/screens/integrations_settings_screen.dart"
+  },
+  "integrationsDiscordBody": "Habang tumutugtog, ipinapadala ng Flick sa Discord ang kasalukuyang kanta, artist, album, at album art, kasama ang live na timer. Kung ang album art ay nasa device mo lang, hinahanap ng Flick ang album sa public na Apple iTunes Search API. Walang ipinapadala hanggang i-on mo ito.",
+  "@integrationsDiscordBody": {
+    "description": "lib/features/settings/screens/integrations_settings_screen.dart"
+  }
 }

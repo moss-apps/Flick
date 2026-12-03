@@ -181,6 +181,9 @@ class _MainShellState extends ConsumerState<MainShell>
     _playerService = ref.read(playerServiceProvider);
     ref.read(equalizerProvider);
     ref.read(updateCheckProvider.notifier);
+    // Keeps Discord Rich Presence in sync for the app's lifetime. The
+    // controller is inert until the user opts in from Integrations.
+    ref.read(discordPresenceControllerProvider);
     final initialConfig = ref.read(navBarConfigProvider);
     final defaultPage =
         initialConfig.orderedButtons.contains(NavBarButton.songs)

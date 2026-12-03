@@ -9993,4 +9993,18 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get castStopBody =>
       'Switching tracks, stopping the cast, or disconnecting closes the old link.';
+
+  @override
+  String get discordRichPresence => 'Discord Rich Presence';
+
+  @override
+  String get discordRichPresenceSubtitle =>
+      'Show what you\'re listening to on your Discord profile. Requires the Discord app.';
+
+  @override
+  String get integrationsDiscordHeading => 'Discord';
+
+  @override
+  String get integrationsDiscordBody =>
+      'While playback is active, Flick sends Discord your current track, artist, album, and album art, plus a live elapsed timer. If the album art is stored only on your device, Flick looks the album up on the public Apple iTunes Search API. Nothing is sent until you turn this on.';
 }

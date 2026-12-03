@@ -9,11 +9,57 @@ plugins {
 import com.flutter.gradle.FlutterPluginConstants
 import java.io.File
 import java.util.Properties
+import java.util.zip.ZipFile
 
 val keystoreProperties = Properties()
 val keystoreFile = rootProject.file("key.properties")
 if (keystoreFile.exists()) {
     keystoreFile.inputStream().use { keystoreProperties.load(it) }
+}
+
+// Optional, proprietary Discord Social SDK. Presence is disabled when the AAR
+// is absent; see docs/DISCORD_RICH_PRESENCE.md.
+val discordSdkAar = file("libs/discord_partner_sdk.aar")
+
+// The AAR only ships native libraries for some ABIs (currently the ARM ones).
+// Restrict Flutter's ABIs to those the SDK provides so a universal build does
+// not fail trying to link the Discord bridge for an unsupported architecture.
+val discordSdkAbis: Set<String> = run {
+    if (!discordSdkAar.exists()) return@run emptySet()
+    try {
+        ZipFile(discordSdkAar).use { zip ->
+            zip.entries().asSequence()
+                .map { it.name }
+                .filter { it.startsWith("jni/") && it.endsWith(".so") }
+                .map { it.split('/')[1] }
+                .toSet()
+        }
+    } catch (e: Exception) {
+        logger.warn("Could not inspect Discord SDK ABIs: ${e.message}")
+        emptySet()
+    }
+}
+
+// Discord Rich Presence is opt-in and needs an application ID from the Discord
+// Developer Portal. Set `discord.application.id` in android/local.properties or
+// pass -Pdiscord.application.id=... ; 0 keeps the native feature disabled.
+val localProperties = Properties()
+val localPropertiesFile = rootProject.file("local.properties")
+if (localPropertiesFile.exists()) {
+    localPropertiesFile.inputStream().use { localProperties.load(it) }
+}
+val discordApplicationId: String = run {
+    val raw = (project.findProperty("discord.application.id")?.toString()
+        ?: localProperties.getProperty("discord.application.id")
+        ?: "0").trim().ifEmpty { "0" }
+    // BuildConfig holds this in a `long` literal, so reject values that cannot
+    // be represented (or that are obviously not a positive snowflake) instead
+    // of failing the Kotlin compile.
+    val parsed = raw.toLongOrNull()
+    if (parsed != null && parsed > 0L) parsed.toString() else {
+        logger.warn("Ignoring invalid discord.application.id '$raw'; using 0")
+        "0"
+    }
 }
 
 android {
@@ -28,6 +74,9 @@ android {
 
     buildFeatures {
         compose = true
+        // The optional Discord Social SDK AAR exposes its native library and
+        // headers through Prefab.
+        prefab = true
         // BuildConfig.FLAVOR is surfaced in App Info so users can tell the
         // `full` and `play` builds apart.
         buildConfig = true
@@ -55,6 +104,15 @@ android {
             cmake {
                 arguments += "-DANDROID_STL=c++_shared"
             }
+        }
+
+        buildConfigField("long", "DISCORD_APPLICATION_ID", "${discordApplicationId}L")
+    }
+
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
         }
     }
 
@@ -95,9 +153,25 @@ androidComponents {
         if (!app.splits.abi.isEnable) {
             val platforms = providers.gradleProperty("target-platform").orNull
                 ?.split(",") ?: FlutterPluginConstants.DEFAULT_PLATFORMS
+            val flutterAbis =
+                platforms.map { FlutterPluginConstants.PLATFORM_ARCH_MAP.getValue(it) }
+            val abis = if (discordSdkAbis.isEmpty()) {
+                flutterAbis
+            } else {
+                flutterAbis.filter { it in discordSdkAbis }.ifEmpty {
+                    throw GradleException(
+                        "The Discord Social SDK ships libraries for " +
+                            discordSdkAbis.joinToString() +
+                            ", but this build targets " +
+                            flutterAbis.joinToString() +
+                            ". Pass --target-platform android-arm64 (or remove " +
+                            "android/app/libs/discord_partner_sdk.aar).",
+                    )
+                }
+            }
             app.defaultConfig.ndk.abiFilters.apply {
                 clear()
-                addAll(platforms.map { FlutterPluginConstants.PLATFORM_ARCH_MAP.getValue(it) })
+                addAll(abis)
             }
         }
     }
@@ -252,4 +326,8 @@ dependencies {
     implementation("com.google.android.gms:play-services-cast:21.5.0")
 
     testImplementation("junit:junit:4.13.2")
+
+    if (discordSdkAar.exists()) {
+        implementation(files(discordSdkAar))
+    }
 }
