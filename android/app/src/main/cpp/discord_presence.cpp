@@ -99,6 +99,9 @@ Java_com_mossapps_flick_DiscordPresenceBridge_nativeUpdateActivity(
     try {
         discordpp::Activity activity;
         activity.SetType(discordpp::ActivityTypes::Listening);
+        // Make the top line read "Listening to Flick" instead of relying on
+        // the SDK's default activity name, which can be the generic "Game".
+        activity.SetName("Flick");
 
         // Discord requires details and state to be 2-128 characters. The SDK
         // takes optional strings here; passing std::string also compiles with
