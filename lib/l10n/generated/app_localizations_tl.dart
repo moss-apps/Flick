@@ -9921,6 +9921,20 @@ class AppLocalizationsTl extends AppLocalizations {
   @override
   String get castStopBody =>
       'Isinasara ang lumang link kapag nagpalit ng track, nag-stop ng cast, o nag-disconnect.';
+
+  @override
+  String get discordRichPresence => 'Discord Rich Presence';
+
+  @override
+  String get discordRichPresenceSubtitle =>
+      'Ipakita sa Discord profile mo ang pinapakinggan mo. Kailangan ang Discord app.';
+
+  @override
+  String get integrationsDiscordHeading => 'Discord';
+
+  @override
+  String get integrationsDiscordBody =>
+      'Habang tumutugtog, ipinapadala ng Flick sa Discord ang kasalukuyang kanta, artist, album, at album art, kasama ang live na timer. Walang ipinapadala hanggang i-on mo ito.';
 }
 
 /// The translations for Tagalog, using the Tagalog Baybayin Alibata script (`tl_Tglg`).

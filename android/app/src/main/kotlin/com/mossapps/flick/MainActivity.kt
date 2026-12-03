@@ -100,6 +100,7 @@ class MainActivity: FlutterActivity() {
     private val AUDIO_DEVICE_CHANNEL = "com.mossapps.flick/audio_device"
     private val EQUALIZER_CHANNEL = "com.mossapps.flick/equalizer"
     private val WIDGET_CHANNEL = "com.mossapps.flick/widget"
+    private val DISCORD_PRESENCE_CHANNEL = "com.mossapps.flick/discord_presence"
     private val OVERLAY_CHANNEL = "com.mossapps.flick/overlay"
     private val BLUETOOTH_CHANNEL = "com.mossapps.flick/bluetooth"
     private val BLUETOOTH_EVENT_CHANNEL = "com.mossapps.flick/bluetooth_events"
@@ -203,6 +204,43 @@ class MainActivity: FlutterActivity() {
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        DiscordPresenceBridge.attach(this)
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            DISCORD_PRESENCE_CHANNEL,
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "initialize" -> DiscordPresenceBridge.initialize(
+                    this,
+                    BuildConfig.DISCORD_APPLICATION_ID,
+                    result,
+                )
+                "update" -> {
+                    val title = call.argument<String>("title") ?: ""
+                    val subtitle = call.argument<String>("subtitle") ?: ""
+                    val largeImageUrl = call.argument<String>("largeImageUrl")
+                    val smallImageUrl = call.argument<String>("smallImageUrl")
+                    val startMillis =
+                        call.argument<Number>("startMillis")?.toLong() ?: 0L
+                    result.success(
+                        DiscordPresenceBridge.update(
+                            title,
+                            subtitle,
+                            largeImageUrl,
+                            smallImageUrl,
+                            startMillis,
+                        ),
+                    )
+                }
+                "clear" -> result.success(DiscordPresenceBridge.clear())
+                "shutdown" -> {
+                    DiscordPresenceBridge.shutdown()
+                    result.success(null)
+                }
+                else -> result.notImplemented()
+            }
+        }
+
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL).setMethodCallHandler { call, result ->
             when (call.method) {
                 "openDocumentTree" -> {
@@ -5558,6 +5596,11 @@ class MainActivity: FlutterActivity() {
         a2dpProxy = null
         if (killIsochronousUsbOnQuit) {
             deactivateDirectUsb()
+        }
+        // A configuration change keeps the cached engine and its presence
+        // client alive; only a real exit should tear the SDK down.
+        if (isFinishing) {
+            DiscordPresenceBridge.shutdown()
         }
     }
 

@@ -9076,4 +9076,18 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get castStopBody => '切换曲目、停止投屏或断开连接都会关闭旧链接。';
+
+  @override
+  String get discordRichPresence => 'Discord 丰富状态';
+
+  @override
+  String get discordRichPresenceSubtitle =>
+      '在 Discord 个人资料中显示你正在收听的内容。需要安装 Discord 应用。';
+
+  @override
+  String get integrationsDiscordHeading => 'Discord';
+
+  @override
+  String get integrationsDiscordBody =>
+      '播放时，Flick 会将当前歌曲、艺人、专辑和专辑封面发送到 Discord，并显示实时计时。开启前不会发送任何内容。';
 }

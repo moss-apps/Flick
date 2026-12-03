@@ -12472,5 +12472,21 @@
   "castStopBody": "Switching tracks, stopping the cast, or disconnecting closes the old link.",
   "@castStopBody": {
     "description": "lib/features/settings/screens/casting_settings_screen.dart"
+  },
+  "discordRichPresence": "Discord Rich Presence",
+  "@discordRichPresence": {
+    "description": "lib/features/settings/widgets/discord_presence_settings_tile.dart"
+  },
+  "discordRichPresenceSubtitle": "Show what you're listening to on your Discord profile. Requires the Discord app.",
+  "@discordRichPresenceSubtitle": {
+    "description": "lib/features/settings/widgets/discord_presence_settings_tile.dart"
+  },
+  "integrationsDiscordHeading": "Discord",
+  "@integrationsDiscordHeading": {
+    "description": "lib/features/settings/screens/integrations_settings_screen.dart"
+  },
+  "integrationsDiscordBody": "While playback is active, Flick sends Discord your current track, artist, album, and album art, plus a live elapsed timer. Nothing is sent until you turn this on.",
+  "@integrationsDiscordBody": {
+    "description": "lib/features/settings/screens/integrations_settings_screen.dart"
   }
 }

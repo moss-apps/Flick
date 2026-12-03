@@ -416,7 +416,8 @@ List<SettingsSearchPage> buildSettingsSearchCatalog({
         _section('integrations', l10n.integrations, [
           ('lastFm', l10n.lastFm),
           ('listenbrainz', l10n.listenbrainz),
-        ], keywords: 'scrobble scrobbling last.fm listenbrainz login'),
+          ('discord', l10n.discordRichPresence),
+        ], keywords: 'scrobble scrobbling last.fm listenbrainz discord rich presence login'),
         _section(
           'metadata',
           l10n.metadata,

@@ -1,5 +1,6 @@
 <manifest
     xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:installLocation="auto">
     <!-- Internet permission for Last.fm scrobbling and online features -->
     <uses-permission android:name="android.permission.INTERNET" />
@@ -164,6 +165,16 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/replay_widget_info" />
         </receiver>
+
+        <!-- Flick only publishes rich presence. Account linking, voice, and the
+             SDK's foreground service are unused, so drop them if the optional
+             Discord Social SDK AAR contributes them to the merged manifest. -->
+        <activity
+            android:name="com.discord.socialsdk.AuthenticationActivity"
+            tools:node="remove" />
+        <service
+            android:name="com.discord.socialsdk.ForegroundService"
+            tools:node="remove" />
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and
@@ -173,6 +184,8 @@
     <queries>
         <package android:name="com.depthware.lwp.diffuse.v2" />
         <package android:name="com.depthware.lwp.diffuse.v2.flick" />
+        <!-- Discord Social SDK talks to the installed Discord client. -->
+        <package android:name="com.discord" />
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
