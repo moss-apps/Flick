@@ -15,13 +15,90 @@ use std::{ffi::c_void, sync::OnceLock};
 
 #[cfg(target_os = "android")]
 use jni::{
-    objects::{Global, JClass, JIntArray, JObject, JString},
+    objects::{Global, JClass, JIntArray, JObject, JShortArray, JString},
     sys::{jboolean, jdouble, jint, jlong, jstring},
     JNIEnv, JavaVM,
 };
 
 #[cfg(target_os = "android")]
 static ANDROID_APP_CONTEXT: OnceLock<Global<JObject<'static>>> = OnceLock::new();
+
+// App Router is intentionally JNI-only: Dart never handles the captured audio.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_com_mossapps_flick_AppRouterNative_nativeStart(
+    mut env: JNIEnv<'_>,
+    _router: JObject<'_>,
+) -> jstring {
+    #[cfg(feature = "uac2")]
+    let error = crate::uac2::start_android_app_router(48_000, 16, 2).err();
+    #[cfg(not(feature = "uac2"))]
+    let error = Some("USB App Router is unavailable in this build".to_string());
+    env.with_env(|env| -> jni::errors::Result<jstring> {
+        match error {
+            Some(error) => Ok(env.new_string(error)?.into_raw()),
+            None => Ok(std::ptr::null_mut()),
+        }
+    })
+    .resolve::<jni::errors::ThrowRuntimeExAndDefault>()
+}
+
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_com_mossapps_flick_AppRouterNative_nativePushPcm(
+    mut env: JNIEnv<'_>,
+    _router: JObject<'_>,
+    samples: JShortArray<'_>,
+    count: jint,
+) -> jint {
+    env.with_env(|env| -> jni::errors::Result<jint> {
+        // A bounded 10 ms block is usual. Reject malformed/oversized input
+        // before allocating; stereo frames must never be partially queued.
+        if count <= 0 || count > 8192 || count % 2 != 0 || count > samples.len(env)? as jint {
+            return Ok(-1);
+        }
+        let mut pcm = vec![0i16; count as usize];
+        samples.get_region(env, 0, &mut pcm)?;
+        #[cfg(feature = "uac2")]
+        return Ok(crate::uac2::push_android_app_router_pcm(&pcm) as jint);
+        #[cfg(not(feature = "uac2"))]
+        Ok(-1)
+    })
+    .resolve::<jni::errors::ThrowRuntimeExAndDefault>()
+}
+
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_com_mossapps_flick_AppRouterNative_nativeStatus(
+    mut env: JNIEnv<'_>,
+    _router: JObject<'_>,
+) -> jstring {
+    #[cfg(feature = "uac2")]
+    let status = crate::uac2::android_app_router_status_json();
+    #[cfg(not(feature = "uac2"))]
+    let status = r#"{"active":false,"error":"USB App Router is unavailable in this build"}"#;
+    env.with_env(|env| -> jni::errors::Result<jstring> {
+        Ok(env.new_string(status)?.into_raw())
+    })
+    .resolve::<jni::errors::ThrowRuntimeExAndDefault>()
+}
+
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_com_mossapps_flick_AppRouterNative_nativeStop(
+    _env: JNIEnv<'_>,
+    _router: JObject<'_>,
+) -> jboolean {
+    #[cfg(feature = "uac2")]
+    {
+        crate::uac2::stop_android_app_router();
+        let _ = crate::uac2::set_android_usb_lock_enabled(false);
+        crate::uac2::clear_android_usb_device();
+        crate::uac2::wait_for_android_usb_session_stop(std::time::Duration::from_millis(1500))
+    }
+    #[cfg(not(feature = "uac2"))]
+    true
+}
 
 #[cfg(target_os = "android")]
 use std::sync::atomic::{AtomicBool, Ordering};
