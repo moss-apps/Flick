@@ -104,8 +104,9 @@ starts. Pausing or stopping playback clears the presence.
     app was not rebuilt.
   - `Discord native bridge unavailable` usually means the AAR and target ABI do
     not match, or the native build was cached. Run `flutter clean` and rebuild.
-  - A silent toggle with no logs usually means `discord.application.id` was
-    missing or invalid at build time.
+  - Silence is normal on success: this bridge logs only warnings and errors.
+    If presence still does not appear, verify `DISCORD_APPLICATION_ID` in
+    `build/app/generated/source/buildConfig/full/release/com/mossapps/flick/BuildConfig.java`.
 - Make sure the Discord Android app is installed, signed in, and allowed to show
   your current activity in Discord's Activity Privacy settings.
 - Presence is intentionally hidden while playback is paused or stopped, and
