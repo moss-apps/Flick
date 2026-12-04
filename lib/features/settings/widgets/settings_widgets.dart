@@ -113,6 +113,7 @@ class ToggleSetting extends StatelessWidget {
     required this.value,
     required this.onChanged,
     this.onTap,
+    this.enabled = true,
   });
 
   final IconData icon;
@@ -127,6 +128,9 @@ class ToggleSetting extends StatelessWidget {
   /// details instead of toggling; the switch remains the toggle control.
   final VoidCallback? onTap;
 
+  /// When false, the row and switch are non-interactive and dimmed.
+  final bool enabled;
+
   @override
   Widget build(BuildContext context) {
     return SettingsSearchAnchor(
@@ -139,15 +143,17 @@ class ToggleSetting extends StatelessWidget {
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        onTap: () {
-          AppHaptics.tap();
-          final tap = onTap;
-          if (tap != null) {
-            tap();
-          } else {
-            onChanged(!value);
-          }
-        },
+        onTap: enabled
+            ? () {
+                AppHaptics.tap();
+                final tap = onTap;
+                if (tap != null) {
+                  tap();
+                } else {
+                  onChanged(!value);
+                }
+              }
+            : null,
         child: Padding(
           padding: const EdgeInsets.all(AppConstants.spacingLg),
           child: Row(
@@ -156,6 +162,7 @@ class ToggleSetting extends StatelessWidget {
                 icon: icon,
                 asset: iconAsset,
                 assetColor: iconAssetColor,
+                color: enabled ? null : context.adaptiveTextTertiary,
               ),
               const SizedBox(width: AppConstants.spacingMd),
               Expanded(
@@ -165,7 +172,9 @@ class ToggleSetting extends StatelessWidget {
                     Text(
                       title,
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        color: context.adaptiveTextPrimary,
+                        color: enabled
+                            ? context.adaptiveTextPrimary
+                            : context.adaptiveTextTertiary,
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -178,7 +187,13 @@ class ToggleSetting extends StatelessWidget {
                   ],
                 ),
               ),
-              CustomSwitch(value: value, onChanged: onChanged),
+              IgnorePointer(
+                ignoring: !enabled,
+                child: Opacity(
+                  opacity: enabled ? 1 : 0.5,
+                  child: CustomSwitch(value: value, onChanged: onChanged),
+                ),
+              ),
             ],
           ),
         ),
@@ -865,7 +880,6 @@ class SettingsScaffold extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: Colors.transparent,
-      bottomNavigationBar: footer,
       body: Stack(
         children: [
           Container(
@@ -892,13 +906,16 @@ class SettingsScaffold extends ConsumerWidget {
                         AppConstants.spacingMd,
                         0,
                         AppConstants.spacingMd,
-                        MediaQuery.paddingOf(context).bottom +
+                        (footer == null
+                                ? MediaQuery.paddingOf(context).bottom
+                                : 0) +
                             AppConstants.spacingLg,
                       ),
                       child: body,
                     ),
                   ),
                 ),
+                ?footer,
               ],
             ),
           ),
