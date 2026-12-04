@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flick/core/theme/flick_outline.dart';
 import 'package:flick/widgets/common/flick_snackbar.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -379,10 +380,14 @@ class _IdentifyAlbumSheetState extends ConsumerState<IdentifyAlbumSheet> {
           duration: const Duration(milliseconds: 180),
           padding: const EdgeInsets.all(AppConstants.spacingSm),
           decoration: BoxDecoration(
-            color: selected ? AppColors.accent.withValues(alpha: 0.12) : AppColors.surfaceLight,
+            color: selected
+                ? AppColors.accent.withValues(alpha: 0.12)
+                : AppColors.surfaceLight,
             borderRadius: BorderRadius.circular(AppConstants.radiusLg),
             border: Border.all(
-              color: selected ? AppColors.accent : AppColors.glassBorder,
+              color: selected
+                  ? AppColors.accent
+                  : context.flickOutlineColor(AppColors.glassBorder),
             ),
           ),
           child: Column(
@@ -470,7 +475,9 @@ class _IdentifyAlbumSheetState extends ConsumerState<IdentifyAlbumSheet> {
             : AppColors.surfaceLight,
         borderRadius: BorderRadius.circular(999),
         border: Border.all(
-          color: high ? AppColors.accent : AppColors.glassBorder,
+          color: high
+              ? AppColors.accent
+              : context.flickOutlineColor(AppColors.glassBorder),
         ),
       ),
       child: Text(
