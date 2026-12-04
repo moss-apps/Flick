@@ -706,7 +706,7 @@
   "@allClearNoDuplicates": {
     "description": "lib/features/settings/screens/duplicate_cleaner_screen.dart:264"
   },
-  "allDataIsStoredLocallyOn": "All data is stored locally on your device only: music library metadata, play history, playlists, equalizer presets, and app preferences. Last.fm credentials are stored securely on-device. This data never leaves your device unless you explicitly use an integration.",
+  "allDataIsStoredLocallyOn": "Library metadata, play history, playlists, equalizer presets, and app preferences are stored locally on your device. Integration credentials for Last.fm, ListenBrainz, Tidal, and network music sources are kept in Android Keystore-backed secure storage. Last.fm passwords are never stored. Data leaves your device only when you enable an integration.",
   "@allDataIsStoredLocallyOn": {
     "description": "lib/features/settings/screens/privacy_policy_screen.dart:41"
   },
@@ -1221,7 +1221,7 @@
   "@backOnline": {
     "description": "lib/widgets/common/offline_notice.dart:137"
   },
-  "backToLocker": "Back to Locker",
+  "backToLocker": "Back to Latch",
   "@backToLocker": {
     "description": "lib/features/player/screens/full_player_screen.dart:731"
   },
@@ -4617,11 +4617,11 @@
   "@flickCanAttemptToPreferA": {
     "description": "lib/features/settings/screens/bluetooth_settings_screen.dart:604"
   },
-  "flickCanReceivePlaybackHandoffsFrom": "Flick can receive playback handoffs from Locker (another Moss app). Playback intents contain only song file paths/metadata. No personal data is exchanged. The integration is entirely local.",
+  "flickCanReceivePlaybackHandoffsFrom": "Flick can receive playback handoffs from Latch (another Moss app). Playback intents contain only song file paths/metadata. No personal data is exchanged. The integration is entirely local.",
   "@flickCanReceivePlaybackHandoffsFrom": {
     "description": "lib/features/settings/screens/privacy_policy_screen.dart:71"
   },
-  "flickChecksFlickPlayerSiteFor": "Flick checks flick-player.site for updates whenever you are online",
+  "flickChecksFlickPlayerSiteFor": "Flick checks GitHub Releases for updates whenever you are online",
   "@flickChecksFlickPlayerSiteFor": {
     "description": "lib/features/settings/screens/app_info_settings_screen.dart:176"
   },
@@ -4641,7 +4641,7 @@
   "@flickPlayer": {
     "description": "lib/features/settings/screens/app_info_settings_screen.dart:444"
   },
-  "flickPlayerDoesNotCollectStore": "Flick Player does not collect, store, or transmit any personal data. No personal information, usage analytics, crash reports, or advertising identifiers are gathered. No data is shared with third parties.",
+  "flickPlayerDoesNotCollectStore": "Flick Player does not require an account and does not collect personal information, usage analytics, crash reports, or advertising identifiers. We do not sell your data or send your library or listening history to our servers. Optional integrations send data directly to the services you enable; see the sections below.",
   "@flickPlayerDoesNotCollectStore": {
     "description": "lib/features/settings/screens/privacy_policy_screen.dart:36"
   },
@@ -5267,7 +5267,7 @@
   "@idle": {
     "description": "lib/features/settings/screens/uac2_settings_screen.dart:899"
   },
-  "ifYouConnectYourLastFm": "If you connect your Last.fm account, credentials are stored securely on-device. Play data is sent only to Last.fm. We do not receive or process this data.",
+  "ifYouConnectYourLastFm": "If you connect Last.fm, the app stores your username, API key, shared secret, session key, and any pending sign-in token in secure storage. Your Last.fm password is never stored. Play data is sent only to Last.fm; we do not receive or process it.",
   "@ifYouConnectYourLastFm": {
     "description": "lib/features/settings/screens/privacy_policy_screen.dart:61"
   },
@@ -6306,7 +6306,7 @@
   "@may": {
     "description": "lib/features/milestone/screens/milestones_screen.dart:506"
   },
-  "may42026": "May 4, 2026",
+  "may42026": "December 4, 2026",
   "@may42026": {
     "description": "lib/features/settings/screens/privacy_policy_screen.dart:108"
   },
@@ -7282,7 +7282,7 @@
   "@openThePlayStoreToInstall": {
     "description": "lib/features/settings/screens/app_info_settings_screen.dart:144"
   },
-  "openedFromLocker": "Opened from Locker",
+  "openedFromLocker": "Opened from Latch",
   "@openedFromLocker": {
     "description": "lib/features/player/screens/full_player_screen.dart:616"
   },
@@ -10598,7 +10598,7 @@
   "@theAppDoesNotKnowinglyCollect": {
     "description": "lib/features/settings/screens/privacy_policy_screen.dart:81"
   },
-  "theAppQueriesPublicApisMusicbrainz": "The app queries public APIs (MusicBrainz/Cover Art Archive, iTunes, Deezer) to find matching album art. Search queries use local music metadata. Downloaded images are cached locally.",
+  "theAppQueriesPublicApisMusicbrainz": "The app queries public APIs (MusicBrainz/Cover Art Archive, iTunes/Apple Music, Deezer, and LRCLib) to find album art, metadata, and lyrics. Searches use local music metadata, and downloaded content is cached locally.",
   "@theAppQueriesPublicApisMusicbrainz": {
     "description": "lib/features/settings/screens/privacy_policy_screen.dart:66"
   },
@@ -12607,5 +12607,29 @@
   "outlineBordersDisabledGlobally": "Turn on Show outline borders in Interface settings first.",
   "@outlineBordersDisabledGlobally": {
     "description": "lib/features/settings/widgets/mini_player_customization.dart"
+  },
+  "networkIntegrations": "Network Integrations",
+  "@networkIntegrations": {
+    "description": "lib/features/settings/screens/privacy_policy_screen.dart"
+  },
+  "networkIntegrationsBody": "Optional integrations send data directly to the services you enable: Last.fm, ListenBrainz, Tidal, your Subsonic/Jellyfin/Emby/WebDAV/UPnP/DLNA/SMB servers, LRCLib lyrics, Discord Rich Presence, and casting receivers. These services receive the request data needed for the feature, plus standard technical data such as your IP address and request time. Flick does not operate a server that receives your library or listening data.",
+  "@networkIntegrationsBody": {
+    "description": "lib/features/settings/screens/privacy_policy_screen.dart"
+  },
+  "otherDevicePermissions": "Other Device Permissions",
+  "@otherDevicePermissions": {
+    "description": "lib/features/settings/screens/privacy_policy_screen.dart"
+  },
+  "otherDevicePermissionsBody": "Notifications and foreground services keep playback running and show controls. Bluetooth access reports connected devices and codecs. Overlay permission powers the floating mini-player. Microphone permission is used only for the visualizer and opt-in App Router playback capture, never to record from the microphone. Media projection is used only for opt-in App Router capture. You can deny optional permissions, though some features will be unavailable.",
+  "@otherDevicePermissionsBody": {
+    "description": "lib/features/settings/screens/privacy_policy_screen.dart"
+  },
+  "privacyContact": "Contact",
+  "@privacyContact": {
+    "description": "lib/features/settings/screens/privacy_policy_screen.dart"
+  },
+  "privacyContactBody": "Questions or concerns? Open an issue for problems and concrete improvements, or a discussion for open-ended topics, at github.com/moss-apps/Flick. You can also email moss_apps@proton.me. For security vulnerabilities, use the private reporting process in SECURITY.md.",
+  "@privacyContactBody": {
+    "description": "lib/features/settings/screens/privacy_policy_screen.dart"
   }
 }

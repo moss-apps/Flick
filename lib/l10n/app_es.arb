@@ -706,7 +706,7 @@
   "@allClearNoDuplicates": {
     "description": "lib/features/settings/screens/duplicate_cleaner_screen.dart:264"
   },
-  "allDataIsStoredLocallyOn": "Todos los datos se guardan únicamente en tu dispositivo: metadatos de la biblioteca de música, historial de reproducción, listas, preajustes del ecualizador y preferencias de la app. Las credenciales de Last.fm se guardan de forma segura en el dispositivo. Estos datos nunca salen de tu dispositivo, salvo que uses una integración de forma explícita.",
+  "allDataIsStoredLocallyOn": "Los metadatos de la biblioteca, el historial de reproducción, las listas, los preajustes del ecualizador y las preferencias de la app se guardan localmente en tu dispositivo. Las credenciales de Last.fm, ListenBrainz, Tidal y las fuentes de música en red se guardan en el almacenamiento seguro respaldado por Android Keystore. Las contraseñas de Last.fm nunca se almacenan. Los datos solo salen de tu dispositivo cuando activas una integración.",
   "@allDataIsStoredLocallyOn": {
     "description": "lib/features/settings/screens/privacy_policy_screen.dart:41"
   },
@@ -1221,7 +1221,7 @@
   "@backOnline": {
     "description": "lib/widgets/common/offline_notice.dart:137"
   },
-  "backToLocker": "Volver a Locker",
+  "backToLocker": "Volver a Latch",
   "@backToLocker": {
     "description": "lib/features/player/screens/full_player_screen.dart:731"
   },
@@ -4617,11 +4617,11 @@
   "@flickCanAttemptToPreferA": {
     "description": "lib/features/settings/screens/bluetooth_settings_screen.dart:604"
   },
-  "flickCanReceivePlaybackHandoffsFrom": "Flick puede recibir transferencias de reproducción de Locker (otra app de Moss). Las solicitudes de reproducción solo contienen las rutas y los metadatos de los archivos de canciones. No se intercambian datos personales. La integración funciona completamente de forma local.",
+  "flickCanReceivePlaybackHandoffsFrom": "Flick puede recibir transferencias de reproducción de Latch (otra app de Moss). Las solicitudes de reproducción solo contienen las rutas y los metadatos de los archivos de canciones. No se intercambian datos personales. La integración funciona completamente de forma local.",
   "@flickCanReceivePlaybackHandoffsFrom": {
     "description": "lib/features/settings/screens/privacy_policy_screen.dart:71"
   },
-  "flickChecksFlickPlayerSiteFor": "Flick busca actualizaciones en flick-player.site cuando tienes conexión a internet",
+  "flickChecksFlickPlayerSiteFor": "Flick busca actualizaciones en GitHub Releases cuando tienes conexión a internet",
   "@flickChecksFlickPlayerSiteFor": {
     "description": "lib/features/settings/screens/app_info_settings_screen.dart:176"
   },
@@ -4641,7 +4641,7 @@
   "@flickPlayer": {
     "description": "lib/features/settings/screens/app_info_settings_screen.dart:444"
   },
-  "flickPlayerDoesNotCollectStore": "Flick Player no recopila, almacena ni transmite datos personales. No reúne información personal, estadísticas de uso, informes de fallos ni identificadores publicitarios. No comparte datos con terceros.",
+  "flickPlayerDoesNotCollectStore": "Flick Player no requiere una cuenta y no recopila información personal, estadísticas de uso, informes de fallos ni identificadores publicitarios. No vendemos tus datos ni enviamos tu biblioteca o historial de reproducción a nuestros servidores. Las integraciones opcionales envían datos directamente a los servicios que actives; consulta las secciones siguientes.",
   "@flickPlayerDoesNotCollectStore": {
     "description": "lib/features/settings/screens/privacy_policy_screen.dart:36"
   },
@@ -5267,7 +5267,7 @@
   "@idle": {
     "description": "lib/features/settings/screens/uac2_settings_screen.dart:899"
   },
-  "ifYouConnectYourLastFm": "Si conectas tu cuenta de Last.fm, las credenciales se guardan de forma segura en el dispositivo. Los datos de reproducción solo se envían a Last.fm. No recibimos ni procesamos esos datos.",
+  "ifYouConnectYourLastFm": "Si conectas Last.fm, la app guarda tu nombre de usuario, clave de API, secreto compartido, clave de sesión y cualquier token de inicio de sesión pendiente en el almacenamiento seguro. Tu contraseña de Last.fm nunca se almacena. Los datos de reproducción solo se envían a Last.fm; no los recibimos ni procesamos.",
   "@ifYouConnectYourLastFm": {
     "description": "lib/features/settings/screens/privacy_policy_screen.dart:61"
   },
@@ -6306,7 +6306,7 @@
   "@may": {
     "description": "lib/features/milestone/screens/milestones_screen.dart:506"
   },
-  "may42026": "4 de mayo de 2026",
+  "may42026": "4 de diciembre de 2026",
   "@may42026": {
     "description": "lib/features/settings/screens/privacy_policy_screen.dart:108"
   },
@@ -7282,7 +7282,7 @@
   "@openThePlayStoreToInstall": {
     "description": "lib/features/settings/screens/app_info_settings_screen.dart:144"
   },
-  "openedFromLocker": "Abierto desde Locker",
+  "openedFromLocker": "Abierto desde Latch",
   "@openedFromLocker": {
     "description": "lib/features/player/screens/full_player_screen.dart:616"
   },
@@ -10598,7 +10598,7 @@
   "@theAppDoesNotKnowinglyCollect": {
     "description": "lib/features/settings/screens/privacy_policy_screen.dart:81"
   },
-  "theAppQueriesPublicApisMusicbrainz": "La app consulta API públicas (MusicBrainz/Cover Art Archive, iTunes y Deezer) para encontrar portadas de álbumes coincidentes. Las búsquedas usan metadatos locales de música. Las imágenes descargadas se guardan en caché local.",
+  "theAppQueriesPublicApisMusicbrainz": "La app consulta API públicas (MusicBrainz/Cover Art Archive, iTunes/Apple Music, Deezer y LRCLib) para encontrar portadas, metadatos y letras. Las búsquedas usan metadatos locales de música y el contenido descargado se guarda en caché local.",
   "@theAppQueriesPublicApisMusicbrainz": {
     "description": "lib/features/settings/screens/privacy_policy_screen.dart:66"
   },
@@ -12611,5 +12611,29 @@
   "outlineBordersDisabledGlobally": "Primero activa Mostrar bordes de contorno en los ajustes de Interfaz.",
   "@outlineBordersDisabledGlobally": {
     "description": "lib/features/settings/widgets/mini_player_customization.dart"
+  },
+  "networkIntegrations": "Integraciones de red",
+  "@networkIntegrations": {
+    "description": "lib/features/settings/screens/privacy_policy_screen.dart"
+  },
+  "networkIntegrationsBody": "Las integraciones opcionales envían datos directamente a los servicios que actives: Last.fm, ListenBrainz, Tidal, tus servidores Subsonic/Jellyfin/Emby/WebDAV/UPnP/DLNA/SMB, letras de LRCLib, Discord Rich Presence y receptores de transmisión. Estos servicios reciben los datos necesarios para la función, además de datos técnicos estándar como tu dirección IP y la hora de la solicitud. Flick no opera un servidor que reciba tu biblioteca o historial de reproducción.",
+  "@networkIntegrationsBody": {
+    "description": "lib/features/settings/screens/privacy_policy_screen.dart"
+  },
+  "otherDevicePermissions": "Otros permisos del dispositivo",
+  "@otherDevicePermissions": {
+    "description": "lib/features/settings/screens/privacy_policy_screen.dart"
+  },
+  "otherDevicePermissionsBody": "Las notificaciones y los servicios en primer plano mantienen la reproducción activa y muestran los controles. El acceso a Bluetooth informa los dispositivos y códecs conectados. El permiso de superposición permite el mini-reproductor flotante. El permiso de micrófono se usa solo para el visualizador y la captura opcional de reproducción del App Router, nunca para grabar desde el micrófono. La proyección de medios se usa solo para la captura opcional del App Router. Puedes denegar los permisos opcionales, aunque algunas funciones no estarán disponibles.",
+  "@otherDevicePermissionsBody": {
+    "description": "lib/features/settings/screens/privacy_policy_screen.dart"
+  },
+  "privacyContact": "Contacto",
+  "@privacyContact": {
+    "description": "lib/features/settings/screens/privacy_policy_screen.dart"
+  },
+  "privacyContactBody": "¿Preguntas o inquietudes? Abre un issue para problemas y mejoras concretas, o una discusión para temas abiertos, en github.com/moss-apps/Flick. También puedes escribir a moss_apps@proton.me. Para vulnerabilidades de seguridad, usa el proceso de reporte privado de SECURITY.md.",
+  "@privacyContactBody": {
+    "description": "lib/features/settings/screens/privacy_policy_screen.dart"
   }
 }

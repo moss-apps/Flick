@@ -832,7 +832,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get allDataIsStoredLocallyOn =>
-      'Todos los datos se guardan únicamente en tu dispositivo: metadatos de la biblioteca de música, historial de reproducción, listas, preajustes del ecualizador y preferencias de la app. Las credenciales de Last.fm se guardan de forma segura en el dispositivo. Estos datos nunca salen de tu dispositivo, salvo que uses una integración de forma explícita.';
+      'Los metadatos de la biblioteca, el historial de reproducción, las listas, los preajustes del ecualizador y las preferencias de la app se guardan localmente en tu dispositivo. Las credenciales de Last.fm, ListenBrainz, Tidal y las fuentes de música en red se guardan en el almacenamiento seguro respaldado por Android Keystore. Las contraseñas de Last.fm nunca se almacenan. Los datos solo salen de tu dispositivo cuando activas una integración.';
 
   @override
   String get allFavoritedTracksInOne =>
@@ -1246,7 +1246,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get backOnline => 'De nuevo en línea';
 
   @override
-  String get backToLocker => 'Volver a Locker';
+  String get backToLocker => 'Volver a Latch';
 
   @override
   String get backToReplay => 'Volver a Replay';
@@ -3921,11 +3921,11 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get flickCanReceivePlaybackHandoffsFrom =>
-      'Flick puede recibir transferencias de reproducción de Locker (otra app de Moss). Las solicitudes de reproducción solo contienen las rutas y los metadatos de los archivos de canciones. No se intercambian datos personales. La integración funciona completamente de forma local.';
+      'Flick puede recibir transferencias de reproducción de Latch (otra app de Moss). Las solicitudes de reproducción solo contienen las rutas y los metadatos de los archivos de canciones. No se intercambian datos personales. La integración funciona completamente de forma local.';
 
   @override
   String get flickChecksFlickPlayerSiteFor =>
-      'Flick busca actualizaciones en flick-player.site cuando tienes conexión a internet';
+      'Flick busca actualizaciones en GitHub Releases cuando tienes conexión a internet';
 
   @override
   String get flickIsBuiltAndMaintainedBy =>
@@ -3943,7 +3943,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get flickPlayerDoesNotCollectStore =>
-      'Flick Player no recopila, almacena ni transmite datos personales. No reúne información personal, estadísticas de uso, informes de fallos ni identificadores publicitarios. No comparte datos con terceros.';
+      'Flick Player no requiere una cuenta y no recopila información personal, estadísticas de uso, informes de fallos ni identificadores publicitarios. No vendemos tus datos ni enviamos tu biblioteca o historial de reproducción a nuestros servidores. Las integraciones opcionales envían datos directamente a los servicios que actives; consulta las secciones siguientes.';
 
   @override
   String get flickPreview => 'Vista previa de Flick';
@@ -4421,7 +4421,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get ifYouConnectYourLastFm =>
-      'Si conectas tu cuenta de Last.fm, las credenciales se guardan de forma segura en el dispositivo. Los datos de reproducción solo se envían a Last.fm. No recibimos ni procesamos esos datos.';
+      'Si conectas Last.fm, la app guarda tu nombre de usuario, clave de API, secreto compartido, clave de sesión y cualquier token de inicio de sesión pendiente en el almacenamiento seguro. Tu contraseña de Last.fm nunca se almacena. Los datos de reproducción solo se envían a Last.fm; no los recibimos ni procesamos.';
 
   @override
   String get ignoreTracksUnder500Kb => 'Ignorar pistas de menos de 500 KB';
@@ -5178,7 +5178,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get may => 'may';
 
   @override
-  String get may42026 => '4 de mayo de 2026';
+  String get may42026 => '4 de diciembre de 2026';
 
   @override
   String get mayStopInTheBackgroundOn =>
@@ -5897,7 +5897,7 @@ class AppLocalizationsEs extends AppLocalizations {
       'Abre Play Store para instalar la versión más reciente de Flick';
 
   @override
-  String get openedFromLocker => 'Abierto desde Locker';
+  String get openedFromLocker => 'Abierto desde Latch';
 
   @override
   String get openslEs => 'OpenSL ES';
@@ -8532,7 +8532,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get theAppQueriesPublicApisMusicbrainz =>
-      'La app consulta API públicas (MusicBrainz/Cover Art Archive, iTunes y Deezer) para encontrar portadas de álbumes coincidentes. Las búsquedas usan metadatos locales de música. Las imágenes descargadas se guardan en caché local.';
+      'La app consulta API públicas (MusicBrainz/Cover Art Archive, iTunes/Apple Music, Deezer y LRCLib) para encontrar portadas, metadatos y letras. Las búsquedas usan metadatos locales de música y el contenido descargado se guarda en caché local.';
 
   @override
   String get theAudioEngineDeterminesHowYour =>
@@ -10182,4 +10182,25 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get outlineBordersDisabledGlobally =>
       'Primero activa Mostrar bordes de contorno en los ajustes de Interfaz.';
+
+  @override
+  String get networkIntegrations => 'Integraciones de red';
+
+  @override
+  String get networkIntegrationsBody =>
+      'Las integraciones opcionales envían datos directamente a los servicios que actives: Last.fm, ListenBrainz, Tidal, tus servidores Subsonic/Jellyfin/Emby/WebDAV/UPnP/DLNA/SMB, letras de LRCLib, Discord Rich Presence y receptores de transmisión. Estos servicios reciben los datos necesarios para la función, además de datos técnicos estándar como tu dirección IP y la hora de la solicitud. Flick no opera un servidor que reciba tu biblioteca o historial de reproducción.';
+
+  @override
+  String get otherDevicePermissions => 'Otros permisos del dispositivo';
+
+  @override
+  String get otherDevicePermissionsBody =>
+      'Las notificaciones y los servicios en primer plano mantienen la reproducción activa y muestran los controles. El acceso a Bluetooth informa los dispositivos y códecs conectados. El permiso de superposición permite el mini-reproductor flotante. El permiso de micrófono se usa solo para el visualizador y la captura opcional de reproducción del App Router, nunca para grabar desde el micrófono. La proyección de medios se usa solo para la captura opcional del App Router. Puedes denegar los permisos opcionales, aunque algunas funciones no estarán disponibles.';
+
+  @override
+  String get privacyContact => 'Contacto';
+
+  @override
+  String get privacyContactBody =>
+      '¿Preguntas o inquietudes? Abre un issue para problemas y mejoras concretas, o una discusión para temas abiertos, en github.com/moss-apps/Flick. También puedes escribir a moss_apps@proton.me. Para vulnerabilidades de seguridad, usa el proceso de reporte privado de SECURITY.md.';
 }
