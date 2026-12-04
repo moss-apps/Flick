@@ -67,18 +67,25 @@ import 'package:flick/core/utils/dev_log.dart';
 import 'package:flick/l10n/l10n.dart';
 
 /// Main application widget for Flick Player.
-class FlickPlayerApp extends StatelessWidget {
+class FlickPlayerApp extends ConsumerWidget {
   const FlickPlayerApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final showOutlineBorders = ref.watch(
+      appPreferencesProvider.select(
+        (preferences) => preferences.showOutlineBorders,
+      ),
+    );
     return ValueListenableBuilder<Locale?>(
       valueListenable: LocaleController.instance,
       builder: (context, selectedLocale, _) {
         return MaterialApp(
           onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
           debugShowCheckedModeBanner: false,
-          theme: AppTheme.darkTheme,
+          theme: AppTheme.buildDarkTheme(
+            showOutlineBorders: showOutlineBorders,
+          ),
           navigatorKey: rootNavigatorKey,
           navigatorObservers: [tutorialNavigation.root],
           localizationsDelegates: kAppLocalizationsDelegates,
