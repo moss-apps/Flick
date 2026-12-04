@@ -34,6 +34,12 @@ class AppPreferencesNotifier extends Notifier<AppPreferences> {
     await ref.read(appPreferencesServiceProvider).setAnimationsEnabled(value);
   }
 
+  Future<void> setShowOutlineBorders(bool value) async {
+    if (state.showOutlineBorders == value) return;
+    state = state.copyWith(showOutlineBorders: value);
+    await ref.read(appPreferencesServiceProvider).setShowOutlineBorders(value);
+  }
+
   Future<void> setHapticsEnabled(bool value) async {
     if (state.hapticsEnabled == value) return;
     state = state.copyWith(hapticsEnabled: value);
