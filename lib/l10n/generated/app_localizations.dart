@@ -115,6 +115,18 @@ abstract class AppLocalizations {
   /// **'Experimental · Play another app through Flick’s USB output.'**
   String get appRouterSubtitle;
 
+  /// No description provided for @appRouterRoutingSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Routing'**
+  String get appRouterRoutingSection;
+
+  /// No description provided for @appRouterOptionsSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Options'**
+  String get appRouterOptionsSection;
+
   /// No description provided for @appRouterEnable.
   ///
   /// In en, this message translates to:

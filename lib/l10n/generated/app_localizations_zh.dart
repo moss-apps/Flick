@@ -15,6 +15,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get appRouterSubtitle => '实验性功能 · 通过 Flick 的 USB 输出播放其他应用的音频。';
 
   @override
+  String get appRouterRoutingSection => '路由';
+
+  @override
+  String get appRouterOptionsSection => '选项';
+
+  @override
   String get appRouterEnable => '启用应用音频路由';
 
   @override

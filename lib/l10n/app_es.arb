@@ -1,6 +1,8 @@
 {
   "appRouterTitle": "App Router",
   "appRouterSubtitle": "Experimental · Reproduce otra app a través de la salida USB de Flick.",
+  "appRouterRoutingSection": "Enrutamiento",
+  "appRouterOptionsSection": "Opciones",
   "appRouterEnable": "Activar App Router",
   "appRouterEnableHint": "Muestra los controles. Cada sesión se inicia manualmente.",
   "appRouterSilencePhoneOutput": "Silenciar el teléfono durante el enrutamiento",

@@ -16,6 +16,12 @@ class AppLocalizationsEs extends AppLocalizations {
       'Experimental · Reproduce otra app a través de la salida USB de Flick.';
 
   @override
+  String get appRouterRoutingSection => 'Enrutamiento';
+
+  @override
+  String get appRouterOptionsSection => 'Opciones';
+
+  @override
   String get appRouterEnable => 'Activar App Router';
 
   @override

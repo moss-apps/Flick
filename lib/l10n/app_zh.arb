@@ -1,6 +1,8 @@
 {
   "appRouterTitle": "应用音频路由",
   "appRouterSubtitle": "实验性功能 · 通过 Flick 的 USB 输出播放其他应用的音频。",
+  "appRouterRoutingSection": "路由",
+  "appRouterOptionsSection": "选项",
   "appRouterEnable": "启用应用音频路由",
   "appRouterEnableHint": "显示路由控件。每次会话仍需手动开始。",
   "appRouterSilencePhoneOutput": "路由时静音手机输出",
