@@ -115,6 +115,39 @@ void main() {
   );
 
   test(
+    'outline borders default to enabled for existing installations',
+    () async {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      expect(container.read(appPreferencesProvider).showOutlineBorders, isTrue);
+      await pumpEventQueue();
+      expect(container.read(appPreferencesProvider).showOutlineBorders, isTrue);
+      expect(
+        await container
+            .read(appPreferencesServiceProvider)
+            .getShowOutlineBorders(),
+        isTrue,
+      );
+    },
+  );
+
+  test('outline border preference persists across containers', () async {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    container.read(appPreferencesProvider);
+    await pumpEventQueue();
+    await container
+        .read(appPreferencesProvider.notifier)
+        .setShowOutlineBorders(false);
+
+    final restored = ProviderContainer();
+    addTearDown(restored.dispose);
+    restored.read(appPreferencesProvider);
+    await pumpEventQueue();
+    expect(restored.read(appPreferencesProvider).showOutlineBorders, isFalse);
+  });
+
+  test(
     'connection notices default to enabled for existing installations',
     () async {
       final container = ProviderContainer();
