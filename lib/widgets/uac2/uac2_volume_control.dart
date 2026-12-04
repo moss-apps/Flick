@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flick/core/theme/flick_outline.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flick/core/theme/app_colors.dart';
@@ -142,7 +143,7 @@ class _Uac2VolumeControlState extends ConsumerState<Uac2VolumeControl> {
         border: Border.all(
           color: useGradient
               ? Colors.white.withValues(alpha: 0.08)
-              : AppColors.glassBorder,
+              : context.flickOutlineColor(AppColors.glassBorder),
         ),
       ),
       child: Column(

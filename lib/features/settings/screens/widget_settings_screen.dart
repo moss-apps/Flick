@@ -1,5 +1,6 @@
 import 'package:flick/widgets/common/flick_dialog.dart';
 import 'package:flutter/material.dart';
+import 'package:flick/core/theme/flick_outline.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flick/core/constants/app_constants.dart';
@@ -175,7 +176,9 @@ class _TabBarState extends State<_TabBar> {
                     : Colors.transparent,
                 borderRadius: BorderRadius.circular(AppConstants.radiusMd),
                 border: selected
-                    ? Border.all(color: AppColors.glassBorder)
+                    ? Border.all(
+                        color: context.flickOutlineColor(AppColors.glassBorder),
+                      )
                     : null,
               ),
               child: Text(
@@ -1120,10 +1123,15 @@ class _WidgetTextPreviewState extends State<_WidgetTextPreview> {
                         color: selected
                             ? AppColors.surface.withValues(alpha: 0.8)
                             : Colors.transparent,
-                        borderRadius:
-                            BorderRadius.circular(AppConstants.radiusSm),
+                        borderRadius: BorderRadius.circular(
+                          AppConstants.radiusSm,
+                        ),
                         border: selected
-                            ? Border.all(color: AppColors.glassBorder)
+                            ? Border.all(
+                                color: context.flickOutlineColor(
+                                  AppColors.glassBorder,
+                                ),
+                              )
                             : null,
                       ),
                       child: Text(

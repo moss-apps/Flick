@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flick/core/theme/flick_outline.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fl_chart/fl_chart.dart';
 
@@ -88,7 +89,9 @@ class ParametricEqGraph extends ConsumerWidget {
                     ),
                     borderRadius: BorderRadius.circular(AppConstants.radiusMd),
                     border: Border.all(
-                      color: AppColors.glassBorder.withValues(alpha: 0.5),
+                      color: context.flickOutlineColor(
+                        AppColors.glassBorder.withValues(alpha: 0.5),
+                      ),
                       width: 1,
                     ),
                   ),

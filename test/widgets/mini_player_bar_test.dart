@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flick/core/theme/app_theme.dart';
 import 'package:flick/l10n/l10n.dart';
 import 'package:flick/models/mini_player_config.dart';
 import 'package:flick/models/nav_bar_config.dart';
@@ -22,7 +23,9 @@ Widget _host(
   double textScale = 1,
   bool reducedMotion = true,
   EdgeInsets padding = EdgeInsets.zero,
+  ThemeData? theme,
 }) => MaterialApp(
+  theme: theme,
   locale: kFallbackLocale,
   supportedLocales: kSupportedLocales,
   localizationsDelegates: kAppLocalizationsDelegates,
@@ -62,6 +65,31 @@ MiniPlayerBar _bar(
 );
 
 void main() {
+  testWidgets('global outline setting overrides the saved mini player border', (
+    tester,
+  ) async {
+    Future<BoxDecoration> render(bool showOutlineBorders) async {
+      await tester.pumpWidget(
+        _host(
+          _bar(
+            MiniPlayerConfig.defaultConfig.copyWith(showBorder: true),
+          ),
+          theme: AppTheme.buildDarkTheme(
+            showOutlineBorders: showOutlineBorders,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final surface = tester.widget<AnimatedContainer>(
+        find.byKey(const ValueKey('mini_player_surface')),
+      );
+      return surface.decoration! as BoxDecoration;
+    }
+
+    expect((await render(true)).border, isNotNull);
+    expect((await render(false)).border, isNull);
+  });
+
   testWidgets('combined bar handles small phones, large text and every control', (
     tester,
   ) async {

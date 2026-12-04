@@ -11,6 +11,7 @@ import 'package:flick/models/song.dart';
 import 'package:flick/src/rust/api/audio_analysis.dart';
 import 'package:flick/widgets/common/glass_bottom_sheet.dart';
 import 'package:flutter/material.dart';
+import 'package:flick/core/theme/flick_outline.dart';
 
 /// Suggested normalization target used by the existing ReplayGain scanner.
 /// The analysis view only reports this value; it is never applied or stored.
@@ -284,7 +285,9 @@ class _AudioAnalysisSheetState extends State<_AudioAnalysisSheet> {
             decoration: BoxDecoration(
               color: AppColors.surfaceLight,
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AppColors.glassBorder),
+              border: Border.all(
+                color: context.flickOutlineColor(AppColors.glassBorder),
+              ),
             ),
             child: const Icon(
               Icons.close_rounded,
@@ -828,8 +831,12 @@ class _AnalysisRow extends StatelessWidget {
     return Container(
       constraints: const BoxConstraints(minHeight: 48),
       padding: const EdgeInsets.symmetric(vertical: 10),
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: AppColors.glassBorder)),
+      decoration: BoxDecoration(
+        border: Border(
+          bottom: BorderSide(
+            color: AppColors.glassBorder,
+          ),
+        ),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
@@ -908,7 +915,9 @@ class _ViewChip extends StatelessWidget {
           color: selected ? AppColors.glassBorderStrong : Colors.transparent,
           borderRadius: BorderRadius.circular(100),
           border: Border.all(
-            color: selected ? AppColors.textTertiary : AppColors.glassBorder,
+            color: selected
+                ? AppColors.textTertiary
+                : context.flickOutlineColor(AppColors.glassBorder),
           ),
         ),
         child: Text(
@@ -932,7 +941,9 @@ enum _SpectrogramView { all, left, right }
 ButtonStyle _actionButtonStyle(BuildContext context) {
   return OutlinedButton.styleFrom(
     foregroundColor: context.adaptiveTextPrimary,
-    side: const BorderSide(color: AppColors.glassBorderStrong),
+    side: BorderSide(
+      color: context.flickOutlineColor(AppColors.glassBorderStrong),
+    ),
     padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
     textStyle: const TextStyle(

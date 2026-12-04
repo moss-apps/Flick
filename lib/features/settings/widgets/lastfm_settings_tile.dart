@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flick/core/theme/flick_outline.dart';
 import 'package:flick/widgets/common/flick_snackbar.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -112,7 +113,7 @@ class _LastFmSettingsTileState extends ConsumerState<LastFmSettingsTile>
       context: context,
       backgroundColor: Colors.transparent,
       builder: (ctx) => Container(
-        decoration: AppBottomSheetSurface.decoration,
+        decoration: AppBottomSheetSurface.decorationFor(context),
         padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(ctx).bottom),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -179,7 +180,7 @@ class _LastFmSettingsTileState extends ConsumerState<LastFmSettingsTile>
                         AppConstants.radiusMd,
                       ),
                       border: Border.all(
-                        color: context.adaptiveTextTertiary.withValues(alpha: 0.1),
+                        color: context.flickOutlineColor(context.adaptiveTextTertiary.withValues(alpha: 0.1)),
                       ),
                     ),
                     child: Row(
@@ -215,8 +216,10 @@ class _LastFmSettingsTileState extends ConsumerState<LastFmSettingsTile>
                           style: OutlinedButton.styleFrom(
                             padding: const EdgeInsets.symmetric(vertical: 14),
                             side: BorderSide(
-                              color: context.adaptiveTextTertiary.withValues(alpha: 
-                                0.3,
+                              color: context.flickOutlineColor(
+                                context.adaptiveTextTertiary.withValues(
+                                  alpha: 0.3,
+                                ),
                               ),
                             ),
                             foregroundColor: context.adaptiveTextPrimary,
@@ -299,7 +302,7 @@ class _LastFmSettingsTileState extends ConsumerState<LastFmSettingsTile>
                 bottom: MediaQuery.of(ctx).viewInsets.bottom,
               ),
               child: Container(
-                decoration: AppBottomSheetSurface.decoration,
+                decoration: AppBottomSheetSurface.decorationFor(context),
                 padding: EdgeInsets.only(
                   bottom: MediaQuery.paddingOf(ctx).bottom,
                 ),
@@ -379,9 +382,9 @@ class _LastFmSettingsTileState extends ConsumerState<LastFmSettingsTile>
                             AppConstants.radiusMd,
                           ),
                           border: Border.all(
-                            color: context.adaptiveTextTertiary.withValues(alpha:
+                            color: context.flickOutlineColor(context.adaptiveTextTertiary.withValues(alpha:
                               0.1,
-                            ),
+                            )),
                           ),
                         ),
                         child: Row(
@@ -468,9 +471,9 @@ class _LastFmSettingsTileState extends ConsumerState<LastFmSettingsTile>
                               AppConstants.radiusMd,
                             ),
                             borderSide: BorderSide(
-                              color: context.adaptiveTextTertiary.withValues(alpha:
+                              color: context.flickOutlineColor(context.adaptiveTextTertiary.withValues(alpha:
                                 0.1,
-                              ),
+                              )),
                             ),
                           ),
                           focusedBorder: OutlineInputBorder(
@@ -522,9 +525,9 @@ class _LastFmSettingsTileState extends ConsumerState<LastFmSettingsTile>
                               AppConstants.radiusMd,
                             ),
                             borderSide: BorderSide(
-                              color: context.adaptiveTextTertiary.withValues(alpha:
+                              color: context.flickOutlineColor(context.adaptiveTextTertiary.withValues(alpha:
                                 0.1,
-                              ),
+                              )),
                             ),
                           ),
                           focusedBorder: OutlineInputBorder(
@@ -777,7 +780,7 @@ class _LastFmSettingsTileState extends ConsumerState<LastFmSettingsTile>
       context: context,
       backgroundColor: Colors.transparent,
       builder: (ctx) => Container(
-        decoration: AppBottomSheetSurface.decoration,
+        decoration: AppBottomSheetSurface.decorationFor(context),
         padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(ctx).bottom),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -852,7 +855,7 @@ class _LastFmSettingsTileState extends ConsumerState<LastFmSettingsTile>
                         AppConstants.radiusMd,
                       ),
                       border: Border.all(
-                        color: context.adaptiveTextTertiary.withValues(alpha: 0.1),
+                        color: context.flickOutlineColor(context.adaptiveTextTertiary.withValues(alpha: 0.1)),
                       ),
                     ),
                     child: Row(
@@ -912,7 +915,7 @@ class _LastFmSettingsTileState extends ConsumerState<LastFmSettingsTile>
                       style: OutlinedButton.styleFrom(
                         padding: const EdgeInsets.symmetric(vertical: 14),
                         side: BorderSide(
-                          color: context.adaptiveTextTertiary.withValues(alpha: 0.3),
+                          color: context.flickOutlineColor(context.adaptiveTextTertiary.withValues(alpha: 0.3)),
                         ),
                         foregroundColor: context.adaptiveTextPrimary,
                         shape: RoundedRectangleBorder(

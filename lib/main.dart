@@ -44,7 +44,9 @@ Future<void> main() async {
   // The global `l10n` accessor is a plain global (see lib/l10n/l10n.dart), so
   // service-layer strings need it pointed at the right locale from the start.
   await LocaleController.instance.load();
-  LocaleController.instance.bindLocale(LocaleController.instance.effectiveLocale);
+  LocaleController.instance.bindLocale(
+    LocaleController.instance.effectiveLocale,
+  );
 
   FlutterError.onError = (details) {
     AppLog.instance.add(
@@ -76,22 +78,27 @@ Future<void> main() async {
   // commands must see the restored playback context.
   CarBridge.instance.init();
 
-  runZonedGuarded(() {
-    runApp(const ProviderScope(child: FlickPlayerApp()));
+  runZonedGuarded(
+    () {
+      runApp(const ProviderScope(child: FlickPlayerApp()));
 
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      unawaited(_bootstrapAppAfterFirstFrame());
-    });
-  }, (error, stack) {
-    AppLog.instance.add('$error\n$stack', source: LogSource.zone);
-  });
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        unawaited(_bootstrapAppAfterFirstFrame());
+      });
+    },
+    (error, stack) {
+      AppLog.instance.add('$error\n$stack', source: LogSource.zone);
+    },
+  );
 }
 
 void _subscribeRustLogs() {
   registerLogSink().listen(
     (msg) => AppLog.instance.add(msg, source: LogSource.rust),
-    onError: (Object e) =>
-        AppLog.instance.add('rust log stream error: $e', source: LogSource.rust),
+    onError: (Object e) => AppLog.instance.add(
+      'rust log stream error: $e',
+      source: LogSource.rust,
+    ),
   );
 }
 
@@ -103,9 +110,9 @@ Future<void> _bootstrapAppAfterFirstFrame() async {
     ),
   );
   unawaited(
-    Uac2Service.instance
-        .initializeAndroidRouteMonitoring()
-        .catchError((Object e) => devLog('USB route probe failed: $e')),
+    Uac2Service.instance.initializeAndroidRouteMonitoring().catchError(
+      (Object e) => devLog('USB route probe failed: $e'),
+    ),
   );
   unawaited(
     PlayerService().prepareForAppLaunch().catchError(

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flick/core/theme/flick_outline.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -315,7 +316,9 @@ class _AlbumsScreenState extends ConsumerState<AlbumsScreen> {
             AppColors.surface.withValues(alpha: 0.96),
           ],
         ),
-        border: Border.all(color: AppColors.glassBorder),
+        border: Border.all(
+          color: context.flickOutlineColor(AppColors.glassBorder),
+        ),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.18),
@@ -404,7 +407,9 @@ class _AlbumsScreenState extends ConsumerState<AlbumsScreen> {
       decoration: BoxDecoration(
         color: AppColors.glassBackgroundStrong,
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: AppColors.glassBorder),
+        border: Border.all(
+          color: context.flickOutlineColor(AppColors.glassBorder),
+        ),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -698,8 +703,8 @@ class _AlbumCardState extends State<_AlbumCard>
                                       ),
                                       borderRadius: BorderRadius.circular(999),
                                       border: Border.all(
-                                        color: Colors.white.withValues(
-                                          alpha: 0.12,
+                                        color: context.flickOutlineColor(
+                                          Colors.white.withValues(alpha: 0.12),
                                         ),
                                       ),
                                     ),
@@ -794,7 +799,7 @@ class _AlbumSortSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: AppBottomSheetSurface.decoration,
+      decoration: AppBottomSheetSurface.decorationFor(context),
       constraints: BoxConstraints(
         maxHeight: MediaQuery.of(context).size.height * 0.7,
       ),

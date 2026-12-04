@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flick/core/constants/app_constants.dart';
 import 'app_colors.dart';
+import 'flick_outline.dart';
 
 /// App theme configuration with Google Sans Flex font and dark theme.
 class AppTheme {
@@ -134,12 +135,29 @@ class AppTheme {
     ).apply(fontFamilyFallback: fontFamilyFallback);
   }
 
-  /// Dark theme for the app
-  static ThemeData get darkTheme {
+  /// Dark theme with decorative outline borders shown.
+  static ThemeData get darkTheme => buildDarkTheme();
+
+  /// Dark theme for the app.
+  ///
+  /// When [showOutlineBorders] is false, decorative glass outlines are painted
+  /// transparent. Their widths are kept so layout and hit targets do not move.
+  static ThemeData buildDarkTheme({bool showOutlineBorders = true}) {
+    final strongOutline = BorderSide(
+      color: showOutlineBorders
+          ? AppColors.glassBorderStrong
+          : Colors.transparent,
+    );
+    final glassOutline = BorderSide(
+      color: showOutlineBorders ? AppColors.glassBorder : Colors.transparent,
+      width: 1,
+    );
+
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
       scaffoldBackgroundColor: AppColors.background,
+      extensions: [FlickOutlineTheme(enabled: showOutlineBorders)],
 
       // Color scheme
       colorScheme: const ColorScheme.dark(
@@ -175,7 +193,7 @@ class AppTheme {
         insetPadding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppConstants.radiusMd),
-          side: const BorderSide(color: AppColors.glassBorderStrong),
+          side: strongOutline,
         ),
       ),
 
@@ -200,7 +218,7 @@ class AppTheme {
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
-            side: const BorderSide(color: AppColors.glassBorder, width: 1),
+            side: glassOutline,
           ),
         ),
       ),
@@ -212,13 +230,22 @@ class AppTheme {
         ),
       ),
 
+      // Keep outlined controls legible without their decorative perimeter.
+      outlinedButtonTheme: showOutlineBorders
+          ? null
+          : OutlinedButtonThemeData(
+              style: OutlinedButton.styleFrom(
+                side: const BorderSide(color: Colors.transparent),
+              ),
+            ),
+
       // Card theme
       cardTheme: CardThemeData(
         color: AppColors.surface,
         elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
-          side: const BorderSide(color: AppColors.glassBorder, width: 1),
+          side: glassOutline,
         ),
       ),
 
@@ -230,20 +257,22 @@ class AppTheme {
       ),
 
       // Monochrome chips (format pickers, filters)
-      chipTheme: const ChipThemeData(
+      chipTheme: ChipThemeData(
         backgroundColor: AppColors.glassBackgroundStrong,
-        selectedColor: Color(0x1AE0E0E0), // 10% accent
+        selectedColor: const Color(0x1AE0E0E0), // 10% accent
         checkmarkColor: AppColors.textPrimary,
-        labelStyle: TextStyle(
+        labelStyle: const TextStyle(
           fontFamily: _fontFamily,
           fontFamilyFallback: fontFamilyFallback,
           fontSize: 12,
           fontWeight: FontWeight.w500,
           color: AppColors.textPrimary,
         ),
-        side: BorderSide(color: AppColors.glassBorder),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.all(Radius.circular(AppConstants.radiusSm)),
+        side: glassOutline,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(
+            Radius.circular(AppConstants.radiusSm),
+          ),
         ),
       ),
 
@@ -254,7 +283,7 @@ class AppTheme {
         elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppConstants.radiusXl),
-          side: const BorderSide(color: AppColors.glassBorder),
+          side: glassOutline,
         ),
         titleTextStyle: _textTheme.headlineSmall?.copyWith(
           fontWeight: FontWeight.w600,

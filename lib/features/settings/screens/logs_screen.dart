@@ -5,6 +5,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flick/widgets/common/flick_dialog.dart';
 import 'package:flick/widgets/common/flick_snackbar.dart';
 import 'package:flutter/material.dart';
+import 'package:flick/core/theme/flick_outline.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
@@ -355,17 +356,28 @@ class _LogsScreenState extends ConsumerState<LogsScreen> {
             decoration: InputDecoration(
               isDense: true,
               hintText: l10n.filterLogs,
-              hintStyle: TextStyle(color: context.adaptiveTextTertiary, fontSize: 13),
-              prefixIcon: Icon(LucideIcons.search, size: 16, color: context.adaptiveTextTertiary),
+              hintStyle: TextStyle(
+                color: context.adaptiveTextTertiary,
+                fontSize: 13,
+              ),
+              prefixIcon: Icon(
+                LucideIcons.search,
+                size: 16,
+                color: context.adaptiveTextTertiary,
+              ),
               filled: true,
               fillColor: AppColors.surface,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(AppConstants.radiusMd),
-                borderSide: BorderSide(color: AppColors.glassBorder),
+                borderSide: BorderSide(
+                  color: context.flickOutlineColor(AppColors.glassBorder),
+                ),
               ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(AppConstants.radiusMd),
-                borderSide: BorderSide(color: AppColors.glassBorder),
+                borderSide: BorderSide(
+                  color: context.flickOutlineColor(AppColors.glassBorder),
+                ),
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(AppConstants.radiusMd),
@@ -414,7 +426,11 @@ class _LogsScreenState extends ConsumerState<LogsScreen> {
           decoration: BoxDecoration(
             color: selected ? color.withValues(alpha: 0.18) : AppColors.surface,
             borderRadius: BorderRadius.circular(AppConstants.radiusRound),
-            border: Border.all(color: selected ? color : AppColors.glassBorder),
+            border: Border.all(
+              color: selected
+                  ? color
+                  : context.flickOutlineColor(AppColors.glassBorder),
+            ),
           ),
           child: Text(
             label,

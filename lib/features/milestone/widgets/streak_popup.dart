@@ -1,6 +1,6 @@
-
 import 'package:flick/widgets/common/flick_dialog.dart';
 import 'package:flutter/material.dart';
+import 'package:flick/core/theme/flick_outline.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/constants/app_constants.dart';
@@ -343,7 +343,7 @@ class _DayCell extends StatelessWidget {
         SizedBox(
           width: 34,
           height: 34,
-          child: _buildBox(),
+          child: _buildBox(context),
         ),
         const SizedBox(height: AppConstants.spacingXs),
         Text(
@@ -357,13 +357,16 @@ class _DayCell extends StatelessWidget {
     );
   }
 
-  Widget _buildBox() {
+  Widget _buildBox(BuildContext context) {
     if (!checked) {
       return DecoratedBox(
         decoration: BoxDecoration(
           color: AppColors.glassBackground,
           borderRadius: BorderRadius.circular(AppConstants.radiusSm),
-          border: Border.all(color: AppColors.glassBorder, width: 1),
+          border: Border.all(
+            color: context.flickOutlineColor(AppColors.glassBorder),
+            width: 1,
+          ),
         ),
       );
     }

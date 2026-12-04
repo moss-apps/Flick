@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flick/widgets/common/flick_snackbar.dart';
 import 'package:flutter/material.dart';
+import 'package:flick/core/theme/flick_outline.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:fading_marquee_widget/fading_marquee_widget.dart';
@@ -182,7 +183,11 @@ class _InlineLyricsPanelState extends ConsumerState<InlineLyricsPanel> {
           foregroundColor: Colors.white.withValues(alpha: 0.92),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(999),
-            side: BorderSide(color: Colors.white.withValues(alpha: 0.10)),
+            side: BorderSide(
+              color: context.flickOutlineColor(
+                Colors.white.withValues(alpha: 0.10),
+              ),
+            ),
           ),
         ),
         icon: Icon(icon, size: 16),
@@ -273,9 +278,9 @@ class _InlineLyricsPanelState extends ConsumerState<InlineLyricsPanel> {
               : Colors.white.withValues(alpha: 0.08),
           borderRadius: BorderRadius.circular(999),
           border: Border.all(
-            color: accent
+            color: context.flickOutlineColor(accent
                 ? AppColors.accent.withValues(alpha: 0.3)
-                : Colors.white.withValues(alpha: 0.08),
+                : Colors.white.withValues(alpha: 0.08)),
           ),
         ),
         child: Row(
@@ -400,7 +405,7 @@ class _InlineLyricsPanelState extends ConsumerState<InlineLyricsPanel> {
                   color: Colors.white.withValues(alpha: 0.06),
                   shape: BoxShape.circle,
                   border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.1),
+                    color: context.flickOutlineColor(Colors.white.withValues(alpha: 0.1)),
                   ),
                 ),
                 child: Icon(

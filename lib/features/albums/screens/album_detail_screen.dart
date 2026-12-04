@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flick/core/theme/flick_outline.dart';
 import 'package:flick/widgets/common/flick_snackbar.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -1022,7 +1023,10 @@ class _ArtistCard extends StatelessWidget {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: AppColors.surfaceLight,
-                border: Border.all(color: AppColors.surfaceDark, width: 2),
+                border: Border.all(
+                  color: context.flickOutlineColor(AppColors.surfaceDark),
+                  width: 2,
+                ),
               ),
               child: ClipOval(
                 child: CachedImageWidget(

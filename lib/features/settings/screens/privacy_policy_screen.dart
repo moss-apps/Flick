@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flick/core/theme/flick_outline.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flick/core/theme/adaptive_color_provider.dart';
 import 'package:flick/core/theme/app_colors.dart';
@@ -57,6 +58,12 @@ class PrivacyPolicyScreen extends StatelessWidget {
                               l10n.usbAudioClass20Devices,
                         ),
                         _Section(
+                          title:
+                              l10n.englishForFilipino.otherDevicePermissions,
+                          content:
+                              l10n.otherDevicePermissionsBody,
+                        ),
+                        _Section(
                           title: l10n.englishForFilipino.lastFmScrobbling,
                           content:
                               l10n.ifYouConnectYourLastFm,
@@ -65,6 +72,11 @@ class PrivacyPolicyScreen extends StatelessWidget {
                           title: l10n.englishForFilipino.albumArtImport,
                           content:
                               l10n.theAppQueriesPublicApisMusicbrainz,
+                        ),
+                        _Section(
+                          title: l10n.englishForFilipino.networkIntegrations,
+                          content:
+                              l10n.networkIntegrationsBody,
                         ),
                         _Section(
                           title: l10n.englishForFilipino.mossEcosystem,
@@ -81,6 +93,11 @@ class PrivacyPolicyScreen extends StatelessWidget {
                           content:
                               l10n.theAppDoesNotKnowinglyCollect,
                         ),
+                        _Section(
+                          title: l10n.englishForFilipino.privacyContact,
+                          content:
+                              l10n.privacyContactBody,
+                        ),
                         const SizedBox(height: AppConstants.spacingLg),
                         Container(
                           width: double.infinity,
@@ -90,16 +107,19 @@ class PrivacyPolicyScreen extends StatelessWidget {
                             borderRadius: BorderRadius.circular(
                               AppConstants.radiusMd,
                             ),
-                            border: Border.all(color: AppColors.glassBorder),
+                            border: Border.all(
+                              color: context.flickOutlineColor(
+                                AppColors.glassBorder,
+                              ),
+                            ),
                           ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
                                 l10n.lastUpdated,
-                                style: Theme.of(
-                                  context,
-                                ).textTheme.titleSmall?.copyWith(
+                                style: Theme.of(context).textTheme.titleSmall
+                                    ?.copyWith(
                                   color: context.adaptiveTextPrimary,
                                   fontWeight: FontWeight.w600,
                                 ),
@@ -177,7 +197,9 @@ class _Section extends StatelessWidget {
         decoration: BoxDecoration(
           color: AppColors.glassBackground,
           borderRadius: BorderRadius.circular(AppConstants.radiusMd),
-          border: Border.all(color: AppColors.glassBorder),
+          border: Border.all(
+            color: context.flickOutlineColor(AppColors.glassBorder),
+          ),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

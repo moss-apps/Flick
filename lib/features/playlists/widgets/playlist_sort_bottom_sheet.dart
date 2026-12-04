@@ -168,7 +168,7 @@ class PlaylistSortBottomSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: AppBottomSheetSurface.decoration,
+      decoration: AppBottomSheetSurface.decorationFor(context),
       constraints: BoxConstraints(
         maxHeight: MediaQuery.of(context).size.height * 0.7,
       ),

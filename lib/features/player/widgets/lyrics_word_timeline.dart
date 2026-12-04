@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flick/core/theme/flick_outline.dart';
 import 'package:flick/core/constants/app_constants.dart';
 import 'package:flick/core/theme/app_colors.dart';
 import 'package:flick/l10n/english_l10n.dart';
@@ -87,7 +88,7 @@ class WordTimeline extends StatelessWidget {
                       child: Row(
                         children: [
                           for (var i = 0; i < windows.length; i++)
-                            _buildSegment(i),
+                            _buildSegment(context, i),
                         ],
                       ),
                     ),
@@ -151,7 +152,7 @@ class WordTimeline extends StatelessWidget {
     );
   }
 
-  Widget _buildSegment(int index) {
+  Widget _buildSegment(BuildContext context, int index) {
     final window = windows[index];
     final durationMs = (window.end - window.start).inMilliseconds;
     final selected = selectedWordIndex == index;
@@ -168,7 +169,7 @@ class WordTimeline extends StatelessWidget {
             border: Border.all(
               color: selected
                   ? AppColors.accentDim
-                  : AppColors.glassBorderStrong,
+                  : context.flickOutlineColor(AppColors.glassBorderStrong),
               width: selected ? 1.5 : 0.5,
             ),
           ),

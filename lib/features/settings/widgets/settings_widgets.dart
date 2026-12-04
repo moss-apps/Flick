@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flick/core/theme/app_colors.dart';
 import 'package:flick/core/theme/adaptive_color_provider.dart';
+import 'package:flick/core/theme/flick_outline.dart';
 import 'package:flick/core/constants/app_constants.dart';
 import 'package:flick/core/utils/app_haptics.dart';
 import 'package:flick/core/utils/responsive.dart';
@@ -80,7 +81,12 @@ class SettingsCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.surface.withValues(alpha: 0.6),
         borderRadius: BorderRadius.circular(AppConstants.radiusLg),
-        border: border ?? Border.all(color: AppColors.glassBorder, width: 1),
+        border:
+            border ??
+            Border.all(
+              color: context.flickOutlineColor(AppColors.glassBorder),
+              width: 1,
+            ),
       ),
       child: Column(children: children),
     );
@@ -113,6 +119,7 @@ class ToggleSetting extends StatelessWidget {
     required this.value,
     required this.onChanged,
     this.onTap,
+    this.enabled = true,
   });
 
   final IconData icon;
@@ -127,6 +134,9 @@ class ToggleSetting extends StatelessWidget {
   /// details instead of toggling; the switch remains the toggle control.
   final VoidCallback? onTap;
 
+  /// When false, the row and switch are non-interactive and dimmed.
+  final bool enabled;
+
   @override
   Widget build(BuildContext context) {
     return SettingsSearchAnchor(
@@ -139,15 +149,17 @@ class ToggleSetting extends StatelessWidget {
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        onTap: () {
-          AppHaptics.tap();
-          final tap = onTap;
-          if (tap != null) {
-            tap();
-          } else {
-            onChanged(!value);
-          }
-        },
+        onTap: enabled
+            ? () {
+                AppHaptics.tap();
+                final tap = onTap;
+                if (tap != null) {
+                  tap();
+                } else {
+                  onChanged(!value);
+                }
+              }
+            : null,
         child: Padding(
           padding: const EdgeInsets.all(AppConstants.spacingLg),
           child: Row(
@@ -156,6 +168,7 @@ class ToggleSetting extends StatelessWidget {
                 icon: icon,
                 asset: iconAsset,
                 assetColor: iconAssetColor,
+                color: enabled ? null : context.adaptiveTextTertiary,
               ),
               const SizedBox(width: AppConstants.spacingMd),
               Expanded(
@@ -165,7 +178,9 @@ class ToggleSetting extends StatelessWidget {
                     Text(
                       title,
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        color: context.adaptiveTextPrimary,
+                        color: enabled
+                            ? context.adaptiveTextPrimary
+                            : context.adaptiveTextTertiary,
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -178,7 +193,13 @@ class ToggleSetting extends StatelessWidget {
                   ],
                 ),
               ),
-              CustomSwitch(value: value, onChanged: onChanged),
+              IgnorePointer(
+                ignoring: !enabled,
+                child: Opacity(
+                  opacity: enabled ? 1 : 0.5,
+                  child: CustomSwitch(value: value, onChanged: onChanged),
+                ),
+              ),
             ],
           ),
         ),
@@ -342,7 +363,7 @@ class SettingsInfoBanner extends StatelessWidget {
           border: Border.all(
             color: warning
                 ? _warningColor.withValues(alpha: 0.35)
-                : AppColors.glassBorder,
+                : context.flickOutlineColor(AppColors.glassBorder),
           ),
         ),
         child: InkWell(
@@ -592,12 +613,13 @@ class CustomSwitch extends StatelessWidget {
         padding: const EdgeInsets.all(3),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(14),
-          color:
-              value
+          color: value
                   ? AppColors.textPrimary.withValues(alpha: 0.9)
                   : AppColors.glassBackgroundStrong,
           border: Border.all(
-            color: value ? Colors.transparent : AppColors.glassBorderStrong,
+            color: value
+                ? Colors.transparent
+                : context.flickOutlineColor(AppColors.glassBorderStrong),
             width: 1,
           ),
         ),
@@ -865,7 +887,6 @@ class SettingsScaffold extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: Colors.transparent,
-      bottomNavigationBar: footer,
       body: Stack(
         children: [
           Container(
@@ -892,13 +913,16 @@ class SettingsScaffold extends ConsumerWidget {
                         AppConstants.spacingMd,
                         0,
                         AppConstants.spacingMd,
-                        MediaQuery.paddingOf(context).bottom +
+                        (footer == null
+                                ? MediaQuery.paddingOf(context).bottom
+                                : 0) +
                             AppConstants.spacingLg,
                       ),
                       child: body,
                     ),
                   ),
                 ),
+                ?footer,
               ],
             ),
           ),

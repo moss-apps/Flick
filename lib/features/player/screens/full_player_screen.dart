@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flick/core/theme/flick_outline.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flick/core/theme/app_colors.dart';
 import 'package:flick/core/theme/app_theme.dart';
@@ -1064,7 +1065,7 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
         decoration: BoxDecoration(
           color: const Color(0xFF121212).withValues(alpha: 0.76),
           borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
+          border: Border.all(color: context.flickOutlineColor(Colors.white.withValues(alpha: 0.1))),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,

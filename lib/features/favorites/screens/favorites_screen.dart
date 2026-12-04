@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flick/core/theme/flick_outline.dart';
 import 'package:flick/widgets/common/flick_snackbar.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -149,7 +150,7 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen> {
       context: context,
       backgroundColor: Colors.transparent,
       builder: (_) => Container(
-        decoration: AppBottomSheetSurface.decoration,
+        decoration: AppBottomSheetSurface.decorationFor(context),
         padding: EdgeInsets.only(
           bottom: AppConstants.spacingLg + MediaQuery.paddingOf(context).bottom,
           top: AppConstants.spacingSm,
@@ -455,7 +456,10 @@ class _HeartIllustrationState extends State<_HeartIllustration>
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               color: AppColors.surfaceLight,
-              border: Border.all(color: AppColors.surfaceDark, width: 2),
+              border: Border.all(
+                color: context.flickOutlineColor(AppColors.surfaceDark),
+                width: 2,
+              ),
               boxShadow: [
                 BoxShadow(
                   color: Colors.red.withValues(alpha: 0.2),

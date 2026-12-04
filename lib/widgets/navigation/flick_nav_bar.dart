@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flick/core/theme/app_colors.dart';
+import 'package:flick/core/theme/flick_outline.dart';
 import 'package:flick/core/constants/app_constants.dart';
 import 'package:flick/core/utils/adaptive_layout.dart';
 import 'package:flick/core/utils/app_haptics.dart';
@@ -81,7 +82,11 @@ class _FlickNavBarState extends State<FlickNavBar> {
             ),
             borderRadius: borderRadius,
             border: Border.all(
-              color: widget.collapsed ? Colors.transparent : AppColors.glassBorder,
+                    color: context.flickOutlineColor(
+                      widget.collapsed
+                          ? Colors.transparent
+                          : AppColors.glassBorder,
+                    ),
               width: 1,
             ),
             boxShadow: widget.collapsed
@@ -235,7 +240,11 @@ class FlickNavRail extends StatelessWidget {
             AppColors.surface.withValues(alpha: 0.98),
           ],
         ),
-        border: const Border(right: BorderSide(color: AppColors.glassBorder)),
+        border: Border(
+          right: context.flickOutlineSide(
+            const BorderSide(color: AppColors.glassBorder),
+          ),
+        ),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.28),
@@ -314,7 +323,9 @@ class FlickNavRail extends StatelessWidget {
                 ],
               ),
               borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: AppColors.glassBorder),
+              border: Border.all(
+                color: context.flickOutlineColor(AppColors.glassBorder),
+              ),
             ),
             child: SingleChildScrollView(
               child: Column(
@@ -664,7 +675,10 @@ class _OverflowMenuPopupState extends State<_OverflowMenuPopup>
                       ],
                     ),
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: AppColors.glassBorder, width: 1),
+                    border: Border.all(
+                      color: context.flickOutlineColor(AppColors.glassBorder),
+                      width: 1,
+                    ),
                     boxShadow: [
                       BoxShadow(
                         color: Colors.black.withValues(alpha: 0.4),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flick/core/theme/flick_outline.dart';
 import 'package:flick/core/theme/app_colors.dart';
 import 'package:flick/core/theme/adaptive_color_provider.dart';
 import 'package:flick/providers/songs_provider.dart';
@@ -44,7 +45,7 @@ class SortFilterBottomSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: AppBottomSheetSurface.decoration,
+      decoration: AppBottomSheetSurface.decorationFor(context),
       constraints: BoxConstraints(
         maxHeight: MediaQuery.of(context).size.height * 0.7,
       ),
@@ -188,7 +189,7 @@ class SortFilterBottomSheet extends StatelessWidget {
           border: Border.all(
             color: isSelected
                 ? AppColors.accent.withValues(alpha: 0.5)
-                : AppColors.glassBorder,
+                : context.flickOutlineColor(AppColors.glassBorder),
             width: 1,
           ),
           color: isSelected

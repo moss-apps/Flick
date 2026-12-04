@@ -1,6 +1,7 @@
 import 'package:flick/widgets/common/flick_dialog.dart';
 import 'package:flick/widgets/common/flick_snackbar.dart';
 import 'package:flutter/material.dart';
+import 'package:flick/core/theme/flick_outline.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flick/core/constants/app_constants.dart';
 import 'package:flick/core/theme/adaptive_color_provider.dart';
@@ -303,9 +304,10 @@ class _MetadataEditorBottomSheetState
                   padding: const EdgeInsets.all(AppConstants.spacingXs),
                   decoration: BoxDecoration(
                     color: AppColors.surfaceLight,
-                    borderRadius:
-                        BorderRadius.circular(AppConstants.radiusMd),
-                    border: Border.all(color: AppColors.glassBorder),
+                    borderRadius: BorderRadius.circular(AppConstants.radiusMd),
+                    border: Border.all(
+                      color: context.flickOutlineColor(AppColors.glassBorder),
+                    ),
                   ),
                   child: const Icon(
                     LucideIcons.x,
@@ -394,7 +396,9 @@ class _MetadataEditorBottomSheetState
       decoration: BoxDecoration(
         color: AppColors.surfaceLight,
         borderRadius: BorderRadius.circular(AppConstants.radiusMd),
-        border: Border.all(color: AppColors.glassBorder),
+        border: Border.all(
+          color: context.flickOutlineColor(AppColors.glassBorder),
+        ),
       ),
       child: Row(
         children: [
@@ -500,7 +504,9 @@ class _MetadataEditorBottomSheetState
               ),
               disabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(AppConstants.radiusMd),
-                borderSide: BorderSide(color: AppColors.glassBorder),
+                borderSide: BorderSide(
+                  color: context.flickOutlineColor(AppColors.glassBorder),
+                ),
               ),
               errorText: errorText,
               errorBorder: OutlineInputBorder(

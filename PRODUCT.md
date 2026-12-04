@@ -16,7 +16,7 @@ USB DAC output, DSP, and listening recaps called Flick Replay.
 - Android only, minSdk 26; Flutter/Riverpod frontend and Rust audio backend.
 - Preserve native formats and bit-perfect output; never silently resample.
 - No ads, tracking, premium tier, or gated features.
-- Existing English, Simplified Chinese, and Taglish localization must survive UI changes.
+- Existing English, Simplified Chinese, Spanish, and Filipino localization must survive UI changes.
 - First-run screens must not assume an existing library or listening history.
 
 ## Brand Commitments
@@ -32,7 +32,7 @@ USB DAC output, DSP, and listening recaps called Flick Replay.
 - Replay identity: `lib/features/recap/widgets/replay_style.dart` and
   `assets/recap/`.
 - Official dotted mark: `assets/icons/flicklogo_svg.svg`.
-- Existing onboarding content and translations: `lib/l10n/app_{en,zh,tl}.arb`.
+- Existing onboarding content and translations: `lib/l10n/app_{en,es,zh,tl}.arb`.
 
 ## Product Principles
 

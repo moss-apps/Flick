@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flick/core/theme/flick_outline.dart';
 
 import 'package:flick/core/theme/adaptive_color_provider.dart';
 import 'package:flick/core/theme/app_colors.dart';
@@ -227,7 +228,9 @@ class _RotaryKnobState extends State<RotaryKnob>
                       shape: BoxShape.circle,
                       color: const Color(0xFF141414),
                       border: Border.all(
-                        color: AppColors.glassBorder.withValues(alpha: 0.5),
+                        color: context.flickOutlineColor(
+                          AppColors.glassBorder.withValues(alpha: 0.5),
+                        ),
                       ),
                       boxShadow: [
                         BoxShadow(

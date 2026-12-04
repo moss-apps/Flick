@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flick/core/theme/flick_outline.dart';
 import 'package:flick/core/constants/app_constants.dart';
 import 'package:flick/core/theme/adaptive_color_provider.dart';
 import 'package:flick/core/theme/app_colors.dart';
@@ -99,7 +100,9 @@ class _Chip extends StatelessWidget {
                 : AppColors.glassBackgroundStrong,
             borderRadius: BorderRadius.circular(AppConstants.radiusRound),
             border: Border.all(
-              color: selected ? AppColors.accent : AppColors.glassBorder,
+              color: selected
+                  ? AppColors.accent
+                  : context.flickOutlineColor(AppColors.glassBorder),
             ),
           ),
           child: Center(

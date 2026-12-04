@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flick/core/theme/flick_outline.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flick/services/player_service.dart';
 import 'package:flick/models/song.dart';
@@ -500,11 +501,15 @@ class _AlbumArtBoxState extends ConsumerState<AlbumArtBox>
                                     )
                                   : null,
                               border: Border.all(
-                                color: glass > 0.5
+                                color: context.flickOutlineColor(
+                                  glass > 0.5
                                     ? Colors.white.withValues(
                                         alpha: 0.12 * glass,
                                       )
-                                    : Colors.black.withValues(alpha: 0.28 * t),
+                                      : Colors.black.withValues(
+                                          alpha: 0.28 * t,
+                                        ),
+                                ),
                                 width: 1,
                               ),
                               boxShadow: [

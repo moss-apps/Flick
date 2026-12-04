@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flick/core/theme/flick_outline.dart';
 import 'package:flick/core/constants/app_constants.dart';
 import 'package:flick/core/theme/adaptive_color_provider.dart';
 import 'package:flick/core/theme/app_colors.dart';
@@ -178,7 +179,9 @@ class _SongFastIndexOverlayState extends State<SongFastIndexOverlay> {
                 decoration: BoxDecoration(
                   color: AppColors.surface.withValues(alpha: 0.32),
                   borderRadius: BorderRadius.circular(AppConstants.radiusLg),
-                  border: Border.all(color: AppColors.glassBorder),
+                  border: Border.all(
+                    color: context.flickOutlineColor(AppColors.glassBorder),
+                  ),
                 ),
                 padding: const EdgeInsets.symmetric(
                   vertical: AppConstants.spacingSm,

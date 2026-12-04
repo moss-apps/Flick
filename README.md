@@ -19,7 +19,7 @@
 
 An Android music player with a Rust audio engine. Bit-perfect PCM and native DSD to USB DACs, hi-res on DAPs, plus a full DSP chain.
 
-Builds at [GitHub Releases](https://github.com/moss-apps/flick) or the [Play Store](https://play.google.com/store/apps/details?id=com.mossapps.flick).
+Builds at [GitHub Releases](https://github.com/moss-apps/Flick/releases) or the [Play Store](https://play.google.com/store/apps/details?id=com.mossapps.flick).
 
 ## What it does
 

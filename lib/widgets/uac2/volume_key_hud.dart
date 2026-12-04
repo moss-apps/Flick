@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
+import 'package:flick/core/theme/flick_outline.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import 'package:flick/core/constants/app_constants.dart';
@@ -132,7 +133,9 @@ class _VolumeKeyHud extends StatelessWidget {
           decoration: BoxDecoration(
             color: AppColors.surface.withValues(alpha: 0.92),
             borderRadius: BorderRadius.circular(AppConstants.radiusLg),
-            border: Border.all(color: AppColors.glassBorder),
+            border: Border.all(
+              color: context.flickOutlineColor(AppColors.glassBorder),
+            ),
           ),
           child: Row(
             children: [

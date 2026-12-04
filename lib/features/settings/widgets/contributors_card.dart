@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flick/core/theme/flick_outline.dart';
 
 import 'package:flick/core/constants/app_constants.dart';
 import 'package:flick/core/theme/adaptive_color_provider.dart';
@@ -141,7 +142,9 @@ class ContributorAvatar extends StatelessWidget {
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           color: AppColors.glassBackground,
-          border: Border.all(color: AppColors.glassBorderStrong),
+          border: Border.all(
+            color: context.flickOutlineColor(AppColors.glassBorderStrong),
+          ),
         ),
         child: ClipOval(
           child: CachedImageWidget(

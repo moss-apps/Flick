@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flick/core/theme/flick_outline.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -289,7 +290,9 @@ class _ArtistsScreenState extends ConsumerState<ArtistsScreen> {
                 ],
               ),
               borderRadius: BorderRadius.circular(AppConstants.radiusXl),
-              border: Border.all(color: AppColors.glassBorder),
+              border: Border.all(
+                color: context.flickOutlineColor(AppColors.glassBorder),
+              ),
               boxShadow: [
                 BoxShadow(
                   color: Colors.black.withValues(alpha: 0.12),
@@ -349,7 +352,9 @@ class _ArtistsScreenState extends ConsumerState<ArtistsScreen> {
             AppColors.surface.withValues(alpha: 0.96),
           ],
         ),
-        border: Border.all(color: AppColors.glassBorder),
+        border: Border.all(
+          color: context.flickOutlineColor(AppColors.glassBorder),
+        ),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.18),
@@ -443,7 +448,9 @@ class _ArtistsScreenState extends ConsumerState<ArtistsScreen> {
       decoration: BoxDecoration(
         color: AppColors.glassBackgroundStrong,
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: AppColors.glassBorder),
+        border: Border.all(
+          color: context.flickOutlineColor(AppColors.glassBorder),
+        ),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -689,7 +696,7 @@ class _ArtistCardState extends State<_ArtistCard>
                       shape: BoxShape.circle,
                       color: AppColors.surfaceLight,
                       border: Border.all(
-                        color: AppColors.surfaceDark,
+                        color: context.flickOutlineColor(AppColors.surfaceDark),
                         width: 2,
                       ),
                     ),
@@ -769,7 +776,7 @@ class _ArtistSortSheet extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final prefs = ref.watch(appPreferencesProvider);
     return Container(
-      decoration: AppBottomSheetSurface.decoration,
+      decoration: AppBottomSheetSurface.decorationFor(context),
       constraints: BoxConstraints(
         maxHeight: MediaQuery.of(context).size.height * 0.7,
       ),

@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flick/core/theme/flick_outline.dart';
 import 'package:flick/widgets/common/flick_dialog.dart';
 import 'package:flick/widgets/common/flick_snackbar.dart';
 import 'package:flick/core/constants/app_constants.dart';
@@ -921,7 +922,9 @@ class _LyricsSyncScreenState extends State<LyricsSyncScreen> {
         decoration: BoxDecoration(
           color: AppColors.surfaceLight,
           borderRadius: BorderRadius.circular(AppConstants.radiusMd),
-          border: Border.all(color: AppColors.glassBorder),
+          border: Border.all(
+            color: context.flickOutlineColor(AppColors.glassBorder),
+          ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -970,7 +973,9 @@ class _LyricsSyncScreenState extends State<LyricsSyncScreen> {
       decoration: BoxDecoration(
         color: AppColors.surfaceLight,
         borderRadius: BorderRadius.circular(AppConstants.radiusMd),
-        border: Border.all(color: AppColors.glassBorder),
+        border: Border.all(
+          color: context.flickOutlineColor(AppColors.glassBorder),
+        ),
       ),
       child: Column(
         children: [
@@ -1108,7 +1113,11 @@ class _LyricsSyncScreenState extends State<LyricsSyncScreen> {
                                 ? AppColors.accent
                                 : AppColors.surfaceDark,
                             shape: BoxShape.circle,
-                            border: Border.all(color: AppColors.glassBorder),
+                            border: Border.all(
+                              color: context.flickOutlineColor(
+                                AppColors.glassBorder,
+                              ),
+                            ),
                           ),
                           child: Text(
                             '${index + 1}',
@@ -1176,7 +1185,11 @@ class _LyricsSyncScreenState extends State<LyricsSyncScreen> {
             padding: const EdgeInsets.all(AppConstants.spacingSm),
             decoration: BoxDecoration(
               color: AppColors.surfaceLight,
-              border: Border(top: BorderSide(color: AppColors.glassBorder)),
+              border: Border(
+                top: BorderSide(
+                  color: AppColors.glassBorder,
+                ),
+              ),
             ),
             child: Row(
               children: [
@@ -1343,13 +1356,20 @@ class _LyricsSyncScreenState extends State<LyricsSyncScreen> {
       decoration: BoxDecoration(
         color: AppColors.surfaceLight,
         borderRadius: BorderRadius.circular(AppConstants.radiusMd),
-        border: Border.all(color: AppColors.glassBorder),
+        border: Border.all(
+          color: context.flickOutlineColor(AppColors.glassBorder),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            l10n.lineOfWords(_selectedLineIndex + 1, _lines.length, captured, segmentCount),
+            l10n.lineOfWords(
+              _selectedLineIndex + 1,
+              _lines.length,
+              captured,
+              segmentCount,
+            ),
             style: TextStyle(
               color: context.adaptiveTextSecondary,
               fontSize: 12,
@@ -1435,7 +1455,9 @@ class _LyricsSyncScreenState extends State<LyricsSyncScreen> {
       decoration: BoxDecoration(
         color: AppColors.surfaceLight,
         borderRadius: BorderRadius.circular(AppConstants.radiusMd),
-        border: Border.all(color: AppColors.glassBorder),
+        border: Border.all(
+          color: context.flickOutlineColor(AppColors.glassBorder),
+        ),
       ),
       child: Wrap(
         spacing: 6,
@@ -1477,8 +1499,8 @@ class _LyricsSyncScreenState extends State<LyricsSyncScreen> {
               color: selected
                   ? AppColors.accentDim
                   : captured
-                  ? AppColors.glassBorderStrong
-                  : AppColors.glassBorder,
+                  ? context.flickOutlineColor(AppColors.glassBorderStrong)
+                  : context.flickOutlineColor(AppColors.glassBorder),
             ),
           ),
           child: Column(
@@ -1600,7 +1622,9 @@ class _LyricsSyncScreenState extends State<LyricsSyncScreen> {
       decoration: BoxDecoration(
         color: AppColors.surfaceDark,
         borderRadius: BorderRadius.circular(AppConstants.radiusMd),
-        border: Border.all(color: AppColors.glassBorder),
+        border: Border.all(
+          color: context.flickOutlineColor(AppColors.glassBorder),
+        ),
       ),
       child: Column(
         children: [
@@ -1651,7 +1675,9 @@ class _LyricsSyncScreenState extends State<LyricsSyncScreen> {
       decoration: BoxDecoration(
         color: AppColors.surfaceLight,
         borderRadius: BorderRadius.circular(AppConstants.radiusMd),
-        border: Border.all(color: AppColors.glassBorder),
+        border: Border.all(
+          color: context.flickOutlineColor(AppColors.glassBorder),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1953,7 +1979,9 @@ class _LyricsSyncScreenState extends State<LyricsSyncScreen> {
       decoration: BoxDecoration(
         color: AppColors.surfaceLight,
         borderRadius: BorderRadius.circular(AppConstants.radiusMd),
-        border: Border.all(color: AppColors.glassBorder),
+        border: Border.all(
+          color: context.flickOutlineColor(AppColors.glassBorder),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2007,7 +2035,9 @@ class _LyricsSyncScreenState extends State<LyricsSyncScreen> {
       decoration: BoxDecoration(
         color: AppColors.surfaceLight,
         borderRadius: BorderRadius.circular(AppConstants.radiusMd),
-        border: Border.all(color: AppColors.glassBorder),
+        border: Border.all(
+          color: context.flickOutlineColor(AppColors.glassBorder),
+        ),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,

@@ -3,6 +3,7 @@ import 'package:flick/widgets/common/flick_snackbar.dart';
 import 'package:flick/features/player/widgets/ambient_background.dart';
 import 'package:flick/widgets/common/flick_dialog.dart';
 import 'package:flutter/material.dart';
+import 'package:flick/core/theme/flick_outline.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flick/core/theme/app_colors.dart';
@@ -126,7 +127,9 @@ class _DuplicateCleanerScreenState extends ConsumerState<DuplicateCleanerScreen>
               decoration: BoxDecoration(
                 color: AppColors.surface.withValues(alpha: 0.7),
                 borderRadius: BorderRadius.circular(AppConstants.radiusLg),
-                border: Border.all(color: AppColors.glassBorder),
+                border: Border.all(
+                  color: context.flickOutlineColor(AppColors.glassBorder),
+                ),
               ),
               child: const Center(
                 child: SizedBox(
@@ -407,7 +410,9 @@ class _Header extends StatelessWidget {
             color: AppColors.surface.withValues(alpha: 0.6),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(AppConstants.radiusRound),
-              side: BorderSide(color: AppColors.glassBorder),
+              side: BorderSide(
+                color: context.flickOutlineColor(AppColors.glassBorder),
+              ),
             ),
             child: InkWell(
               borderRadius: BorderRadius.circular(AppConstants.radiusRound),
@@ -458,7 +463,9 @@ class _Header extends StatelessWidget {
               color: AppColors.surface.withValues(alpha: 0.6),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(AppConstants.radiusRound),
-                side: BorderSide(color: AppColors.glassBorder),
+                side: BorderSide(
+                  color: context.flickOutlineColor(AppColors.glassBorder),
+                ),
               ),
               child: InkWell(
                 borderRadius: BorderRadius.circular(AppConstants.radiusRound),
@@ -503,13 +510,16 @@ class _SummaryCardState extends ConsumerState<_SummaryCard> {
     final toRemove = scanState.selectedRemoveCount;
 
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: AppConstants.spacingMd)
-          .copyWith(top: AppConstants.spacingSm),
+      margin: const EdgeInsets.symmetric(
+        horizontal: AppConstants.spacingMd,
+      ).copyWith(top: AppConstants.spacingSm),
       padding: const EdgeInsets.all(AppConstants.spacingMd),
       decoration: BoxDecoration(
         color: AppColors.surface.withValues(alpha: 0.92),
         borderRadius: BorderRadius.circular(AppConstants.radiusLg),
-        border: Border.all(color: AppColors.glassBorderStrong),
+        border: Border.all(
+          color: context.flickOutlineColor(AppColors.glassBorderStrong),
+        ),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.18),
@@ -530,7 +540,11 @@ class _SummaryCardState extends ConsumerState<_SummaryCard> {
                 decoration: BoxDecoration(
                   color: AppColors.backgroundLight,
                   borderRadius: BorderRadius.circular(AppConstants.radiusMd),
-                  border: Border.all(color: AppColors.glassBorderStrong),
+                  border: Border.all(
+                    color: context.flickOutlineColor(
+                      AppColors.glassBorderStrong,
+                    ),
+                  ),
                 ),
                 child: const Icon(
                   LucideIcons.copy,
@@ -583,7 +597,9 @@ class _SummaryCardState extends ConsumerState<_SummaryCard> {
                     decoration: BoxDecoration(
                       color: AppColors.glassBackgroundStrong,
                       shape: BoxShape.circle,
-                      border: Border.all(color: AppColors.glassBorder),
+                      border: Border.all(
+                        color: context.flickOutlineColor(AppColors.glassBorder),
+                      ),
                     ),
                     child: Icon(
                       LucideIcons.chevronDown,
@@ -614,12 +630,17 @@ class _SummaryCardState extends ConsumerState<_SummaryCard> {
                             vertical: AppConstants.spacingSm,
                           ),
                           decoration: BoxDecoration(
-                            color: AppColors.backgroundLight
-                                .withValues(alpha: 0.9),
-                            borderRadius:
-                                BorderRadius.circular(AppConstants.radiusMd),
+                            color: AppColors.backgroundLight.withValues(
+                              alpha: 0.9,
+                            ),
+                            borderRadius: BorderRadius.circular(
+                              AppConstants.radiusMd,
+                            ),
                             border: Border.all(
-                                color: AppColors.glassBorderStrong),
+                              color: context.flickOutlineColor(
+                                AppColors.glassBorderStrong,
+                              ),
+                            ),
                           ),
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.spaceAround,
@@ -759,7 +780,11 @@ class _BottomActionBar extends ConsumerWidget {
       ),
       decoration: BoxDecoration(
         color: AppColors.surface.withValues(alpha: 0.86),
-        border: Border(top: BorderSide(color: AppColors.glassBorder)),
+        border: Border(
+          top: BorderSide(
+            color: AppColors.glassBorder,
+          ),
+        ),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.22),
@@ -1026,7 +1051,9 @@ class _DuplicateGroupCardState extends ConsumerState<_DuplicateGroupCard> {
       decoration: BoxDecoration(
         color: AppColors.surface.withValues(alpha: 0.92),
         borderRadius: BorderRadius.circular(AppConstants.radiusLg),
-        border: Border.all(color: AppColors.glassBorderStrong),
+        border: Border.all(
+          color: context.flickOutlineColor(AppColors.glassBorderStrong),
+        ),
       ),
       child: Column(
         children: [
@@ -1049,7 +1076,11 @@ class _DuplicateGroupCardState extends ConsumerState<_DuplicateGroupCard> {
                         borderRadius: BorderRadius.circular(
                           AppConstants.radiusSm,
                         ),
-                        border: Border.all(color: AppColors.glassBorder),
+                        border: Border.all(
+                          color: context.flickOutlineColor(
+                            AppColors.glassBorder,
+                          ),
+                        ),
                       ),
                       child: Icon(
                         LucideIcons.copy,
@@ -1138,7 +1169,11 @@ class _DuplicateGroupCardState extends ConsumerState<_DuplicateGroupCard> {
                         decoration: BoxDecoration(
                           color: AppColors.glassBackgroundStrong,
                           shape: BoxShape.circle,
-                          border: Border.all(color: AppColors.glassBorder),
+                          border: Border.all(
+                            color: context.flickOutlineColor(
+                              AppColors.glassBorder,
+                            ),
+                          ),
                         ),
                         child: Icon(
                           LucideIcons.chevronDown,
@@ -1188,28 +1223,37 @@ class _DuplicateGroupCardState extends ConsumerState<_DuplicateGroupCard> {
                               const Spacer(),
                               if (keptCount != 1 ||
                                   !keepSet.contains(
-                                      widget.group.recommendedKeep.id))
+                                    widget.group.recommendedKeep.id,
+                                  ))
                                 GestureDetector(
                                   onTap: isRemoving
                                       ? null
                                       : () {
                                           AppHaptics.tap();
                                           ref
-                                              .read(duplicateScanProvider
-                                                  .notifier)
+                                              .read(
+                                                duplicateScanProvider.notifier,
+                                              )
                                               .resetKeepToRecommended(
-                                                  widget.group.key);
+                                                widget.group.key,
+                                              );
                                         },
                                   child: Container(
                                     padding: const EdgeInsets.symmetric(
-                                        horizontal: 8, vertical: 4),
+                                      horizontal: 8,
+                                      vertical: 4,
+                                    ),
                                     decoration: BoxDecoration(
                                       color: AppColors.backgroundLight
                                           .withValues(alpha: 0.9),
                                       borderRadius: BorderRadius.circular(
-                                          AppConstants.radiusRound),
+                                        AppConstants.radiusRound,
+                                      ),
                                       border: Border.all(
-                                          color: AppColors.glassBorderStrong),
+                                        color: context.flickOutlineColor(
+                                          AppColors.glassBorderStrong,
+                                        ),
+                                      ),
                                     ),
                                     child: Text(
                                       l10n.recommendedOnly,
@@ -1240,14 +1284,21 @@ class _DuplicateGroupCardState extends ConsumerState<_DuplicateGroupCard> {
                                       },
                                 child: Container(
                                   padding: const EdgeInsets.symmetric(
-                                      horizontal: 8, vertical: 4),
+                                    horizontal: 8,
+                                    vertical: 4,
+                                  ),
                                   decoration: BoxDecoration(
-                                    color: AppColors.backgroundLight
-                                        .withValues(alpha: 0.9),
+                                    color: AppColors.backgroundLight.withValues(
+                                      alpha: 0.9,
+                                    ),
                                     borderRadius: BorderRadius.circular(
-                                        AppConstants.radiusRound),
+                                      AppConstants.radiusRound,
+                                    ),
                                     border: Border.all(
-                                        color: AppColors.glassBorderStrong),
+                                      color: context.flickOutlineColor(
+                                        AppColors.glassBorderStrong,
+                                      ),
+                                    ),
                                   ),
                                   child: Text(
                                     l10n.keepAll,
@@ -1401,7 +1452,9 @@ class _SongSelectRow extends StatelessWidget {
               border: Border.all(
                 color: selected
                     ? Colors.green.withValues(alpha: 0.45)
-                    : AppColors.glassBorderStrong.withValues(alpha: 0.9),
+                    : context
+                          .flickOutlineColor(AppColors.glassBorderStrong)
+                          .withValues(alpha: 0.9),
                 width: selected ? 1.3 : 1,
               ),
             ),
@@ -1448,15 +1501,18 @@ class _SongSelectRow extends StatelessWidget {
                             decoration: BoxDecoration(
                               color: selected
                                   ? Colors.green.withValues(alpha: 0.22)
-                                  : AppColors.backgroundLight
-                                      .withValues(alpha: 0.95),
+                                  : AppColors.backgroundLight.withValues(
+                                      alpha: 0.95,
+                                    ),
                               borderRadius: BorderRadius.circular(
                                 AppConstants.radiusXs,
                               ),
                               border: Border.all(
                                 color: selected
                                     ? Colors.green.withValues(alpha: 0.38)
-                                    : AppColors.glassBorderStrong,
+                                    : context.flickOutlineColor(
+                                        AppColors.glassBorderStrong,
+                                      ),
                               ),
                             ),
                             child: Text(

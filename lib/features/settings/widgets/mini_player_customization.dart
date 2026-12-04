@@ -48,12 +48,14 @@ class MiniPlayerCustomization extends ConsumerWidget {
       String subtitle,
       IconData icon,
       bool value,
-      MiniPlayerConfig Function(MiniPlayerConfig, bool) change,
-    ) => ToggleSetting(
+      MiniPlayerConfig Function(MiniPlayerConfig, bool) change, {
+      bool enabled = true,
+    }) => ToggleSetting(
       icon: icon,
       title: title,
       subtitle: subtitle,
       value: value,
+      enabled: enabled,
       onChanged: (value) => notifier.update((config) => change(config, value)),
     );
 
@@ -207,10 +209,13 @@ class MiniPlayerCustomization extends ConsumerWidget {
             const SettingsDivider(),
             toggle(
               l10n.border,
-              l10n.outlineTheMiniPlayer,
+              prefs.showOutlineBorders
+                  ? l10n.outlineTheMiniPlayer
+                  : l10n.outlineBordersDisabledGlobally,
               LucideIcons.square,
               config.showBorder,
               (c, value) => c.copyWith(showBorder: value),
+              enabled: prefs.showOutlineBorders,
             ),
             const SettingsDivider(),
             _Choices<MiniPlayerShadow>(

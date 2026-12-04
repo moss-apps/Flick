@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flick/core/theme/adaptive_colors.dart';
 import 'package:flick/core/theme/app_colors.dart';
+import 'package:flick/core/theme/flick_outline.dart';
 
 /// Provides background color context to descendant widgets for adaptive coloring.
 ///
@@ -64,7 +65,9 @@ class AdaptiveColorProvider extends InheritedWidget {
 
   /// Get adaptive glass border color based on current background.
   static Color glassBorder(BuildContext context) {
-    return AdaptiveColors.glassBorderOn(effectiveBackgroundColor(context));
+    return context.flickOutlineColor(
+      AdaptiveColors.glassBorderOn(effectiveBackgroundColor(context)),
+    );
   }
 
   /// Get adaptive glass background color based on current background.

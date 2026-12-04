@@ -6,6 +6,7 @@ import 'package:flick/core/constants/app_constants.dart';
 import 'package:flick/core/theme/adaptive_color_provider.dart';
 import 'package:flick/core/theme/adaptive_colors.dart';
 import 'package:flick/core/theme/app_colors.dart';
+import 'package:flick/core/theme/flick_outline.dart';
 import 'package:flick/widgets/common/glass_bottom_sheet.dart';
 import 'package:flick/l10n/l10n.dart';
 
@@ -385,7 +386,7 @@ class DetailMoreSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: AppBottomSheetSurface.decoration,
+      decoration: AppBottomSheetSurface.decorationFor(context),
       constraints: BoxConstraints(
         maxHeight: MediaQuery.sizeOf(context).height * 0.7,
       ),
@@ -499,7 +500,9 @@ class _GlassBackButton extends StatelessWidget {
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             color: colors.background,
-            border: Border.all(color: colors.border),
+            border: Border.all(
+            color: context.flickOutlineColor(colors.border),
+          ),
           ),
           child: IconButton(
             icon: Icon(LucideIcons.chevronLeft, color: colors.foreground),

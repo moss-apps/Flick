@@ -2,6 +2,7 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:flick/core/theme/app_colors.dart';
+import 'package:flick/core/theme/flick_outline.dart';
 import 'package:flick/core/constants/app_constants.dart';
 
 /// A reusable glassmorphism container widget.
@@ -73,21 +74,26 @@ class GlassmorphismContainer extends StatelessWidget {
         child: useFilter
             ? BackdropFilter(
                 filter: ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
-                child: _buildContainer(effectiveBorderRadius),
+                child: _buildContainer(context, effectiveBorderRadius),
               )
-            : _buildContainer(effectiveBorderRadius),
+            : _buildContainer(context, effectiveBorderRadius),
       ),
     );
   }
 
-  Widget _buildContainer(BorderRadius effectiveBorderRadius) {
+  Widget _buildContainer(
+    BuildContext context,
+    BorderRadius effectiveBorderRadius,
+  ) {
     return Container(
       padding: padding,
       decoration: BoxDecoration(
         color: backgroundColor ?? AppColors.glassBackground,
         borderRadius: effectiveBorderRadius,
         border: Border.all(
-          color: borderColor ?? AppColors.glassBorder,
+          color: context.flickOutlineColor(
+            borderColor ?? AppColors.glassBorder,
+          ),
           width: borderWidth,
         ),
       ),
@@ -137,7 +143,9 @@ class GlassmorphismContainerSolid extends StatelessWidget {
             color: backgroundColor ?? AppColors.glassBackground,
             borderRadius: effectiveBorderRadius,
             border: Border.all(
-              color: borderColor ?? AppColors.glassBorder,
+              color: context.flickOutlineColor(
+                borderColor ?? AppColors.glassBorder,
+              ),
               width: 1.0,
             ),
           ),

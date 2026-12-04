@@ -16,6 +16,12 @@ class AppLocalizationsTl extends AppLocalizations {
       'Experimental · Play another app through Flick’s USB output.';
 
   @override
+  String get appRouterRoutingSection => 'Routing';
+
+  @override
+  String get appRouterOptionsSection => 'Options';
+
+  @override
   String get appRouterEnable => 'Enable App Router';
 
   @override
@@ -822,7 +828,7 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get allDataIsStoredLocallyOn =>
-      'Sa iyong aparato lamang nakaimbak ang lahat ng datos: metadata ng musika, kasaysayan ng pakikinig, mga talaan ng kanta, mga preset ng equalizer, at mga kagustuhan sa app. Ligtas na nakaimbak sa aparato ang mga kredensiyal sa Last.fm. Hindi umaalis sa iyong aparato ang datos na ito maliban kung kusa kang gumamit ng isang integrasyon.';
+      'Nakaimbak nang lokal sa iyong aparato ang metadata ng library, kasaysayan ng pakikinig, mga playlist, preset ng equalizer, at mga kagustuhan sa app. Ang mga kredensiyal para sa Last.fm, ListenBrainz, Tidal, at mga network music source ay nakaimbak sa secure storage na sinusuportahan ng Android Keystore. Hindi kailanman iniimbak ang password sa Last.fm. Umaalis lamang ang datos sa iyong aparato kapag nag-enable ka ng integrasyon.';
 
   @override
   String get allFavoritedTracksInOne =>
@@ -1238,7 +1244,7 @@ class AppLocalizationsTl extends AppLocalizations {
   String get backOnline => 'Okay, connected ka na ulit!';
 
   @override
-  String get backToLocker => 'Bumalik sa Locker';
+  String get backToLocker => 'Bumalik sa Latch';
 
   @override
   String get backToReplay => 'Bumalik sa Replay';
@@ -3906,11 +3912,11 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get flickCanReceivePlaybackHandoffsFrom =>
-      'Maaaring tumanggap ang Flick ng paglilipat ng pagtugtog mula sa Locker (isa pang Moss app). Mga file path at metadata lamang ng kanta ang laman ng playback intents. Walang personal na datos na ipinagpapalitan. Ganap na lokal ang integrasyon.';
+      'Maaaring tumanggap ang Flick ng paglilipat ng pagtugtog mula sa Latch (isa pang Moss app). Mga file path at metadata lamang ng kanta ang laman ng playback intents. Walang personal na datos na ipinagpapalitan. Ganap na lokal ang integrasyon.';
 
   @override
   String get flickChecksFlickPlayerSiteFor =>
-      'Sinusuri ng Flick ang flick-player.site para sa update kapag may koneksiyon ka';
+      'Sinusuri ng Flick ang GitHub Releases para sa mga update kapag may koneksiyon ka';
 
   @override
   String get flickIsBuiltAndMaintainedBy =>
@@ -3928,7 +3934,7 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get flickPlayerDoesNotCollectStore =>
-      'Hindi nangongolekta, nag-iimbak, o nagpapadala ng personal na datos ang Flick Player. Walang kinukuhang personal na impormasyon, analytics ng paggamit, ulat ng pag-crash, o advertising identifier. Walang datos na ibinabahagi sa mga ikatlong partido.';
+      'Hindi nangangailangan ng account ang Flick Player at hindi ito nangongolekta ng personal na impormasyon, analytics ng paggamit, ulat ng pag-crash, o advertising identifier. Hindi namin ibinebenta ang iyong datos o ipinapadala ang iyong library o kasaysayan ng pakikinig sa aming mga server. Ang mga opsyonal na integrasyon ay direktang nagpapadala ng datos sa mga serbisyong iyong i-enable; tingnan ang mga seksiyon sa ibaba.';
 
   @override
   String get flickPreview => 'Paunang tingin ng Flick';
@@ -4407,7 +4413,7 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get ifYouConnectYourLastFm =>
-      'Kung ikokonekta mo ang iyong Last.fm account, ligtas na iimbakin sa aparato ang mga kredensiyal. Sa Last.fm lamang ipinapadala ang datos ng pagtugtog. Hindi namin natatanggap o pinoproseso ang datos na ito.';
+      'Kung ikokonekta mo ang Last.fm, iniimbak ng app ang iyong username, API key, shared secret, session key, at anumang pending sign-in token sa secure storage. Hindi kailanman iniimbak ang password mo sa Last.fm. Ang datos ng pagtugtog ay ipinapadala lamang sa Last.fm; hindi namin ito natatanggap o pinoproseso.';
 
   @override
   String get ignoreTracksUnder500Kb =>
@@ -5162,7 +5168,7 @@ class AppLocalizationsTl extends AppLocalizations {
   String get may => 'May';
 
   @override
-  String get may42026 => 'Mayo 4, 2026';
+  String get may42026 => 'Disyembre 4, 2026';
 
   @override
   String get mayStopInTheBackgroundOn =>
@@ -5878,7 +5884,7 @@ class AppLocalizationsTl extends AppLocalizations {
       'Buksan ang Play Store upang i-install ang pinakabagong build ng Flick';
 
   @override
-  String get openedFromLocker => 'Binuksan mula sa Locker';
+  String get openedFromLocker => 'Binuksan mula sa Latch';
 
   @override
   String get openslEs => 'OpenSL ES';
@@ -8512,7 +8518,7 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get theAppQueriesPublicApisMusicbrainz =>
-      'Naghahanap ang app sa mga pampublikong API (MusicBrainz/Cover Art Archive, iTunes, Deezer) ng tugmang larawan ng album. Metadata ng lokal na musika ang gamit sa paghahanap. Lokal na naka-cache ang mga na-download na larawan.';
+      'Naghahanap ang app sa mga pampublikong API (MusicBrainz/Cover Art Archive, iTunes/Apple Music, Deezer, at LRCLib) ng album art, metadata, at lyrics. Metadata ng lokal na musika ang gamit sa paghahanap, at lokal na naka-cache ang mga na-download na nilalaman.';
 
   @override
   String get theAudioEngineDeterminesHowYour =>
@@ -10156,6 +10162,38 @@ class AppLocalizationsTl extends AppLocalizations {
   @override
   String get integrationsDiscordBody =>
       'Habang tumutugtog, ipinapadala ng Flick sa Discord ang kasalukuyang kanta, artist, album, at album art, kasama ang live na timer. Kung ang album art ay nasa device mo lang, hinahanap ng Flick ang album sa public na Apple iTunes Search API. Walang ipinapadala hanggang i-on mo ito.';
+
+  @override
+  String get showOutlineBorders => 'Ipakita ang mga outline border';
+
+  @override
+  String get showOutlineBordersDescription =>
+      'Gumuhit ng border sa mga card, bar, at control';
+
+  @override
+  String get outlineBordersDisabledGlobally =>
+      'I-on muna ang Ipakita ang mga outline border sa Interface settings.';
+
+  @override
+  String get networkIntegrations => 'Mga Integrasyon sa Network';
+
+  @override
+  String get networkIntegrationsBody =>
+      'Ang mga opsyonal na integrasyon ay direktang nagpapadala ng datos sa mga serbisyong iyong i-enable: Last.fm, ListenBrainz, Tidal, ang iyong mga server na Subsonic/Jellyfin/Emby/WebDAV/UPnP/DLNA/SMB, lyrics mula sa LRCLib, Discord Rich Presence, at mga casting receiver. Natatanggap ng mga serbisyong ito ang datos na kailangan para sa feature, kasama ang karaniwang teknikal na datos tulad ng iyong IP address at oras ng request. Hindi nagpapatakbo ang Flick ng server na tumatanggap ng iyong library o kasaysayan ng pakikinig.';
+
+  @override
+  String get otherDevicePermissions => 'Iba Pang Pahintulot sa Aparato';
+
+  @override
+  String get otherDevicePermissionsBody =>
+      'Pinapanatili ng mga notification at foreground service na tumutugtog ang playback at nagpapakita ng mga kontrol. Ang Bluetooth access ay nag-uulat ng mga konektadong aparato at codec. Ang overlay permission ay nagpapagana ng floating mini-player. Ang microphone permission ay ginagamit lamang para sa visualizer at opsyonal na App Router playback capture, hindi para mag-record mula sa microphone. Ang media projection ay ginagamit lamang para sa opsyonal na App Router capture. Maaari mong tanggihan ang mga opsyonal na pahintulot, ngunit may mga feature na hindi magagamit.';
+
+  @override
+  String get privacyContact => 'Makipag-ugnayan';
+
+  @override
+  String get privacyContactBody =>
+      'May mga tanong o alalahanin? Magbukas ng issue para sa mga problema at konkretong pagpapabuti, o discussion para sa mas malawak na paksa, sa github.com/moss-apps/Flick. Maaari ka ring mag-email sa moss_apps@proton.me. Para sa mga security vulnerability, gamitin ang pribadong proseso ng pag-uulat sa SECURITY.md.';
 }
 
 /// The translations for Tagalog, using the Tagalog Baybayin Alibata script (`tl_Tglg`).

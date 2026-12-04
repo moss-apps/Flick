@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:flick/core/theme/flick_outline.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -733,7 +734,9 @@ class _RootFolderCardState extends State<_RootFolderCard>
                                   color: Colors.black.withValues(alpha: 0.55),
                                   borderRadius: BorderRadius.circular(999),
                                   border: Border.all(
-                                    color: Colors.white.withValues(alpha: 0.12),
+                                    color: context.flickOutlineColor(
+                                      Colors.white.withValues(alpha: 0.12),
+                                    ),
                                   ),
                                 ),
                                 child: Text(
@@ -1573,7 +1576,9 @@ class _SubfolderCardState extends State<_SubfolderCard>
                                   color: Colors.black.withValues(alpha: 0.55),
                                   borderRadius: BorderRadius.circular(999),
                                   border: Border.all(
-                                    color: Colors.white.withValues(alpha: 0.12),
+                                    color: context.flickOutlineColor(
+                                      Colors.white.withValues(alpha: 0.12),
+                                    ),
                                   ),
                                 ),
                                 child: Text(
@@ -1974,8 +1979,8 @@ class _FolderTreeRow extends StatelessWidget {
                 borderRadius: BorderRadius.circular(AppConstants.radiusMd),
                 border: Border.all(
                   color: isExpanded
-                      ? AppColors.glassBorderStrong
-                      : AppColors.glassBorder,
+                      ? context.flickOutlineColor(AppColors.glassBorderStrong)
+                      : context.flickOutlineColor(AppColors.glassBorder),
                 ),
               ),
               child: Row(
@@ -2082,7 +2087,9 @@ class _FolderTreeRow extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.surfaceLight.withValues(alpha: 0.85),
         borderRadius: BorderRadius.circular(AppConstants.radiusRound),
-        border: Border.all(color: AppColors.glassBorder),
+        border: Border.all(
+          color: context.flickOutlineColor(AppColors.glassBorder),
+        ),
       ),
       child: Text(
         '${node.songCount}',
@@ -2229,7 +2236,7 @@ class _FolderRootSortSheetState extends State<_FolderRootSortSheet> {
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: AppBottomSheetSurface.decoration,
+      decoration: AppBottomSheetSurface.decorationFor(context),
       constraints: BoxConstraints(
         maxHeight: MediaQuery.of(context).size.height * 0.7,
       ),
@@ -2441,7 +2448,7 @@ class _FolderBrowserSortSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: AppBottomSheetSurface.decoration,
+      decoration: AppBottomSheetSurface.decorationFor(context),
       constraints: BoxConstraints(
         maxHeight: MediaQuery.of(context).size.height * 0.7,
       ),
@@ -2611,7 +2618,7 @@ class _FolderBrowserSortSheet extends StatelessWidget {
           border: Border.all(
             color: isSelected
                 ? AppColors.accent.withValues(alpha: 0.5)
-                : AppColors.glassBorder,
+                : context.flickOutlineColor(AppColors.glassBorder),
             width: 1,
           ),
           color: isSelected

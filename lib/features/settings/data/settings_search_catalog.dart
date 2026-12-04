@@ -331,6 +331,11 @@ List<SettingsSearchPage> buildSettingsSearchCatalog({
         SettingsSearchSection('interfaceLabel', l10n.interfaceLabel, [
           SettingsSearchItem('animations', l10n.animations),
           SettingsSearchItem(
+            'showOutlineBorders',
+            l10n.showOutlineBorders,
+            keywords: 'border outline edge frame borderless',
+          ),
+          SettingsSearchItem(
             'hapticFeedback',
             l10n.hapticFeedback,
             keywords: 'vibration vibrate haptics',

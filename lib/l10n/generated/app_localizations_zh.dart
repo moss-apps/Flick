@@ -15,6 +15,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get appRouterSubtitle => '实验性功能 · 通过 Flick 的 USB 输出播放其他应用的音频。';
 
   @override
+  String get appRouterRoutingSection => '路由';
+
+  @override
+  String get appRouterOptionsSection => '选项';
+
+  @override
   String get appRouterEnable => '启用应用音频路由';
 
   @override
@@ -757,7 +763,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get allDataIsStoredLocallyOn =>
-      '所有数据仅存储在你的设备本地：音乐库元数据、播放历史、播放列表、均衡器预设和应用偏好设置。Last.fm 凭据安全存储在设备上。除非你主动使用某项集成，否则这些数据不会离开你的设备。';
+      '音乐库元数据、播放历史、播放列表、均衡器预设和应用偏好设置均存储在设备本地。Last.fm、ListenBrainz、Tidal 和网络音乐源的凭据保存在由 Android Keystore 支持的安全存储中。Last.fm 密码绝不会被存储。只有你启用集成时，数据才会离开设备。';
 
   @override
   String get allFavoritedTracksInOne => '所有收藏曲目集中在这里。可播放、随机播放或在此管理。';
@@ -1135,7 +1141,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get backOnline => '已恢复在线';
 
   @override
-  String get backToLocker => '返回 Locker';
+  String get backToLocker => '返回 Latch';
 
   @override
   String get backToReplay => '返回回顾';
@@ -3591,11 +3597,11 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get flickCanReceivePlaybackHandoffsFrom =>
-      'Flick 可以接收来自 Locker（另一款 Moss 应用）的播放接力。播放意图仅包含歌曲文件路径/元数据。不交换任何个人数据。该集成完全在本地进行。';
+      'Flick 可以接收来自 Latch（另一款 Moss 应用）的播放接力。播放意图仅包含歌曲文件路径/元数据。不交换任何个人数据。该集成完全在本地进行。';
 
   @override
   String get flickChecksFlickPlayerSiteFor =>
-      '联网时 Flick 会检查 flick-player.site 的更新';
+      '联网时 Flick 会通过 GitHub Releases 检查更新';
 
   @override
   String get flickIsBuiltAndMaintainedBy =>
@@ -3613,7 +3619,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get flickPlayerDoesNotCollectStore =>
-      'Flick Player 不收集、不存储、不传输任何个人数据。不会采集个人信息、使用分析、崩溃报告或广告标识符。不会与第三方共享任何数据。';
+      'Flick Player 无需账号，不会收集个人信息、使用分析、崩溃报告或广告标识符。我们不会出售你的数据，也不会将你的音乐库或收听历史发送到我们的服务器。可选集成会将数据直接发送到你启用的服务；请参阅下文。';
 
   @override
   String get flickPreview => 'Flick 预览';
@@ -4051,7 +4057,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get ifYouConnectYourLastFm =>
-      '如果你连接 Last.fm 账号，凭据将安全存储在设备上。播放数据仅发送至 Last.fm。我们不会接收或处理这些数据。';
+      '如果你连接 Last.fm，应用会将你的用户名、API 密钥、共享密钥、会话密钥和任何待处理的登录令牌保存在安全存储中。你的 Last.fm 密码绝不会被存储。播放数据仅发送至 Last.fm；我们不会接收或处理这些数据。';
 
   @override
   String get ignoreTracksUnder500Kb => '忽略小于 500 KB 的曲目';
@@ -4755,7 +4761,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get may => '5 月';
 
   @override
-  String get may42026 => '2026 年 5 月 4 日';
+  String get may42026 => '2026 年 12 月 4 日';
 
   @override
   String get mayStopInTheBackgroundOn => '在某些设备上可能在后台停止';
@@ -5439,7 +5445,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get openThePlayStoreToInstall => '打开 Play Store 安装最新的 Flick 版本';
 
   @override
-  String get openedFromLocker => '从 Locker 打开';
+  String get openedFromLocker => '从 Latch 打开';
 
   @override
   String get openslEs => 'OpenSL ES';
@@ -7796,7 +7802,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get theAppQueriesPublicApisMusicbrainz =>
-      '应用会查询公开 API（MusicBrainz/Cover Art Archive、iTunes、Deezer）以查找匹配的专辑封面。搜索查询使用本地音乐元数据。下载的图片会缓存在本地。';
+      '应用会查询公开 API（MusicBrainz/Cover Art Archive、iTunes/Apple Music、Deezer 和 LRCLib）以查找专辑封面、元数据和歌词。搜索使用本地音乐元数据，下载的内容会缓存在本地。';
 
   @override
   String get theAudioEngineDeterminesHowYour =>
@@ -9297,4 +9303,34 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get integrationsDiscordBody =>
       '播放时，Flick 会将当前歌曲、艺人、专辑和专辑封面发送到 Discord，并显示实时计时。如果专辑封面只保存在你的设备上，Flick 会在公开的 Apple iTunes Search API 中查找该专辑。开启前不会发送任何内容。';
+
+  @override
+  String get showOutlineBorders => '显示轮廓边框';
+
+  @override
+  String get showOutlineBordersDescription => '为卡片、栏和控制项绘制边框';
+
+  @override
+  String get outlineBordersDisabledGlobally => '请先在界面设置中开启“显示轮廓边框”。';
+
+  @override
+  String get networkIntegrations => '网络集成';
+
+  @override
+  String get networkIntegrationsBody =>
+      '可选集成会将数据直接发送到你启用的服务：Last.fm、ListenBrainz、Tidal、你的 Subsonic/Jellyfin/Emby/WebDAV/UPnP/DLNA/SMB 服务器、LRCLib 歌词、Discord Rich Presence 和投屏接收端。这些服务会收到功能所需的数据，以及 IP 地址和请求时间等标准技术数据。Flick 不运营接收你的音乐库或收听历史的服务器。';
+
+  @override
+  String get otherDevicePermissions => '其他设备权限';
+
+  @override
+  String get otherDevicePermissionsBody =>
+      '通知和前台服务用于保持播放运行并显示控制项。蓝牙权限用于识别已连接的设备和编解码器。悬浮窗权限用于浮动迷你播放器。麦克风权限仅用于可视化器和可选的 App Router 播放捕获，绝不会用于录制麦克风声音。媒体投影仅用于可选的 App Router 捕获。你可以拒绝可选权限，但部分功能将无法使用。';
+
+  @override
+  String get privacyContact => '联系我们';
+
+  @override
+  String get privacyContactBody =>
+      '如有问题或疑虑，请在 github.com/moss-apps/Flick 上为具体问题和改进建议提交 issue，或在 discussion 中讨论开放式话题。你也可以发送邮件至 moss_apps@proton.me。如需报告安全漏洞，请使用 SECURITY.md 中的私密报告流程。';
 }

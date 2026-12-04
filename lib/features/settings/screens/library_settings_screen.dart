@@ -6,6 +6,7 @@ import 'dart:ui';
 import 'package:flick/widgets/common/flick_dialog.dart';
 import 'package:flick/widgets/common/flick_snackbar.dart';
 import 'package:flutter/material.dart';
+import 'package:flick/core/theme/flick_outline.dart';
 import 'package:flick/features/settings/widgets/settings_scroll_target.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -1422,7 +1423,9 @@ class _LibrarySettingsScreenState extends ConsumerState<LibrarySettingsScreen>
                   decoration: BoxDecoration(
                     color: AppColors.glassBackground,
                     borderRadius: BorderRadius.circular(AppConstants.radiusMd),
-                    border: Border.all(color: AppColors.glassBorder),
+                    border: Border.all(
+                      color: context.flickOutlineColor(AppColors.glassBorder),
+                    ),
                   ),
                   child: Row(
                     children: [
@@ -1475,7 +1478,9 @@ class _LibrarySettingsScreenState extends ConsumerState<LibrarySettingsScreen>
               decoration: BoxDecoration(
                 color: AppColors.glassBackground,
                 borderRadius: BorderRadius.circular(AppConstants.radiusMd),
-                border: Border.all(color: AppColors.glassBorder),
+                border: Border.all(
+                  color: context.flickOutlineColor(AppColors.glassBorder),
+                ),
               ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1565,7 +1570,9 @@ class _LibrarySettingsScreenState extends ConsumerState<LibrarySettingsScreen>
       decoration: BoxDecoration(
         color: AppColors.glassBackground,
         borderRadius: BorderRadius.circular(AppConstants.radiusMd),
-        border: Border.all(color: AppColors.glassBorder),
+        border: Border.all(
+          color: context.flickOutlineColor(AppColors.glassBorder),
+        ),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceEvenly,

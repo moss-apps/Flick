@@ -6,6 +6,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flick/widgets/common/flick_dialog.dart';
 import 'package:flick/widgets/common/flick_snackbar.dart';
 import 'package:flutter/material.dart';
+import 'package:flick/core/theme/flick_outline.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -209,7 +210,10 @@ class _SongsScreenState extends ConsumerState<SongsScreen>
                     ],
                   ),
                   borderRadius: BorderRadius.circular(AppConstants.radiusXl),
-                  border: Border.all(color: AppColors.glassBorder, width: 1),
+                  border: Border.all(
+                    color: context.flickOutlineColor(AppColors.glassBorder),
+                    width: 1,
+                  ),
                   boxShadow: [
                     BoxShadow(
                       color: Colors.black.withValues(alpha: 0.2),
@@ -2379,7 +2383,7 @@ class _SongListTile extends StatelessWidget {
             border: Border.all(
               color: (isSelected || isMultiSelected)
                   ? AppColors.accent.withValues(alpha: 0.45)
-                  : AppColors.glassBorder,
+                  : context.flickOutlineColor(AppColors.glassBorder),
             ),
           ),
           child: Row(
@@ -2810,7 +2814,9 @@ class _AlbumCardState extends State<_AlbumCard>
                   color: Colors.black.withValues(alpha: 0.55),
                   borderRadius: BorderRadius.circular(999),
                   border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.12),
+                    color: context.flickOutlineColor(
+                      Colors.white.withValues(alpha: 0.12),
+                    ),
                   ),
                 ),
                 child: Text(
@@ -2920,7 +2926,9 @@ class _AlbumListTile extends StatelessWidget {
                 AppColors.surface.withValues(alpha: 0.78),
               ],
             ),
-            border: Border.all(color: AppColors.glassBorder),
+            border: Border.all(
+              color: context.flickOutlineColor(AppColors.glassBorder),
+            ),
           ),
           child: Row(
             children: [
@@ -3113,7 +3121,7 @@ class _AlbumFilterSheetState extends State<_AlbumFilterSheet> {
                       border: Border.all(
                         color: isSelected
                             ? AppColors.accent.withValues(alpha: 0.5)
-                            : AppColors.glassBorder,
+                            : context.flickOutlineColor(AppColors.glassBorder),
                         width: 1,
                       ),
                       color: isSelected
@@ -3329,7 +3337,9 @@ class _AlbumLoadMoreIndicator extends StatelessWidget {
           ],
         ),
         borderRadius: BorderRadius.circular(AppConstants.radiusLg),
-        border: Border.all(color: AppColors.glassBorder),
+        border: Border.all(
+          color: context.flickOutlineColor(AppColors.glassBorder),
+        ),
       ),
       child: Row(
         children: [

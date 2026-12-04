@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flick/core/theme/flick_outline.dart';
 import 'package:flick/core/constants/app_constants.dart';
 import 'package:flick/core/theme/app_colors.dart';
 import 'package:flick/models/song.dart';
@@ -422,7 +423,9 @@ class _OnlineLyricsSearchSheetState extends State<OnlineLyricsSearchSheet>
                   color: Colors.white.withValues(alpha: 0.04),
                   borderRadius: BorderRadius.circular(AppConstants.radiusMd),
                   border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.08),
+                    color: context.flickOutlineColor(
+                      Colors.white.withValues(alpha: 0.08),
+                    ),
                   ),
                 ),
                 child: Text(
@@ -518,7 +521,7 @@ class _OnlineLyricsSearchSheetState extends State<OnlineLyricsSearchSheet>
             border: Border.all(
               color: active
                   ? AppColors.accent.withValues(alpha: 0.5)
-                  : AppColors.glassBorder,
+                  : context.flickOutlineColor(AppColors.glassBorder),
             ),
           ),
           child: Row(
@@ -651,20 +654,25 @@ class _OnlineLyricsSearchSheetState extends State<OnlineLyricsSearchSheet>
             : null,
         filled: true,
         fillColor: AppColors.glassBackground,
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 11,
+        ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppConstants.radiusMd),
           borderSide: BorderSide.none,
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppConstants.radiusMd),
-          borderSide: BorderSide(color: AppColors.glassBorder),
+          borderSide: BorderSide(
+            color: context.flickOutlineColor(AppColors.glassBorder),
+          ),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppConstants.radiusMd),
-          borderSide:
-              BorderSide(color: AppColors.accent.withValues(alpha: 0.4)),
+          borderSide: BorderSide(
+            color: AppColors.accent.withValues(alpha: 0.4),
+          ),
         ),
       ),
     );
@@ -840,7 +848,7 @@ class _OnlineLyricsSearchSheetState extends State<OnlineLyricsSearchSheet>
             border: Border.all(
               color: isExact
                   ? AppColors.accent.withValues(alpha: 0.18)
-                  : AppColors.glassBorder,
+                  : context.flickOutlineColor(AppColors.glassBorder),
             ),
           ),
           child: Column(
@@ -930,7 +938,9 @@ class _OnlineLyricsSearchSheetState extends State<OnlineLyricsSearchSheet>
                     color: Colors.white.withValues(alpha: 0.04),
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.06),
+                      color: context.flickOutlineColor(
+                        Colors.white.withValues(alpha: 0.06),
+                      ),
                     ),
                   ),
                   child: Text(
@@ -1107,7 +1117,9 @@ class _OnlineLyricsSearchSheetState extends State<OnlineLyricsSearchSheet>
               color: Colors.white.withValues(alpha: 0.03),
               borderRadius: BorderRadius.circular(AppConstants.radiusMd),
               border: Border.all(
-                color: Colors.white.withValues(alpha: 0.06),
+                color: context.flickOutlineColor(
+                  Colors.white.withValues(alpha: 0.06),
+                ),
               ),
             ),
             child: ClipRRect(
@@ -1140,11 +1152,12 @@ class _OnlineLyricsSearchSheetState extends State<OnlineLyricsSearchSheet>
                 onPressed: _closePreview,
                 style: OutlinedButton.styleFrom(
                   foregroundColor: AppColors.textSecondary,
-                  side: BorderSide(color: AppColors.glassBorder),
+                  side: BorderSide(
+                    color: context.flickOutlineColor(AppColors.glassBorder),
+                  ),
                   padding: const EdgeInsets.symmetric(vertical: 12),
                   shape: RoundedRectangleBorder(
-                    borderRadius:
-                        BorderRadius.circular(AppConstants.radiusMd),
+                    borderRadius: BorderRadius.circular(AppConstants.radiusMd),
                   ),
                 ),
                 child: Text(

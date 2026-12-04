@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flick/core/theme/flick_outline.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flick/core/theme/app_colors.dart';
 import 'package:flick/core/theme/adaptive_color_provider.dart';
@@ -292,7 +293,10 @@ class Uac2PlayerStatus extends ConsumerWidget {
       decoration: BoxDecoration(
         color: AppColors.glassBackgroundStrong,
         borderRadius: BorderRadius.circular(4),
-        border: Border.all(color: AppColors.glassBorder, width: 0.5),
+        border: Border.all(
+          color: context.flickOutlineColor(AppColors.glassBorder),
+          width: 0.5,
+        ),
       ),
       child: Text(
         label,

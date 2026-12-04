@@ -1,6 +1,7 @@
 import 'package:flick/core/constants/app_constants.dart';
 import 'package:flutter/material.dart';
 import 'package:flick/core/theme/app_colors.dart';
+import 'package:flick/core/theme/flick_outline.dart';
 import 'package:flick/l10n/l10n.dart';
 
 /// Flick's standard dialog entrance: fade + scale-up with a slight
@@ -60,7 +61,9 @@ class FlickDialogButton extends StatelessWidget {
         foreground = AppColors.background;
       case FlickDialogButtonStyle.secondary:
         background = AppColors.glassBackgroundStrong;
-        border = Border.all(color: AppColors.glassBorder);
+        border = Border.all(
+          color: context.flickOutlineColor(AppColors.glassBorder),
+        );
         foreground = AppColors.textPrimary;
       case FlickDialogButtonStyle.destructive:
         background = AppColors.error;
@@ -130,7 +133,9 @@ class FlickTextField extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.glassBackgroundStrong,
         borderRadius: BorderRadius.circular(AppConstants.radiusMd),
-        border: Border.all(color: AppColors.glassBorder),
+        border: Border.all(
+          color: context.flickOutlineColor(AppColors.glassBorder),
+        ),
       ),
       child: TextField(
         controller: controller,
@@ -191,7 +196,9 @@ class FlickDialogSurface extends StatelessWidget {
           ],
         ),
         borderRadius: BorderRadius.circular(AppConstants.radiusXl),
-        border: Border.all(color: AppColors.glassBorder),
+        border: Border.all(
+          color: context.flickOutlineColor(AppColors.glassBorder),
+        ),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.28),

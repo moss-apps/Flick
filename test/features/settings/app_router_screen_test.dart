@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flick/core/theme/app_theme.dart';
 import 'package:flick/features/settings/screens/app_router_screen.dart';
+import 'package:flick/features/settings/widgets/settings_widgets.dart';
 import 'package:flick/l10n/l10n.dart';
 import 'package:flick/providers/app_router_provider.dart';
 import 'package:flick/providers/providers.dart';
@@ -116,22 +117,22 @@ void main() {
   testWidgets('starts off and enabling only exposes manual controls', (
     tester,
   ) async {
-    final enable = find.widgetWithText(SwitchListTile, copy.appRouterEnable);
+    final enable = find.widgetWithText(ToggleSetting, copy.appRouterEnable);
     final silence = find.widgetWithText(
-      SwitchListTile,
+      ToggleSetting,
       copy.appRouterSilencePhoneOutput,
     );
     await pumpScreen(tester);
-    expect(tester.widget<SwitchListTile>(enable).value, isFalse);
+    expect(tester.widget<ToggleSetting>(enable).value, isFalse);
     expect(find.text(copy.appRouterStart), findsNothing);
     expect(silence, findsNothing);
     expect(clipboard, isEmpty);
     await tester.tap(find.text(copy.appRouterEnable));
     await tester.pumpAndSettle();
-    expect(tester.widget<SwitchListTile>(enable).value, isTrue);
+    expect(tester.widget<ToggleSetting>(enable).value, isTrue);
     expect(find.text(copy.appRouterStart).hitTestable(), findsOneWidget);
     expect(find.text(copy.appRouterNoDacs), findsOneWidget);
-    expect(tester.widget<SwitchListTile>(silence).value, isFalse);
+    expect(tester.widget<ToggleSetting>(silence).value, isFalse);
     final start = tester.widget<FilledButton>(find.byType(FilledButton));
     expect(start.onPressed, isNull);
     expect(calls.where((method) => method == 'startAppRouter'), isEmpty);
@@ -271,7 +272,7 @@ void main() {
   ) async {
     native = {'supported': false};
     await pumpScreen(tester);
-    expect(find.byType(SwitchListTile), findsNothing);
+    expect(find.byType(ToggleSetting), findsNothing);
     expect(find.text(copy.appRouterUnavailable), findsOneWidget);
     expect(calls.where((method) => method == 'startAppRouter'), isEmpty);
   });
@@ -282,13 +283,13 @@ void main() {
       SharedPreferences.setMockInitialValues({'app_router_enabled': true});
       await pumpScreen(tester);
       final option = find.widgetWithText(
-        SwitchListTile,
+        ToggleSetting,
         copy.appRouterSilencePhoneOutput,
       );
       await tester.ensureVisible(option);
       await tester.tap(option);
       await tester.pumpAndSettle();
-      expect(tester.widget<SwitchListTile>(option).value, isTrue);
+      expect(tester.widget<ToggleSetting>(option).value, isTrue);
       expect(
         (await SharedPreferences.getInstance()).getBool(
           'app_router_silence_phone_output',
@@ -322,11 +323,15 @@ void main() {
       await tester.ensureVisible(help);
       await tester.tap(help);
       await tester.pumpAndSettle();
+      expect(find.text(labels.appRouterPermissions), findsOneWidget);
+      expect(find.textContaining(labels.appRouterEchoWarning), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      // The help is a bottom sheet now; dismissing it must not move Start.
+      await tester.tapAt(const Offset(8, 8));
+      await tester.pumpAndSettle();
       expect(start.hitTestable(), findsOneWidget);
       expect(tester.getCenter(start), actionPosition);
-      expect(find.text(labels.appRouterPermissions), findsOneWidget);
-      expect(find.text(labels.appRouterEchoWarning), findsOneWidget);
-      expect(tester.takeException(), isNull);
     });
   }
 
@@ -411,14 +416,14 @@ void main() {
     expect(find.text(copy.appRouterBufferFill(100)), findsOneWidget);
     expect(
       tester
-          .widget<SwitchListTile>(
+          .widget<ToggleSetting>(
             find.widgetWithText(
-              SwitchListTile,
+              ToggleSetting,
               copy.appRouterSilencePhoneOutput,
             ),
           )
-          .onChanged,
-      isNull,
+          .enabled,
+      isFalse,
     );
     final stop = find.text(copy.appRouterStop);
     expect(stop.hitTestable(), findsOneWidget);

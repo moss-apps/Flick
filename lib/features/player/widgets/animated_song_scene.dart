@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flick/core/theme/flick_outline.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flick/providers/providers.dart';
 import 'package:flick/widgets/uac2/uac2_error_notification.dart';
@@ -579,7 +580,7 @@ class AnimatedSongScene extends ConsumerWidget {
         decoration: BoxDecoration(
           color: const Color(0xFF121212).withValues(alpha: 0.76),
           borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
+          border: Border.all(color: context.flickOutlineColor(Colors.white.withValues(alpha: 0.1))),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -876,7 +877,11 @@ class AnimatedSongScene extends ConsumerWidget {
           decoration: BoxDecoration(
             color: const Color(0xFF121212).withValues(alpha: 0.72),
             borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+            border: Border.all(
+              color: context.flickOutlineColor(
+                Colors.white.withValues(alpha: 0.08),
+              ),
+            ),
           ),
           child: Row(
             children: [
@@ -1311,7 +1316,7 @@ class AnimatedSongScene extends ConsumerWidget {
                         color: Colors.white.withValues(alpha: 0.06),
                         borderRadius: BorderRadius.circular(999),
                         border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.1),
+                          color: context.flickOutlineColor(Colors.white.withValues(alpha: 0.1)),
                         ),
                       ),
                       child: GestureDetector(
@@ -1361,7 +1366,7 @@ class AnimatedSongScene extends ConsumerWidget {
                   color: Colors.white.withValues(alpha: 0.06),
                   borderRadius: BorderRadius.circular(999),
                   border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.1),
+                    color: context.flickOutlineColor(Colors.white.withValues(alpha: 0.1)),
                   ),
                 ),
                 child: Text(

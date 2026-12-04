@@ -4,6 +4,7 @@ import '../models/update_channel.dart';
 
 class AppPreferences {
   final bool animationsEnabled;
+  final bool showOutlineBorders;
   final bool hapticsEnabled;
   final bool connectionNoticesEnabled;
   final bool showSmartMixes;
@@ -143,6 +144,7 @@ class AppPreferences {
 
   const AppPreferences({
     this.animationsEnabled = true,
+    this.showOutlineBorders = true,
     this.hapticsEnabled = true,
     this.connectionNoticesEnabled = true,
     this.showSmartMixes = true,
@@ -279,6 +281,7 @@ class AppPreferences {
 
   AppPreferences copyWith({
     bool? animationsEnabled,
+    bool? showOutlineBorders,
     bool? hapticsEnabled,
     bool? connectionNoticesEnabled,
     bool? showSmartMixes,
@@ -414,6 +417,7 @@ class AppPreferences {
   }) {
     return AppPreferences(
       animationsEnabled: animationsEnabled ?? this.animationsEnabled,
+      showOutlineBorders: showOutlineBorders ?? this.showOutlineBorders,
       hapticsEnabled: hapticsEnabled ?? this.hapticsEnabled,
       connectionNoticesEnabled:
           connectionNoticesEnabled ?? this.connectionNoticesEnabled,
@@ -611,6 +615,7 @@ class AppPreferences {
 
 class AppPreferencesService {
   static const _animationsKey = 'app_animations_enabled';
+  static const _showOutlineBordersKey = 'app_show_outline_borders';
   static const _hapticsKey = 'app_haptics_enabled';
   static const _connectionNoticesKey = 'app_connection_notices_enabled';
   static const _showSmartMixesKey = 'menu_show_smart_mixes';
@@ -772,6 +777,7 @@ class AppPreferencesService {
     final prefs = await SharedPreferences.getInstance();
     return AppPreferences(
       animationsEnabled: prefs.getBool(_animationsKey) ?? true,
+      showOutlineBorders: prefs.getBool(_showOutlineBordersKey) ?? true,
       hapticsEnabled: prefs.getBool(_hapticsKey) ?? true,
       connectionNoticesEnabled: prefs.getBool(_connectionNoticesKey) ?? true,
       showSmartMixes: prefs.getBool(_showSmartMixesKey) ?? true,
@@ -968,6 +974,16 @@ class AppPreferencesService {
   Future<void> setAnimationsEnabled(bool value) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_animationsKey, value);
+  }
+
+  Future<bool> getShowOutlineBorders() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_showOutlineBordersKey) ?? true;
+  }
+
+  Future<void> setShowOutlineBorders(bool value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_showOutlineBordersKey, value);
   }
 
   Future<bool> getHapticsEnabled() async {

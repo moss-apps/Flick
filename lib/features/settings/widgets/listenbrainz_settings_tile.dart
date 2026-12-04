@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flick/core/theme/flick_outline.dart';
 import 'package:flick/widgets/common/flick_snackbar.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -56,7 +57,7 @@ class _ListenBrainzSettingsTileState
       context: context,
       backgroundColor: Colors.transparent,
       builder: (ctx) => Container(
-        decoration: AppBottomSheetSurface.decoration,
+        decoration: AppBottomSheetSurface.decorationFor(context),
         padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(ctx).bottom),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -117,8 +118,8 @@ class _ListenBrainzSettingsTileState
                         AppConstants.radiusMd,
                       ),
                       border: Border.all(
-                        color: context.adaptiveTextTertiary.withValues(
-                          alpha: 0.1,
+                        color: context.flickOutlineColor(
+                          context.adaptiveTextTertiary.withValues(alpha: 0.1),
                         ),
                       ),
                     ),
@@ -152,9 +153,11 @@ class _ListenBrainzSettingsTileState
                           style: OutlinedButton.styleFrom(
                             padding: const EdgeInsets.symmetric(vertical: 14),
                             side: BorderSide(
-                              color: context.adaptiveTextTertiary.withValues(
+                              color: context.flickOutlineColor(
+                                context.adaptiveTextTertiary.withValues(
                                 alpha: 0.3,
                               ),
+                            ),
                             ),
                             foregroundColor: context.adaptiveTextPrimary,
                             shape: RoundedRectangleBorder(
@@ -216,7 +219,7 @@ class _ListenBrainzSettingsTileState
       context: context,
       backgroundColor: Colors.transparent,
       builder: (ctx) => Container(
-        decoration: AppBottomSheetSurface.decoration,
+        decoration: AppBottomSheetSurface.decorationFor(context),
         padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(ctx).bottom),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -284,8 +287,8 @@ class _ListenBrainzSettingsTileState
                         AppConstants.radiusMd,
                       ),
                       border: Border.all(
-                        color: context.adaptiveTextTertiary.withValues(
-                          alpha: 0.1,
+                        color: context.flickOutlineColor(
+                          context.adaptiveTextTertiary.withValues(alpha: 0.1),
                         ),
                       ),
                     ),
@@ -345,8 +348,8 @@ class _ListenBrainzSettingsTileState
                       style: OutlinedButton.styleFrom(
                         padding: const EdgeInsets.symmetric(vertical: 14),
                         side: BorderSide(
-                          color: context.adaptiveTextTertiary.withValues(
-                            alpha: 0.3,
+                          color: context.flickOutlineColor(
+                            context.adaptiveTextTertiary.withValues(alpha: 0.3),
                           ),
                         ),
                         foregroundColor: context.adaptiveTextPrimary,
@@ -614,7 +617,7 @@ class _TokenInputSheetState extends State<_TokenInputSheet> {
         bottom: MediaQuery.of(context).viewInsets.bottom,
       ),
       child: Container(
-        decoration: AppBottomSheetSurface.decoration,
+        decoration: AppBottomSheetSurface.decorationFor(context),
         padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
         child: Column(
           mainAxisSize: MainAxisSize.min,

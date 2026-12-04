@@ -5,11 +5,11 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-/// One labelled paragraph in a settings information sheet.
+/// One paragraph in a settings information sheet, optionally with a heading.
 class SettingsInfoSection {
-  const SettingsInfoSection({required this.heading, required this.body});
+  const SettingsInfoSection({this.heading, required this.body});
 
-  final String heading;
+  final String? heading;
   final String body;
 }
 
@@ -103,14 +103,16 @@ Future<void> showSettingsInfoSheet(
           ),
           for (final section in sections) ...[
             const SizedBox(height: AppConstants.spacingLg),
-            Text(
-              section.heading,
-              style: Theme.of(ctx).textTheme.titleSmall?.copyWith(
-                color: AppColors.textPrimary,
-                fontWeight: FontWeight.w600,
+            if (section.heading case final heading?) ...[
+              Text(
+                heading,
+                style: Theme.of(ctx).textTheme.titleSmall?.copyWith(
+                  color: AppColors.textPrimary,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
-            ),
-            const SizedBox(height: 4),
+              const SizedBox(height: 4),
+            ],
             Text(
               section.body,
               style: Theme.of(ctx).textTheme.bodyMedium?.copyWith(

@@ -1,8 +1,8 @@
 # Releasing Flick
 
 Two distribution channels, two flavors. Both use the same `applicationId`
-(`com.mossapps.flick`), so they are install-compatible; only the manifest
-differs.
+(`com.mossapps.flick`) and must be signed with the same release key to be
+install-compatible; only the manifest differs.
 
 ## Google Play
 
@@ -40,6 +40,29 @@ flutter build apk --flavor full --release
   Settings → App Info → Update Channel. Stable releases are the default;
   beta notices are opt-in. A `stable` release is a tag without a semver
   pre-release suffix.
+
+## Signing
+
+Release builds use the signing config in `android/app/build.gradle.kts`, which
+reads a repo-root `key.properties` file:
+
+```properties
+storeFile=flick-release.jks
+storePassword=...
+keyAlias=...
+keyPassword=...
+```
+
+- `storeFile` is resolved relative to the repository root.
+- Both `play` and `full` release builds use the same `release` signing config.
+  Keep the same key for both: a build signed with a different key cannot update
+  an installed build and requires an uninstall, which deletes local app data.
+- `key.properties`, `*.jks`, and `*.keystore` are gitignored. Never commit them.
+  Back up the keystore and passwords; losing them prevents future updates.
+- CI or another build machine needs the same `key.properties` and keystore.
+  Without them Gradle cannot produce a correctly signed release.
+- Changing the signing key is a user-visible migration: users must uninstall
+  and reinstall, losing local app state unless they export or back it up first.
 
 ## Checks before publishing
 

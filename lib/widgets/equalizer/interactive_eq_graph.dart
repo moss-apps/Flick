@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flick/core/theme/flick_outline.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -154,7 +155,11 @@ class _InteractiveEqGraphScreenState
         decoration: BoxDecoration(
           color: AppColors.background.withValues(alpha: 0.92),
           borderRadius: BorderRadius.circular(AppConstants.radiusRound),
-          border: Border.all(color: AppColors.glassBorderStrong.withValues(alpha: 0.5)),
+          border: Border.all(
+            color: context.flickOutlineColor(
+              AppColors.glassBorderStrong.withValues(alpha: 0.5),
+            ),
+          ),
         ),
         child: Text(
           isQ
@@ -191,7 +196,11 @@ class _InteractiveEqGraphScreenState
         decoration: BoxDecoration(
           color: AppColors.background.withValues(alpha: 0.95),
           borderRadius: BorderRadius.circular(AppConstants.radiusLg),
-          border: Border.all(color: AppColors.glassBorderStrong.withValues(alpha: 0.6)),
+          border: Border.all(
+            color: context.flickOutlineColor(
+              AppColors.glassBorderStrong.withValues(alpha: 0.6),
+            ),
+          ),
           boxShadow: [
             BoxShadow(
               color: AppColors.background.withValues(alpha: 0.5),
@@ -238,7 +247,11 @@ class _InteractiveEqGraphScreenState
         decoration: BoxDecoration(
           color: AppColors.background.withValues(alpha: 0.95),
           borderRadius: BorderRadius.circular(AppConstants.radiusLg),
-          border: Border.all(color: AppColors.glassBorderStrong.withValues(alpha: 0.6)),
+          border: Border.all(
+            color: context.flickOutlineColor(
+              AppColors.glassBorderStrong.withValues(alpha: 0.6),
+            ),
+          ),
           boxShadow: [
             BoxShadow(
               color: AppColors.background.withValues(alpha: 0.5),
@@ -310,7 +323,11 @@ class _InteractiveEqGraphScreenState
       decoration: BoxDecoration(
         color: AppColors.surface.withValues(alpha: 0.9),
         borderRadius: BorderRadius.circular(AppConstants.radiusLg),
-        border: Border.all(color: AppColors.glassBorderStrong.withValues(alpha: 0.4)),
+        border: Border.all(
+          color: context.flickOutlineColor(
+            AppColors.glassBorderStrong.withValues(alpha: 0.4),
+          ),
+        ),
       ),
       child: Row(
         children: [

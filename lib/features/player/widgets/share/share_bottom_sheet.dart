@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flick/core/theme/flick_outline.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:share_plus/share_plus.dart';
@@ -430,7 +431,7 @@ class _ShareBottomSheetState extends ConsumerState<ShareBottomSheet> {
                       border: Border.all(
                         color: isSelected
                             ? Colors.white
-                            : AppColors.glassBorder,
+                            : context.flickOutlineColor(AppColors.glassBorder),
                         width: isSelected ? 2 : 1,
                       ),
                     ),
@@ -532,7 +533,9 @@ class _ActionButton extends StatelessWidget {
         decoration: BoxDecoration(
           color: AppColors.glassBackgroundStrong,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: AppColors.glassBorder),
+          border: Border.all(
+            color: context.flickOutlineColor(AppColors.glassBorder),
+          ),
         ),
         child: isLoading
             ? const SizedBox(
@@ -592,7 +595,9 @@ class _SizePill extends StatelessWidget {
           color: AppColors.glassBackgroundStrong,
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
-            color: active ? AppColors.accent : AppColors.glassBorder,
+            color: active
+                ? AppColors.accent
+                : context.flickOutlineColor(AppColors.glassBorder),
           ),
         ),
         child: icon != null

@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flick/core/theme/flick_outline.dart';
 import 'package:flick/services/player_service.dart';
 import 'package:flick/features/player/widgets/audio_visualizer.dart';
 import 'package:flick/core/utils/responsive.dart';
@@ -13,7 +14,8 @@ class VisualizerArtBox extends StatelessWidget {
   final Color? albumColor;
   final bool showFrame;
 
-  const VisualizerArtBox({super.key,
+  const VisualizerArtBox({
+    super.key,
     required this.playerService,
     this.size,
     this.animationStyle = 'bars',
@@ -61,7 +63,11 @@ class VisualizerArtBox extends StatelessWidget {
                   ],
                   stops: const [0.0, 0.4, 1.0],
                 ),
-                border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+                border: Border.all(
+                  color: context.flickOutlineColor(
+                    Colors.white.withValues(alpha: 0.12),
+                  ),
+                ),
                 boxShadow: [
                   BoxShadow(
                     color: Colors.black.withValues(alpha: 0.32),
@@ -91,4 +97,3 @@ class VisualizerArtBox extends StatelessWidget {
     );
   }
 }
-

@@ -6,6 +6,7 @@ import 'package:flick/core/constants/app_constants.dart';
 import 'package:flick/core/theme/app_colors.dart';
 import 'package:flick/core/theme/app_theme.dart';
 import 'package:flick/core/theme/adaptive_color_provider.dart';
+import 'package:flick/core/theme/flick_outline.dart';
 import 'package:flick/l10n/l10n.dart';
 import 'package:flick/models/mini_player_config.dart';
 import 'package:flick/widgets/navigation/bottom_bar_geometry.dart';
@@ -120,7 +121,7 @@ class MiniPlayerBar extends StatelessWidget {
                     ],
                   ),
                   borderRadius: BorderRadius.circular(radius),
-                  border: config.showBorder
+                  border: config.showBorder && context.showFlickOutlines
                       ? Border.all(color: Colors.white.withValues(alpha: 0.45))
                       : null,
                   boxShadow: config.shadow == MiniPlayerShadow.off

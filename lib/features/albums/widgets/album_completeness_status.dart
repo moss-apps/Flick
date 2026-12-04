@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flick/core/theme/flick_outline.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/constants/app_constants.dart';
@@ -44,7 +45,9 @@ class AlbumCompletenessStatusWidget extends StatelessWidget {
               decoration: BoxDecoration(
                 color: AppColors.glassBackgroundStrong,
                 borderRadius: BorderRadius.circular(AppConstants.radiusMd),
-                border: Border.all(color: AppColors.glassBorder),
+                border: Border.all(
+                  color: context.flickOutlineColor(AppColors.glassBorder),
+                ),
               ),
               child: Row(
                 children: [
@@ -195,7 +198,9 @@ class AlbumVerifiedBadge extends StatelessWidget {
             backgroundColor: AppColors.surface,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(AppConstants.radiusXl),
-              side: BorderSide(color: AppColors.glassBorder),
+              side: BorderSide(
+                color: context.flickOutlineColor(AppColors.glassBorder),
+              ),
             ),
             clipBehavior: Clip.antiAlias,
             child: ConstrainedBox(

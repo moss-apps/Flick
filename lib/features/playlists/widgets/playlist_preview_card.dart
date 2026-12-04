@@ -6,6 +6,7 @@ import 'package:flick/models/playlist.dart';
 import 'package:flick/models/song.dart';
 import 'package:flick/widgets/common/cached_image_widget.dart';
 import 'package:flutter/material.dart';
+import 'package:flick/core/theme/flick_outline.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 class PlaylistPreviewCard extends StatelessWidget {
@@ -76,7 +77,11 @@ class PlaylistPreviewCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.black.withValues(alpha: 0.38),
         shape: BoxShape.circle,
-        border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
+        border: Border.all(
+          color: context.flickOutlineColor(
+            Colors.white.withValues(alpha: 0.14),
+          ),
+        ),
       ),
       child: actions == null
           ? const Icon(LucideIcons.play, color: Colors.white, size: 16)
@@ -93,7 +98,9 @@ class PlaylistPreviewCard extends StatelessWidget {
           decoration: BoxDecoration(
             color: AppColors.surface.withValues(alpha: 0.72),
             borderRadius: BorderRadius.circular(26),
-            border: Border.all(color: AppColors.glassBorder),
+            border: Border.all(
+              color: context.flickOutlineColor(AppColors.glassBorder),
+            ),
             boxShadow: [
               BoxShadow(
                 color: Colors.black.withValues(alpha: 0.14),
@@ -166,7 +173,11 @@ class PlaylistPreviewCard extends StatelessWidget {
                       decoration: BoxDecoration(
                         color: AppColors.glassBackgroundStrong,
                         borderRadius: BorderRadius.circular(999),
-                        border: Border.all(color: AppColors.glassBorder),
+                        border: Border.all(
+                          color: context.flickOutlineColor(
+                            AppColors.glassBorder,
+                          ),
+                        ),
                       ),
                       child: Text(
                         count == null

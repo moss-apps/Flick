@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flick/core/theme/flick_outline.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flick/core/constants/app_constants.dart';
@@ -683,7 +684,10 @@ class _LayoutPreview extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.surface.withValues(alpha: 0.6),
         borderRadius: BorderRadius.circular(AppConstants.radiusLg),
-        border: Border.all(color: AppColors.glassBorder, width: 1),
+        border: Border.all(
+          color: context.flickOutlineColor(AppColors.glassBorder),
+          width: 1,
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -868,14 +872,12 @@ class _LayoutPreview extends StatelessWidget {
                     color: Colors.black.withValues(alpha: 0.34),
                     borderRadius: BorderRadius.circular(18),
                     border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.08),
+                      color: context.flickOutlineColor(
+                        Colors.white.withValues(alpha: 0.08),
                     ),
                   ),
-                  child: _AlbumArtThumb(
-                    song: song,
-                    size: artSize,
-                    radius: 12,
                   ),
+                  child: _AlbumArtThumb(song: song, size: artSize, radius: 12),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -1214,14 +1216,12 @@ class _FullScreenPreview extends StatelessWidget {
                     color: Colors.black.withValues(alpha: 0.34),
                     borderRadius: BorderRadius.circular(24),
                     border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.08),
+                      color: context.flickOutlineColor(
+                        Colors.white.withValues(alpha: 0.08),
                     ),
                   ),
-                  child: _AlbumArtThumb(
-                    song: song,
-                    size: artSize,
-                    radius: 16,
                   ),
+                  child: _AlbumArtThumb(song: song, size: artSize, radius: 16),
                 ),
                 const SizedBox(width: 16),
                 Expanded(
