@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flick/core/theme/flick_outline.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flick/core/theme/adaptive_color_provider.dart';
 import 'package:flick/core/theme/app_colors.dart';
@@ -90,16 +91,19 @@ class PrivacyPolicyScreen extends StatelessWidget {
                             borderRadius: BorderRadius.circular(
                               AppConstants.radiusMd,
                             ),
-                            border: Border.all(color: AppColors.glassBorder),
+                            border: Border.all(
+                              color: context.flickOutlineColor(
+                                AppColors.glassBorder,
+                              ),
+                            ),
                           ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
                                 l10n.lastUpdated,
-                                style: Theme.of(
-                                  context,
-                                ).textTheme.titleSmall?.copyWith(
+                                style: Theme.of(context).textTheme.titleSmall
+                                    ?.copyWith(
                                   color: context.adaptiveTextPrimary,
                                   fontWeight: FontWeight.w600,
                                 ),
@@ -177,7 +181,9 @@ class _Section extends StatelessWidget {
         decoration: BoxDecoration(
           color: AppColors.glassBackground,
           borderRadius: BorderRadius.circular(AppConstants.radiusMd),
-          border: Border.all(color: AppColors.glassBorder),
+          border: Border.all(
+            color: context.flickOutlineColor(AppColors.glassBorder),
+          ),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flick/core/theme/flick_outline.dart';
 import 'package:flick/features/onboarding/tutorial_targets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -118,13 +119,12 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                   gradient: const LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
-                    colors: [
-                      Color(0xBF1E1E1E),
-                      Color(0xD9141414),
-                    ],
+                    colors: [Color(0xBF1E1E1E), Color(0xD9141414)],
                   ),
                   borderRadius: BorderRadius.circular(AppConstants.radiusXl),
-                  border: Border.all(color: AppColors.glassBorder),
+                  border: Border.all(
+                    color: context.flickOutlineColor(AppColors.glassBorder),
+                  ),
                   boxShadow: const [
                     BoxShadow(
                       color: Color(0x33000000),
@@ -657,7 +657,9 @@ class _SectionHeader extends StatelessWidget {
               decoration: BoxDecoration(
                 color: AppColors.glassBackgroundStrong,
                 borderRadius: BorderRadius.circular(AppConstants.radiusRound),
-                border: Border.all(color: AppColors.glassBorder),
+                border: Border.all(
+                  color: context.flickOutlineColor(AppColors.glassBorder),
+                ),
               ),
               child: Text(
                 '$count',
@@ -832,7 +834,9 @@ class _ArtistTile extends StatelessWidget {
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           color: AppColors.surfaceLight,
-          border: Border.all(color: AppColors.glassBorder),
+          border: Border.all(
+            color: context.flickOutlineColor(AppColors.glassBorder),
+          ),
         ),
         child: ClipOval(
           child: CachedImageWidget(
@@ -957,9 +961,15 @@ class _FolderTile extends StatelessWidget {
         decoration: BoxDecoration(
           color: AppColors.surfaceLight,
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: AppColors.glassBorder),
+          border: Border.all(
+            color: context.flickOutlineColor(AppColors.glassBorder),
+          ),
         ),
-        child: Icon(LucideIcons.folder, size: 22, color: AppColors.accent.withValues(alpha: 0.9)),
+        child: Icon(
+          LucideIcons.folder,
+          size: 22,
+          color: AppColors.accent.withValues(alpha: 0.9),
+        ),
       ),
       title: Text(
         name,
@@ -1039,7 +1049,9 @@ class _PlaylistTile extends ConsumerWidget {
           decoration: BoxDecoration(
             color: AppColors.surfaceLight,
             borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: AppColors.glassBorder),
+            border: Border.all(
+              color: context.flickOutlineColor(AppColors.glassBorder),
+            ),
           ),
           child: const FlickArtworkPlaceholder(size: 22, opacity: 0.9),
         );
@@ -1085,7 +1097,9 @@ class _PlaylistTile extends ConsumerWidget {
         decoration: BoxDecoration(
           color: AppColors.surfaceLight,
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: AppColors.glassBorder),
+          border: Border.all(
+            color: context.flickOutlineColor(AppColors.glassBorder),
+          ),
         ),
         child: const FlickArtworkPlaceholder(size: 22, opacity: 0.9),
       );

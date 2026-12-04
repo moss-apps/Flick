@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flick/core/theme/flick_outline.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flick/core/utils/network_source_display.dart';
@@ -40,7 +41,7 @@ class SourceServerCapsule extends ConsumerWidget {
             decoration: BoxDecoration(
               color: Colors.white.withValues(alpha: 0.06),
               borderRadius: BorderRadius.circular(999),
-              border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
+              border: Border.all(color: context.flickOutlineColor(Colors.white.withValues(alpha: 0.1))),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,

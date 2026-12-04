@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flick/core/theme/flick_outline.dart';
 
 import 'package:flick/core/constants/app_constants.dart';
 import 'package:flick/core/theme/adaptive_color_provider.dart';
@@ -256,7 +257,9 @@ class _AutoEqSearchSheetState extends State<_AutoEqSearchSheet> {
               decoration: BoxDecoration(
                 color: AppColors.surfaceLight,
                 borderRadius: BorderRadius.circular(AppConstants.radiusMd),
-                border: Border.all(color: AppColors.glassBorder),
+                border: Border.all(
+                  color: context.flickOutlineColor(AppColors.glassBorder),
+                ),
               ),
               child: Icon(
                 Icons.close_rounded,
@@ -285,7 +288,9 @@ class _AutoEqSearchSheetState extends State<_AutoEqSearchSheet> {
               decoration: BoxDecoration(
                 color: AppColors.glassBackgroundStrong,
                 borderRadius: BorderRadius.circular(AppConstants.radiusMd),
-                border: Border.all(color: AppColors.glassBorder),
+                border: Border.all(
+                  color: context.flickOutlineColor(AppColors.glassBorder),
+                ),
               ),
               child: TextField(
                 controller: _queryController,
@@ -328,7 +333,9 @@ class _AutoEqSearchSheetState extends State<_AutoEqSearchSheet> {
             decoration: BoxDecoration(
               color: AppColors.glassBackgroundStrong,
               borderRadius: BorderRadius.circular(AppConstants.radiusMd),
-              border: Border.all(color: AppColors.glassBorder),
+              border: Border.all(
+                color: context.flickOutlineColor(AppColors.glassBorder),
+              ),
             ),
             child: IconButton(
               key: const Key('autoeq-online-search'),
@@ -370,7 +377,9 @@ class _AutoEqSearchSheetState extends State<_AutoEqSearchSheet> {
                 : AppColors.glassBackgroundStrong,
             borderRadius: BorderRadius.circular(AppConstants.radiusRound),
             border: Border.all(
-              color: selected ? AppColors.accent : AppColors.glassBorder,
+              color: selected
+                  ? AppColors.accent
+                  : context.flickOutlineColor(AppColors.glassBorder),
             ),
           ),
           child: Text(
@@ -489,7 +498,9 @@ class _AutoEqSearchSheetState extends State<_AutoEqSearchSheet> {
         color: failed ? AppColors.errorDim : AppColors.glassBackground,
         borderRadius: BorderRadius.circular(AppConstants.radiusMd),
         border: Border.all(
-          color: failed ? AppColors.errorBorder : AppColors.glassBorder,
+          color: failed
+              ? AppColors.errorBorder
+              : context.flickOutlineColor(AppColors.glassBorder),
         ),
       ),
       child: Column(
@@ -559,7 +570,9 @@ class _AutoEqSearchSheetState extends State<_AutoEqSearchSheet> {
             : AppColors.glassBackground,
         borderRadius: BorderRadius.circular(AppConstants.radiusMd),
         border: Border.all(
-          color: selected ? AppColors.accent : AppColors.glassBorder,
+          color: selected
+              ? AppColors.accent
+              : context.flickOutlineColor(AppColors.glassBorder),
         ),
       ),
       child: Material(
@@ -606,7 +619,12 @@ class _AutoEqSearchSheetState extends State<_AutoEqSearchSheet> {
         AppConstants.spacingMd,
       ),
       decoration: BoxDecoration(
-        border: Border(top: BorderSide(color: AppColors.glassBorder, width: 1)),
+        border: Border(
+          top: BorderSide(
+            color: AppColors.glassBorder,
+            width: 1,
+          ),
+        ),
       ),
       child: SizedBox(
         width: double.infinity,

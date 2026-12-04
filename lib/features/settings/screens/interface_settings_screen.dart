@@ -61,6 +61,18 @@ class InterfaceSettingsScreen extends ConsumerWidget {
               ),
               const SettingsDivider(),
               ToggleSetting(
+                icon: LucideIcons.square,
+                title: l10n.englishForFilipino.showOutlineBorders,
+                subtitle: l10n.showOutlineBordersDescription,
+                value: appPreferences.showOutlineBorders,
+                onChanged: (value) {
+                  ref
+                      .read(appPreferencesProvider.notifier)
+                      .setShowOutlineBorders(value);
+                },
+              ),
+              const SettingsDivider(),
+              ToggleSetting(
                 icon: LucideIcons.vibrate,
                 title: l10n.englishForFilipino.hapticFeedback,
                 subtitle: l10n.enableVibrationOnInteractions,

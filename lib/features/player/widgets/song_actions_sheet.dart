@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flick/core/theme/flick_outline.dart';
 import 'package:flick/widgets/common/flick_snackbar.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -391,7 +392,9 @@ class SongActionsSheet extends ConsumerWidget {
       decoration: BoxDecoration(
         color: AppColors.surfaceLight,
         borderRadius: BorderRadius.circular(context.responsive(6.0, 7.0, 8.0)),
-        border: Border.all(color: AppColors.glassBorder),
+        border: Border.all(
+          color: context.flickOutlineColor(AppColors.glassBorder),
+        ),
       ),
       child: Text(
         value,

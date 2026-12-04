@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flick/widgets/common/flick_snackbar.dart';
 
 import 'package:flutter/material.dart';
+import 'package:flick/core/theme/flick_outline.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flick/core/theme/app_colors.dart';
 import 'package:flick/core/theme/adaptive_color_provider.dart';
@@ -327,7 +328,7 @@ class _RecentlyPlayedScreenState extends State<RecentlyPlayedScreen> {
                       shape: BoxShape.circle,
                       color: AppColors.glassBackground,
                       border: Border.all(
-                        color: AppColors.glassBorder,
+                        color: context.flickOutlineColor(AppColors.glassBorder),
                         width: 2,
                       ),
                     ),
@@ -740,7 +741,9 @@ class _MetadataChip extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.glassBackground,
         borderRadius: BorderRadius.circular(AppConstants.radiusXs),
-        border: Border.all(color: AppColors.glassBorder),
+        border: Border.all(
+          color: context.flickOutlineColor(AppColors.glassBorder),
+        ),
       ),
       child: Text(
         text,

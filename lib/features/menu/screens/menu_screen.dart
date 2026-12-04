@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flick/core/theme/flick_outline.dart';
 import 'package:flick/widgets/common/flick_snackbar.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -325,7 +326,9 @@ class _MenuScreenState extends ConsumerState<MenuScreen>
           ],
         ),
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: AppColors.glassBorder),
+        border: Border.all(
+          color: context.flickOutlineColor(AppColors.glassBorder),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -389,7 +392,9 @@ class _MenuScreenState extends ConsumerState<MenuScreen>
                 } catch (_) {}
               },
               style: OutlinedButton.styleFrom(
-                side: BorderSide(color: AppColors.glassBorder),
+                side: BorderSide(
+                  color: context.flickOutlineColor(AppColors.glassBorder),
+                ),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
@@ -448,7 +453,11 @@ class _MenuScreenState extends ConsumerState<MenuScreen>
               stops: const [0.0, 0.56, 1.0],
             ),
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+            border: Border.all(
+              color: context.flickOutlineColor(
+                Colors.white.withValues(alpha: 0.08),
+              ),
+            ),
           ),
           child: Padding(
             padding: const EdgeInsets.symmetric(
@@ -1270,7 +1279,9 @@ class _MenuScreenState extends ConsumerState<MenuScreen>
             decoration: BoxDecoration(
               color: AppColors.glassBackgroundStrong,
               borderRadius: BorderRadius.circular(AppConstants.radiusLg),
-              border: Border.all(color: AppColors.glassBorder),
+              border: Border.all(
+                color: context.flickOutlineColor(AppColors.glassBorder),
+              ),
             ),
             child: IconButton(
               onPressed: _refreshHome,
@@ -1316,7 +1327,11 @@ class _MenuScreenState extends ConsumerState<MenuScreen>
           colors: gradient,
         ),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+        border: Border.all(
+          color: context.flickOutlineColor(
+            Colors.white.withValues(alpha: 0.08),
+          ),
+        ),
       ),
       child: Row(
         children: [
@@ -2139,8 +2154,11 @@ class _HeroCardWithBlobsState extends State<_HeroCardWithBlobs>
               colors: gradientColors,
               stops: const [0.0, 0.56, 1.0],
             ),
-            border:
-                Border.all(color: Colors.white.withValues(alpha: 0.08)),
+            border: Border.all(
+              color: context.flickOutlineColor(
+                Colors.white.withValues(alpha: 0.08),
+              ),
+            ),
             boxShadow: [
               BoxShadow(
                 color: const Color(0xFF08111B).withValues(alpha: 0.42),
@@ -2327,7 +2345,9 @@ class _MenuLoadingState extends StatelessWidget {
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               color: AppColors.glassBackgroundStrong,
-              border: Border.all(color: AppColors.glassBorder),
+              border: Border.all(
+                color: context.flickOutlineColor(AppColors.glassBorder),
+              ),
             ),
             child: const Center(
               child: CircularProgressIndicator(
@@ -2373,7 +2393,7 @@ class _HeroFeatureTile extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
+        border: Border.all(color: context.flickOutlineColor(Colors.white.withValues(alpha: 0.1))),
       ),
       child: Row(
         children: [
@@ -2474,9 +2494,9 @@ class _HeroActionButton extends StatelessWidget {
                 ? Colors.white
                 : Colors.white.withValues(alpha: 0.09),
             border: Border.all(
-              color: isPrimary
-                  ? Colors.white
-                  : Colors.white.withValues(alpha: 0.14),
+              color: context.flickOutlineColor(
+                isPrimary ? Colors.white : Colors.white.withValues(alpha: 0.14),
+              ),
             ),
           ),
           child: Row(
@@ -2547,7 +2567,11 @@ class _QuickAccessCard extends StatelessWidget {
               end: Alignment.bottomRight,
               colors: item.gradient,
             ),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+            border: Border.all(
+              color: context.flickOutlineColor(
+                Colors.white.withValues(alpha: 0.08),
+              ),
+            ),
             boxShadow: [
               BoxShadow(
                 color: item.gradient.last.withValues(alpha: 0.18),
@@ -2647,7 +2671,11 @@ class _SmartMixCard extends StatelessWidget {
               end: Alignment.bottomRight,
               colors: mix.colors,
             ),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+            border: Border.all(
+              color: context.flickOutlineColor(
+                Colors.white.withValues(alpha: 0.08),
+              ),
+            ),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -2747,7 +2775,9 @@ class _ArtistShelfCard extends StatelessWidget {
           decoration: BoxDecoration(
             color: AppColors.surface.withValues(alpha: 0.72),
             borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: AppColors.glassBorder),
+            border: Border.all(
+              color: context.flickOutlineColor(AppColors.glassBorder),
+            ),
           ),
           child: Column(
             children: [
@@ -2756,7 +2786,9 @@ class _ArtistShelfCard extends StatelessWidget {
                 height: 84,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  border: Border.all(color: AppColors.glassBorder),
+                  border: Border.all(
+                    color: context.flickOutlineColor(AppColors.glassBorder),
+                  ),
                 ),
                 child: ClipOval(
                   child: artist.artPath != null
@@ -2824,7 +2856,9 @@ class _RecentTrackCard extends StatelessWidget {
           decoration: BoxDecoration(
             color: AppColors.surface.withValues(alpha: 0.72),
             borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: AppColors.glassBorder),
+            border: Border.all(
+              color: context.flickOutlineColor(AppColors.glassBorder),
+            ),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -2904,7 +2938,9 @@ class _EmptyShelfCard extends StatelessWidget {
           decoration: BoxDecoration(
             color: AppColors.surface.withValues(alpha: 0.72),
             borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: AppColors.glassBorder),
+            border: Border.all(
+              color: context.flickOutlineColor(AppColors.glassBorder),
+            ),
           ),
           child: Row(
             children: [
@@ -2986,7 +3022,9 @@ class _BrowseChip extends StatelessWidget {
                 ? AppColors.glassBorderStrong
                 : AppColors.glassBackgroundStrong,
             border: Border.all(
-              color: highlighted ? AppColors.accent : AppColors.glassBorder,
+              color: highlighted
+                  ? AppColors.accent
+                  : context.flickOutlineColor(AppColors.glassBorder),
               width: highlighted ? 1.5 : 1.0,
             ),
           ),

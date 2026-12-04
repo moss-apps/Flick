@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flick/core/theme/flick_outline.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flick/core/theme/app_colors.dart';
@@ -171,7 +172,9 @@ class _Uac2SettingsScreenState extends ConsumerState<Uac2SettingsScreen> {
       decoration: BoxDecoration(
         color: AppColors.surface.withValues(alpha: 0.6),
         borderRadius: BorderRadius.circular(AppConstants.radiusLg),
-        border: Border.all(color: AppColors.glassBorder),
+        border: Border.all(
+          color: context.flickOutlineColor(AppColors.glassBorder),
+        ),
       ),
       child: Row(
         children: [
@@ -200,7 +203,9 @@ class _Uac2SettingsScreenState extends ConsumerState<Uac2SettingsScreen> {
       decoration: BoxDecoration(
         color: AppColors.surface.withValues(alpha: 0.6),
         borderRadius: BorderRadius.circular(AppConstants.radiusLg),
-        border: Border.all(color: AppColors.glassBorder),
+        border: Border.all(
+          color: context.flickOutlineColor(AppColors.glassBorder),
+        ),
       ),
       child: const Center(child: CircularProgressIndicator()),
     );
@@ -212,7 +217,9 @@ class _Uac2SettingsScreenState extends ConsumerState<Uac2SettingsScreen> {
       decoration: BoxDecoration(
         color: AppColors.surface.withValues(alpha: 0.6),
         borderRadius: BorderRadius.circular(AppConstants.radiusLg),
-        border: Border.all(color: AppColors.glassBorder),
+        border: Border.all(
+          color: context.flickOutlineColor(AppColors.glassBorder),
+        ),
       ),
       child: Row(
         children: [
@@ -245,7 +252,9 @@ class _Uac2SettingsScreenState extends ConsumerState<Uac2SettingsScreen> {
       decoration: BoxDecoration(
         color: AppColors.surface.withValues(alpha: 0.6),
         borderRadius: BorderRadius.circular(AppConstants.radiusLg),
-        border: Border.all(color: AppColors.glassBorder),
+        border: Border.all(
+          color: context.flickOutlineColor(AppColors.glassBorder),
+        ),
       ),
       child: Column(
         children: [
@@ -276,7 +285,9 @@ class _Uac2SettingsScreenState extends ConsumerState<Uac2SettingsScreen> {
       decoration: BoxDecoration(
         color: AppColors.surface.withValues(alpha: 0.6),
         borderRadius: BorderRadius.circular(AppConstants.radiusLg),
-        border: Border.all(color: AppColors.glassBorder),
+        border: Border.all(
+          color: context.flickOutlineColor(AppColors.glassBorder),
+        ),
       ),
       child: Column(
         children: [
@@ -456,7 +467,9 @@ class _Uac2SettingsScreenState extends ConsumerState<Uac2SettingsScreen> {
       decoration: BoxDecoration(
         color: AppColors.surface.withValues(alpha: 0.6),
         borderRadius: BorderRadius.circular(AppConstants.radiusLg),
-        border: Border.all(color: AppColors.glassBorder),
+        border: Border.all(
+          color: context.flickOutlineColor(AppColors.glassBorder),
+        ),
       ),
       child: Column(
         children: [
@@ -520,7 +533,9 @@ class _Uac2SettingsScreenState extends ConsumerState<Uac2SettingsScreen> {
       decoration: BoxDecoration(
         color: AppColors.surface.withValues(alpha: 0.6),
         borderRadius: BorderRadius.circular(AppConstants.radiusLg),
-        border: Border.all(color: AppColors.glassBorder),
+        border: Border.all(
+          color: context.flickOutlineColor(AppColors.glassBorder),
+        ),
       ),
       child: Text(
         l10n.capabilitiesNotAvailable,
@@ -541,7 +556,9 @@ class _Uac2SettingsScreenState extends ConsumerState<Uac2SettingsScreen> {
       decoration: BoxDecoration(
         color: AppColors.surface.withValues(alpha: 0.6),
         borderRadius: BorderRadius.circular(AppConstants.radiusLg),
-        border: Border.all(color: AppColors.glassBorder),
+        border: Border.all(
+          color: context.flickOutlineColor(AppColors.glassBorder),
+        ),
       ),
       child: Column(
         children: [
@@ -595,7 +612,9 @@ class _Uac2SettingsScreenState extends ConsumerState<Uac2SettingsScreen> {
       decoration: BoxDecoration(
         color: AppColors.surface.withValues(alpha: 0.6),
         borderRadius: BorderRadius.circular(AppConstants.radiusLg),
-        border: Border.all(color: AppColors.glassBorder),
+        border: Border.all(
+          color: context.flickOutlineColor(AppColors.glassBorder),
+        ),
       ),
       child: Column(
         children: [

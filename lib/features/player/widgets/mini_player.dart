@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flick/core/theme/flick_outline.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flick/core/theme/app_colors.dart';
 import 'package:flick/core/constants/app_constants.dart';
@@ -47,7 +48,9 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer> {
           border: Border.all(
             color: hasQueue
                 ? AppColors.accent.withValues(alpha: 0.26)
-                : AppColors.glassBorder.withValues(alpha: 0.14),
+                : context
+                      .flickOutlineColor(AppColors.glassBorder)
+                      .withValues(alpha: 0.14),
           ),
         ),
         child: Row(
@@ -98,7 +101,9 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer> {
               color: AppColors.surface.withValues(alpha: 0.6),
               borderRadius: BorderRadius.circular(24),
               border: Border.all(
-                color: AppColors.glassBorder.withValues(alpha: 0.3),
+                color: context.flickOutlineColor(
+                  AppColors.glassBorder.withValues(alpha: 0.3),
+                ),
                 width: 1.5,
               ),
               boxShadow: [
@@ -313,9 +318,11 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer> {
                                         ? AppColors.accent.withValues(
                                             alpha: 0.3,
                                           )
-                                        : AppColors.glassBorder.withValues(
-                                            alpha: 0.2,
-                                          ),
+                                        : context
+                                              .flickOutlineColor(
+                                                AppColors.glassBorder,
+                                              )
+                                              .withValues(alpha: 0.2),
                                   ),
                                 ),
                                 child: Material(

@@ -4,6 +4,7 @@ import 'package:flick/widgets/common/flick_snackbar.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flick/core/theme/flick_outline.dart';
 import 'package:flick/core/constants/app_constants.dart';
 import 'package:flick/core/theme/adaptive_color_provider.dart';
 import 'package:flick/core/theme/app_colors.dart';
@@ -479,10 +480,14 @@ class _AlbumArtPickerBottomSheetState extends State<AlbumArtPickerBottomSheet> {
         duration: const Duration(milliseconds: 180),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
-          color: selected ? AppColors.accent.withValues(alpha: 0.15) : AppColors.surfaceLight,
+          color: selected
+              ? AppColors.accent.withValues(alpha: 0.15)
+              : AppColors.surfaceLight,
           borderRadius: BorderRadius.circular(999),
           border: Border.all(
-            color: selected ? AppColors.accent : AppColors.glassBorder,
+            color: selected
+                ? AppColors.accent
+                : context.flickOutlineColor(AppColors.glassBorder),
           ),
         ),
         child: Row(
@@ -571,7 +576,9 @@ class _AlbumArtPickerBottomSheetState extends State<AlbumArtPickerBottomSheet> {
                 color: AppColors.surfaceLight,
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(
-                  color: isSelected ? AppColors.accent : AppColors.glassBorder,
+                  color: isSelected
+                      ? AppColors.accent
+                      : context.flickOutlineColor(AppColors.glassBorder),
                   width: isSelected ? 1.6 : 1,
                 ),
               ),
@@ -651,7 +658,9 @@ class _AlbumArtPickerBottomSheetState extends State<AlbumArtPickerBottomSheet> {
       decoration: BoxDecoration(
         color: AppColors.surfaceLight,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.glassBorder),
+        border: Border.all(
+          color: context.flickOutlineColor(AppColors.glassBorder),
+        ),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -742,7 +751,9 @@ class _AlbumArtPickerBottomSheetState extends State<AlbumArtPickerBottomSheet> {
       decoration: BoxDecoration(
         color: AppColors.surfaceLight,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.glassBorder),
+        border: Border.all(
+          color: context.flickOutlineColor(AppColors.glassBorder),
+        ),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,

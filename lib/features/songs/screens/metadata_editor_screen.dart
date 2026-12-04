@@ -1,6 +1,7 @@
 import 'package:flick/widgets/common/flick_dialog.dart';
 import 'package:flick/widgets/common/flick_snackbar.dart';
 import 'package:flutter/material.dart';
+import 'package:flick/core/theme/flick_outline.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flick/core/constants/app_constants.dart';
 import 'package:flick/core/theme/app_colors.dart';
@@ -309,7 +310,9 @@ class _MetadataEditorScreenState extends ConsumerState<MetadataEditorScreen> {
       decoration: BoxDecoration(
         color: AppColors.surfaceLight,
         borderRadius: BorderRadius.circular(AppConstants.radiusMd),
-        border: Border.all(color: AppColors.glassBorder),
+        border: Border.all(
+          color: context.flickOutlineColor(AppColors.glassBorder),
+        ),
       ),
       child: Row(
         children: [
@@ -415,7 +418,9 @@ class _MetadataEditorScreenState extends ConsumerState<MetadataEditorScreen> {
               ),
               disabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(AppConstants.radiusMd),
-                borderSide: BorderSide(color: AppColors.glassBorder),
+                borderSide: BorderSide(
+                  color: context.flickOutlineColor(AppColors.glassBorder),
+                ),
               ),
               errorText: errorText,
               errorBorder: OutlineInputBorder(
@@ -512,7 +517,10 @@ class _MetadataEditorScreenState extends ConsumerState<MetadataEditorScreen> {
         decoration: BoxDecoration(
           color: AppColors.background,
           border: Border(
-            top: BorderSide(color: AppColors.glassBorder, width: 1),
+            top: BorderSide(
+              color: AppColors.glassBorder,
+              width: 1,
+            ),
           ),
         ),
         child: AnimatedSize(

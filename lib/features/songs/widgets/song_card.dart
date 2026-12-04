@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flick/core/theme/flick_outline.dart';
 import 'package:flick/core/theme/app_colors.dart';
 import 'package:flick/core/theme/app_theme.dart';
 import 'package:flick/core/constants/app_constants.dart';
@@ -318,7 +319,9 @@ class _SongCardState extends State<SongCard> {
         decoration: BoxDecoration(
           color: AppColors.surface,
           borderRadius: BorderRadius.circular(AppConstants.radiusLg),
-          border: Border.all(color: AppColors.glassBorder),
+          border: Border.all(
+            color: context.flickOutlineColor(AppColors.glassBorder),
+          ),
         ),
         padding: const EdgeInsets.all(8),
         child: LayoutBuilder(
@@ -764,7 +767,7 @@ class _SongCardState extends State<SongCard> {
       decoration: BoxDecoration(
         color: Colors.white24,
         borderRadius: BorderRadius.circular(AppConstants.radiusXs),
-        border: Border.all(color: Colors.white30, width: 0.5),
+        border: Border.all(color: context.flickOutlineColor(Colors.white30), width: 0.5),
       ),
       child: Text(
         text,

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flick/core/theme/app_colors.dart';
 import 'package:flick/core/theme/adaptive_color_provider.dart';
+import 'package:flick/core/theme/flick_outline.dart';
 import 'package:flick/core/constants/app_constants.dart';
 import 'package:flick/core/utils/app_haptics.dart';
 import 'package:flick/core/utils/responsive.dart';
@@ -80,7 +81,12 @@ class SettingsCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.surface.withValues(alpha: 0.6),
         borderRadius: BorderRadius.circular(AppConstants.radiusLg),
-        border: border ?? Border.all(color: AppColors.glassBorder, width: 1),
+        border:
+            border ??
+            Border.all(
+              color: context.flickOutlineColor(AppColors.glassBorder),
+              width: 1,
+            ),
       ),
       child: Column(children: children),
     );
@@ -357,7 +363,7 @@ class SettingsInfoBanner extends StatelessWidget {
           border: Border.all(
             color: warning
                 ? _warningColor.withValues(alpha: 0.35)
-                : AppColors.glassBorder,
+                : context.flickOutlineColor(AppColors.glassBorder),
           ),
         ),
         child: InkWell(
@@ -607,12 +613,13 @@ class CustomSwitch extends StatelessWidget {
         padding: const EdgeInsets.all(3),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(14),
-          color:
-              value
+          color: value
                   ? AppColors.textPrimary.withValues(alpha: 0.9)
                   : AppColors.glassBackgroundStrong,
           border: Border.all(
-            color: value ? Colors.transparent : AppColors.glassBorderStrong,
+            color: value
+                ? Colors.transparent
+                : context.flickOutlineColor(AppColors.glassBorderStrong),
             width: 1,
           ),
         ),

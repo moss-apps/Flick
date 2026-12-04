@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flick/core/theme/flick_outline.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -482,8 +483,10 @@ class _RouterFooter extends StatelessWidget {
                       minimumSize: const Size.fromHeight(52),
                       backgroundColor: AppColors.surface.withValues(alpha: 0.9),
                       foregroundColor: AppColors.textPrimary,
-                      side: const BorderSide(
-                        color: AppColors.glassBorderStrong,
+                      side: BorderSide(
+                        color: context.flickOutlineColor(
+                          AppColors.glassBorderStrong,
+                        ),
                       ),
                       shape: const StadiumBorder(),
                       elevation: 6,

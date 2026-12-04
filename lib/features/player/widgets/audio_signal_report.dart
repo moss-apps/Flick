@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flick/core/theme/flick_outline.dart';
 import 'package:flick/core/theme/app_colors.dart';
 import 'package:flick/core/theme/adaptive_color_provider.dart';
 import 'package:flick/models/audio_output_diagnostics.dart';
@@ -374,8 +375,12 @@ class _ReportRow extends StatelessWidget {
     return Container(
       constraints: const BoxConstraints(minHeight: 48),
       padding: const EdgeInsets.symmetric(vertical: 10),
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: AppColors.glassBorder)),
+      decoration: BoxDecoration(
+        border: Border(
+          bottom: BorderSide(
+            color: AppColors.glassBorder,
+          ),
+        ),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
@@ -434,7 +439,9 @@ class _AnalyzeTrackAction extends StatelessWidget {
             label: Text(l10n.analyzeTrack),
             style: OutlinedButton.styleFrom(
               foregroundColor: context.adaptiveTextPrimary,
-              side: const BorderSide(color: AppColors.glassBorderStrong),
+              side: BorderSide(
+                color: context.flickOutlineColor(AppColors.glassBorderStrong),
+              ),
               padding: const EdgeInsets.symmetric(vertical: 14),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),

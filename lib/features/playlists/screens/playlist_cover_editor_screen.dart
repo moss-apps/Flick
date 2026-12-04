@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flick/core/theme/flick_outline.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -688,7 +689,11 @@ class _PlaylistCoverEditorScreenState extends State<PlaylistCoverEditorScreen> {
             ? null
             : const BorderRadius.vertical(top: Radius.circular(28)),
         border: landscape
-            ? const Border(left: BorderSide(color: AppColors.glassBorder))
+            ? Border(
+                left: BorderSide(
+                  color: AppColors.glassBorder,
+                ),
+              )
             : null,
       ),
       child: Column(
@@ -1044,7 +1049,9 @@ class _FilterTile extends StatelessWidget {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
-                color: selected ? Colors.white : AppColors.glassBorder,
+                color: selected
+                    ? Colors.white
+                    : context.flickOutlineColor(AppColors.glassBorder),
                 width: selected ? 2 : 1,
               ),
             ),

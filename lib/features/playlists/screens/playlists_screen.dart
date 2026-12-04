@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flick/core/theme/flick_outline.dart';
 import 'package:flick/widgets/common/flick_snackbar.dart';
 import 'package:flick/widgets/common/flick_dialog.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -314,7 +315,9 @@ class PlaylistsScreen extends ConsumerWidget {
       decoration: BoxDecoration(
         color: color,
         borderRadius: BorderRadius.circular(AppConstants.radiusMd),
-        border: Border.all(color: AppColors.surfaceDark),
+        border: Border.all(
+          color: context.flickOutlineColor(AppColors.surfaceDark),
+        ),
       ),
       child: Center(
         child: Icon(
@@ -492,16 +495,15 @@ class PlaylistsScreen extends ConsumerWidget {
                     labelText: l10n.storeOn,
                     labelStyle: TextStyle(color: context.adaptiveTextTertiary),
                     enabledBorder: UnderlineInputBorder(
-                      borderSide: BorderSide(color: AppColors.glassBorder),
+                      borderSide: BorderSide(
+                        color: context.flickOutlineColor(AppColors.glassBorder),
+                      ),
                     ),
                   ),
                   style: TextStyle(color: context.adaptiveTextPrimary),
                   dropdownColor: AppColors.surface,
                   items: [
-                    DropdownMenuItem(
-                      value: 0,
-                      child: Text(l10n.thisDevice),
-                    ),
+                    DropdownMenuItem(value: 0, child: Text(l10n.thisDevice)),
                     for (final server in servers)
                       DropdownMenuItem(
                         value: server.id,
@@ -871,7 +873,9 @@ class _PlaylistCover extends ConsumerWidget {
       decoration: BoxDecoration(
         color: AppColors.surfaceLight,
         borderRadius: BorderRadius.circular(AppConstants.radiusMd),
-        border: Border.all(color: AppColors.surfaceDark),
+        border: Border.all(
+          color: context.flickOutlineColor(AppColors.surfaceDark),
+        ),
       ),
       child: const FlickArtworkPlaceholder(size: 28, opacity: 0.9),
     );

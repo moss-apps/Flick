@@ -4,6 +4,7 @@ import 'package:flick/widgets/common/flick_snackbar.dart';
 import 'package:flick/widgets/common/flick_dialog.dart';
 import 'package:flick/widgets/common/flick_option_tile.dart';
 import 'package:flutter/material.dart';
+import 'package:flick/core/theme/flick_outline.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flick/core/theme/app_colors.dart';
@@ -231,7 +232,9 @@ class _Uac2PreferencesScreenState extends ConsumerState<Uac2PreferencesScreen> {
       decoration: BoxDecoration(
         color: AppColors.surface.withValues(alpha: 0.6),
         borderRadius: BorderRadius.circular(AppConstants.radiusLg),
-        border: Border.all(color: AppColors.glassBorder),
+        border: Border.all(
+          color: context.flickOutlineColor(AppColors.glassBorder),
+        ),
       ),
       child: Column(
         children: [
@@ -341,7 +344,9 @@ class _Uac2PreferencesScreenState extends ConsumerState<Uac2PreferencesScreen> {
       decoration: BoxDecoration(
         color: AppColors.surface.withValues(alpha: 0.6),
         borderRadius: BorderRadius.circular(AppConstants.radiusLg),
-        border: Border.all(color: AppColors.glassBorder),
+        border: Border.all(
+          color: context.flickOutlineColor(AppColors.glassBorder),
+        ),
       ),
       child: Column(
         children: [
@@ -927,7 +932,7 @@ class _Uac2PreferencesScreenState extends ConsumerState<Uac2PreferencesScreen> {
               border: Border.all(
                 color: selected
                     ? AppColors.accent.withValues(alpha: 0.45)
-                    : AppColors.glassBorder,
+                    : context.flickOutlineColor(AppColors.glassBorder),
               ),
               color: AppColors.surfaceLight.withValues(alpha: 0.35),
             ),
@@ -1515,7 +1520,9 @@ class _Uac2PreferencesScreenState extends ConsumerState<Uac2PreferencesScreen> {
       decoration: BoxDecoration(
         color: AppColors.surface.withValues(alpha: 0.6),
         borderRadius: BorderRadius.circular(AppConstants.radiusLg),
-        border: Border.all(color: AppColors.glassBorder),
+        border: Border.all(
+          color: context.flickOutlineColor(AppColors.glassBorder),
+        ),
       ),
       child: Column(
         children: [
@@ -1566,15 +1573,16 @@ class _Uac2PreferencesScreenState extends ConsumerState<Uac2PreferencesScreen> {
       decoration: BoxDecoration(
         color: AppColors.surface.withValues(alpha: 0.6),
         borderRadius: BorderRadius.circular(AppConstants.radiusLg),
-        border: Border.all(color: AppColors.glassBorder),
+        border: Border.all(
+          color: context.flickOutlineColor(AppColors.glassBorder),
+        ),
       ),
       child: tuningAsync.when(
         data: (enabled) => _buildSwitchTile(
           context,
           icon: LucideIcons.music2,
           title: l10n.englishForFilipino.hzTuning,
-          subtitle:
-              l10n.experimentalDownTunePlaybackBy432,
+          subtitle: l10n.experimentalDownTunePlaybackBy432,
           value: enabled,
           onChanged: (value) async {
             if (value && !enabled && !_awaiting432HzConfirm) {
@@ -1921,8 +1929,10 @@ class _Uac2PreferencesScreenState extends ConsumerState<Uac2PreferencesScreen> {
             color: enabled
                 ? (selected
                     ? AppColors.accent.withValues(alpha: 0.4)
-                    : AppColors.glassBorder)
-                : AppColors.glassBorder.withValues(alpha: 0.3),
+                      : context.flickOutlineColor(AppColors.glassBorder))
+                : context
+                      .flickOutlineColor(AppColors.glassBorder)
+                      .withValues(alpha: 0.3),
           ),
         ),
         child: Row(

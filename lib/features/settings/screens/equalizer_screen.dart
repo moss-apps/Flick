@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flick/widgets/common/flick_dialog.dart';
 import 'package:flick/widgets/common/flick_snackbar.dart';
 import 'package:flutter/material.dart';
+import 'package:flick/core/theme/flick_outline.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'dart:math' as math;
@@ -237,7 +238,11 @@ class _EffectsTabBar extends StatelessWidget {
                       : Colors.transparent,
                   borderRadius: BorderRadius.circular(AppConstants.radiusMd),
                   border: selected
-                      ? Border.all(color: AppColors.glassBorder)
+                      ? Border.all(
+                          color: context.flickOutlineColor(
+                            AppColors.glassBorder,
+                          ),
+                        )
                       : null,
                 ),
                 child: Text(
@@ -944,7 +949,9 @@ class _FormatOption extends StatelessWidget {
           decoration: BoxDecoration(
             color: AppColors.glassBackgroundStrong,
             borderRadius: BorderRadius.circular(AppConstants.radiusMd),
-            border: Border.all(color: AppColors.glassBorder),
+            border: Border.all(
+              color: context.flickOutlineColor(AppColors.glassBorder),
+            ),
           ),
           child: Row(
             children: [
@@ -1365,7 +1372,9 @@ class _ResetButton extends StatelessWidget {
           decoration: BoxDecoration(
             color: AppColors.glassBackgroundStrong,
             borderRadius: BorderRadius.circular(AppConstants.radiusRound),
-            border: Border.all(color: AppColors.glassBorder),
+            border: Border.all(
+              color: context.flickOutlineColor(AppColors.glassBorder),
+            ),
           ),
           child: Icon(
             LucideIcons.rotateCcw,
@@ -1974,7 +1983,7 @@ class _GraphicBandSlider extends ConsumerWidget {
               border: Border.all(
                 color: gainDb.abs() >= 0.1
                     ? toneColor.withValues(alpha: 0.45)
-                    : AppColors.glassBorder,
+                    : context.flickOutlineColor(AppColors.glassBorder),
               ),
             ),
             child: Column(
@@ -2450,8 +2459,10 @@ class _ParametricBandSummary extends StatelessWidget {
                 borderRadius: BorderRadius.circular(AppConstants.radiusRound),
                 border: Border.all(
                   color: active
-                      ? AppColors.glassBorderStrong
-                      : AppColors.glassBorder.withValues(alpha: 0.6),
+                      ? context.flickOutlineColor(AppColors.glassBorderStrong)
+                      : context
+                            .flickOutlineColor(AppColors.glassBorder)
+                            .withValues(alpha: 0.6),
                 ),
               ),
               child: Row(
@@ -2796,7 +2807,9 @@ class _BandDetailPanelState extends ConsumerState<_BandDetailPanel> {
                     borderRadius: BorderRadius.circular(
                       AppConstants.radiusRound,
                     ),
-                    border: Border.all(color: AppColors.glassBorder),
+                    border: Border.all(
+                      color: context.flickOutlineColor(AppColors.glassBorder),
+                    ),
                   ),
                   child: Text(
                     l10n.resetTo0Db,
@@ -2935,7 +2948,9 @@ class _InlineValueEditorState extends State<_InlineValueEditor> {
             decoration: BoxDecoration(
               color: const Color(0xFF1A1A1A),
               borderRadius: BorderRadius.circular(AppConstants.radiusMd),
-              border: Border.all(color: AppColors.glassBorderStrong),
+              border: Border.all(
+                color: context.flickOutlineColor(AppColors.glassBorderStrong),
+              ),
               boxShadow: [
                 BoxShadow(
                   color: Colors.black.withValues(alpha: 0.4),
@@ -2980,13 +2995,17 @@ class _InlineValueEditorState extends State<_InlineValueEditor> {
                       borderRadius: BorderRadius.circular(
                         AppConstants.radiusSm,
                       ),
-                      borderSide: BorderSide(color: AppColors.glassBorder),
+                      borderSide: BorderSide(
+                        color: context.flickOutlineColor(AppColors.glassBorder),
+                      ),
                     ),
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(
                         AppConstants.radiusSm,
                       ),
-                      borderSide: BorderSide(color: AppColors.glassBorder),
+                      borderSide: BorderSide(
+                        color: context.flickOutlineColor(AppColors.glassBorder),
+                      ),
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(
@@ -3031,29 +3050,26 @@ class _AddBandCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final bands = ref.watch(
-      equalizerProvider.select((s) => s.parametricBands),
-    );
-    final atLimit =
-        bands.length >= EqualizerNotifier.maxParametricBands;
+    final bands = ref.watch(equalizerProvider.select((s) => s.parametricBands));
+    final atLimit = bands.length >= EqualizerNotifier.maxParametricBands;
 
     return SizedBox(
       width: 140,
       child: GestureDetector(
-        onTap: atLimit || !enabled || onAdd == null
-            ? null
-            : onAdd,
+        onTap: atLimit || !enabled || onAdd == null ? null : onAdd,
         child: AnimatedContainer(
           duration: AppConstants.animationFast,
           decoration: BoxDecoration(
-            color: const Color(0xFF121212).withValues(
-              alpha: enabled && !atLimit ? 0.85 : 0.5,
-            ),
+            color: const Color(
+              0xFF121212,
+            ).withValues(alpha: enabled && !atLimit ? 0.85 : 0.5),
             borderRadius: BorderRadius.circular(AppConstants.radiusMd),
             border: Border.all(
               color: enabled && !atLimit
-                  ? AppColors.glassBorderStrong
-                  : AppColors.glassBorder.withValues(alpha: 0.5),
+                  ? context.flickOutlineColor(AppColors.glassBorderStrong)
+                  : context
+                        .flickOutlineColor(AppColors.glassBorder)
+                        .withValues(alpha: 0.5),
             ),
           ),
           alignment: Alignment.center,
@@ -3129,16 +3145,16 @@ class _ParametricBandEditor extends ConsumerWidget {
         child: AnimatedContainer(
           duration: AppConstants.animationFast,
           decoration: BoxDecoration(
-            color: const Color(0xFF121212).withValues(
-              alpha: editable ? 1.0 : 0.82,
-            ),
+            color: const Color(
+              0xFF121212,
+            ).withValues(alpha: editable ? 1.0 : 0.82),
             borderRadius: BorderRadius.circular(AppConstants.radiusMd),
             border: Border.all(
               color: isSelected
                   ? toneColor.withValues(alpha: 0.6)
                   : band.gainDb.abs() >= 0.1 && editable
                       ? toneColor.withValues(alpha: 0.35)
-                      : AppColors.glassBorder,
+                  : context.flickOutlineColor(AppColors.glassBorder),
               width: isSelected ? 2.0 : 1.0,
             ),
             boxShadow: isSelected
@@ -3951,7 +3967,9 @@ class _ProcessingSupportNote extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.glassBackgroundStrong.withValues(alpha: 0.32),
         borderRadius: BorderRadius.circular(AppConstants.radiusMd),
-        border: Border.all(color: AppColors.glassBorder),
+        border: Border.all(
+          color: context.flickOutlineColor(AppColors.glassBorder),
+        ),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -4007,7 +4025,9 @@ class _StatPill extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.glassBackgroundStrong.withValues(alpha: 0.4),
         borderRadius: BorderRadius.circular(AppConstants.radiusRound),
-        border: Border.all(color: AppColors.glassBorder),
+        border: Border.all(
+          color: context.flickOutlineColor(AppColors.glassBorder),
+        ),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -4092,7 +4112,9 @@ class _ValueBadge extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.glassBackground,
         borderRadius: BorderRadius.circular(AppConstants.radiusRound),
-        border: Border.all(color: AppColors.glassBorder),
+        border: Border.all(
+          color: context.flickOutlineColor(AppColors.glassBorder),
+        ),
       ),
       child: Text(
         value,
@@ -4128,7 +4150,9 @@ class _BandTypeDropdown extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.glassBackground,
         borderRadius: BorderRadius.circular(AppConstants.radiusSm),
-        border: Border.all(color: AppColors.glassBorder),
+        border: Border.all(
+          color: context.flickOutlineColor(AppColors.glassBorder),
+        ),
       ),
       child: DropdownButtonHideUnderline(
         child: DropdownButton<ParametricBandType>(
@@ -4185,7 +4209,9 @@ class _ModeToggle extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.glassBackgroundStrong,
         borderRadius: BorderRadius.circular(AppConstants.radiusRound),
-        border: Border.all(color: AppColors.glassBorder),
+        border: Border.all(
+          color: context.flickOutlineColor(AppColors.glassBorder),
+        ),
       ),
       child: Stack(
         children: [
@@ -4205,7 +4231,11 @@ class _ModeToggle extends StatelessWidget {
                     borderRadius: BorderRadius.circular(
                       AppConstants.radiusRound,
                     ),
-                    border: Border.all(color: AppColors.glassBorderStrong),
+                    border: Border.all(
+                      color: context.flickOutlineColor(
+                        AppColors.glassBorderStrong,
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -4294,7 +4324,9 @@ class _PillSwitch extends StatelessWidget {
               ? AppColors.textPrimary.withValues(alpha: 0.9)
               : AppColors.glassBackgroundStrong,
           border: Border.all(
-            color: value ? Colors.transparent : AppColors.glassBorderStrong,
+            color: value
+                ? Colors.transparent
+                : context.flickOutlineColor(AppColors.glassBorderStrong),
             width: 1,
           ),
         ),
@@ -4348,7 +4380,9 @@ class _ActionButton extends StatelessWidget {
           decoration: BoxDecoration(
             color: AppColors.glassBackground,
             borderRadius: BorderRadius.circular(AppConstants.radiusMd),
-            border: Border.all(color: AppColors.glassBorder),
+            border: Border.all(
+              color: context.flickOutlineColor(AppColors.glassBorder),
+            ),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -4443,7 +4477,10 @@ class _GlassCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: AppColors.surfaceLight.withValues(alpha: 0.9),
           borderRadius: BorderRadius.circular(AppConstants.radiusLg),
-          border: Border.all(color: AppColors.glassBorder, width: 1),
+          border: Border.all(
+            color: context.flickOutlineColor(AppColors.glassBorder),
+            width: 1,
+          ),
         ),
         child: child,
       ),

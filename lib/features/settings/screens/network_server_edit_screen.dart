@@ -1,6 +1,7 @@
 // Main sources
 import 'package:flick/widgets/common/flick_dialog.dart';
 import 'package:flutter/material.dart';
+import 'package:flick/core/theme/flick_outline.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:isar_community/isar.dart';
@@ -679,7 +680,9 @@ class _NetworkServerEditScreenState extends ConsumerState<NetworkServerEditScree
       decoration: BoxDecoration(
         color: AppColors.glassBackground,
         borderRadius: BorderRadius.circular(AppConstants.radiusSm),
-        border: Border.all(color: AppColors.glassBorder),
+        border: Border.all(
+          color: context.flickOutlineColor(AppColors.glassBorder),
+        ),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -712,7 +715,9 @@ class _NetworkServerEditScreenState extends ConsumerState<NetworkServerEditScree
       decoration: BoxDecoration(
         color: AppColors.glassBackground,
         borderRadius: BorderRadius.circular(AppConstants.radiusSm),
-        border: Border.all(color: AppColors.glassBorder),
+        border: Border.all(
+          color: context.flickOutlineColor(AppColors.glassBorder),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -743,7 +748,9 @@ class _NetworkServerEditScreenState extends ConsumerState<NetworkServerEditScree
             decoration: BoxDecoration(
               color: AppColors.glassBackgroundStrong,
               borderRadius: BorderRadius.circular(AppConstants.radiusSm),
-              border: Border.all(color: AppColors.glassBorder),
+              border: Border.all(
+                color: context.flickOutlineColor(AppColors.glassBorder),
+              ),
             ),
             child: SelectableText(
               uri,
@@ -796,7 +803,9 @@ class _NetworkServerEditScreenState extends ConsumerState<NetworkServerEditScree
           decoration: BoxDecoration(
             color: AppColors.glassBackgroundStrong,
             borderRadius: BorderRadius.circular(AppConstants.radiusMd),
-            border: Border.all(color: AppColors.glassBorderStrong),
+            border: Border.all(
+              color: context.flickOutlineColor(AppColors.glassBorderStrong),
+            ),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -922,8 +931,8 @@ class _TextFieldSettingState extends State<_TextFieldSetting> {
                       borderRadius: BorderRadius.circular(
                         AppConstants.radiusSm,
                       ),
-                      borderSide: const BorderSide(
-                        color: AppColors.glassBorder,
+                      borderSide: BorderSide(
+                        color: context.flickOutlineColor(AppColors.glassBorder),
                       ),
                     ),
                     focusedBorder: OutlineInputBorder(

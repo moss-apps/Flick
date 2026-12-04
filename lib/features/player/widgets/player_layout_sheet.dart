@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
+import 'package:flick/core/theme/flick_outline.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flick/core/theme/app_colors.dart';
 import 'package:flick/core/theme/adaptive_color_provider.dart';
@@ -446,7 +447,9 @@ class _PlayerLayoutSheetState extends ConsumerState<PlayerLayoutSheet> {
                           border: Border.all(
                             color: isSelected
                                 ? AppColors.accent.withValues(alpha: 0.6)
-                                : AppColors.glassBorder,
+                                : context.flickOutlineColor(
+                                    AppColors.glassBorder,
+                                  ),
                             width: 1,
                           ),
                         ),
@@ -658,7 +661,7 @@ class _PlayerLayoutOptionTile extends StatelessWidget {
             border: Border.all(
               color: isSelected
                   ? AppColors.accent.withValues(alpha: 0.6)
-                  : AppColors.glassBorder,
+                  : context.flickOutlineColor(AppColors.glassBorder),
             ),
           ),
           child: Row(
@@ -738,7 +741,9 @@ class _PlayerCustomizationGroup extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.surfaceLight,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.glassBorder),
+        border: Border.all(
+          color: context.flickOutlineColor(AppColors.glassBorder),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -954,7 +959,7 @@ class _PlayerBackgroundStyleSelector extends StatelessWidget {
                   border: Border.all(
                     color: isSelected
                         ? AppColors.accent.withValues(alpha: 0.6)
-                        : AppColors.glassBorder,
+                        : context.flickOutlineColor(AppColors.glassBorder),
                   ),
                 ),
                 child: Row(
@@ -1067,7 +1072,11 @@ class _PlayerLayoutPreview extends StatelessWidget {
               AppColors.accent.withValues(alpha: 0.28),
             ],
           ),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+          border: Border.all(
+            color: context.flickOutlineColor(
+              Colors.white.withValues(alpha: 0.08),
+            ),
+          ),
         ),
         child: Stack(
           children: [
@@ -1181,7 +1190,9 @@ class _PlayerLayoutPreview extends StatelessWidget {
                     color: Colors.black.withValues(alpha: 0.34),
                     borderRadius: BorderRadius.circular(18),
                     border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.08),
+                      color: context.flickOutlineColor(
+                        Colors.white.withValues(alpha: 0.08),
+                      ),
                     ),
                   ),
                   child: _PreviewAlbumArt(
@@ -1515,7 +1526,9 @@ class _FullScreenPreview extends StatelessWidget {
                     color: Colors.black.withValues(alpha: 0.34),
                     borderRadius: BorderRadius.circular(24),
                     border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.08),
+                      color: context.flickOutlineColor(
+                        Colors.white.withValues(alpha: 0.08),
+                      ),
                     ),
                   ),
                   child: _PreviewAlbumArt(
@@ -1627,7 +1640,7 @@ class _PlayerActionButtonSelector extends StatelessWidget {
                   border: Border.all(
                     color: isSelected
                         ? AppColors.accent.withValues(alpha: 0.6)
-                        : AppColors.glassBorder,
+                        : context.flickOutlineColor(AppColors.glassBorder),
                   ),
                 ),
                 child: Row(

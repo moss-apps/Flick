@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flick/core/theme/flick_outline.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flick/core/constants/app_constants.dart';
@@ -498,7 +499,9 @@ class _EmptyUpcomingState extends StatelessWidget {
         decoration: BoxDecoration(
           color: AppColors.surface.withValues(alpha: 0.72),
           borderRadius: BorderRadius.circular(AppConstants.radiusLg),
-          border: Border.all(color: AppColors.glassBorder),
+          border: Border.all(
+            color: context.flickOutlineColor(AppColors.glassBorder),
+          ),
         ),
         child: Row(
           children: [
@@ -635,7 +638,9 @@ class _UpcomingTile extends StatelessWidget {
                   AppColors.surface.withValues(alpha: 0.82),
                 ],
               ),
-              border: Border.all(color: AppColors.glassBorder),
+              border: Border.all(
+                color: context.flickOutlineColor(AppColors.glassBorder),
+              ),
             ),
             child: Row(
               children: [
@@ -777,7 +782,9 @@ class _QueueTile extends StatelessWidget {
                   AppColors.surface.withValues(alpha: 0.82),
                 ],
               ),
-              border: Border.all(color: AppColors.glassBorder),
+              border: Border.all(
+                color: context.flickOutlineColor(AppColors.glassBorder),
+              ),
             ),
             child: Row(
               children: [

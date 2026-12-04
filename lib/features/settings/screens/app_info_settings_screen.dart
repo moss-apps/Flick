@@ -3,6 +3,7 @@ import 'package:flick/widgets/common/flick_snackbar.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flick/core/theme/flick_outline.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
@@ -330,7 +331,9 @@ class _AppInfoSettingsScreenState extends ConsumerState<AppInfoSettingsScreen>
                   decoration: BoxDecoration(
                     color: AppColors.glassBackground,
                     borderRadius: BorderRadius.circular(AppConstants.radiusMd),
-                    border: Border.all(color: AppColors.glassBorder),
+                    border: Border.all(
+                      color: context.flickOutlineColor(AppColors.glassBorder),
+                    ),
                   ),
                   child: Text(
                     l10n.unableToLoadPatchNotesRight,
@@ -377,7 +380,9 @@ class _AppInfoSettingsScreenState extends ConsumerState<AppInfoSettingsScreen>
                   decoration: BoxDecoration(
                     color: AppColors.glassBackground,
                     borderRadius: BorderRadius.circular(AppConstants.radiusMd),
-                    border: Border.all(color: AppColors.glassBorder),
+                    border: Border.all(
+                      color: context.flickOutlineColor(AppColors.glassBorder),
+                    ),
                   ),
                   child: MarkdownBody(
                     data: notes.body,
@@ -413,7 +418,9 @@ class _AppInfoSettingsScreenState extends ConsumerState<AppInfoSettingsScreen>
                       ),
                       horizontalRuleDecoration: BoxDecoration(
                         border: Border(
-                          top: BorderSide(color: AppColors.glassBorder),
+                          top: BorderSide(
+                            color: AppColors.glassBorder,
+                          ),
                         ),
                       ),
                       blockquote: TextStyle(
@@ -421,7 +428,7 @@ class _AppInfoSettingsScreenState extends ConsumerState<AppInfoSettingsScreen>
                         fontStyle: FontStyle.italic,
                       ),
                       tableBorder: TableBorder.all(
-                        color: AppColors.glassBorder,
+                        color: context.flickOutlineColor(AppColors.glassBorder),
                       ),
                       tableHead: const TextStyle(fontWeight: FontWeight.w700),
                     ),
@@ -475,7 +482,9 @@ class _AppInfoSettingsScreenState extends ConsumerState<AppInfoSettingsScreen>
             decoration: BoxDecoration(
               color: AppColors.glassBackgroundStrong,
               borderRadius: BorderRadius.circular(AppConstants.radiusLg),
-              border: Border.all(color: AppColors.glassBorder),
+              border: Border.all(
+                color: context.flickOutlineColor(AppColors.glassBorder),
+              ),
             ),
             child: Center(
               child: SvgPicture.asset(
@@ -511,7 +520,9 @@ class _AppInfoSettingsScreenState extends ConsumerState<AppInfoSettingsScreen>
             decoration: BoxDecoration(
               color: AppColors.glassBackground,
               borderRadius: BorderRadius.circular(AppConstants.radiusMd),
-              border: Border.all(color: AppColors.glassBorder),
+              border: Border.all(
+                color: context.flickOutlineColor(AppColors.glassBorder),
+              ),
             ),
             child: Text(
               l10n.aPremiumMusicPlayerWithCustom,

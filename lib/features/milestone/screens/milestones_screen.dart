@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flick/widgets/common/flick_dialog.dart';
 import 'package:flutter/material.dart';
+import 'package:flick/core/theme/flick_outline.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flick/core/constants/app_constants.dart';
@@ -277,16 +278,17 @@ class _CategorySectionState extends State<_CategorySection> {
   @override
   Widget build(BuildContext context) {
     final cat = widget.category;
-    final types = MilestoneType.values
-        .where((t) => t.category == cat)
-        .toList();
+    final types = MilestoneType.values.where((t) => t.category == cat).toList();
     final unlocked = types.where((t) => widget.records[t] != null).length;
 
     return Container(
       decoration: BoxDecoration(
         color: AppColors.surface.withValues(alpha: 0.6),
         borderRadius: BorderRadius.circular(AppConstants.radiusLg),
-        border: Border.all(color: AppColors.glassBorder, width: 1),
+        border: Border.all(
+          color: context.flickOutlineColor(AppColors.glassBorder),
+          width: 1,
+        ),
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
@@ -426,7 +428,7 @@ class _MilestoneTile extends StatelessWidget {
             border: Border.all(
               color: unlocked
                   ? tierColor.withValues(alpha: 0.35)
-                  : AppColors.glassBorder,
+                  : context.flickOutlineColor(AppColors.glassBorder),
               width: 1,
             ),
           ),
@@ -566,7 +568,10 @@ class _LockedSheet extends StatelessWidget {
           decoration: BoxDecoration(
             color: AppColors.surfaceLight,
             borderRadius: BorderRadius.circular(AppConstants.radiusXl),
-            border: Border.all(color: AppColors.glassBorder, width: 1),
+            border: Border.all(
+              color: context.flickOutlineColor(AppColors.glassBorder),
+              width: 1,
+            ),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,

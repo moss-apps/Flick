@@ -1,6 +1,7 @@
 import 'dart:math' show cos, pi, sin, sqrt;
 
 import 'package:flutter/material.dart';
+import 'package:flick/core/theme/flick_outline.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flick/core/constants/app_constants.dart';
@@ -661,7 +662,7 @@ class _CurveChip extends StatelessWidget {
             border: Border.all(
               color: selected
                   ? AppColors.textPrimary.withValues(alpha: 0.6)
-                  : AppColors.glassBorder,
+                  : context.flickOutlineColor(AppColors.glassBorder),
             ),
           ),
           child: Text(
