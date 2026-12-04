@@ -10162,6 +10162,17 @@ class AppLocalizationsTl extends AppLocalizations {
   @override
   String get integrationsDiscordBody =>
       'Habang tumutugtog, ipinapadala ng Flick sa Discord ang kasalukuyang kanta, artist, album, at album art, kasama ang live na timer. Kung ang album art ay nasa device mo lang, hinahanap ng Flick ang album sa public na Apple iTunes Search API. Walang ipinapadala hanggang i-on mo ito.';
+
+  @override
+  String get showOutlineBorders => 'Ipakita ang mga outline border';
+
+  @override
+  String get showOutlineBordersDescription =>
+      'Gumuhit ng border sa mga card, bar, at control';
+
+  @override
+  String get outlineBordersDisabledGlobally =>
+      'I-on muna ang Ipakita ang mga outline border sa Interface settings.';
 }
 
 /// The translations for Tagalog, using the Tagalog Baybayin Alibata script (`tl_Tglg`).

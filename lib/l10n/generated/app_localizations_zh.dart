@@ -9303,4 +9303,13 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get integrationsDiscordBody =>
       '播放时，Flick 会将当前歌曲、艺人、专辑和专辑封面发送到 Discord，并显示实时计时。如果专辑封面只保存在你的设备上，Flick 会在公开的 Apple iTunes Search API 中查找该专辑。开启前不会发送任何内容。';
+
+  @override
+  String get showOutlineBorders => '显示轮廓边框';
+
+  @override
+  String get showOutlineBordersDescription => '为卡片、栏和控制项绘制边框';
+
+  @override
+  String get outlineBordersDisabledGlobally => '请先在界面设置中开启“显示轮廓边框”。';
 }

@@ -12599,5 +12599,17 @@
   "integrationsDiscordBody": "Mientras la reproducción está activa, Flick envía a Discord tu canción, artista, álbum y carátula actuales, junto con un temporizador en vivo. Si la carátula solo está guardada en tu dispositivo, Flick busca el álbum en la API pública de búsqueda de Apple iTunes. No se envía nada hasta que lo actives.",
   "@integrationsDiscordBody": {
     "description": "lib/features/settings/screens/integrations_settings_screen.dart"
+  },
+  "showOutlineBorders": "Mostrar bordes de contorno",
+  "@showOutlineBorders": {
+    "description": "lib/features/settings/screens/interface_settings_screen.dart"
+  },
+  "showOutlineBordersDescription": "Dibuja bordes alrededor de tarjetas, barras y controles",
+  "@showOutlineBordersDescription": {
+    "description": "lib/features/settings/screens/interface_settings_screen.dart"
+  },
+  "outlineBordersDisabledGlobally": "Primero activa Mostrar bordes de contorno en los ajustes de Interfaz.",
+  "@outlineBordersDisabledGlobally": {
+    "description": "lib/features/settings/widgets/mini_player_customization.dart"
   }
 }

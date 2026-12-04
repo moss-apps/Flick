@@ -16969,6 +16969,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'While playback is active, Flick sends Discord your current track, artist, album, and album art, plus a live elapsed timer. If the album art is stored only on your device, Flick looks the album up on the public Apple iTunes Search API. Nothing is sent until you turn this on.'**
   String get integrationsDiscordBody;
+
+  /// lib/features/settings/screens/interface_settings_screen.dart
+  ///
+  /// In en, this message translates to:
+  /// **'Show outline borders'**
+  String get showOutlineBorders;
+
+  /// lib/features/settings/screens/interface_settings_screen.dart
+  ///
+  /// In en, this message translates to:
+  /// **'Draw borders around cards, bars, and controls'**
+  String get showOutlineBordersDescription;
+
+  /// lib/features/settings/widgets/mini_player_customization.dart
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on Show outline borders in Interface settings first.'**
+  String get outlineBordersDisabledGlobally;
 }
 
 class _AppLocalizationsDelegate

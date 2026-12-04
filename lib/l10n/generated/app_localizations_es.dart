@@ -10171,4 +10171,15 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get integrationsDiscordBody =>
       'Mientras la reproducción está activa, Flick envía a Discord tu canción, artista, álbum y carátula actuales, junto con un temporizador en vivo. Si la carátula solo está guardada en tu dispositivo, Flick busca el álbum en la API pública de búsqueda de Apple iTunes. No se envía nada hasta que lo actives.';
+
+  @override
+  String get showOutlineBorders => 'Mostrar bordes de contorno';
+
+  @override
+  String get showOutlineBordersDescription =>
+      'Dibuja bordes alrededor de tarjetas, barras y controles';
+
+  @override
+  String get outlineBordersDisabledGlobally =>
+      'Primero activa Mostrar bordes de contorno en los ajustes de Interfaz.';
 }

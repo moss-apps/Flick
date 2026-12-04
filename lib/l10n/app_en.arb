@@ -12595,5 +12595,17 @@
   "integrationsDiscordBody": "While playback is active, Flick sends Discord your current track, artist, album, and album art, plus a live elapsed timer. If the album art is stored only on your device, Flick looks the album up on the public Apple iTunes Search API. Nothing is sent until you turn this on.",
   "@integrationsDiscordBody": {
     "description": "lib/features/settings/screens/integrations_settings_screen.dart"
+  },
+  "showOutlineBorders": "Show outline borders",
+  "@showOutlineBorders": {
+    "description": "lib/features/settings/screens/interface_settings_screen.dart"
+  },
+  "showOutlineBordersDescription": "Draw borders around cards, bars, and controls",
+  "@showOutlineBordersDescription": {
+    "description": "lib/features/settings/screens/interface_settings_screen.dart"
+  },
+  "outlineBordersDisabledGlobally": "Turn on Show outline borders in Interface settings first.",
+  "@outlineBordersDisabledGlobally": {
+    "description": "lib/features/settings/widgets/mini_player_customization.dart"
   }
 }
