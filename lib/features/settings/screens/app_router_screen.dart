@@ -4,7 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:flick/core/constants/app_constants.dart';
+import 'package:flick/core/theme/adaptive_color_provider.dart';
 import 'package:flick/core/theme/app_colors.dart';
+import 'package:flick/core/utils/app_haptics.dart';
+import 'package:flick/core/utils/responsive.dart';
+import 'package:flick/features/settings/widgets/settings_info_sheet.dart';
 import 'package:flick/features/settings/widgets/settings_widgets.dart';
 import 'package:flick/l10n/settings_l10n.dart';
 import 'package:flick/models/app_router_diagnostics.dart';
@@ -283,7 +287,12 @@ class _AppRouterScreenState extends ConsumerState<AppRouterScreen> {
     final canEdit = !busy && !_saving;
     final error = _error ?? state.error;
     final text = Theme.of(context).textTheme;
-    final caption = text.bodyMedium?.copyWith(color: AppColors.textSecondary);
+    final caption = text.bodyMedium?.copyWith(
+      color: context.adaptiveTextTertiary,
+    );
+    final sectionHint = text.bodySmall?.copyWith(
+      color: context.adaptiveTextTertiary,
+    );
     return SettingsScaffold(
       title: l10n.appRouterTitle,
       footer: showRoute
@@ -303,10 +312,19 @@ class _AppRouterScreenState extends ConsumerState<AppRouterScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (!showRoute) ...[
-                Text(l10n.appRouterSubtitle, style: caption),
-                const SizedBox(height: AppConstants.spacingMd),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppConstants.spacingXs,
+                  ),
+                  child: Text(l10n.appRouterSubtitle, style: caption),
+                ),
+                const SizedBox(height: AppConstants.spacingLg),
               ],
-              if (showRoute)
+              if (showRoute) ...[
+                SettingsSectionHeader(
+                  l10n.appRouterRoutingSection,
+                  sectionId: 'app-router-routing',
+                ),
                 _RoutePanel(
                   state: state,
                   checkingPermissions: _requestingStart,
@@ -350,60 +368,74 @@ class _AppRouterScreenState extends ConsumerState<AppRouterScreen> {
                       ? _RouteMessage(l10n.appRouterNoDacs)
                       : null,
                 ),
-              if (error != null) _RouteMessage(error, error: true),
+                const SizedBox(height: AppConstants.spacingLg),
+              ],
+              if (error != null) ...[
+                _RouteMessage(error, error: true),
+                const SizedBox(height: AppConstants.spacingMd),
+              ],
               if (showRoute &&
                   canEdit &&
                   _source != null &&
                   device != null) ...[
-                const SizedBox(height: AppConstants.spacingSm),
-                Text(l10n.appRouterStartHint, style: caption),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppConstants.spacingXs,
+                  ),
+                  child: Text(l10n.appRouterStartHint, style: sectionHint),
+                ),
+                const SizedBox(height: AppConstants.spacingMd),
               ],
-              if (showRoute) const SizedBox(height: AppConstants.spacingMd),
-              if (state.supported)
+              if (state.supported) ...[
+                SettingsSectionHeader(
+                  l10n.appRouterOptionsSection,
+                  sectionId: 'app-router-options',
+                  tag: l10n.experimental,
+                ),
                 SettingsCard(
                   children: [
-                    Material(
-                      color: Colors.transparent,
-                      child: Column(
-                        children: [
-                          SwitchListTile.adaptive(
-                            secondary: const Icon(LucideIcons.route),
-                            title: Text(l10n.appRouterEnable),
-                            subtitle: Text(
-                              showRoute
-                                  ? l10n.experimental
-                                  : l10n.appRouterEnableHint,
-                              style: caption,
-                            ),
-                            value: enabled,
-                            onChanged: _saving || stopping ? null : _setEnabled,
-                          ),
-                          if (showRoute) ...[
-                            const Divider(),
-                            SwitchListTile.adaptive(
-                              secondary: const Icon(LucideIcons.volumeX),
-                              title: Text(l10n.appRouterSilencePhoneOutput),
-                              subtitle: busy
-                                  ? null
-                                  : Text(
-                                      l10n.appRouterPhoneOutputSummary,
-                                      style: caption,
-                                    ),
-                              value: _router.silencePhoneOutput.value,
-                              onChanged: canEdit
-                                  ? _setSilencePhoneOutput
-                                  : null,
-                            ),
-                          ],
-                        ],
+                    ToggleSetting(
+                      icon: LucideIcons.route,
+                      title: l10n.appRouterEnable,
+                      subtitle: l10n.appRouterEnableHint,
+                      value: enabled,
+                      enabled: !_saving && !stopping,
+                      onChanged: _setEnabled,
+                    ),
+                    if (showRoute) ...[
+                      const SettingsDivider(),
+                      ToggleSetting(
+                        icon: LucideIcons.volumeX,
+                        title: l10n.appRouterSilencePhoneOutput,
+                        subtitle: l10n.appRouterPhoneOutputSummary,
+                        value: _router.silencePhoneOutput.value,
+                        enabled: canEdit,
+                        onChanged: _setSilencePhoneOutput,
                       ),
+                    ],
+                  ],
+                ),
+              ] else ...[
+                SettingsSectionHeader(
+                  l10n.appRouterOptionsSection,
+                  sectionId: 'app-router-options',
+                ),
+                SettingsCard(
+                  children: [
+                    InfoSetting(
+                      icon: LucideIcons.route,
+                      title: l10n.appRouterTitle,
+                      subtitle: l10n.appRouterUnavailable,
                     ),
                   ],
-                )
-              else
-                Text(l10n.appRouterUnavailable),
+                ),
+              ],
               if (state.supported || state.diagnostics.hasSessions) ...[
                 const SizedBox(height: AppConstants.spacingLg),
+                SettingsSectionHeader(
+                  l10n.appRouterDiagnosticsTitle,
+                  sectionId: 'app-router-diagnostics',
+                ),
                 _SessionDiagnostics(
                   state: state,
                   onCopy: _copyingDiagnostics || !state.diagnostics.hasSessions
@@ -429,43 +461,53 @@ class _RouterFooter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: const BoxDecoration(
-        color: AppColors.background,
-        border: Border(top: BorderSide(color: AppColors.glassBorder)),
+    return SafeArea(
+      top: false,
+      minimum: const EdgeInsets.fromLTRB(
+        AppConstants.spacingMd,
+        AppConstants.spacingSm,
+        AppConstants.spacingMd,
+        AppConstants.spacingMd,
       ),
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppConstants.spacingMd,
-            vertical: AppConstants.spacingSm,
-          ),
-          child: Center(
-            heightFactor: 1,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: _contentWidth),
-              child: SizedBox(
-                width: double.infinity,
-                child: busy
-                    ? OutlinedButton.icon(
-                        onPressed: onPressed,
-                        style: OutlinedButton.styleFrom(
-                          minimumSize: _touchTarget,
-                        ),
-                        icon: const Icon(LucideIcons.square, size: 18),
-                        label: Text(l10n.appRouterStop),
-                      )
-                    : FilledButton.icon(
-                        onPressed: onPressed,
-                        style: FilledButton.styleFrom(
-                          minimumSize: _touchTarget,
-                        ),
-                        icon: const Icon(LucideIcons.play, size: 18),
-                        label: Text(l10n.appRouterStart),
+      child: Center(
+        heightFactor: 1,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: _contentWidth),
+          child: SizedBox(
+            width: double.infinity,
+            child: busy
+                ? OutlinedButton.icon(
+                    onPressed: onPressed,
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(52),
+                      backgroundColor: AppColors.surface.withValues(alpha: 0.9),
+                      foregroundColor: AppColors.textPrimary,
+                      side: const BorderSide(
+                        color: AppColors.glassBorderStrong,
                       ),
-              ),
-            ),
+                      shape: const StadiumBorder(),
+                      elevation: 6,
+                      shadowColor: Colors.black.withValues(alpha: 0.45),
+                    ),
+                    icon: const Icon(LucideIcons.square, size: 18),
+                    label: Text(l10n.appRouterStop),
+                  )
+                : FilledButton.icon(
+                    onPressed: onPressed,
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size.fromHeight(52),
+                      backgroundColor: AppColors.accentLight,
+                      foregroundColor: AppColors.background,
+                      disabledBackgroundColor: AppColors.surfaceLight
+                          .withValues(alpha: 0.7),
+                      disabledForegroundColor: AppColors.textTertiary,
+                      shape: const StadiumBorder(),
+                      elevation: 6,
+                      shadowColor: Colors.black.withValues(alpha: 0.45),
+                    ),
+                    icon: const Icon(LucideIcons.play, size: 18),
+                    label: Text(l10n.appRouterStart),
+                  ),
           ),
         ),
       ),
@@ -525,111 +567,123 @@ class _RoutePanel extends StatelessWidget {
     return SettingsCard(
       children: [
         Padding(
-          padding: const EdgeInsetsDirectional.fromSTEB(
-            AppConstants.spacingMd,
-            AppConstants.spacingXxs,
-            AppConstants.spacingXxs,
-            AppConstants.spacingXxs,
-          ),
+          padding: const EdgeInsets.all(AppConstants.spacingLg),
           child: Row(
             children: [
-              Icon(statusIcon, size: 18, color: statusColor),
-              const SizedBox(width: AppConstants.spacingXs),
+              Container(
+                width: context.scaleSize(AppConstants.containerSizeMd),
+                height: context.scaleSize(AppConstants.containerSizeMd),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: AppColors.glassBackgroundStrong,
+                  borderRadius: BorderRadius.circular(AppConstants.radiusSm),
+                ),
+                child: Icon(
+                  statusIcon,
+                  color: statusColor,
+                  size: context.responsiveIcon(AppConstants.iconSizeLg),
+                ),
+              ),
+              const SizedBox(width: AppConstants.spacingMd),
               Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    vertical: AppConstants.spacingSm,
-                  ),
-                  child: Semantics(
-                    liveRegion: true,
-                    child: Text(phase, style: theme.textTheme.titleMedium),
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Semantics(
+                      liveRegion: true,
+                      child: Text(phase, style: theme.textTheme.titleMedium),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      l10n.appRouterSubtitle,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: context.adaptiveTextTertiary,
+                      ),
+                    ),
+                  ],
                 ),
               ),
               ?refreshAction,
             ],
           ),
         ),
-        const Divider(),
-        Material(
-          color: Colors.transparent,
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final wide =
-                  constraints.maxWidth >= 560 &&
-                  MediaQuery.textScalerOf(context).scale(16) <= 21;
-              return wide
-                  ? Row(
-                      children: [
-                        Expanded(child: source),
-                        const ExcludeSemantics(
-                          child: Icon(
-                            LucideIcons.arrowRight,
-                            color: AppColors.textSecondary,
-                            size: 18,
-                          ),
-                        ),
-                        Expanded(child: output),
-                      ],
-                    )
-                  : Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        source,
-                        const Align(
-                          alignment: AlignmentDirectional.centerStart,
-                          child: SizedBox(
-                            width: 68,
-                            child: ExcludeSemantics(
-                              child: Icon(
-                                LucideIcons.arrowDown,
-                                color: AppColors.textSecondary,
-                                size: 18,
-                              ),
-                            ),
-                          ),
-                        ),
-                        output,
-                      ],
-                    );
-            },
-          ),
-        ),
+        const SettingsDivider(),
+        source,
+        const SettingsDivider(),
+        output,
         ?deviceStatus,
-        const Divider(),
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: Padding(
-            padding: const EdgeInsets.all(AppConstants.spacingMd),
+        const SettingsDivider(),
+        _CaptureDetails(state: state),
+        if (state.active &&
+            state.capturedSamples >= 480000 &&
+            state.nonSilentSamples == 0) ...[
+          const SettingsDivider(),
+          _RouteMessage(l10n.appRouterNoAudio),
+        ],
+      ],
+    );
+  }
+}
+
+class _CaptureDetails extends StatelessWidget {
+  const _CaptureDetails({required this.state});
+
+  final AppRouterStatus state;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final detailStyle = text.bodySmall?.copyWith(
+      color: context.adaptiveTextTertiary,
+    );
+    return Padding(
+      padding: const EdgeInsets.all(AppConstants.spacingLg),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: context.scaleSize(AppConstants.containerSizeMd),
+            height: context.scaleSize(AppConstants.containerSizeMd),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: AppColors.glassBackgroundStrong,
+              borderRadius: BorderRadius.circular(AppConstants.radiusSm),
+            ),
+            child: Icon(
+              LucideIcons.audioLines,
+              color: context.adaptiveTextSecondary,
+              size: context.responsiveIcon(AppConstants.iconSizeLg),
+            ),
+          ),
+          const SizedBox(width: AppConstants.spacingMd),
+          Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Wrap(
-                  spacing: AppConstants.spacingMd,
-                  runSpacing: AppConstants.spacingXxs,
-                  children: [
-                    Text(l10n.appRouterFormat),
-                    if (state.active && state.dacSampleRate > 0)
-                      Text(l10n.appRouterDacRate(state.dacSampleRate)),
-                  ],
+                Text(l10n.appRouterFormat, style: text.titleMedium),
+                const SizedBox(height: 2),
+                Text(
+                  l10n.appRouterSourceUnverified,
+                  style: text.bodyMedium?.copyWith(
+                    color: context.adaptiveTextTertiary,
+                  ),
                 ),
-                const SizedBox(height: AppConstants.spacingXxs),
-                Text(l10n.appRouterSourceUnverified),
+                if (state.active && state.dacSampleRate > 0) ...[
+                  const SizedBox(height: AppConstants.spacingXxs),
+                  Text(
+                    l10n.appRouterDacRate(state.dacSampleRate),
+                    style: detailStyle,
+                  ),
+                ],
                 if (state.phoneOutputSilenced) ...[
-                  const SizedBox(height: AppConstants.spacingXs),
-                  Text(l10n.appRouterPhoneOutputSilenced),
+                  const SizedBox(height: AppConstants.spacingXxs),
+                  Text(l10n.appRouterPhoneOutputSilenced, style: detailStyle),
                 ],
               ],
             ),
           ),
-        ),
-        if (state.active &&
-            state.capturedSamples >= 480000 &&
-            state.nonSilentSamples == 0) ...[
-          const Divider(),
-          _RouteMessage(l10n.appRouterNoAudio),
         ],
-      ],
+      ),
     );
   }
 }
@@ -652,41 +706,68 @@ class _RouteEndpoint extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    return ListTile(
-      leading: Container(
-        width: 36,
-        height: 36,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: AppColors.glassBackground,
-          borderRadius: BorderRadius.circular(AppConstants.radiusSm),
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap == null
+            ? null
+            : () {
+                AppHaptics.tap();
+                onTap!();
+              },
+        child: Padding(
+          padding: const EdgeInsets.all(AppConstants.spacingLg),
+          child: Row(
+            children: [
+              Container(
+                width: context.scaleSize(AppConstants.containerSizeMd),
+                height: context.scaleSize(AppConstants.containerSizeMd),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: AppColors.glassBackgroundStrong,
+                  borderRadius: BorderRadius.circular(AppConstants.radiusSm),
+                ),
+                child: Icon(
+                  icon,
+                  size: context.responsiveIcon(AppConstants.iconSizeLg),
+                  color: onTap == null
+                      ? context.adaptiveTextTertiary
+                      : context.adaptiveTextSecondary,
+                ),
+              ),
+              const SizedBox(width: AppConstants.spacingMd),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      label,
+                      style: text.titleMedium?.copyWith(
+                        color: onTap == null
+                            ? context.adaptiveTextTertiary
+                            : context.adaptiveTextPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      value ?? placeholder,
+                      style: text.bodyMedium?.copyWith(
+                        color: context.adaptiveTextTertiary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (onTap != null)
+                Icon(
+                  LucideIcons.chevronRight,
+                  size: 20,
+                  color: context.adaptiveTextTertiary,
+                ),
+            ],
+          ),
         ),
-        child: Icon(icon, size: 20, color: AppColors.textSecondary),
       ),
-      title: Text(
-        label,
-        style: text.bodySmall?.copyWith(color: AppColors.textSecondary),
-      ),
-      subtitle: Text(
-        value ?? placeholder,
-        style: text.titleMedium?.copyWith(
-          color: value == null
-              ? AppColors.textSecondary
-              : AppColors.textPrimary,
-        ),
-      ),
-      minTileHeight: 64,
-      contentPadding: const EdgeInsets.symmetric(
-        horizontal: AppConstants.spacingMd,
-      ),
-      trailing: onTap == null
-          ? null
-          : const Icon(
-              LucideIcons.chevronRight,
-              size: 18,
-              color: AppColors.textSecondary,
-            ),
-      onTap: onTap,
     );
   }
 }
@@ -733,37 +814,60 @@ class _RouteMessage extends StatelessWidget {
 class _RouterHelp extends StatelessWidget {
   const _RouterHelp();
 
+  void _open(BuildContext context) {
+    showSettingsInfoSheet(
+      context,
+      icon: LucideIcons.route,
+      title: l10n.appRouterHowItWorks,
+      intro: l10n.appRouterPermissions,
+      sections: [
+        SettingsInfoSection(body: l10n.appRouterAfterStart),
+        SettingsInfoSection(
+          heading: l10n.appRouterEchoTitle,
+          body:
+              '${l10n.appRouterEchoWarning}\n\n'
+              '${l10n.appRouterSilencePhoneOutputHint}',
+        ),
+        SettingsInfoSection(body: l10n.appRouterCaptureExplanation),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Material(
       color: Colors.transparent,
-      child: ExpansionTile(
-        key: const PageStorageKey('app-router-help'),
-        title: Text(
-          l10n.appRouterHowItWorks,
-          style: theme.textTheme.titleMedium,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(AppConstants.radiusMd),
+        onTap: () => _open(context),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppConstants.spacingSm,
+            vertical: AppConstants.spacingSm,
+          ),
+          child: Row(
+            children: [
+              const Icon(
+                LucideIcons.info,
+                size: 20,
+                color: AppColors.textSecondary,
+              ),
+              const SizedBox(width: AppConstants.spacingSm),
+              Expanded(
+                child: Text(
+                  l10n.appRouterHowItWorks,
+                  style: theme.textTheme.titleMedium,
+                ),
+              ),
+              const Icon(
+                LucideIcons.chevronRight,
+                size: 18,
+                color: AppColors.textSecondary,
+              ),
+            ],
+          ),
         ),
-        leading: const Icon(LucideIcons.info, size: 20),
-        tilePadding: EdgeInsets.zero,
-        expandedCrossAxisAlignment: CrossAxisAlignment.start,
-        childrenPadding: const EdgeInsets.only(
-          top: AppConstants.spacingSm,
-          bottom: AppConstants.spacingMd,
-        ),
-        children: [
-          Text(l10n.appRouterPermissions),
-          const SizedBox(height: AppConstants.spacingXs),
-          Text(l10n.appRouterAfterStart),
-          const SizedBox(height: AppConstants.spacingMd),
-          Text(l10n.appRouterEchoTitle, style: theme.textTheme.titleSmall),
-          const SizedBox(height: AppConstants.spacingXxs),
-          Text(l10n.appRouterEchoWarning),
-          const SizedBox(height: AppConstants.spacingXs),
-          Text(l10n.appRouterSilencePhoneOutputHint),
-          const SizedBox(height: AppConstants.spacingMd),
-          Text(l10n.appRouterCaptureExplanation),
-        ],
       ),
     );
   }
@@ -779,42 +883,49 @@ class _SessionDiagnostics extends StatelessWidget {
   Widget build(BuildContext context) {
     final diagnostics = state.diagnostics;
     final text = Theme.of(context).textTheme;
-    final caption = text.bodyMedium?.copyWith(color: AppColors.textSecondary);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    final caption = text.bodySmall?.copyWith(
+      color: context.adaptiveTextTertiary,
+    );
+    return SettingsCard(
       children: [
-        Semantics(
-          header: true,
-          child: Text(l10n.appRouterDiagnosticsTitle, style: text.titleMedium),
-        ),
-        const SizedBox(height: AppConstants.spacingXs),
-        const Divider(),
-        if (diagnostics.currentSession case final session?)
+        if (diagnostics.currentSession case final session?) ...[
           _DiagnosticSession(
+            icon: LucideIcons.activity,
             title: l10n.appRouterDiagnosticsCurrent,
             session: session,
             buffer: state.active && session.nativeStatsAvailable
                 ? state.bufferFillMs
                 : null,
           ),
+          if (diagnostics.lastSession != null) const SettingsDivider(),
+        ],
         if (diagnostics.lastSession case final session?)
           _DiagnosticSession(
+            icon: LucideIcons.history,
             title: l10n.appRouterDiagnosticsLast,
             session: session,
           ),
-        const SizedBox(height: AppConstants.spacingSm),
-        Text(
-          diagnostics.hasSessions
-              ? l10n.appRouterDiagnosticsHint
-              : l10n.appRouterDiagnosticsEmpty,
-          style: caption,
-        ),
-        const SizedBox(height: AppConstants.spacingXs),
-        OutlinedButton.icon(
-          onPressed: onCopy,
-          style: OutlinedButton.styleFrom(minimumSize: _touchTarget),
-          icon: const Icon(LucideIcons.copy, size: 18),
-          label: Text(l10n.appRouterCopyDiagnostics),
+        if (diagnostics.hasSessions) const SettingsDivider(),
+        Padding(
+          padding: const EdgeInsets.all(AppConstants.spacingLg),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                diagnostics.hasSessions
+                    ? l10n.appRouterDiagnosticsHint
+                    : l10n.appRouterDiagnosticsEmpty,
+                style: caption,
+              ),
+              const SizedBox(height: AppConstants.spacingMd),
+              OutlinedButton.icon(
+                onPressed: onCopy,
+                style: OutlinedButton.styleFrom(minimumSize: _touchTarget),
+                icon: const Icon(LucideIcons.copy, size: 18),
+                label: Text(l10n.appRouterCopyDiagnostics),
+              ),
+            ],
+          ),
         ),
       ],
     );
@@ -823,36 +934,75 @@ class _SessionDiagnostics extends StatelessWidget {
 
 class _DiagnosticSession extends StatelessWidget {
   const _DiagnosticSession({
+    required this.icon,
     required this.title,
     required this.session,
     this.buffer,
   });
 
+  final IconData icon;
   final String title;
   final AppRouterSessionDiagnostics session;
   final int? buffer;
 
   @override
   Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final caption = text.bodyMedium?.copyWith(
+      color: context.adaptiveTextTertiary,
+    );
     return Padding(
-      padding: const EdgeInsets.only(top: AppConstants.spacingSm),
-      child: Column(
+      padding: const EdgeInsets.all(AppConstants.spacingLg),
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: Theme.of(context).textTheme.titleSmall),
-          Text(
-            l10n.appRouterDiagnosticsSummary(
-              session.elapsedMs ~/ 1000,
-              session.underruns?.toString() ?? l10n.signalNotReported,
-              session.droppedSamples?.toString() ?? l10n.signalNotReported,
+          Container(
+            width: context.scaleSize(AppConstants.containerSizeMd),
+            height: context.scaleSize(AppConstants.containerSizeMd),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: AppColors.glassBackgroundStrong,
+              borderRadius: BorderRadius.circular(AppConstants.radiusSm),
+            ),
+            child: Icon(
+              icon,
+              color: context.adaptiveTextSecondary,
+              size: context.responsiveIcon(AppConstants.iconSizeLg),
             ),
           ),
-          if (buffer case final fill?) Text(l10n.appRouterBufferFill(fill)),
-          if (session.error case final error?)
-            Text(
-              error,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
+          const SizedBox(width: AppConstants.spacingMd),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: text.titleMedium),
+                const SizedBox(height: 2),
+                Text(
+                  l10n.appRouterDiagnosticsSummary(
+                    session.elapsedMs ~/ 1000,
+                    session.underruns?.toString() ?? l10n.signalNotReported,
+                    session.droppedSamples?.toString() ??
+                        l10n.signalNotReported,
+                  ),
+                  style: caption,
+                ),
+                if (buffer case final fill?)
+                  Text(l10n.appRouterBufferFill(fill), style: caption),
+                if (session.error case final error?)
+                  Padding(
+                    padding: const EdgeInsets.only(
+                      top: AppConstants.spacingXxs,
+                    ),
+                    child: Text(
+                      error,
+                      style: text.bodyMedium?.copyWith(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                  ),
+              ],
             ),
+          ),
         ],
       ),
     );
