@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flick/core/theme/flick_outline.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import 'package:flick/core/constants/app_constants.dart';
@@ -550,7 +551,11 @@ class _FloatingScanProgressState extends State<FloatingScanProgress>
                       AppColors.surface.withValues(alpha: 0.96),
                     ],
                   ),
-                  border: Border.all(color: AppColors.glassBorderStrong),
+                  border: Border.all(
+                    color: context.flickOutlineColor(
+                      AppColors.glassBorderStrong,
+                    ),
+                  ),
                   boxShadow: [
                     BoxShadow(
                       color: Colors.black.withValues(alpha: 0.3),
@@ -707,7 +712,9 @@ class _FloatingScanProgressState extends State<FloatingScanProgress>
           ],
         ),
         borderRadius: BorderRadius.circular(AppConstants.radiusLg),
-        border: Border.all(color: AppColors.glassBorderStrong),
+        border: Border.all(
+          color: context.flickOutlineColor(AppColors.glassBorderStrong),
+        ),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.3),

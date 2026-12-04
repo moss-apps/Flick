@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flick/core/theme/flick_outline.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flick/core/theme/app_colors.dart';
@@ -243,7 +244,11 @@ class _IsoVolumePopupOverlayState extends ConsumerState<_IsoVolumePopupOverlay>
                           borderRadius: BorderRadius.circular(
                             AppConstants.radiusLg,
                           ),
-                          border: Border.all(color: AppColors.glassBorder),
+                          border: Border.all(
+                            color: context.flickOutlineColor(
+                              AppColors.glassBorder,
+                            ),
+                          ),
                         ),
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,

@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flick/core/constants/app_constants.dart';
 import 'package:flick/core/theme/app_colors.dart';
+import 'package:flick/core/theme/flick_outline.dart';
 import 'package:flutter/material.dart';
 
 class AppBottomSheetSurface extends StatelessWidget {
@@ -39,6 +40,15 @@ class AppBottomSheetSurface extends StatelessWidget {
       ),
     ],
   );
+
+  /// The sheet surface with its decorative outline honoring the app setting.
+  static BoxDecoration decorationFor(BuildContext context) {
+    return decoration.copyWith(
+      border: Border.all(
+        color: context.flickOutlineColor(AppColors.glassBorder),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -85,7 +95,7 @@ class AppBottomSheetSurface extends StatelessWidget {
                 child: SizedBox(
                   width: sheetWidth,
                   child: Container(
-                    decoration: decoration,
+                    decoration: decorationFor(context),
                     padding: effectivePadding,
                     child: scrollable
                         ? SingleChildScrollView(child: child)
@@ -267,7 +277,9 @@ class GlassBottomSheet extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: AppColors.surfaceLight,
                   borderRadius: BorderRadius.circular(AppConstants.radiusMd),
-                  border: Border.all(color: AppColors.glassBorder),
+                  border: Border.all(
+                    color: context.flickOutlineColor(AppColors.glassBorder),
+                  ),
                 ),
                 child: const Icon(
                   Icons.close_rounded,

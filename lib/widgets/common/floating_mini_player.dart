@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flick/core/theme/adaptive_color_provider.dart';
 import 'package:flick/core/theme/app_colors.dart';
+import 'package:flick/core/theme/flick_outline.dart';
 import 'package:flick/core/utils/navigation_helper.dart';
 import 'package:flick/features/player/widgets/audio_visualizer.dart';
 import 'package:flick/providers/providers.dart';
@@ -255,7 +256,9 @@ class _FloatingMiniPlayerState extends ConsumerState<FloatingMiniPlayer>
                         color: AppColors.surface.withValues(alpha: 0.85),
                         borderRadius: BorderRadius.circular(18),
                         border: Border.all(
-                          color: AppColors.glassBorderStrong,
+                          color: context.flickOutlineColor(
+                            AppColors.glassBorderStrong,
+                          ),
                           width: 0.5,
                         ),
                         boxShadow: [

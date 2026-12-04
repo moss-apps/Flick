@@ -1,5 +1,6 @@
 import 'package:flick/core/constants/app_constants.dart';
 import 'package:flutter/material.dart';
+import 'package:flick/core/theme/flick_outline.dart';
 import 'package:flick/core/theme/app_colors.dart';
 
 /// Selectable option tile for Flick dialogs: title, optional description,
@@ -35,7 +36,9 @@ class FlickOptionTile extends StatelessWidget {
                 : AppColors.glassBackground,
             borderRadius: BorderRadius.circular(AppConstants.radiusMd),
             border: Border.all(
-              color: selected ? AppColors.accent : AppColors.glassBorder,
+              color: selected
+                  ? AppColors.accent
+                  : context.flickOutlineColor(AppColors.glassBorder),
             ),
           ),
           child: Row(

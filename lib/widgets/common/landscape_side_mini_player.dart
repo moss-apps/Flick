@@ -6,6 +6,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flick/core/constants/app_constants.dart';
 import 'package:flick/core/theme/adaptive_color_provider.dart';
 import 'package:flick/core/theme/app_colors.dart';
+import 'package:flick/core/theme/flick_outline.dart';
 import 'package:flick/core/utils/adaptive_layout.dart';
 import 'package:flick/core/utils/navigation_helper.dart';
 import 'package:flick/features/player/widgets/audio_visualizer.dart';
@@ -174,14 +175,16 @@ class _LandscapeSideMiniPlayerState
                       bottom: 0,
                       child: _VerticalProgress(progress: progress),
                     ),
-                  if (config.showBorder)
+                  if (config.showBorder && context.showFlickOutlines)
                     Positioned.fill(
                       child: IgnorePointer(
                         child: DecoratedBox(
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(radius),
                             border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.22),
+                              color: context.flickOutlineColor(
+                                Colors.white.withValues(alpha: 0.22),
+                              ),
                             ),
                           ),
                         ),
