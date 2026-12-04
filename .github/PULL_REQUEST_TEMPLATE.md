@@ -10,7 +10,7 @@
 
 - [ ] `flutter analyze` passes
 - [ ] `flutter test` passes
-- [ ] Rust changes: `cargo test --manifest-path rust/Cargo.toml` passes
+- [ ] Rust changes: `cargo test --lib --manifest-path rust/Cargo.toml` passes
 - [ ] Built and ran the app if the change touches a playback path (`flutter run --flavor full`)
 - [ ] Generated code regenerated and committed if bridge/drift/freezed models changed
 - [ ] `CHANGELOG.md` updated for user-facing changes

@@ -42,7 +42,7 @@ body:
     id: app-version
     attributes:
       label: Flick version and flavor
-      description: From Settings → About, or the APK/release name. Say whether it is the Play build or the GitHub `full` build.
+      description: From Settings → App Info, or the APK/release name. Say whether it is the Play build or the GitHub `full` build.
     validations:
       required: false
   - type: dropdown
