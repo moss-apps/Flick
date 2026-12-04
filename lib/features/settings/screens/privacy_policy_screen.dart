@@ -58,6 +58,12 @@ class PrivacyPolicyScreen extends StatelessWidget {
                               l10n.usbAudioClass20Devices,
                         ),
                         _Section(
+                          title:
+                              l10n.englishForFilipino.otherDevicePermissions,
+                          content:
+                              l10n.otherDevicePermissionsBody,
+                        ),
+                        _Section(
                           title: l10n.englishForFilipino.lastFmScrobbling,
                           content:
                               l10n.ifYouConnectYourLastFm,
@@ -66,6 +72,11 @@ class PrivacyPolicyScreen extends StatelessWidget {
                           title: l10n.englishForFilipino.albumArtImport,
                           content:
                               l10n.theAppQueriesPublicApisMusicbrainz,
+                        ),
+                        _Section(
+                          title: l10n.englishForFilipino.networkIntegrations,
+                          content:
+                              l10n.networkIntegrationsBody,
                         ),
                         _Section(
                           title: l10n.englishForFilipino.mossEcosystem,
@@ -81,6 +92,11 @@ class PrivacyPolicyScreen extends StatelessWidget {
                           title: l10n.englishForFilipino.childrenSPrivacy,
                           content:
                               l10n.theAppDoesNotKnowinglyCollect,
+                        ),
+                        _Section(
+                          title: l10n.englishForFilipino.privacyContact,
+                          content:
+                              l10n.privacyContactBody,
                         ),
                         const SizedBox(height: AppConstants.spacingLg),
                         Container(
