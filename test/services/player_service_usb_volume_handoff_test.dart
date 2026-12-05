@@ -383,6 +383,7 @@ PlayerService _player(AudioEngineType initial, _Usb usb, {_Rust? rust}) {
   addTearDown(player.usbVolumeSafetyBlockedNotifier.dispose);
   addTearDown(player.usingRustBackendNotifier.dispose);
   addTearDown(() async {
+    player.volumeSafetyNoticeNotifier.dispose();
     session.initializedModeNotifier.value = AudioEngineType.normalAndroid;
     await player
         .reconcileVolumeForTesting(); // Cancel the hardware health timer.
