@@ -44,9 +44,10 @@ const Map<String, String> _allowedPaths = <String, String>{
       'version; they are not UI strings and are translated as documents',
   'lib/features/settings/widgets/lastfm_settings_tile.dart':
       'the literal is the URL last.fm/api/account/create, shown as link text',
-  'lib/features/settings/widgets/language_settings_card.dart':
+  'lib/features/settings/data/language_options.dart':
       'the language names ("English", "Taglish") are endonyms, shown '
-      'verbatim in every locale the way a language picker always does',
+      'verbatim in every locale the way a language picker always does; '
+      'the aliases are search metadata, not UI copy',
 };
 
 /// Where a literal actually gets rendered.

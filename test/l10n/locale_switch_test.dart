@@ -121,6 +121,63 @@ void main() {
     expect(find.text('Idioma'), findsNothing);
   });
 
+  testWidgets('French switches widgets, global copy and built-in controls', (
+    tester,
+  ) async {
+    await LocaleController.instance.select(const Locale('en'));
+    await tester.pumpWidget(_app());
+    expect(find.text('Language'), findsOneWidget);
+
+    await LocaleController.instance.select(const Locale('fr'));
+    await tester.pumpAndSettle();
+    expect(l10n.localeName, 'fr');
+    expect(l10n.language, 'Langue');
+    expect(l10n.englishForFilipino.language, 'Langue');
+    expect(find.text('Langue'), findsOneWidget);
+    expect(find.text('Language'), findsNothing);
+    final context = tester.element(find.text('Langue'));
+    expect(Localizations.localeOf(context), const Locale('fr'));
+    expect(MaterialLocalizations.of(context).cancelButtonLabel, 'Annuler');
+
+    await LocaleController.instance.select(const Locale('en'));
+    await tester.pumpAndSettle();
+    expect(l10n.language, 'Language');
+    expect(find.text('Language'), findsOneWidget);
+    expect(find.text('Langue'), findsNothing);
+  });
+
+  test('French regional locales use the French resource', () {
+    for (final requested in const [
+      Locale('fr'),
+      Locale('fr', 'FR'),
+      Locale('fr', 'CA'),
+      Locale('fr', 'BE'),
+      Locale.fromSubtags(languageCode: 'fr', scriptCode: 'Latn'),
+    ]) {
+      expect(resolveSupportedLocale(requested), const Locale('fr'));
+      expect(
+        resolveAppLocale(requested, kSupportedLocales),
+        const Locale('fr'),
+      );
+      expect(lookupFlickLocalizations(requested).language, 'Langue');
+    }
+    expect(kSupportedLocales, contains(const Locale('fr')));
+  });
+
+  test('French selection persists and restores', () async {
+    final controller = LocaleController.instance;
+    final preferences = AppPreferencesService();
+    await controller.select(const Locale('fr', 'CA'));
+    expect(controller.value, const Locale('fr'));
+    expect(await preferences.getAppLocale(), 'fr');
+
+    controller.value = null;
+    await controller.load();
+    expect(controller.value, const Locale('fr'));
+    controller.bindLocale(controller.effectiveLocale);
+    expect(l10n.language, 'Langue');
+  });
+
   test('Spanish regional locales use the Latin American Spanish resource', () {
     for (final requested in const [
       Locale('es'),
@@ -178,7 +235,7 @@ void main() {
           ),
           kFilipinoLocale,
         ),
-        (Locale('fr'), kFallbackLocale),
+        (Locale('fr'), Locale('fr')),
       ];
       for (final (requested, expected) in cases) {
         expect(resolveSupportedLocale(requested), expected);
@@ -255,6 +312,9 @@ void main() {
         'es_MX': Locale('es'),
         'es-419': Locale('es'),
         'ES_latn_mx': Locale('es'),
+        'fr': Locale('fr'),
+        'fr_CA': Locale('fr'),
+        'fr-FR': Locale('fr'),
         'tl_Tglg': kFilipinoLocale,
         'tl-Tglg-PH': kFilipinoLocale,
         'TL_tglg_ph': kFilipinoLocale,
@@ -328,6 +388,35 @@ void main() {
       expect(
         Localizations.localeOf(tester.element(find.text('Idioma'))),
         const Locale('es'),
+      );
+      expect(LocaleController.instance.followsSystem, isTrue);
+      expect(LocaleController.instance.baybayinHeadings, isFalse);
+    }
+  });
+
+  testWidgets('system French regional locales reach startup and widgets', (
+    tester,
+  ) async {
+    final dispatcher = tester.binding.platformDispatcher;
+    addTearDown(dispatcher.clearLocalesTestValue);
+    for (final deviceLocale in const [
+      Locale('fr'),
+      Locale('fr', 'FR'),
+      Locale('fr', 'CA'),
+    ]) {
+      dispatcher.localesTestValue = [deviceLocale];
+      LocaleController.instance.value = null;
+      LocaleController.instance.bindLocale(
+        LocaleController.instance.effectiveLocale,
+      );
+      expect(l10n.language, 'Langue');
+      await tester.pumpWidget(_app());
+      await tester.pumpAndSettle();
+      expect(l10n.localeName, 'fr');
+      expect(find.text('Langue'), findsOneWidget);
+      expect(
+        Localizations.localeOf(tester.element(find.text('Langue'))),
+        const Locale('fr'),
       );
       expect(LocaleController.instance.followsSystem, isTrue);
       expect(LocaleController.instance.baybayinHeadings, isFalse);

@@ -7,7 +7,7 @@ import 'package:flick/core/utils/app_haptics.dart';
 import 'package:flick/providers/providers.dart';
 import 'package:flick/services/milestone_service.dart';
 import 'package:flick/features/settings/widgets/settings_widgets.dart';
-import 'package:flick/features/settings/widgets/language_settings_card.dart';
+import 'package:flick/features/settings/widgets/language_settings_section.dart';
 import 'package:flick/features/settings/screens/bottom_bar_settings_screen.dart';
 import 'package:flick/features/settings/screens/visualizer_settings_screen.dart';
 import 'package:flick/l10n/settings_l10n.dart';
@@ -42,7 +42,7 @@ class InterfaceSettingsScreen extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SettingsSectionHeader(context.l10n.englishForFilipino.language, sectionId: 'language'),
-          const LanguageSettingsCard(),
+          const LanguageSettingsSection(),
           const SizedBox(height: AppConstants.spacingLg),
           SettingsSectionHeader(l10n.englishForFilipino.interfaceLabel, sectionId: 'interfaceLabel'),
           SettingsCard(

@@ -3175,6 +3175,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get english => '英语';
 
   @override
+  String get french => '法语';
+
+  @override
   String enterAValidNumber(Object label) {
     return '输入有效的 $label 数值';
   }
@@ -4331,6 +4334,26 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get languageSystemDefault => '跟随系统';
+
+  @override
+  String get languageChoose => '选择语言';
+
+  @override
+  String get languageAvailable => '可用语言';
+
+  @override
+  String get languageSearchHint => '搜索语言';
+
+  @override
+  String get languageNoMatches => '未找到语言';
+
+  @override
+  String get languageSaveFailed => '无法保存语言选择。请重试。';
+
+  @override
+  String languageSystemDefaultDescription(String language) {
+    return '跟随设备语言：$language';
+  }
 
   @override
   String get lastFm => 'Last.fm';

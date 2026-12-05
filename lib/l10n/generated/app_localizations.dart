@@ -7,6 +7,7 @@ import 'package:intl/intl.dart' as intl;
 
 import 'app_localizations_en.dart';
 import 'app_localizations_es.dart';
+import 'app_localizations_fr.dart';
 import 'app_localizations_tl.dart';
 import 'app_localizations_zh.dart';
 
@@ -98,6 +99,7 @@ abstract class AppLocalizations {
   static const List<Locale> supportedLocales = <Locale>[
     Locale('en'),
     Locale('es'),
+    Locale('fr'),
     Locale('tl'),
     Locale.fromSubtags(languageCode: 'tl', scriptCode: 'Tglg'),
     Locale('zh'),
@@ -5903,6 +5905,12 @@ abstract class AppLocalizations {
   /// **'English'**
   String get english;
 
+  /// Language name shown in the language picker subtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'French'**
+  String get french;
+
   /// lib/features/songs/screens/metadata_editor_screen.dart:126
   ///
   /// In en, this message translates to:
@@ -7936,6 +7944,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'System default'**
   String get languageSystemDefault;
+
+  /// Settings row that opens the language picker.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a language'**
+  String get languageChoose;
+
+  /// Section header above the language list.
+  ///
+  /// In en, this message translates to:
+  /// **'Available languages'**
+  String get languageAvailable;
+
+  /// Search field hint and button tooltip in the language picker.
+  ///
+  /// In en, this message translates to:
+  /// **'Search languages'**
+  String get languageSearchHint;
+
+  /// Empty state when a language search has no matches.
+  ///
+  /// In en, this message translates to:
+  /// **'No languages found'**
+  String get languageNoMatches;
+
+  /// Shown when saving the language choice fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t save your language choice. Try again.'**
+  String get languageSaveFailed;
+
+  /// Explains what the system default language preference currently resolves to.
+  ///
+  /// In en, this message translates to:
+  /// **'Follows your device language: {language}'**
+  String languageSystemDefaultDescription(String language);
 
   /// lib/features/settings/widgets/lastfm_settings_tile.dart:730
   ///
@@ -17036,7 +17080,7 @@ class _AppLocalizationsDelegate
 
   @override
   bool isSupported(Locale locale) =>
-      <String>['en', 'es', 'tl', 'zh'].contains(locale.languageCode);
+      <String>['en', 'es', 'fr', 'tl', 'zh'].contains(locale.languageCode);
 
   @override
   bool shouldReload(_AppLocalizationsDelegate old) => false;
@@ -17061,6 +17105,8 @@ AppLocalizations lookupAppLocalizations(Locale locale) {
       return AppLocalizationsEn();
     case 'es':
       return AppLocalizationsEs();
+    case 'fr':
+      return AppLocalizationsFr();
     case 'tl':
       return AppLocalizationsTl();
     case 'zh':

@@ -326,7 +326,7 @@ List<SettingsSearchPage> buildSettingsSearchCatalog({
           l10n.language,
           [],
           keywords:
-              'locale english chinese spanish español espanol latinoamérica latinoamerica taglish filipino baybayin',
+              'locale english chinese spanish español espanol latinoamérica latinoamerica french français francais taglish filipino baybayin',
         ),
         SettingsSearchSection('interfaceLabel', l10n.interfaceLabel, [
           SettingsSearchItem('animations', l10n.animations),

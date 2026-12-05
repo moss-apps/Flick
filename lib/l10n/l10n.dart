@@ -47,6 +47,7 @@ const List<Locale> kSupportedLocales = <Locale>[
   Locale('en'),
   Locale('zh', 'CN'),
   Locale('es'),
+  Locale('fr'),
   kFilipinoLocale,
 ];
 
@@ -145,6 +146,10 @@ class LocaleController extends ValueNotifier<Locale?> {
   /// The locale to hand to MaterialApp. Never null.
   Locale get effectiveLocale => value ?? _deviceLocale();
 
+  /// The device's resolved locale, even when the user picked an explicit
+  /// language. The picker uses it to explain what "System default" means now.
+  Locale get deviceLocale => _deviceLocale();
+
   /// Restores the persisted choice. Await this before the first frame.
   Future<void> load() async {
     final preferences = AppPreferencesService();
@@ -171,6 +176,23 @@ class LocaleController extends ValueNotifier<Locale?> {
     if (locale == value) return;
     value = locale;
     await AppPreferencesService().setAppLocale(_storedFromLocale(locale));
+  }
+
+  /// Saves [locale] before applying it.
+  ///
+  /// Returns `false` when persistence fails, leaving the current choice
+  /// untouched. The picker uses this so a failed write cannot strand the app
+  /// on a language that will disappear after the next launch.
+  Future<bool> trySelect(Locale? locale) async {
+    locale = locale == null ? null : resolveSupportedLocale(locale);
+    if (locale == value) return true;
+    try {
+      await AppPreferencesService().setAppLocale(_storedFromLocale(locale));
+    } catch (_) {
+      return false;
+    }
+    value = locale;
+    return true;
   }
 
   /// Points the global accessor at [localizations]. Called from the app builder.

@@ -211,6 +211,25 @@ void main() {
     }
   });
 
+  test('French language names find the language setting in every locale', () {
+    for (final locale in kSupportedLocales) {
+      LocaleController.instance.bindLocale(locale);
+      final pages = buildSettingsSearchCatalog();
+      for (final query in ['french', 'français', 'francais']) {
+        final results = searchSettings(query, pages);
+        expect(
+          results.any(
+            (result) =>
+                result.page.id == 'interface_settings' &&
+                result.matches.any((match) => match.section.id == 'language'),
+          ),
+          isTrue,
+          reason: '$locale: $query',
+        );
+      }
+    }
+  });
+
   test(
     'lock-screen visualizer search opens its settings section, not the viewer',
     () {

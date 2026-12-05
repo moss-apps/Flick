@@ -3455,6 +3455,9 @@ class AppLocalizationsTl extends AppLocalizations {
   String get english => 'Ingles';
 
   @override
+  String get french => 'Pranses';
+
+  @override
   String enterAValidNumber(Object label) {
     return 'Maglagay ng wastong numero para sa $label';
   }
@@ -4709,6 +4712,27 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get languageSystemDefault => 'Wika ng aparato';
+
+  @override
+  String get languageChoose => 'Pumili ng wika';
+
+  @override
+  String get languageAvailable => 'Mga available na wika';
+
+  @override
+  String get languageSearchHint => 'Maghanap ng wika';
+
+  @override
+  String get languageNoMatches => 'Walang nahanap na wika';
+
+  @override
+  String get languageSaveFailed =>
+      'Hindi ma-save ang piniling wika. Subukan ulit.';
+
+  @override
+  String languageSystemDefaultDescription(String language) {
+    return 'Sinusundan ang wika ng device: $language';
+  }
 
   @override
   String get lastFm => 'Last.fm';
