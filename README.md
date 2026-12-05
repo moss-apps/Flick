@@ -60,6 +60,10 @@ no All Files Access).
 
 MIT. No ads, no premium features, no tracking.
 
+## Translations
+
+The original French localization was adapted from the [Flick Erisin fork](https://github.com/thierrycharleux-max/Flick) by [@thierrycharleux-max](https://github.com/thierrycharleux-max), used under the MIT license and updated for the current interface.
+
 ## Contributing
 
 Contributions are welcome — see [`CONTRIBUTING.md`](CONTRIBUTING.md). Start by running `git pull` on `main`.
