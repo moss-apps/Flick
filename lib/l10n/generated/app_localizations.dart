@@ -17205,6 +17205,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Questions or concerns? Open an issue for problems and concrete improvements, or a discussion for open-ended topics, at github.com/moss-apps/Flick. You can also email moss_apps@proton.me. For security vulnerabilities, use the private reporting process in SECURITY.md.'**
   String get privacyContactBody;
+
+  /// lib/widgets/uac2/hearing_safety_sheet.dart
+  ///
+  /// In en, this message translates to:
+  /// **'Volume lowered for your safety'**
+  String get hearingSafetyTitle;
+
+  /// lib/widgets/uac2/hearing_safety_sheet.dart
+  ///
+  /// In en, this message translates to:
+  /// **'Flick set the volume to {percent}% for this device to help protect your hearing. You can raise it anytime.'**
+  String hearingSafetyBodyPercent(int percent);
+
+  /// lib/widgets/uac2/hearing_safety_sheet.dart
+  ///
+  /// In en, this message translates to:
+  /// **'Flick set the volume to {percent}% ({db} dB) for this device to help protect your hearing. You can raise it anytime.'**
+  String hearingSafetyBodyPercentDb(int percent, String db);
+
+  /// lib/widgets/uac2/hearing_safety_sheet.dart
+  ///
+  /// In en, this message translates to:
+  /// **'Got it'**
+  String get hearingSafetyGotIt;
 }
 
 class _AppLocalizationsDelegate

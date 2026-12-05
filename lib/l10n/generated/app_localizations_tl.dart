@@ -5734,7 +5734,7 @@ class AppLocalizationsTl extends AppLocalizations {
       'Walang tugma. Bawasan ang mga salita o maghanap online.';
 
   @override
-  String get noMusicYet => 'Wala pang musika';
+  String get noMusicYet => 'boss, hinahangin tayo rito ha?';
 
   @override
   String get noNewAdditionsYet => 'Wala pang bagong dagdag';
@@ -10317,6 +10317,22 @@ class AppLocalizationsTl extends AppLocalizations {
   @override
   String get privacyContactBody =>
       'May mga tanong o alalahanin? Magbukas ng issue para sa mga problema at konkretong pagpapabuti, o discussion para sa mas malawak na paksa, sa github.com/moss-apps/Flick. Maaari ka ring mag-email sa moss_apps@proton.me. Para sa mga security vulnerability, gamitin ang pribadong proseso ng pag-uulat sa SECURITY.md.';
+
+  @override
+  String get hearingSafetyTitle => 'Binaba ang volume para sa iyong kaligtasan';
+
+  @override
+  String hearingSafetyBodyPercent(int percent) {
+    return 'Para maprotektahan ang iyong pandinig, itinakda ng Flick ang volume sa $percent% para sa device na ito. Maaari mo itong taasan anumang oras.';
+  }
+
+  @override
+  String hearingSafetyBodyPercentDb(int percent, String db) {
+    return 'Para maprotektahan ang iyong pandinig, itinakda ng Flick ang volume sa $percent% ($db dB) para sa device na ito. Maaari mo itong taasan anumang oras.';
+  }
+
+  @override
+  String get hearingSafetyGotIt => 'Nakuha ko';
 }
 
 /// The translations for Tagalog, using the Tagalog Baybayin Alibata script (`tl_Tglg`).

@@ -12692,5 +12692,34 @@
   "privacyContactBody": "Questions or concerns? Open an issue for problems and concrete improvements, or a discussion for open-ended topics, at github.com/moss-apps/Flick. You can also email moss_apps@proton.me. For security vulnerabilities, use the private reporting process in SECURITY.md.",
   "@privacyContactBody": {
     "description": "lib/features/settings/screens/privacy_policy_screen.dart"
+  },
+  "hearingSafetyTitle": "Volume lowered for your safety",
+  "@hearingSafetyTitle": {
+    "description": "lib/widgets/uac2/hearing_safety_sheet.dart"
+  },
+  "hearingSafetyBodyPercent": "Flick set the volume to {percent}% for this device to help protect your hearing. You can raise it anytime.",
+  "@hearingSafetyBodyPercent": {
+    "description": "lib/widgets/uac2/hearing_safety_sheet.dart",
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "hearingSafetyBodyPercentDb": "Flick set the volume to {percent}% ({db} dB) for this device to help protect your hearing. You can raise it anytime.",
+  "@hearingSafetyBodyPercentDb": {
+    "description": "lib/widgets/uac2/hearing_safety_sheet.dart",
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      },
+      "db": {
+        "type": "String"
+      }
+    }
+  },
+  "hearingSafetyGotIt": "Got it",
+  "@hearingSafetyGotIt": {
+    "description": "lib/widgets/uac2/hearing_safety_sheet.dart"
   }
 }

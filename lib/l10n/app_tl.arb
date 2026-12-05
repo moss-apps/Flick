@@ -1459,7 +1459,7 @@
   "noMatchesFor": "Walang tugma sa \"{_query}\"",
   "noMatchesFound": "Walang nahanap na tugma",
   "noMatchesTryFewerWordsOr": "Walang tugma. Bawasan ang mga salita o maghanap online.",
-  "noMusicYet": "Wala pang musika",
+  "noMusicYet": "boss, hinahangin tayo rito ha?",
   "noNewAdditionsYet": "Wala pang bagong dagdag",
   "noNewUpdateFound": "Walang nahanap na bagong update.",
   "noOnlineArtworkFound": "Walang nahanap na larawan online",
@@ -2912,5 +2912,9 @@
   "otherDevicePermissions": "Iba Pang Pahintulot sa Aparato",
   "otherDevicePermissionsBody": "Pinapanatili ng mga notification at foreground service na tumutugtog ang playback at nagpapakita ng mga kontrol. Ang Bluetooth access ay nag-uulat ng mga konektadong aparato at codec. Ang overlay permission ay nagpapagana ng floating mini-player. Ang microphone permission ay ginagamit lamang para sa visualizer at opsyonal na App Router playback capture, hindi para mag-record mula sa microphone. Ang media projection ay ginagamit lamang para sa opsyonal na App Router capture. Maaari mong tanggihan ang mga opsyonal na pahintulot, ngunit may mga feature na hindi magagamit.",
   "privacyContact": "Makipag-ugnayan",
-  "privacyContactBody": "May mga tanong o alalahanin? Magbukas ng issue para sa mga problema at konkretong pagpapabuti, o discussion para sa mas malawak na paksa, sa github.com/moss-apps/Flick. Maaari ka ring mag-email sa moss_apps@proton.me. Para sa mga security vulnerability, gamitin ang pribadong proseso ng pag-uulat sa SECURITY.md."
+  "privacyContactBody": "May mga tanong o alalahanin? Magbukas ng issue para sa mga problema at konkretong pagpapabuti, o discussion para sa mas malawak na paksa, sa github.com/moss-apps/Flick. Maaari ka ring mag-email sa moss_apps@proton.me. Para sa mga security vulnerability, gamitin ang pribadong proseso ng pag-uulat sa SECURITY.md.",
+  "hearingSafetyTitle": "Binaba ang volume para sa iyong kaligtasan",
+  "hearingSafetyBodyPercent": "Para maprotektahan ang iyong pandinig, itinakda ng Flick ang volume sa {percent}% para sa device na ito. Maaari mo itong taasan anumang oras.",
+  "hearingSafetyBodyPercentDb": "Para maprotektahan ang iyong pandinig, itinakda ng Flick ang volume sa {percent}% ({db} dB) para sa device na ito. Maaari mo itong taasan anumang oras.",
+  "hearingSafetyGotIt": "Nakuha ko"
 }

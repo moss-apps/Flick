@@ -10326,4 +10326,20 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get privacyContactBody =>
       '¿Preguntas o inquietudes? Abre un issue para problemas y mejoras concretas, o una discusión para temas abiertos, en github.com/moss-apps/Flick. También puedes escribir a moss_apps@proton.me. Para vulnerabilidades de seguridad, usa el proceso de reporte privado de SECURITY.md.';
+
+  @override
+  String get hearingSafetyTitle => 'Volumen reducido para proteger tu audición';
+
+  @override
+  String hearingSafetyBodyPercent(int percent) {
+    return 'Para proteger tu audición, Flick ajustó el volumen al $percent % en este dispositivo. Puedes subirlo cuando quieras.';
+  }
+
+  @override
+  String hearingSafetyBodyPercentDb(int percent, String db) {
+    return 'Para proteger tu audición, Flick ajustó el volumen al $percent % ($db dB) en este dispositivo. Puedes subirlo cuando quieras.';
+  }
+
+  @override
+  String get hearingSafetyGotIt => 'Entendido';
 }
