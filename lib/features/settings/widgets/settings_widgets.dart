@@ -869,6 +869,7 @@ class SettingsScaffold extends ConsumerWidget {
     this.initialSection,
     this.pinnedHeader,
     this.footer,
+    this.actions = const <Widget>[],
   });
 
   final String title;
@@ -880,6 +881,9 @@ class SettingsScaffold extends ConsumerWidget {
 
   /// Optional actions that stay visible below the scrollable body.
   final Widget? footer;
+
+  /// Optional controls shown at the trailing edge of the header.
+  final List<Widget> actions;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -902,7 +906,7 @@ class SettingsScaffold extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _SettingsBackHeader(title: title),
+                _SettingsBackHeader(title: title, actions: actions),
                 const SizedBox(height: AppConstants.spacingMd),
                 ?pinnedHeader,
                 Expanded(
@@ -934,9 +938,13 @@ class SettingsScaffold extends ConsumerWidget {
 
 /// Header with a back button for sub-screens.
 class _SettingsBackHeader extends StatelessWidget {
-  const _SettingsBackHeader({required this.title});
+  const _SettingsBackHeader({
+    required this.title,
+    this.actions = const <Widget>[],
+  });
 
   final String title;
+  final List<Widget> actions;
 
   @override
   Widget build(BuildContext context) {
@@ -967,6 +975,7 @@ class _SettingsBackHeader extends StatelessWidget {
               ),
             ),
           ),
+          ...actions,
         ],
       ),
     );
