@@ -321,6 +321,10 @@ class _NetworkSourcesScreenState extends State<NetworkSourcesScreen> {
                             ),
                             const SizedBox(width: 6),
                             _ProtocolChip(server.protocol),
+                            if (server.protocol == NetworkProtocol.tidal) ...[
+                              const SizedBox(width: 6),
+                              SettingsTag(l10n.experimental),
+                            ],
                           ],
                         ),
                         const SizedBox(height: 3),

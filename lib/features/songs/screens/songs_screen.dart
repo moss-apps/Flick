@@ -42,6 +42,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flick/core/utils/dev_log.dart';
 import 'package:flick/l10n/l10n.dart';
 import 'package:flick/widgets/common/library_heading.dart';
+import 'package:flick/widgets/common/music_folder_import_panel.dart';
 
 enum _AlbumGridSortOption { name, artist, tracks }
 
@@ -248,98 +249,117 @@ class _SongsScreenState extends ConsumerState<SongsScreen>
       ],
     );
 
-    final content = TutorialTargetAnchor(
-      target: TutorialTarget.songLibrary,
-      child: songsAsync.when(
-        loading: () => _buildLoadingState(),
-        error: (error, stack) => _buildErrorState(error),
-        data: (songsState) {
-          final isAlbumMode = songsState.sortOption == SongSortOption.album;
-          final allSongs = songsState.sortedSongs;
-          var songs = allSongs;
-          if (_cachedSongs != songsState.songs) {
-            _cachedSongs = songsState.songs;
-            _lastSyncedSong = null;
-          }
+    final content = songsAsync.when(
+      loading: () => _buildLoadingState(),
+      error: (error, stack) => _buildErrorState(error),
+      data: (songsState) {
+        final isAlbumMode = songsState.sortOption == SongSortOption.album;
+        final allSongs = songsState.sortedSongs;
+        var songs = allSongs;
+        if (_cachedSongs != songsState.songs) {
+          _cachedSongs = songsState.songs;
+          _lastSyncedSong = null;
+        }
 
+        if (_searchQuery.isNotEmpty) {
+          songs = songs.where((song) {
+            return song.title.toLowerCase().contains(_searchQuery) ||
+                song.artist.toLowerCase().contains(_searchQuery);
+          }).toList();
+        }
+        _cachedDisplaySongs = songs;
+
+        if (!isAlbumMode) {
+          _wasInAlbumMode = false;
+          final sig =
+              '${songs.length}:${songs.isNotEmpty ? songs.first.id : ''}';
+          if (sig != _listPaginationSignature) {
+            _listPaginationSignature = sig;
+            _resetListPagination();
+          }
+        }
+
+        if (songs.isEmpty && _searchQuery.isEmpty) {
+          if (songsState.songs.isNotEmpty) {
+            return _ContentStateWidget(
+              icon: LucideIcons.listFilter,
+              title: l10n.noMatchesFound,
+              subtitle: l10n.allResultsAreHiddenByActive,
+              action: TextButton(
+                onPressed: () => ref
+                    .read(songsProvider.notifier)
+                    .setFileTypeFilter(SongFileTypeFilter.all),
+                child: Text(l10n.clearFilters),
+              ),
+            );
+          }
+          return _buildEmptyState();
+        }
+
+        if (songs.isEmpty && _searchQuery.isNotEmpty) {
+          return _buildNoSearchResultsState();
+        }
+
+        if (isAlbumMode) {
+          if (!_wasInAlbumMode) {
+            _wasInAlbumMode = true;
+            _visibleAlbumCount = _getAlbumPageSize();
+            _albumPaginationSignature = '';
+          }
+          final albumGroups = songsState.albumGroups;
           if (_searchQuery.isNotEmpty) {
-            songs = songs.where((song) {
-              return song.title.toLowerCase().contains(_searchQuery) ||
-                  song.artist.toLowerCase().contains(_searchQuery);
-            }).toList();
-          }
-          _cachedDisplaySongs = songs;
-
-          if (!isAlbumMode) {
-            _wasInAlbumMode = false;
-            final sig =
-                '${songs.length}:${songs.isNotEmpty ? songs.first.id : ''}';
-            if (sig != _listPaginationSignature) {
-              _listPaginationSignature = sig;
-              _resetListPagination();
+            final filteredGroups = <AlbumGroup>[];
+            for (final group in albumGroups) {
+              final filtered = group.songs.where((song) {
+                return song.title.toLowerCase().contains(_searchQuery) ||
+                    song.artist.toLowerCase().contains(_searchQuery);
+              }).toList();
+              if (filtered.isNotEmpty) {
+                filteredGroups.add(
+                  AlbumGroup(
+                    key: group.key,
+                    albumName: group.albumName,
+                    albumArtist: group.albumArtist,
+                    songs: filtered,
+                  ),
+                );
+              }
             }
+            if (filteredGroups.isEmpty) {
+              return _buildNoSearchResultsState();
+            }
+            return TutorialTargetAnchor(
+              target: TutorialTarget.songLibrary,
+              child: _buildAlbumGridView(filteredGroups),
+            );
           }
-
-          if (songs.isEmpty && _searchQuery.isEmpty) {
+          if (albumGroups.isEmpty) {
             return _buildEmptyState();
           }
+          return TutorialTargetAnchor(
+            target: TutorialTarget.songLibrary,
+            child: _buildAlbumGridView(albumGroups),
+          );
+        }
 
-          if (songs.isEmpty && _searchQuery.isNotEmpty) {
-            return _buildNoSearchResultsState();
-          }
+        _alignCurrentSongAfterSongsLoad(songs);
 
-          if (isAlbumMode) {
-            if (!_wasInAlbumMode) {
-              _wasInAlbumMode = true;
-              _visibleAlbumCount = _getAlbumPageSize();
-              _albumPaginationSignature = '';
+        if (_selectedIndex >= songs.length) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) {
+              setState(() => _selectedIndex = 0);
             }
-            final albumGroups = songsState.albumGroups;
-            if (_searchQuery.isNotEmpty) {
-              final filteredGroups = <AlbumGroup>[];
-              for (final group in albumGroups) {
-                final filtered = group.songs.where((song) {
-                  return song.title.toLowerCase().contains(_searchQuery) ||
-                      song.artist.toLowerCase().contains(_searchQuery);
-                }).toList();
-                if (filtered.isNotEmpty) {
-                  filteredGroups.add(
-                    AlbumGroup(
-                      key: group.key,
-                      albumName: group.albumName,
-                      albumArtist: group.albumArtist,
-                      songs: filtered,
-                    ),
-                  );
-                }
-              }
-              if (filteredGroups.isEmpty) {
-                return _buildNoSearchResultsState();
-              }
-              return _buildAlbumGridView(filteredGroups);
-            }
-            if (albumGroups.isEmpty) {
-              return _buildEmptyState();
-            }
-            return _buildAlbumGridView(albumGroups);
-          }
+          });
+        }
 
-          _alignCurrentSongAfterSongsLoad(songs);
+        _syncSelectedTokenForIndex(songs, _selectedIndex);
 
-          if (_selectedIndex >= songs.length) {
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (mounted) {
-                setState(() => _selectedIndex = 0);
-              }
-            });
-          }
+        final tokenToIndexMap = _buildFastIndexMap(songs);
+        final appPrefs = ref.watch(appPreferencesProvider);
 
-          _syncSelectedTokenForIndex(songs, _selectedIndex);
-
-          final tokenToIndexMap = _buildFastIndexMap(songs);
-          final appPrefs = ref.watch(appPreferencesProvider);
-
-          return _buildSongsView(
+        return TutorialTargetAnchor(
+          target: TutorialTarget.songLibrary,
+          child: _buildSongsView(
             songs,
             viewMode,
             tokenToIndexMap,
@@ -347,9 +367,9 @@ class _SongsScreenState extends ConsumerState<SongsScreen>
             swipeActionsEnabled,
             appPrefs.fastIndexEnabled,
             orbitSideOverflow,
-          );
-        },
-      ),
+          ),
+        );
+      },
     );
 
     return ClipRect(
@@ -1942,7 +1962,12 @@ class _SongsScreenState extends ConsumerState<SongsScreen>
     return _ContentStateWidget(
       icon: LucideIcons.music4,
       title: l10n.noMusicYet,
-      subtitle: l10n.addAMusicFolderInSettings,
+      subtitle: l10n.englishForFilipino.musicImportPrivacy,
+      action: FilledButton(
+        onPressed: () => showMusicFolderImport(context),
+        style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
+        child: Text(l10n.englishForFilipino.musicImportChooseFolder),
+      ),
     );
   }
 
@@ -3406,35 +3431,39 @@ class _ContentStateWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            icon,
-            size: context.responsiveIcon(AppConstants.containerSizeLg),
-            color: context.adaptiveTextTertiary.withValues(alpha: 0.5),
-          ),
-          const SizedBox(height: AppConstants.spacingLg),
-          Text(
-            title,
-            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-              color: context.adaptiveTextSecondary,
-              fontWeight: FontWeight.w600,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(AppConstants.spacingLg),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              icon,
+              size: context.responsiveIcon(AppConstants.containerSizeLg),
+              color: context.adaptiveTextTertiary.withValues(alpha: 0.5),
             ),
-          ),
-          const SizedBox(height: AppConstants.spacingSm),
-          Text(
-            subtitle,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: context.adaptiveTextTertiary,
-            ),
-            textAlign: TextAlign.center,
-          ),
-          if (action != null) ...[
             const SizedBox(height: AppConstants.spacingLg),
-            action!,
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                color: context.adaptiveTextSecondary,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: AppConstants.spacingSm),
+            Text(
+              subtitle,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: context.adaptiveTextTertiary,
+              ),
+              textAlign: TextAlign.center,
+            ),
+            if (action != null) ...[
+              const SizedBox(height: AppConstants.spacingLg),
+              action!,
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

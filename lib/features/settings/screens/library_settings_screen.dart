@@ -21,6 +21,7 @@ import 'package:flick/features/settings/screens/duplicate_cleaner_screen.dart';
 import 'package:flick/features/settings/screens/missing_metadata_screen.dart';
 import 'package:flick/features/settings/widgets/settings_widgets.dart';
 import 'package:flick/providers/providers.dart';
+import 'package:flick/providers/music_folder_import_provider.dart';
 import 'package:flick/services/album_art_service.dart';
 import 'package:flick/services/alac_converter_service.dart';
 import 'package:flick/services/android_audio_device_service.dart';
@@ -35,6 +36,7 @@ import 'package:flick/services/music_folder_service.dart';
 import 'package:flick/services/permission_service.dart';
 import 'package:flick/widgets/common/glass_bottom_sheet.dart';
 import 'package:flick/widgets/common/vinyl_record.dart';
+import 'package:flick/widgets/common/music_folder_import_panel.dart';
 import 'package:flick/l10n/settings_l10n.dart';
 import 'package:flick/features/onboarding/tutorial_targets.dart';
 
@@ -57,7 +59,11 @@ class _LibrarySettingsScreenState extends ConsumerState<LibrarySettingsScreen>
   List<MusicFolder> _folders = [];
   final Map<String, FolderEntity> _folderEntities = {};
   int _songCount = 0;
-  bool _isScanning = false;
+  bool _localScanInProgress = false;
+  bool get _isScanning =>
+      _localScanInProgress ||
+      ScanSessionController.instance.isActive ||
+      ref.read(musicFolderImportProvider).isBusy;
   ScanProgress? _scanProgress;
   bool _showBatteryOptimizationNotice = false;
   bool _showAllFilesAccessNotice = false;
@@ -97,6 +103,7 @@ class _LibrarySettingsScreenState extends ConsumerState<LibrarySettingsScreen>
     _refreshCacheSize();
     _refreshWavCacheSize();
     _loadCacheCap();
+    ScanSessionController.instance.session.addListener(_sessionChanged);
   }
 
   @override
@@ -110,6 +117,7 @@ class _LibrarySettingsScreenState extends ConsumerState<LibrarySettingsScreen>
 
   @override
   void dispose() {
+    ScanSessionController.instance.session.removeListener(_sessionChanged);
     WidgetsBinding.instance.removeObserver(this);
     _elapsedTimer?.cancel();
     _elapsedNotifier.dispose();
@@ -117,6 +125,10 @@ class _LibrarySettingsScreenState extends ConsumerState<LibrarySettingsScreen>
     _vinylController.dispose();
     _scanStopwatch.stop();
     super.dispose();
+  }
+
+  void _sessionChanged() {
+    if (mounted) setState(() {});
   }
 
   Future<void> _syncFoldersToDatabase() async {
@@ -451,39 +463,8 @@ class _LibrarySettingsScreenState extends ConsumerState<LibrarySettingsScreen>
   }
 
   Future<void> _addFolder() async {
-    final tutorial = ref.read(tutorialProvider.notifier);
-    tutorial.setPaused(true);
-    try {
-      // The folder picker grants access to the selected tree itself via SAF,
-      // so adding a folder does not require broad storage permission. The
-      // persisted read grant is enough; write access is requested but optional.
-      final folder = await _folderService.addFolder();
-      tutorial.setPaused(false);
-      if (folder != null) {
-        await _loadLibraryData();
-        await _scanFolder(folder.uri, folder.displayName);
-      }
-    } on FolderAlreadyExistsException catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showFlickSnackBar(
-          SnackBar(
-            content: Text(e.message),
-            duration: const Duration(seconds: 3),
-          ),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showFlickSnackBar(SnackBar(content: Text(l10n.failedToAddFolder(e))));
-      }
-    } finally {
-      tutorial.setPaused(false);
-      if (mounted) {
-        if (_songCount > 0) tutorial.onAction(TutorialAction.libraryReady);
-      }
-    }
+    await showMusicFolderImport(context);
+    if (mounted) await _loadLibraryData();
   }
 
   Future<void> _removeFolder(MusicFolder folder) async {
@@ -507,8 +488,9 @@ class _LibrarySettingsScreenState extends ConsumerState<LibrarySettingsScreen>
     bool includeProgressInSummary = true,
     Future<void> Function()? artworkBackfill,
   }) async {
+    if (_isScanning) return;
     setState(() {
-      _isScanning = true;
+      _localScanInProgress = true;
       _scanProgress = null;
     });
     _scanStopwatch.reset();
@@ -597,7 +579,7 @@ class _LibrarySettingsScreenState extends ConsumerState<LibrarySettingsScreen>
         _scanProgressNotifier.value = null;
       }
       setState(() {
-        _isScanning = false;
+        _localScanInProgress = false;
         if (!showUnavailable || !_scanOverlayOpen) _scanProgress = null;
       });
       if (showUnavailableNotice) {
@@ -679,20 +661,6 @@ class _LibrarySettingsScreenState extends ConsumerState<LibrarySettingsScreen>
       controller.skipRequests.removeListener(onSkipRequest);
       controller.postProcessing.value = false;
     }
-  }
-
-  Future<void> _scanFolder(String uri, String displayName) {
-    return _runScanSession(
-      title: displayName,
-      kind: ScanSessionKind.scan,
-      onCancel: _scannerService.cancelScan,
-      run: () => _scannerService.scanFolder(
-        uri,
-        displayName,
-        promptForMediaAccess: true,
-      ),
-      artworkBackfill: () => _scannerService.awaitArtworkBackfill(uri),
-    );
   }
 
   Future<void> _rescanAllFolders({ScanMode mode = ScanMode.quick}) {
@@ -1106,7 +1074,7 @@ class _LibrarySettingsScreenState extends ConsumerState<LibrarySettingsScreen>
                           Navigator.of(context).pop();
                           _scanProgressNotifier.value = null;
                           setState(() {
-                            _isScanning = false;
+                            _localScanInProgress = false;
                             _scanProgress = null;
                           });
                         },
@@ -1984,6 +1952,13 @@ class _LibrarySettingsScreenState extends ConsumerState<LibrarySettingsScreen>
 
   @override
   Widget build(BuildContext context) {
+    final importState = ref.watch(musicFolderImportProvider);
+    ref.listen(musicFolderImportProvider, (previous, next) {
+      if (previous?.folderUri != next.folderUri ||
+          (previous?.isBusy == true && !next.isBusy)) {
+        _loadLibraryData();
+      }
+    });
     final libraryScanPreferences = ref.watch(libraryScanPreferencesProvider);
     final appPreferences = ref.watch(appPreferencesProvider);
 
@@ -2155,8 +2130,15 @@ class _LibrarySettingsScreenState extends ConsumerState<LibrarySettingsScreen>
                 ),
               ],
               const SettingsDivider(),
-              if (_isScanning) ...[
+              if (_localScanInProgress) ...[
                 _buildScanningIndicator(),
+                const SettingsDivider(),
+              ],
+              if (importState.isBusy) ...[
+                const Padding(
+                  padding: EdgeInsets.all(16),
+                  child: MusicFolderImportPanel(),
+                ),
                 const SettingsDivider(),
               ],
               AnimatedSize(

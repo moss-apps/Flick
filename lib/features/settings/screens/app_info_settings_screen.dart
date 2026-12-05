@@ -822,7 +822,6 @@ class _AppInfoSettingsScreenState extends ConsumerState<AppInfoSettingsScreen>
                 title: l10n.englishForFilipino.viewOnboarding,
                 subtitle: l10n.replayTheTutorialAndFeatureGuide,
                 onTap: () {
-                  ref.read(onboardingCompletedProvider.notifier).reset();
                   Navigator.of(context).push(
                     MaterialPageRoute<void>(
                       builder: (_) => const OnboardingScreen(),

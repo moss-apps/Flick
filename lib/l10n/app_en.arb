@@ -86,7 +86,7 @@
   "tourPickerBody": "Choose a short guide. Try the real controls, or continue at your own pace.",
   "tourWelcomeTitle": "Your music, one step away",
   "tourWelcomeBody": "Find a song, play it, and meet your player. You can use the real controls, continue without trying them, or leave at any time.",
-  "tourAddBody": "No music yet? Open Library settings and choose Add music folder. Scanning may take a while. Cancel, deny permission, or continue without adding anything — you can return later.",
+  "tourAddBody": "Choose a music folder to scan just that folder. You can cancel the picker or continue without adding anything. Songs and player controls will be here when your library is ready.",
   "tourSearchBody": "Type a song or artist into the highlighted search field. Search lives in its own tab when you add it to your navigation. Continue if you would rather browse.",
   "tourPlayTitle": "Pick something to play",
   "tourPlayBody": "Tap a song you want to hear. The guide moves on when playback starts. Nothing starts automatically; if music is unavailable or playback fails, you can still continue.",
@@ -117,6 +117,41 @@
   "tourOpenAudio": "Open Audio settings",
   "tourActionConfirmed": "Got it. On to the next step.",
   "tourUnavailable": "Control not visible? You can continue, or use the manual below.",
+  "onboardingShowMeAround": "Show me around",
+  "onboardingStartListening": "Start listening",
+  "onboardingExplore": "Explore Flick",
+  "musicImportChooseFolder": "Choose music folder",
+  "musicImportChooseAnother": "Choose another folder",
+  "musicImportPrivacy": "Only the folder you choose is scanned. Add more folders later in Settings.",
+  "musicImportPicking": "Choose a folder in the system picker. You can cancel and come back later.",
+  "musicImportScanning": "Scanning your music. You can keep exploring while it runs.",
+  "musicImportStopping": "Stopping the scan…",
+  "musicImportEmpty": "No supported music found in this folder. Try another folder.",
+  "musicImportCancelled": "Import cancelled. Any songs already imported stay in your library. Try again whenever you like.",
+  "musicImportUnavailable": "This folder is unavailable. Reconnect the storage and retry, or choose the folder again to restore access.",
+  "musicImportFailed": "Could not import this folder. Check that it is accessible, then retry or choose another folder.",
+  "musicImportOverlapping": "This folder overlaps one already in your library. Choose a different folder, or rescan the existing one in Settings.",
+  "musicImportBusy": "Another library task is running. Wait for it to finish or stop it before importing.",
+  "musicImportInterrupted": "The last import was interrupted. Retry to scan this folder again, or choose another folder.",
+  "musicImportLibraryCount": "{count, plural, =0{No songs in your library yet.} one{1 song in your library.} other{{count} songs in your library.}}",
+  "@musicImportLibraryCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "musicImportFound": "{count, plural, one{1 song found} other{{count} songs found}}",
+  "@musicImportFound": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "musicImportProcessed": "{processed} of {total} files processed",
+  "@musicImportProcessed": {
+    "placeholders": {
+      "processed": { "type": "int" },
+      "total": { "type": "int" }
+    }
+  },
   "filipinoDonationNote": "Thank you for supporting Flick.",
   "@filipinoDonationNote": {
     "description": "Personal note shown only in the Taglish locale, above the donation cards."
@@ -250,10 +285,6 @@
   "add": "Add",
   "@add": {
     "description": "lib/features/settings/screens/equalizer_screen.dart:3016"
-  },
-  "addAMusicFolderInSettings": "Add a music folder in Settings",
-  "@addAMusicFolderInSettings": {
-    "description": "lib/features/songs/screens/songs_screen.dart:1847"
   },
   "addANextTrackButton": "Add a next-track button",
   "@addANextTrackButton": {
@@ -4242,15 +4273,6 @@
   "@failedToActivateFallback": {
     "description": "lib/widgets/uac2/uac2_fallback_manager.dart:61"
   },
-  "failedToAddFolder": "Failed to add folder: {e}",
-  "@failedToAddFolder": {
-    "description": "lib/features/settings/screens/library_settings_screen.dart:488",
-    "placeholders": {
-      "e": {
-        "type": "Object"
-      }
-    }
-  },
   "failedToAddToFavorites": "Failed to add \"{arg1}\" to favorites",
   "@failedToAddToFavorites": {
     "description": "lib/features/songs/screens/songs_screen.dart:1289",
@@ -4933,10 +4955,6 @@
   "geometry": "Geometry",
   "@geometry": {
     "description": "lib/features/settings/screens/orbit_settings_screen.dart:21"
-  },
-  "getStarted": "Get Started",
-  "@getStarted": {
-    "description": "lib/features/onboarding/screens/onboarding_screen.dart:269"
   },
   "getTheLatestApkFromFlick": "Get the latest APK from flick-player.site",
   "@getTheLatestApkFromFlick": {
@@ -7211,7 +7229,7 @@
   "@onboardingBrowseTitle": {
     "description": "lib/features/onboarding/screens/onboarding_screen.dart:43"
   },
-  "onboardingLibraryBody": "Head to Settings and tap\nMusic Folders to scan your\ndevice. Supports MP3, FLAC,\nAAC, WAV, and more.",
+  "onboardingLibraryBody": "Choose where your music lives.\nFlick scans that folder for MP3,\nFLAC, AAC, WAV, and more.\nYou can also do this later.",
   "@onboardingLibraryBody": {
     "description": "lib/features/onboarding/screens/onboarding_screen.dart:38"
   },
@@ -7227,11 +7245,11 @@
   "@onboardingPlaybackTitle": {
     "description": "lib/features/onboarding/screens/onboarding_screen.dart:49"
   },
-  "onboardingReadyBody": "Start exploring your music.\nSit back, relax, and enjoy\nthe sound of Flick Player.",
+  "onboardingReadyBody": "Take a short tour of the controls,\nor explore at your own pace.\nNothing plays automatically.",
   "@onboardingReadyBody": {
     "description": "lib/features/onboarding/screens/onboarding_screen.dart:56"
   },
-  "onboardingReadyTitle": "You're\nAll Set",
+  "onboardingReadyTitle": "Ready When\nYou Are",
   "@onboardingReadyTitle": {
     "description": "lib/features/onboarding/screens/onboarding_screen.dart:55"
   },
@@ -10753,6 +10771,10 @@
         "type": "String"
       }
     }
+  },
+  "tidalForTestingOnly": "For testing only. TIDAL is not available in the Philippines yet, so this integration is unverified. Sign-in, library sync, and playback may not work as expected.",
+  "@tidalForTestingOnly": {
+    "description": "lib/features/settings/screens/network_server_edit_screen.dart"
   },
   "tidalManifestDecodeFailed": "Could not decode the Tidal manifest for track {trackId}: {error}",
   "@tidalManifestDecodeFailed": {

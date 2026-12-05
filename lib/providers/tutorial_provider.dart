@@ -149,12 +149,14 @@ enum TutorialStep {
 List<TutorialStep> _steps(TutorialGuide guide, bool includeAddMusic) =>
     switch (guide) {
       TutorialGuide.core => [
-        TutorialStep.welcome,
-        if (includeAddMusic) TutorialStep.addMusic,
-        TutorialStep.searchEntry,
-        TutorialStep.playSong,
-        TutorialStep.miniPlayer,
-        TutorialStep.fullPlayerHint,
+        if (includeAddMusic)
+          TutorialStep.addMusic
+        else ...[
+          TutorialStep.searchEntry,
+          TutorialStep.playSong,
+          TutorialStep.miniPlayer,
+          TutorialStep.fullPlayerHint,
+        ],
         TutorialStep.finish,
       ],
       TutorialGuide.library => const [
@@ -186,7 +188,6 @@ class TutorialState {
     this.active = false,
     this.currentStep = 0,
     this.completed = false,
-    this.autoStartPending = false,
     this.guide = TutorialGuide.core,
     this.picker = false,
     this.includeAddMusic = true,
@@ -197,7 +198,6 @@ class TutorialState {
   final bool active;
   final int currentStep;
   final bool completed;
-  final bool autoStartPending;
   final TutorialGuide guide;
   final bool picker;
   final bool includeAddMusic;
@@ -212,7 +212,6 @@ class TutorialState {
     bool? active,
     int? currentStep,
     bool? completed,
-    bool? autoStartPending,
     TutorialGuide? guide,
     bool? picker,
     bool? includeAddMusic,
@@ -223,7 +222,6 @@ class TutorialState {
     active: active ?? this.active,
     currentStep: currentStep ?? this.currentStep,
     completed: completed ?? this.completed,
-    autoStartPending: autoStartPending ?? this.autoStartPending,
     guide: guide ?? this.guide,
     picker: picker ?? this.picker,
     includeAddMusic: includeAddMusic ?? this.includeAddMusic,
@@ -263,44 +261,23 @@ class TutorialNotifier extends Notifier<TutorialState> {
     state = state.copyWith(
       progress: progress,
       completed: progress[TutorialGuide.core] == TutorialProgress.completed,
-      autoStartPending:
-          state.autoStartPending && !progress.containsKey(TutorialGuide.core),
     );
   }
 
-  void flagAutoStart() {
-    if (state.progress.containsKey(TutorialGuide.core)) return;
-    state = state.copyWith(autoStartPending: true);
-  }
-
-  void start({TutorialGuide guide = TutorialGuide.core}) {
+  void start({TutorialGuide guide = TutorialGuide.core, bool hasMusic = true}) {
     state = state.copyWith(
       active: true,
       guide: guide,
       currentStep: 0,
       picker: false,
-      autoStartPending: false,
       actionConfirmed: false,
       paused: false,
-      includeAddMusic: true,
-    );
-  }
-
-  void showPicker() => state = state.copyWith(
-    active: true,
-    picker: true,
-    autoStartPending: false,
-    paused: false,
-  );
-  void beginCore({required bool hasMusic}) {
-    if (!state.active || state.step != TutorialStep.welcome) return;
-    state = state.copyWith(
       includeAddMusic: !hasMusic,
-      currentStep: 1,
-      actionConfirmed: false,
     );
   }
 
+  void showPicker() =>
+      state = state.copyWith(active: true, picker: true, paused: false);
   void nextStep() {
     if (!state.active || state.picker) return;
     if (state.isLastStep) {
@@ -328,6 +305,15 @@ class TutorialNotifier extends Notifier<TutorialState> {
         ? TutorialAction.libraryReady
         : state.step.action;
     if (expected != action) return;
+    if (state.guide == TutorialGuide.core &&
+        state.step == TutorialStep.addMusic) {
+      state = state.copyWith(
+        includeAddMusic: false,
+        currentStep: 0,
+        actionConfirmed: true,
+      );
+      return;
+    }
     nextStep();
     state = state.copyWith(actionConfirmed: true);
   }
@@ -354,7 +340,6 @@ class TutorialNotifier extends Notifier<TutorialState> {
     state = state.copyWith(
       active: false,
       picker: false,
-      autoStartPending: false,
       paused: false,
       progress: progress,
       completed: progress[TutorialGuide.core] == TutorialProgress.completed,

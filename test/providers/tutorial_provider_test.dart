@@ -17,13 +17,15 @@ void main() {
   test(
     'core adapts to an empty or populated library without playing anything',
     () {
-      notifier.start();
-      notifier.beginCore(hasMusic: false);
+      notifier.start(hasMusic: false);
       expect(container.read(tutorialProvider).step, TutorialStep.addMusic);
+      expect(
+        container.read(tutorialProvider).steps,
+        isNot(contains(TutorialStep.playSong)),
+      );
       notifier.onAction(TutorialAction.libraryReady);
       expect(container.read(tutorialProvider).step, TutorialStep.searchEntry);
-      notifier.start();
-      notifier.beginCore(hasMusic: true);
+      notifier.start(hasMusic: true);
       expect(container.read(tutorialProvider).step, TutorialStep.searchEntry);
       expect(
         container.read(tutorialProvider).steps,
@@ -35,8 +37,7 @@ void main() {
   test(
     'only the relevant action advances; pauses and inactive sessions ignore actions',
     () {
-      notifier.start();
-      notifier.beginCore(hasMusic: true);
+      notifier.start(hasMusic: true);
       notifier.onAction(TutorialAction.playerOpened);
       expect(container.read(tutorialProvider).step, TutorialStep.searchEntry);
       notifier.setPaused(true);
@@ -77,7 +78,7 @@ void main() {
   );
 
   test(
-    'dismissal is not completion, persists independently, and suppresses auto-start',
+    'dismissal is not completion and each guide persists independently',
     () async {
       notifier.start();
       await notifier.skip();
@@ -86,8 +87,6 @@ void main() {
         container.read(tutorialProvider).progress[TutorialGuide.core],
         TutorialProgress.dismissed,
       );
-      notifier.flagAutoStart();
-      expect(container.read(tutorialProvider).autoStartPending, isFalse);
       notifier.start(guide: TutorialGuide.audio);
       await notifier.complete();
       expect(container.read(tutorialProvider).completed, isFalse);
@@ -119,12 +118,10 @@ void main() {
       container.dispose();
       container = ProviderContainer();
       notifier = container.read(tutorialProvider.notifier);
-      notifier.flagAutoStart();
       notifier.start(guide: TutorialGuide.library);
       notifier.nextStep();
       await Future<void>.delayed(Duration.zero);
       expect(container.read(tutorialProvider).completed, isTrue);
-      expect(container.read(tutorialProvider).autoStartPending, isFalse);
       expect(container.read(tutorialProvider).guide, TutorialGuide.library);
       expect(
         container.read(tutorialProvider).step,

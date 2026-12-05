@@ -1,0 +1,373 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:flick/l10n/l10n.dart';
+import 'package:flick/services/library_scanner_service.dart';
+import 'package:flick/services/music_folder_service.dart';
+import 'package:flick/services/scan_session_controller.dart';
+
+import 'library_scanner_provider.dart';
+import 'songs_provider.dart';
+
+final musicFolderServiceProvider = Provider<MusicFolderService>(
+  (ref) => MusicFolderService(),
+);
+
+enum MusicFolderImportStatus {
+  idle,
+  picking,
+  scanning,
+  stopping,
+  imported,
+  empty,
+  cancelled,
+  unavailable,
+  failed,
+  overlapping,
+  busy,
+  interrupted,
+}
+
+class MusicFolderImportState {
+  const MusicFolderImportState({
+    this.status = MusicFolderImportStatus.idle,
+    this.folderUri,
+    this.folderName,
+    this.progress,
+    this.scanProgress,
+  });
+
+  final MusicFolderImportStatus status;
+  final String? folderUri;
+  final String? folderName;
+  final ScanProgress? progress;
+
+  /// Retains song-scan counters when [progress] switches to artwork work.
+  final ScanProgress? scanProgress;
+
+  bool get isBusy =>
+      status == MusicFolderImportStatus.picking ||
+      status == MusicFolderImportStatus.scanning ||
+      status == MusicFolderImportStatus.stopping;
+}
+
+/// Owns folder selection and its scan, not the screen that started it.
+///
+/// SAF grants, scan routing, metadata and artwork still use the existing
+/// services. A durable checkpoint offers an explicit retry after process death;
+/// reopening Flick never silently starts a scan or a permission prompt.
+class MusicFolderImportNotifier extends Notifier<MusicFolderImportState> {
+  static const checkpointKey = 'music_folder_import_pending';
+  final _session = ScanSessionController.instance;
+  LibraryScannerService? _scanner;
+  int? _generation;
+  bool _stopped = false;
+  int _operation = 0;
+  Completer<void>? _stopSignal;
+
+  @override
+  MusicFolderImportState build() {
+    Future.microtask(_restoreCheckpoint);
+    ref.onDispose(() {
+      if (_generation case final generation?
+          when _session.isCurrent(generation)) {
+        _scanner?.cancelScan();
+        _session.end(generation);
+      }
+      if (_stopSignal case final signal? when !signal.isCompleted) {
+        signal.complete();
+      }
+    });
+    return const MusicFolderImportState();
+  }
+
+  Future<void> _restoreCheckpoint() async {
+    final operation = _operation;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (!ref.mounted || operation != _operation) return;
+      final saved = prefs.getString(checkpointKey);
+      if (saved == null) return;
+      final dynamic decoded = jsonDecode(saved);
+      if (decoded is! Map ||
+          decoded['uri'] is! String ||
+          (decoded['uri'] as String).trim().isEmpty ||
+          decoded['name'] is! String ||
+          (decoded['name'] as String).trim().isEmpty) {
+        await prefs.remove(checkpointKey);
+        return;
+      }
+      state = MusicFolderImportState(
+        status: MusicFolderImportStatus.interrupted,
+        folderUri: decoded['uri'] as String,
+        folderName: decoded['name'] as String,
+      );
+    } catch (error) {
+      // A malformed checkpoint or unavailable preferences must not block import.
+      debugPrint('Could not restore music import: $error');
+    }
+  }
+
+  bool _canStart() {
+    if (state.isBusy) return false;
+    if (_session.isActive) {
+      state = MusicFolderImportState(
+        status: MusicFolderImportStatus.busy,
+        folderUri: state.folderUri,
+        folderName: state.folderName,
+      );
+      return false;
+    }
+    return true;
+  }
+
+  Future<void> chooseFolder() async {
+    if (!_canStart()) return;
+    _operation++;
+    final previous = state;
+    state = MusicFolderImportState(
+      status: MusicFolderImportStatus.picking,
+      folderUri: previous.folderUri,
+      folderName: previous.folderName,
+    );
+    try {
+      // No broad storage permission is required to select a SAF tree.
+      final folder = await ref.read(musicFolderServiceProvider).addFolder();
+      if (!ref.mounted) return;
+      if (folder == null) {
+        state = MusicFolderImportState(
+          status: MusicFolderImportStatus.cancelled,
+          folderUri: previous.folderUri,
+          folderName: previous.folderName,
+        );
+        return;
+      }
+      await _scan(folder.uri, folder.displayName);
+    } on FolderAlreadyExistsException {
+      if (ref.mounted) {
+        state = MusicFolderImportState(
+          status: MusicFolderImportStatus.overlapping,
+          folderUri: previous.folderUri,
+          folderName: previous.folderName,
+        );
+      }
+    } catch (error, stack) {
+      debugPrint('Music folder import failed: $error\n$stack');
+      if (ref.mounted) {
+        state = MusicFolderImportState(
+          status: MusicFolderImportStatus.failed,
+          folderUri: previous.folderUri,
+          folderName: previous.folderName,
+        );
+      }
+    }
+  }
+
+  Future<void> retry() async {
+    if (!_canStart()) return;
+    final uri = state.folderUri;
+    final name = state.folderName;
+    if (uri == null || name == null) return chooseFolder();
+    _operation++;
+    await _scan(uri, name);
+  }
+
+  void _requestStop() {
+    _stopped = true;
+    _scanner?.cancelScan();
+    if (_stopSignal case final signal? when !signal.isCompleted) {
+      signal.complete();
+    }
+    if (ref.mounted && state.status == MusicFolderImportStatus.scanning) {
+      state = MusicFolderImportState(
+        status: MusicFolderImportStatus.stopping,
+        folderUri: state.folderUri,
+        folderName: state.folderName,
+        progress: state.progress,
+        scanProgress: state.scanProgress,
+      );
+    }
+  }
+
+  void stop() {
+    _requestStop();
+    if (_generation case final generation?
+        when _session.isCurrent(generation)) {
+      _session.end(generation);
+    }
+  }
+
+  Future<void> _scan(String uri, String name) async {
+    // Another Settings job can start while the Android picker is open.
+    if (_session.isActive) {
+      state = MusicFolderImportState(
+        status: MusicFolderImportStatus.busy,
+        folderUri: uri,
+        folderName: name,
+      );
+      return;
+    }
+    _stopped = false;
+    _stopSignal = Completer<void>();
+    state = MusicFolderImportState(
+      status: MusicFolderImportStatus.scanning,
+      folderUri: uri,
+      folderName: name,
+    );
+    ScanProgress? last;
+    var result = MusicFolderImportStatus.failed;
+    SharedPreferences? prefs;
+    try {
+      prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        checkpointKey,
+        jsonEncode({'uri': uri, 'name': name}),
+      );
+      if (!ref.mounted || _stopped) return;
+      if (_session.isActive) {
+        result = MusicFolderImportStatus.busy;
+        return;
+      }
+      final scanner = ref.read(libraryScannerServiceProvider);
+      _scanner = scanner;
+      final generation = _generation = _session.begin(
+        title: name,
+        kind: ScanSessionKind.scan,
+        onCancel: _requestStop,
+      );
+      // Embedded import surfaces have no full-screen scan overlay to minimize.
+      // The existing pill takes over as soon as the user reaches the shell.
+      _session.overlayDismissed(generation);
+      await for (final progress in scanner.scanFolder(
+        uri,
+        name,
+        promptForMediaAccess: true,
+      )) {
+        if (!ref.mounted || !_session.isCurrent(generation) || _stopped) break;
+        last = progress;
+        _publish(uri, name, generation, progress);
+        if (progress.isComplete) break;
+      }
+      if (_stopped || !_session.isCurrent(generation)) {
+        result = MusicFolderImportStatus.cancelled;
+      } else if (last?.isComplete == true) {
+        if (last!.unavailable) {
+          result = MusicFolderImportStatus.unavailable;
+        } else {
+          await _waitForArtwork(uri, name, generation, last);
+          result = _stopped || !_session.isCurrent(generation)
+              ? MusicFolderImportStatus.cancelled
+              : last.songsFound > 0
+              ? MusicFolderImportStatus.imported
+              : MusicFolderImportStatus.empty;
+          if (result == MusicFolderImportStatus.imported ||
+              result == MusicFolderImportStatus.empty) {
+            _session.markCompleted();
+          }
+        }
+      }
+    } catch (error, stack) {
+      debugPrint('Music folder scan failed: $error\n$stack');
+    } finally {
+      if (_generation case final generation?) _session.end(generation);
+      _generation = null;
+      _scanner = null;
+      // Leave the checkpoint intact if the owning container is torn down.
+      if (ref.mounted) {
+        try {
+          await prefs?.remove(checkpointKey);
+        } catch (error) {
+          debugPrint('Could not clear music import checkpoint: $error');
+        }
+        if (ref.mounted) {
+          ref.invalidate(librarySongCountProvider);
+          ref.invalidate(musicFoldersProvider);
+          state = MusicFolderImportState(
+            status: _stopped ? MusicFolderImportStatus.cancelled : result,
+            folderUri: uri,
+            folderName: name,
+            progress: last,
+          );
+        }
+      }
+    }
+  }
+
+  void _publish(
+    String uri,
+    String name,
+    int generation,
+    ScanProgress progress, {
+    ScanProgress? scanProgress,
+  }) {
+    _session.update(generation, progress);
+    state = MusicFolderImportState(
+      status: MusicFolderImportStatus.scanning,
+      folderUri: uri,
+      folderName: name,
+      progress: progress,
+      scanProgress: scanProgress,
+    );
+  }
+
+  Future<void> _waitForArtwork(
+    String uri,
+    String name,
+    int generation,
+    ScanProgress last,
+  ) async {
+    final scanner = _scanner!;
+    _session.postProcessing.value = true;
+    final skipped = Completer<void>();
+    void onSkip() {
+      if (!skipped.isCompleted) skipped.complete();
+    }
+
+    void onProgress() {
+      final art = scanner.artworkBackfillProgress.value;
+      if (art == null || !ref.mounted || !_session.isCurrent(generation)) {
+        return;
+      }
+      _publish(
+        uri,
+        name,
+        generation,
+        last.copyWith(
+          phase: l10n.englishForFilipino.loadingArtwork,
+          filesProcessed: art.completed,
+          totalFiles: art.total,
+          isComplete: false,
+        ),
+        scanProgress: last,
+      );
+    }
+
+    scanner.artworkBackfillProgress.addListener(onProgress);
+    _session.skipRequests.addListener(onSkip);
+    onProgress();
+    try {
+      await Future.any<void>([
+        scanner.awaitArtworkBackfill(uri).catchError((Object error) {
+          debugPrint('Artwork backfill wait failed: $error');
+        }),
+        skipped.future,
+        _stopSignal!.future,
+      ]);
+    } finally {
+      scanner.artworkBackfillProgress.removeListener(onProgress);
+      _session.skipRequests.removeListener(onSkip);
+      if (_session.isCurrent(generation)) {
+        _session.postProcessing.value = false;
+      }
+    }
+  }
+}
+
+final musicFolderImportProvider =
+    NotifierProvider<MusicFolderImportNotifier, MusicFolderImportState>(
+      MusicFolderImportNotifier.new,
+    );

@@ -556,7 +556,7 @@ abstract class AppLocalizations {
   /// No description provided for @tourAddBody.
   ///
   /// In en, this message translates to:
-  /// **'No music yet? Open Library settings and choose Add music folder. Scanning may take a while. Cancel, deny permission, or continue without adding anything — you can return later.'**
+  /// **'Choose a music folder to scan just that folder. You can cancel the picker or continue without adding anything. Songs and player controls will be here when your library is ready.'**
   String get tourAddBody;
 
   /// No description provided for @tourSearchBody.
@@ -738,6 +738,120 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Control not visible? You can continue, or use the manual below.'**
   String get tourUnavailable;
+
+  /// No description provided for @onboardingShowMeAround.
+  ///
+  /// In en, this message translates to:
+  /// **'Show me around'**
+  String get onboardingShowMeAround;
+
+  /// No description provided for @onboardingStartListening.
+  ///
+  /// In en, this message translates to:
+  /// **'Start listening'**
+  String get onboardingStartListening;
+
+  /// No description provided for @onboardingExplore.
+  ///
+  /// In en, this message translates to:
+  /// **'Explore Flick'**
+  String get onboardingExplore;
+
+  /// No description provided for @musicImportChooseFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose music folder'**
+  String get musicImportChooseFolder;
+
+  /// No description provided for @musicImportChooseAnother.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose another folder'**
+  String get musicImportChooseAnother;
+
+  /// No description provided for @musicImportPrivacy.
+  ///
+  /// In en, this message translates to:
+  /// **'Only the folder you choose is scanned. Add more folders later in Settings.'**
+  String get musicImportPrivacy;
+
+  /// No description provided for @musicImportPicking.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a folder in the system picker. You can cancel and come back later.'**
+  String get musicImportPicking;
+
+  /// No description provided for @musicImportScanning.
+  ///
+  /// In en, this message translates to:
+  /// **'Scanning your music. You can keep exploring while it runs.'**
+  String get musicImportScanning;
+
+  /// No description provided for @musicImportStopping.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopping the scan…'**
+  String get musicImportStopping;
+
+  /// No description provided for @musicImportEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No supported music found in this folder. Try another folder.'**
+  String get musicImportEmpty;
+
+  /// No description provided for @musicImportCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Import cancelled. Any songs already imported stay in your library. Try again whenever you like.'**
+  String get musicImportCancelled;
+
+  /// No description provided for @musicImportUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'This folder is unavailable. Reconnect the storage and retry, or choose the folder again to restore access.'**
+  String get musicImportUnavailable;
+
+  /// No description provided for @musicImportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not import this folder. Check that it is accessible, then retry or choose another folder.'**
+  String get musicImportFailed;
+
+  /// No description provided for @musicImportOverlapping.
+  ///
+  /// In en, this message translates to:
+  /// **'This folder overlaps one already in your library. Choose a different folder, or rescan the existing one in Settings.'**
+  String get musicImportOverlapping;
+
+  /// No description provided for @musicImportBusy.
+  ///
+  /// In en, this message translates to:
+  /// **'Another library task is running. Wait for it to finish or stop it before importing.'**
+  String get musicImportBusy;
+
+  /// No description provided for @musicImportInterrupted.
+  ///
+  /// In en, this message translates to:
+  /// **'The last import was interrupted. Retry to scan this folder again, or choose another folder.'**
+  String get musicImportInterrupted;
+
+  /// No description provided for @musicImportLibraryCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No songs in your library yet.} one{1 song in your library.} other{{count} songs in your library.}}'**
+  String musicImportLibraryCount(int count);
+
+  /// No description provided for @musicImportFound.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 song found} other{{count} songs found}}'**
+  String musicImportFound(int count);
+
+  /// No description provided for @musicImportProcessed.
+  ///
+  /// In en, this message translates to:
+  /// **'{processed} of {total} files processed'**
+  String musicImportProcessed(int processed, int total);
 
   /// Personal note shown only in the Taglish locale, above the donation cards.
   ///
@@ -924,12 +1038,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Add'**
   String get add;
-
-  /// lib/features/songs/screens/songs_screen.dart:1847
-  ///
-  /// In en, this message translates to:
-  /// **'Add a music folder in Settings'**
-  String get addAMusicFolderInSettings;
 
   /// lib/features/settings/widgets/mini_player_customization.dart:185
   ///
@@ -6205,12 +6313,6 @@ abstract class AppLocalizations {
   /// **'Failed to activate fallback'**
   String get failedToActivateFallback;
 
-  /// lib/features/settings/screens/library_settings_screen.dart:488
-  ///
-  /// In en, this message translates to:
-  /// **'Failed to add folder: {e}'**
-  String failedToAddFolder(Object e);
-
   /// lib/features/songs/screens/songs_screen.dart:1289
   ///
   /// In en, this message translates to:
@@ -7026,12 +7128,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Geometry'**
   String get geometry;
-
-  /// lib/features/onboarding/screens/onboarding_screen.dart:269
-  ///
-  /// In en, this message translates to:
-  /// **'Get Started'**
-  String get getStarted;
 
   /// lib/features/settings/screens/app_info_settings_screen.dart:639
   ///
@@ -9861,7 +9957,7 @@ abstract class AppLocalizations {
   /// lib/features/onboarding/screens/onboarding_screen.dart:38
   ///
   /// In en, this message translates to:
-  /// **'Head to Settings and tap\nMusic Folders to scan your\ndevice. Supports MP3, FLAC,\nAAC, WAV, and more.'**
+  /// **'Choose where your music lives.\nFlick scans that folder for MP3,\nFLAC, AAC, WAV, and more.\nYou can also do this later.'**
   String get onboardingLibraryBody;
 
   /// lib/features/onboarding/screens/onboarding_screen.dart:37
@@ -9885,13 +9981,13 @@ abstract class AppLocalizations {
   /// lib/features/onboarding/screens/onboarding_screen.dart:56
   ///
   /// In en, this message translates to:
-  /// **'Start exploring your music.\nSit back, relax, and enjoy\nthe sound of Flick Player.'**
+  /// **'Take a short tour of the controls,\nor explore at your own pace.\nNothing plays automatically.'**
   String get onboardingReadyBody;
 
   /// lib/features/onboarding/screens/onboarding_screen.dart:55
   ///
   /// In en, this message translates to:
-  /// **'You\'re\nAll Set'**
+  /// **'Ready When\nYou Are'**
   String get onboardingReadyTitle;
 
   /// lib/features/onboarding/screens/onboarding_screen.dart:31
@@ -14489,6 +14585,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Track {trackId} is encrypted (HiRes/MQA). Only unencrypted HiFi lossless is supported.'**
   String tidalEncryptedTrack(String trackId);
+
+  /// lib/features/settings/screens/network_server_edit_screen.dart
+  ///
+  /// In en, this message translates to:
+  /// **'For testing only. TIDAL is not available in the Philippines yet, so this integration is unverified. Sign-in, library sync, and playback may not work as expected.'**
+  String get tidalForTestingOnly;
 
   /// l10n pass: user-visible service error
   ///

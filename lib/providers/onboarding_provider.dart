@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 class OnboardingCompletedNotifier extends Notifier<bool> {
   static const _prefKey = 'onboarding_completed';
   bool _initialized = false;
+  int _revision = 0;
 
   @override
   bool build() {
@@ -17,12 +18,13 @@ class OnboardingCompletedNotifier extends Notifier<bool> {
   Future<void> _loadPreference() async {
     final prefs = await SharedPreferences.getInstance();
     final value = prefs.getBool(_prefKey) ?? false;
-    if (!ref.mounted) return;
+    if (!ref.mounted || _revision != 0) return;
     state = value;
   }
 
   Future<void> complete() async {
     if (state) return;
+    _revision++;
     state = true;
 
     final prefs = await SharedPreferences.getInstance();
@@ -30,6 +32,7 @@ class OnboardingCompletedNotifier extends Notifier<bool> {
   }
 
   Future<void> reset() async {
+    _revision++;
     state = false;
 
     final prefs = await SharedPreferences.getInstance();

@@ -63,6 +63,12 @@ final libraryChangeRevisionProvider = StreamProvider.autoDispose<int>((ref) {
   return controller.stream;
 });
 
+/// Readiness must not depend on search, sorting, or the active file-type filter.
+final librarySongCountProvider = FutureProvider.autoDispose<int>((ref) {
+  ref.watch(libraryChangeRevisionProvider);
+  return ref.watch(songRepositoryProvider).getSongCount();
+});
+
 /// Sort options for the song list.
 enum SongSortOption {
   albumArtist,

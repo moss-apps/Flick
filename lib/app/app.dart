@@ -368,18 +368,14 @@ class _MainShellState extends ConsumerState<MainShell>
       if (!mounted) {
         return;
       }
-      if (ref.read(navigationIndexProvider) != defaultPage) {
+      if (!ref.read(tutorialProvider).active &&
+          ref.read(navigationIndexProvider) != defaultPage) {
         ref.read(navigationIndexProvider.notifier).setIndex(defaultPage);
       }
       _maybeOpenExternalPlayer(ref.read(currentSongProvider));
       _refreshLibraryDeletions();
       ref.read(updateCheckProvider.notifier).refreshIfOnline();
       ref.read(autoLibrarySyncServiceProvider);
-
-      final tutorialState = ref.read(tutorialProvider);
-      if (tutorialState.autoStartPending && !tutorialState.active) {
-        ref.read(tutorialProvider.notifier).start();
-      }
 
       _maybeShowWhatsNew();
       unawaited(_playerService.recordActivityDayAndCheckMilestones());

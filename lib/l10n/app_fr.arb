@@ -101,7 +101,7 @@
   "tourPickerBody": "Choisissez un court guide. Essayez les vraies commandes ou avancez à votre rythme.",
   "tourWelcomeTitle": "Votre musique, à deux pas",
   "tourWelcomeBody": "Trouvez une chanson, lancez-la et découvrez votre lecteur. Vous pouvez utiliser les vraies commandes, continuer sans les essayer ou quitter à tout moment.",
-  "tourAddBody": "Pas encore de musique ? Ouvrez les réglages de la bibliothèque et choisissez Ajouter un dossier musical. L’analyse peut prendre du temps. Annulez, refusez l’autorisation ou continuez sans rien ajouter ; vous pourrez revenir plus tard.",
+  "tourAddBody": "Choisissez un dossier musical pour analyser uniquement ce dossier. Vous pouvez annuler le sélecteur ou continuer sans rien ajouter. Les morceaux et les commandes du lecteur seront disponibles lorsque votre bibliothèque sera prête.",
   "tourSearchBody": "Saisissez une chanson ou un artiste dans le champ de recherche mis en évidence. La recherche dispose de son propre onglet lorsque vous l’ajoutez à votre navigation. Continuez si vous préférez parcourir.",
   "tourPlayTitle": "Choisissez quelque chose à lire",
   "tourPlayBody": "Touchez une chanson que vous voulez écouter. Le guide passe à l’étape suivante au démarrage de la lecture. Rien ne démarre automatiquement ; si la musique est indisponible ou si la lecture échoue, vous pouvez continuer.",
@@ -132,6 +132,41 @@
   "tourOpenAudio": "Ouvrir les réglages audio",
   "tourActionConfirmed": "Compris. Passons à l’étape suivante.",
   "tourUnavailable": "Commande invisible ? Vous pouvez continuer ou consulter le manuel ci-dessous.",
+  "onboardingShowMeAround": "Me guider",
+  "onboardingStartListening": "Écouter ma musique",
+  "onboardingExplore": "Explorer Flick",
+  "musicImportChooseFolder": "Choisir un dossier musical",
+  "musicImportChooseAnother": "Choisir un autre dossier",
+  "musicImportPrivacy": "Seul le dossier choisi est analysé. Ajoutez-en d’autres plus tard dans les réglages.",
+  "musicImportPicking": "Choisissez un dossier dans le sélecteur du système. Vous pouvez annuler et revenir plus tard.",
+  "musicImportScanning": "Analyse de votre musique. Vous pouvez continuer à explorer pendant ce temps.",
+  "musicImportStopping": "Arrêt de l’analyse…",
+  "musicImportEmpty": "Aucun morceau compatible trouvé dans ce dossier. Essayez un autre dossier.",
+  "musicImportCancelled": "Importation annulée. Les morceaux déjà importés restent dans votre bibliothèque. Réessayez quand vous le souhaitez.",
+  "musicImportUnavailable": "Ce dossier est indisponible. Reconnectez le stockage et réessayez, ou choisissez à nouveau le dossier pour rétablir l’accès.",
+  "musicImportFailed": "Impossible d’importer ce dossier. Vérifiez son accessibilité, puis réessayez ou choisissez-en un autre.",
+  "musicImportOverlapping": "Ce dossier chevauche un dossier de votre bibliothèque. Choisissez-en un autre ou relancez l’analyse du dossier existant dans les réglages.",
+  "musicImportBusy": "Une autre tâche de bibliothèque est en cours. Attendez sa fin ou arrêtez-la avant d’importer.",
+  "musicImportInterrupted": "La dernière importation a été interrompue. Réessayez pour analyser ce dossier ou choisissez-en un autre.",
+  "musicImportLibraryCount": "{count, plural, =0{Aucun morceau dans votre bibliothèque pour le moment.} one{1 morceau dans votre bibliothèque.} other{{count} morceaux dans votre bibliothèque.}}",
+  "musicImportFound": "{count, plural, one{{count} morceau trouvé} other{{count} morceaux trouvés}}",
+  "musicImportProcessed": "{processed} fichiers traités sur {total}",
+  "@musicImportLibraryCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "@musicImportFound": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "@musicImportProcessed": {
+    "placeholders": {
+      "processed": { "type": "int" },
+      "total": { "type": "int" }
+    }
+  },
   "filipinoDonationNote": "Merci de soutenir Flick.",
   "@filipinoDonationNote": {
     "description": "Personal note shown only in the Taglish locale, above the donation cards."
@@ -265,10 +300,6 @@
   "add": "Ajouter",
   "@add": {
     "description": "lib/features/settings/screens/equalizer_screen.dart:3016"
-  },
-  "addAMusicFolderInSettings": "Ajoutez un dossier musical dans les réglages",
-  "@addAMusicFolderInSettings": {
-    "description": "lib/features/songs/screens/songs_screen.dart:1847"
   },
   "addANextTrackButton": "Ajouter un bouton de piste suivante",
   "@addANextTrackButton": {
@@ -4257,15 +4288,6 @@
   "@failedToActivateFallback": {
     "description": "lib/widgets/uac2/uac2_fallback_manager.dart:61"
   },
-  "failedToAddFolder": "Échec de l’ajout du dossier : {e}",
-  "@failedToAddFolder": {
-    "description": "lib/features/settings/screens/library_settings_screen.dart:488",
-    "placeholders": {
-      "e": {
-        "type": "Object"
-      }
-    }
-  },
   "failedToAddToFavorites": "Échec de l’ajout de \"{arg1}\" aux favoris",
   "@failedToAddToFavorites": {
     "description": "lib/features/songs/screens/songs_screen.dart:1289",
@@ -4948,10 +4970,6 @@
   "geometry": "Géométrie",
   "@geometry": {
     "description": "lib/features/settings/screens/orbit_settings_screen.dart:21"
-  },
-  "getStarted": "Commencer",
-  "@getStarted": {
-    "description": "lib/features/onboarding/screens/onboarding_screen.dart:269"
   },
   "getTheLatestApkFromFlick": "Obtenez le dernier APK sur flick-player.site",
   "@getTheLatestApkFromFlick": {
@@ -7225,7 +7243,7 @@
   "@onboardingBrowseTitle": {
     "description": "lib/features/onboarding/screens/onboarding_screen.dart:43"
   },
-  "onboardingLibraryBody": "Accédez à Paramètres et appuyez sur\nDossiers de musique pour analyser votre\nappareil. Prend en charge MP3, FLAC,\nAAC, WAV et plus encore.",
+  "onboardingLibraryBody": "Choisissez où se trouve votre musique.\nFlick y recherche les fichiers MP3,\nFLAC, AAC, WAV et bien d’autres.\nVous pouvez aussi le faire plus tard.",
   "@onboardingLibraryBody": {
     "description": "lib/features/onboarding/screens/onboarding_screen.dart:38"
   },
@@ -7241,11 +7259,11 @@
   "@onboardingPlaybackTitle": {
     "description": "lib/features/onboarding/screens/onboarding_screen.dart:49"
   },
-  "onboardingReadyBody": "Explorez votre musique.\nInstallez-vous et profitez\ndu son de Flick.",
+  "onboardingReadyBody": "Découvrez les commandes avec un guide\nou explorez à votre rythme.\nLa lecture ne démarre jamais toute seule.",
   "@onboardingReadyBody": {
     "description": "lib/features/onboarding/screens/onboarding_screen.dart:56"
   },
-  "onboardingReadyTitle": "Vous êtes\nTout est prêt",
+  "onboardingReadyTitle": "À Votre\nRythme",
   "@onboardingReadyTitle": {
     "description": "lib/features/onboarding/screens/onboarding_screen.dart:55"
   },
@@ -10767,6 +10785,10 @@
         "type": "String"
       }
     }
+  },
+  "tidalForTestingOnly": "À des fins de test uniquement. TIDAL n’est pas encore disponible aux Philippines ; cette intégration n’a donc pas été vérifiée. La connexion, la synchronisation de la bibliothèque et la lecture peuvent ne pas fonctionner comme prévu.",
+  "@tidalForTestingOnly": {
+    "description": "lib/features/settings/screens/network_server_edit_screen.dart"
   },
   "tidalManifestDecodeFailed": "Impossible de décoder le manifeste Tidal pour la piste {trackId} : {error}",
   "@tidalManifestDecodeFailed": {
