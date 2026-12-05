@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flick/core/theme/app_theme.dart';
 import 'package:flick/features/recap/widgets/replay_style.dart';
+import 'package:flick/l10n/l10n.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import 'onboarding_graphics.dart';
 
@@ -48,19 +50,142 @@ class OnboardingPosterColors {
       background == ReplayStyle.ink ? ReplayStyle.ink : background;
 }
 
-class OnboardingPoster extends StatelessWidget {
+class OnboardingPoster extends StatefulWidget {
   const OnboardingPoster({
     super.key,
     required this.index,
     required this.title,
     required this.description,
     required this.active,
+    this.content,
+    this.artwork,
   });
 
   final int index;
   final String title;
   final String description;
   final bool active;
+  final Widget? content;
+  final Widget? artwork;
+
+  @override
+  State<OnboardingPoster> createState() => _OnboardingPosterState();
+}
+
+class _OnboardingPosterState extends State<OnboardingPoster> {
+  final _scrollController = ScrollController();
+  final _scrollCueKey = GlobalKey();
+  bool _hasOverflow = false;
+  bool _canScrollDown = false;
+  bool _scrollUpdatePending = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollController.addListener(_scheduleScrollUpdate);
+  }
+
+  void _scheduleScrollUpdate() {
+    if (_scrollUpdatePending) return;
+    _scrollUpdatePending = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _scrollUpdatePending = false;
+      if (!mounted || !_scrollController.hasClients) return;
+      final cueBox = _scrollCueKey.currentContext?.findRenderObject();
+      final cueHeight = cueBox is RenderBox && cueBox.hasSize
+          ? cueBox.size.height
+          : 0.0;
+      final hasOverflow =
+          _scrollController.position.maxScrollExtent > cueHeight + 4;
+      final canScrollDown = _scrollController.position.extentAfter > 4;
+      if (_hasOverflow != hasOverflow || _canScrollDown != canScrollDown) {
+        setState(() {
+          _hasOverflow = hasOverflow;
+          _canScrollDown = canScrollDown;
+        });
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  Widget _scrollable(OnboardingPosterColors colors, Widget child) {
+    return NotificationListener<ScrollMetricsNotification>(
+      onNotification: (_) {
+        _scheduleScrollUpdate();
+        return false;
+      },
+      child: LayoutBuilder(
+        builder: (context, constraints) => Column(
+          children: [
+            Expanded(
+              child: RawScrollbar(
+                controller: _scrollController,
+                thumbVisibility: true,
+                trackVisibility: true,
+                thickness: 3,
+                radius: const Radius.circular(2),
+                crossAxisMargin: 8,
+                mainAxisMargin: 8,
+                thumbColor: colors.foreground.withValues(alpha: .7),
+                trackColor: colors.foreground.withValues(alpha: .12),
+                child: SingleChildScrollView(
+                  key: PageStorageKey('onboarding-poster-${widget.index}'),
+                  controller: _scrollController,
+                  child: child,
+                ),
+              ),
+            ),
+            // Reserve a separate lane; never mask the copy or scan counters.
+            // Extremely short windows retain the thumb without losing content
+            // space to a caption.
+            if (_hasOverflow && constraints.maxHeight >= 160)
+              Padding(
+                key: _scrollCueKey,
+                padding: const EdgeInsets.fromLTRB(24, 4, 24, 8),
+                child: Visibility(
+                  visible: _canScrollDown,
+                  maintainSize: true,
+                  maintainAnimation: true,
+                  maintainState: true,
+                  child: Center(
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        ExcludeSemantics(
+                          child: Icon(
+                            LucideIcons.chevronDown,
+                            size: 18,
+                            color: colors.foreground,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            context.l10n.englishForFilipino.scrollForMore,
+                            style: TextStyle(
+                              fontFamily: 'GoogleSansFlex',
+                              fontFamilyFallback: AppTheme.fontFamilyFallback,
+                              color: colors.foreground,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
 
   TextStyle _fitHeading(BuildContext context, TextStyle style, double width) {
     final painter = TextPainter(
@@ -71,7 +196,7 @@ class OnboardingPoster extends StatelessWidget {
     TextStyle atSize(double size) =>
         style.copyWith(fontSize: size, letterSpacing: -size * 0.035);
     bool fits(TextStyle candidate) {
-      painter.text = TextSpan(text: title, style: candidate);
+      painter.text = TextSpan(text: widget.title, style: candidate);
       painter.layout();
       // Flutter's intrinsic width respects localized word/line boundaries.
       return painter.minIntrinsicWidth <= width - 1;
@@ -98,6 +223,8 @@ class OnboardingPoster extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final index = widget.index;
+    final content = widget.content;
     final colors = OnboardingPosterColors.forPage(index);
     return ColoredBox(
       color: colors.background,
@@ -132,14 +259,14 @@ class OnboardingPoster extends StatelessWidget {
               final heading = Semantics(
                 header: true,
                 child: Text(
-                  title,
+                  widget.title,
                   style: enlargedText
                       ? _fitHeading(context, displayStyle, width)
                       : displayStyle,
                 ),
               );
               final body = Text(
-                description,
+                widget.description,
                 style: TextStyle(
                   fontFamily: 'GoogleSansFlex',
                   fontFamilyFallback: AppTheme.fontFamilyFallback,
@@ -151,19 +278,25 @@ class OnboardingPoster extends StatelessWidget {
               final copy = Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
-                children: [heading, const SizedBox(height: 20), body],
+                children: [
+                  heading,
+                  const SizedBox(height: 20),
+                  body,
+                  if (content != null) ...[const SizedBox(height: 20), content],
+                ],
               );
               final graphic = OnboardingGraphic(
                 index: index,
-                active: active,
+                active: widget.active,
                 foreground: colors.foreground,
                 accent: colors.accent,
                 background: colors.background,
               );
 
               if (wide) {
-                return SingleChildScrollView(
-                  child: ConstrainedBox(
+                return _scrollable(
+                  colors,
+                  ConstrainedBox(
                     constraints: BoxConstraints(
                       minHeight: constraints.maxHeight,
                     ),
@@ -173,14 +306,19 @@ class OnboardingPoster extends StatelessWidget {
                         vertical: 24,
                       ),
                       child: Row(
+                        crossAxisAlignment: widget.artwork != null
+                            ? CrossAxisAlignment.start
+                            : CrossAxisAlignment.center,
                         children: [
                           Expanded(child: copy),
                           const SizedBox(width: 32),
                           Expanded(
-                            child: SizedBox(
-                              height: constraints.maxHeight.clamp(200, 400),
-                              child: graphic,
-                            ),
+                            child:
+                                widget.artwork ??
+                                SizedBox(
+                                  height: constraints.maxHeight.clamp(200, 400),
+                                  child: graphic,
+                                ),
                           ),
                         ],
                       ),
@@ -190,27 +328,31 @@ class OnboardingPoster extends StatelessWidget {
               }
 
               final art = SizedBox(
-                height: (constraints.maxHeight * 0.44).clamp(
-                  176,
-                  constraints.maxWidth >= 620 ? 520 : 300,
-                ),
+                height: widget.artwork != null
+                    ? null
+                    : (constraints.maxHeight * 0.44).clamp(
+                        176,
+                        constraints.maxWidth >= 620 ? 520 : 300,
+                      ),
                 width: double.infinity,
-                child: graphic,
+                child: widget.artwork ?? graphic,
               );
               // Change the poster's hierarchy, not just its accent and icon.
               final blocks = switch (index) {
-                0 || 3 => [heading, art, body],
+                0 || 3 => [heading, art, body, ?content],
                 1 || 4 => [art, copy],
                 _ => [copy, art],
               };
-              return SingleChildScrollView(
-                key: PageStorageKey('onboarding-poster-$index'),
-                child: ConstrainedBox(
+              return _scrollable(
+                colors,
+                ConstrainedBox(
                   constraints: BoxConstraints(minHeight: constraints.maxHeight),
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(24, 20, 24, 24),
                     child: Column(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      mainAxisAlignment: widget.artwork != null
+                          ? MainAxisAlignment.center
+                          : MainAxisAlignment.spaceBetween,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         for (var i = 0; i < blocks.length; i++) ...[

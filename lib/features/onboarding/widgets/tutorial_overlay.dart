@@ -6,7 +6,6 @@ import 'package:flick/core/utils/navigation_helper.dart';
 import 'package:flick/features/manual/screens/manual_screen.dart';
 import 'package:flick/features/onboarding/tutorial_navigation.dart';
 import 'package:flick/features/onboarding/tutorial_targets.dart';
-import 'package:flick/features/settings/screens/library_settings_screen.dart';
 import 'package:flick/features/settings/screens/bottom_bar_settings_screen.dart';
 import 'package:flick/features/settings/screens/player_layout_settings_screen.dart';
 import 'package:flick/features/settings/screens/audio_settings_screen.dart';
@@ -18,6 +17,7 @@ import 'package:flick/providers/navigation_provider.dart';
 import 'package:flick/providers/player_provider.dart';
 import 'package:flick/providers/songs_provider.dart';
 import 'package:flick/providers/tutorial_provider.dart';
+import 'package:flick/widgets/common/music_folder_import_panel.dart';
 
 /// Above both navigators, but never above a modal or an unrelated destination.
 class TutorialHost extends ConsumerStatefulWidget {
@@ -47,12 +47,13 @@ class _TutorialHostState extends ConsumerState<TutorialHost>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     setState(() => _resumed = state == AppLifecycleState.resumed);
+    if (_resumed) _routeChanged();
   }
 
   void _routeChanged() {
     if (!mounted) return;
     final name = tutorialNavigation.currentName;
-    if (tutorialNavigation.visible) {
+    if (_resumed && tutorialNavigation.visible) {
       if (name == '/full_player') {
         ref
             .read(tutorialProvider.notifier)
@@ -62,6 +63,11 @@ class _TutorialHostState extends ConsumerState<TutorialHost>
         ref
             .read(tutorialProvider.notifier)
             .onAction(TutorialAction.queueOpened);
+      }
+      if ((ref.read(librarySongCountProvider).value ?? 0) > 0) {
+        ref
+            .read(tutorialProvider.notifier)
+            .onAction(TutorialAction.libraryReady);
       }
     }
     setState(() {});
@@ -82,8 +88,8 @@ class _TutorialHostState extends ConsumerState<TutorialHost>
         }
       });
       if (state.step == TutorialStep.addMusic) {
-        ref.listen(songsProvider, (previous, next) {
-          if (next.value?.songs.isNotEmpty ?? false) {
+        ref.listen(librarySongCountProvider, (previous, next) {
+          if (_resumed && tutorialNavigation.visible && (next.value ?? 0) > 0) {
             ref
                 .read(tutorialProvider.notifier)
                 .onAction(TutorialAction.libraryReady);
@@ -194,7 +200,9 @@ class _TutorialOverlayState extends ConsumerState<TutorialOverlay>
   }
 
   NavigatorState get _navigator =>
-      rootNavigatorKey.currentState ?? Navigator.of(context);
+      rootNavigatorKey.currentState ??
+      tutorialNavigation.root.navigator ??
+      Navigator.of(context);
   Future<void> _openPage(Widget page, String name) async {
     FocusManager.instance.primaryFocus?.unfocus();
     await _navigator.push(
@@ -220,23 +228,12 @@ class _TutorialOverlayState extends ConsumerState<TutorialOverlay>
 
   void _continue() {
     FocusManager.instance.primaryFocus?.unfocus();
-    final state = ref.read(tutorialProvider);
-    if (state.step == TutorialStep.welcome) {
-      ref
-          .read(tutorialProvider.notifier)
-          .beginCore(
-            hasMusic: ref.read(songsProvider).value?.songs.isNotEmpty ?? false,
-          );
-    } else {
-      // Leave only guide-owned destinations; never pop a route the listener opened.
-      if (tutorialNavigation.root.top?.settings.name?.startsWith(
-            '/tutorial/',
-          ) ??
-          false) {
-        _navigator.pop();
-      }
-      ref.read(tutorialProvider.notifier).nextStep();
+    // Leave only guide-owned destinations; never pop a route the listener opened.
+    if (tutorialNavigation.root.top?.settings.name?.startsWith('/tutorial/') ??
+        false) {
+      _navigator.pop();
     }
+    ref.read(tutorialProvider.notifier).nextStep();
   }
 
   @override
@@ -333,7 +330,12 @@ class _TutorialOverlayState extends ConsumerState<TutorialOverlay>
       tutorialNavigation.root.navigator?.popUntil((route) => route.isFirst);
       tutorialNavigation.nested.navigator?.popUntil((route) => route.isFirst);
     }
-    ref.read(tutorialProvider.notifier).start(guide: guide);
+    ref
+        .read(tutorialProvider.notifier)
+        .start(
+          guide: guide,
+          hasMusic: (ref.read(librarySongCountProvider).value ?? 0) > 0,
+        );
   }
 
   Widget _picker(TutorialState state, AppLocalizations l10n) => Column(
@@ -493,14 +495,10 @@ class _TutorialOverlayState extends ConsumerState<TutorialOverlay>
     );
     final song = ref.watch(currentSongProvider);
     return [
-      if (step == TutorialStep.addMusic &&
-          tutorialNavigation.root.top?.settings.name != '/tutorial/library')
+      if (step == TutorialStep.addMusic)
         action(
-          l10n.addMusicFolder,
-          () => _openPage(
-            const LibrarySettingsScreen(initialSection: 'libraryLabel'),
-            'library',
-          ),
+          l10n.musicImportChooseFolder,
+          () => showMusicFolderImport(_navigator.context),
         ),
       if (step == TutorialStep.playSong && song != null)
         action(

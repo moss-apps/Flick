@@ -503,6 +503,9 @@ class _NetworkServerEditScreenState extends ConsumerState<NetworkServerEditScree
                       : null,
                   title: protocols[i].label,
                   subtitle: protocols[i].subtitle,
+                  tag: protocols[i].id == NetworkProtocol.tidal
+                      ? l10n.experimental
+                      : null,
                   selected: _selectedProtocol == protocols[i].id,
                    onTap: _isNew && !_busy
                       ? () {
@@ -535,7 +538,14 @@ class _NetworkServerEditScreenState extends ConsumerState<NetworkServerEditScree
                     ),
               ),
             ),
-          if (_isTidal)
+          if (_isTidal) ...[
+            Padding(
+              padding: const EdgeInsets.only(
+                left: AppConstants.spacingXs,
+                top: AppConstants.spacingSm,
+              ),
+              child: _buildTidalTestingNotice(context),
+            ),
             Padding(
               padding: const EdgeInsets.only(
                 left: AppConstants.spacingXs,
@@ -548,6 +558,7 @@ class _NetworkServerEditScreenState extends ConsumerState<NetworkServerEditScree
                     ),
               ),
             ),
+          ],
           const SizedBox(height: AppConstants.spacingLg),
           SettingsSectionHeader(l10n.englishForFilipino.connection),
           SettingsCard(
@@ -669,6 +680,34 @@ class _NetworkServerEditScreenState extends ConsumerState<NetworkServerEditScree
               ),
             ),
           ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTidalTestingNotice(BuildContext context) {
+    const warnColor = Colors.amber;
+    return Container(
+      padding: const EdgeInsets.all(AppConstants.spacingSm),
+      decoration: BoxDecoration(
+        color: warnColor.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(AppConstants.radiusMd),
+        border: Border.all(color: warnColor.withValues(alpha: 0.35)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.warning_amber_rounded, size: 16, color: warnColor),
+          const SizedBox(width: AppConstants.spacingSm),
+          Expanded(
+            child: Text(
+              l10n.tidalForTestingOnly,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: warnColor.withValues(alpha: 0.9),
+                height: 1.4,
+              ),
+            ),
+          ),
         ],
       ),
     );

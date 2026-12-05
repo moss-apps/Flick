@@ -41,22 +41,7 @@ class SettingsSectionHeader extends StatelessWidget {
           ),
           if (tag != null) ...[
             const SizedBox(width: 6),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              decoration: BoxDecoration(
-                color: const Color(0xFFD4A030).withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(4),
-              ),
-              child: Text(
-                tag!.toUpperCase(),
-                style: const TextStyle(
-                  fontSize: 9,
-                  fontWeight: FontWeight.w700,
-                  color: Color(0xFFD4A030),
-                  letterSpacing: 0.8,
-                ),
-              ),
-            ),
+            SettingsTag(tag!),
           ],
         ],
       ),
@@ -64,6 +49,33 @@ class SettingsSectionHeader extends StatelessWidget {
     return sectionId == null
         ? header
         : SettingsSectionAnchor(id: sectionId!, child: header);
+  }
+}
+
+/// Small amber status tag used beside section headers and selection titles.
+class SettingsTag extends StatelessWidget {
+  const SettingsTag(this.label, {super.key});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: const Color(0xFFD4A030).withValues(alpha: 0.15),
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: Text(
+        label.toUpperCase(),
+        style: const TextStyle(
+          fontSize: 9,
+          fontWeight: FontWeight.w700,
+          color: Color(0xFFD4A030),
+          letterSpacing: 0.8,
+        ),
+      ),
+    );
   }
 }
 
@@ -434,6 +446,7 @@ class SelectionSetting extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.selected,
+    this.tag,
     this.onTap,
   });
 
@@ -442,6 +455,9 @@ class SelectionSetting extends StatelessWidget {
   final Color? iconAssetColor;
   final String title;
   final String subtitle;
+
+  /// Optional status tag rendered beside [title], e.g. "Experimental".
+  final String? tag;
   final bool selected;
   final VoidCallback? onTap;
 
@@ -475,13 +491,21 @@ class SelectionSetting extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      title,
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        color: onTap == null
-                            ? context.adaptiveTextTertiary
-                            : context.adaptiveTextPrimary,
-                      ),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 2,
+                      crossAxisAlignment: WrapCrossAlignment.start,
+                      children: [
+                        Text(
+                          title,
+                          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                            color: onTap == null
+                                ? context.adaptiveTextTertiary
+                                : context.adaptiveTextPrimary,
+                          ),
+                        ),
+                        if (tag != null) SettingsTag(tag!),
+                      ],
                     ),
                     const SizedBox(height: 2),
                     Text(

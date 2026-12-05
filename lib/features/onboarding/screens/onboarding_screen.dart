@@ -4,11 +4,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flick/core/theme/app_system_ui.dart';
 import 'package:flick/core/theme/app_theme.dart';
+import 'package:flick/features/onboarding/widgets/onboarding_action_highlight.dart';
 import 'package:flick/features/onboarding/widgets/onboarding_poster.dart';
+import 'package:flick/features/onboarding/widgets/onboarding_scan_progress.dart';
 import 'package:flick/features/recap/widgets/replay_style.dart';
 import 'package:flick/l10n/l10n.dart';
 import 'package:flick/providers/onboarding_provider.dart';
+import 'package:flick/providers/music_folder_import_provider.dart';
+import 'package:flick/providers/songs_provider.dart';
 import 'package:flick/providers/tutorial_provider.dart';
+import 'package:flick/widgets/common/music_folder_import_panel.dart';
 
 class OnboardingScreen extends ConsumerStatefulWidget {
   const OnboardingScreen({super.key});
@@ -46,13 +51,31 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     }
   }
 
-  void _complete() {
-    ref.read(tutorialProvider.notifier).flagAutoStart();
+  void _complete({bool showTour = false}) {
+    final tutorial = ref.read(tutorialProvider.notifier);
+    final hasMusic = (ref.read(librarySongCountProvider).value ?? 0) > 0;
     ref.read(onboardingCompletedProvider.notifier).complete();
-    if (context.mounted && Navigator.of(context).canPop()) {
-      Navigator.of(context).pop();
+    if (Navigator.of(context).canPop()) {
+      if (showTour) {
+        Navigator.of(context).popUntil((route) => route.isFirst);
+      } else {
+        Navigator.of(context).pop();
+      }
+    }
+    if (showTour) {
+      tutorial.start(hasMusic: hasMusic);
     }
   }
+
+  bool _canRetryImport(MusicFolderImportState state) =>
+      state.folderUri != null &&
+      {
+        MusicFolderImportStatus.failed,
+        MusicFolderImportStatus.cancelled,
+        MusicFolderImportStatus.unavailable,
+        MusicFolderImportStatus.interrupted,
+        MusicFolderImportStatus.busy,
+      }.contains(state.status);
 
   @override
   Widget build(BuildContext context) {
@@ -73,6 +96,15 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       l10n.onboardingReadyBody,
     ];
     final colors = OnboardingPosterColors.forPage(_currentPage);
+    final importState = ref.watch(musicFolderImportProvider);
+    final importing = importState.isBusy;
+    final hasMusic = (ref.watch(librarySongCountProvider).value ?? 0) > 0;
+    final showScanArtwork = {
+      MusicFolderImportStatus.scanning,
+      MusicFolderImportStatus.stopping,
+      MusicFolderImportStatus.imported,
+      MusicFolderImportStatus.empty,
+    }.contains(importState.status);
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: AppSystemUi.forBackground(colors.background),
@@ -144,6 +176,39 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       title: titles[index],
                       description: descriptions[index],
                       active: index == _currentPage,
+                      artwork: (index == 1 || index == 4) && showScanArtwork
+                          ? OnboardingScanProgress(
+                              importState: importState,
+                              active: index == _currentPage,
+                              foreground: OnboardingPosterColors.forPage(
+                                index,
+                              ).foreground,
+                              accent: OnboardingPosterColors.forPage(
+                                index,
+                              ).accent,
+                            )
+                          : null,
+                      content: index == 1 || index == 4 || importing
+                          ? MusicFolderImportPanel(
+                              foreground: OnboardingPosterColors.forPage(
+                                index,
+                              ).foreground,
+                              accent: OnboardingPosterColors.forPage(
+                                index,
+                              ).button,
+                              accentForeground: OnboardingPosterColors.forPage(
+                                index,
+                              ).onButton,
+                              showLibraryCount: index == 1 || index == 4,
+                              showProgress:
+                                  !(index == 1 || index == 4) ||
+                                  !showScanArtwork,
+                              showActions:
+                                  index != 1 ||
+                                  _canRetryImport(importState) ||
+                                  hasMusic && !importing,
+                            )
+                          : null,
                     ),
                   ),
                 ),
@@ -178,50 +243,142 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         child: LayoutBuilder(
           builder: (context, constraints) {
             final progress = _buildProgress(colors);
-            final action = FilledButton(
-              onPressed: _goToNext,
-              style: FilledButton.styleFrom(
-                backgroundColor: colors.button,
-                foregroundColor: colors.onButton,
-                minimumSize: const Size(144, 56),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 20,
-                  vertical: 16,
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(2),
-                ),
-                textStyle: _type(
-                  16,
-                  colors.onButton,
-                ).copyWith(fontWeight: FontWeight.w700),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Flexible(
-                    child: Text(
-                      _currentPage == _totalPages - 1
-                          ? l10n.getStarted
-                          : l10n.next,
-                    ),
+            final importState = ref.watch(musicFolderImportProvider);
+            final importer = ref.read(musicFolderImportProvider.notifier);
+            final hasMusic =
+                (ref.watch(librarySongCountProvider).value ?? 0) > 0;
+            final libraryPage = _currentPage == 1;
+            final canRetry = _canRetryImport(importState);
+            final continueLibrary =
+                importState.isBusy ||
+                importState.status == MusicFolderImportStatus.imported ||
+                (hasMusic &&
+                    importState.status == MusicFolderImportStatus.idle);
+            final chooseLibrary = libraryPage && !continueLibrary;
+            final lastPage = _currentPage == _totalPages - 1;
+            final action = OnboardingActionHighlight(
+              active: chooseLibrary && !canRetry,
+              color: colors.button,
+              child: FilledButton(
+                onPressed: lastPage
+                    ? () => _complete(showTour: true)
+                    : chooseLibrary
+                    ? canRetry
+                          ? importer.retry
+                          : importer.chooseFolder
+                    : _goToNext,
+                style: FilledButton.styleFrom(
+                  backgroundColor: colors.button,
+                  foregroundColor: colors.onButton,
+                  minimumSize: const Size(144, 56),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 16,
                   ),
-                  const SizedBox(width: 20),
-                  const Icon(LucideIcons.arrowRight, size: 20),
-                ],
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                  textStyle: _type(
+                    16,
+                    colors.onButton,
+                  ).copyWith(fontWeight: FontWeight.w700),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        lastPage
+                            ? l10n.onboardingShowMeAround
+                            : chooseLibrary
+                            ? canRetry
+                                  ? l10n.retry
+                                  : l10n.musicImportChooseFolder
+                            : l10n.next,
+                      ),
+                    ),
+                    const SizedBox(width: 20),
+                    Icon(
+                      chooseLibrary
+                          ? canRetry
+                                ? LucideIcons.rotateCcw
+                                : LucideIcons.folderOpen
+                          : LucideIcons.arrowRight,
+                      size: 20,
+                    ),
+                  ],
+                ),
               ),
             );
+            final canStop =
+                libraryPage &&
+                importState.status == MusicFolderImportStatus.scanning;
+            final showSecondary =
+                lastPage || libraryPage && (!hasMusic || importState.isBusy);
+            final secondary = TextButton(
+              onPressed: lastPage
+                  ? _complete
+                  : canStop
+                  ? importer.stop
+                  : _goToNext,
+              style: TextButton.styleFrom(
+                foregroundColor: colors.foreground,
+                minimumSize: const Size(48, 48),
+                textStyle: _type(16, colors.foreground),
+              ),
+              child: Text(
+                lastPage
+                    ? hasMusic
+                          ? l10n.onboardingStartListening
+                          : l10n.onboardingExplore
+                    : canStop
+                    ? l10n.stop
+                    : l10n.tourNotNow,
+                textAlign: TextAlign.center,
+              ),
+            );
+            // Wide, short windows keep actions beside one another so enlarged
+            // text does not reduce the scrollable poster to a single line.
+            if (MediaQuery.sizeOf(context).height < 480 &&
+                constraints.maxWidth >= 620) {
+              return Row(
+                children: [
+                  progress,
+                  const SizedBox(width: 16),
+                  Expanded(flex: 3, child: action),
+                  if (showSecondary) ...[
+                    const SizedBox(width: 12),
+                    Flexible(flex: 2, child: secondary),
+                  ],
+                ],
+              );
+            }
             // Give translated/scaled labels the whole row before shrinking art.
             if (constraints.maxWidth < 320 ||
                 MediaQuery.textScalerOf(context).scale(16) > 21) {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [progress, const SizedBox(height: 12), action],
+                children: [
+                  progress,
+                  const SizedBox(height: 12),
+                  action,
+                  if (showSecondary) secondary,
+                ],
               );
             }
             return Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [progress, const SizedBox(width: 16), action],
+              children: [
+                progress,
+                const SizedBox(width: 16),
+                Flexible(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [action, if (showSecondary) secondary],
+                  ),
+                ),
+              ],
             );
           },
         ),
