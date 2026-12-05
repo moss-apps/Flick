@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flick/core/theme/adaptive_color_provider.dart';
 import 'package:flick/core/constants/app_constants.dart';
@@ -24,7 +23,6 @@ import 'package:flick/features/settings/widgets/donation_coffee_icon.dart';
 import 'package:flick/features/milestone/screens/milestones_screen.dart';
 import 'package:flick/features/manual/screens/manual_screen.dart';
 import 'package:flick/services/milestone_service.dart';
-import 'package:flick/providers/diffuse_wallpaper_provider.dart';
 import 'package:flick/l10n/settings_l10n.dart';
 import 'package:flick/widgets/common/baybayin_text.dart';
 import 'package:flick/widgets/common/glass_search_bar.dart';
@@ -96,25 +94,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
             const SizedBox(height: AppConstants.spacingMd),
             if (_query.isNotEmpty)
               Expanded(
-                child: Consumer(
-                  builder: (context, ref, _) {
-                    final includeFluid =
-                        ref.watch(diffuseWallpaperAvailableProvider).value ??
-                        false;
-                    return SettingsSearchResults(
-                      query: _query,
-                      results: searchSettings(
-                        _query,
-                        buildSettingsSearchCatalog(includeFluid: includeFluid),
-                      ),
-                      onOpen: (page, sectionId, item) {
-                        FocusScope.of(context).unfocus();
-                        _navigate(
-                          context,
-                          page.buildPage(sectionId),
-                          itemTitle: item?.title,
-                        );
-                      },
+                child: SettingsSearchResults(
+                  query: _query,
+                  results: searchSettings(
+                    _query,
+                    buildSettingsSearchCatalog(),
+                  ),
+                  onOpen: (page, sectionId, item) {
+                    FocusScope.of(context).unfocus();
+                    _navigate(
+                      context,
+                      page.buildPage(sectionId),
+                      itemTitle: item?.title,
                     );
                   },
                 ),
