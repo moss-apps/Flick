@@ -11,6 +11,7 @@ import 'package:flick/models/playback_context.dart';
 import 'package:flick/models/playback_state.dart';
 import 'package:flick/models/shuffle_mode.dart';
 import 'package:flick/models/song.dart';
+import 'package:flick/models/volume_safety_notice.dart';
 import 'package:flick/src/rust/api/audio_api.dart' as rust_audio;
 import 'package:flick/services/car/car_models.dart';
 import 'package:flick/services/notification_service.dart';
@@ -749,6 +750,10 @@ class PlayerService {
   int _physicalOutputGuardInFlightGeneration = 0;
   bool _physicalOutputVolumeSafetyBlocked = false;
   bool _physicalOutputSoftwareVolumeActive = false;
+
+  final ValueNotifier<VolumeSafetyNotice?> volumeSafetyNoticeNotifier =
+      ValueNotifier(null);
+  final Set<String> _volumeSafetyNoticesShown = <String>{};
 
   /// Default volume for bit-perfect mode (25 %, safety level).
   /// Mapped to ~0.01 linear gain by Rust's volume_to_gain curve.
@@ -3295,6 +3300,7 @@ class PlayerService {
   Future<void> _restoreUsbDacVolumeBeforePlayback(
     AudioEngineType playbackMode, {
     Song? song,
+    bool announce = true,
   }) async {
     // Only the Android USB engine reaches this path. Staging its remembered
     // volume must not depend on a native engine having been initialized.
@@ -3303,6 +3309,7 @@ class PlayerService {
     }
     // A guarded idle resume verifies the physical level without restoring it.
     if (_usbIdleSuspended) return;
+    final previousVolume = _currentVolume;
     final generation = _usbDacVolumeRestore.connectionGeneration;
     await _uac2Service.refreshAndroidRouteStatus(
       isPlaying: isPlayingNotifier.value,
@@ -3377,6 +3384,16 @@ class PlayerService {
         _currentVolume = preserveSoftwareVolume
             ? math.min(_currentVolume, settings.software)
             : settings.software;
+        if (announce) {
+          _queueVolumeSafetyNotice(
+            deviceKey:
+                'usb:${Uac2PreferencesService.usbDeviceVolumeKey(device)}',
+            deviceLabel: device.productName,
+            previousVolume: previousVolume,
+            targetVolume: _currentVolume,
+            usesSoftwareCurve: true,
+          );
+        }
         return;
       }
 
@@ -3428,6 +3445,7 @@ class PlayerService {
         // Never raise an already-lower DAC level merely to apply a default.
         targetVolume = math.min(targetVolume, actual);
       }
+      var wroteVolume = false;
       if (useLowDefault ||
           actual == null ||
           !actual.isFinite ||
@@ -3445,6 +3463,7 @@ class PlayerService {
           // retries the low restore instead of requiring a slider gesture.
           throw UsbDacVolumeRestoreError();
         }
+        wroteVolume = true;
       }
       final appliedStatus = _uac2Service.currentDeviceStatus;
       if (appliedStatus == null ||
@@ -3511,6 +3530,15 @@ class PlayerService {
       _usbVolumeSafetyPause = null;
       usbVolumeSafetyBlockedNotifier.value = false;
       _currentVolume = appliedVolume;
+      if (announce && wroteVolume) {
+        _queueVolumeSafetyNotice(
+          deviceKey: 'usb:${Uac2PreferencesService.usbDeviceVolumeKey(device)}',
+          deviceLabel: device.productName,
+          previousVolume: previousVolume,
+          targetVolume: appliedVolume,
+          usesSoftwareCurve: false,
+        );
+      }
     }, force: usbVolumeSafetyBlockedNotifier.value);
     // runOnce can return a cached result or join another restore. Neither
     // permits playback if a newer safety block is still in effect.
@@ -3543,6 +3571,44 @@ class PlayerService {
     AndroidPlaybackDeviceInfo info, {
     bool force = false,
   }) => _maybeApplyPhysicalOutputGuard(info, force: force);
+
+  /// Stable identity used to show at most one hearing-safety notice per
+  /// physical output per app session. USB routes key off the DAC itself so a
+  /// plain-Android attach and the direct-USB handoff share one notice.
+  String? _volumeSafetyDeviceKeyForOutput(AndroidPlaybackDeviceInfo info) {
+    final usb =
+        info.hasUsbDac ||
+        info.hasAttachedUac2Device ||
+        info.physicalOutputType == 'usb' ||
+        info.isUsbRoute;
+    if (usb) {
+      final device = _uac2Service.currentDeviceStatus?.device;
+      if (device != null) {
+        return 'usb:${Uac2PreferencesService.usbDeviceVolumeKey(device)}';
+      }
+    }
+    return info.physicalOutputKey;
+  }
+
+  void _queueVolumeSafetyNotice({
+    required String deviceKey,
+    required String? deviceLabel,
+    required double previousVolume,
+    required double targetVolume,
+    required bool usesSoftwareCurve,
+  }) {
+    if (deviceKey.isEmpty) return;
+    // Only a real drop caused by the guard is worth interrupting the user.
+    if (targetVolume >= previousVolume - 1e-6) return;
+    if (!_volumeSafetyNoticesShown.add(deviceKey)) return;
+    volumeSafetyNoticeNotifier.value = VolumeSafetyNotice(
+      deviceKey: deviceKey,
+      deviceLabel: deviceLabel,
+      previousVolume: previousVolume,
+      targetVolume: targetVolume,
+      usesSoftwareCurve: usesSoftwareCurve,
+    );
+  }
 
   /// Apply the low-volume ceiling once per physical connection. [force] is for
   /// the initial launch probe. Only a successful application consumes the guard;
@@ -3590,7 +3656,12 @@ class PlayerService {
         _physicalOutputGuardMode == currentEngineType) {
       return;
     }
-    final future = _runPhysicalOutputGuard(_physicalOutputGuardGeneration);
+    final future = _runPhysicalOutputGuard(
+      _physicalOutputGuardGeneration,
+      announce: !force,
+      deviceKey: _volumeSafetyDeviceKeyForOutput(info),
+      deviceLabel: info.physicalOutputLabel ?? info.routeLabel,
+    );
     _physicalOutputGuardInFlight = future;
     _physicalOutputGuardInFlightGeneration = _physicalOutputGuardGeneration;
     try {
@@ -3602,11 +3673,19 @@ class PlayerService {
     }
   }
 
-  Future<void> _runPhysicalOutputGuard(int generation) async {
+  Future<void> _runPhysicalOutputGuard(
+    int generation, {
+    bool announce = false,
+    String? deviceKey,
+    String? deviceLabel,
+  }) async {
     final mode = currentEngineType;
     try {
       final applied = await _applyPhysicalOutputSafetyVolume(
         generation: generation,
+        announce: announce,
+        deviceKey: deviceKey,
+        deviceLabel: deviceLabel,
       );
       if (generation != _physicalOutputGuardGeneration) return;
       _physicalOutputGuardApplied = applied;
@@ -3669,12 +3748,20 @@ class PlayerService {
     }
   }
 
-  Future<bool> _applyPhysicalOutputSafetyVolume({int? generation}) async {
+  Future<bool> _applyPhysicalOutputSafetyVolume({
+    int? generation,
+    bool announce = false,
+    String? deviceKey,
+    String? deviceLabel,
+  }) async {
     if (!_audioInitialized || _castingService.isActive) return false;
     if (_isDirectUsbPath) {
       // Direct USB has its own verified hardware-volume restore; a software
       // ceiling would double-attenuate or silently corrupt the stream.
-      await _restoreUsbDacVolumeBeforePlayback(currentEngineType);
+      await _restoreUsbDacVolumeBeforePlayback(
+        currentEngineType,
+        announce: announce && deviceKey != null,
+      );
       return true;
     }
 
@@ -3694,7 +3781,8 @@ class PlayerService {
       return false;
     }
 
-    final target = math.min(_currentVolume, _physicalOutputSafetyVolume);
+    final previousVolume = _currentVolume;
+    final target = math.min(previousVolume, _physicalOutputSafetyVolume);
     // If this physical output later becomes a direct-USB session, the restore
     // must treat the app attenuation as an authority handoff and use the low
     // verified hardware default instead of a remembered higher DAC level.
@@ -3730,6 +3818,15 @@ class PlayerService {
     // Deliberately do not persist this safety level: it belongs to this
     // physical connection only, and the user may raise it immediately.
     _debugLog('[VolFlow] Physical output safety volume applied: $target');
+    if (announce && deviceKey != null) {
+      _queueVolumeSafetyNotice(
+        deviceKey: deviceKey,
+        deviceLabel: deviceLabel,
+        previousVolume: previousVolume,
+        targetVolume: target,
+        usesSoftwareCurve: tier == VolumeTier.software,
+      );
+    }
     return true;
   }
 
@@ -9196,6 +9293,7 @@ class PlayerService {
     audioOutputDiagnosticsNotifier.dispose();
     volumeTierNotifier.dispose();
     usbVolumeSafetyBlockedNotifier.dispose();
+    volumeSafetyNoticeNotifier.dispose();
     currentVolumeNotifier.dispose();
     bitPerfectProcessingLockedNotifier.dispose();
 
