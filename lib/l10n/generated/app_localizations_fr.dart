@@ -274,7 +274,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get tourAddBody =>
-      'Pas encore de musique ? Ouvrez les réglages de la bibliothèque et choisissez Ajouter un dossier musical. L’analyse peut prendre du temps. Annulez, refusez l’autorisation ou continuez sans rien ajouter ; vous pourrez revenir plus tard.';
+      'Choisissez un dossier musical pour analyser uniquement ce dossier. Vous pouvez annuler le sélecteur ou continuer sans rien ajouter. Les morceaux et les commandes du lecteur seront disponibles lorsque votre bibliothèque sera prête.';
 
   @override
   String get tourSearchBody =>
@@ -380,6 +380,92 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get tourUnavailable =>
       'Commande invisible ? Vous pouvez continuer ou consulter le manuel ci-dessous.';
+
+  @override
+  String get onboardingShowMeAround => 'Me guider';
+
+  @override
+  String get onboardingStartListening => 'Écouter ma musique';
+
+  @override
+  String get onboardingExplore => 'Explorer Flick';
+
+  @override
+  String get musicImportChooseFolder => 'Choisir un dossier musical';
+
+  @override
+  String get musicImportChooseAnother => 'Choisir un autre dossier';
+
+  @override
+  String get musicImportPrivacy =>
+      'Seul le dossier choisi est analysé. Ajoutez-en d’autres plus tard dans les réglages.';
+
+  @override
+  String get musicImportPicking =>
+      'Choisissez un dossier dans le sélecteur du système. Vous pouvez annuler et revenir plus tard.';
+
+  @override
+  String get musicImportScanning =>
+      'Analyse de votre musique. Vous pouvez continuer à explorer pendant ce temps.';
+
+  @override
+  String get musicImportStopping => 'Arrêt de l’analyse…';
+
+  @override
+  String get musicImportEmpty =>
+      'Aucun morceau compatible trouvé dans ce dossier. Essayez un autre dossier.';
+
+  @override
+  String get musicImportCancelled =>
+      'Importation annulée. Les morceaux déjà importés restent dans votre bibliothèque. Réessayez quand vous le souhaitez.';
+
+  @override
+  String get musicImportUnavailable =>
+      'Ce dossier est indisponible. Reconnectez le stockage et réessayez, ou choisissez à nouveau le dossier pour rétablir l’accès.';
+
+  @override
+  String get musicImportFailed =>
+      'Impossible d’importer ce dossier. Vérifiez son accessibilité, puis réessayez ou choisissez-en un autre.';
+
+  @override
+  String get musicImportOverlapping =>
+      'Ce dossier chevauche un dossier de votre bibliothèque. Choisissez-en un autre ou relancez l’analyse du dossier existant dans les réglages.';
+
+  @override
+  String get musicImportBusy =>
+      'Une autre tâche de bibliothèque est en cours. Attendez sa fin ou arrêtez-la avant d’importer.';
+
+  @override
+  String get musicImportInterrupted =>
+      'La dernière importation a été interrompue. Réessayez pour analyser ce dossier ou choisissez-en un autre.';
+
+  @override
+  String musicImportLibraryCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count morceaux dans votre bibliothèque.',
+      one: '1 morceau dans votre bibliothèque.',
+      zero: 'Aucun morceau dans votre bibliothèque pour le moment.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String musicImportFound(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count morceaux trouvés',
+      one: '$count morceau trouvé',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String musicImportProcessed(int processed, int total) {
+    return '$processed fichiers traités sur $total';
+  }
 
   @override
   String get filipinoDonationNote => 'Merci de soutenir Flick.';
@@ -488,10 +574,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get add => 'Ajouter';
-
-  @override
-  String get addAMusicFolderInSettings =>
-      'Ajoutez un dossier musical dans les réglages';
 
   @override
   String get addANextTrackButton => 'Ajouter un bouton de piste suivante';
@@ -3647,11 +3729,6 @@ class AppLocalizationsFr extends AppLocalizations {
       'Échec de l’activation de la solution de secours';
 
   @override
-  String failedToAddFolder(Object e) {
-    return 'Échec de l’ajout du dossier : $e';
-  }
-
-  @override
   String failedToAddToFavorites(Object arg1) {
     return 'Échec de l’ajout de \"$arg1\" aux favoris';
   }
@@ -4162,9 +4239,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get geometry => 'Géométrie';
-
-  @override
-  String get getStarted => 'Commencer';
 
   @override
   String get getTheLatestApkFromFlick =>
@@ -5835,7 +5909,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get onboardingLibraryBody =>
-      'Accédez à Paramètres et appuyez sur\nDossiers de musique pour analyser votre\nappareil. Prend en charge MP3, FLAC,\nAAC, WAV et plus encore.';
+      'Choisissez où se trouve votre musique.\nFlick y recherche les fichiers MP3,\nFLAC, AAC, WAV et bien d’autres.\nVous pouvez aussi le faire plus tard.';
 
   @override
   String get onboardingLibraryTitle => 'Construisez votre\nBibliothèque';
@@ -5849,10 +5923,10 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get onboardingReadyBody =>
-      'Explorez votre musique.\nInstallez-vous et profitez\ndu son de Flick.';
+      'Découvrez les commandes avec un guide\nou explorez à votre rythme.\nLa lecture ne démarre jamais toute seule.';
 
   @override
-  String get onboardingReadyTitle => 'Vous êtes\nTout est prêt';
+  String get onboardingReadyTitle => 'À Votre\nRythme';
 
   @override
   String get onboardingWelcomeBody =>
@@ -8657,6 +8731,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String tidalEncryptedTrack(String trackId) {
     return 'La piste $trackId est cryptée (HiRes/MQA). Seule la HiFi sans perte non cryptée est prise en charge.';
   }
+
+  @override
+  String get tidalForTestingOnly =>
+      'À des fins de test uniquement. TIDAL n’est pas encore disponible aux Philippines ; cette intégration n’a donc pas été vérifiée. La connexion, la synchronisation de la bibliothèque et la lecture peuvent ne pas fonctionner comme prévu.';
 
   @override
   String tidalManifestDecodeFailed(String trackId, String error) {

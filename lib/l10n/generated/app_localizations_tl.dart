@@ -272,7 +272,7 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get tourAddBody =>
-      'No music yet? Open Library settings and choose Add music folder. Scanning may take a while. Cancel, deny permission, or continue without adding anything — you can return later.';
+      'Choose a music folder to scan just that folder. You can cancel the picker or continue without adding anything. Songs and player controls will be here when your library is ready.';
 
   @override
   String get tourSearchBody =>
@@ -378,6 +378,92 @@ class AppLocalizationsTl extends AppLocalizations {
   @override
   String get tourUnavailable =>
       'Control not visible? You can continue, or use the manual below.';
+
+  @override
+  String get onboardingShowMeAround => 'Show me around';
+
+  @override
+  String get onboardingStartListening => 'Start listening';
+
+  @override
+  String get onboardingExplore => 'Explore Flick';
+
+  @override
+  String get musicImportChooseFolder => 'Choose music folder';
+
+  @override
+  String get musicImportChooseAnother => 'Choose another folder';
+
+  @override
+  String get musicImportPrivacy =>
+      'Only the folder you choose is scanned. Add more folders later in Settings.';
+
+  @override
+  String get musicImportPicking =>
+      'Choose a folder in the system picker. You can cancel and come back later.';
+
+  @override
+  String get musicImportScanning =>
+      'Scanning your music. You can keep exploring while it runs.';
+
+  @override
+  String get musicImportStopping => 'Stopping the scan…';
+
+  @override
+  String get musicImportEmpty =>
+      'No supported music found in this folder. Try another folder.';
+
+  @override
+  String get musicImportCancelled =>
+      'Import cancelled. Any songs already imported stay in your library. Try again whenever you like.';
+
+  @override
+  String get musicImportUnavailable =>
+      'This folder is unavailable. Reconnect the storage and retry, or choose the folder again to restore access.';
+
+  @override
+  String get musicImportFailed =>
+      'Could not import this folder. Check that it is accessible, then retry or choose another folder.';
+
+  @override
+  String get musicImportOverlapping =>
+      'This folder overlaps one already in your library. Choose a different folder, or rescan the existing one in Settings.';
+
+  @override
+  String get musicImportBusy =>
+      'Another library task is running. Wait for it to finish or stop it before importing.';
+
+  @override
+  String get musicImportInterrupted =>
+      'The last import was interrupted. Retry to scan this folder again, or choose another folder.';
+
+  @override
+  String musicImportLibraryCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count songs in your library.',
+      one: '1 song in your library.',
+      zero: 'No songs in your library yet.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String musicImportFound(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count songs found',
+      one: '1 song found',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String musicImportProcessed(int processed, int total) {
+    return '$processed of $total files processed';
+  }
 
   @override
   String get filipinoDonationNote =>
@@ -487,10 +573,6 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get add => 'Idagdag';
-
-  @override
-  String get addAMusicFolderInSettings =>
-      'Magdagdag ng folder ng musika sa Mga pagsasaayos';
 
   @override
   String get addANextTrackButton =>
@@ -3638,11 +3720,6 @@ class AppLocalizationsTl extends AppLocalizations {
   String get failedToActivateFallback => 'Hindi ma-on ang pamalit';
 
   @override
-  String failedToAddFolder(Object e) {
-    return 'Hindi maidagdag ang folder: $e';
-  }
-
-  @override
   String failedToAddToFavorites(Object arg1) {
     return 'Hindi maidagdag ang \"$arg1\" sa mga paborito';
   }
@@ -4151,9 +4228,6 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get geometry => 'Heometriya';
-
-  @override
-  String get getStarted => 'Magsimula';
 
   @override
   String get getTheLatestApkFromFlick =>
@@ -5821,7 +5895,7 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get onboardingLibraryBody =>
-      'Pumunta sa Mga pagsasaayos at\npindutin ang Mga folder ng musika\npara mag-scan. Suportado ang MP3,\nFLAC, AAC, WAV, at iba pa.';
+      'Choose where your music lives.\nFlick scans that folder for MP3,\nFLAC, AAC, WAV, and more.\nYou can also do this later.';
 
   @override
   String get onboardingLibraryTitle => 'Buuin ang\niyong aklatan';
@@ -5835,10 +5909,10 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get onboardingReadyBody =>
-      'Simulan nang tuklasin ang musika mo.\nUmupo, magpahinga, at namnamin\nang tunog ng Flick Player.';
+      'Take a short tour of the controls,\nor explore at your own pace.\nNothing plays automatically.';
 
   @override
-  String get onboardingReadyTitle => 'Handa\nka na';
+  String get onboardingReadyTitle => 'Ready When\nYou Are';
 
   @override
   String get onboardingWelcomeBody =>
@@ -8640,6 +8714,10 @@ class AppLocalizationsTl extends AppLocalizations {
   String tidalEncryptedTrack(String trackId) {
     return 'Naka-encrypt ang kantang $trackId (HiRes/MQA). Hindi naka-encrypt na HiFi lossless lamang ang suportado.';
   }
+
+  @override
+  String get tidalForTestingOnly =>
+      'Para sa pagsubok lamang. Wala pa ang TIDAL sa Pilipinas, kaya hindi pa na-verify ang integrasyong ito. Maaaring hindi gumana nang inaasahan ang pag-sign in, pag-sync ng library, at pag-play.';
 
   @override
   String tidalManifestDecodeFailed(String trackId, String error) {

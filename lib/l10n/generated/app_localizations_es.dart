@@ -274,7 +274,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get tourAddBody =>
-      '¿Aún no tienes música? Abre los ajustes de biblioteca y elige Agregar carpeta de música. El escaneo puede tardar. Puedes cancelar, denegar el permiso o continuar sin agregar nada; podrás volver más tarde.';
+      'Elige una carpeta de música para escanear solo esa carpeta. Puedes cancelar el selector o continuar sin agregar nada. Las canciones y los controles del reproductor estarán aquí cuando tu biblioteca esté lista.';
 
   @override
   String get tourSearchBody =>
@@ -380,6 +380,92 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get tourUnavailable =>
       '¿No ves el control? Puedes continuar o consultar el manual más abajo.';
+
+  @override
+  String get onboardingShowMeAround => 'Mostrarme cómo';
+
+  @override
+  String get onboardingStartListening => 'Empezar a escuchar';
+
+  @override
+  String get onboardingExplore => 'Explorar Flick';
+
+  @override
+  String get musicImportChooseFolder => 'Elegir carpeta de música';
+
+  @override
+  String get musicImportChooseAnother => 'Elegir otra carpeta';
+
+  @override
+  String get musicImportPrivacy =>
+      'Solo se escanea la carpeta que elijas. Puedes agregar más carpetas después en Ajustes.';
+
+  @override
+  String get musicImportPicking =>
+      'Elige una carpeta en el selector del sistema. Puedes cancelar y volver más tarde.';
+
+  @override
+  String get musicImportScanning =>
+      'Escaneando tu música. Puedes seguir explorando mientras termina.';
+
+  @override
+  String get musicImportStopping => 'Deteniendo el escaneo…';
+
+  @override
+  String get musicImportEmpty =>
+      'No se encontró música compatible en esta carpeta. Prueba con otra.';
+
+  @override
+  String get musicImportCancelled =>
+      'Importación cancelada. Las canciones ya importadas se conservan en tu biblioteca. Puedes volver a intentarlo cuando quieras.';
+
+  @override
+  String get musicImportUnavailable =>
+      'Esta carpeta no está disponible. Reconecta el almacenamiento y reintenta, o elige la carpeta de nuevo para restaurar el acceso.';
+
+  @override
+  String get musicImportFailed =>
+      'No se pudo importar esta carpeta. Comprueba que sea accesible y reintenta o elige otra.';
+
+  @override
+  String get musicImportOverlapping =>
+      'Esta carpeta se superpone con otra de tu biblioteca. Elige una distinta o vuelve a escanear la existente en Ajustes.';
+
+  @override
+  String get musicImportBusy =>
+      'Hay otra tarea de biblioteca en curso. Espera a que termine o detenla antes de importar.';
+
+  @override
+  String get musicImportInterrupted =>
+      'La última importación se interrumpió. Reintenta para escanear esta carpeta de nuevo o elige otra.';
+
+  @override
+  String musicImportLibraryCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count canciones en tu biblioteca.',
+      one: '1 canción en tu biblioteca.',
+      zero: 'Aún no hay canciones en tu biblioteca.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String musicImportFound(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count canciones encontradas',
+      one: '1 canción encontrada',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String musicImportProcessed(int processed, int total) {
+    return '$processed de $total archivos procesados';
+  }
 
   @override
   String get filipinoDonationNote => 'Gracias por apoyar a Flick.';
@@ -488,10 +574,6 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get add => 'Agregar';
-
-  @override
-  String get addAMusicFolderInSettings =>
-      'Agrega una carpeta de música en Ajustes';
 
   @override
   String get addANextTrackButton => 'Agrega un botón de siguiente pista';
@@ -3644,11 +3726,6 @@ class AppLocalizationsEs extends AppLocalizations {
   String get failedToActivateFallback => 'No se pudo activar la alternativa';
 
   @override
-  String failedToAddFolder(Object e) {
-    return 'No se pudo agregar la carpeta: $e';
-  }
-
-  @override
   String failedToAddToFavorites(Object arg1) {
     return 'No se pudo agregar «$arg1» a favoritos';
   }
@@ -4159,9 +4236,6 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get geometry => 'Geometría';
-
-  @override
-  String get getStarted => 'Comenzar';
 
   @override
   String get getTheLatestApkFromFlick =>
@@ -5836,7 +5910,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get onboardingLibraryBody =>
-      'Ve a Ajustes y toca\nCarpetas de música para analizar\ntu dispositivo. Compatible con MP3, FLAC,\nAAC, WAV y más.';
+      'Elige dónde está tu música.\nFlick busca MP3, FLAC, AAC,\nWAV y más en esa carpeta.\nTambién puedes hacerlo después.';
 
   @override
   String get onboardingLibraryTitle => 'Crea tu\nbiblioteca';
@@ -5850,10 +5924,10 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get onboardingReadyBody =>
-      'Empieza a explorar tu música.\nRelájate y disfruta\ndel sonido de Flick Player.';
+      'Conoce los controles con una guía\nbreve o explora a tu ritmo.\nNada se reproduce automáticamente.';
 
   @override
-  String get onboardingReadyTitle => 'Ya\nestá todo listo';
+  String get onboardingReadyTitle => 'Cuando\nTú Quieras';
 
   @override
   String get onboardingWelcomeBody =>
@@ -8653,6 +8727,10 @@ class AppLocalizationsEs extends AppLocalizations {
   String tidalEncryptedTrack(String trackId) {
     return 'La pista $trackId está cifrada (HiRes/MQA). Solo se admite audio HiFi sin pérdida que no esté cifrado.';
   }
+
+  @override
+  String get tidalForTestingOnly =>
+      'Solo para pruebas. TIDAL aún no está disponible en Filipinas, así que esta integración no está verificada. Es posible que el inicio de sesión, la sincronización de la biblioteca y la reproducción no funcionen como se espera.';
 
   @override
   String tidalManifestDecodeFailed(String trackId, String error) {

@@ -256,7 +256,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get tourAddBody =>
-      '还没有音乐？打开音乐库设置，选择「添加音乐文件夹」。扫描可能需要一些时间。取消、拒绝权限或直接继续都没关系，稍后可以再来。';
+      '选择一个音乐文件夹，Flick 只会扫描该文件夹。你可以取消选择，也可以不添加任何内容直接继续。音乐库准备好后，即可使用歌曲列表和播放器控件。';
 
   @override
   String get tourSearchBody =>
@@ -360,6 +360,70 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tourUnavailable => '看不到控件？可以继续，或查看下方手册。';
 
   @override
+  String get onboardingShowMeAround => '带我了解';
+
+  @override
+  String get onboardingStartListening => '开始聆听';
+
+  @override
+  String get onboardingExplore => '探索 Flick';
+
+  @override
+  String get musicImportChooseFolder => '选择音乐文件夹';
+
+  @override
+  String get musicImportChooseAnother => '选择其他文件夹';
+
+  @override
+  String get musicImportPrivacy => '仅扫描你选择的文件夹。之后可以在设置中添加更多文件夹。';
+
+  @override
+  String get musicImportPicking => '请在系统选择器中选择文件夹。也可以取消，稍后再来。';
+
+  @override
+  String get musicImportScanning => '正在扫描音乐。你可以在扫描期间继续探索。';
+
+  @override
+  String get musicImportStopping => '正在停止扫描…';
+
+  @override
+  String get musicImportEmpty => '此文件夹中未找到支持的音乐文件。请尝试其他文件夹。';
+
+  @override
+  String get musicImportCancelled => '已取消导入。已导入的歌曲会保留在音乐库中，你可以随时重试。';
+
+  @override
+  String get musicImportUnavailable => '此文件夹不可用。请重新连接存储设备后重试，或重新选择该文件夹以恢复访问权限。';
+
+  @override
+  String get musicImportFailed => '无法导入此文件夹。请确认能够访问，然后重试或选择其他文件夹。';
+
+  @override
+  String get musicImportOverlapping =>
+      '此文件夹与音乐库中的已有文件夹重叠。请选择其他文件夹，或在设置中重新扫描已有文件夹。';
+
+  @override
+  String get musicImportBusy => '另一项音乐库任务正在运行。请等待完成，或停止该任务后再导入。';
+
+  @override
+  String get musicImportInterrupted => '上次导入已中断。你可以重试扫描此文件夹，或选择其他文件夹。';
+
+  @override
+  String musicImportLibraryCount(int count) {
+    return '音乐库中有 $count 首歌曲。';
+  }
+
+  @override
+  String musicImportFound(int count) {
+    return '已找到 $count 首歌曲';
+  }
+
+  @override
+  String musicImportProcessed(int processed, int total) {
+    return '已处理 $processed / $total 个文件';
+  }
+
+  @override
   String get filipinoDonationNote => '感谢你支持 Flick。';
 
   @override
@@ -456,9 +520,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get add => '添加';
-
-  @override
-  String get addAMusicFolderInSettings => '在设置中添加音乐文件夹';
 
   @override
   String get addANextTrackButton => '添加“下一首”按钮';
@@ -3351,11 +3412,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get failedToActivateFallback => '启用回退失败';
 
   @override
-  String failedToAddFolder(Object e) {
-    return '添加文件夹失败：$e';
-  }
-
-  @override
   String failedToAddToFavorites(Object arg1) {
     return '无法将“$arg1”添加到收藏';
   }
@@ -3823,9 +3879,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get geometry => '几何';
-
-  @override
-  String get getStarted => '开始使用';
 
   @override
   String get getTheLatestApkFromFlick => '从 flick-player.site 获取最新 APK';
@@ -5389,7 +5442,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get onboardingLibraryBody =>
-      '前往设置，点开「音乐文件夹」\n扫描你的设备。支持 MP3、\nFLAC、AAC、WAV 等格式。';
+      '选择存放音乐的文件夹。\nFlick 会扫描其中的 MP3、\nFLAC、AAC、WAV 等文件。\n也可以稍后再添加。';
 
   @override
   String get onboardingLibraryTitle => '建立你的\n音乐库';
@@ -5402,10 +5455,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get onboardingPlaybackTitle => '丰富的\n播放体验';
 
   @override
-  String get onboardingReadyBody => '开始探索你的音乐吧。\n放松下来，享受\nFlick 播放器的声音。';
+  String get onboardingReadyBody => '通过简短导览了解控件，\n或按自己的节奏探索。\n不会自动开始播放。';
 
   @override
-  String get onboardingReadyTitle => '一切\n就绪';
+  String get onboardingReadyTitle => '随时\n开始';
 
   @override
   String get onboardingWelcomeBody => '一款为本地音乐库打造的\n漂亮、快速播放器。\n无广告，无追踪，只有音乐。';
@@ -7915,6 +7968,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String tidalEncryptedTrack(String trackId) {
     return '曲目 $trackId 已加密（HiRes/MQA）。仅支持未加密的 HiFi 无损。';
   }
+
+  @override
+  String get tidalForTestingOnly =>
+      '仅供测试。TIDAL 尚未在菲律宾推出，因此此集成尚未验证。登录、资料库同步和播放可能无法按预期工作。';
 
   @override
   String tidalManifestDecodeFailed(String trackId, String error) {
