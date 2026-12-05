@@ -272,13 +272,12 @@ void main() {
     },
   );
 
-  test('hides the Fluid result when no compatible Diffuse is installed', () {
+  test('always exposes the Fluid result', () {
     bool hasFluid(List<SettingsSearchPage> pages) => pages
         .expand((page) => page.sections)
         .expand((section) => section.items)
         .any((item) => item.id == 'fluidBackground');
 
     expect(hasFluid(buildSettingsSearchCatalog()), isTrue);
-    expect(hasFluid(buildSettingsSearchCatalog(includeFluid: false)), isFalse);
   });
 }
