@@ -50,6 +50,7 @@ import 'package:flick/widgets/common/floating_scan_progress.dart';
 import 'package:flick/widgets/common/connection_notice_host.dart';
 import 'package:flick/widgets/common/display_mode_controller.dart';
 import 'package:flick/widgets/uac2/usb_bit_perfect_prompt.dart';
+import 'package:flick/widgets/uac2/volume_safety_notice_host.dart';
 import 'package:flick/widgets/uac2/volume_key_hud.dart';
 import 'package:flick/models/song.dart';
 import 'package:flick/services/library_scanner_service.dart';
@@ -1171,6 +1172,9 @@ class _MainShellState extends ConsumerState<MainShell>
 
                     // USB DAC attach → auto bit-perfect switch (decline-aware)
                     const UsbBitPerfectPrompt(),
+
+                    // Wired output attach → one-time hearing-safety notice
+                    const VolumeSafetyNoticeHost(),
                   ],
                 ),
               ),
