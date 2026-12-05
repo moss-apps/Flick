@@ -298,6 +298,10 @@ pub struct AudioCallbackData {
     /// skip disabled-crossfade checks without taking the source/crossfader
     /// locks that the real-time callback needs.
     crossfade_configured: AtomicBool,
+    /// Lock-free mirror of the configured crossfade duration in seconds. The
+    /// command loop uses it with the published progress snapshot to avoid
+    /// taking the realtime locks until the current track is near its end.
+    crossfade_configured_secs_bits: AtomicU32,
     /// Repeat One guard. While set, the command loop clears any queued
     /// successor, refuses to install a new one, and auto-crossfade stays
     /// disabled. Replaying the current track must not preserve a successor
@@ -452,6 +456,7 @@ impl AudioCallbackData {
             crossfade_forces_dsp: AtomicBool::new(false),
             crossfade_active: AtomicBool::new(false),
             crossfade_configured: AtomicBool::new(false),
+            crossfade_configured_secs_bits: AtomicU32::new(0.0f32.to_bits()),
             repeat_one: AtomicBool::new(false),
             next_ready_reported: AtomicBool::new(true),
             stream_needs_restart: AtomicBool::new(false),
@@ -674,6 +679,13 @@ impl AudioCallbackData {
             });
         }
         None
+    }
+
+    /// Lock-free source-presence mirror maintained by the callback's progress
+    /// publication. The managed-output supervisor uses this instead of taking
+    /// the realtime sources lock from the control thread.
+    pub(crate) fn has_playback_source(&self) -> bool {
+        self.progress_has_source.load(Ordering::Relaxed)
     }
 
     /// Cumulative PCM/DSP callback path counters.
@@ -2053,8 +2065,10 @@ fn update_managed_output(
     shutdown: &AtomicBool,
 ) {
     if let Some(supervisor) = supervisor.as_mut() {
+        // The callback publishes source presence under the sources lock, so the
+        // supervisor can read it without contending with the realtime callback.
         let playback_active =
-            !callback_data.is_paused() && callback_data.sources.lock().current().is_some();
+            !callback_data.is_paused() && callback_data.has_playback_source();
         supervisor.update(playback_active, shutdown);
     }
 }
@@ -4598,6 +4612,81 @@ fn audio_callback_unpaused(
     data.capture_visualizer(output);
 }
 
+/// Cumulative callback health counters, sampled on the control thread. Logging
+/// changes (rather than periodic values) makes a transient dropout visible
+/// without adding work to the realtime callback.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct CallbackHealthSnapshot {
+    source_lock_misses: u64,
+    crossfader_lock_misses: u64,
+    mix_buffer_lock_misses: u64,
+    speed_lock_misses: u64,
+    starved_samples: u64,
+    skipped_dsp_stages: u64,
+    callback_overruns: u64,
+    xrun_count: Option<u32>,
+}
+
+impl CallbackHealthSnapshot {
+    fn sample(data: &AudioCallbackData) -> Self {
+        let pcm = data.pcm_callback_stats();
+        let managed = data.managed_output_stats();
+        Self {
+            source_lock_misses: pcm.source_lock_misses,
+            crossfader_lock_misses: pcm.crossfader_lock_misses,
+            mix_buffer_lock_misses: pcm.mix_buffer_lock_misses,
+            speed_lock_misses: pcm.speed_lock_misses,
+            starved_samples: pcm.starved_samples,
+            skipped_dsp_stages: pcm.skipped_pitch
+                + pcm.skipped_eq
+                + pcm.skipped_crossfeed
+                + pcm.skipped_fx
+                + pcm.skipped_convolver
+                + pcm.skipped_dynamics,
+            callback_overruns: managed.callback_overruns,
+            xrun_count: managed.xrun_count,
+        }
+    }
+}
+
+/// Emit at most one line per second when callback health counters change. The
+/// command loop already runs every 50 ms, so this costs only atomic loads; the
+/// audio callback still performs no logging.
+fn log_callback_health_change(
+    data: &AudioCallbackData,
+    previous: &mut CallbackHealthSnapshot,
+    last_log: &mut std::time::Instant,
+) {
+    let current = CallbackHealthSnapshot::sample(data);
+    if current == *previous || last_log.elapsed() < std::time::Duration::from_secs(1) {
+        return;
+    }
+    *previous = current;
+    *last_log = std::time::Instant::now();
+    let (position, buffer_level) = match data.progress_snapshot() {
+        Some(progress) => (
+            format!("{:.2}", progress.position_secs),
+            format!("{:.3}", progress.buffer_level),
+        ),
+        None => ("?".to_string(), "?".to_string()),
+    };
+    log::info!(
+        "[audio-health] position={} buffer={} paused={} source={} source_lock_misses={} crossfade_lock_misses={} mix_buffer_lock_misses={} speed_lock_misses={} starved_samples={} skipped_dsp_stages={} callback_overruns={} xrun_count={:?}",
+        position,
+        buffer_level,
+        data.is_paused(),
+        data.has_playback_source(),
+        current.source_lock_misses,
+        current.crossfader_lock_misses,
+        current.mix_buffer_lock_misses,
+        current.speed_lock_misses,
+        current.starved_samples,
+        current.skipped_dsp_stages,
+        current.callback_overruns,
+        current.xrun_count,
+    );
+}
+
 /// Command processing loop running in the audio thread.
 fn command_processing_loop(
     command_rx: Receiver<AudioCommand>,
@@ -4613,6 +4702,8 @@ fn command_processing_loop(
     // Throttles the near-end diagnostic to one line per approach so a
     // successor that never becomes ready is visible without log spam.
     let mut near_end_logged = false;
+    let mut callback_health = CallbackHealthSnapshot::sample(&callback_data);
+    let mut last_callback_health_log = std::time::Instant::now();
     loop {
         // Check shutdown flag
         if shutdown.load(Ordering::Acquire) {
@@ -4811,6 +4902,9 @@ fn command_processing_loop(
                             .crossfade_forces_dsp
                             .store(enabled, Ordering::Relaxed);
                         callback_data
+                            .crossfade_configured_secs_bits
+                            .store(duration_secs.to_bits(), Ordering::Relaxed);
+                        callback_data
                             .crossfade_configured
                             .store(enabled, Ordering::Relaxed);
                         log::info!(
@@ -4991,6 +5085,11 @@ fn command_processing_loop(
         }
 
         update_managed_output(&mut supervisor, &callback_data, &shutdown);
+        log_callback_health_change(
+            &callback_data,
+            &mut callback_health,
+            &mut last_callback_health_log,
+        );
 
         // Report the successor as ready only once it actually holds audio:
         // install time is not readiness, and a stale "ready" makes the Dart
@@ -5376,6 +5475,42 @@ fn report_next_ready(callback_data: &AudioCallbackData, event_tx: &Sender<AudioE
     }
 }
 
+/// Scheduling margin for the lock-free near-end precheck. A progress snapshot
+/// can be one callback old, so the command loop starts taking the realtime
+/// locks slightly before the authoritative fade threshold.
+const CROSSFADE_NEAR_END_MARGIN_SECS: f64 = 0.25;
+
+/// Conservative lock-free gate for auto-crossfade. Returns `false` only when
+/// the published progress proves the current track is farther from its end
+/// than one (clamped) fade plus a small margin. Unknown durations and missing
+/// snapshots fall through to the authoritative check under the locks.
+fn auto_crossfade_may_be_near_end(callback_data: &AudioCallbackData) -> bool {
+    let configured = f32::from_bits(
+        callback_data
+            .crossfade_configured_secs_bits
+            .load(Ordering::Relaxed),
+    );
+    if configured <= 0.0 {
+        return true;
+    }
+    let Some(progress) = callback_data.progress_snapshot() else {
+        return true;
+    };
+    let duration = progress.duration_secs.unwrap_or(0.0);
+    if duration <= 0.0 {
+        return true;
+    }
+    let remaining = duration - progress.position_secs;
+    if !remaining.is_finite() || remaining <= 0.0 {
+        return true;
+    }
+    let effective = clamp_crossfade_secs(configured, duration) as f64;
+    if effective <= 0.0 {
+        return true;
+    }
+    remaining <= effective + CROSSFADE_NEAR_END_MARGIN_SECS
+}
+
 /// Start the automatic crossfade when the current track is near its end and the
 /// queued successor has buffered audio.
 ///
@@ -5414,6 +5549,13 @@ fn maybe_start_auto_crossfade(
     // Disabled crossfade is the common case. Check the lock-free mirror before
     // taking the source/crossfader locks that the real-time callback needs.
     if !callback_data.crossfade_configured.load(Ordering::Relaxed) {
+        return false;
+    }
+
+    // Avoid taking the realtime locks for the whole track: the published
+    // progress can prove the fade threshold is still far away.
+    if !auto_crossfade_may_be_near_end(callback_data) {
+        *near_end_logged = false;
         return false;
     }
 
@@ -6231,6 +6373,7 @@ mod tests {
             outgoing.set_position_secs(0.75);
             sources.set_current(outgoing);
             sources.queue_next(build_source(&[0.5; 96_000], 48_000, 2));
+            data.publish_progress_snapshot(&sources);
         }
         {
             let mut fade = data.crossfader.lock();
@@ -6238,6 +6381,8 @@ mod tests {
             fade.set_duration(0.5);
         }
         data.crossfade_configured.store(true, Ordering::Relaxed);
+        data.crossfade_configured_secs_bits
+            .store(0.5f32.to_bits(), Ordering::Relaxed);
         let state = Arc::new(AtomicU8::new(PlaybackState::Playing as u8));
         let mut near_end_logged = false;
 
@@ -6650,8 +6795,12 @@ mod tests {
         let data = Arc::new(data);
         let source = build_source(&[0.1; 100], 48_000, 2);
         source.set_position_secs(0.25);
-        data.sources.lock().set_current(source);
-        data.sources.lock().queue_next(build_source(&[0.2; 100], 48_000, 2));
+        {
+            let mut sources = data.sources.lock();
+            sources.set_current(source);
+            sources.queue_next(build_source(&[0.2; 100], 48_000, 2));
+            data.publish_progress_snapshot(&sources);
+        }
         start_test_fade(&data);
         let state = Arc::new(AtomicU8::new(PlaybackState::Crossfading as u8));
         let (command_tx, command_rx) = bounded(8);
@@ -6944,12 +7093,14 @@ mod tests {
     fn managed_output_stays_active_through_gapless_and_suspends_at_queue_end() {
         let (data, finished_rx) = build_callback_data_with_finished(48_000, 2);
         let data = Arc::new(data);
-        data.sources
-            .lock()
-            .set_current(build_source(&[0.1; 100], 48_000, 2));
-        data.sources
-            .lock()
-            .queue_next(build_source(&[0.2; 100], 48_000, 2));
+        {
+            let mut sources = data.sources.lock();
+            sources.set_current(build_source(&[0.1; 100], 48_000, 2));
+            sources.queue_next(build_source(&[0.2; 100], 48_000, 2));
+            // Mirror the callback's publication: the supervisor no longer locks
+            // the sources to decide whether output should stay active.
+            data.publish_progress_snapshot(&sources);
+        }
         let thread_data = data.clone();
         let (command_tx, command_rx) = bounded(8);
         let (event_tx, event_rx) = bounded(32);
@@ -6978,6 +7129,7 @@ mod tests {
             let mut sources = data.sources.lock();
             let finished = sources.advance_to_next().unwrap();
             data.report_track_finished(finished, sources.current());
+            data.publish_progress_snapshot(&sources);
         }
         while !matches!(
             event_rx.recv_timeout(timeout).unwrap(),
@@ -6989,8 +7141,12 @@ mod tests {
         );
         assert!(data.sources.lock().current().is_some());
 
-        let finished = data.sources.lock().advance_to_next().unwrap();
-        data.report_track_finished(finished, None);
+        {
+            let mut sources = data.sources.lock();
+            let finished = sources.advance_to_next().unwrap();
+            data.report_track_finished(finished, sources.current());
+            data.publish_progress_snapshot(&sources);
+        }
         while !matches!(
             event_rx.recv_timeout(timeout).unwrap(),
             AudioEvent::StateChanged(PlaybackState::Stopped)
@@ -7000,6 +7156,37 @@ mod tests {
             .expect("queue end must suspend output"));
         command_tx.send(AudioCommand::Shutdown).unwrap();
         thread.join().unwrap();
+    }
+
+    #[test]
+    fn managed_output_update_does_not_wait_for_sources_lock() {
+        let data = Arc::new(build_callback_data(48_000, 2));
+        {
+            let mut sources = data.sources.lock();
+            sources.set_current(build_source(&[0.1; 100], 48_000, 2));
+            data.publish_progress_snapshot(&sources);
+        }
+
+        // Simulate a control-side critical section holding the realtime lock.
+        let guard = data.sources.lock();
+        let (transition_tx, transition_rx) = bounded(1);
+        let thread_data = data.clone();
+        let worker = std::thread::spawn(move || {
+            let mut output = RecordingManagedOutput {
+                active: None,
+                transitions: transition_tx,
+            };
+            let mut supervisor: Option<&mut dyn ManagedOutputSupervisor> = Some(&mut output);
+            update_managed_output(&mut supervisor, &thread_data, &AtomicBool::new(false));
+        });
+
+        let received = transition_rx.recv_timeout(std::time::Duration::from_millis(500));
+        drop(guard);
+        worker.join().unwrap();
+        assert!(
+            received.is_ok(),
+            "managed-output update must not block on the realtime sources lock"
+        );
     }
 
     #[test]
@@ -7786,6 +7973,54 @@ mod tests {
             &event_tx,
             &mut near_end_logged
         ));
+        assert!(!data.crossfade_active.load(Ordering::Relaxed));
+    }
+
+    #[test]
+    fn auto_crossfade_far_from_end_does_not_wait_for_sources_lock() {
+        let data = Arc::new(build_callback_data(48_000, 2));
+        {
+            let mut sources = data.sources.lock();
+            let outgoing = build_source(&[0.25; 96_000], 48_000, 2);
+            // 0.9s remaining is outside the 0.5s fade plus the precheck margin.
+            outgoing.set_position_secs(0.1);
+            sources.set_current(outgoing);
+            sources.queue_next(build_source(&[0.5; 96_000], 48_000, 2));
+            data.publish_progress_snapshot(&sources);
+        }
+        {
+            let mut fade = data.crossfader.lock();
+            fade.set_enabled(true);
+            fade.set_duration(0.5);
+        }
+        data.crossfade_configured.store(true, Ordering::Relaxed);
+        data.crossfade_configured_secs_bits
+            .store(0.5f32.to_bits(), Ordering::Relaxed);
+
+        // Simulate a control-side critical section holding the realtime lock.
+        let guard = data.sources.lock();
+        let (result_tx, result_rx) = bounded(1);
+        let thread_data = data.clone();
+        let state = Arc::new(AtomicU8::new(PlaybackState::Playing as u8));
+        let (event_tx, _event_rx) = bounded::<AudioEvent>(8);
+        let worker = std::thread::spawn(move || {
+            let mut near_end_logged = false;
+            let started = maybe_start_auto_crossfade(
+                &thread_data,
+                &state,
+                &event_tx,
+                &mut near_end_logged,
+            );
+            let _ = result_tx.try_send(started);
+        });
+
+        let started = result_rx.recv_timeout(std::time::Duration::from_millis(500));
+        drop(guard);
+        worker.join().unwrap();
+        assert_eq!(
+            started.expect("auto-crossfade must not block on the realtime sources lock"),
+            false
+        );
         assert!(!data.crossfade_active.load(Ordering::Relaxed));
     }
 
