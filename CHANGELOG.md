@@ -1,8 +1,8 @@
 # Changelog
 
-## 0.24.0-beta.1 (2026-12-04)
+## 0.24.0-beta.1 (2026-12-06)
 
-App Router for another app's playback through Flick's USB output, Android Auto, Discord Rich Presence, Diffuse fluid backgrounds, a resizable Now Playing home widget, in-app USB exclusive routing with reconnect recovery and hardware volume, plus scanning, privacy, and interface refinements.
+App Router for another app's playback through Flick's USB output, Android Auto, Discord Rich Presence, Diffuse fluid backgrounds, a resizable Now Playing home widget, in-app USB exclusive routing with reconnect recovery and hardware volume, French localization with a searchable language picker, plus scanning, privacy, stability, and interface refinements.
 
 ### App Router (experimental)
 - **Route another app to a USB DAC** — Settings → Audio → App Router opens an opt-in, off-by-default USB output session for another app's permitted Android media playback. The saved toggle only exposes the controls; every session requires **Start** and fresh Android capture consent. Android 10 or newer and a compatible DAC are required.
@@ -44,6 +44,7 @@ App Router for another app's playback through Flick's USB output, Android Auto, 
 - **Direct USB pause timeout:** After 30 seconds paused, Flick stops USB streaming while keeping the DAC claimed. Play resumes at the saved position after checking the same DAC and its current level.
 - **Direct USB hardware volume:** Live DAC volume, mute, and readback run separately from audio transfers. Failed verification attempts to restore the previous hardware setting, and pending commands are discarded when the USB route changes.
 - **Handoffs and Repeat One** — fixed Rust track handoffs and Repeat One state, and kept the playback notification stopped after a media Stop.
+- **Realtime audio stability** — the managed-output supervisor and auto-crossfade precheck now use lock-free mirrors for source presence and fade duration, so they avoid realtime audio locks unless a crossfade is actually near. Callback-health counters log only when they change.
 
 ### USB DAC volume
 - **Track changes:** Keep the hardware volume and mute state when consecutive tracks use different formats on the same connected DAC.
@@ -62,10 +63,12 @@ App Router for another app's playback through Flick's USB output, Android Auto, 
 ### Settings & Privacy
 - **Secure network credentials** — Last.fm, ListenBrainz, Tidal, and network-source credentials are stored through Android Keystore-backed secure storage. The UI explains the handling, Last.fm passwords are never stored, and a failed storage verification reports an error instead of saving.
 - **Expanded privacy screen** — the in-app policy now covers the account-free design, local library and playback data, optional integrations (Last.fm, ListenBrainz, Tidal, network servers, lyrics and artwork providers, Discord, casting), credential storage, and each device permission, including microphone and media projection for App Router.
+- **Searchable language picker** — Settings → Interface → Language now opens a dedicated language screen with system default, native language names, localized descriptions, and accent-insensitive search across English, French, Spanish, Chinese, and native aliases. Selecting a language applies it immediately; Back leaves the current language unchanged, and a failed save is reported. French is available, including `fr-FR`/`fr-CA` fallback and persisted selection.
 - **Latch naming** — handoff references and privacy copy now use the Latch name.
 
 ### Localization
-- App Router, Discord presence, fluid background, outline borders, privacy and device-permission copy, and contributor labels are localized across English, Spanish, Taglish, and Chinese. The Spanish contributor metadata was completed.
+- **French language support** — a French translation adapted from the [Flick Erisin fork](https://github.com/thierrycharleux-max/Flick) by @thierrycharleux-max joins the app, updated for the current interface. Regional French locales resolve to the same resource, the selection persists across restarts, and built-in Material controls follow the language.
+- App Router, Discord presence, fluid background, outline borders, privacy, language-picker, and contributor copy are localized across English, French, Spanish, Taglish, and Chinese. The Spanish contributor metadata was completed.
 
 ### Startup
 - Fixed a Flutter debug startup error that blocked the main screen after the splash logo.
@@ -74,6 +77,7 @@ App Router for another app's playback through Flick's USB output, Android Auto, 
 - Added the headless `FlickEngine` and session hub for Android Auto, the car channel and library snapshot, the classic browse tree, the Car API 8/9 renderers and page-spec tests, and the artwork provider.
 - Added App Router playback capture (Kotlin foreground service, JNI blocks, Rust USB ring, volume lease), the Discord JNI bridge with a no-SDK stub, the Diffuse wallpaper plugin, and the fluid background shaders.
 - Added Keystore-backed network credential storage, wired the credential and playback-staging channels into the headless engine, refreshed settings search anchors and highlight targets, and added tests for art cropping, contributors, Car pages, App Router, and USB/DSD stop safety.
+- Added French ARB validation and locale-switch tests, pinned Flutter 3.47.2 in CI for reproducible generated code, and added regression tests for lock-free managed-output and auto-crossfade gating.
 - Restored Flutter 3.50 `pubspec.lock` resolution and fixed Cargokit configuration with Android SDK 37.
 
 ## 0.23.3-beta.5 (2026-11-20)
