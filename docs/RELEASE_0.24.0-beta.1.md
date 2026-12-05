@@ -1,6 +1,6 @@
 # Flick 0.24.0-beta.1
 
-App Router for another app's playback through Flick's USB output, Android Auto, Discord Rich Presence, Diffuse fluid backgrounds, a resizable Now Playing home widget, in-app USB exclusive routing with reconnect recovery and hardware volume, plus scanning, privacy, and interface refinements.
+App Router for another app's playback through Flick's USB output, Android Auto, Discord Rich Presence, Diffuse fluid backgrounds, a resizable Now Playing home widget, in-app USB exclusive routing with reconnect recovery and hardware volume, French localization with a searchable language picker, plus scanning, privacy, stability, and interface refinements.
 
 ## App Router (experimental)
 
@@ -34,6 +34,7 @@ App Router for another app's playback through Flick's USB output, Android Auto, 
 - **App Info and artwork** — App Info shows the GitHub contributors with profile pictures and tooltips, and service rows use brand icons. The playlist cover editor now supports non-square crops, and the share sheet adds per-layout text scaling and artwork editing. Network sources appear in song details and player views.
 - **Album colour default** — the default album colour mode is now Vibrant.
 - **Playback fixes** — fixed an error when opening or reopening the full player with a track loaded, repaired track handoffs and Repeat One, kept the playback notification stopped after a media Stop, and fixed APK ABI packaging and a motion-art cache race.
+- **Realtime audio stability** — the managed-output supervisor and auto-crossfade precheck now use lock-free mirrors for source presence and fade duration, so they avoid realtime audio locks unless a crossfade is actually near. Callback-health counters log only when they change.
 
 ## USB & DAC
 
@@ -54,17 +55,20 @@ App Router for another app's playback through Flick's USB output, Android Auto, 
 
 - **Secure network credentials** — Last.fm, ListenBrainz, Tidal, and network-source credentials are stored through Android Keystore-backed secure storage. The UI explains the handling, Last.fm passwords are never stored, and a failed storage verification reports an error instead of saving.
 - **Expanded privacy screen** — the in-app policy now covers the account-free design, local library and playback data, optional integrations (Last.fm, ListenBrainz, Tidal, network servers, lyrics and artwork providers, Discord, casting), credential storage, and each device permission, including microphone and media projection for App Router.
+- **Searchable language picker** — Settings → Interface → Language now opens a dedicated language screen with system default, native language names, localized descriptions, and accent-insensitive search across English, French, Spanish, Chinese, and native aliases. Selecting a language applies it immediately; Back leaves the current language unchanged, and a failed save is reported. French is available, including `fr-FR`/`fr-CA` fallback and persisted selection.
 - **Latch naming** — handoff references and privacy copy now use the Latch name.
 
 ## Localization
 
-- App Router, Discord presence, fluid background, outline borders, privacy and device-permission copy, and contributor labels are localized across English, Spanish, Taglish, and Chinese. The Spanish contributor metadata was completed.
+- **French language support** — a French translation adapted from the [Flick Erisin fork](https://github.com/thierrycharleux-max/Flick) by @thierrycharleux-max joins the app, updated for the current interface. Regional French locales resolve to the same resource, the selection persists across restarts, and built-in Material controls follow the language.
+- App Router, Discord presence, fluid background, outline borders, privacy, language-picker, and contributor copy are localized across English, French, Spanish, Taglish, and Chinese. The Spanish contributor metadata was completed.
 
 ## Under the hood
 
 - Added the headless `FlickEngine` and session hub for Android Auto, the car channel and library snapshot, the classic browse tree, the Car API 8/9 renderers and page-spec tests, and the artwork provider.
 - Added App Router playback capture (Kotlin foreground service, JNI blocks, Rust USB ring, volume lease), the Discord JNI bridge with a no-SDK stub, the Diffuse wallpaper plugin, and the fluid background shaders.
 - Added Keystore-backed network credential storage, wired the credential and playback-staging channels into the headless engine, refreshed settings search anchors and highlight targets, and added tests for art cropping, contributors, Car pages, App Router, and USB/DSD stop safety.
+- Added French ARB validation and locale-switch tests, pinned Flutter 3.47.2 in CI for reproducible generated code, and added regression tests for lock-free managed-output and auto-crossfade gating.
 - Restored Flutter 3.50 `pubspec.lock` resolution and fixed Cargokit configuration with Android SDK 37.
 
 ## Builds & Flavors
@@ -84,3 +88,4 @@ App Router for another app's playback through Flick's USB output, Android Auto, 
 7. Playlist grid: open Playlists and use the list/grid toggle in the header.
 8. Library repair: run Settings → Library → **Rescan Library** once after updating so scoped-storage folders migrate to SAF URIs and folder metadata refreshes.
 9. USB DAC: enable **Auto Bit-perfect for USB DACs** in the UAC2 settings, then connect the DAC. Use the player's volume slider or the phone's volume keys once direct USB is active.
+10. Language: Settings → Interface → Language, then search in English, French, Spanish, Chinese, or a native name. Choose **System default** to follow the device language.
