@@ -13,7 +13,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flick/core/theme/app_theme.dart';
 import 'package:flick/features/settings/screens/interface_settings_screen.dart';
 import 'package:flick/features/settings/screens/support_flick_screen.dart';
-import 'package:flick/features/settings/widgets/language_settings_card.dart';
+import 'package:flick/features/settings/widgets/language_settings_section.dart';
 import 'package:flick/features/settings/widgets/settings_widgets.dart';
 import 'package:flick/l10n/home_greeting.dart';
 import 'package:flick/l10n/l10n.dart';
@@ -84,7 +84,7 @@ Widget _languagePage() => SingleChildScrollView(
         builder: (context) =>
             SettingsSectionHeader(context.l10n.englishForFilipino.language),
       ),
-      const LanguageSettingsCard(),
+      const LanguageSettingsSection(),
     ],
   ),
 );
@@ -92,6 +92,18 @@ Widget _languagePage() => SingleChildScrollView(
 Finder _option(String autonym) => find.byWidgetPredicate(
   (widget) => widget is SelectionSetting && widget.title == autonym,
 );
+
+Finder _summary() => find.byWidgetPredicate(
+  (widget) =>
+      widget is NavigationSetting &&
+      widget.title == l10n.englishForFilipino.languageChoose,
+);
+
+Future<void> _openPicker(WidgetTester tester) async {
+  await tester.ensureVisible(_summary());
+  await tester.tap(_summary());
+  await tester.pumpAndSettle();
+}
 
 const _latinHeadings = [
   'Mga kanta',
@@ -217,53 +229,67 @@ void main() {
     LocaleController.instance.bindLocale(kFallbackLocale);
   });
 
-  testWidgets('language choices survive narrow screens and enlarged text', (
-    tester,
-  ) async {
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    for (final locale in kSupportedLocales) {
-      for (final width in [320.0, 375.0, 600.0]) {
-        for (final scale in [1.0, 2.0, 3.0]) {
-          _setSize(tester, width);
-          LocaleController.instance.value = locale;
-          // Reset the page/scroll position between sweep cases.
-          await tester.pumpWidget(const SizedBox());
-          await tester.pumpWidget(_app(_languagePage(), scale: scale));
-          await tester.pumpAndSettle();
-          expect(
-            tester.takeException(),
-            isNull,
-            reason: '$locale width=$width scale=$scale',
-          );
-          expect(_option('Taglish'), findsOneWidget);
-          expect(_option('English'), findsOneWidget);
-          expect(_option('Español (Latinoamérica)'), findsOneWidget);
-          expect(
-            tester
-                .widget<SelectionSetting>(_option('Español (Latinoamérica)'))
-                .subtitle,
-            l10n.englishForFilipino.spanishDraftDescription,
-          );
-          expect(
-            find.byType(ToggleSetting),
-            locale == kFilipinoLocale ? findsOneWidget : findsNothing,
-          );
-          if (width == 320 && scale == 1 && locale.languageCode != 'zh') {
-            await _shoot(tester, 'language-${locale.toString()}-320');
+  testWidgets(
+    'language summary and picker survive narrow screens and enlarged text',
+    (tester) async {
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      for (final locale in kSupportedLocales) {
+        for (final width in [320.0, 375.0, 600.0]) {
+          for (final scale in [1.0, 2.0, 3.0]) {
+            _setSize(tester, width);
+            LocaleController.instance.value = locale;
+            // Reset the page/scroll position between sweep cases.
+            await tester.pumpWidget(const SizedBox());
+            await tester.pumpWidget(_app(_languagePage(), scale: scale));
+            await tester.pumpAndSettle();
+            expect(
+              tester.takeException(),
+              isNull,
+              reason: '$locale width=$width scale=$scale',
+            );
+            expect(_summary(), findsOneWidget);
+            expect(
+              find.byType(ToggleSetting),
+              locale == kFilipinoLocale ? findsOneWidget : findsNothing,
+            );
+            if (width == 320 && scale == 1 && locale.languageCode != 'zh') {
+              await _shoot(tester, 'language-${locale.toString()}-320');
+            }
+            await _openPicker(tester);
+            expect(
+              tester.takeException(),
+              isNull,
+              reason: 'picker $locale width=$width scale=$scale',
+            );
+            expect(_option('Taglish'), findsOneWidget);
+            expect(_option('English'), findsOneWidget);
+            expect(_option('Español (Latinoamérica)'), findsOneWidget);
+            expect(
+              tester
+                  .widget<SelectionSetting>(_option('Español (Latinoamérica)'))
+                  .subtitle,
+              l10n.englishForFilipino.spanishDraftDescription,
+            );
+            expect(_option('Français'), findsOneWidget);
+            expect(
+              tester.widget<SelectionSetting>(_option('Français')).subtitle,
+              l10n.englishForFilipino.french,
+            );
+            expect(find.byType(ToggleSetting), findsNothing);
+            await tester.ensureVisible(_option('English'));
+            await tester.pumpAndSettle();
+            expect(
+              _option('English').hitTestable(),
+              findsOneWidget,
+              reason: 'The escape option must remain reachable.',
+            );
+            expect(tester.takeException(), isNull);
           }
-          await tester.ensureVisible(_option('English'));
-          await tester.pumpAndSettle();
-          expect(
-            _option('English').hitTestable(),
-            findsOneWidget,
-            reason: 'The escape option must remain reachable.',
-          );
-          expect(tester.takeException(), isNull);
         }
       }
-    }
-  });
+    },
+  );
 
   testWidgets(
     'Spanish draft selection persists and keeps English and system reachable',
@@ -277,6 +303,7 @@ void main() {
       await LocaleController.instance.select(const Locale('en'));
       await tester.pumpWidget(_app(_languagePage(), scale: 2));
       await tester.pumpAndSettle();
+      await _openPicker(tester);
       final spanishOption = _option('Español (Latinoamérica)');
       expect(
         tester.widget<SelectionSetting>(spanishOption).subtitle,
@@ -288,13 +315,19 @@ void main() {
       await tester.pumpAndSettle();
       expect(LocaleController.instance.value, const Locale('es'));
       expect(l10n.language, 'Idioma');
+      expect(
+        tester.widget<NavigationSetting>(_summary()).subtitle,
+        'Español (Latinoamérica)',
+      );
+      expect(find.byType(ToggleSetting), findsNothing);
+
+      await _openPicker(tester);
       expect(tester.widget<SelectionSetting>(spanishOption).selected, isTrue);
       expect(
         tester.widget<SelectionSetting>(spanishOption).subtitle,
         'Español latinoamericano. Traducción preliminar pendiente de revisión '
         'por hablantes nativos.',
       );
-      expect(find.byType(ToggleSetting), findsNothing);
       LocaleController.instance.value = null;
       await LocaleController.instance.load();
       await tester.pumpAndSettle();
@@ -305,19 +338,88 @@ void main() {
       await tester.tap(_option('English'));
       await tester.pumpAndSettle();
       expect(l10n.language, 'Language');
-      expect(tester.widget<SelectionSetting>(spanishOption).selected, isFalse);
+      expect(
+        tester.widget<NavigationSetting>(_summary()).subtitle,
+        'English',
+      );
 
+      await _openPicker(tester);
       await tester.ensureVisible(_option('System default'));
       await tester.tap(_option('System default'));
       await tester.pumpAndSettle();
       expect(LocaleController.instance.followsSystem, isTrue);
       expect(l10n.language, 'Idioma');
+      expect(
+        tester.widget<NavigationSetting>(_summary()).subtitle,
+        'Predeterminado del sistema · Español (Latinoamérica)',
+      );
+
+      await _openPicker(tester);
       expect(tester.widget<SelectionSetting>(spanishOption).selected, isFalse);
       expect(
         tester
             .widget<SelectionSetting>(_option('Predeterminado del sistema'))
             .selected,
         isTrue,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'French selection persists and keeps English and system reachable',
+    (tester) async {
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      _setSize(tester, 320);
+      await LocaleController.instance.select(const Locale('en'));
+      await tester.pumpWidget(_app(_languagePage(), scale: 2));
+      await tester.pumpAndSettle();
+      await _openPicker(tester);
+      final frenchOption = _option('Français');
+      expect(tester.widget<SelectionSetting>(frenchOption).subtitle, 'French');
+
+      await tester.ensureVisible(frenchOption);
+      await tester.tap(frenchOption);
+      await tester.pumpAndSettle();
+      expect(LocaleController.instance.value, const Locale('fr'));
+      expect(l10n.language, 'Langue');
+      expect(
+        tester.widget<NavigationSetting>(_summary()).subtitle,
+        'Français',
+      );
+      expect(find.byType(ToggleSetting), findsNothing);
+
+      await _openPicker(tester);
+      expect(tester.widget<SelectionSetting>(frenchOption).selected, isTrue);
+      expect(
+        tester.widget<SelectionSetting>(frenchOption).subtitle,
+        'Français',
+      );
+      LocaleController.instance.value = null;
+      await LocaleController.instance.load();
+      await tester.pumpAndSettle();
+      expect(LocaleController.instance.value, const Locale('fr'));
+      expect(l10n.language, 'Langue');
+
+      await tester.ensureVisible(_option('English'));
+      await tester.tap(_option('English'));
+      await tester.pumpAndSettle();
+      expect(l10n.language, 'Language');
+      expect(
+        tester.widget<NavigationSetting>(_summary()).subtitle,
+        'English',
+      );
+
+      await _openPicker(tester);
+      await tester.ensureVisible(_option('System default'));
+      await tester.tap(_option('System default'));
+      await tester.pumpAndSettle();
+      expect(LocaleController.instance.followsSystem, isTrue);
+      expect(l10n.language, 'Language');
+      expect(
+        tester.widget<NavigationSetting>(_summary()).subtitle,
+        'System default · English',
       );
       expect(tester.takeException(), isNull);
     },
@@ -332,15 +434,16 @@ void main() {
       LocaleController.instance.value = const Locale('en');
       await tester.pumpWidget(_app(_languagePage(), scale: 2));
       await tester.pumpAndSettle();
+      await _openPicker(tester);
       await tester.ensureVisible(_option('Taglish'));
       await tester.tap(_option('Taglish'));
       await tester.pumpAndSettle();
       expect(LocaleController.instance.value, kFilipinoLocale);
-      expect(
-        tester.widget<SelectionSetting>(_option('Taglish')).selected,
-        isTrue,
-      );
       expect(l10n.language, 'Wika');
+      expect(
+        tester.widget<NavigationSetting>(_summary()).subtitle,
+        'Taglish',
+      );
       expect(
         tester.widget<ToggleSetting>(find.byType(ToggleSetting)).value,
         isFalse,
@@ -354,15 +457,20 @@ void main() {
         isTrue,
       );
       expect(l10n.nextSong, 'Susunod na kanta');
-      await tester.ensureVisible(_option('English'));
+      await tester.ensureVisible(_summary());
       await tester.pumpAndSettle();
       await _shoot(tester, 'language-tl-320-large-escape');
+
+      await _openPicker(tester);
+      await tester.ensureVisible(_option('English'));
       await tester.tap(_option('English'));
       await tester.pumpAndSettle();
       expect(LocaleController.instance.value, const Locale('en'));
       expect(l10n.language, 'Language');
       expect(find.byType(ToggleSetting), findsNothing);
       expect(LocaleController.instance.baybayinHeadings, isTrue);
+
+      await _openPicker(tester);
       await tester.ensureVisible(_option('Taglish'));
       await tester.tap(_option('Taglish'));
       await tester.pumpAndSettle();
@@ -373,6 +481,59 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('language picker searches native and anglicized names', (
+    tester,
+  ) async {
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    _setSize(tester, 375);
+    await LocaleController.instance.select(const Locale('en'));
+    await tester.pumpWidget(_app(_languagePage()));
+    await tester.pumpAndSettle();
+    await _openPicker(tester);
+    expect(find.byType(TextField), findsNothing);
+
+    await tester.tap(
+      find.byTooltip(l10n.englishForFilipino.languageSearchHint),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'francais');
+    await tester.pumpAndSettle();
+    expect(_option('Français'), findsOneWidget);
+    expect(_option('English'), findsNothing);
+
+    await tester.enterText(find.byType(TextField), 'espanol');
+    await tester.pumpAndSettle();
+    expect(_option('Español (Latinoamérica)'), findsOneWidget);
+    expect(_option('Français'), findsNothing);
+
+    await tester.enterText(find.byType(TextField), 'chinese');
+    await tester.pumpAndSettle();
+    expect(_option('简体中文'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'tagalog');
+    await tester.pumpAndSettle();
+    expect(_option('Taglish'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'zzzz');
+    await tester.pumpAndSettle();
+    expect(
+      find.text(l10n.englishForFilipino.languageNoMatches),
+      findsOneWidget,
+    );
+
+    final closeTooltip = MaterialLocalizations.of(
+      tester.element(find.byType(TextField)),
+    ).closeButtonTooltip;
+    await tester.tap(find.byTooltip(closeTooltip));
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsNothing);
+    expect(_option('English'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets(
     'the four library headings change live, with one Latin accessibility label',
