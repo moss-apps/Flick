@@ -1990,8 +1990,44 @@ abstract class AppLocalizations {
   /// No description provided for @fluidBackgroundSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Shows Diffuse when available; otherwise animates album artwork'**
+  /// **'Uses Diffuse\'s fluid renderer. Install Diffuse to enable it'**
   String get fluidBackgroundSubtitle;
+
+  /// No description provided for @getDiffuseForFluidBackgrounds.
+  ///
+  /// In en, this message translates to:
+  /// **'Get Diffuse for fluid backgrounds'**
+  String get getDiffuseForFluidBackgrounds;
+
+  /// No description provided for @diffuseInstallBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Fluid backgrounds are rendered by Diffuse. Install Diffuse, then choose Fluid background again.'**
+  String get diffuseInstallBody;
+
+  /// No description provided for @getDiffuse.
+  ///
+  /// In en, this message translates to:
+  /// **'Get Diffuse'**
+  String get getDiffuse;
+
+  /// No description provided for @notNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Not now'**
+  String get notNow;
+
+  /// No description provided for @installDiffuse.
+  ///
+  /// In en, this message translates to:
+  /// **'Install Diffuse'**
+  String get installDiffuse;
+
+  /// No description provided for @installDiffuseSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlocks Diffuse\'s fluid renderer for both player layouts'**
+  String get installDiffuseSubtitle;
 
   /// l10n pass: user-visible service error
   ///

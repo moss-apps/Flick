@@ -1049,7 +1049,13 @@
     "description": "lib/features/player/widgets/player_layout_sheet.dart:203"
   },
   "fluidBackground": "Fluid background",
-  "fluidBackgroundSubtitle": "Shows Diffuse when available; otherwise animates album artwork",
+  "fluidBackgroundSubtitle": "Uses Diffuse's fluid renderer. Install Diffuse to enable it",
+  "getDiffuseForFluidBackgrounds": "Get Diffuse for fluid backgrounds",
+  "diffuseInstallBody": "Fluid backgrounds are rendered by Diffuse. Install Diffuse, then choose Fluid background again.",
+  "getDiffuse": "Get Diffuse",
+  "notNow": "Not now",
+  "installDiffuse": "Install Diffuse",
+  "installDiffuseSubtitle": "Unlocks Diffuse's fluid renderer for both player layouts",
   "artworkLookupFailed": "Artwork lookup failed (HTTP {status}).",
   "@artworkLookupFailed": {
     "description": "l10n pass: user-visible service error",

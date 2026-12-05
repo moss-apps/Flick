@@ -1166,7 +1166,28 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get fluidBackgroundSubtitle =>
-      'Ipinapakita ang Diffuse kung available; kung wala, ginagalaw ang cover ng album';
+      'Ginagamit ang fluid renderer ng Diffuse. I-install ang Diffuse para i-enable ito';
+
+  @override
+  String get getDiffuseForFluidBackgrounds =>
+      'Kunin ang Diffuse para sa fluid backgrounds';
+
+  @override
+  String get diffuseInstallBody =>
+      'Ang Diffuse ang nagre-render ng fluid na background. I-install ang Diffuse, pagkatapos piliin muli ang Fluid background.';
+
+  @override
+  String get getDiffuse => 'Kunin ang Diffuse';
+
+  @override
+  String get notNow => 'Mamaya na';
+
+  @override
+  String get installDiffuse => 'I-install ang Diffuse';
+
+  @override
+  String get installDiffuseSubtitle =>
+      'Ina-unlock ang fluid renderer ng Diffuse para sa dalawang player layouts';
 
   @override
   String artworkLookupFailed(int status) {

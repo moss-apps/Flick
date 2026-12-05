@@ -1054,7 +1054,25 @@ class AppLocalizationsZh extends AppLocalizations {
   String get fluidBackground => '流体背景';
 
   @override
-  String get fluidBackgroundSubtitle => '有可用的 Diffuse 时显示其画面，否则使用动态专辑封面';
+  String get fluidBackgroundSubtitle => '使用 Diffuse 的流体渲染器。安装 Diffuse 后即可启用';
+
+  @override
+  String get getDiffuseForFluidBackgrounds => '获取 Diffuse 以使用流体背景';
+
+  @override
+  String get diffuseInstallBody => '流体背景由 Diffuse 渲染。请安装 Diffuse，然后再次选择流体背景。';
+
+  @override
+  String get getDiffuse => '获取 Diffuse';
+
+  @override
+  String get notNow => '以后再说';
+
+  @override
+  String get installDiffuse => '安装 Diffuse';
+
+  @override
+  String get installDiffuseSubtitle => '为两种播放器布局解锁 Diffuse 的流体渲染器';
 
   @override
   String artworkLookupFailed(int status) {

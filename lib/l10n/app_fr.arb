@@ -1064,7 +1064,13 @@
     "description": "lib/features/player/widgets/player_layout_sheet.dart:203"
   },
   "fluidBackground": "Fond fluide",
-  "fluidBackgroundSubtitle": "Affiche Diffuse lorsqu’il est disponible ; sinon, anime la pochette de l’album",
+  "fluidBackgroundSubtitle": "Utilise le moteur de rendu fluide de Diffuse. Installez Diffuse pour l’activer",
+  "getDiffuseForFluidBackgrounds": "Obtenir Diffuse pour les fonds fluides",
+  "diffuseInstallBody": "Les fonds fluides sont rendus par Diffuse. Installez Diffuse, puis choisissez à nouveau le fond fluide.",
+  "getDiffuse": "Obtenir Diffuse",
+  "notNow": "Plus tard",
+  "installDiffuse": "Installer Diffuse",
+  "installDiffuseSubtitle": "Débloque le moteur de rendu fluide de Diffuse pour les deux dispositions du lecteur",
   "artworkLookupFailed": "Échec de la recherche de l’illustration (HTTP {status}).",
   "@artworkLookupFailed": {
     "description": "l10n pass: user-visible service error",

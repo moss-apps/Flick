@@ -1169,7 +1169,28 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get fluidBackgroundSubtitle =>
-      'Affiche Diffuse lorsqu’il est disponible ; sinon, anime la pochette de l’album';
+      'Utilise le moteur de rendu fluide de Diffuse. Installez Diffuse pour l’activer';
+
+  @override
+  String get getDiffuseForFluidBackgrounds =>
+      'Obtenir Diffuse pour les fonds fluides';
+
+  @override
+  String get diffuseInstallBody =>
+      'Les fonds fluides sont rendus par Diffuse. Installez Diffuse, puis choisissez à nouveau le fond fluide.';
+
+  @override
+  String get getDiffuse => 'Obtenir Diffuse';
+
+  @override
+  String get notNow => 'Plus tard';
+
+  @override
+  String get installDiffuse => 'Installer Diffuse';
+
+  @override
+  String get installDiffuseSubtitle =>
+      'Débloque le moteur de rendu fluide de Diffuse pour les deux dispositions du lecteur';
 
   @override
   String artworkLookupFailed(int status) {
