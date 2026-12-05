@@ -2233,12 +2233,12 @@ class _ParametricEqViewState extends ConsumerState<_ParametricEqView> {
               label: l10n.englishForFilipino.activeBands(activeCount),
             ),
             _StatPill(
-              icon: LucideIcons.scanSearch,
-              label: l10n.englishForFilipino.logFrequencyControl,
-            ),
-            _StatPill(
               icon: LucideIcons.funnel,
               label: l10n.englishForFilipino.multiFilterBands,
+            ),
+            _StatPill(
+              icon: LucideIcons.scanSearch,
+              label: l10n.englishForFilipino.logFrequencyControl,
             ),
             _StatPill(
               icon: LucideIcons.slidersHorizontal,
@@ -3134,14 +3134,14 @@ class _ParametricBandEditor extends ConsumerWidget {
             : context.adaptiveTextTertiary);
 
     return SizedBox(
+      key: ValueKey('parametric-band-$index'),
       width: 160,
       child: GestureDetector(
+        // No onDoubleTap here: a double-tap recognizer makes Flutter hold the
+        // single tap until kDoubleTapTimeout, so expanding the band panel felt
+        // laggy whenever the EQ (and therefore the reset gesture) was enabled.
+        // The knob below handles its own double-tap reset instead.
         onTap: onTap,
-        onDoubleTap: editable
-            ? () => ref
-                .read(equalizerProvider.notifier)
-                .setParamBandGainDb(index, 0.0)
-            : null,
         child: AnimatedContainer(
           duration: AppConstants.animationFast,
           decoration: BoxDecoration(
@@ -3252,6 +3252,11 @@ class _ParametricBandEditor extends ConsumerWidget {
                                   ? -v.abs()
                                   : v,
                             )
+                        : null,
+                    onDoubleTap: editable
+                        ? () => ref
+                            .read(equalizerProvider.notifier)
+                            .setParamBandGainDb(index, 0.0)
                         : null,
                     label: l10n.englishForFilipino.gain,
                     accentColor: toneColor,
@@ -4002,8 +4007,9 @@ class _ModeSummaryRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Wrap(
-      spacing: AppConstants.spacingSm,
+      spacing: AppConstants.spacingMd,
       runSpacing: AppConstants.spacingSm,
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: children,
     );
   }
@@ -4020,13 +4026,13 @@ class _StatPill extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(
         horizontal: AppConstants.spacingSm,
-        vertical: 8,
+        vertical: 10,
       ),
       decoration: BoxDecoration(
-        color: AppColors.glassBackgroundStrong.withValues(alpha: 0.4),
+        color: AppColors.glassBackgroundStrong,
         borderRadius: BorderRadius.circular(AppConstants.radiusRound),
         border: Border.all(
-          color: context.flickOutlineColor(AppColors.glassBorder),
+          color: context.flickOutlineColor(AppColors.glassBorderStrong),
         ),
       ),
       child: Row(
@@ -4034,11 +4040,14 @@ class _StatPill extends StatelessWidget {
         children: [
           Icon(icon, size: 14, color: context.adaptiveTextSecondary),
           const SizedBox(width: 6),
-          Text(
-            label,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: context.adaptiveTextSecondary,
-              fontWeight: FontWeight.w600,
+          Flexible(
+            child: Text(
+              label,
+              style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                color: context.adaptiveTextPrimary,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 0,
+              ),
             ),
           ),
         ],
