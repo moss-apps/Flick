@@ -173,6 +173,13 @@ void main() {
     expect(french.songsCount(2), '2 titres');
     expect(french.songsIn(4, 2), contains('4 titres'));
     expect(french.songsIn(4, 2), contains('2 dossiers'));
+    expect(french.musicImportFound(0), '0 morceau trouvé');
+    expect(french.musicImportFound(1), '1 morceau trouvé');
+    expect(french.musicImportFound(2), '2 morceaux trouvés');
+    expect(
+      french.musicImportLibraryCount(0),
+      'Aucun morceau dans votre bibliothèque pour le moment.',
+    );
   });
 
   test(

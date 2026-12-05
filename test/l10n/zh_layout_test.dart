@@ -41,6 +41,7 @@ import 'package:flick/l10n/l10n.dart';
 import 'package:flick/models/mini_player_config.dart';
 import 'package:flick/models/nav_bar_config.dart';
 import 'package:flick/models/song.dart';
+import 'package:flick/providers/songs_provider.dart';
 import 'package:flick/widgets/common/flick_dialog.dart';
 import 'package:flick/widgets/common/mini_player_bar.dart';
 import 'package:flick/widgets/navigation/flick_nav_bar.dart';
@@ -142,7 +143,14 @@ Widget _host(
   // The boundary wraps the MaterialApp, not the body: a dialog renders into the
   // app's overlay, so a boundary around the page would not capture it.
   final wrapped = RepaintBoundary(key: _shotKey, child: body);
-  return wrapInScope ? ProviderScope(child: wrapped) : wrapped;
+  return wrapInScope
+      ? ProviderScope(
+          overrides: [
+            librarySongCountProvider.overrideWith((ref) async => 0),
+          ],
+          child: wrapped,
+        )
+      : wrapped;
 }
 
 MiniPlayerConfig _miniConfig() => MiniPlayerConfig.defaultConfig.copyWith(
@@ -420,18 +428,8 @@ void main() {
   testWidgets('zh: the five onboarding pages are Chinese, not English', (
     tester,
   ) async {
-    // The first screen a new user ever sees was the last one left in English:
-    // its five pages lived in a `static const _steps` list, and `l10n` cannot
-    // appear in a `const` expression, so the codemod could not touch it.
-    //
-    // This asserts the copy, not the geometry. The page body is a `Column` of
-    // icon + 38pt title + body with two `Spacer`s, and it overflows from 2x text
-    // scale *in English too* (331px at 320dp/2x, against 241px in Chinese), so
-    // asserting "no overflow" here would fail for a reason this change did not
-    // cause and could not fix without redesigning the page. The Chinese-only
-    // overflow that this change *did* own was the footer `Row` (8.9px at
-    // 320dp/2x, because 下一步+chevron is wider than "Next"); that is fixed and
-    // pinned by the footer assertion at the end.
+    // Preserve localized poster copy and pinned actions, including the optional
+    // folder import and the explicit invitation to the guided tour.
     final en = lookupAppLocalizations(const Locale('en'));
     final zh = lookupAppLocalizations(const Locale('zh', 'CN'));
 
@@ -487,16 +485,19 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 50));
     for (var i = 0; i < 4; i++) {
-      await tester.tap(find.text(zh.next));
-      // Not `pumpAndSettle`: the backdrop's orbs breathe on a repeating
-      // 6-second controller, so the tree never goes quiet and settling times
-      // out. The page transition is `AppConstants.animationNormal`.
+      if (i == 1) {
+        expect(find.text(zh.musicImportChooseFolder), findsOneWidget);
+        await tester.tap(find.text(zh.tourNotNow));
+      } else {
+        await tester.tap(find.text(zh.next));
+      }
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 600));
     }
     expect(find.text(zh.onboardingReadyTitle), findsOneWidget);
-    expect(find.text(zh.getStarted), findsOneWidget);
-    expect(find.text('Get Started'), findsNothing);
+    expect(find.text(zh.onboardingShowMeAround), findsOneWidget);
+    expect(find.text(zh.onboardingExplore), findsOneWidget);
+    expect(find.text(en.onboardingShowMeAround), findsNothing);
   });
 
   testWidgets('zh: the two transient hints are translated', (tester) async {
