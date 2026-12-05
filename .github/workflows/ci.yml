@@ -97,9 +97,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # Pin Flutter so gen-l10n output and pubspec.lock stay reproducible.
+      # Bump together with a regeneration commit (flutter pub get + build_runner).
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+          flutter-version: '3.47.2'
           cache: true
 
       - name: Install Rust toolchain (flutter_rust_bridge codegen may invoke rustc)
