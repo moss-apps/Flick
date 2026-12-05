@@ -3981,6 +3981,10 @@
   "@english": {
     "description": "lib/features/settings/screens/interface_settings_screen.dart:68"
   },
+  "french": "French",
+  "@french": {
+    "description": "Language name shown in the language picker subtitle."
+  },
   "enterAValidNumber": "Enter a valid {label} number",
   "@enterAValidNumber": {
     "description": "lib/features/songs/screens/metadata_editor_screen.dart:126",
@@ -5700,6 +5704,35 @@
   "languageSystemDefault": "System default",
   "@languageSystemDefault": {
     "description": "Language option that follows the device locale."
+  },
+  "languageChoose": "Choose a language",
+  "@languageChoose": {
+    "description": "Settings row that opens the language picker."
+  },
+  "languageAvailable": "Available languages",
+  "@languageAvailable": {
+    "description": "Section header above the language list."
+  },
+  "languageSearchHint": "Search languages",
+  "@languageSearchHint": {
+    "description": "Search field hint and button tooltip in the language picker."
+  },
+  "languageNoMatches": "No languages found",
+  "@languageNoMatches": {
+    "description": "Empty state when a language search has no matches."
+  },
+  "languageSaveFailed": "Couldn't save your language choice. Try again.",
+  "@languageSaveFailed": {
+    "description": "Shown when saving the language choice fails."
+  },
+  "languageSystemDefaultDescription": "Follows your device language: {language}",
+  "@languageSystemDefaultDescription": {
+    "description": "Explains what the system default language preference currently resolves to.",
+    "placeholders": {
+      "language": {
+        "type": "String"
+      }
+    }
   },
   "lastFm": "Last.fm",
   "@lastFm": {

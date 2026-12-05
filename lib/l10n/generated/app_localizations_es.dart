@@ -3460,6 +3460,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get english => 'Inglés';
 
   @override
+  String get french => 'Francés';
+
+  @override
   String enterAValidNumber(Object label) {
     return 'Ingresa un número válido para $label';
   }
@@ -4718,6 +4721,27 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get languageSystemDefault => 'Predeterminado del sistema';
+
+  @override
+  String get languageChoose => 'Elegir idioma';
+
+  @override
+  String get languageAvailable => 'Idiomas disponibles';
+
+  @override
+  String get languageSearchHint => 'Buscar idiomas';
+
+  @override
+  String get languageNoMatches => 'No se encontraron idiomas';
+
+  @override
+  String get languageSaveFailed =>
+      'No se pudo guardar el idioma. Inténtalo de nuevo.';
+
+  @override
+  String languageSystemDefaultDescription(String language) {
+    return 'Sigue el idioma del dispositivo: $language';
+  }
 
   @override
   String get lastFm => 'Last.fm';

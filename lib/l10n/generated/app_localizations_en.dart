@@ -3417,6 +3417,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get english => 'English';
 
   @override
+  String get french => 'French';
+
+  @override
   String enterAValidNumber(Object label) {
     return 'Enter a valid $label number';
   }
@@ -4656,6 +4659,27 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get languageSystemDefault => 'System default';
+
+  @override
+  String get languageChoose => 'Choose a language';
+
+  @override
+  String get languageAvailable => 'Available languages';
+
+  @override
+  String get languageSearchHint => 'Search languages';
+
+  @override
+  String get languageNoMatches => 'No languages found';
+
+  @override
+  String get languageSaveFailed =>
+      'Couldn\'t save your language choice. Try again.';
+
+  @override
+  String languageSystemDefaultDescription(String language) {
+    return 'Follows your device language: $language';
+  }
 
   @override
   String get lastFm => 'Last.fm';
