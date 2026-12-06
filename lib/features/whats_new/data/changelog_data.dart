@@ -76,11 +76,20 @@ const List<ChangelogEntry> kChangelogEntries = [
         ],
       ),
       ChangelogSection(
+        title: 'Onboarding & Tour',
+        bullets: [
+          '**Inline music import** — onboarding can pick and scan a music folder directly, with the same live progress, library count, retry and stop actions, and privacy copy as Settings. Scan progress replaces the poster artwork while it runs, and leaving the page does not cancel the import.',
+          '**Guided tour** — the final onboarding step can start the tour directly. The core tour now begins from the known library state: it includes the add-music step only when the library is empty, then walks through search, playback, the mini player, and the full player without a separate welcome step. Confirming add-music skips it instead of resetting.',
+          '**Tour fixes** — library readiness is tracked independently of search and filters, the default tab no longer resets while the tour is active, and onboarding completion is guarded against an in-flight preference load. Overflowing onboarding copy gets a scrollbar and a scroll-for-more cue.',
+        ],
+      ),
+      ChangelogSection(
         title: 'Player & Widgets',
         bullets: [
           '**Now Playing home widget** — a resizable 4×1 widget with cover art, track details, transport controls, and playback progress. Tapping the artwork or title opens the full player. Choose whether to show artwork or the artist and set the font scale from Settings → Widgets. It uses Flick\'s Google Sans Flex type and the same Lucide transport icons as the other widgets.',
-          '**Fluid backgrounds** — the full player can animate album-colour fluid artwork with an on-device fragment shader. When Diffuse is installed and exposes its wallpaper renderer, Flick uses Diffuse\'s frames instead and falls back to the animated artwork when they are unavailable. The toggle appears in Settings → Interface → Player Layout when Diffuse is detected.',
-          '**Show outline borders** — Settings → Interface → Show outline borders toggles the decorative borders around cards, bars, and controls. It is on by default; controls that require borders explain when the global setting is off.',
+          '**Fluid backgrounds** — the full player can animate album-colour fluid artwork with an on-device fragment shader. When Diffuse is installed and exposes its wallpaper renderer, Flick uses Diffuse\'s frames instead and falls back to the animated artwork when they are unavailable. The fluid toggle and style are now always offered in Settings → Interface → Player Layout and its search entry; choosing them without Diffuse opens an install prompt with Diffuse\'s poster and a link to its releases.',
+          '**Show outline borders** — Settings → Interface → Show outline borders toggles the decorative borders around cards, bars, and controls. It is off by default; controls that require borders explain when the global setting is off.',
+          '**Parametric EQ polish** — the band summary pills are wider with clearer typography, and expanding a band no longer waits for the double-tap timeout because gain reset now lives on the knob.',
           '**Playlist grid** — switch between the list and a two-column artwork grid from the Playlists header. Flick remembers the preferred view, and playlist actions work in both layouts.',
           '**Settings search** — searching settings now opens nested screens and scrolls to the exact row or section, briefly highlighting it instead of only landing on the page.',
           '**App Info and artwork** — App Info shows the GitHub contributors with profile pictures and tooltips, and service rows use brand icons. The playlist cover editor now supports non-square crops, and the share sheet adds per-layout text scaling and artwork editing. Network sources appear in song details and player views.',
@@ -98,6 +107,7 @@ const List<ChangelogEntry> kChangelogEntries = [
           '**Hardware volume** — dragging the slider adjusts the DAC live, phone volume keys control the verified DAC level, and a separate worker performs volume, mute, and readback so USB streaming completions are not consumed. Failed writes restore the previous setting. Volume and mute survive track changes that use different formats.',
           '**Pause and seek** — a short pause keeps the USB stream and DAC clock running with format-correct silence; resume uses the current software volume, and seek discards audio from the old position. After 30 seconds of pause, the stream closes while the DAC stays claimed, and Play rechecks the output format and hardware level before resuming.',
           '**Isochronous transport** — PCM at a 125 µs service interval uses 16-packet transfers with eight slots in flight. Legal packet sizes are accepted, lost frames are accounted for and surfaced in diagnostics, and an isolated short completion or timeout can continue once with bit-perfect verification cleared until the stream restarts. Native DSD and DoP still require exact completions.',
+          '**Hearing-safety notice** — when a newly connected wired output makes the safety guard lower the playback level, a one-time sheet shows the old and new volume. It appears at most once per physical output per app session, and USB outputs are keyed by DAC so a plain attach and the direct-USB handoff share one notice.',
         ],
       ),
       ChangelogSection(
@@ -115,13 +125,14 @@ const List<ChangelogEntry> kChangelogEntries = [
           '**Expanded privacy screen** — the in-app policy now covers the account-free design, local library and playback data, optional integrations (Last.fm, ListenBrainz, Tidal, network servers, lyrics and artwork providers, Discord, casting), credential storage, and each device permission, including microphone and media projection for App Router.',
           '**Searchable language picker** — Settings → Interface → Language now opens a dedicated language screen with system default, native language names, localized descriptions, and accent-insensitive search across English, French, Spanish, Chinese, and native aliases. Selecting a language applies it immediately; Back leaves the current language unchanged, and a failed save is reported. French is available, including `fr-FR`/`fr-CA` fallback and persisted selection.',
           '**Latch naming** — handoff references and privacy copy now use the Latch name.',
+          '**TIDAL status** — network source settings now mark TIDAL as experimental.',
         ],
       ),
       ChangelogSection(
         title: 'Localization',
         bullets: [
           '**French language support** — a French translation adapted from the Flick Erisin fork by @thierrycharleux-max joins the app, updated for the current interface. Regional French locales resolve to the same resource, the selection persists across restarts, and built-in Material controls follow the language.',
-          'App Router, Discord presence, fluid background, outline borders, privacy, language-picker, and contributor copy are localized across English, French, Spanish, Taglish, and Chinese. The Spanish contributor metadata was completed.',
+          'App Router, Discord presence, Diffuse install and hearing-safety prompts, fluid background, outline borders, privacy, language-picker, and contributor copy are localized across English, French, Spanish, Taglish, and Chinese, with English safety copy when a locale lacks a translation. The Spanish contributor metadata was completed.',
         ],
       ),
       ChangelogSection(
@@ -131,6 +142,9 @@ const List<ChangelogEntry> kChangelogEntries = [
           'Added App Router playback capture (Kotlin foreground service, JNI blocks, Rust USB ring, volume lease), the Discord JNI bridge with a no-SDK stub, the Diffuse wallpaper plugin, and the fluid background shaders.',
           'Added Keystore-backed network credential storage, wired the credential and playback-staging channels into the headless engine, refreshed settings search anchors and highlight targets, and added tests for art cropping, contributors, Car pages, App Router, and USB/DSD stop safety.',
           'Added French ARB validation and locale-switch tests, pinned Flutter 3.47.2 in CI for reproducible generated code, and added regression tests for lock-free managed-output and auto-crossfade gating.',
+          'Added the shared music folder import provider and panel used by onboarding and library settings, onboarding scan-progress and action-highlight widgets, the Diffuse install sheet with README poster lookup, and the volume-safety notice model, host, and hearing-safety sheet, with tests for each.',
+          'Forwarded a rate-limited one-line `[USB-TIMEOUT]` summary to the shareable USB log with a fatal flag and cumulative loss counters, logged the stream wire format and queue geometry once per stream start, reported the actual `nice` result for audio threads, and added packed 24-bit scheduler and loss tests for the #446 reproduction.',
+          'Added parametric EQ band-panel and startup milestone regression tests, refactored the full-player background builders into shared helpers, and updated the tutorial and onboarding tests for the unified tour.',
           'Restored Flutter 3.50 `pubspec.lock` resolution and fixed Cargokit configuration with Android SDK 37.',
         ],
       ),
