@@ -6035,6 +6035,8 @@ impl SseDecode for crate::api::metadata_editor::TagEditFields {
         let mut var_year = <Option<u32>>::sse_decode(deserializer);
         let mut var_trackNumber = <Option<u32>>::sse_decode(deserializer);
         let mut var_discNumber = <Option<u32>>::sse_decode(deserializer);
+        let mut var_lyrics = <Option<String>>::sse_decode(deserializer);
+        let mut var_lyricsSynchronized = <Option<bool>>::sse_decode(deserializer);
         return crate::api::metadata_editor::TagEditFields {
             title: var_title,
             artist: var_artist,
@@ -6044,6 +6046,8 @@ impl SseDecode for crate::api::metadata_editor::TagEditFields {
             year: var_year,
             track_number: var_trackNumber,
             disc_number: var_discNumber,
+            lyrics: var_lyrics,
+            lyrics_synchronized: var_lyricsSynchronized,
         };
     }
 }
@@ -6063,6 +6067,7 @@ impl SseDecode for crate::api::metadata_editor::TagReadResult {
         let mut var_copyright = <Option<String>>::sse_decode(deserializer);
         let mut var_label = <Option<String>>::sse_decode(deserializer);
         let mut var_comment = <Option<String>>::sse_decode(deserializer);
+        let mut var_lyrics = <Option<String>>::sse_decode(deserializer);
         return crate::api::metadata_editor::TagReadResult {
             title: var_title,
             artist: var_artist,
@@ -6076,6 +6081,7 @@ impl SseDecode for crate::api::metadata_editor::TagReadResult {
             copyright: var_copyright,
             label: var_label,
             comment: var_comment,
+            lyrics: var_lyrics,
         };
     }
 }
@@ -7550,6 +7556,8 @@ impl flutter_rust_bridge::IntoDart for crate::api::metadata_editor::TagEditField
             self.year.into_into_dart().into_dart(),
             self.track_number.into_into_dart().into_dart(),
             self.disc_number.into_into_dart().into_dart(),
+            self.lyrics.into_into_dart().into_dart(),
+            self.lyrics_synchronized.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -7581,6 +7589,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::metadata_editor::TagReadResul
             self.copyright.into_into_dart().into_dart(),
             self.label.into_into_dart().into_dart(),
             self.comment.into_into_dart().into_dart(),
+            self.lyrics.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -8713,6 +8722,8 @@ impl SseEncode for crate::api::metadata_editor::TagEditFields {
         <Option<u32>>::sse_encode(self.year, serializer);
         <Option<u32>>::sse_encode(self.track_number, serializer);
         <Option<u32>>::sse_encode(self.disc_number, serializer);
+        <Option<String>>::sse_encode(self.lyrics, serializer);
+        <Option<bool>>::sse_encode(self.lyrics_synchronized, serializer);
     }
 }
 
@@ -8731,6 +8742,7 @@ impl SseEncode for crate::api::metadata_editor::TagReadResult {
         <Option<String>>::sse_encode(self.copyright, serializer);
         <Option<String>>::sse_encode(self.label, serializer);
         <Option<String>>::sse_encode(self.comment, serializer);
+        <Option<String>>::sse_encode(self.lyrics, serializer);
     }
 }
 
