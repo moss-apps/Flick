@@ -4544,21 +4544,28 @@ class PlayerService {
   /// streak tier. Called once at startup after the milestone notifier is
   /// wired so the celebration dialog can still fire.
   Future<void> recordActivityDayAndCheckMilestones() async {
-    if (!await _appPreferencesService.getStreaksEnabled()) return;
-    final streak = await _milestoneService.recordActivityDay();
-    final milestone = await _milestoneService.checkMilestones();
-    if (milestone != null) {
-      await _milestoneService.markMilestoneShown(milestone);
-      pendingMilestoneNotifier.value = milestone;
-    }
-    // Defer the streak popup when a milestone unlocks so the celebration
-    // dialog owns the moment; it will fire on the next launch.
-    final snoozed = await _milestoneService.isStreakPopupSnoozed();
-    if (milestone == null &&
-        !snoozed &&
-        streak >= 1 &&
-        streakPopupNotifier.value == null) {
-      streakPopupNotifier.value = streak;
+    try {
+      if (!await _appPreferencesService.getStreaksEnabled()) return;
+      final streak = await _milestoneService.recordActivityDay();
+      final milestone = await _milestoneService.checkMilestones();
+      if (milestone != null) {
+        await _milestoneService.markMilestoneShown(milestone);
+        pendingMilestoneNotifier.value = milestone;
+      }
+      // Defer the streak popup when a milestone unlocks so the celebration
+      // dialog owns the moment; it will fire on the next launch.
+      final snoozed = await _milestoneService.isStreakPopupSnoozed();
+      if (milestone == null &&
+          !snoozed &&
+          streak >= 1 &&
+          streakPopupNotifier.value == null) {
+        streakPopupNotifier.value = streak;
+      }
+    } catch (error) {
+      // Startup bookkeeping is cosmetic and fire-and-forget: a storage
+      // hiccup (or the database closing during shutdown) must not surface
+      // as an uncaught async error.
+      devLog('[Milestones] Startup streak check failed: $error');
     }
   }
 
