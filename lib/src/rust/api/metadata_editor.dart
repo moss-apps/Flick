@@ -6,7 +6,7 @@
 import '../frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `apply_tag_fields`, `id3_text_frame`, `join_tag_values`, `read_dsd_id3_tag`, `tag_read_result_from_id3`
+// These functions are ignored because they are not marked as `pub`: `apply_tag_fields`, `id3_text_frame`, `join_tag_values`, `read_dsd_id3_tag`, `read_lyrics`, `tag_read_result_from_id3`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `fmt`, `fmt`, `fmt`
 
 Future<TagReadResult> readTags({required String path}) =>
@@ -40,6 +40,13 @@ class TagEditFields {
   final int? trackNumber;
   final int? discNumber;
 
+  /// Plain or LRC lyrics. Null leaves the existing lyrics tag untouched.
+  final String? lyrics;
+
+  /// True when [lyrics] contains timestamps. ID3v2 cannot preserve those, so
+  /// the write is rejected unless the caller explicitly embeds plain text.
+  final bool? lyricsSynchronized;
+
   const TagEditFields({
     this.title,
     this.artist,
@@ -49,6 +56,8 @@ class TagEditFields {
     this.year,
     this.trackNumber,
     this.discNumber,
+    this.lyrics,
+    this.lyricsSynchronized,
   });
 
   @override
@@ -60,7 +69,9 @@ class TagEditFields {
       genre.hashCode ^
       year.hashCode ^
       trackNumber.hashCode ^
-      discNumber.hashCode;
+      discNumber.hashCode ^
+      lyrics.hashCode ^
+      lyricsSynchronized.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -74,7 +85,9 @@ class TagEditFields {
           genre == other.genre &&
           year == other.year &&
           trackNumber == other.trackNumber &&
-          discNumber == other.discNumber;
+          discNumber == other.discNumber &&
+          lyrics == other.lyrics &&
+          lyricsSynchronized == other.lyricsSynchronized;
 }
 
 class TagReadResult {
@@ -90,6 +103,7 @@ class TagReadResult {
   final String? copyright;
   final String? label;
   final String? comment;
+  final String? lyrics;
 
   const TagReadResult({
     this.title,
@@ -104,6 +118,7 @@ class TagReadResult {
     this.copyright,
     this.label,
     this.comment,
+    this.lyrics,
   });
 
   @override
@@ -119,7 +134,8 @@ class TagReadResult {
       date.hashCode ^
       copyright.hashCode ^
       label.hashCode ^
-      comment.hashCode;
+      comment.hashCode ^
+      lyrics.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -137,7 +153,8 @@ class TagReadResult {
           date == other.date &&
           copyright == other.copyright &&
           label == other.label &&
-          comment == other.comment;
+          comment == other.comment &&
+          lyrics == other.lyrics;
 }
 
 class TagWriteResult {

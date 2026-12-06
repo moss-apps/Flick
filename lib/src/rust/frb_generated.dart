@@ -5804,8 +5804,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   TagEditFields dco_decode_tag_edit_fields(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 8)
-      throw Exception('unexpected arr length: expect 8 but see ${arr.length}');
+    if (arr.length != 10)
+      throw Exception('unexpected arr length: expect 10 but see ${arr.length}');
     return TagEditFields(
       title: dco_decode_opt_String(arr[0]),
       artist: dco_decode_opt_String(arr[1]),
@@ -5815,6 +5815,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       year: dco_decode_opt_box_autoadd_u_32(arr[5]),
       trackNumber: dco_decode_opt_box_autoadd_u_32(arr[6]),
       discNumber: dco_decode_opt_box_autoadd_u_32(arr[7]),
+      lyrics: dco_decode_opt_String(arr[8]),
+      lyricsSynchronized: dco_decode_opt_box_autoadd_bool(arr[9]),
     );
   }
 
@@ -5822,8 +5824,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   TagReadResult dco_decode_tag_read_result(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 12)
-      throw Exception('unexpected arr length: expect 12 but see ${arr.length}');
+    if (arr.length != 13)
+      throw Exception('unexpected arr length: expect 13 but see ${arr.length}');
     return TagReadResult(
       title: dco_decode_opt_String(arr[0]),
       artist: dco_decode_opt_String(arr[1]),
@@ -5837,6 +5839,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       copyright: dco_decode_opt_String(arr[9]),
       label: dco_decode_opt_String(arr[10]),
       comment: dco_decode_opt_String(arr[11]),
+      lyrics: dco_decode_opt_String(arr[12]),
     );
   }
 
@@ -7236,6 +7239,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_year = sse_decode_opt_box_autoadd_u_32(deserializer);
     var var_trackNumber = sse_decode_opt_box_autoadd_u_32(deserializer);
     var var_discNumber = sse_decode_opt_box_autoadd_u_32(deserializer);
+    var var_lyrics = sse_decode_opt_String(deserializer);
+    var var_lyricsSynchronized = sse_decode_opt_box_autoadd_bool(deserializer);
     return TagEditFields(
       title: var_title,
       artist: var_artist,
@@ -7245,6 +7250,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       year: var_year,
       trackNumber: var_trackNumber,
       discNumber: var_discNumber,
+      lyrics: var_lyrics,
+      lyricsSynchronized: var_lyricsSynchronized,
     );
   }
 
@@ -7263,6 +7270,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_copyright = sse_decode_opt_String(deserializer);
     var var_label = sse_decode_opt_String(deserializer);
     var var_comment = sse_decode_opt_String(deserializer);
+    var var_lyrics = sse_decode_opt_String(deserializer);
     return TagReadResult(
       title: var_title,
       artist: var_artist,
@@ -7276,6 +7284,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       copyright: var_copyright,
       label: var_label,
       comment: var_comment,
+      lyrics: var_lyrics,
     );
   }
 
@@ -8606,6 +8615,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_opt_box_autoadd_u_32(self.year, serializer);
     sse_encode_opt_box_autoadd_u_32(self.trackNumber, serializer);
     sse_encode_opt_box_autoadd_u_32(self.discNumber, serializer);
+    sse_encode_opt_String(self.lyrics, serializer);
+    sse_encode_opt_box_autoadd_bool(self.lyricsSynchronized, serializer);
   }
 
   @protected
@@ -8626,6 +8637,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_opt_String(self.copyright, serializer);
     sse_encode_opt_String(self.label, serializer);
     sse_encode_opt_String(self.comment, serializer);
+    sse_encode_opt_String(self.lyrics, serializer);
   }
 
   @protected
