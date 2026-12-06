@@ -1049,7 +1049,13 @@
     "description": "lib/features/player/widgets/player_layout_sheet.dart:203"
   },
   "fluidBackground": "Fluid background",
-  "fluidBackgroundSubtitle": "Shows Diffuse when available; otherwise animates album artwork",
+  "fluidBackgroundSubtitle": "Uses Diffuse's fluid renderer. Install Diffuse to enable it",
+  "getDiffuseForFluidBackgrounds": "Get Diffuse for fluid backgrounds",
+  "diffuseInstallBody": "Fluid backgrounds are rendered by Diffuse. Install Diffuse, then choose Fluid background again.",
+  "getDiffuse": "Get Diffuse",
+  "notNow": "Not now",
+  "installDiffuse": "Install Diffuse",
+  "installDiffuseSubtitle": "Unlocks Diffuse's fluid renderer for both player layouts",
   "artworkLookupFailed": "Artwork lookup failed (HTTP {status}).",
   "@artworkLookupFailed": {
     "description": "l10n pass: user-visible service error",
@@ -12686,5 +12692,34 @@
   "privacyContactBody": "Questions or concerns? Open an issue for problems and concrete improvements, or a discussion for open-ended topics, at github.com/moss-apps/Flick. You can also email moss_apps@proton.me. For security vulnerabilities, use the private reporting process in SECURITY.md.",
   "@privacyContactBody": {
     "description": "lib/features/settings/screens/privacy_policy_screen.dart"
+  },
+  "hearingSafetyTitle": "Volume lowered for your safety",
+  "@hearingSafetyTitle": {
+    "description": "lib/widgets/uac2/hearing_safety_sheet.dart"
+  },
+  "hearingSafetyBodyPercent": "Flick set the volume to {percent}% for this device to help protect your hearing. You can raise it anytime.",
+  "@hearingSafetyBodyPercent": {
+    "description": "lib/widgets/uac2/hearing_safety_sheet.dart",
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "hearingSafetyBodyPercentDb": "Flick set the volume to {percent}% ({db} dB) for this device to help protect your hearing. You can raise it anytime.",
+  "@hearingSafetyBodyPercentDb": {
+    "description": "lib/widgets/uac2/hearing_safety_sheet.dart",
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      },
+      "db": {
+        "type": "String"
+      }
+    }
+  },
+  "hearingSafetyGotIt": "Got it",
+  "@hearingSafetyGotIt": {
+    "description": "lib/widgets/uac2/hearing_safety_sheet.dart"
   }
 }

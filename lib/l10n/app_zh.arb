@@ -325,7 +325,13 @@
   "artworkCacheCleared": "封面缓存已清除",
   "artworkCard": "封面卡片",
   "fluidBackground": "流体背景",
-  "fluidBackgroundSubtitle": "有可用的 Diffuse 时显示其画面，否则使用动态专辑封面",
+  "fluidBackgroundSubtitle": "使用 Diffuse 的流体渲染器。安装 Diffuse 后即可启用",
+  "getDiffuseForFluidBackgrounds": "获取 Diffuse 以使用流体背景",
+  "diffuseInstallBody": "流体背景由 Diffuse 渲染。请安装 Diffuse，然后再次选择流体背景。",
+  "getDiffuse": "获取 Diffuse",
+  "notNow": "以后再说",
+  "installDiffuse": "安装 Diffuse",
+  "installDiffuseSubtitle": "为两种播放器布局解锁 Diffuse 的流体渲染器",
   "artworkLookupFailed": "封面查询失败（HTTP {status}）。",
   "artworkLookupInvalidData": "封面查询返回了无效数据。",
   "artworkLookupTemporarilyUnavailable": "封面查询暂时不可用。",
@@ -2914,5 +2920,9 @@
   "otherDevicePermissions": "其他设备权限",
   "otherDevicePermissionsBody": "通知和前台服务用于保持播放运行并显示控制项。蓝牙权限用于识别已连接的设备和编解码器。悬浮窗权限用于浮动迷你播放器。麦克风权限仅用于可视化器和可选的 App Router 播放捕获，绝不会用于录制麦克风声音。媒体投影仅用于可选的 App Router 捕获。你可以拒绝可选权限，但部分功能将无法使用。",
   "privacyContact": "联系我们",
-  "privacyContactBody": "如有问题或疑虑，请在 github.com/moss-apps/Flick 上为具体问题和改进建议提交 issue，或在 discussion 中讨论开放式话题。你也可以发送邮件至 moss_apps@proton.me。如需报告安全漏洞，请使用 SECURITY.md 中的私密报告流程。"
+  "privacyContactBody": "如有问题或疑虑，请在 github.com/moss-apps/Flick 上为具体问题和改进建议提交 issue，或在 discussion 中讨论开放式话题。你也可以发送邮件至 moss_apps@proton.me。如需报告安全漏洞，请使用 SECURITY.md 中的私密报告流程。",
+  "hearingSafetyTitle": "已为保护听力降低音量",
+  "hearingSafetyBodyPercent": "为保护你的听力，Flick 已将此设备的音量设为 {percent}%。你可以随时调高。",
+  "hearingSafetyBodyPercentDb": "为保护你的听力，Flick 已将音量设为 {percent}%（{db} dB）。你可以随时调高。",
+  "hearingSafetyGotIt": "知道了"
 }

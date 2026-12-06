@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'dart:async';
+
 import 'package:flick/core/theme/flick_outline.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -9,19 +11,34 @@ import 'package:flick/models/player_screen_mode.dart';
 import 'package:flick/models/player_action_button.dart';
 import 'package:flick/models/song.dart';
 import 'package:flick/providers/providers.dart';
+import 'package:flick/features/player/widgets/diffuse_install_sheet.dart';
 import 'package:flick/features/player/widgets/fluid_background.dart';
 import 'package:flick/features/settings/widgets/settings_widgets.dart';
 import 'package:flick/widgets/common/cached_image_widget.dart';
 import 'package:flick/widgets/common/flick_artwork_placeholder.dart';
 
 import 'package:flick/l10n/settings_l10n.dart';
+
 String _placementLabel(double value) {
   if (value == 0) return l10n.center;
   return value < 0 ? l10n.up(value.abs().round()) : l10n.down(value.round());
 }
 
-String _percentLabel(double value) =>
-    '${(value * 100).round()}%';
+String _percentLabel(double value) => '${(value * 100).round()}%';
+
+Future<void> _setArtworkCardFluid(
+  BuildContext context,
+  WidgetRef ref,
+  bool value,
+) async {
+  final prefs = ref.read(appPreferencesProvider.notifier);
+  if (!value) {
+    await prefs.setArtworkCardFluidEnabled(false);
+    return;
+  }
+  if (!await ensureDiffuseForFluidBackground(context)) return;
+  await prefs.setArtworkCardFluidEnabled(true);
+}
 
 class PlayerLayoutSettingsScreen extends ConsumerWidget {
   const PlayerLayoutSettingsScreen({super.key, this.initialSection});
@@ -57,8 +74,7 @@ class PlayerLayoutSettingsScreen extends ConsumerWidget {
                   artworkCardShowAlbum: appPrefs.artworkCardShowAlbum,
                   artworkCardShowFileInfo: appPrefs.artworkCardShowFileInfo,
                   artworkCardShowFrame: appPrefs.artworkCardShowFrame,
-                  artworkCardFluidEnabled:
-                      appPrefs.artworkCardFluidEnabled && diffuseAvailable,
+                  artworkCardFluidEnabled: appPrefs.artworkCardFluidEnabled,
                   immersiveTextScale: appPrefs.immersiveTextScale,
                   immersiveVerticalOffset: appPrefs.immersiveVerticalOffset,
                   immersiveFullViewScale: appPrefs.immersiveFullViewScale,
@@ -104,12 +120,17 @@ class PlayerLayoutSettingsScreen extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: AppConstants.spacingLg),
-          SettingsSectionHeader(l10n.englishForFilipino.layoutMode, sectionId: 'layoutMode'),
+          SettingsSectionHeader(
+            l10n.englishForFilipino.layoutMode,
+            sectionId: 'layoutMode',
+          ),
           SettingsCard(
             children: [
               SelectionSetting(
                 icon: Icons.fit_screen_rounded,
-                title: PlayerScreenMode.immersive.labelFor(l10n.englishForFilipino),
+                title: PlayerScreenMode.immersive.labelFor(
+                  l10n.englishForFilipino,
+                ),
                 subtitle: PlayerScreenMode.immersive.descriptionFor(
                   l10n.englishForFilipino,
                 ),
@@ -123,7 +144,9 @@ class PlayerLayoutSettingsScreen extends ConsumerWidget {
               const SettingsDivider(),
               SelectionSetting(
                 icon: Icons.rounded_corner_rounded,
-                title: PlayerScreenMode.artworkCard.labelFor(l10n.englishForFilipino),
+                title: PlayerScreenMode.artworkCard.labelFor(
+                  l10n.englishForFilipino,
+                ),
                 subtitle: PlayerScreenMode.artworkCard.descriptionFor(
                   l10n.englishForFilipino,
                 ),
@@ -137,7 +160,10 @@ class PlayerLayoutSettingsScreen extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: AppConstants.spacingLg),
-          SettingsSectionHeader(l10n.englishForFilipino.immersive, sectionId: 'immersive'),
+          SettingsSectionHeader(
+            l10n.englishForFilipino.immersive,
+            sectionId: 'immersive',
+          ),
           SettingsCard(
             children: [
               SliderSetting(
@@ -244,23 +270,30 @@ class PlayerLayoutSettingsScreen extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: AppConstants.spacingLg),
-          SettingsSectionHeader(l10n.englishForFilipino.artworkCard, sectionId: 'artworkCard'),
+          SettingsSectionHeader(
+            l10n.englishForFilipino.artworkCard,
+            sectionId: 'artworkCard',
+          ),
           SettingsCard(
             children: [
-              if (diffuseAvailable) ...[
-                ToggleSetting(
-                  icon: LucideIcons.waves,
-                  title: l10n.englishForFilipino.fluidBackground,
-                  subtitle: l10n.fluidBackgroundSubtitle,
-                  value: appPrefs.artworkCardFluidEnabled,
-                  onChanged: (value) {
-                    ref
-                        .read(appPreferencesProvider.notifier)
-                        .setArtworkCardFluidEnabled(value);
-                  },
-                ),
+              ToggleSetting(
+                icon: LucideIcons.waves,
+                title: l10n.englishForFilipino.fluidBackground,
+                subtitle: l10n.fluidBackgroundSubtitle,
+                value: appPrefs.artworkCardFluidEnabled,
+                onChanged: (value) =>
+                    unawaited(_setArtworkCardFluid(context, ref, value)),
+              ),
+              if (!diffuseAvailable) ...[
                 const SettingsDivider(),
+                NavigationSetting(
+                  icon: LucideIcons.download,
+                  title: l10n.englishForFilipino.installDiffuse,
+                  subtitle: l10n.englishForFilipino.installDiffuseSubtitle,
+                  onTap: () => showDiffuseInstallSheet(context),
+                ),
               ],
+              const SettingsDivider(),
               SliderSetting(
                 icon: LucideIcons.rectangleHorizontal,
                 title: l10n.englishForFilipino.artworkSize2,
@@ -298,8 +331,9 @@ class PlayerLayoutSettingsScreen extends ConsumerWidget {
                 title: l10n.englishForFilipino.contentPlacement2,
                 subtitle: l10n.shiftOnlyTheSongDetailsUp,
                 value: appPrefs.artworkCardVerticalOffset,
-                displayValue:
-                    _placementLabel(appPrefs.artworkCardVerticalOffset),
+                displayValue: _placementLabel(
+                  appPrefs.artworkCardVerticalOffset,
+                ),
                 min: -36,
                 max: 36,
                 divisions: 12,
@@ -315,8 +349,9 @@ class PlayerLayoutSettingsScreen extends ConsumerWidget {
                 title: l10n.englishForFilipino.artworkPlacement2,
                 subtitle: l10n.shiftOnlyTheAlbumArtUp,
                 value: appPrefs.artworkCardArtworkOffset,
-                displayValue:
-                    _placementLabel(appPrefs.artworkCardArtworkOffset),
+                displayValue: _placementLabel(
+                  appPrefs.artworkCardArtworkOffset,
+                ),
                 min: -48,
                 max: 48,
                 divisions: 16,
@@ -366,8 +401,7 @@ class PlayerLayoutSettingsScreen extends ConsumerWidget {
               ToggleSetting(
                 icon: LucideIcons.info,
                 title: l10n.englishForFilipino.showFileInfo2,
-                subtitle:
-                    l10n.displayFileFormatAndBitrateIn2,
+                subtitle: l10n.displayFileFormatAndBitrateIn2,
                 value: appPrefs.artworkCardShowFileInfo,
                 onChanged: (value) {
                   ref
@@ -391,8 +425,7 @@ class PlayerLayoutSettingsScreen extends ConsumerWidget {
               ToggleSetting(
                 icon: LucideIcons.shieldCheck,
                 title: l10n.englishForFilipino.bitPerfectCapsule,
-                subtitle:
-                    l10n.replaceAlbumNameWithAVerified,
+                subtitle: l10n.replaceAlbumNameWithAVerified,
                 value: appPrefs.replaceAlbumWithBitPerfectCapsule,
                 onChanged: (value) {
                   ref
@@ -403,7 +436,10 @@ class PlayerLayoutSettingsScreen extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: AppConstants.spacingLg),
-          SettingsSectionHeader(l10n.englishForFilipino.quickActions, sectionId: 'quickActions'),
+          SettingsSectionHeader(
+            l10n.englishForFilipino.quickActions,
+            sectionId: 'quickActions',
+          ),
           SettingsCard(
             children: [
               NavigationSetting(
@@ -528,9 +564,6 @@ class PlayerLayoutSettingsScreen extends ConsumerWidget {
               builder: (context, ref, _) {
                 final appPrefs = ref.watch(appPreferencesProvider);
                 final mode = ref.watch(playerScreenModeProvider);
-                final diffuseAvailable =
-                    ref.watch(diffuseWallpaperAvailableProvider).value ??
-                    false;
                 return SafeArea(
                   child: Stack(
                     children: [
@@ -552,8 +585,7 @@ class PlayerLayoutSettingsScreen extends ConsumerWidget {
                               appPrefs.artworkCardShowFileInfo,
                           artworkCardShowFrame: appPrefs.artworkCardShowFrame,
                           artworkCardFluidEnabled:
-                              appPrefs.artworkCardFluidEnabled &&
-                              diffuseAvailable,
+                              appPrefs.artworkCardFluidEnabled,
                           immersiveTextScale: appPrefs.immersiveTextScale,
                           immersiveVerticalOffset:
                               appPrefs.immersiveVerticalOffset,
@@ -561,8 +593,7 @@ class PlayerLayoutSettingsScreen extends ConsumerWidget {
                               appPrefs.immersiveFullViewScale,
                           immersiveShowTitle: appPrefs.immersiveShowTitle,
                           immersiveShowArtist: appPrefs.immersiveShowArtist,
-                          immersiveShowFileInfo:
-                              appPrefs.immersiveShowFileInfo,
+                          immersiveShowFileInfo: appPrefs.immersiveShowFileInfo,
                         ),
                       ),
                       Positioned(
@@ -850,11 +881,7 @@ class _LayoutPreview extends StatelessWidget {
         Positioned.fill(
           child: Opacity(
             opacity: 0.28,
-            child: _AlbumArtThumb(
-              song: song,
-              size: double.infinity,
-              radius: 0,
-            ),
+            child: _AlbumArtThumb(song: song, size: double.infinity, radius: 0),
           ),
         ),
         Positioned(
@@ -874,8 +901,8 @@ class _LayoutPreview extends StatelessWidget {
                     border: Border.all(
                       color: context.flickOutlineColor(
                         Colors.white.withValues(alpha: 0.08),
+                      ),
                     ),
-                  ),
                   ),
                   child: _AlbumArtThumb(song: song, size: artSize, radius: 12),
                 ),
@@ -1009,27 +1036,27 @@ class _ActionButtonPickerScreen extends ConsumerWidget {
         children: [
           SettingsSectionHeader(l10n.englishForFilipino.chooseAction),
           SettingsCard(
-            children: PlayerActionButton.values.fold<List<Widget>>(
-              [],
-              (list, action) {
-                if (list.isNotEmpty) {
-                  list.add(const SettingsDivider());
-                }
-                list.add(
-                  SelectionSetting(
-                    icon: action.icon,
-                    title: action.labelFor(l10n.englishForFilipino),
-                    subtitle: '',
-                    selected: action == currentValue,
-                    onTap: () {
-                      onSelected(action);
-                      Navigator.of(context).pop();
-                    },
-                  ),
-                );
-                return list;
-              },
-            ),
+            children: PlayerActionButton.values.fold<List<Widget>>([], (
+              list,
+              action,
+            ) {
+              if (list.isNotEmpty) {
+                list.add(const SettingsDivider());
+              }
+              list.add(
+                SelectionSetting(
+                  icon: action.icon,
+                  title: action.labelFor(l10n.englishForFilipino),
+                  subtitle: '',
+                  selected: action == currentValue,
+                  onTap: () {
+                    onSelected(action);
+                    Navigator.of(context).pop();
+                  },
+                ),
+              );
+              return list;
+            }),
           ),
           const SizedBox(height: AppConstants.navBarHeight + 40),
         ],
@@ -1194,11 +1221,7 @@ class _FullScreenPreview extends StatelessWidget {
         Positioned.fill(
           child: Opacity(
             opacity: 0.32,
-            child: _AlbumArtThumb(
-              song: song,
-              size: double.infinity,
-              radius: 0,
-            ),
+            child: _AlbumArtThumb(song: song, size: double.infinity, radius: 0),
           ),
         ),
         Positioned(
@@ -1218,8 +1241,8 @@ class _FullScreenPreview extends StatelessWidget {
                     border: Border.all(
                       color: context.flickOutlineColor(
                         Colors.white.withValues(alpha: 0.08),
+                      ),
                     ),
-                  ),
                   ),
                   child: _AlbumArtThumb(song: song, size: artSize, radius: 16),
                 ),

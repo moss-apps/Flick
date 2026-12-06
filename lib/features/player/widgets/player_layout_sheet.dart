@@ -14,12 +14,14 @@ import 'package:flick/models/player_screen_mode.dart';
 import 'package:flick/models/album_color_mode.dart';
 import 'package:flick/models/player_action_button.dart';
 import 'package:flick/providers/providers.dart';
+import 'package:flick/features/player/widgets/diffuse_install_sheet.dart';
 import 'package:flick/features/player/widgets/fluid_background.dart';
 import 'package:flick/widgets/common/cached_image_widget.dart';
 import 'package:flick/widgets/common/flick_artwork_placeholder.dart';
 
 import 'package:flick/widgets/common/glass_bottom_sheet.dart';
 import 'package:flick/l10n/english_l10n.dart';
+
 class PlayerLayoutSheet extends ConsumerStatefulWidget {
   final PlayerService playerService;
   final PlayerScreenMode initialMode;
@@ -62,6 +64,27 @@ class PlayerLayoutSheet extends ConsumerStatefulWidget {
 class _PlayerLayoutSheetState extends ConsumerState<PlayerLayoutSheet> {
   late PlayerScreenMode _mode = widget.initialMode;
 
+  Future<void> _setArtworkCardFluid(bool value) async {
+    final prefs = ref.read(appPreferencesProvider.notifier);
+    if (!value) {
+      unawaited(prefs.setArtworkCardFluidEnabled(false));
+      return;
+    }
+    if (!await ensureDiffuseForFluidBackground(context)) return;
+    unawaited(prefs.setArtworkCardFluidEnabled(true));
+  }
+
+  Future<void> _setImmersiveBackgroundStyle(
+    ImmersiveBackgroundStyle style,
+  ) async {
+    final prefs = ref.read(appPreferencesProvider.notifier);
+    if (style == ImmersiveBackgroundStyle.fluid &&
+        !await ensureDiffuseForFluidBackground(context)) {
+      return;
+    }
+    unawaited(prefs.setImmersiveBackgroundStyle(style.storageValue));
+  }
+
   @override
   Widget build(BuildContext context) {
     final colorMode = ref.watch(albumColorModeProvider);
@@ -70,13 +93,6 @@ class _PlayerLayoutSheetState extends ConsumerState<PlayerLayoutSheet> {
     final immersiveBackgroundStyle = ImmersiveBackgroundStyleX.fromStorageValue(
       appPrefs.immersiveBackgroundStyle,
     );
-    final diffuseAvailable =
-        ref.watch(diffuseWallpaperAvailableProvider).value ?? false;
-    final previewStyle =
-        !diffuseAvailable &&
-            immersiveBackgroundStyle == ImmersiveBackgroundStyle.fluid
-        ? ImmersiveBackgroundStyle.colorGradient
-        : immersiveBackgroundStyle;
     return AppBottomSheetSurface(
       padding: EdgeInsets.zero,
       child: LayoutBuilder(
@@ -126,14 +142,13 @@ class _PlayerLayoutSheetState extends ConsumerState<PlayerLayoutSheet> {
                     artworkCardShowArtist: appPrefs.artworkCardShowArtist,
                     artworkCardShowAlbum: appPrefs.artworkCardShowAlbum,
                     artworkCardShowFrame: appPrefs.artworkCardShowFrame,
-                    artworkCardFluidEnabled:
-                        appPrefs.artworkCardFluidEnabled && diffuseAvailable,
+                    artworkCardFluidEnabled: appPrefs.artworkCardFluidEnabled,
                     immersiveTextScale: appPrefs.immersiveTextScale,
                     immersiveVerticalOffset: appPrefs.immersiveVerticalOffset,
                     immersiveFullViewScale: appPrefs.immersiveFullViewScale,
                     immersiveShowTitle: appPrefs.immersiveShowTitle,
                     immersiveShowArtist: appPrefs.immersiveShowArtist,
-                    immersiveBackgroundStyle: previewStyle,
+                    immersiveBackgroundStyle: immersiveBackgroundStyle,
                   ),
                   Positioned(
                     top: 8,
@@ -209,15 +224,14 @@ class _PlayerLayoutSheetState extends ConsumerState<PlayerLayoutSheet> {
                   title: l10n.artworkCard,
                   icon: Icons.rounded_corner_rounded,
                   children: [
-                    if (diffuseAvailable) ...[
-                      _PlayerCustomizationToggle(
-                        title: l10n.fluidBackground,
-                        subtitle: l10n.fluidBackgroundSubtitle,
-                        value: appPrefs.artworkCardFluidEnabled,
-                        onChanged: prefsNotifier.setArtworkCardFluidEnabled,
-                      ),
-                      const SizedBox(height: 4),
-                    ],
+                    _PlayerCustomizationToggle(
+                      title: l10n.fluidBackground,
+                      subtitle: l10n.fluidBackgroundSubtitle,
+                      value: appPrefs.artworkCardFluidEnabled,
+                      onChanged: (value) =>
+                          unawaited(_setArtworkCardFluid(value)),
+                    ),
+                    const SizedBox(height: 4),
                     _PlayerCustomizationSlider(
                       title: l10n.artworkSize,
                       value: appPrefs.artworkCardArtworkScale,
@@ -295,12 +309,8 @@ class _PlayerLayoutSheetState extends ConsumerState<PlayerLayoutSheet> {
                   children: [
                     _PlayerBackgroundStyleSelector(
                       currentValue: immersiveBackgroundStyle,
-                      showFluid: diffuseAvailable,
-                      onChanged: (style) {
-                        prefsNotifier.setImmersiveBackgroundStyle(
-                          style.storageValue,
-                        );
-                      },
+                      onChanged: (style) =>
+                          unawaited(_setImmersiveBackgroundStyle(style)),
                     ),
                     _PlayerCustomizationSlider(
                       title: l10n.textSize,
@@ -521,18 +531,9 @@ class _PlayerLayoutSheetState extends ConsumerState<PlayerLayoutSheet> {
             child: Consumer(
               builder: (context, ref, _) {
                 final appPrefs = ref.watch(appPreferencesProvider);
-                final storedStyle =
-                    ImmersiveBackgroundStyleX.fromStorageValue(
-                      appPrefs.immersiveBackgroundStyle,
-                    );
-                final diffuseAvailable =
-                    ref.watch(diffuseWallpaperAvailableProvider).value ??
-                    false;
-                final previewStyle =
-                    !diffuseAvailable &&
-                        storedStyle == ImmersiveBackgroundStyle.fluid
-                    ? ImmersiveBackgroundStyle.colorGradient
-                    : storedStyle;
+                final storedStyle = ImmersiveBackgroundStyleX.fromStorageValue(
+                  appPrefs.immersiveBackgroundStyle,
+                );
                 return SafeArea(
                   child: Stack(
                     children: [
@@ -550,18 +551,20 @@ class _PlayerLayoutSheetState extends ConsumerState<PlayerLayoutSheet> {
                           artworkCardShowTitle: appPrefs.artworkCardShowTitle,
                           artworkCardShowArtist: appPrefs.artworkCardShowArtist,
                           artworkCardShowAlbum: appPrefs.artworkCardShowAlbum,
-                          artworkCardShowFileInfo: appPrefs.artworkCardShowFileInfo,
+                          artworkCardShowFileInfo:
+                              appPrefs.artworkCardShowFileInfo,
                           artworkCardShowFrame: appPrefs.artworkCardShowFrame,
                           artworkCardFluidEnabled:
-                              appPrefs.artworkCardFluidEnabled &&
-                              diffuseAvailable,
+                              appPrefs.artworkCardFluidEnabled,
                           immersiveTextScale: appPrefs.immersiveTextScale,
-                          immersiveVerticalOffset: appPrefs.immersiveVerticalOffset,
-                          immersiveFullViewScale: appPrefs.immersiveFullViewScale,
+                          immersiveVerticalOffset:
+                              appPrefs.immersiveVerticalOffset,
+                          immersiveFullViewScale:
+                              appPrefs.immersiveFullViewScale,
                           immersiveShowTitle: appPrefs.immersiveShowTitle,
                           immersiveShowArtist: appPrefs.immersiveShowArtist,
                           immersiveShowFileInfo: appPrefs.immersiveShowFileInfo,
-                          immersiveBackgroundStyle: previewStyle,
+                          immersiveBackgroundStyle: storedStyle,
                         ),
                       ),
                       Positioned(
@@ -589,7 +592,9 @@ class _PlayerLayoutSheetState extends ConsumerState<PlayerLayoutSheet> {
                                       fontFamily: 'GoogleSansFlex',
                                       fontSize: 15,
                                       fontWeight: FontWeight.w600,
-                                      color: Colors.white.withValues(alpha: 0.72),
+                                      color: Colors.white.withValues(
+                                        alpha: 0.72,
+                                      ),
                                     ),
                                   ),
                                 ],
@@ -629,6 +634,7 @@ String _placementLabel(double value) {
   if (value == 0) return l10n.center;
   return value < 0 ? l10n.up(value.abs().round()) : l10n.down(value.round());
 }
+
 class _PlayerLayoutOptionTile extends StatelessWidget {
   final String title;
   final String subtitle;
@@ -905,26 +911,16 @@ class _PlayerCustomizationSlider extends StatelessWidget {
 
 class _PlayerBackgroundStyleSelector extends StatelessWidget {
   final ImmersiveBackgroundStyle currentValue;
-  final bool showFluid;
   final ValueChanged<ImmersiveBackgroundStyle> onChanged;
 
   const _PlayerBackgroundStyleSelector({
     required this.currentValue,
-    required this.showFluid,
     required this.onChanged,
   });
 
   @override
   Widget build(BuildContext context) {
-    final values = showFluid
-        ? ImmersiveBackgroundStyle.values
-        : ImmersiveBackgroundStyle.values
-              .where((style) => style != ImmersiveBackgroundStyle.fluid)
-              .toList(growable: false);
-    final selectedValue =
-        !showFluid && currentValue == ImmersiveBackgroundStyle.fluid
-        ? ImmersiveBackgroundStyle.colorGradient
-        : currentValue;
+    const values = ImmersiveBackgroundStyle.values;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -942,7 +938,7 @@ class _PlayerBackgroundStyleSelector extends StatelessWidget {
           spacing: 6,
           runSpacing: 6,
           children: values.map((style) {
-            final isSelected = style == selectedValue;
+            final isSelected = style == currentValue;
             return GestureDetector(
               onTap: () => onChanged(style),
               child: AnimatedContainer(
@@ -1000,7 +996,7 @@ class _PlayerBackgroundStyleSelector extends StatelessWidget {
             );
           }).toList(),
         ),
-        if (showFluid && currentValue == ImmersiveBackgroundStyle.fluid) ...[
+        if (currentValue == ImmersiveBackgroundStyle.fluid) ...[
           const SizedBox(height: 6),
           Text(
             l10n.fluidBackgroundSubtitle,

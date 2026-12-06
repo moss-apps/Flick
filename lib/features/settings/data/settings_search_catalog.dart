@@ -43,9 +43,7 @@ SettingsSearchSection _section(
 /// Rebuilt for the current settings locale. IDs must match section anchors;
 /// translated text is display/search data only, never a navigation address.
 /// Dynamic devices, servers, presets and utility content use page-level links.
-List<SettingsSearchPage> buildSettingsSearchCatalog({
-  bool includeFluid = true,
-}) {
+List<SettingsSearchPage> buildSettingsSearchCatalog() {
   final media = l10n.media;
   final system = l10n.system;
   final about = l10n.about;
@@ -190,7 +188,8 @@ List<SettingsSearchPage> buildSettingsSearchCatalog({
           ('autoFullView', l10n.autoFullView),
         ]),
         _section('artworkCard', l10n.artworkCard, [
-          if (includeFluid) ('fluidBackground', l10n.fluidBackground),
+          ('fluidBackground', l10n.fluidBackground),
+          ('installDiffuse', l10n.installDiffuse),
           ('artworkSize2', l10n.artworkSize2),
           ('textSize2', l10n.textSize2),
           ('contentPlacement2', l10n.contentPlacement2),

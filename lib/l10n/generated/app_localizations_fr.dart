@@ -1169,7 +1169,28 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get fluidBackgroundSubtitle =>
-      'Affiche Diffuse lorsqu’il est disponible ; sinon, anime la pochette de l’album';
+      'Utilise le moteur de rendu fluide de Diffuse. Installez Diffuse pour l’activer';
+
+  @override
+  String get getDiffuseForFluidBackgrounds =>
+      'Obtenir Diffuse pour les fonds fluides';
+
+  @override
+  String get diffuseInstallBody =>
+      'Les fonds fluides sont rendus par Diffuse. Installez Diffuse, puis choisissez à nouveau le fond fluide.';
+
+  @override
+  String get getDiffuse => 'Obtenir Diffuse';
+
+  @override
+  String get notNow => 'Plus tard';
+
+  @override
+  String get installDiffuse => 'Installer Diffuse';
+
+  @override
+  String get installDiffuseSubtitle =>
+      'Débloque le moteur de rendu fluide de Diffuse pour les deux dispositions du lecteur';
 
   @override
   String artworkLookupFailed(int status) {
@@ -10313,4 +10334,20 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get privacyContactBody =>
       'Des questions ou des préoccupations ? Ouvrez un ticket pour les problèmes et les améliorations concrètes, ou une discussion pour les sujets ouverts, sur github.com/moss-apps/Flick. Vous pouvez aussi écrire à moss_apps@proton.me. Pour les vulnérabilités de sécurité, utilisez le processus de signalement privé décrit dans SECURITY.md.';
+
+  @override
+  String get hearingSafetyTitle => 'Volume réduit pour protéger votre audition';
+
+  @override
+  String hearingSafetyBodyPercent(int percent) {
+    return 'Pour protéger votre audition, Flick a réglé le volume à $percent % pour cet appareil. Vous pouvez l’augmenter à tout moment.';
+  }
+
+  @override
+  String hearingSafetyBodyPercentDb(int percent, String db) {
+    return 'Pour protéger votre audition, Flick a réglé le volume à $percent % ($db dB) pour cet appareil. Vous pouvez l’augmenter à tout moment.';
+  }
+
+  @override
+  String get hearingSafetyGotIt => 'J’ai compris';
 }

@@ -213,7 +213,7 @@ class MiniPlayerCustomization extends ConsumerWidget {
                   ? l10n.outlineTheMiniPlayer
                   : l10n.outlineBordersDisabledGlobally,
               LucideIcons.square,
-              config.showBorder,
+              config.showBorder && prefs.showOutlineBorders,
               (c, value) => c.copyWith(showBorder: value),
               enabled: prefs.showOutlineBorders,
             ),

@@ -13,7 +13,6 @@ import 'package:flick/data/repositories/song_repository.dart';
 import 'package:flick/features/player/widgets/ambient_background.dart';
 import 'package:flick/features/player/widgets/audio_visualizer.dart';
 import 'package:flick/features/player/widgets/diffuse_wallpaper_background.dart';
-import 'package:flick/features/player/widgets/fluid_background.dart';
 import 'package:flick/features/player/widgets/player_action_button_row.dart';
 import 'package:flick/features/player/widgets/player_controls.dart';
 import 'package:flick/features/player/widgets/player_layout_sheet.dart';
@@ -573,206 +572,33 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
     );
   }
 
-  Widget _buildFluidBackground(
-    Song song,
-    Color? albumColor,
-    double backgroundBlend, {
-    Widget? fallback,
-  }) {
-    return DiffuseWallpaperBackground(
-      fallback:
-          fallback ??
-          ValueListenableBuilder<bool>(
-            valueListenable: _playerService.isPlayingNotifier,
-            builder: (context, isPlaying, _) => FluidBackground(
-              song: song,
-              albumColor: albumColor,
-              backgroundBlend: backgroundBlend,
-              isPlaying: isPlaying,
+  Widget _buildArtworkCardBackground(Song song) {
+    final hasArtSource = song.albumArt != null || song.filePath != null;
+    return hasArtSource
+        ? AmbientBackground(song: song)
+        : Container(
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0xFF181818), AppColors.background],
+              ),
             ),
-          ),
-    );
+            child: const Center(
+              child: FlickArtworkPlaceholder(size: 96, opacity: 0.22),
+            ),
+          );
   }
 
-  Widget _buildBaseBackground(
-    BuildContext context,
+  Widget _buildImmersiveArtBackground(
     Song song,
-    AlbumColorMode albumColorMode,
     Color? albumColor,
-    bool visualizationMode,
-    String visStyle,
-    String visFreq,
-    String visMove,
-    bool animatedArtwork,
-    ImmersiveBackgroundStyle backgroundStyle,
-    bool artworkCardFluidEnabled,
-  ) {
-    final bgBlend = albumColorMode.backgroundBlend;
+    double bgBlend, {
+    required bool animatedArtwork,
+    required bool useBlurGradient,
+    required bool sideImmersiveLayout,
+  }) {
     final hasAlbumTint = albumColor != null && bgBlend > 0;
-    final useBlurGradient =
-        backgroundStyle == ImmersiveBackgroundStyle.blurGradient;
-    // In the side-by-side immersive layout the controls own the right pane, so
-    // the scrim/blur needs to deepen toward that edge instead of the bottom.
-    final sideImmersiveLayout =
-        _playerScreenMode == PlayerScreenMode.immersive &&
-        !_isImmersiveFullView &&
-        AdaptiveLayout.usePlayerSideLayout(MediaQuery.sizeOf(context));
-
-    if (visualizationMode &&
-        _playerScreenMode != PlayerScreenMode.artworkCard) {
-      final overlayColor = hasAlbumTint
-          ? albumSurface(albumColor, bgBlend * 0.5)
-          : const Color(0xFF0A0A0A);
-      return Stack(
-        children: [
-          Positioned.fill(
-            child: AudioVisualizer(
-              playerService: _playerService,
-              animationStyle: visStyle,
-              frequencyMode: visFreq,
-              movementMode: visMove,
-              albumColor: albumColor,
-            ),
-          ),
-          Positioned.fill(
-            child: Container(
-              decoration: BoxDecoration(
-                gradient: sideImmersiveLayout
-                    ? LinearGradient(
-                        begin: Alignment.centerLeft,
-                        end: Alignment.centerRight,
-                        colors: [
-                          Colors.transparent,
-                          Colors.transparent,
-                          overlayColor.withValues(alpha: 0.35),
-                          overlayColor.withValues(alpha: 0.75),
-                        ],
-                        stops: const [0.0, 0.42, 0.68, 1.0],
-                      )
-                    : LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          overlayColor.withValues(alpha: 0.7),
-                          overlayColor.withValues(alpha: 0.35),
-                          Colors.transparent,
-                          Colors.transparent,
-                          overlayColor.withValues(alpha: 0.3),
-                          overlayColor.withValues(alpha: 0.75),
-                        ],
-                        stops: const [0.0, 0.12, 0.28, 0.62, 0.82, 1.0],
-                      ),
-              ),
-            ),
-          ),
-        ],
-      );
-    }
-
-    if (_playerScreenMode == PlayerScreenMode.immersive &&
-        backgroundStyle == ImmersiveBackgroundStyle.fluid) {
-      final scrimBase = hasAlbumTint
-          ? albumSurface(albumColor, bgBlend * 0.5)
-          : const Color(0xFF07080A);
-      return Stack(
-        children: [
-          Positioned.fill(
-            child: _buildFluidBackground(song, albumColor, bgBlend),
-          ),
-          Positioned.fill(
-            child: IgnorePointer(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: sideImmersiveLayout
-                      ? LinearGradient(
-                          begin: Alignment.centerLeft,
-                          end: Alignment.centerRight,
-                          colors: [
-                            Colors.transparent,
-                            Colors.transparent,
-                            scrimBase.withValues(alpha: 0.3),
-                            scrimBase.withValues(alpha: 0.78),
-                          ],
-                          stops: const [0.0, 0.42, 0.68, 1.0],
-                        )
-                      : LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [
-                            scrimBase.withValues(alpha: 0.58),
-                            scrimBase.withValues(alpha: 0.22),
-                            Colors.transparent,
-                            Colors.transparent,
-                            scrimBase.withValues(alpha: 0.3),
-                            scrimBase.withValues(alpha: 0.82),
-                          ],
-                          stops: const [0.0, 0.14, 0.3, 0.6, 0.8, 1.0],
-                        ),
-                ),
-              ),
-            ),
-          ),
-        ],
-      );
-    }
-
-    if (_playerScreenMode == PlayerScreenMode.artworkCard) {
-      final hasArtSource = song.albumArt != null || song.filePath != null;
-      final background = hasArtSource
-          ? AmbientBackground(song: song)
-          : Container(
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [Color(0xFF181818), AppColors.background],
-                ),
-              ),
-              child: const Center(
-                child: FlickArtworkPlaceholder(size: 96, opacity: 0.22),
-              ),
-            );
-      return Stack(
-        children: [
-          Positioned.fill(
-            child: artworkCardFluidEnabled
-                ? _buildFluidBackground(
-                    song,
-                    albumColor,
-                    bgBlend,
-                    fallback: hasArtSource ? null : background,
-                  )
-                : background,
-          ),
-          Positioned.fill(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    (hasAlbumTint
-                            ? albumSurface(albumColor, bgBlend)
-                            : const Color(0xFF080808))
-                        .withValues(alpha: 0.5),
-                    (hasAlbumTint
-                            ? albumSurface(albumColor, bgBlend * 0.6)
-                            : const Color(0xFF0E0E0E))
-                        .withValues(alpha: 0.32),
-                    (hasAlbumTint
-                            ? albumSurface(albumColor, bgBlend)
-                            : const Color(0xFF0A0A0A))
-                        .withValues(alpha: 0.94),
-                  ],
-                  stops: const [0.0, 0.5, 1.0],
-                ),
-              ),
-            ),
-          ),
-        ],
-      );
-    }
-
     final gradientBase = hasAlbumTint
         ? albumSurface(albumColor, bgBlend)
         : const Color(0xFF121212);
@@ -888,6 +714,178 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
         ),
       ],
     );
+  }
+
+  Widget _buildBaseBackground(
+    BuildContext context,
+    Song song,
+    AlbumColorMode albumColorMode,
+    Color? albumColor,
+    bool visualizationMode,
+    String visStyle,
+    String visFreq,
+    String visMove,
+    bool animatedArtwork,
+    ImmersiveBackgroundStyle backgroundStyle,
+    bool artworkCardFluidEnabled,
+  ) {
+    final bgBlend = albumColorMode.backgroundBlend;
+    final hasAlbumTint = albumColor != null && bgBlend > 0;
+    final useBlurGradient =
+        backgroundStyle == ImmersiveBackgroundStyle.blurGradient;
+    // In the side-by-side immersive layout the controls own the right pane, so
+    // the scrim/blur needs to deepen toward that edge instead of the bottom.
+    final sideImmersiveLayout =
+        _playerScreenMode == PlayerScreenMode.immersive &&
+        !_isImmersiveFullView &&
+        AdaptiveLayout.usePlayerSideLayout(MediaQuery.sizeOf(context));
+
+    if (visualizationMode &&
+        _playerScreenMode != PlayerScreenMode.artworkCard) {
+      final overlayColor = hasAlbumTint
+          ? albumSurface(albumColor, bgBlend * 0.5)
+          : const Color(0xFF0A0A0A);
+      return Stack(
+        children: [
+          Positioned.fill(
+            child: AudioVisualizer(
+              playerService: _playerService,
+              animationStyle: visStyle,
+              frequencyMode: visFreq,
+              movementMode: visMove,
+              albumColor: albumColor,
+            ),
+          ),
+          Positioned.fill(
+            child: Container(
+              decoration: BoxDecoration(
+                gradient: sideImmersiveLayout
+                    ? LinearGradient(
+                        begin: Alignment.centerLeft,
+                        end: Alignment.centerRight,
+                        colors: [
+                          Colors.transparent,
+                          Colors.transparent,
+                          overlayColor.withValues(alpha: 0.35),
+                          overlayColor.withValues(alpha: 0.75),
+                        ],
+                        stops: const [0.0, 0.42, 0.68, 1.0],
+                      )
+                    : LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          overlayColor.withValues(alpha: 0.7),
+                          overlayColor.withValues(alpha: 0.35),
+                          Colors.transparent,
+                          Colors.transparent,
+                          overlayColor.withValues(alpha: 0.3),
+                          overlayColor.withValues(alpha: 0.75),
+                        ],
+                        stops: const [0.0, 0.12, 0.28, 0.62, 0.82, 1.0],
+                      ),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+
+    final artBackground = _buildImmersiveArtBackground(
+      song,
+      albumColor,
+      bgBlend,
+      animatedArtwork: animatedArtwork,
+      useBlurGradient: useBlurGradient,
+      sideImmersiveLayout: sideImmersiveLayout,
+    );
+
+    if (_playerScreenMode == PlayerScreenMode.immersive &&
+        backgroundStyle == ImmersiveBackgroundStyle.fluid) {
+      final scrimBase = hasAlbumTint
+          ? albumSurface(albumColor, bgBlend * 0.5)
+          : const Color(0xFF07080A);
+      return Stack(
+        children: [
+          Positioned.fill(
+            child: DiffuseWallpaperBackground(fallback: artBackground),
+          ),
+          Positioned.fill(
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: sideImmersiveLayout
+                      ? LinearGradient(
+                          begin: Alignment.centerLeft,
+                          end: Alignment.centerRight,
+                          colors: [
+                            Colors.transparent,
+                            Colors.transparent,
+                            scrimBase.withValues(alpha: 0.3),
+                            scrimBase.withValues(alpha: 0.78),
+                          ],
+                          stops: const [0.0, 0.42, 0.68, 1.0],
+                        )
+                      : LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            scrimBase.withValues(alpha: 0.58),
+                            scrimBase.withValues(alpha: 0.22),
+                            Colors.transparent,
+                            Colors.transparent,
+                            scrimBase.withValues(alpha: 0.3),
+                            scrimBase.withValues(alpha: 0.82),
+                          ],
+                          stops: const [0.0, 0.14, 0.3, 0.6, 0.8, 1.0],
+                        ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+
+    if (_playerScreenMode == PlayerScreenMode.artworkCard) {
+      final background = _buildArtworkCardBackground(song);
+      return Stack(
+        children: [
+          Positioned.fill(
+            child: artworkCardFluidEnabled
+                ? DiffuseWallpaperBackground(fallback: background)
+                : background,
+          ),
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    (hasAlbumTint
+                            ? albumSurface(albumColor, bgBlend)
+                            : const Color(0xFF080808))
+                        .withValues(alpha: 0.5),
+                    (hasAlbumTint
+                            ? albumSurface(albumColor, bgBlend * 0.6)
+                            : const Color(0xFF0E0E0E))
+                        .withValues(alpha: 0.32),
+                    (hasAlbumTint
+                            ? albumSurface(albumColor, bgBlend)
+                            : const Color(0xFF0A0A0A))
+                        .withValues(alpha: 0.94),
+                  ],
+                  stops: const [0.0, 0.5, 1.0],
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+
+    return artBackground;
   }
 
   // ---------------------------------------------------------------------------
@@ -1065,7 +1063,11 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
         decoration: BoxDecoration(
           color: const Color(0xFF121212).withValues(alpha: 0.76),
           borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: context.flickOutlineColor(Colors.white.withValues(alpha: 0.1))),
+          border: Border.all(
+            color: context.flickOutlineColor(
+              Colors.white.withValues(alpha: 0.1),
+            ),
+          ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -1210,13 +1212,6 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
     final immersiveBackgroundStyle = ImmersiveBackgroundStyleX.fromStorageValue(
       appPrefs.immersiveBackgroundStyle,
     );
-    final diffuseAvailable =
-        ref.watch(diffuseWallpaperAvailableProvider).value ?? false;
-    final effectiveBackgroundStyle =
-        !diffuseAvailable &&
-            immersiveBackgroundStyle == ImmersiveBackgroundStyle.fluid
-        ? ImmersiveBackgroundStyle.colorGradient
-        : immersiveBackgroundStyle;
 
     final colorMode = ref.watch(albumColorModeProvider);
     final dominantColor = ref.watch(albumDominantColorSyncProvider);
@@ -1313,8 +1308,8 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
                   visMove,
                   showImmersiveFullView,
                   showVisualizerOnly,
-                  effectiveBackgroundStyle,
-                  appPrefs.artworkCardFluidEnabled && diffuseAvailable,
+                  immersiveBackgroundStyle,
+                  appPrefs.artworkCardFluidEnabled,
                 ),
               ),
             );

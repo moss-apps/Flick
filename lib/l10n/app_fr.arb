@@ -1064,7 +1064,13 @@
     "description": "lib/features/player/widgets/player_layout_sheet.dart:203"
   },
   "fluidBackground": "Fond fluide",
-  "fluidBackgroundSubtitle": "Affiche Diffuse lorsqu’il est disponible ; sinon, anime la pochette de l’album",
+  "fluidBackgroundSubtitle": "Utilise le moteur de rendu fluide de Diffuse. Installez Diffuse pour l’activer",
+  "getDiffuseForFluidBackgrounds": "Obtenir Diffuse pour les fonds fluides",
+  "diffuseInstallBody": "Les fonds fluides sont rendus par Diffuse. Installez Diffuse, puis choisissez à nouveau le fond fluide.",
+  "getDiffuse": "Obtenir Diffuse",
+  "notNow": "Plus tard",
+  "installDiffuse": "Installer Diffuse",
+  "installDiffuseSubtitle": "Débloque le moteur de rendu fluide de Diffuse pour les deux dispositions du lecteur",
   "artworkLookupFailed": "Échec de la recherche de l’illustration (HTTP {status}).",
   "@artworkLookupFailed": {
     "description": "l10n pass: user-visible service error",
@@ -12726,5 +12732,34 @@
   "privacyContactBody": "Des questions ou des préoccupations ? Ouvrez un ticket pour les problèmes et les améliorations concrètes, ou une discussion pour les sujets ouverts, sur github.com/moss-apps/Flick. Vous pouvez aussi écrire à moss_apps@proton.me. Pour les vulnérabilités de sécurité, utilisez le processus de signalement privé décrit dans SECURITY.md.",
   "@privacyContactBody": {
     "description": "lib/features/settings/screens/privacy_policy_screen.dart"
+  },
+  "hearingSafetyTitle": "Volume réduit pour protéger votre audition",
+  "@hearingSafetyTitle": {
+    "description": "lib/widgets/uac2/hearing_safety_sheet.dart"
+  },
+  "hearingSafetyBodyPercent": "Pour protéger votre audition, Flick a réglé le volume à {percent} % pour cet appareil. Vous pouvez l’augmenter à tout moment.",
+  "@hearingSafetyBodyPercent": {
+    "description": "lib/widgets/uac2/hearing_safety_sheet.dart",
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "hearingSafetyBodyPercentDb": "Pour protéger votre audition, Flick a réglé le volume à {percent} % ({db} dB) pour cet appareil. Vous pouvez l’augmenter à tout moment.",
+  "@hearingSafetyBodyPercentDb": {
+    "description": "lib/widgets/uac2/hearing_safety_sheet.dart",
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      },
+      "db": {
+        "type": "String"
+      }
+    }
+  },
+  "hearingSafetyGotIt": "J’ai compris",
+  "@hearingSafetyGotIt": {
+    "description": "lib/widgets/uac2/hearing_safety_sheet.dart"
   }
 }

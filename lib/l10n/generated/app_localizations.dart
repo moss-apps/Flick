@@ -1990,8 +1990,44 @@ abstract class AppLocalizations {
   /// No description provided for @fluidBackgroundSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Shows Diffuse when available; otherwise animates album artwork'**
+  /// **'Uses Diffuse\'s fluid renderer. Install Diffuse to enable it'**
   String get fluidBackgroundSubtitle;
+
+  /// No description provided for @getDiffuseForFluidBackgrounds.
+  ///
+  /// In en, this message translates to:
+  /// **'Get Diffuse for fluid backgrounds'**
+  String get getDiffuseForFluidBackgrounds;
+
+  /// No description provided for @diffuseInstallBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Fluid backgrounds are rendered by Diffuse. Install Diffuse, then choose Fluid background again.'**
+  String get diffuseInstallBody;
+
+  /// No description provided for @getDiffuse.
+  ///
+  /// In en, this message translates to:
+  /// **'Get Diffuse'**
+  String get getDiffuse;
+
+  /// No description provided for @notNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Not now'**
+  String get notNow;
+
+  /// No description provided for @installDiffuse.
+  ///
+  /// In en, this message translates to:
+  /// **'Install Diffuse'**
+  String get installDiffuse;
+
+  /// No description provided for @installDiffuseSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlocks Diffuse\'s fluid renderer for both player layouts'**
+  String get installDiffuseSubtitle;
 
   /// l10n pass: user-visible service error
   ///
@@ -17169,6 +17205,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Questions or concerns? Open an issue for problems and concrete improvements, or a discussion for open-ended topics, at github.com/moss-apps/Flick. You can also email moss_apps@proton.me. For security vulnerabilities, use the private reporting process in SECURITY.md.'**
   String get privacyContactBody;
+
+  /// lib/widgets/uac2/hearing_safety_sheet.dart
+  ///
+  /// In en, this message translates to:
+  /// **'Volume lowered for your safety'**
+  String get hearingSafetyTitle;
+
+  /// lib/widgets/uac2/hearing_safety_sheet.dart
+  ///
+  /// In en, this message translates to:
+  /// **'Flick set the volume to {percent}% for this device to help protect your hearing. You can raise it anytime.'**
+  String hearingSafetyBodyPercent(int percent);
+
+  /// lib/widgets/uac2/hearing_safety_sheet.dart
+  ///
+  /// In en, this message translates to:
+  /// **'Flick set the volume to {percent}% ({db} dB) for this device to help protect your hearing. You can raise it anytime.'**
+  String hearingSafetyBodyPercentDb(int percent, String db);
+
+  /// lib/widgets/uac2/hearing_safety_sheet.dart
+  ///
+  /// In en, this message translates to:
+  /// **'Got it'**
+  String get hearingSafetyGotIt;
 }
 
 class _AppLocalizationsDelegate

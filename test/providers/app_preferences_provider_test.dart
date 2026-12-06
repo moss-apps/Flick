@@ -115,18 +115,18 @@ void main() {
   );
 
   test(
-    'outline borders default to enabled for existing installations',
+    'outline borders default to hidden for existing installations',
     () async {
       final container = ProviderContainer();
       addTearDown(container.dispose);
-      expect(container.read(appPreferencesProvider).showOutlineBorders, isTrue);
+      expect(container.read(appPreferencesProvider).showOutlineBorders, isFalse);
       await pumpEventQueue();
-      expect(container.read(appPreferencesProvider).showOutlineBorders, isTrue);
+      expect(container.read(appPreferencesProvider).showOutlineBorders, isFalse);
       expect(
         await container
             .read(appPreferencesServiceProvider)
             .getShowOutlineBorders(),
-        isTrue,
+        isFalse,
       );
     },
   );
@@ -138,13 +138,13 @@ void main() {
     await pumpEventQueue();
     await container
         .read(appPreferencesProvider.notifier)
-        .setShowOutlineBorders(false);
+        .setShowOutlineBorders(true);
 
     final restored = ProviderContainer();
     addTearDown(restored.dispose);
     restored.read(appPreferencesProvider);
     await pumpEventQueue();
-    expect(restored.read(appPreferencesProvider).showOutlineBorders, isFalse);
+    expect(restored.read(appPreferencesProvider).showOutlineBorders, isTrue);
   });
 
   test(

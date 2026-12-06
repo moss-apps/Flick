@@ -144,7 +144,7 @@ class AppPreferences {
 
   const AppPreferences({
     this.animationsEnabled = true,
-    this.showOutlineBorders = true,
+    this.showOutlineBorders = false,
     this.hapticsEnabled = true,
     this.connectionNoticesEnabled = true,
     this.showSmartMixes = true,
@@ -777,7 +777,7 @@ class AppPreferencesService {
     final prefs = await SharedPreferences.getInstance();
     return AppPreferences(
       animationsEnabled: prefs.getBool(_animationsKey) ?? true,
-      showOutlineBorders: prefs.getBool(_showOutlineBordersKey) ?? true,
+      showOutlineBorders: prefs.getBool(_showOutlineBordersKey) ?? false,
       hapticsEnabled: prefs.getBool(_hapticsKey) ?? true,
       connectionNoticesEnabled: prefs.getBool(_connectionNoticesKey) ?? true,
       showSmartMixes: prefs.getBool(_showSmartMixesKey) ?? true,
@@ -978,7 +978,7 @@ class AppPreferencesService {
 
   Future<bool> getShowOutlineBorders() async {
     final prefs = await SharedPreferences.getInstance();
-    return prefs.getBool(_showOutlineBordersKey) ?? true;
+    return prefs.getBool(_showOutlineBordersKey) ?? false;
   }
 
   Future<void> setShowOutlineBorders(bool value) async {

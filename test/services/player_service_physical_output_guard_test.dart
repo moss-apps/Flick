@@ -211,6 +211,7 @@ PlayerService _player(
   addTearDown(player.usbVolumeSafetyBlockedNotifier.dispose);
   addTearDown(player.usingRustBackendNotifier.dispose);
   addTearDown(() async {
+    player.volumeSafetyNoticeNotifier.dispose();
     session.initializedModeNotifier.value = AudioEngineType.normalAndroid;
     await player.reconcileVolumeForTesting();
   });
@@ -320,6 +321,102 @@ void main() {
     expect(player.currentVolume, 0.0);
   });
 
+  test('guard lowering queues a hearing safety notice', () async {
+    final player = _player(AudioEngineType.normalAndroid, _Usb());
+
+    await player.handlePlaybackDeviceInfoForTesting(_wiredOutput());
+
+    final notice = player.volumeSafetyNoticeNotifier.value;
+    expect(notice, isNotNull);
+    expect(notice!.deviceKey, 'wired:wired-1');
+    expect(notice.deviceLabel, 'USB-C Earphones');
+    expect(notice.previousVolume, 1.0);
+    expect(notice.targetVolume, 0.25);
+    expect(notice.usesSoftwareCurve, isFalse);
+  });
+
+  test('software guard notice uses the software volume curve', () async {
+    final player = _player(AudioEngineType.rustOboe, _Usb(), rust: _Rust());
+
+    await player.handlePlaybackDeviceInfoForTesting(_wiredOutput());
+
+    final notice = player.volumeSafetyNoticeNotifier.value;
+    expect(notice, isNotNull);
+    expect(notice!.usesSoftwareCurve, isTrue);
+    expect(notice.targetVolume, 0.25);
+  });
+
+  test('no notice when the guard does not lower the volume', () async {
+    final player = _player(AudioEngineType.normalAndroid, _Usb());
+    await player.setVolume(0.1);
+
+    await player.handlePlaybackDeviceInfoForTesting(_wiredOutput());
+
+    expect(player.volumeSafetyNoticeNotifier.value, isNull);
+  });
+
+  test('launch probe applies the guard without a notice', () async {
+    final player = _player(AudioEngineType.normalAndroid, _Usb());
+
+    await player.handlePlaybackDeviceInfoForTesting(
+      _wiredOutput(),
+      force: true,
+    );
+
+    expect(player.currentVolume, 0.25);
+    expect(player.volumeSafetyNoticeNotifier.value, isNull);
+  });
+
+  test('the same output is only announced once per session', () async {
+    final player = _player(AudioEngineType.normalAndroid, _Usb());
+    await player.handlePlaybackDeviceInfoForTesting(_wiredOutput());
+    expect(player.volumeSafetyNoticeNotifier.value, isNotNull);
+
+    player.volumeSafetyNoticeNotifier.value = null;
+    await player.handlePlaybackDeviceInfoForTesting(
+      const AndroidPlaybackDeviceInfo(
+        hasUsbDac: false,
+        hasAttachedUac2Device: false,
+        manufacturer: 'Test',
+        model: 'Phone',
+        routeType: 'internal',
+        routeLabel: 'Built-in output',
+      ),
+    );
+    await player.setVolume(0.8);
+    await player.handlePlaybackDeviceInfoForTesting(_wiredOutput());
+
+    expect(player.currentVolume, 0.25);
+    expect(player.volumeSafetyNoticeNotifier.value, isNull);
+  });
+
+  test('a different output is announced separately', () async {
+    final player = _player(AudioEngineType.normalAndroid, _Usb());
+    await player.handlePlaybackDeviceInfoForTesting(_wiredOutput());
+    player.volumeSafetyNoticeNotifier.value = null;
+    await player.setVolume(0.9);
+
+    await player.handlePlaybackDeviceInfoForTesting(_wiredOutput('wired-2'));
+
+    final notice = player.volumeSafetyNoticeNotifier.value;
+    expect(notice, isNotNull);
+    expect(notice!.deviceKey, 'wired:wired-2');
+    expect(notice.previousVolume, 0.9);
+    expect(notice.targetVolume, 0.25);
+  });
+
+  test('a later notice replaces the earlier output', () async {
+    final player = _player(AudioEngineType.normalAndroid, _Usb());
+    await player.handlePlaybackDeviceInfoForTesting(_wiredOutput());
+    await player.setVolume(0.9);
+    await player.handlePlaybackDeviceInfoForTesting(_wiredOutput('wired-2'));
+
+    final notice = player.volumeSafetyNoticeNotifier.value;
+    expect(notice, isNotNull);
+    expect(notice!.deviceKey, 'wired:wired-2');
+    expect(notice.previousVolume, 0.9);
+  });
+
   test('Rust software tier receives the safety ceiling exactly once', () async {
     final rust = _Rust();
     final player = _player(AudioEngineType.rustOboe, _Usb(), rust: rust);
@@ -355,6 +452,34 @@ void main() {
       expect(usb.writes, [0.4]);
       expect(player.currentVolume, 0.4);
       expect(rust.commands, isEmpty);
+
+      final notice = player.volumeSafetyNoticeNotifier.value;
+      expect(notice, isNotNull);
+      expect(notice!.deviceKey, startsWith('usb:'));
+      expect(notice.deviceLabel, 'Test DAC');
+      expect(notice.previousVolume, 1.0);
+      expect(notice.targetVolume, 0.4);
+      expect(notice.usesSoftwareCurve, isFalse);
+    },
+  );
+
+  test(
+    'direct USB restore that matches the device level has no notice',
+    () async {
+      final usb = _Usb(hardware: true);
+      usb.status = usb.status.copyWith(volume: 0.4);
+      final player = _player(
+        AudioEngineType.usbDacExperimental,
+        usb,
+        rust: _Rust(),
+        directUsb: true,
+      );
+
+      await player.handlePlaybackDeviceInfoForTesting(_wiredOutput());
+
+      expect(player.currentVolume, 0.4);
+      expect(usb.writes, isEmpty);
+      expect(player.volumeSafetyNoticeNotifier.value, isNull);
     },
   );
 

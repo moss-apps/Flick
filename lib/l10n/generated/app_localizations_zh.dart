@@ -1054,7 +1054,25 @@ class AppLocalizationsZh extends AppLocalizations {
   String get fluidBackground => '流体背景';
 
   @override
-  String get fluidBackgroundSubtitle => '有可用的 Diffuse 时显示其画面，否则使用动态专辑封面';
+  String get fluidBackgroundSubtitle => '使用 Diffuse 的流体渲染器。安装 Diffuse 后即可启用';
+
+  @override
+  String get getDiffuseForFluidBackgrounds => '获取 Diffuse 以使用流体背景';
+
+  @override
+  String get diffuseInstallBody => '流体背景由 Diffuse 渲染。请安装 Diffuse，然后再次选择流体背景。';
+
+  @override
+  String get getDiffuse => '获取 Diffuse';
+
+  @override
+  String get notNow => '以后再说';
+
+  @override
+  String get installDiffuse => '安装 Diffuse';
+
+  @override
+  String get installDiffuseSubtitle => '为两种播放器布局解锁 Diffuse 的流体渲染器';
 
   @override
   String artworkLookupFailed(int status) {
@@ -9413,4 +9431,20 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get privacyContactBody =>
       '如有问题或疑虑，请在 github.com/moss-apps/Flick 上为具体问题和改进建议提交 issue，或在 discussion 中讨论开放式话题。你也可以发送邮件至 moss_apps@proton.me。如需报告安全漏洞，请使用 SECURITY.md 中的私密报告流程。';
+
+  @override
+  String get hearingSafetyTitle => '已为保护听力降低音量';
+
+  @override
+  String hearingSafetyBodyPercent(int percent) {
+    return '为保护你的听力，Flick 已将此设备的音量设为 $percent%。你可以随时调高。';
+  }
+
+  @override
+  String hearingSafetyBodyPercentDb(int percent, String db) {
+    return '为保护你的听力，Flick 已将音量设为 $percent%（$db dB）。你可以随时调高。';
+  }
+
+  @override
+  String get hearingSafetyGotIt => '知道了';
 }
