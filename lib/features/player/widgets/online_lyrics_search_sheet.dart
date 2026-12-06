@@ -1,15 +1,24 @@
+import 'dart:convert';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flick/core/theme/flick_outline.dart';
 import 'package:flick/core/constants/app_constants.dart';
 import 'package:flick/core/theme/app_colors.dart';
 import 'package:flick/models/song.dart';
 import 'package:flick/services/lyrics_service.dart';
+import 'package:flick/services/metadata_editor_service.dart';
 import 'package:flick/services/online_lyrics_service.dart';
+import 'package:flick/src/rust/api/metadata_editor.dart' as rust_metadata;
+import 'package:flick/widgets/common/flick_dialog.dart';
+import 'package:flick/widgets/common/flick_snackbar.dart';
 import 'package:flick/widgets/common/glass_bottom_sheet.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flick/l10n/english_l10n.dart';
+
+enum _LyricsSourceChoice { auto, lrclib, lyricsOvh }
 
 class OnlineLyricsSearchSheet extends StatefulWidget {
   final Song song;
@@ -21,12 +30,12 @@ class OnlineLyricsSearchSheet extends StatefulWidget {
     super.key,
   });
 
-  static Future<bool?> show({
+  static Future<OnlineLyricsProvider?> show({
     required BuildContext context,
     required Song song,
     required LyricsService lyricsService,
   }) {
-    return showModalBottomSheet<bool>(
+    return showModalBottomSheet<OnlineLyricsProvider>(
       useRootNavigator: true,
       context: context,
       isScrollControlled: true,
@@ -56,6 +65,7 @@ class _OnlineLyricsSearchSheetState extends State<OnlineLyricsSearchSheet>
   bool _isInitialLoading = true;
   bool _isSearching = false;
   bool _isSaving = false;
+  _LyricsSourceChoice _sourceChoice = _LyricsSourceChoice.auto;
   OnlineLyricsResult? _exactMatch;
   List<OnlineLyricsResult> _rawResults = [];
   List<OnlineLyricsResult> _filteredResults = [];
@@ -106,8 +116,9 @@ class _OnlineLyricsSearchSheetState extends State<OnlineLyricsSearchSheet>
       results = results.where((r) => r.hasSyncedLyrics).toList();
     }
     if (_filterPlain) {
-      results =
-          results.where((r) => r.hasPlainLyrics && !r.hasSyncedLyrics).toList();
+      results = results
+          .where((r) => r.hasPlainLyrics && !r.hasSyncedLyrics)
+          .toList();
     }
     if (_filterInstrumental) {
       results = results.where((r) => r.instrumental).toList();
@@ -116,8 +127,55 @@ class _OnlineLyricsSearchSheetState extends State<OnlineLyricsSearchSheet>
     _triggerStagger();
   }
 
+  OnlineLyricsProvider? get _selectedProvider => switch (_sourceChoice) {
+    _LyricsSourceChoice.auto => null,
+    _LyricsSourceChoice.lrclib => OnlineLyricsProvider.lrclib,
+    _LyricsSourceChoice.lyricsOvh => OnlineLyricsProvider.lyricsOvh,
+  };
+
+  String _providerLabel(OnlineLyricsProvider provider) =>
+      provider == OnlineLyricsProvider.lrclib
+      ? l10n.lrclib
+      : provider.displayName;
+
+  Future<({OnlineLyricsResult? exact, List<OnlineLyricsResult> results})>
+  _searchProvider(OnlineLyricsProvider provider) async {
+    if (provider == OnlineLyricsProvider.lyricsOvh) {
+      final results = await _onlineService.search(
+        artist: widget.song.artist,
+        title: widget.song.title,
+        provider: provider,
+      );
+      return (exact: results.isEmpty ? null : results.first, results: results);
+    }
+
+    // Run exact + fuzzy in parallel — both hit LRCLIB independently, so the
+    // initial wait is one round trip (the slower of the two), not two in series.
+    final exactFuture = _onlineService.fetchExact(
+      artist: widget.song.artist,
+      title: widget.song.title,
+      album: widget.song.album,
+      duration: widget.song.duration,
+      provider: provider,
+    );
+    final fuzzyFuture = _onlineService.search(
+      query: _searchController.text,
+      artist: widget.song.artist,
+      title: widget.song.title,
+      provider: provider,
+    );
+    // Future.wait attaches listeners to both immediately, so a failure from one
+    // cannot surface later as an unhandled async error.
+    final values = await Future.wait<Object?>([exactFuture, fuzzyFuture]);
+    return (
+      exact: values[0] as OnlineLyricsResult?,
+      results: values[1] as List<OnlineLyricsResult>,
+    );
+  }
+
   Future<void> _doInitialSearch() async {
     final gen = ++_searchGeneration;
+    final selected = _selectedProvider;
     setState(() {
       _isInitialLoading = true;
       _isSearching = true;
@@ -129,61 +187,112 @@ class _OnlineLyricsSearchSheetState extends State<OnlineLyricsSearchSheet>
       _previewResult = null;
     });
 
-    // Run exact + fuzzy in parallel — both hit LRCLib independently, so the
-    // initial wait is one round trip (the slower of the two), not two in series.
-    final exactFuture = _onlineService
-        .fetchExact(
-          artist: widget.song.artist,
-          title: widget.song.title,
-          album: widget.song.album,
-          duration: widget.song.duration,
-        )
-        .then((result) {
-      if (gen != _searchGeneration || !mounted) return;
-      setState(() {
-        _exactMatch = (result != null &&
-                (result.hasSyncedLyrics || result.hasPlainLyrics))
-            ? result
-            : null;
-        _isInitialLoading = false;
-      });
-    });
+    OnlineLyricsResult? exact;
+    var results = <OnlineLyricsResult>[];
+    String? error;
+    try {
+      final primary = await _searchProvider(
+        selected ?? OnlineLyricsProvider.lrclib,
+      );
+      exact = primary.exact;
+      results = primary.results;
 
-    final fuzzyFuture = _onlineService
-        .search(
-          query: _searchController.text,
-          artist: widget.song.artist,
-          title: widget.song.title,
-        )
-        .then((results) {
-      if (gen != _searchGeneration || !mounted) return;
-      setState(() {
-        _rawResults = results;
-        _isSearching = false;
-        _fuzzySearchDone = true;
-      });
-      _applyFilters();
-      if (results.isEmpty) {
-        setState(() {
-          _errorMessage = l10n.noLyricsFoundOnlineForThis;
-        });
+      // "Auto" falls back only after the primary source has definitively
+      // missed. That keeps the common path to one provider while making a
+      // second, independently-licensed catalog available for gaps.
+      if (selected == null &&
+          (exact == null || !exact.hasSyncedLyrics && !exact.hasPlainLyrics) &&
+          results.isEmpty) {
+        try {
+          final fallback = await _searchProvider(
+            OnlineLyricsProvider.lyricsOvh,
+          );
+          exact = fallback.exact;
+          results = fallback.results;
+        } on OnlineLyricsException {
+          // The primary source already answered; a fallback outage should not
+          // turn a legitimate "no lyrics" result into an error.
+        }
       }
-    });
+    } on OnlineLyricsException catch (e) {
+      if (selected == null && e.provider == OnlineLyricsProvider.lrclib) {
+        try {
+          final fallback = await _searchProvider(
+            OnlineLyricsProvider.lyricsOvh,
+          );
+          exact = fallback.exact;
+          results = fallback.results;
+        } on OnlineLyricsException {
+          error = l10n.lyricsSourceUnavailable(e.provider.displayName);
+        }
+      } else {
+        error = l10n.lyricsSourceUnavailable(e.provider.displayName);
+      }
+    } catch (_) {
+      error = l10n.lyricsSourceUnavailable(
+        (selected ?? OnlineLyricsProvider.lrclib).displayName,
+      );
+    }
 
-    await Future.wait([exactFuture, fuzzyFuture]);
+    if (gen != _searchGeneration || !mounted) return;
+
+    setState(() {
+      _exactMatch =
+          (exact != null && (exact.hasSyncedLyrics || exact.hasPlainLyrics))
+          ? exact
+          : null;
+      _rawResults = results;
+      _isInitialLoading = false;
+      _isSearching = false;
+      _fuzzySearchDone = true;
+      _errorMessage =
+          error ??
+          (results.isEmpty && _exactMatch == null
+              ? l10n.noLyricsFoundOnlineForThis
+              : null);
+    });
+    _applyFilters();
   }
 
   Future<void> _doCustomSearch(String query) async {
     if (query.trim().isEmpty) return;
 
     final gen = ++_searchGeneration;
+    final selected = _selectedProvider;
     setState(() {
       _isSearching = true;
       _errorMessage = null;
       _previewResult = null;
     });
 
-    final results = await _onlineService.search(query: query);
+    var results = <OnlineLyricsResult>[];
+    String? error;
+    try {
+      final provider = selected ?? OnlineLyricsProvider.lrclib;
+      if (provider == OnlineLyricsProvider.lyricsOvh) {
+        results = await _searchLyricsOvhQuery(query);
+      } else {
+        results = await _onlineService.search(
+          query: query,
+          artist: widget.song.artist,
+          title: widget.song.title,
+          provider: provider,
+        );
+        if (selected == null && results.isEmpty) {
+          try {
+            results = await _searchLyricsOvhQuery(query);
+          } on OnlineLyricsException {
+            // Keep the primary provider's definitive empty result.
+          }
+        }
+      }
+    } on OnlineLyricsException catch (e) {
+      error = l10n.lyricsSourceUnavailable(e.provider.displayName);
+    } catch (_) {
+      error = l10n.lyricsSourceUnavailable(
+        (selected ?? OnlineLyricsProvider.lrclib).displayName,
+      );
+    }
 
     if (gen != _searchGeneration || !mounted) return;
 
@@ -191,13 +300,32 @@ class _OnlineLyricsSearchSheetState extends State<OnlineLyricsSearchSheet>
       _rawResults = results;
       _isSearching = false;
       _fuzzySearchDone = true;
+      _errorMessage =
+          error ?? (results.isEmpty ? l10n.noResultsFoundFor(query) : null);
     });
     _applyFilters();
-    if (_rawResults.isEmpty) {
-      setState(() {
-        _errorMessage = l10n.noResultsFoundFor(query);
-      });
+  }
+
+  void _tryOtherSource() {
+    setState(() => _sourceChoice = _LyricsSourceChoice.lyricsOvh);
+    _doInitialSearch();
+  }
+
+  Future<List<OnlineLyricsResult>> _searchLyricsOvhQuery(String query) async {
+    final raw = query.trim();
+    final separator = raw.indexOf(' - ');
+    if (separator > 0) {
+      return _onlineService.search(
+        artist: raw.substring(0, separator).trim(),
+        title: raw.substring(separator + 3).trim(),
+        provider: OnlineLyricsProvider.lyricsOvh,
+      );
     }
+    return _onlineService.search(
+      artist: widget.song.artist,
+      title: raw,
+      provider: OnlineLyricsProvider.lyricsOvh,
+    );
   }
 
   String _injectLengthTag(String lrcContent, Duration length) {
@@ -237,7 +365,162 @@ class _OnlineLyricsSearchSheetState extends State<OnlineLyricsSearchSheet>
     );
 
     if (!mounted) return;
-    Navigator.of(context).pop(true);
+    Navigator.of(context).pop(result.provider);
+  }
+
+  String _safeFileStem() {
+    final title = widget.song.title.trim();
+    final stem = title.isEmpty ? 'lyrics' : title;
+    return stem.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
+  }
+
+  Future<void> _exportResult(OnlineLyricsResult result) async {
+    if (_isSaving || !result.hasSyncedLyrics && !result.hasPlainLyrics) return;
+    final isSynced = result.hasSyncedLyrics;
+    final content = isSynced ? result.syncedLyrics! : result.plainLyrics!;
+
+    setState(() => _isSaving = true);
+    try {
+      final path = await FilePicker.saveFile(
+        dialogTitle: l10n.saveLyricsFile,
+        fileName: '${_safeFileStem()}.${isSynced ? 'lrc' : 'txt'}',
+        type: FileType.custom,
+        allowedExtensions: [isSynced ? 'lrc' : 'txt'],
+        bytes: Uint8List.fromList(utf8.encode(content)),
+      );
+      if (path == null || !mounted) return;
+      _showMessage(l10n.lyricsExported);
+    } catch (_) {
+      if (mounted) _showMessage(l10n.couldNotSaveTheLyricsFile);
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
+    }
+  }
+
+  String? _extensionOf(String path) {
+    final cleaned = Uri.tryParse(path)?.path ?? path;
+    final dot = cleaned.lastIndexOf('.');
+    if (dot < 0 || dot == cleaned.length - 1) return null;
+    return cleaned.substring(dot + 1).toLowerCase();
+  }
+
+  String? _songFormat() {
+    final path = widget.song.filePath;
+    if (path == null) return null;
+    return _extensionOf(path) ?? widget.song.fileType.toLowerCase();
+  }
+
+  bool _canEmbedLyrics() {
+    final path = widget.song.filePath;
+    if (path == null ||
+        widget.song.isExternal ||
+        widget.song.startOffsetMs != null) {
+      return false;
+    }
+    if (widget.song.remoteId != null && widget.song.remoteServerId != null) {
+      return false;
+    }
+    final format = _songFormat();
+    if (format == null || format.isEmpty) return false;
+    if (format.contains('dsd')) return false;
+    return !const {'dsf', 'dff', 'ape', 'wv'}.contains(format);
+  }
+
+  String _plainLyricsFromLrc(String lrc) {
+    return lrc
+        .split('\n')
+        .map(
+          (line) => line
+              .replaceAll(RegExp(r'\[[^\]]*\]'), '')
+              .replaceAll(RegExp(r'<[^>]+>'), '')
+              .trim(),
+        )
+        .where((line) => line.isNotEmpty)
+        .join('\n');
+  }
+
+  Future<void> _embedResult(OnlineLyricsResult result) async {
+    if (_isSaving) return;
+    if (!_canEmbedLyrics()) {
+      _showMessage(l10n.thisSongCannotStoreEmbeddedLyrics);
+      return;
+    }
+
+    final extension = _songFormat() ?? '';
+    final preservesTiming = const {
+      'flac',
+      'ogg',
+      'oga',
+      'opus',
+    }.contains(extension);
+    var synchronized = result.hasSyncedLyrics;
+    String content;
+
+    if (result.hasSyncedLyrics) {
+      content = result.syncedLyrics!;
+      if (!preservesTiming) {
+        final proceed = await showFlickDialog<bool>(
+          context: context,
+          barrierLabel: l10n.embedLyrics,
+          builder: (ctx) => FlickDialog(
+            title: l10n.embedLyrics,
+            content: Text(l10n.embedTimingsWarning),
+            actions: [
+              FlickDialogButton(
+                label: l10n.cancel,
+                onPressed: () => Navigator.pop(ctx, false),
+              ),
+              FlickDialogButton(
+                label: l10n.embedWithoutTimings,
+                style: FlickDialogButtonStyle.primary,
+                onPressed: () => Navigator.pop(ctx, true),
+              ),
+            ],
+          ),
+        );
+        if (proceed != true || !mounted) return;
+        content = _plainLyricsFromLrc(content);
+        synchronized = false;
+      }
+    } else {
+      content = result.plainLyrics!;
+      synchronized = false;
+    }
+
+    if (content.trim().isEmpty) {
+      _showMessage(l10n.thisSongCannotStoreEmbeddedLyrics);
+      return;
+    }
+
+    setState(() => _isSaving = true);
+    try {
+      final write = await MetadataEditorService.instance.writeTags(
+        widget.song,
+        rust_metadata.TagEditFields(
+          lyrics: content,
+          lyricsSynchronized: synchronized,
+        ),
+      );
+      if (!mounted) return;
+      if (!write.saved) {
+        _showMessage(write.message ?? l10n.couldNotEmbedLyrics);
+      } else if (write.verified) {
+        _showMessage(l10n.lyricsEmbedded);
+      } else {
+        _showMessage(l10n.lyricsEmbeddedButCouldNotVerify);
+      }
+    } catch (_) {
+      if (mounted) _showMessage(l10n.couldNotEmbedLyrics);
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
+    }
+  }
+
+  void _showMessage(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showFlickSnackBar(
+      SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
+    );
   }
 
   void _openPreview(OnlineLyricsResult result) {
@@ -287,8 +570,7 @@ class _OnlineLyricsSearchSheetState extends State<OnlineLyricsSearchSheet>
         ),
         IconButton(
           onPressed: () => Navigator.of(context).pop(),
-          icon:
-              Icon(LucideIcons.x, size: 20, color: AppColors.textSecondary),
+          icon: Icon(LucideIcons.x, size: 20, color: AppColors.textSecondary),
           padding: EdgeInsets.zero,
           constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
           style: IconButton.styleFrom(
@@ -296,6 +578,75 @@ class _OnlineLyricsSearchSheetState extends State<OnlineLyricsSearchSheet>
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildSourceChips() {
+    Widget chip(String label, _LyricsSourceChoice choice) {
+      final selected = _sourceChoice == choice;
+      return GestureDetector(
+        onTap: () {
+          if (selected) return;
+          setState(() => _sourceChoice = choice);
+          _doInitialSearch();
+        },
+        child: AnimatedContainer(
+          duration: AppConstants.animationFast,
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          decoration: BoxDecoration(
+            color: selected
+                ? AppColors.accent.withValues(alpha: 0.18)
+                : Colors.white.withValues(alpha: 0.05),
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(
+              color: selected
+                  ? AppColors.accent.withValues(alpha: 0.5)
+                  : context.flickOutlineColor(AppColors.glassBorder),
+            ),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontFamily: 'GoogleSansFlex',
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: selected ? AppColors.accent : AppColors.textSecondary,
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            Text(
+              l10n.source,
+              style: TextStyle(
+                fontFamily: 'GoogleSansFlex',
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textTertiary,
+              ),
+            ),
+            const SizedBox(width: 8),
+            chip(l10n.auto, _LyricsSourceChoice.auto),
+            const SizedBox(width: 6),
+            chip(
+              _providerLabel(OnlineLyricsProvider.lrclib),
+              _LyricsSourceChoice.lrclib,
+            ),
+            const SizedBox(width: 6),
+            chip(
+              OnlineLyricsProvider.lyricsOvh.displayName,
+              _LyricsSourceChoice.lyricsOvh,
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -328,26 +679,28 @@ class _OnlineLyricsSearchSheetState extends State<OnlineLyricsSearchSheet>
         return FadeTransition(
           opacity: animation,
           child: SlideTransition(
-            position: Tween<Offset>(
-              begin: const Offset(0, -0.08),
-              end: Offset.zero,
-            ).animate(
-              CurvedAnimation(parent: animation, curve: Curves.easeOutCubic),
-            ),
+            position:
+                Tween<Offset>(
+                  begin: const Offset(0, -0.08),
+                  end: Offset.zero,
+                ).animate(
+                  CurvedAnimation(
+                    parent: animation,
+                    curve: Curves.easeOutCubic,
+                  ),
+                ),
             child: child,
           ),
         );
       },
       child: Container(
-        key: ValueKey('exact-match-${result.id}'),
+        key: ValueKey('exact-match-${result.provider.name}-${result.id}'),
         margin: const EdgeInsets.only(bottom: 16),
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
           color: AppColors.glassBackgroundStrong,
           borderRadius: BorderRadius.circular(AppConstants.radiusLg),
-          border: Border.all(
-            color: AppColors.accent.withValues(alpha: 0.24),
-          ),
+          border: Border.all(color: AppColors.accent.withValues(alpha: 0.24)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -355,8 +708,10 @@ class _OnlineLyricsSearchSheetState extends State<OnlineLyricsSearchSheet>
             Row(
               children: [
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
                   decoration: BoxDecoration(
                     color: AppColors.accent.withValues(alpha: 0.18),
                     borderRadius: BorderRadius.circular(6),
@@ -380,7 +735,10 @@ class _OnlineLyricsSearchSheetState extends State<OnlineLyricsSearchSheet>
                 if (!result.instrumental && !result.hasSyncedLyrics)
                   _buildTypeChip(l10n.plainText, LucideIcons.fileText),
                 const SizedBox(width: 4),
-                _buildTypeChip(l10n.lrclib, LucideIcons.globe),
+                _buildTypeChip(
+                  _providerLabel(result.provider),
+                  LucideIcons.globe,
+                ),
               ],
             ),
             const SizedBox(height: 10),
@@ -451,11 +809,11 @@ class _OnlineLyricsSearchSheetState extends State<OnlineLyricsSearchSheet>
                   foregroundColor: AppColors.background,
                   padding: const EdgeInsets.symmetric(vertical: 11),
                   shape: RoundedRectangleBorder(
-                    borderRadius:
-                        BorderRadius.circular(AppConstants.radiusMd),
+                    borderRadius: BorderRadius.circular(AppConstants.radiusMd),
                   ),
-                  disabledBackgroundColor:
-                      AppColors.accent.withValues(alpha: 0.4),
+                  disabledBackgroundColor: AppColors.accent.withValues(
+                    alpha: 0.4,
+                  ),
                 ),
                 child: Text(
                   l10n.previewUse,
@@ -532,10 +890,7 @@ class _OnlineLyricsSearchSheetState extends State<OnlineLyricsSearchSheet>
                 transitionBuilder: (child, anim) {
                   return ScaleTransition(
                     scale: anim,
-                    child: FadeTransition(
-                      opacity: anim,
-                      child: child,
-                    ),
+                    child: FadeTransition(opacity: anim, child: child),
                   );
                 },
                 child: Icon(
@@ -552,8 +907,7 @@ class _OnlineLyricsSearchSheetState extends State<OnlineLyricsSearchSheet>
                   fontFamily: 'GoogleSansFlex',
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
-                  color:
-                      active ? AppColors.accent : AppColors.textSecondary,
+                  color: active ? AppColors.accent : AppColors.textSecondary,
                 ),
               ),
             ],
@@ -698,7 +1052,10 @@ class _OnlineLyricsSearchSheetState extends State<OnlineLyricsSearchSheet>
     if (_errorMessage != null && _filteredResults.isEmpty) {
       return AnimatedSwitcher(
         duration: AppConstants.animationFast,
-        child: _buildEmptyState(_errorMessage!, key: const ValueKey('empty-error')),
+        child: _buildEmptyState(
+          _errorMessage!,
+          key: const ValueKey('empty-error'),
+        ),
       );
     }
 
@@ -797,6 +1154,24 @@ class _OnlineLyricsSearchSheetState extends State<OnlineLyricsSearchSheet>
                   ),
                 ),
               ),
+            if (_sourceChoice != _LyricsSourceChoice.lyricsOvh)
+              TextButton.icon(
+                onPressed: _tryOtherSource,
+                icon: Icon(
+                  LucideIcons.globe,
+                  size: 14,
+                  color: AppColors.accent,
+                ),
+                label: Text(
+                  l10n.tryAnotherSource,
+                  style: TextStyle(
+                    fontFamily: 'GoogleSansFlex',
+                    fontSize: 13,
+                    color: AppColors.accent,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
             if (_filterSynced || _filterPlain || _filterInstrumental)
               TextButton.icon(
                 onPressed: () {
@@ -829,7 +1204,9 @@ class _OnlineLyricsSearchSheetState extends State<OnlineLyricsSearchSheet>
   }
 
   Widget _buildResultCard(OnlineLyricsResult result) {
-    final isExact = _exactMatch?.id == result.id;
+    final isExact =
+        _exactMatch?.id == result.id &&
+        _exactMatch?.provider == result.provider;
     final durationMatch = _isDurationMatch(result);
 
     return Material(
@@ -920,8 +1297,7 @@ class _OnlineLyricsSearchSheetState extends State<OnlineLyricsSearchSheet>
               if (result.duration != null) ...[
                 const SizedBox(height: 4),
                 Text(
-                  _formatDuration(
-                      Duration(seconds: result.duration!.round())),
+                  _formatDuration(Duration(seconds: result.duration!.round())),
                   style: TextStyle(
                     fontFamily: 'GoogleSansFlex',
                     fontSize: 10,
@@ -961,6 +1337,8 @@ class _OnlineLyricsSearchSheetState extends State<OnlineLyricsSearchSheet>
                 children: [
                   if (result.lineCount > 0)
                     _buildMetaChip(l10n.lines2(result.lineCount)),
+                  const SizedBox(width: 6),
+                  _buildMetaChip(_providerLabel(result.provider)),
                   const Spacer(),
                   Text(
                     l10n.tapToPreview,
@@ -1031,8 +1409,11 @@ class _OnlineLyricsSearchSheetState extends State<OnlineLyricsSearchSheet>
             ),
             IconButton(
               onPressed: _closePreview,
-              icon: Icon(LucideIcons.x,
-                  size: 18, color: AppColors.textSecondary),
+              icon: Icon(
+                LucideIcons.x,
+                size: 18,
+                color: AppColors.textSecondary,
+              ),
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
               style: IconButton.styleFrom(
@@ -1046,9 +1427,7 @@ class _OnlineLyricsSearchSheetState extends State<OnlineLyricsSearchSheet>
           decoration: BoxDecoration(
             color: AppColors.glassBackgroundStrong,
             borderRadius: BorderRadius.circular(AppConstants.radiusLg),
-            border: Border.all(
-              color: AppColors.accent.withValues(alpha: 0.2),
-            ),
+            border: Border.all(color: AppColors.accent.withValues(alpha: 0.2)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1089,20 +1468,31 @@ class _OnlineLyricsSearchSheetState extends State<OnlineLyricsSearchSheet>
                   spacing: 6,
                   runSpacing: 6,
                   children: [
-                    _buildTypeChip(result.formatLabel,
-                        isSynced ? LucideIcons.clock3 : LucideIcons.fileText),
+                    _buildTypeChip(
+                      _providerLabel(result.provider),
+                      LucideIcons.globe,
+                    ),
+                    _buildTypeChip(
+                      result.formatLabel,
+                      isSynced ? LucideIcons.clock3 : LucideIcons.fileText,
+                    ),
                     if (result.lineCount > 0)
                       _buildTypeChip(
-                          l10n.lines2(result.lineCount), Icons.format_align_left),
+                        l10n.lines2(result.lineCount),
+                        Icons.format_align_left,
+                      ),
                     if (result.duration != null)
                       _buildTypeChip(
                         _formatDuration(
-                            Duration(seconds: result.duration!.round())),
+                          Duration(seconds: result.duration!.round()),
+                        ),
                         LucideIcons.timer,
                       ),
                     if (_isDurationMatch(result))
                       _buildTypeChip(
-                          l10n.durationMatch, Icons.check_circle_outline),
+                        l10n.durationMatch,
+                        Icons.check_circle_outline,
+                      ),
                   ],
                 ),
               ),
@@ -1144,7 +1534,47 @@ class _OnlineLyricsSearchSheetState extends State<OnlineLyricsSearchSheet>
             ),
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: _isSaving ? null : () => _exportResult(result),
+                icon: const Icon(LucideIcons.download, size: 16),
+                label: Text(l10n.saveLyricsFile),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.textPrimary,
+                  side: BorderSide(
+                    color: context.flickOutlineColor(AppColors.glassBorder),
+                  ),
+                  padding: const EdgeInsets.symmetric(vertical: 11),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AppConstants.radiusMd),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: _isSaving ? null : () => _embedResult(result),
+                icon: const Icon(LucideIcons.tag, size: 16),
+                label: Text(l10n.embedLyrics),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.textPrimary,
+                  side: BorderSide(
+                    color: context.flickOutlineColor(AppColors.glassBorder),
+                  ),
+                  padding: const EdgeInsets.symmetric(vertical: 11),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AppConstants.radiusMd),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
         Row(
           children: [
             Expanded(
@@ -1179,11 +1609,11 @@ class _OnlineLyricsSearchSheetState extends State<OnlineLyricsSearchSheet>
                   foregroundColor: AppColors.background,
                   padding: const EdgeInsets.symmetric(vertical: 12),
                   shape: RoundedRectangleBorder(
-                    borderRadius:
-                        BorderRadius.circular(AppConstants.radiusMd),
+                    borderRadius: BorderRadius.circular(AppConstants.radiusMd),
                   ),
-                  disabledBackgroundColor:
-                      AppColors.accent.withValues(alpha: 0.4),
+                  disabledBackgroundColor: AppColors.accent.withValues(
+                    alpha: 0.4,
+                  ),
                 ),
                 child: _isSaving
                     ? const SizedBox(
@@ -1240,14 +1670,15 @@ class _OnlineLyricsSearchSheetState extends State<OnlineLyricsSearchSheet>
             _buildHandle(),
             const SizedBox(height: 8),
             _buildHeader(),
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
+            _buildSourceChips(),
             AnimatedSwitcher(
               duration: AppConstants.animationFast,
               child: _isInitialLoading
                   ? _buildLoadingSection()
                   : _exactMatch != null
-                      ? _buildExactMatchSection(_exactMatch!)
-                      : const SizedBox.shrink(key: ValueKey('no-exact')),
+                  ? _buildExactMatchSection(_exactMatch!)
+                  : const SizedBox.shrink(key: ValueKey('no-exact')),
             ),
             _buildFilterChips(),
             _buildSearchBar(),

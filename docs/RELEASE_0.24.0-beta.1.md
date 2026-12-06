@@ -1,6 +1,6 @@
 # Flick 0.24.0-beta.1
 
-App Router for another app's playback through Flick's USB output, Android Auto, Discord Rich Presence, Diffuse fluid backgrounds, a resizable Now Playing home widget, in-app USB exclusive routing with reconnect recovery and hardware volume, French localization with a searchable language picker, a guided onboarding tour with inline music import, plus scanning, privacy, stability, and interface refinements.
+App Router for another app's playback through Flick's USB output, Android Auto, Discord Rich Presence, Diffuse fluid backgrounds, a resizable Now Playing home widget, in-app USB exclusive routing with reconnect recovery and hardware volume, French localization with a searchable language picker, a guided onboarding tour with inline music import, new lyrics sources with on-device romanization and tag embedding, plus scanning, privacy, stability, and interface refinements.
 
 ## App Router (experimental)
 
@@ -43,6 +43,13 @@ App Router for another app's playback through Flick's USB output, Android Auto, 
 - **Playback fixes** — fixed an error when opening or reopening the full player with a track loaded, repaired track handoffs and Repeat One, kept the playback notification stopped after a media Stop, and fixed APK ABI packaging and a motion-art cache race.
 - **Realtime audio stability** — the managed-output supervisor and auto-crossfade precheck now use lock-free mirrors for source presence and fade duration, so they avoid realtime audio locks unless a crossfade is actually near. Callback-health counters log only when they change.
 
+## Lyrics
+
+- **Online lyrics sources** — the online lyrics sheet now offers Auto, LRCLIB, or lyrics.ovh. Auto searches LRCLIB first and falls back to lyrics.ovh when nothing is found, exact and fuzzy lookups run in parallel, and results show which source they came from. lyrics.ovh needs both an artist and a title.
+- **Offline romanization** — Settings → Lyrics → Display → Romanize lyrics shows readings under Korean, Japanese, and Chinese lines in both the synced and plain views. Korean uses Revised Romanization, Japanese kana uses Hepburn with Kuromoji readings for kanji, and Chinese uses Mandarin Pinyin via ICU; everything runs on-device. The original text is always what gets saved or exported.
+- **Export and embed** — save the current lyrics as `.lrc` when synced or `.txt` when plain, or embed an online result into the audio file's tags. ID3v2 keeps plain lyrics in USLT and cannot preserve timestamps, so timed lyrics prompt to embed without timings first.
+- **Metadata editor** — lyrics can be read and edited alongside the other tags. ID3v2 writes USLT, Vorbis and MP4 keep the text as-is, and synchronized lyrics are rejected for ID3v2.
+
 ## USB & DAC
 
 - **In-app exclusive routing** — Flick claims the DAC's AudioControl and playback interfaces through `UsbDeviceConnection` for direct USB playback without requiring Android's global USB routing setting. Interfaces are reset and released after the stream is stopped, so Android can rebind its driver.
@@ -70,7 +77,7 @@ App Router for another app's playback through Flick's USB output, Android Auto, 
 ## Localization
 
 - **French language support** — a French translation adapted from the [Flick Erisin fork](https://github.com/thierrycharleux-max/Flick) by @thierrycharleux-max joins the app, updated for the current interface. Regional French locales resolve to the same resource, the selection persists across restarts, and built-in Material controls follow the language.
-- App Router, Discord presence, Diffuse install and hearing-safety prompts, fluid background, outline borders, privacy, language-picker, and contributor copy are localized across English, French, Spanish, Taglish, and Chinese, with English safety copy when a locale lacks a translation. The Spanish contributor metadata was completed.
+- App Router, Discord presence, Diffuse install and hearing-safety prompts, fluid background, outline borders, privacy, lyrics source and romanization copy, language-picker, and contributor copy are localized across English, French, Spanish, Taglish, and Chinese, with English safety copy when a locale lacks a translation. The Spanish contributor metadata was completed.
 
 ## Under the hood
 
@@ -81,6 +88,7 @@ App Router for another app's playback through Flick's USB output, Android Auto, 
 - Added the shared music folder import provider and panel used by onboarding and library settings, onboarding scan-progress and action-highlight widgets, the Diffuse install sheet with README poster lookup, and the volume-safety notice model, host, and hearing-safety sheet, with tests for each.
 - Forwarded a rate-limited one-line `[USB-TIMEOUT]` summary to the shareable USB log with a fatal flag and cumulative loss counters, logged the stream wire format and queue geometry once per stream start, reported the actual `nice` result for audio threads, and added packed 24-bit scheduler and loss tests for the #446 reproduction.
 - Added parametric EQ band-panel and startup milestone regression tests, refactored the full-player background builders into shared helpers, and updated the tutorial and onboarding tests for the unified tour.
+- Added the offline lyrics romanization service (Hangul and kana rules with Android Kuromoji and ICU Pinyin hosts), the lyrics.ovh provider with provider-scoped search, lyrics tag read/write in the Rust metadata editor (USLT for ID3v2), and lyrics export and embed wiring, with tests for romanization, online lyrics, and metadata editing.
 - Restored Flutter 3.50 `pubspec.lock` resolution and fixed Cargokit configuration with Android SDK 37.
 
 ## Builds & Flavors
@@ -102,3 +110,4 @@ App Router for another app's playback through Flick's USB output, Android Auto, 
 9. USB DAC: enable **Auto Bit-perfect for USB DACs** in the UAC2 settings, then connect the DAC. Use the player's volume slider or the phone's volume keys once direct USB is active.
 10. Language: Settings → Interface → Language, then search in English, French, Spanish, Chinese, or a native name. Choose **System default** to follow the device language.
 11. Onboarding and tour: on first launch, import a music folder directly from onboarding (or skip it), then choose **Show me around** on the last step. The tour can be replayed from Settings → App info → Interactive Tutorial.
+12. Lyrics: open the lyrics panel in the player and search online, choosing Auto, LRCLIB, or lyrics.ovh. Use **Save Lyrics File** or **Embed Lyrics** on a result, and enable **Romanize lyrics** in Settings → Lyrics → Display for Korean, Japanese, or Chinese readings.

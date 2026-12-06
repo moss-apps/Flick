@@ -5203,8 +5203,55 @@ class AppLocalizationsFr extends AppLocalizations {
   String get lyricsPreview => 'Aperçu des paroles';
 
   @override
-  String get lyricsSavedFromLrclib =>
-      'Paroles enregistrées à partir de LRCLib.';
+  String lyricsSavedFromSource(String source) {
+    return 'Paroles enregistrées depuis $source.';
+  }
+
+  @override
+  String lyricsSourceUnavailable(String source) {
+    return 'Impossible de joindre $source. Réessayez ou choisissez une autre source.';
+  }
+
+  @override
+  String get lyricsExported => 'Paroles enregistrées.';
+
+  @override
+  String get lyricsEmbedded => 'Paroles intégrées au fichier audio.';
+
+  @override
+  String get lyricsEmbeddedButCouldNotVerify =>
+      'Paroles intégrées, mais impossible de les vérifier.';
+
+  @override
+  String get couldNotEmbedLyrics =>
+      'Impossible d’intégrer les paroles à ce fichier.';
+
+  @override
+  String get thisSongCannotStoreEmbeddedLyrics =>
+      'Cette chanson ne peut pas stocker de paroles intégrées. Enregistrez plutôt un fichier .lrc.';
+
+  @override
+  String get embedLyrics => 'Intégrer les paroles';
+
+  @override
+  String get embedTimingsWarning =>
+      'Ce format de fichier ne peut pas conserver les horodatages des paroles. Intégrer les paroles sans horodatage ?';
+
+  @override
+  String get embedWithoutTimings => 'Intégrer sans horodatage';
+
+  @override
+  String get saveLyricsFile => 'Enregistrer le fichier de paroles';
+
+  @override
+  String get tryAnotherSource => 'Essayer une autre source';
+
+  @override
+  String get romanizeLyrics => 'Romaniser les paroles';
+
+  @override
+  String get showRomanizationUnderKoreanAnd =>
+      'Affiche la lecture sous les paroles en coréen, japonais et chinois.';
 
   @override
   String get lyricsSavingBehavior =>

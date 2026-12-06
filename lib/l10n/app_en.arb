@@ -6238,9 +6238,67 @@
   "@lyricsPreview": {
     "description": "lib/features/player/widgets/online_lyrics_search_sheet.dart:1012"
   },
-  "lyricsSavedFromLrclib": "Lyrics saved from LRCLib.",
-  "@lyricsSavedFromLrclib": {
-    "description": "lib/features/player/widgets/inline_lyrics_panel.dart:162"
+  "lyricsSavedFromSource": "Lyrics saved from {source}.",
+  "@lyricsSavedFromSource": {
+    "description": "lib/features/player/widgets/inline_lyrics_panel.dart:164",
+    "placeholders": {
+      "source": { "type": "String" }
+    }
+  },
+  "lyricsSourceUnavailable": "Could not reach {source}. Try again or choose another source.",
+  "@lyricsSourceUnavailable": {
+    "description": "lib/features/player/widgets/online_lyrics_search_sheet.dart",
+    "placeholders": {
+      "source": { "type": "String" }
+    }
+  },
+  "lyricsExported": "Lyrics saved.",
+  "@lyricsExported": {
+    "description": "lib/features/player/widgets/online_lyrics_search_sheet.dart"
+  },
+  "lyricsEmbedded": "Lyrics embedded in the audio file.",
+  "@lyricsEmbedded": {
+    "description": "lib/features/player/widgets/online_lyrics_search_sheet.dart"
+  },
+  "lyricsEmbeddedButCouldNotVerify": "Lyrics embedded, but they could not be verified.",
+  "@lyricsEmbeddedButCouldNotVerify": {
+    "description": "lib/features/player/widgets/online_lyrics_search_sheet.dart"
+  },
+  "couldNotEmbedLyrics": "Could not embed lyrics in this file.",
+  "@couldNotEmbedLyrics": {
+    "description": "lib/features/player/widgets/online_lyrics_search_sheet.dart"
+  },
+  "thisSongCannotStoreEmbeddedLyrics": "This song cannot store embedded lyrics. Save a .lrc file instead.",
+  "@thisSongCannotStoreEmbeddedLyrics": {
+    "description": "lib/features/player/widgets/online_lyrics_search_sheet.dart"
+  },
+  "embedLyrics": "Embed Lyrics",
+  "@embedLyrics": {
+    "description": "lib/features/player/widgets/online_lyrics_search_sheet.dart"
+  },
+  "embedTimingsWarning": "This file format cannot preserve lyric timestamps. Embed plain lyrics without timings instead?",
+  "@embedTimingsWarning": {
+    "description": "lib/features/player/widgets/online_lyrics_search_sheet.dart"
+  },
+  "embedWithoutTimings": "Embed without timings",
+  "@embedWithoutTimings": {
+    "description": "lib/features/player/widgets/online_lyrics_search_sheet.dart"
+  },
+  "saveLyricsFile": "Save Lyrics File",
+  "@saveLyricsFile": {
+    "description": "lib/features/player/widgets/online_lyrics_search_sheet.dart"
+  },
+  "tryAnotherSource": "Try another source",
+  "@tryAnotherSource": {
+    "description": "lib/features/player/widgets/online_lyrics_search_sheet.dart"
+  },
+  "romanizeLyrics": "Romanize Lyrics",
+  "@romanizeLyrics": {
+    "description": "lib/features/settings/screens/lyrics_settings_screen.dart"
+  },
+  "showRomanizationUnderKoreanAnd": "Show readings under Korean, Japanese, and Chinese lyrics.",
+  "@showRomanizationUnderKoreanAnd": {
+    "description": "lib/features/settings/screens/lyrics_settings_screen.dart"
   },
   "lyricsSavingBehavior": "Lyrics saving behavior",
   "@lyricsSavingBehavior": {

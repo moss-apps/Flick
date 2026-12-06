@@ -86,6 +86,29 @@ void main() {
     discNumber: 1,
   );
 
+  test('lyrics-only writes are verified against the read-back tag', () async {
+    final service = MetadataEditorService.forTesting(
+      readTagFile: (path) async =>
+          const rust_metadata.TagReadResult(lyrics: 'First line\nSecond line'),
+      writeTagFile: (path, fields) async {
+        expect(fields.lyrics, 'First line\nSecond line');
+        expect(fields.lyricsSynchronized, isFalse);
+        return const rust_metadata.TagWriteResult(success: true);
+      },
+      persistMetadata: (path, fields) async {},
+    );
+
+    final result = await service.writeTags(
+      songFor('/tmp/flick-lyrics.flac'),
+      const rust_metadata.TagEditFields(
+        lyrics: 'First line\nSecond line',
+        lyricsSynchronized: false,
+      ),
+    );
+
+    expect(result.verified, isTrue);
+  });
+
   test(
     'edits a content URI through staging and writes the bytes back',
     () async {

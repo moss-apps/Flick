@@ -5203,7 +5203,55 @@ class AppLocalizationsEs extends AppLocalizations {
   String get lyricsPreview => 'Vista previa de letras';
 
   @override
-  String get lyricsSavedFromLrclib => 'Letras guardadas desde LRCLib.';
+  String lyricsSavedFromSource(String source) {
+    return 'Letras guardadas desde $source.';
+  }
+
+  @override
+  String lyricsSourceUnavailable(String source) {
+    return 'No se pudo conectar con $source. Inténtalo de nuevo o elige otra fuente.';
+  }
+
+  @override
+  String get lyricsExported => 'Letras guardadas.';
+
+  @override
+  String get lyricsEmbedded => 'Letras incrustadas en el archivo de audio.';
+
+  @override
+  String get lyricsEmbeddedButCouldNotVerify =>
+      'Letras incrustadas, pero no se pudieron verificar.';
+
+  @override
+  String get couldNotEmbedLyrics =>
+      'No se pudieron incrustar las letras en este archivo.';
+
+  @override
+  String get thisSongCannotStoreEmbeddedLyrics =>
+      'Esta canción no puede almacenar letras incrustadas. Guarda un archivo .lrc en su lugar.';
+
+  @override
+  String get embedLyrics => 'Incrustar letras';
+
+  @override
+  String get embedTimingsWarning =>
+      'Este formato de archivo no puede conservar las marcas de tiempo de las letras. ¿Incrustar las letras sin marcas de tiempo?';
+
+  @override
+  String get embedWithoutTimings => 'Incrustar sin marcas de tiempo';
+
+  @override
+  String get saveLyricsFile => 'Guardar archivo de letras';
+
+  @override
+  String get tryAnotherSource => 'Probar otra fuente';
+
+  @override
+  String get romanizeLyrics => 'Romanizar letras';
+
+  @override
+  String get showRomanizationUnderKoreanAnd =>
+      'Muestra la lectura bajo letras en coreano, japonés y chino.';
 
   @override
   String get lyricsSavingBehavior => 'Comportamiento al guardar letras';

@@ -28,6 +28,7 @@ pub struct TagReadResult {
     pub copyright: Option<String>,
     pub label: Option<String>,
     pub comment: Option<String>,
+    pub lyrics: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -40,6 +41,11 @@ pub struct TagEditFields {
     pub year: Option<u32>,
     pub track_number: Option<u32>,
     pub disc_number: Option<u32>,
+    /// Plain or LRC lyrics. Null leaves the existing lyrics tag untouched.
+    pub lyrics: Option<String>,
+    /// True when [lyrics] contains timestamps. ID3v2 cannot preserve those, so
+    /// the write is rejected unless the caller explicitly embeds plain text.
+    pub lyrics_synchronized: Option<bool>,
 }
 
 pub fn read_tags(path: String) -> Result<TagReadResult, String> {
@@ -78,6 +84,7 @@ pub fn read_tags(path: String) -> Result<TagReadResult, String> {
                 .map(|s| s.to_string()),
             label: t.get_string(ItemKey::Label).map(|s| s.to_string()),
             comment: join_tag_values(t.get_strings(ItemKey::Comment)),
+            lyrics: read_lyrics(t),
         }),
         None => Ok(TagReadResult {
             title: None,
@@ -92,8 +99,17 @@ pub fn read_tags(path: String) -> Result<TagReadResult, String> {
             copyright: None,
             label: None,
             comment: None,
+            lyrics: None,
         }),
     }
+}
+
+fn read_lyrics(tag: &lofty::tag::Tag) -> Option<String> {
+    tag.get_string(ItemKey::Lyrics)
+        .or_else(|| tag.get_string(ItemKey::UnsyncLyrics))
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(str::to_string)
 }
 
 /// Joins every non-empty value for a tag, keeping line breaks inside a value.
@@ -240,6 +256,7 @@ fn tag_read_result_from_id3(tag: &id3::Tag) -> TagReadResult {
                 _ => None,
             }
         })),
+        lyrics: None,
     }
 }
 
@@ -288,6 +305,23 @@ fn apply_tag_fields(
             }
             if let Some(v) = fields.disc_number {
                 t.set_disk(v);
+            }
+            if let Some(ref lyrics) = fields.lyrics {
+                let synchronized = fields.lyrics_synchronized.unwrap_or(false);
+                let tag_type = t.tag_type();
+                if synchronized && tag_type == lofty::tag::TagType::Id3v2 {
+                    return Err(
+                        "ID3v2 cannot preserve synchronized lyric timestamps".to_string()
+                    );
+                }
+                // ID3v2 exposes a dedicated USLT frame rather than a generic
+                // lyrics key. Vorbis comments and MP4 store the LRC text as-is.
+                let key = if tag_type == lofty::tag::TagType::Id3v2 {
+                    ItemKey::UnsyncLyrics
+                } else {
+                    ItemKey::Lyrics
+                };
+                t.insert_text(key, lyrics.clone());
             }
             Ok(())
         }
@@ -429,6 +463,8 @@ mod tests {
                 year: Some(1994),
                 track_number: Some(3),
                 disc_number: Some(1),
+                lyrics: None,
+                lyrics_synchronized: None,
             },
         )
         .unwrap();
@@ -442,6 +478,98 @@ mod tests {
         assert_eq!(after.year, Some(1994));
         assert_eq!(after.track_number, Some(3));
         assert_eq!(after.disc_number, Some(1));
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn write_and_read_synchronized_lyrics_in_flac() {
+        let dir = std::env::temp_dir().join(format!("flick_lyrics_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("lyrics.flac");
+        write_minimal_flac(&path, &["TITLE=Test Title"]);
+        let lrc = "[00:01.00]First line\n[00:02.50]Second line";
+
+        let result = write_tags(
+            path.to_string_lossy().to_string(),
+            TagEditFields {
+                title: None,
+                artist: None,
+                album: None,
+                album_artist: None,
+                genre: None,
+                year: None,
+                track_number: None,
+                disc_number: None,
+                lyrics: Some(lrc.to_string()),
+                lyrics_synchronized: Some(true),
+            },
+        )
+        .unwrap();
+        assert!(result.success, "write failed: {:?}", result.error);
+
+        let after = read_tags(path.to_string_lossy().to_string()).unwrap();
+        assert_eq!(after.lyrics.as_deref(), Some(lrc));
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn mp3_rejects_synchronized_lyrics_but_accepts_plain_lyrics() {
+        let dir = std::env::temp_dir().join(format!("flick_mp3_lyrics_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("sample.mp3");
+
+        let mut tag = id3::Tag::new();
+        use id3::TagLike;
+        tag.set_title("Mp3 Title");
+        let mut bytes = Vec::new();
+        tag.write_to(&mut bytes, id3::Version::Id3v24).unwrap();
+        let mut frame = vec![0u8; 417];
+        frame[..4].copy_from_slice(&[0xff, 0xfb, 0x90, 0x64]);
+        for _ in 0..4 {
+            bytes.extend_from_slice(&frame);
+        }
+        std::fs::write(&path, bytes).unwrap();
+
+        let timed = write_tags(
+            path.to_string_lossy().to_string(),
+            TagEditFields {
+                title: None,
+                artist: None,
+                album: None,
+                album_artist: None,
+                genre: None,
+                year: None,
+                track_number: None,
+                disc_number: None,
+                lyrics: Some("[00:01.00]Line".to_string()),
+                lyrics_synchronized: Some(true),
+            },
+        )
+        .unwrap();
+        assert!(!timed.success);
+        assert!(timed.error.unwrap().contains("timestamps"));
+
+        let plain = write_tags(
+            path.to_string_lossy().to_string(),
+            TagEditFields {
+                title: None,
+                artist: None,
+                album: None,
+                album_artist: None,
+                genre: None,
+                year: None,
+                track_number: None,
+                disc_number: None,
+                lyrics: Some("Plain line".to_string()),
+                lyrics_synchronized: Some(false),
+            },
+        )
+        .unwrap();
+        assert!(plain.success, "write failed: {:?}", plain.error);
+        let after = read_tags(path.to_string_lossy().to_string()).unwrap();
+        assert_eq!(after.lyrics.as_deref(), Some("Plain line"));
 
         let _ = std::fs::remove_dir_all(&dir);
     }
