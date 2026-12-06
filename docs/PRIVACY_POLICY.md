@@ -133,7 +133,7 @@ You can connect the App directly to music servers you control, including **Subso
 
 When you use album art, metadata, or lyrics features:
 
-- The App queries public APIs (**MusicBrainz/Cover Art Archive, iTunes/Apple Music, Deezer, and LRCLib**)
+- The App queries public APIs (**MusicBrainz/Cover Art Archive, iTunes/Apple Music, Deezer, LRCLIB, and lyrics.ovh**)
 - Search queries are based on local music metadata (artist, album, track, and duration)
 - Downloaded images and lyrics are cached locally on your device
 - Optional motion-art requests may be sent through the public `artwork.boidu.dev` proxy
@@ -175,7 +175,7 @@ Flick Player is part of the **Moss ecosystem**. It can receive playback handoffs
 
 The App uses internet access for the following features. Update checks may run automatically when you are online:
 
-- Fetching album art, metadata, and lyrics from online sources (MusicBrainz, Cover Art Archive, iTunes/Apple Music, Deezer, LRCLib)
+- Fetching album art, metadata, and lyrics from online sources (MusicBrainz, Cover Art Archive, iTunes/Apple Music, Deezer, LRCLIB, lyrics.ovh)
 - Last.fm scrobbling, if enabled
 - ListenBrainz submissions, if enabled
 - Tidal authentication and streaming, if enabled
