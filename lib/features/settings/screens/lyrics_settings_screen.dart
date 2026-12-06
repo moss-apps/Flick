@@ -21,14 +21,16 @@ class LyricsSettingsScreen extends ConsumerWidget {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SettingsSectionHeader(l10n.englishForFilipino.saving2, sectionId: 'saving2'),
+          SettingsSectionHeader(
+            l10n.englishForFilipino.saving2,
+            sectionId: 'saving2',
+          ),
           SettingsCard(
             children: [
               ToggleSetting(
                 icon: LucideIcons.fileText,
                 title: l10n.englishForFilipino.matchAudioFilename,
-                subtitle:
-                    l10n.useTheCurrentAudioFileS,
+                subtitle: l10n.useTheCurrentAudioFileS,
                 value: appPrefs.lyricsMatchAudioFilename,
                 onChanged: (value) {
                   ref
@@ -39,19 +41,33 @@ class LyricsSettingsScreen extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: AppConstants.spacingLg),
-          SettingsSectionHeader(l10n.englishForFilipino.display, sectionId: 'display'),
+          SettingsSectionHeader(
+            l10n.englishForFilipino.display,
+            sectionId: 'display',
+          ),
           SettingsCard(
             children: [
               ToggleSetting(
                 icon: LucideIcons.music,
                 title: l10n.englishForFilipino.karaokeEffect,
-                subtitle:
-                    l10n.sweepAHighlightThroughWordsAs,
+                subtitle: l10n.sweepAHighlightThroughWordsAs,
                 value: appPrefs.karaokeEnabled,
                 onChanged: (value) {
                   ref
                       .read(appPreferencesProvider.notifier)
                       .setKaraokeEnabled(value);
+                },
+              ),
+              const SettingsDivider(),
+              ToggleSetting(
+                icon: LucideIcons.languages,
+                title: l10n.englishForFilipino.romanizeLyrics,
+                subtitle: l10n.showRomanizationUnderKoreanAnd,
+                value: appPrefs.lyricsRomanizationEnabled,
+                onChanged: (value) {
+                  ref
+                      .read(appPreferencesProvider.notifier)
+                      .setLyricsRomanizationEnabled(value);
                 },
               ),
               const SettingsDivider(),

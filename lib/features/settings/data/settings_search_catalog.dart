@@ -300,13 +300,15 @@ List<SettingsSearchPage> buildSettingsSearchCatalog() {
       media,
       LucideIcons.fileText,
       (id) => LyricsSettingsScreen(initialSection: id),
-      keywords: 'lrc karaoke alignment',
+      keywords:
+          'lrc karaoke alignment romanization transliteration hangul kana pinyin chinese mandarin',
       sections: [
         _section('saving2', l10n.saving2, [
           ('matchAudioFilename', l10n.matchAudioFilename),
         ]),
         _section('display', l10n.display, [
           ('karaokeEffect', l10n.karaokeEffect),
+          ('romanizeLyrics', l10n.romanizeLyrics),
           ('left', l10n.left),
           ('center', l10n.center),
           ('right', l10n.right),
@@ -418,11 +420,17 @@ List<SettingsSearchPage> buildSettingsSearchCatalog() {
       LucideIcons.plug,
       (id) => IntegrationsSettingsScreen(initialSection: id),
       sections: [
-        _section('integrations', l10n.integrations, [
-          ('lastFm', l10n.lastFm),
-          ('listenbrainz', l10n.listenbrainz),
-          ('discord', l10n.discordRichPresence),
-        ], keywords: 'scrobble scrobbling last.fm listenbrainz discord rich presence login'),
+        _section(
+          'integrations',
+          l10n.integrations,
+          [
+            ('lastFm', l10n.lastFm),
+            ('listenbrainz', l10n.listenbrainz),
+            ('discord', l10n.discordRichPresence),
+          ],
+          keywords:
+              'scrobble scrobbling last.fm listenbrainz discord rich presence login',
+        ),
         _section(
           'metadata',
           l10n.metadata,

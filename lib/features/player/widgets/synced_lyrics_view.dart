@@ -1,8 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart'
-    show ScrollCacheExtent, ScrollDirection;
+import 'package:flutter/rendering.dart' show ScrollCacheExtent, ScrollDirection;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:flick/core/theme/app_theme.dart';
@@ -10,6 +9,7 @@ import 'package:flick/features/player/widgets/album_color_helpers.dart';
 import 'package:flick/features/player/widgets/karaoke_lyric_line.dart';
 import 'package:flick/features/player/widgets/lyrics_alignment.dart';
 import 'package:flick/providers/app_preferences_provider.dart';
+import 'package:flick/services/lyrics_romanization_service.dart';
 import 'package:flick/services/lyrics_service.dart';
 import 'package:flick/services/player_service.dart';
 
@@ -58,13 +58,19 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView> {
   static const double _correctionMinDeltaPx = 6;
 
   final ScrollController _scrollController = ScrollController();
+  final LyricsRomanizationService _romanization = LyricsRomanizationService();
 
   List<double> _inactiveEstimates = const [];
   List<double> _activeEstimates = const [];
   List<double?> _measuredHeights = const [];
   List<double> _lineTops = const [];
+  List<String?> _romanizedLines = const [];
   double? _estimatesForWidth;
   LyricsData? _estimatesForLyrics;
+  bool? _estimatesForRomanization;
+  LyricsData? _romanizationRequestedFor;
+  int _romanizationGeneration = 0;
+  bool _romanizationRequestInFlight = false;
 
   int _activeLineIndex = -1;
   Duration _lastTickPosition = Duration.zero;
@@ -92,6 +98,10 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView> {
     }
     if (!identical(oldWidget.lyrics, widget.lyrics)) {
       _estimatesForWidth = null;
+      _estimatesForRomanization = null;
+      _romanizationRequestedFor = null;
+      _romanizationRequestInFlight = false;
+      _romanizationGeneration++;
       _needsInitialJump = true;
     }
     if (oldWidget.active != widget.active && widget.active) {
@@ -160,28 +170,73 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView> {
 
   // --- geometry ---------------------------------------------------------
 
-  void _ensureEstimates(double listWidth) {
+  void _ensureEstimates(double listWidth, {required bool romanization}) {
     if (_estimatesForWidth == listWidth &&
-        identical(_estimatesForLyrics, widget.lyrics)) {
+        identical(_estimatesForLyrics, widget.lyrics) &&
+        _estimatesForRomanization == romanization) {
       return;
     }
     final lines = widget.lyrics.lines;
     final textWidth = listWidth - 44 > 24 ? listWidth - 44 : 24.0;
     final inactive = <double>[];
     final active = <double>[];
+    final romanized = <String?>[];
     for (final line in lines) {
+      final roman = romanization ? _romanization.romanizeLine(line.text) : null;
+      romanized.add(roman);
+      final romanInactive = roman == null
+          ? 0.0
+          : 2 + _estimateTextHeight(roman, 11, 1.15, 2, textWidth);
+      final romanActive = roman == null
+          ? 0.0
+          : 2 + _estimateTextHeight(roman, 13, 1.15, 2, textWidth);
       inactive.add(
-        32 + _estimateTextHeight(line.text, 17, 1.24, 2, textWidth),
+        32 +
+            _estimateTextHeight(line.text, 17, 1.24, 2, textWidth) +
+            romanInactive,
       );
-      active.add(28 + _estimateTextHeight(line.text, 22, 1.18, 3, textWidth));
+      active.add(
+        28 +
+            _estimateTextHeight(line.text, 22, 1.18, 3, textWidth) +
+            romanActive,
+      );
     }
+    _romanizedLines = romanized;
     _inactiveEstimates = inactive;
     _activeEstimates = active;
     _measuredHeights = List<double?>.filled(lines.length, null);
     _lineTops = List<double>.filled(lines.length, 0);
     _estimatesForWidth = listWidth;
     _estimatesForLyrics = widget.lyrics;
+    _estimatesForRomanization = romanization;
     _recomputeTops();
+    if (romanization) {
+      _requestRomanizationIfNeeded();
+    }
+  }
+
+  void _requestRomanizationIfNeeded() {
+    if (!mounted ||
+        _romanizationRequestInFlight ||
+        identical(_romanizationRequestedFor, widget.lyrics)) {
+      return;
+    }
+    _romanizationRequestedFor = widget.lyrics;
+    _romanizationRequestInFlight = true;
+    final generation = ++_romanizationGeneration;
+    final texts = [for (final line in widget.lyrics.lines) line.text];
+    unawaited(
+      _romanization.romanizeLines(texts).then((values) {
+        if (!mounted || generation != _romanizationGeneration) return;
+        setState(() {
+          _romanizedLines = values;
+          _estimatesForWidth = null;
+          _estimatesForLyrics = null;
+          _estimatesForRomanization = null;
+          _romanizationRequestInFlight = false;
+        });
+      }),
+    );
   }
 
   double _estimateTextHeight(
@@ -245,8 +300,7 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView> {
     if (_following && _scrollController.hasClients) {
       final target = _targetFor(_activeLineIndex);
       if (target != null &&
-          (target - _scrollController.offset).abs() >
-              _correctionMinDeltaPx) {
+          (target - _scrollController.offset).abs() > _correctionMinDeltaPx) {
         _animateToActiveLine();
       }
     }
@@ -305,11 +359,14 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView> {
 
   void _suspendFollow() {
     _followResumeTimer?.cancel();
-    _followResumeTimer = Timer(const Duration(milliseconds: _followResumeMs), () {
-      if (!mounted) return;
-      _following = true;
-      _animateToActiveLine();
-    });
+    _followResumeTimer = Timer(
+      const Duration(milliseconds: _followResumeMs),
+      () {
+        if (!mounted) return;
+        _following = true;
+        _animateToActiveLine();
+      },
+    );
     _following = false;
   }
 
@@ -377,12 +434,20 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView> {
     return Colors.white;
   }
 
-  Widget _buildLine(BuildContext context, int index, LyricsAlignment alignment,
-      {required bool karaokeEnabled}) {
+  Widget _buildLine(
+    BuildContext context,
+    int index,
+    LyricsAlignment alignment, {
+    required bool karaokeEnabled,
+    required bool romanizationEnabled,
+  }) {
     final line = widget.lyrics.lines[index];
     final isActive = index == _activeLineIndex;
+    final romanized = romanizationEnabled && index < _romanizedLines.length
+        ? _romanizedLines[index]
+        : null;
 
-    final content = isActive && karaokeEnabled
+    final lyric = isActive && karaokeEnabled
         ? Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             child: KaraokeLyricLine(
@@ -400,16 +465,54 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView> {
           )
         : Padding(
             padding: EdgeInsets.symmetric(
-                horizontal: 12,
-                vertical: isActive ? 8 : 10),
+              horizontal: 12,
+              vertical: isActive ? 8 : 10,
+            ),
             child: Text(
               line.text,
               maxLines: 2,
               overflow: TextOverflow.fade,
               textAlign: alignment.textAlign,
-              style: _textStyle(isActive, isActive ? 1 : _opacityForIndex(index)),
+              style: _textStyle(
+                isActive,
+                isActive ? 1 : _opacityForIndex(index),
+              ),
               strutStyle: _strutStyle(isActive),
             ),
+          );
+
+    final content = romanized == null
+        ? lyric
+        : Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: switch (alignment.textAlign) {
+              TextAlign.center => CrossAxisAlignment.center,
+              TextAlign.right || TextAlign.end => CrossAxisAlignment.end,
+              _ => CrossAxisAlignment.start,
+            },
+            children: [
+              lyric,
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
+                child: Text(
+                  romanized,
+                  maxLines: 2,
+                  overflow: TextOverflow.fade,
+                  textAlign: alignment.textAlign,
+                  style: TextStyle(
+                    fontFamily: 'GoogleSansFlex',
+                    fontFamilyFallback: AppTheme.fontFamilyFallback,
+                    fontSize: isActive ? 13 : 11,
+                    height: 1.15,
+                    fontWeight: FontWeight.w500,
+                    letterSpacing: 0.1,
+                    color: Colors.white.withValues(
+                      alpha: isActive ? 0.58 : _opacityForIndex(index) * 0.72,
+                    ),
+                  ),
+                ),
+              ),
+            ],
           );
 
     return _MeasuredLine(
@@ -431,15 +534,17 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView> {
 
   @override
   Widget build(BuildContext context) {
-    final alignment = resolveLyricsAlignment(
-      ref.watch(appPreferencesProvider).lyricsTextAlign,
-    );
-    final karaokeEnabled =
-        ref.watch(appPreferencesProvider).karaokeEnabled;
+    final preferences = ref.watch(appPreferencesProvider);
+    final alignment = resolveLyricsAlignment(preferences.lyricsTextAlign);
+    final karaokeEnabled = preferences.karaokeEnabled;
+    final romanizationEnabled = preferences.lyricsRomanizationEnabled;
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        _ensureEstimates(constraints.maxWidth);
+        _ensureEstimates(
+          constraints.maxWidth,
+          romanization: romanizationEnabled,
+        );
         if (_needsInitialJump) {
           _needsInitialJump = false;
           WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -461,11 +566,12 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView> {
             ),
             itemCount: widget.lyrics.lines.length,
             itemBuilder: (context, index) => _buildLine(
-                context,
-                index,
-                alignment,
-                karaokeEnabled: karaokeEnabled,
-              ),
+              context,
+              index,
+              alignment,
+              karaokeEnabled: karaokeEnabled,
+              romanizationEnabled: romanizationEnabled,
+            ),
           ),
         );
       },
@@ -503,8 +609,7 @@ class _MeasuredLineState extends State<_MeasuredLine> {
     if (!mounted) return;
     final size = context.size;
     if (size == null) return;
-    if (_reported != null &&
-        (_reported! - size.height).abs() <= 0.5) {
+    if (_reported != null && (_reported! - size.height).abs() <= 0.5) {
       return;
     }
     _reported = size.height;
