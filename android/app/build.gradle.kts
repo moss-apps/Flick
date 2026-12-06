@@ -121,6 +121,13 @@ android {
             useLegacyPackaging = true
             pickFirsts += listOf("**/libc++_shared.so")
         }
+        resources {
+            // kuromoji-core and kuromoji-ipadic ship the same Apache notices.
+            pickFirsts += listOf(
+                "META-INF/CONTRIBUTORS.md",
+                "META-INF/LICENSE.md",
+            )
+        }
     }
 
     // `play` ships to Google Play without MANAGE_EXTERNAL_STORAGE (policy
@@ -311,6 +318,10 @@ dependencies {
     implementation("androidx.documentfile:documentfile:1.1.0")
     implementation("androidx.media:media:1.7.0")
     implementation("androidx.lifecycle:lifecycle-service:2.7.0")
+
+    // Offline Japanese readings for kanji lyrics. The ipadic artifact bundles
+    // the dictionary; no network access is used at runtime.
+    implementation("com.atilika.kuromoji:kuromoji-ipadic:0.9.0")
 
     // Templated Android Auto is full-only. The classic browser and the
     // notification session both use androidx.media.
