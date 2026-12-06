@@ -109,8 +109,8 @@ class MainActivity: FlutterActivity() {
     private val CAST_EVENT_CHANNEL = "com.mossapps.flick/cast_events"
     private val DLNA_ROUTE_CHANNEL = "com.mossapps.flick/dlna_route"
     private val DIAGNOSTICS_CHANNEL = "com.mossapps.flick/diagnostics"
-    private val JAPANESE_ROMANIZATION_CHANNEL =
-        "com.mossapps.flick/japanese_romanization"
+    private val LYRICS_ROMANIZATION_CHANNEL =
+        "com.mossapps.flick/lyrics_romanization"
     private val LOCKER_PACKAGE = "com.mossapps.locker"
     private val LOCKER_RETURN_URI = "locker://return?source=flick"
     // private val CONVERTER_CHANNEL = "com.mossapps.flick/converter"
@@ -177,6 +177,9 @@ class MainActivity: FlutterActivity() {
     private val japaneseTokenizerLock = Any()
     @Volatile
     private var japaneseTokenizer: com.atilika.kuromoji.ipadic.Tokenizer? = null
+    private val chineseTransliteratorLock = Any()
+    @Volatile
+    private var chineseTransliterator: android.icu.text.Transliterator? = null
     private var widgetChannel: MethodChannel? = null
     private val widgetLaunchInbox = WidgetLaunchInbox()
     private val HOME_WIDGET_LAUNCH_ACTION = "com.mossapps.flick.WIDGET_LAUNCH"
@@ -237,6 +240,18 @@ class MainActivity: FlutterActivity() {
         }
     }
 
+    private fun chineseReadings(texts: List<String>): List<String> {
+        // Android's ICU transliterator provides context-aware Mandarin Pinyin,
+        // including common polyphonic readings, without a bundled dictionary.
+        return synchronized(chineseTransliteratorLock) {
+            val transliterator = chineseTransliterator
+                ?: android.icu.text.Transliterator.getInstance("Han-Latin").also {
+                    chineseTransliterator = it
+                }
+            texts.map { transliterator.transliterate(it) }
+        }
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         DiscordPresenceBridge.attach(this)
         MethodChannel(
@@ -277,10 +292,10 @@ class MainActivity: FlutterActivity() {
 
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
-            JAPANESE_ROMANIZATION_CHANNEL,
+            LYRICS_ROMANIZATION_CHANNEL,
         ).setMethodCallHandler { call, result ->
             when (call.method) {
-                "romanizeJapanese" -> {
+                "romanizeJapanese", "romanizeChinese" -> {
                     val rawTexts = call.argument<List<*>>("texts")
                     val texts = rawTexts?.mapNotNull { it as? String }
                     if (texts == null || texts.size != rawTexts?.size) {
@@ -294,15 +309,19 @@ class MainActivity: FlutterActivity() {
                     mainScope.launch {
                         try {
                             val readings = withContext(Dispatchers.Default) {
-                                japaneseReadings(texts)
+                                if (call.method == "romanizeJapanese") {
+                                    japaneseReadings(texts)
+                                } else {
+                                    chineseReadings(texts)
+                                }
                             }
                             result.success(readings)
                         } catch (error: CancellationException) {
                             throw error
                         } catch (error: Throwable) {
                             result.error(
-                                "JAPANESE_ROMANIZATION_FAILED",
-                                error.message ?: "Kuromoji tokenization failed",
+                                "LYRICS_ROMANIZATION_FAILED",
+                                error.message ?: "Lyrics romanization failed",
                                 null,
                             )
                         }
