@@ -95,11 +95,14 @@ class WidgetSyncService {
   String? _replayDayAtPush;
   List<Object?> _lastReplayData = const [];
   StreamSubscription<void>? _replayHistorySubscription;
+  Future<void>? _replayHistoryCancellation;
   Timer? _replayDebounce;
   Timer? _replayDayTimer;
   bool _replayWatching = false;
   Future<bool>? _replayRefresh;
   bool _replayRefreshAgain = false;
+  int _pendingWrites = 0;
+  Completer<void>? _writesIdle;
 
   /// History is recorded after the listening threshold, not at song selection.
   /// Observe the committed history so repeat plays and clearing it also refresh.
@@ -149,12 +152,49 @@ class WidgetSyncService {
     _debounce?.cancel();
     final subscription = _replayHistorySubscription;
     _replayHistorySubscription = null;
-    if (subscription != null) unawaited(subscription.cancel());
+    if (subscription != null) {
+      _replayHistoryCancellation = subscription.cancel();
+    }
+  }
+
+  /// Waits until all widget writes that can read the library have finished.
+  ///
+  /// Tests use this before closing Isar: a replay snapshot started in the
+  /// background must not race the native database teardown.
+  @visibleForTesting
+  Future<void> waitForPendingWrites() async {
+    stopReplaySync();
+    _debounce?.cancel();
+    await _replayHistoryCancellation;
+    while (_playbackPush != null || _pendingWrites > 0) {
+      final pending = <Future<void>>[
+        ?_playbackPush,
+        if (_pendingWrites > 0) _waitForWritesIdle(),
+      ];
+      await Future.wait(pending);
+    }
+  }
+
+  Future<void> _waitForWritesIdle() async {
+    while (_pendingWrites > 0) {
+      _writesIdle ??= Completer<void>();
+      await _writesIdle!.future;
+    }
+  }
+
+  void _finishWrite() {
+    _pendingWrites--;
+    if (_pendingWrites == 0) {
+      final idle = _writesIdle;
+      _writesIdle = null;
+      idle?.complete();
+    }
   }
 
   /// Refresh only Replay for history/day changes; ordinary progress pushes
   /// don't query the library or republish an unchanged statistics snapshot.
   Future<void> refreshReplay() async {
+    _pendingWrites++;
     try {
       await _ensureInit();
       if (await _pushReplaySnapshot(_clock())) {
@@ -162,6 +202,8 @@ class WidgetSyncService {
       }
     } catch (e, st) {
       devLog('WidgetSyncService replay refresh failed: $e\n$st');
+    } finally {
+      _finishWrite();
     }
   }
 
@@ -403,6 +445,7 @@ class WidgetSyncService {
   }
 
   Future<void> pushPaused({required bool isPlaying}) async {
+    _pendingWrites++;
     try {
       await _ensureInit();
       await HomeWidget.saveWidgetData<bool>(keyIsPlaying, isPlaying);
@@ -410,10 +453,13 @@ class WidgetSyncService {
       await _updateAll();
     } catch (e, st) {
       devLog('WidgetSyncService pushPaused failed: $e\n$st');
+    } finally {
+      _finishWrite();
     }
   }
 
   Future<void> pushKilled() async {
+    _pendingWrites++;
     try {
       await _ensureInit();
       await HomeWidget.saveWidgetData<bool>(keyIsPlaying, false);
@@ -421,6 +467,8 @@ class WidgetSyncService {
       await _updateAll();
     } catch (e, st) {
       devLog('WidgetSyncService pushKilled failed: $e\n$st');
+    } finally {
+      _finishWrite();
     }
   }
 
