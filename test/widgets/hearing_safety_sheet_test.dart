@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flick/l10n/l10n.dart';
 import 'package:flick/models/volume_safety_notice.dart';
 import 'package:flick/widgets/uac2/hearing_safety_sheet.dart';
 
@@ -95,5 +96,26 @@ void main() {
     await tester.tap(find.text('Got it'));
     await tester.pumpAndSettle();
     expect(find.text('25%'), findsNothing);
+  });
+
+  testWidgets('Filipino UI shows the English safety copy', (tester) async {
+    LocaleController.instance.bindLocale(kFilipinoLocale);
+    addTearDown(() => LocaleController.instance.bindLocale(kFallbackLocale));
+
+    await tester.pumpWidget(
+      _app(notice: _softwareNotice, disableAnimations: true),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Volume lowered for your safety'), findsOneWidget);
+    expect(find.text('Got it'), findsOneWidget);
+    expect(
+      find.text('Binaba ang volume para sa iyong kaligtasan'),
+      findsNothing,
+    );
+
+    await tester.tap(find.text('Got it'));
+    await tester.pumpAndSettle();
   });
 }
