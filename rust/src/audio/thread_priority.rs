@@ -6,8 +6,9 @@
 //! CPU-bound decoder must never hold a FIFO slot against the render loop.
 
 /// Raise the current thread to render priority: `SCHED_FIFO` (prio 2) with a
-/// nice -16 fallback when the scheduler policy is denied. No-op off Android.
-/// Returns the `sched_setscheduler` error (the nice fallback still applied).
+/// best-effort nice -16 fallback when the scheduler policy is denied. No-op off
+/// Android. Returns the `sched_setscheduler` error; the fallback result is
+/// reported separately in the log.
 #[cfg(target_os = "android")]
 pub fn raise_audio_render_priority() -> Result<(), std::io::Error> {
     let param = libc::sched_param { sched_priority: 2 };
@@ -20,8 +21,7 @@ pub fn raise_audio_render_priority() -> Result<(), std::io::Error> {
                 err.raw_os_error().unwrap_or(-1),
                 err
             );
-            libc::setpriority(libc::PRIO_PROCESS, 0, -16);
-            crate::dev_eprintln!("[AudioSched] set nice=-16");
+            apply_audio_nice(-16);
             return Err(err);
         }
     }
@@ -29,12 +29,42 @@ pub fn raise_audio_render_priority() -> Result<(), std::io::Error> {
     Ok(())
 }
 
+/// Apply a best-effort nice value and log the call result plus the effective
+/// value, so a denied fallback is never reported as applied.
+#[cfg(target_os = "android")]
+fn apply_audio_nice(nice: i32) {
+    unsafe {
+        if libc::setpriority(libc::PRIO_PROCESS, 0, nice) != 0 {
+            let err = std::io::Error::last_os_error();
+            crate::dev_eprintln!(
+                "[AudioSched] setpriority(nice={}) failed (errno={}): {}",
+                nice,
+                err.raw_os_error().unwrap_or(-1),
+                err
+            );
+            return;
+        }
+        *libc::__errno() = 0;
+        let effective = libc::getpriority(libc::PRIO_PROCESS, 0);
+        if *libc::__errno() == 0 {
+            crate::dev_eprintln!(
+                "[AudioSched] setpriority(nice={}) applied (effective nice={})",
+                nice,
+                effective
+            );
+        } else {
+            crate::dev_eprintln!(
+                "[AudioSched] setpriority(nice={}) applied (effective nice unavailable)",
+                nice
+            );
+        }
+    }
+}
+
 /// Producer-side priority: nice -16 only. No-op off Android.
 #[cfg(target_os = "android")]
 pub fn raise_audio_decode_priority() {
-    unsafe {
-        libc::setpriority(libc::PRIO_PROCESS, 0, -16);
-    }
+    apply_audio_nice(-16);
 }
 
 #[cfg(not(target_os = "android"))]

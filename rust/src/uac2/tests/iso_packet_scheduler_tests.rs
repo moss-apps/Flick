@@ -74,6 +74,34 @@ fn test_scheduler_44100_hz_microframes_accumulate_exact_second() {
 }
 
 #[test]
+fn test_scheduler_44100_hz_packed_24bit_matches_cm721_wire_packets() {
+    // #446: OnePlus 15 + UGREEN CM721, packed 24-bit stereo, 6-byte frames.
+    // One second must contain exactly 44,100 frames as 30-byte (5-frame) and
+    // 36-byte (6-frame) packets, with the fractional phase carried across
+    // every 16-packet transfer.
+    let bytes_per_frame = 6usize;
+    let geometry = IsoQueueGeometry::for_stream(125, false);
+    let mut scheduler = IsoPacketScheduler::with_geometry(44_100, bytes_per_frame, 125, geometry);
+    let mut packets = Vec::new();
+    for _ in 0..(8_000 / scheduler.packets_per_transfer()) {
+        packets.extend(scheduler.next_transfer_packet_bytes());
+    }
+
+    assert_eq!(packets.len(), 8_000);
+    assert_eq!(packets[..2], [30, 36]);
+    assert!(packets.iter().all(|bytes| *bytes == 30 || *bytes == 36));
+    assert_eq!(packets.iter().filter(|bytes| **bytes == 36).count(), 4_100);
+    assert_eq!(
+        packets
+            .iter()
+            .map(|bytes| *bytes / bytes_per_frame)
+            .sum::<usize>(),
+        44_100
+    );
+    assert_eq!(packets.iter().sum::<usize>(), 44_100 * bytes_per_frame);
+}
+
+#[test]
 fn test_scheduler_48000_hz_microframes_accumulate_exact_second() {
     let bytes_per_frame = 4usize;
     let mut scheduler = IsoPacketScheduler::new(48_000, bytes_per_frame, 125);

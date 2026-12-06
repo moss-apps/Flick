@@ -23,10 +23,15 @@ and diagnostic probes require exact, successful completions.
 - New submissions carry new audio. Later audio is already queued, so dropped
   packets are never replayed or filled by resampling. Audible gaps may remain.
 
-The first recoverable interruption is recorded in the shareable log.
-`[USB-TIMING]` reports `lostFrames`, `shortPackets`, `zeroPackets`,
-`dataUrbTimeouts`, and `transportUnverified` for the current stream. These
-are completion-based counts, not measurements of the bytes received by the DAC.
+The first recoverable interruption is recorded in the shareable log. A
+one-line `[USB-TIMEOUT]` summary is also forwarded without Developer Mode: at
+most once per second for recoverable timeouts and always for a fatal one. It
+includes the fatal flag, pending/active queue state, event-poll gaps, feedback
+counters and cumulative loss counters. The detailed per-slot snapshot remains a
+Developer Mode/logcat diagnostic. `[USB-TIMING]` reports `lostFrames`,
+`shortPackets`, `zeroPackets`, `dataUrbTimeouts`, and `transportUnverified` for
+the current stream. These are completion-based counts, not measurements of the
+bytes received by the DAC.
 
 ## Collecting a reproduction
 
@@ -40,6 +45,13 @@ are completion-based counts, not measurements of the bytes received by the DAC.
    and whether the bit-perfect indicator changed.
 4. If possible, repeat with a 48 kHz track, then with the same DAC on another
    Android device. Keep each reproduction's logs separate.
+
+For #446 (OnePlus 15 + UGREEN CM721), start with a local 44.1 kHz, packed
+24-bit stereo track. The shareable `[USB] Direct stream` line should report
+`rate=44100Hz bits=24 channels=2 bytesPerFrame=6` with
+`packetsPerTransfer=16 slots=8 stableTransfers=128` at `serviceIntervalUs=125`.
+Repeat at 48 kHz, and with the splitter's charging input connected and
+disconnected if the hardware allows it.
 
 No healthy per-packet logging is added. On the first rejected completion, the
 existing fatal-error path includes a snapshot of up to 32 packets (the current

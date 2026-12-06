@@ -1,4 +1,4 @@
-use crate::uac2::iso_packet_scheduler::IsoPacketScheduler;
+use crate::uac2::iso_packet_scheduler::{IsoPacketScheduler, IsoQueueGeometry};
 use crate::uac2::iso_packet_validation::account_pcm_completion;
 use crate::uac2::iso_transport_loss::{
     lost_frame_budget, LossLimit, LossLimits, LossLogGate, LossTracker, UrbLoss,
@@ -84,6 +84,51 @@ fn timed_out_urb_credits_only_packets_that_completed_in_full() {
     assert!(verdict.lossy);
     assert!(verdict.newly_latched);
     assert_eq!(tracker.lost_frames(), 28);
+    assert_eq!(tracker.data_urb_timeouts(), 1);
+}
+
+#[test]
+fn cm721_packed_24bit_timeout_counts_lost_frames_at_six_bytes_per_frame() {
+    // Same wire format as #446: 44.1 kHz packed 24-bit stereo on 125-us
+    // intervals. Packet 4 is dropped entirely and packet 5 is one frame short.
+    // Loss must be counted in frames, not bytes, before it reaches the tracker.
+    let bytes_per_frame = 6usize;
+    let geometry = IsoQueueGeometry::for_stream(125, false);
+    let mut scheduler = IsoPacketScheduler::with_geometry(44_100, bytes_per_frame, 125, geometry);
+    let mut packet_sizes = Vec::new();
+    for _ in 0..geometry.packets_per_transfer {
+        packet_sizes.extend(scheduler.next_transfer_packet_bytes());
+    }
+    let queued_frames = packet_sizes
+        .iter()
+        .map(|bytes| *bytes / bytes_per_frame)
+        .sum::<usize>() as u64;
+
+    let mut actual = packet_sizes.clone();
+    let dropped_frames = packet_sizes[4] / bytes_per_frame;
+    let short_packet_frames = packet_sizes[5] / bytes_per_frame;
+    actual[4] = 0;
+    actual[5] = packet_sizes[5] - bytes_per_frame;
+    let stats = account_pcm_completion(
+        &packet_sizes,
+        &descriptors(&packet_sizes, &actual),
+        bytes_per_frame,
+        true,
+    )
+    .expect("timeout must be accepted");
+    let loss = UrbLoss::from_completion(stats, true);
+
+    // A partly reported packet on a timed-out URB is uncredited in full, not
+    // only by its one-frame shortfall.
+    assert_eq!(
+        loss.lost_frames,
+        (dropped_frames + short_packet_frames) as u64
+    );
+    let mut tracker = LossTracker::new(lenient_limits());
+    let verdict = tracker.record(queued_frames, loss);
+    assert_eq!(verdict.consumed_frames, queued_frames - loss.lost_frames);
+    assert!(verdict.lossy);
+    assert!(verdict.newly_latched);
     assert_eq!(tracker.data_urb_timeouts(), 1);
 }
 

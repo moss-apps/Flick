@@ -6960,6 +6960,7 @@ fn optional_age_ms(value: Option<u64>) -> String {
 }
 
 fn log_iso_timeout_snapshot(
+    fatal: bool,
     timed_out_slot: usize,
     polled_slots: &[IsoSlotDiagnostic],
     min_active_slots: usize,
@@ -6971,14 +6972,16 @@ fn log_iso_timeout_snapshot(
     max_event_poll_gap_us: u64,
     max_event_wait_us: u64,
     feedback_counters: &FeedbackCounters,
+    loss_tracker: &LossTracker,
 ) {
     let summary = summarize_iso_batch(polled_slots, last_successful_completion_at);
     let pending_slots = polled_slots.iter().filter(|slot| slot.pending_at_poll).count();
     let last_validated_age_ms = summary
         .latest_packet_validated_at
         .map(|completed_at| completed_at.elapsed().as_millis() as u64);
-    dev_eprintln!(
-        "[USB-TIMEOUT] timedOutSlot={} pendingSlotsAtPoll={} minActiveSlots={} configuredQueueDepth={} processedTransfers={} batchCompletions={} batchPacketValidated={} streamAgeMs={} lastPacketValidatedAgeMs={} lastEventPollGapUs={} maxEventPollGapUs={} maxEventWaitUs={} feedbackReports={} feedbackTimeouts={} feedbackErrors={}",
+    let summary_line = format!(
+        "[USB-TIMEOUT] fatal={} timedOutSlot={} pendingSlotsAtPoll={} minActiveSlots={} configuredQueueDepth={} processedTransfers={} batchCompletions={} batchPacketValidated={} streamAgeMs={} lastPacketValidatedAgeMs={} lastEventPollGapUs={} maxEventPollGapUs={} maxEventWaitUs={} feedbackReports={} feedbackTimeouts={} feedbackErrors={} lostFrames={} shortPackets={} zeroPackets={} dataUrbTimeouts={} consecutiveLossyUrbs={}",
+        fatal,
         timed_out_slot,
         pending_slots,
         min_active_slots,
@@ -6994,7 +6997,17 @@ fn log_iso_timeout_snapshot(
         feedback_counters.reports,
         feedback_counters.timeouts,
         feedback_counters.errors,
+        loss_tracker.lost_frames(),
+        loss_tracker.short_packets(),
+        loss_tracker.zero_packets(),
+        loss_tracker.data_urb_timeouts(),
+        loss_tracker.consecutive_lossy_urbs(),
     );
+    dev_eprintln!("{}", summary_line);
+    // Recoverable timeouts are rate-limited by the caller; a fatal one is
+    // always logged. Forward the one-line summary so an ordinary log export
+    // can distinguish an isolated delayed URB from a stalled queue.
+    log_usb_event(summary_line);
 
     for slot in polled_slots {
         let status = slot
@@ -7193,6 +7206,21 @@ fn run_usb_output_loop(
         geometry.transfer_slots,
         geometry.stable_transfers,
     );
+    // Once per stream start, and shareable without Developer Mode: the wire
+    // format and queue geometry are the first things a field report needs.
+    log_usb_event(format!(
+        "[USB] Direct stream: rate={}Hz bits={} channels={} bytesPerFrame={} sync={} \
+         serviceIntervalUs={} packetsPerTransfer={} slots={} stableTransfers={}",
+        playback_format.sample_rate,
+        playback_format.bit_depth,
+        channels,
+        bytes_per_frame,
+        sync_type_label(candidate.sync_type),
+        candidate.service_interval_us,
+        geometry.packets_per_transfer,
+        geometry.transfer_slots,
+        geometry.stable_transfers,
+    ));
     log_info!(
         "[USB] Waiting for stream prime: buffered_samples must reach buffer_target_samples={} before isochronous submit",
         priming_target,
@@ -7679,6 +7707,7 @@ fn run_usb_output_loop(
                 || timeout_snapshot_gate.admit(stream_started_at.elapsed().as_millis() as u64)
         }) {
             log_iso_timeout_snapshot(
+                fatal_error.is_some(),
                 timed_out_slot,
                 &polled_slots,
                 min_active_slots,
@@ -7690,6 +7719,7 @@ fn run_usb_output_loop(
                 max_event_poll_gap_us,
                 max_event_wait_us,
                 &feedback_counters,
+                &loss_tracker,
             );
         }
     }
@@ -7704,6 +7734,9 @@ fn run_usb_output_loop(
         let _ = event_tx.try_send(AudioEvent::Error {
             message: error.clone(),
         });
+        // The fatal path is a one-shot state transition; keep it in the
+        // shareable log even when Developer Mode is off.
+        log_usb_event(format!("[USB] Direct stream failed: {}", error));
         dev_eprintln!("{}", error);
     }
 
