@@ -6252,9 +6252,67 @@
   "@lyricsPreview": {
     "description": "lib/features/player/widgets/online_lyrics_search_sheet.dart:1012"
   },
-  "lyricsSavedFromLrclib": "Paroles enregistrées à partir de LRCLib.",
-  "@lyricsSavedFromLrclib": {
-    "description": "lib/features/player/widgets/inline_lyrics_panel.dart:162"
+  "lyricsSavedFromSource": "Paroles enregistrées depuis {source}.",
+  "@lyricsSavedFromSource": {
+    "description": "lib/features/player/widgets/inline_lyrics_panel.dart:164",
+    "placeholders": {
+      "source": { "type": "String" }
+    }
+  },
+  "lyricsSourceUnavailable": "Impossible de joindre {source}. Réessayez ou choisissez une autre source.",
+  "@lyricsSourceUnavailable": {
+    "description": "lib/features/player/widgets/online_lyrics_search_sheet.dart",
+    "placeholders": {
+      "source": { "type": "String" }
+    }
+  },
+  "lyricsExported": "Paroles enregistrées.",
+  "@lyricsExported": {
+    "description": "lib/features/player/widgets/online_lyrics_search_sheet.dart"
+  },
+  "lyricsEmbedded": "Paroles intégrées au fichier audio.",
+  "@lyricsEmbedded": {
+    "description": "lib/features/player/widgets/online_lyrics_search_sheet.dart"
+  },
+  "lyricsEmbeddedButCouldNotVerify": "Paroles intégrées, mais impossible de les vérifier.",
+  "@lyricsEmbeddedButCouldNotVerify": {
+    "description": "lib/features/player/widgets/online_lyrics_search_sheet.dart"
+  },
+  "couldNotEmbedLyrics": "Impossible d’intégrer les paroles à ce fichier.",
+  "@couldNotEmbedLyrics": {
+    "description": "lib/features/player/widgets/online_lyrics_search_sheet.dart"
+  },
+  "thisSongCannotStoreEmbeddedLyrics": "Cette chanson ne peut pas stocker de paroles intégrées. Enregistrez plutôt un fichier .lrc.",
+  "@thisSongCannotStoreEmbeddedLyrics": {
+    "description": "lib/features/player/widgets/online_lyrics_search_sheet.dart"
+  },
+  "embedLyrics": "Intégrer les paroles",
+  "@embedLyrics": {
+    "description": "lib/features/player/widgets/online_lyrics_search_sheet.dart"
+  },
+  "embedTimingsWarning": "Ce format de fichier ne peut pas conserver les horodatages des paroles. Intégrer les paroles sans horodatage ?",
+  "@embedTimingsWarning": {
+    "description": "lib/features/player/widgets/online_lyrics_search_sheet.dart"
+  },
+  "embedWithoutTimings": "Intégrer sans horodatage",
+  "@embedWithoutTimings": {
+    "description": "lib/features/player/widgets/online_lyrics_search_sheet.dart"
+  },
+  "saveLyricsFile": "Enregistrer le fichier de paroles",
+  "@saveLyricsFile": {
+    "description": "lib/features/player/widgets/online_lyrics_search_sheet.dart"
+  },
+  "tryAnotherSource": "Essayer une autre source",
+  "@tryAnotherSource": {
+    "description": "lib/features/player/widgets/online_lyrics_search_sheet.dart"
+  },
+  "romanizeLyrics": "Romaniser les paroles",
+  "@romanizeLyrics": {
+    "description": "lib/features/settings/screens/lyrics_settings_screen.dart"
+  },
+  "showRomanizationUnderKoreanAnd": "Affiche la lecture sous les paroles en coréen, japonais et chinois.",
+  "@showRomanizationUnderKoreanAnd": {
+    "description": "lib/features/settings/screens/lyrics_settings_screen.dart"
   },
   "lyricsSavingBehavior": "Comportement d’enregistrement des paroles",
   "@lyricsSavingBehavior": {

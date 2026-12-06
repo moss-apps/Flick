@@ -8754,11 +8754,89 @@ abstract class AppLocalizations {
   /// **'Lyrics Preview'**
   String get lyricsPreview;
 
-  /// lib/features/player/widgets/inline_lyrics_panel.dart:162
+  /// lib/features/player/widgets/inline_lyrics_panel.dart:164
   ///
   /// In en, this message translates to:
-  /// **'Lyrics saved from LRCLib.'**
-  String get lyricsSavedFromLrclib;
+  /// **'Lyrics saved from {source}.'**
+  String lyricsSavedFromSource(String source);
+
+  /// lib/features/player/widgets/online_lyrics_search_sheet.dart
+  ///
+  /// In en, this message translates to:
+  /// **'Could not reach {source}. Try again or choose another source.'**
+  String lyricsSourceUnavailable(String source);
+
+  /// lib/features/player/widgets/online_lyrics_search_sheet.dart
+  ///
+  /// In en, this message translates to:
+  /// **'Lyrics saved.'**
+  String get lyricsExported;
+
+  /// lib/features/player/widgets/online_lyrics_search_sheet.dart
+  ///
+  /// In en, this message translates to:
+  /// **'Lyrics embedded in the audio file.'**
+  String get lyricsEmbedded;
+
+  /// lib/features/player/widgets/online_lyrics_search_sheet.dart
+  ///
+  /// In en, this message translates to:
+  /// **'Lyrics embedded, but they could not be verified.'**
+  String get lyricsEmbeddedButCouldNotVerify;
+
+  /// lib/features/player/widgets/online_lyrics_search_sheet.dart
+  ///
+  /// In en, this message translates to:
+  /// **'Could not embed lyrics in this file.'**
+  String get couldNotEmbedLyrics;
+
+  /// lib/features/player/widgets/online_lyrics_search_sheet.dart
+  ///
+  /// In en, this message translates to:
+  /// **'This song cannot store embedded lyrics. Save a .lrc file instead.'**
+  String get thisSongCannotStoreEmbeddedLyrics;
+
+  /// lib/features/player/widgets/online_lyrics_search_sheet.dart
+  ///
+  /// In en, this message translates to:
+  /// **'Embed Lyrics'**
+  String get embedLyrics;
+
+  /// lib/features/player/widgets/online_lyrics_search_sheet.dart
+  ///
+  /// In en, this message translates to:
+  /// **'This file format cannot preserve lyric timestamps. Embed plain lyrics without timings instead?'**
+  String get embedTimingsWarning;
+
+  /// lib/features/player/widgets/online_lyrics_search_sheet.dart
+  ///
+  /// In en, this message translates to:
+  /// **'Embed without timings'**
+  String get embedWithoutTimings;
+
+  /// lib/features/player/widgets/online_lyrics_search_sheet.dart
+  ///
+  /// In en, this message translates to:
+  /// **'Save Lyrics File'**
+  String get saveLyricsFile;
+
+  /// lib/features/player/widgets/online_lyrics_search_sheet.dart
+  ///
+  /// In en, this message translates to:
+  /// **'Try another source'**
+  String get tryAnotherSource;
+
+  /// lib/features/settings/screens/lyrics_settings_screen.dart
+  ///
+  /// In en, this message translates to:
+  /// **'Romanize Lyrics'**
+  String get romanizeLyrics;
+
+  /// lib/features/settings/screens/lyrics_settings_screen.dart
+  ///
+  /// In en, this message translates to:
+  /// **'Show readings under Korean, Japanese, and Chinese lyrics.'**
+  String get showRomanizationUnderKoreanAnd;
 
   /// lib/features/settings/screens/settings_screen.dart:172
   ///

@@ -5194,7 +5194,54 @@ class AppLocalizationsTl extends AppLocalizations {
   String get lyricsPreview => 'Paunang tingin ng lirika';
 
   @override
-  String get lyricsSavedFromLrclib => 'Na-save ang lirika mula sa LRCLib.';
+  String lyricsSavedFromSource(String source) {
+    return 'Na-save ang lirika mula sa $source.';
+  }
+
+  @override
+  String lyricsSourceUnavailable(String source) {
+    return 'Hindi maabot ang $source. Subukan muli o pumili ng ibang source.';
+  }
+
+  @override
+  String get lyricsExported => 'Na-save ang lirika.';
+
+  @override
+  String get lyricsEmbedded => 'Naka-embed ang lirika sa audio file.';
+
+  @override
+  String get lyricsEmbeddedButCouldNotVerify =>
+      'Naka-embed ang lirika, ngunit hindi ito ma-verify.';
+
+  @override
+  String get couldNotEmbedLyrics => 'Hindi ma-embed ang lirika sa file na ito.';
+
+  @override
+  String get thisSongCannotStoreEmbeddedLyrics =>
+      'Hindi kayang mag-imbak ng naka-embed na lirika ang awit na ito. Mag-save ng .lrc file sa halip.';
+
+  @override
+  String get embedLyrics => 'I-embed ang lirika';
+
+  @override
+  String get embedTimingsWarning =>
+      'Hindi kayang panatilihin ng file format na ito ang mga timestamp ng lirika. I-embed ang plain na lirika nang walang timestamp?';
+
+  @override
+  String get embedWithoutTimings => 'I-embed nang walang timestamp';
+
+  @override
+  String get saveLyricsFile => 'I-save ang lyric file';
+
+  @override
+  String get tryAnotherSource => 'Subukan ang ibang source';
+
+  @override
+  String get romanizeLyrics => 'I-romanize ang lirika';
+
+  @override
+  String get showRomanizationUnderKoreanAnd =>
+      'Ipakita ang pagbasa sa ilalim ng Korean, Japanese, at Chinese na lirika.';
 
   @override
   String get lyricsSavingBehavior => 'Paraan ng pag-save ng lirika';

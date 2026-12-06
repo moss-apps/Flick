@@ -5142,7 +5142,54 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lyricsPreview => 'Lyrics Preview';
 
   @override
-  String get lyricsSavedFromLrclib => 'Lyrics saved from LRCLib.';
+  String lyricsSavedFromSource(String source) {
+    return 'Lyrics saved from $source.';
+  }
+
+  @override
+  String lyricsSourceUnavailable(String source) {
+    return 'Could not reach $source. Try again or choose another source.';
+  }
+
+  @override
+  String get lyricsExported => 'Lyrics saved.';
+
+  @override
+  String get lyricsEmbedded => 'Lyrics embedded in the audio file.';
+
+  @override
+  String get lyricsEmbeddedButCouldNotVerify =>
+      'Lyrics embedded, but they could not be verified.';
+
+  @override
+  String get couldNotEmbedLyrics => 'Could not embed lyrics in this file.';
+
+  @override
+  String get thisSongCannotStoreEmbeddedLyrics =>
+      'This song cannot store embedded lyrics. Save a .lrc file instead.';
+
+  @override
+  String get embedLyrics => 'Embed Lyrics';
+
+  @override
+  String get embedTimingsWarning =>
+      'This file format cannot preserve lyric timestamps. Embed plain lyrics without timings instead?';
+
+  @override
+  String get embedWithoutTimings => 'Embed without timings';
+
+  @override
+  String get saveLyricsFile => 'Save Lyrics File';
+
+  @override
+  String get tryAnotherSource => 'Try another source';
+
+  @override
+  String get romanizeLyrics => 'Romanize Lyrics';
+
+  @override
+  String get showRomanizationUnderKoreanAnd =>
+      'Show readings under Korean, Japanese, and Chinese lyrics.';
 
   @override
   String get lyricsSavingBehavior => 'Lyrics saving behavior';

@@ -4770,7 +4770,50 @@ class AppLocalizationsZh extends AppLocalizations {
   String get lyricsPreview => '歌词预览';
 
   @override
-  String get lyricsSavedFromLrclib => '已保存来自 LRCLib 的歌词。';
+  String lyricsSavedFromSource(String source) {
+    return '已保存来自 $source 的歌词。';
+  }
+
+  @override
+  String lyricsSourceUnavailable(String source) {
+    return '无法连接 $source。请重试或选择其他来源。';
+  }
+
+  @override
+  String get lyricsExported => '歌词已保存。';
+
+  @override
+  String get lyricsEmbedded => '歌词已嵌入音频文件。';
+
+  @override
+  String get lyricsEmbeddedButCouldNotVerify => '歌词已嵌入，但无法验证。';
+
+  @override
+  String get couldNotEmbedLyrics => '无法将歌词嵌入此文件。';
+
+  @override
+  String get thisSongCannotStoreEmbeddedLyrics => '此歌曲无法存储嵌入歌词。请改为保存 .lrc 文件。';
+
+  @override
+  String get embedLyrics => '嵌入歌词';
+
+  @override
+  String get embedTimingsWarning => '此文件格式无法保留歌词时间戳。是否改为嵌入不含时间戳的纯文本歌词？';
+
+  @override
+  String get embedWithoutTimings => '嵌入时不保留时间戳';
+
+  @override
+  String get saveLyricsFile => '保存歌词文件';
+
+  @override
+  String get tryAnotherSource => '尝试其他来源';
+
+  @override
+  String get romanizeLyrics => '歌词罗马化';
+
+  @override
+  String get showRomanizationUnderKoreanAnd => '在韩文、日文和中文歌词下方显示读音。';
 
   @override
   String get lyricsSavingBehavior => '歌词保存行为';
