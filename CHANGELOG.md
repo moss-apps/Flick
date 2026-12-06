@@ -2,7 +2,7 @@
 
 ## 0.24.0-beta.1 (2026-12-06)
 
-App Router for another app's playback through Flick's USB output, Android Auto, Discord Rich Presence, Diffuse fluid backgrounds, a resizable Now Playing home widget, in-app USB exclusive routing with reconnect recovery and hardware volume, French localization with a searchable language picker, plus scanning, privacy, stability, and interface refinements.
+App Router for another app's playback through Flick's USB output, Android Auto, Discord Rich Presence, Diffuse fluid backgrounds, a resizable Now Playing home widget, in-app USB exclusive routing with reconnect recovery and hardware volume, French localization with a searchable language picker, a guided onboarding tour with inline music import, plus scanning, privacy, stability, and interface refinements.
 
 ### App Router (experimental)
 - **Route another app to a USB DAC** — Settings → Audio → App Router opens an opt-in, off-by-default USB output session for another app's permitted Android media playback. The saved toggle only exposes the controls; every session requires **Start** and fresh Android capture consent. Android 10 or newer and a compatible DAC are required.
@@ -27,9 +27,15 @@ App Router for another app's playback through Flick's USB output, Android Auto, 
 - **Flick Now Playing** — a resizable 4×1 home-screen widget with cover art, track details, transport controls, and playback progress. Tap the artwork or title to open the full player.
 - **Now Playing customization** — choose whether the widget shows artwork or the artist, and set its font scale from Settings → Widgets. The widget uses Flick's Google Sans Flex type and the same Lucide transport icons as the other home-screen widgets.
 
+### Onboarding & Tour
+- **Inline music import** — onboarding can pick and scan a music folder directly, with the same live progress, library count, retry and stop actions, and privacy copy as Settings. Scan progress replaces the poster artwork while it runs, and leaving the page does not cancel the import.
+- **Guided tour** — the final onboarding step can start the tour directly. The core tour now begins from the known library state: it includes the add-music step only when the library is empty, then walks through search, playback, the mini player, and the full player without a separate welcome step. Confirming add-music skips it instead of resetting.
+- **Tour fixes** — library readiness is tracked independently of search and filters, the default tab no longer resets while the tour is active, and onboarding completion is guarded against an in-flight preference load. Overflowing onboarding copy gets a scrollbar and a scroll-for-more cue.
+
 ### Player & Interface
-- **Fluid backgrounds** — the full player can animate album-colour fluid artwork with an on-device fragment shader. When Diffuse is installed and exposes its wallpaper renderer, Flick uses Diffuse's frames instead and falls back to the animated artwork when they are unavailable. The toggle appears in Settings → Interface → Player Layout when Diffuse is detected.
-- **Show outline borders** — Settings → Interface → Show outline borders toggles the decorative borders around cards, bars, and controls. It is on by default; controls that require borders explain when the global setting is off.
+- **Fluid backgrounds** — the full player can animate album-colour fluid artwork with an on-device fragment shader. When Diffuse is installed and exposes its wallpaper renderer, Flick uses Diffuse's frames instead and falls back to the animated artwork when they are unavailable. The fluid toggle and style are now always offered in Settings → Interface → Player Layout and its search entry; choosing them without Diffuse opens an install prompt with Diffuse's poster and a link to its releases.
+- **Show outline borders** — Settings → Interface → Show outline borders toggles the decorative borders around cards, bars, and controls. It is off by default; controls that require borders explain when the global setting is off.
+- **Parametric EQ polish** — the band summary pills are wider with clearer typography, and expanding a band no longer waits for the double-tap timeout because gain reset now lives on the knob.
 - **Settings search** — searching settings now opens nested screens and scrolls to the exact row or section, briefly highlighting it instead of only landing on the page.
 - **App Info and artwork** — App Info shows the GitHub contributors with profile pictures and tooltips, and service rows use brand icons. The playlist cover editor now supports non-square crops, and the share sheet adds per-layout text scaling and artwork editing. Network sources appear in song details and player views.
 - **Album colour default** — the default album colour mode is now Vibrant.
@@ -51,6 +57,7 @@ App Router for another app's playback through Flick's USB output, Android Auto, 
 - **Live DAC slider:** Dragging adjusts the connected DAC as you move. The newest value replaces any waiting write, and the thumb stays put until readback. Changing routes discards the old gesture.
 - **Audible slider range:** On DACs with steps on both sides of −80 dB, nonzero slider positions use the range above that threshold. Zero still selects the DAC minimum without changing mute. Saved DAC levels and the first-use volume keep their existing scale.
 - **Phone volume keys:** Volume up and down adjust the verified direct USB DAC. A held key cannot carry over to a replacement DAC, and casting retains its own volume controls.
+- **Hearing-safety notice:** when a newly connected wired output makes the safety guard lower the playback level, a one-time sheet shows the old and new volume. It appears at most once per physical output per app session, and USB outputs are keyed by DAC so a plain attach and the direct-USB handoff share one notice.
 
 ### Playlists
 - **Playlist grid** — switch between the list and a two-column artwork grid from the Playlists header. Flick remembers your preferred view, and playlist actions are available in both layouts.
@@ -65,19 +72,23 @@ App Router for another app's playback through Flick's USB output, Android Auto, 
 - **Expanded privacy screen** — the in-app policy now covers the account-free design, local library and playback data, optional integrations (Last.fm, ListenBrainz, Tidal, network servers, lyrics and artwork providers, Discord, casting), credential storage, and each device permission, including microphone and media projection for App Router.
 - **Searchable language picker** — Settings → Interface → Language now opens a dedicated language screen with system default, native language names, localized descriptions, and accent-insensitive search across English, French, Spanish, Chinese, and native aliases. Selecting a language applies it immediately; Back leaves the current language unchanged, and a failed save is reported. French is available, including `fr-FR`/`fr-CA` fallback and persisted selection.
 - **Latch naming** — handoff references and privacy copy now use the Latch name.
+- **TIDAL status** — network source settings now mark TIDAL as experimental.
 
 ### Localization
 - **French language support** — a French translation adapted from the [Flick Erisin fork](https://github.com/thierrycharleux-max/Flick) by @thierrycharleux-max joins the app, updated for the current interface. Regional French locales resolve to the same resource, the selection persists across restarts, and built-in Material controls follow the language.
-- App Router, Discord presence, fluid background, outline borders, privacy, language-picker, and contributor copy are localized across English, French, Spanish, Taglish, and Chinese. The Spanish contributor metadata was completed.
+- App Router, Discord presence, Diffuse install and hearing-safety prompts, fluid background, outline borders, privacy, language-picker, and contributor copy are localized across English, French, Spanish, Taglish, and Chinese, with English safety copy when a locale lacks a translation. The Spanish contributor metadata was completed.
 
 ### Startup
-- Fixed a Flutter debug startup error that blocked the main screen after the splash logo.
+- Fixed a Flutter debug startup error that blocked the main screen after the splash logo, and guarded startup streak bookkeeping so a storage failure or a database closing during shutdown is logged instead of surfacing as an uncaught async error.
 
 ### Under the hood
 - Added the headless `FlickEngine` and session hub for Android Auto, the car channel and library snapshot, the classic browse tree, the Car API 8/9 renderers and page-spec tests, and the artwork provider.
 - Added App Router playback capture (Kotlin foreground service, JNI blocks, Rust USB ring, volume lease), the Discord JNI bridge with a no-SDK stub, the Diffuse wallpaper plugin, and the fluid background shaders.
 - Added Keystore-backed network credential storage, wired the credential and playback-staging channels into the headless engine, refreshed settings search anchors and highlight targets, and added tests for art cropping, contributors, Car pages, App Router, and USB/DSD stop safety.
 - Added French ARB validation and locale-switch tests, pinned Flutter 3.47.2 in CI for reproducible generated code, and added regression tests for lock-free managed-output and auto-crossfade gating.
+- Added the shared music folder import provider and panel used by onboarding and library settings, onboarding scan-progress and action-highlight widgets, the Diffuse install sheet with README poster lookup, and the volume-safety notice model, host, and hearing-safety sheet, with tests for each.
+- Forwarded a rate-limited one-line `[USB-TIMEOUT]` summary to the shareable USB log with a fatal flag and cumulative loss counters, logged the stream wire format and queue geometry once per stream start, reported the actual `nice` result for audio threads, and added packed 24-bit scheduler and loss tests for the #446 reproduction.
+- Added parametric EQ band-panel and startup milestone regression tests, refactored the full-player background builders into shared helpers, and updated the tutorial and onboarding tests for the unified tour.
 - Restored Flutter 3.50 `pubspec.lock` resolution and fixed Cargokit configuration with Android SDK 37.
 
 ## 0.23.3-beta.5 (2026-11-20)
