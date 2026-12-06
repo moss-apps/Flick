@@ -516,6 +516,14 @@ class AppPreferencesNotifier extends Notifier<AppPreferences> {
         .setLyricsKaraokeEnabled(value);
   }
 
+  Future<void> setLyricsRomanizationEnabled(bool value) async {
+    if (state.lyricsRomanizationEnabled == value) return;
+    state = state.copyWith(lyricsRomanizationEnabled: value);
+    await ref
+        .read(appPreferencesServiceProvider)
+        .setLyricsRomanizationEnabled(value);
+  }
+
   Future<void> setLeftActionButton(String value) async {
     if (state.leftActionButton == value) return;
     state = state.copyWith(leftActionButton: value);
