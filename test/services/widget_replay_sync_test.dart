@@ -200,6 +200,21 @@ void main() {
     );
   });
 
+  test('waitForPendingWrites waits for an in-flight replay refresh', () async {
+    final gate = Completer<ListeningRecap>();
+    repository.load = (_) => gate.future;
+    final refresh = service.refreshReplay();
+    var settled = false;
+    final wait = service.waitForPendingWrites().then((_) => settled = true);
+    await Future<void>.delayed(Duration.zero);
+    expect(settled, isFalse);
+
+    gate.complete(_recap(now));
+    await refresh;
+    await wait;
+    expect(settled, isTrue);
+  });
+
   testWidgets(
     'committed repeat plays and history clearing refresh without a song change',
     (tester) async {

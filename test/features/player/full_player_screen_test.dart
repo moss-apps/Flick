@@ -13,6 +13,7 @@ import 'package:flick/providers/connectivity_provider.dart';
 import 'package:flick/providers/equalizer_provider.dart';
 import 'package:flick/providers/onboarding_provider.dart';
 import 'package:flick/services/player_service.dart';
+import 'package:flick/services/widget_sync_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -52,6 +53,9 @@ void main() {
   });
 
   tearDownAll(() async {
+    // The app's widget sync can still be reading the library after the tests
+    // finish. Let those reads complete before closing Isar.
+    await WidgetSyncService.instance.waitForPendingWrites();
     await Database.close();
     binding.defaultBinaryMessenger.setMockMethodCallHandler(pathProvider, null);
     await databaseDirectory?.delete(recursive: true);
