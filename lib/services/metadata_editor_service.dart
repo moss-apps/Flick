@@ -532,7 +532,14 @@ class MetadataEditorService {
         _strMatches(want.genre, read.genre) &&
         _numMatches(want.year, read.year) &&
         _numMatches(want.trackNumber, read.trackNumber) &&
-        _numMatches(want.discNumber, read.discNumber);
+        _numMatches(want.discNumber, read.discNumber) &&
+        _lyricsMatch(want.lyrics, read.lyrics);
+  }
+
+  bool _lyricsMatch(String? want, String? got) {
+    if (want == null) return true;
+    String normalize(String value) => value.replaceAll('\r\n', '\n').trim();
+    return normalize(want) == normalize(got ?? '');
   }
 
   bool _strMatches(String? want, String? got) {
