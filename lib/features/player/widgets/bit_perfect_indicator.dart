@@ -264,8 +264,8 @@ class _AudioInfoBottomSheetState extends ConsumerState<_AudioInfoBottomSheet> {
     final dominantColor = ref.watch(albumDominantColorSyncProvider);
     final Color? albumColor =
         (colorMode != AlbumColorMode.off && dominantColor != null)
-            ? dominantColor
-            : null;
+        ? dominantColor
+        : null;
 
     return AppBottomSheetSurface(
       scrollable: true,
@@ -369,15 +369,21 @@ class _AudioInfoBottomSheetState extends ConsumerState<_AudioInfoBottomSheet> {
                           child: Container(
                             padding: const EdgeInsets.all(5),
                             decoration: BoxDecoration(
-                              color: AppColors.background.withValues(alpha: 0.5),
+                              color: AppColors.background.withValues(
+                                alpha: 0.5,
+                              ),
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: AnimatedSwitcher(
                               duration: const Duration(milliseconds: 250),
-                              transitionBuilder: (child, anim) => FadeTransition(
-                                opacity: anim,
-                                child: ScaleTransition(scale: anim, child: child),
-                              ),
+                              transitionBuilder: (child, anim) =>
+                                  FadeTransition(
+                                    opacity: anim,
+                                    child: ScaleTransition(
+                                      scale: anim,
+                                      child: child,
+                                    ),
+                                  ),
                               child: Icon(
                                 _isExpanded
                                     ? Icons.close_fullscreen_rounded
@@ -427,18 +433,18 @@ class _AudioInfoBottomSheetState extends ConsumerState<_AudioInfoBottomSheet> {
     final MaterialColor? chipColor = isVerified
         ? Colors.green
         : isDirectUsb
-            ? Colors.blue
-            : null;
+        ? Colors.blue
+        : null;
     final label = isVerified
         ? l10n.bitPerfect2
         : isDirectUsb
-            ? l10n.directUsb
-            : null;
+        ? l10n.directUsb
+        : null;
     final icon = isVerified
         ? Icons.verified_rounded
         : isDirectUsb
-            ? LucideIcons.audioWaveform
-            : null;
+        ? LucideIcons.audioWaveform
+        : null;
 
     return SizedBox(
       height: 36,
@@ -504,8 +510,8 @@ class _AudioInfoBottomSheetState extends ConsumerState<_AudioInfoBottomSheet> {
             color: isVerified
                 ? Colors.green.withValues(alpha: 0.15)
                 : isDirectUsb
-                    ? Colors.blue.withValues(alpha: 0.15)
-                    : AppColors.glassBackgroundStrong,
+                ? Colors.blue.withValues(alpha: 0.15)
+                : AppColors.glassBackgroundStrong,
             borderRadius: BorderRadius.circular(10),
           ),
           child: Icon(
@@ -514,8 +520,8 @@ class _AudioInfoBottomSheetState extends ConsumerState<_AudioInfoBottomSheet> {
             color: isVerified
                 ? Colors.green.shade400
                 : isDirectUsb
-                    ? Colors.blue.shade400
-                    : context.adaptiveTextPrimary,
+                ? Colors.blue.shade400
+                : context.adaptiveTextPrimary,
           ),
         ),
         const SizedBox(width: 12),
@@ -604,7 +610,11 @@ class _AudioInfoBottomSheetState extends ConsumerState<_AudioInfoBottomSheet> {
 
     if (widget.song.resolution != null && !widget.song.isDsd) {
       rows.add(
-        _buildRow(context, label: l10n.resolution, value: widget.song.resolution!),
+        _buildRow(
+          context,
+          label: l10n.resolution,
+          value: widget.song.resolution!,
+        ),
       );
     }
 
@@ -667,14 +677,19 @@ class _AudioInfoBottomSheetState extends ConsumerState<_AudioInfoBottomSheet> {
           label: requestedRate == null
               ? l10n.outputRate
               : l10n.requestedOutputRate,
-          value: requestedRate == null ? l10n.unknown : _formatHz(requestedRate),
+          value: requestedRate == null
+              ? l10n.unknown
+              : _formatHz(requestedRate),
         ),
       );
     }
 
-    final bitDepth = widget.deviceStatus?.currentFormat?.bitDepth ?? widget.song.bitDepth;
+    final bitDepth =
+        widget.deviceStatus?.currentFormat?.bitDepth ?? widget.song.bitDepth;
     if (bitDepth != null) {
-      rows.add(_buildRow(context, label: l10n.bitDepth, value: '$bitDepth-bit'));
+      rows.add(
+        _buildRow(context, label: l10n.bitDepth, value: '$bitDepth-bit'),
+      );
     }
 
     final channels = widget.deviceStatus?.currentFormat?.channels;
@@ -683,7 +698,11 @@ class _AudioInfoBottomSheetState extends ConsumerState<_AudioInfoBottomSheet> {
         _buildRow(
           context,
           label: l10n.channels,
-          value: channels == 1 ? l10n.mono : channels == 2 ? l10n.stereo : l10n.ch(channels),
+          value: channels == 1
+              ? l10n.mono
+              : channels == 2
+              ? l10n.stereo
+              : l10n.ch(channels),
         ),
       );
     }
@@ -707,13 +726,21 @@ class _AudioInfoBottomSheetState extends ConsumerState<_AudioInfoBottomSheet> {
     }
 
     final volumeTier = ref.watch(volumeTierProvider);
-    rows.add(_buildRow(context, label: l10n.volume, value: _formatVolumeTier(volumeTier)));
-    if (d?.hardwareVolumeError != null) {
-      rows.add(_buildRow(
+    rows.add(
+      _buildRow(
         context,
-        label: l10n.hardwareUsbDac,
-        value: l10n.usbHardwareVolumeError(d!.hardwareVolumeError!),
-      ));
+        label: l10n.volume,
+        value: _formatVolumeTier(volumeTier),
+      ),
+    );
+    if (d?.hardwareVolumeError != null) {
+      rows.add(
+        _buildRow(
+          context,
+          label: l10n.hardwareUsbDac,
+          value: l10n.usbHardwareVolumeError(d!.hardwareVolumeError!),
+        ),
+      );
     }
 
     final routeLabel = d?.routeLabel;
@@ -726,8 +753,8 @@ class _AudioInfoBottomSheetState extends ConsumerState<_AudioInfoBottomSheet> {
           trailing: BitPerfectIndicator.isDirectUsb(d)
               ? _buildTinyBadge(l10n.direct, Colors.blue)
               : (d?.isMixerManaged ?? false)
-                  ? _buildTinyBadge(l10n.mixer, Colors.grey)
-                  : null,
+              ? _buildTinyBadge(l10n.mixer, Colors.grey)
+              : null,
         ),
       );
     }
@@ -739,8 +766,16 @@ class _AudioInfoBottomSheetState extends ConsumerState<_AudioInfoBottomSheet> {
           label: l10n.resampler,
           value: d.resamplerActive ? l10n.active : l10n.inactive,
           trailing: d.resamplerActive
-              ? Icon(Icons.warning_amber_rounded, size: 14, color: Colors.amber.shade400)
-              : Icon(Icons.check_circle_rounded, size: 14, color: Colors.green.shade400),
+              ? Icon(
+                  Icons.warning_amber_rounded,
+                  size: 14,
+                  color: Colors.amber.shade400,
+                )
+              : Icon(
+                  Icons.check_circle_rounded,
+                  size: 14,
+                  color: Colors.green.shade400,
+                ),
         ),
       );
     }
@@ -756,14 +791,18 @@ class _AudioInfoBottomSheetState extends ConsumerState<_AudioInfoBottomSheet> {
           label: l10n.passthrough,
           value: d.passthroughAllowed ? l10n.allowed : l10n.blocked,
           trailing: d.passthroughAllowed
-              ? Icon(Icons.check_circle_rounded, size: 14, color: Colors.green.shade400)
+              ? Icon(
+                  Icons.check_circle_rounded,
+                  size: 14,
+                  color: Colors.green.shade400,
+                )
               : isMultichannelDsdFoldDown
-                  ? Icon(
-                      Icons.info_outline_rounded,
-                      size: 14,
-                      color: Colors.amber.shade400,
-                    )
-                  : Icon(Icons.block_rounded, size: 14, color: Colors.red.shade400),
+              ? Icon(
+                  Icons.info_outline_rounded,
+                  size: 14,
+                  color: Colors.amber.shade400,
+                )
+              : Icon(Icons.block_rounded, size: 14, color: Colors.red.shade400),
         ),
       );
     }
@@ -803,8 +842,48 @@ class _AudioInfoBottomSheetState extends ConsumerState<_AudioInfoBottomSheet> {
       rows.add(_buildRow(context, label: l10n.fallback, value: fallback));
     }
 
+    final verificationStage = d?.verificationStage;
+    if (verificationStage != null) {
+      rows.add(
+        _buildRow(
+          context,
+          label: l10n.verificationStage,
+          value: _verificationStageLabel(verificationStage),
+        ),
+      );
+    }
+
+    final verificationScope = d?.verificationScope;
+    if (verificationScope != null &&
+        verificationScope != BitPerfectEvidenceScope.unavailable) {
+      rows.add(
+        _buildRow(
+          context,
+          label: l10n.evidenceScope,
+          value:
+              verificationScope ==
+                  BitPerfectEvidenceScope.directUsbConfigurationAndHealth
+              ? l10n.configurationPlusHealth
+              : l10n.configurationOnly,
+        ),
+      );
+      final sourceToWireIdentity = d?.sourceToWireIdentity;
+      rows.add(
+        _buildRow(
+          context,
+          label: l10n.sourceToWireIdentity,
+          value:
+              sourceToWireIdentity == null ||
+                  sourceToWireIdentity == 'not_measured'
+              ? l10n.notMeasured
+              : sourceToWireIdentity,
+        ),
+      );
+    }
+
     final isDop = widget.deviceStatus?.currentFormat?.isDop ?? false;
-    final isNativeDsd = widget.deviceStatus?.currentFormat?.isNativeDsd ?? false;
+    final isNativeDsd =
+        widget.deviceStatus?.currentFormat?.isNativeDsd ?? false;
     if (isDop || isNativeDsd || widget.song.isDsd) {
       // The device-status format is derived from the DSD preference, not from
       // what the engine actually negotiated (e.g. an Auto multichannel source
@@ -821,15 +900,19 @@ class _AudioInfoBottomSheetState extends ConsumerState<_AudioInfoBottomSheet> {
         dsdLabel = isNativeDsd
             ? l10n.nativeDsd
             : isDop
-                ? l10n.dop
-                : 'DSD';
+            ? l10n.dop
+            : 'DSD';
       }
       rows.add(_buildRow(context, label: l10n.dsdMode, value: dsdLabel));
     }
 
     if (widget.song.filePath != null) {
       rows.add(
-        _buildRow(context, label: l10n.source, value: _truncatePath(widget.song.filePath!)),
+        _buildRow(
+          context,
+          label: l10n.source,
+          value: _truncatePath(widget.song.filePath!),
+        ),
       );
     }
 
@@ -838,6 +921,23 @@ class _AudioInfoBottomSheetState extends ConsumerState<_AudioInfoBottomSheet> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: rows,
     );
+  }
+
+  String _verificationStageLabel(BitPerfectVerificationStage stage) {
+    switch (stage) {
+      case BitPerfectVerificationStage.idle:
+        return l10n.verificationStageIdle;
+      case BitPerfectVerificationStage.notEligible:
+        return l10n.verificationStageNotEligible;
+      case BitPerfectVerificationStage.configured:
+        return l10n.verificationStageConfigured;
+      case BitPerfectVerificationStage.formatClockLocked:
+        return l10n.verificationStageFormatClockLocked;
+      case BitPerfectVerificationStage.payloadHealthy:
+        return l10n.verificationStagePayloadHealthy;
+      case BitPerfectVerificationStage.transportContinuous:
+        return l10n.verificationStageTransportContinuous;
+    }
   }
 
   Widget _buildRow(
