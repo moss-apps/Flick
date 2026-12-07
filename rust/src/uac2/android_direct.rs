@@ -13,6 +13,9 @@ use crate::uac2::iso_packet_validation::{
 use crate::uac2::iso_transport_loss::{
     lost_frame_budget, LossLimits, LossLogGate, LossTracker, UrbLoss,
 };
+use crate::uac2::direct_verification::{
+    DirectFormatFacts, DirectUsbFacts, VerificationReport,
+};
 use crate::uac2::payload_audit_latch::PayloadAuditLatch;
 use crate::uac2::pcm_wire::{
     apply_gain_and_quantize, encode_usb_pcm_slots, linear_pcm_i32_to_i16, DsdTransportMode,
@@ -518,6 +521,13 @@ pub struct AndroidDirectUsbDebugState {
     pub bit_perfect_verified: bool,
     /// Human-readable reason the direct path is not currently verified.
     pub bit_perfect_reason: Option<String>,
+    /// Highest verification rung reached: idle, not_eligible, configured,
+    /// format_clock_locked, payload_healthy, transport_continuous.
+    pub verification_stage: String,
+    /// All failed verification gates, primary reason first.
+    pub verification_reasons: Vec<String>,
+    /// Source-to-wire byte identity is not measured by this path.
+    pub source_to_wire_identity: String,
     pub pcm_payload_verified: bool,
     pub dsd_payload_verified: bool,
     pub payload_constant_for_ms: Option<u64>,
@@ -2560,6 +2570,9 @@ pub fn android_direct_debug_state() -> AndroidDirectUsbDebugState {
                 android_direct_usb_engine_state_label(lifecycle_state.engine_state).to_string(),
             ),
             engine_state_reason: lifecycle_state.reason,
+            verification_stage: "idle".to_string(),
+            verification_reasons: Vec::new(),
+            source_to_wire_identity: "not_measured".to_string(),
             ..Default::default()
         };
     };
@@ -2570,12 +2583,25 @@ pub fn android_direct_debug_state() -> AndroidDirectUsbDebugState {
     let capability_model = state.capability_model.as_ref();
     let transport_unverified = runtime_stats.is_some_and(|stats| stats.transport_unverified());
     // Compute live (before the struct literal moves String fields out of state).
-    let bit_perfect_verified = !transport_unverified && direct_path_is_bit_perfect(&state);
-    let bit_perfect_reason = (!bit_perfect_verified)
-        .then(|| bit_perfect_refusal_reason(&state, transport_unverified));
-    log_bit_perfect_transition(bit_perfect_verified, &state);
     let pcm_payload_verified = usb_pcm_payload_verified();
     let dsd_payload_verified = usb_dsd_payload_verified();
+    let report = VerificationReport::evaluate(direct_usb_facts(
+        &state,
+        transport_unverified,
+        pcm_payload_verified,
+        dsd_payload_verified,
+    ));
+    let bit_perfect_verified = !transport_unverified && report.healthy;
+    let bit_perfect_reason = (!bit_perfect_verified).then(|| {
+        report
+            .primary_reason
+            .clone()
+            .unwrap_or_else(|| "bit-perfect verification failed".to_string())
+    });
+    let verification_stage = report.stage.as_str().to_string();
+    let verification_reasons = report.reasons.clone();
+    let source_to_wire_identity = report.source_to_wire_identity.as_str().to_string();
+    log_bit_perfect_transition(bit_perfect_verified, &state);
     let payload_constant_for_ms =
         payload_constant_ms(state.playback_format.map(|format| format.dsd_transport));
 
@@ -2646,6 +2672,9 @@ pub fn android_direct_debug_state() -> AndroidDirectUsbDebugState {
         usb_stream_stable: state.usb_stream_stable && !transport_unverified,
         bit_perfect_verified,
         bit_perfect_reason,
+        verification_stage,
+        verification_reasons,
+        source_to_wire_identity,
         pcm_payload_verified,
         dsd_payload_verified,
         payload_constant_for_ms,
@@ -3419,133 +3448,74 @@ fn set_clock_verification(
     }
 }
 
-fn bit_perfect_refusal_reason(
-    state: &AndroidDirectUsbState,
-    transport_unverified: bool,
-) -> String {
-    if !state.stream_active {
-        return "direct USB stream is not active".to_string();
-    }
-    if APP_ROUTER_ACTIVE.load(Ordering::Acquire) {
-        return "App Router capture is never bit-perfect eligible".to_string();
-    }
-    if transport_unverified {
-        return "transport reported lost or short frames".to_string();
-    }
-    let (Some(requested), Some(effective)) =
-        (state.requested_playback_format, state.playback_format)
-    else {
-        return "playback format not negotiated".to_string();
-    };
-    if requested.sample_rate != effective.sample_rate {
-        return format!(
-            "resampled {} Hz to {} Hz",
-            requested.sample_rate, effective.sample_rate
-        );
-    }
-    if requested.bit_depth != effective.bit_depth {
-        return format!(
-            "bit depth converted from {} to {}",
-            requested.bit_depth, effective.bit_depth
-        );
-    }
-    if requested.channels != effective.channels {
-        return format!(
-            "channel count converted from {} to {}",
-            requested.channels, effective.channels
-        );
-    }
-    if !state.clock_verification_passed {
-        return "DAC clock not verified".to_string();
-    }
-    match effective.dsd_transport {
-        DsdTransportMode::None => {
-            if !usb_pcm_payload_verified() {
-                return "PCM payload health not verified".to_string();
-            }
-            if let Some(bits) = usb_pcm_source_bit_depth().filter(|bits| *bits > 24) {
-                return format!(
-                    "{bits}-bit integer/float carrier is not exact through the f32 path"
-                );
-            }
-            if let Some(bits) = usb_pcm_source_bit_depth()
-                .filter(|bits| *bits > u32::from(effective.bit_depth))
-            {
-                return format!(
-                    "{bits}-bit source samples are truncated to a {}-bit transport",
-                    effective.bit_depth
-                );
-            }
-            if PCM_SOURCE_RESAMPLED.load(Ordering::Acquire) {
-                return "source was resampled before USB".to_string();
-            }
-            if PCM_SOURCE_REMIXED.load(Ordering::Acquire) {
-                return "source channels were remixed before USB".to_string();
-            }
-            if !PCM_PATH_PASSTHROUGH.load(Ordering::Acquire) {
-                return "DSP path is active".to_string();
-            }
-            if !PCM_PATH_UNITY_GAIN.load(Ordering::Acquire) {
-                return "software gain is applied".to_string();
-            }
-            if !usb_pcm_carrier_exact() {
-                return "source carrier exactness is unverified".to_string();
-            }
-            "bit-perfect verification failed".to_string()
-        }
-        DsdTransportMode::DoP | DsdTransportMode::Native => {
-            if !usb_dsd_payload_verified() {
-                return "DSD payload audit not verified".to_string();
-            }
-            "bit-perfect verification failed".to_string()
-        }
+fn direct_format_facts(format: AndroidDirectUsbPlaybackFormat) -> DirectFormatFacts {
+    DirectFormatFacts {
+        sample_rate: format.sample_rate,
+        bit_depth: format.bit_depth,
+        channels: format.channels,
     }
 }
 
-fn direct_path_is_bit_perfect(state: &AndroidDirectUsbState) -> bool {
-    if !state.stream_active || APP_ROUTER_ACTIVE.load(Ordering::Acquire) {
-        return false;
+fn direct_usb_facts(
+    state: &AndroidDirectUsbState,
+    transport_unverified: bool,
+    pcm_payload_verified: bool,
+    dsd_payload_verified: bool,
+) -> DirectUsbFacts {
+    let dsd_transport = state
+        .playback_format
+        .map(|format| format.dsd_transport)
+        .unwrap_or(DsdTransportMode::None);
+    let payload_verified = match dsd_transport {
+        DsdTransportMode::None => pcm_payload_verified,
+        DsdTransportMode::DoP | DsdTransportMode::Native => dsd_payload_verified,
+    };
+    DirectUsbFacts {
+        stream_active: state.stream_active,
+        app_router_active: APP_ROUTER_ACTIVE.load(Ordering::Acquire),
+        transport_unverified,
+        requested: state.requested_playback_format.map(direct_format_facts),
+        effective: state.playback_format.map(direct_format_facts),
+        clock_verified: state.clock_verification_passed,
+        payload_verified,
+        pcm_carrier_exact: usb_pcm_carrier_exact(),
+        source_bit_depth: usb_pcm_source_bit_depth(),
+        source_resampled: PCM_SOURCE_RESAMPLED.load(Ordering::Acquire),
+        source_remixed: PCM_SOURCE_REMIXED.load(Ordering::Acquire),
+        path_passthrough: PCM_PATH_PASSTHROUGH.load(Ordering::Acquire),
+        unity_gain: PCM_PATH_UNITY_GAIN.load(Ordering::Acquire),
+        dsd_transport,
     }
+}
 
+fn direct_usb_facts_for_active_payload(
+    state: &AndroidDirectUsbState,
+    transport_unverified: bool,
+) -> DirectUsbFacts {
+    let dsd_transport = state
+        .playback_format
+        .map(|format| format.dsd_transport)
+        .unwrap_or(DsdTransportMode::None);
+    let (pcm_payload_verified, dsd_payload_verified) = match dsd_transport {
+        DsdTransportMode::None => (usb_pcm_payload_verified(), false),
+        DsdTransportMode::DoP | DsdTransportMode::Native => (false, usb_dsd_payload_verified()),
+    };
+    direct_usb_facts(
+        state,
+        transport_unverified,
+        pcm_payload_verified,
+        dsd_payload_verified,
+    )
+}
+
+fn direct_path_is_bit_perfect(state: &AndroidDirectUsbState) -> bool {
     // Later exact completions cannot verify audio from an earlier interrupted
     // transfer. Only a new stream can qualify again.
-    if state
+    let transport_unverified = state
         .runtime_stats
         .as_ref()
-        .is_some_and(|stats| stats.transport_unverified())
-    {
-        return false;
-    }
-
-    let Some(requested) = state.requested_playback_format else {
-        return false;
-    };
-    let Some(effective) = state.playback_format else {
-        return false;
-    };
-
-    // Bit-perfect requires: matching format, verified clock, and the engine
-    // callback is running in bit_perfect bypass mode (no volume/EQ/dynamics).
-    // Software volume is always inactive when bit_perfect bypass is enabled.
-    // For DSD transports, additionally require that the live wire payload has
-    // passed the DoP-marker / native-byte audit (USB_DSD_PAYLOAD_VERIFIED).
-    let payload_ok = match effective.dsd_transport {
-        DsdTransportMode::DoP | DsdTransportMode::Native => usb_dsd_payload_verified(),
-        DsdTransportMode::None => usb_pcm_payload_verified(),
-    };
-    // The PCM carrier itself must survive the f32 ring and unity quantizer.
-    // 32-bit integer/float sources and resampled/remixed sources are altered
-    // even when the wire format and clock match.
-    let pcm_carrier_ok = match effective.dsd_transport {
-        DsdTransportMode::None => usb_pcm_carrier_exact(),
-        DsdTransportMode::DoP | DsdTransportMode::Native => true,
-    };
-    requested.sample_rate == effective.sample_rate
-        && requested.bit_depth == effective.bit_depth
-        && requested.channels == effective.channels
-        && state.clock_verification_passed
-        && payload_ok
-        && pcm_carrier_ok
+        .is_some_and(|stats| stats.transport_unverified());
+    direct_usb_facts_for_active_payload(state, transport_unverified).is_healthy()
 }
 
 fn set_effective_playback_format(mut playback_format: AndroidDirectUsbPlaybackFormat) {

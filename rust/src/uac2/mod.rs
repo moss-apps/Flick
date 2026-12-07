@@ -36,6 +36,8 @@ mod device_enumeration;
 #[cfg(feature = "uac2")]
 mod device_info_extractor;
 #[cfg(feature = "uac2")]
+mod direct_verification;
+#[cfg(feature = "uac2")]
 mod endpoint;
 #[cfg(feature = "uac2")]
 pub(crate) mod error;
