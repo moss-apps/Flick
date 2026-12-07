@@ -27,6 +27,10 @@ AudioOutputDiagnostics _diagnostics({
   required bool verified,
   int? requestedRate = 96000,
   int? reportedRate,
+  BitPerfectVerificationStage? verificationStage,
+  List<String> verificationReasons = const [],
+  String? sourceToWireIdentity,
+  AudioPathManagement? pathManagement,
 }) {
   final mode = direct
       ? AudioEngineType.usbDacExperimental
@@ -37,9 +41,11 @@ AudioOutputDiagnostics _diagnostics({
     initializedMode: mode,
     detectedDap: false,
     detectedDapBrand: null,
-    pathManagement: direct
-        ? AudioPathManagement.directUsbExperimental
-        : AudioPathManagement.androidManagedShared,
+    pathManagement:
+        pathManagement ??
+        (direct
+            ? AudioPathManagement.directUsbExperimental
+            : AudioPathManagement.androidManagedShared),
     outputStrategyLabel: strategy,
     capabilityStateLabel: strategy,
     backendDescription: direct ? 'Rust engine' : 'just_audio / ExoPlayer',
@@ -66,6 +72,9 @@ AudioOutputDiagnostics _diagnostics({
       supportsAndroidManagedHighResOnly: false,
       supportsInternalDapPathOnly: false,
     ),
+    verificationStage: verificationStage,
+    verificationReasons: verificationReasons,
+    sourceToWireIdentity: sourceToWireIdentity,
   );
 }
 
@@ -213,5 +222,49 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(l10n.bitPerfect2), findsNothing);
     expect(find.text(l10n.directUsb), findsNothing);
+  });
+
+  testWidgets('shows verification evidence without changing the badge', (
+    tester,
+  ) async {
+    final player = await _openSheet(tester);
+    player.audioOutputDiagnosticsNotifier.value = _diagnostics(
+      direct: true,
+      verified: true,
+      reportedRate: 96000,
+      verificationStage: BitPerfectVerificationStage.formatClockLocked,
+      verificationReasons: const ['source carrier exactness is unverified'],
+      sourceToWireIdentity: 'not_measured',
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text(l10n.bitPerfectVerified).hitTestable(), findsOneWidget);
+    expect(
+      _rowChild(
+        l10n.verificationStage,
+        find.text(l10n.verificationStageFormatClockLocked),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      _rowChild(l10n.evidenceScope, find.text(l10n.configurationPlusHealth)),
+      findsOneWidget,
+    );
+    expect(
+      _rowChild(l10n.sourceToWireIdentity, find.text(l10n.notMeasured)),
+      findsOneWidget,
+    );
+
+    player.audioOutputDiagnosticsNotifier.value = _diagnostics(
+      direct: false,
+      verified: true,
+      pathManagement: AudioPathManagement.androidManagedLowLatency,
+      sourceToWireIdentity: 'not_measured',
+    );
+    await tester.pumpAndSettle();
+    expect(
+      _rowChild(l10n.evidenceScope, find.text(l10n.configurationOnly)),
+      findsOneWidget,
+    );
   });
 }
