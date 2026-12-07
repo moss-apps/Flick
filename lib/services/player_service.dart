@@ -3959,6 +3959,10 @@ class PlayerService {
     final directUsbBitPerfectVerified =
         directUsbState?['bit_perfect_verified'] == true ||
         directUsbState?['bitPerfectVerified'] == true;
+    final directUsbBitPerfectReason = _stringValue(
+      directUsbState?['bit_perfect_reason'] ??
+          directUsbState?['bitPerfectReason'],
+    );
     final lostFrames = _intValue(
       directUsbState?['lost_frames'] ?? directUsbState?['lostFrames'],
     );
@@ -4047,7 +4051,8 @@ class PlayerService {
         ? directUsbLastError ?? 'USB transport interrupted or unverified'
         : (!usesRustDiagnostics ? null : engineVerificationReason) ??
               (pathManagement == AudioPathManagement.directUsbExperimental
-                  ? directUsbRefusalReason ??
+                  ? directUsbBitPerfectReason ??
+                        directUsbRefusalReason ??
                         directUsbLastError ??
                         directUsbEngineStateReason ??
                         (!directUsbClockVerificationPassed
@@ -4397,6 +4402,7 @@ class PlayerService {
       'clockOk=$effectiveClockOk, rateVerified=$effectiveRateVerified, '
       'dacPolicy=${effectiveDirectUsbDacClockPolicy ?? 'none'}, '
       'bitPerfectConfigured=$effectiveBitPerfect, byteIdentityVerified=false, '
+      'bitPerfectReason=${directUsbBitPerfectReason ?? 'none'}, '
       'serviceUs=${activeServiceIntervalUs ?? -1}, maxPacket=${activeMaxPacketBytes ?? -1}, '
       'bufferMs=${bufferFillMs ?? -1}/${bufferTargetMs ?? -1}/${bufferCapacityMs ?? -1}, '
       'framesPerPacket=${framesPerPacket ?? -1}, underruns=${underrunCount ?? -1}, '
