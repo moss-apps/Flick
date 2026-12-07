@@ -14,6 +14,9 @@ use crate::uac2::iso_transport_loss::{
     lost_frame_budget, LossLimits, LossLogGate, LossTracker, UrbLoss,
 };
 use crate::uac2::payload_audit_latch::PayloadAuditLatch;
+use crate::uac2::pcm_wire::{
+    apply_gain_and_quantize, encode_usb_pcm_slots, linear_pcm_i32_to_i16, DsdTransportMode,
+};
 use crate::uac2::volume_control::{
     parse_uac2_volume_ranges, quantize_slider_volume, quantize_volume, read_hardware_volume_snapshot,
     volume_bounds, volume_slider_floor, AudioControlProtocol, HardwareVolumeSnapshot, VolumeRange,
@@ -423,13 +426,6 @@ impl FeatureUnitControl for AndroidDirectUsbDevice {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum DsdTransportMode {
-    None,
-    DoP,
-    Native,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AndroidDirectUsbPlaybackFormat {
     pub sample_rate: u32,
     pub bit_depth: u8,
@@ -520,6 +516,8 @@ pub struct AndroidDirectUsbDebugState {
     pub direct_mode_refusal_reason: Option<String>,
     pub usb_stream_stable: bool,
     pub bit_perfect_verified: bool,
+    /// Human-readable reason the direct path is not currently verified.
+    pub bit_perfect_reason: Option<String>,
     pub pcm_payload_verified: bool,
     pub dsd_payload_verified: bool,
     pub payload_constant_for_ms: Option<u64>,
@@ -1724,6 +1722,36 @@ fn usb_pcm_payload_verified() -> bool {
     USB_PCM_PAYLOAD_LATCH.lock().is_verified()
 }
 
+/// Carrier facts observed at the last PCM payload preparation. The source
+/// metadata is updated by the render callback just before the payload loop
+/// consumes the ring, so these always describe the samples being framed.
+static PCM_CARRIER_EXACT: AtomicBool = AtomicBool::new(false);
+static PCM_SOURCE_BIT_DEPTH: AtomicU32 = AtomicU32::new(0);
+static PCM_SOURCE_RESAMPLED: AtomicBool = AtomicBool::new(false);
+static PCM_SOURCE_REMIXED: AtomicBool = AtomicBool::new(false);
+static PCM_PATH_PASSTHROUGH: AtomicBool = AtomicBool::new(false);
+static PCM_PATH_UNITY_GAIN: AtomicBool = AtomicBool::new(false);
+
+fn usb_pcm_carrier_exact() -> bool {
+    PCM_CARRIER_EXACT.load(Ordering::Acquire)
+}
+
+fn usb_pcm_source_bit_depth() -> Option<u32> {
+    match PCM_SOURCE_BIT_DEPTH.load(Ordering::Acquire) {
+        0 => None,
+        bits => Some(bits),
+    }
+}
+
+fn reset_pcm_carrier_state() {
+    PCM_CARRIER_EXACT.store(false, Ordering::Release);
+    PCM_SOURCE_BIT_DEPTH.store(0, Ordering::Release);
+    PCM_SOURCE_RESAMPLED.store(false, Ordering::Release);
+    PCM_SOURCE_REMIXED.store(false, Ordering::Release);
+    PCM_PATH_PASSTHROUGH.store(false, Ordering::Release);
+    PCM_PATH_UNITY_GAIN.store(false, Ordering::Release);
+}
+
 /// Unconditional diagnostic event: reaches logcat and the user-shareable
 /// AppLog sink even with Developer Mode off. Only called on state transitions.
 fn log_usb_event(message: String) {
@@ -2543,6 +2571,8 @@ pub fn android_direct_debug_state() -> AndroidDirectUsbDebugState {
     let transport_unverified = runtime_stats.is_some_and(|stats| stats.transport_unverified());
     // Compute live (before the struct literal moves String fields out of state).
     let bit_perfect_verified = !transport_unverified && direct_path_is_bit_perfect(&state);
+    let bit_perfect_reason = (!bit_perfect_verified)
+        .then(|| bit_perfect_refusal_reason(&state, transport_unverified));
     log_bit_perfect_transition(bit_perfect_verified, &state);
     let pcm_payload_verified = usb_pcm_payload_verified();
     let dsd_payload_verified = usb_dsd_payload_verified();
@@ -2615,6 +2645,7 @@ pub fn android_direct_debug_state() -> AndroidDirectUsbDebugState {
         direct_mode_refusal_reason: state.direct_mode_refusal_reason,
         usb_stream_stable: state.usb_stream_stable && !transport_unverified,
         bit_perfect_verified,
+        bit_perfect_reason,
         pcm_payload_verified,
         dsd_payload_verified,
         payload_constant_for_ms,
@@ -3388,6 +3419,89 @@ fn set_clock_verification(
     }
 }
 
+fn bit_perfect_refusal_reason(
+    state: &AndroidDirectUsbState,
+    transport_unverified: bool,
+) -> String {
+    if !state.stream_active {
+        return "direct USB stream is not active".to_string();
+    }
+    if APP_ROUTER_ACTIVE.load(Ordering::Acquire) {
+        return "App Router capture is never bit-perfect eligible".to_string();
+    }
+    if transport_unverified {
+        return "transport reported lost or short frames".to_string();
+    }
+    let (Some(requested), Some(effective)) =
+        (state.requested_playback_format, state.playback_format)
+    else {
+        return "playback format not negotiated".to_string();
+    };
+    if requested.sample_rate != effective.sample_rate {
+        return format!(
+            "resampled {} Hz to {} Hz",
+            requested.sample_rate, effective.sample_rate
+        );
+    }
+    if requested.bit_depth != effective.bit_depth {
+        return format!(
+            "bit depth converted from {} to {}",
+            requested.bit_depth, effective.bit_depth
+        );
+    }
+    if requested.channels != effective.channels {
+        return format!(
+            "channel count converted from {} to {}",
+            requested.channels, effective.channels
+        );
+    }
+    if !state.clock_verification_passed {
+        return "DAC clock not verified".to_string();
+    }
+    match effective.dsd_transport {
+        DsdTransportMode::None => {
+            if !usb_pcm_payload_verified() {
+                return "PCM payload health not verified".to_string();
+            }
+            if let Some(bits) = usb_pcm_source_bit_depth().filter(|bits| *bits > 24) {
+                return format!(
+                    "{bits}-bit integer/float carrier is not exact through the f32 path"
+                );
+            }
+            if let Some(bits) = usb_pcm_source_bit_depth()
+                .filter(|bits| *bits > u32::from(effective.bit_depth))
+            {
+                return format!(
+                    "{bits}-bit source samples are truncated to a {}-bit transport",
+                    effective.bit_depth
+                );
+            }
+            if PCM_SOURCE_RESAMPLED.load(Ordering::Acquire) {
+                return "source was resampled before USB".to_string();
+            }
+            if PCM_SOURCE_REMIXED.load(Ordering::Acquire) {
+                return "source channels were remixed before USB".to_string();
+            }
+            if !PCM_PATH_PASSTHROUGH.load(Ordering::Acquire) {
+                return "DSP path is active".to_string();
+            }
+            if !PCM_PATH_UNITY_GAIN.load(Ordering::Acquire) {
+                return "software gain is applied".to_string();
+            }
+            if !usb_pcm_carrier_exact() {
+                return "source carrier exactness is unverified".to_string();
+            }
+            "bit-perfect verification failed".to_string()
+        }
+        DsdTransportMode::DoP | DsdTransportMode::Native => {
+            if !usb_dsd_payload_verified() {
+                return "DSD payload audit not verified".to_string();
+            }
+            "bit-perfect verification failed".to_string()
+        }
+    }
+}
+
 fn direct_path_is_bit_perfect(state: &AndroidDirectUsbState) -> bool {
     if !state.stream_active || APP_ROUTER_ACTIVE.load(Ordering::Acquire) {
         return false;
@@ -3419,11 +3533,19 @@ fn direct_path_is_bit_perfect(state: &AndroidDirectUsbState) -> bool {
         DsdTransportMode::DoP | DsdTransportMode::Native => usb_dsd_payload_verified(),
         DsdTransportMode::None => usb_pcm_payload_verified(),
     };
+    // The PCM carrier itself must survive the f32 ring and unity quantizer.
+    // 32-bit integer/float sources and resampled/remixed sources are altered
+    // even when the wire format and clock match.
+    let pcm_carrier_ok = match effective.dsd_transport {
+        DsdTransportMode::None => usb_pcm_carrier_exact(),
+        DsdTransportMode::DoP | DsdTransportMode::Native => true,
+    };
     requested.sample_rate == effective.sample_rate
         && requested.bit_depth == effective.bit_depth
         && requested.channels == effective.channels
         && state.clock_verification_passed
         && payload_ok
+        && pcm_carrier_ok
 }
 
 fn set_effective_playback_format(mut playback_format: AndroidDirectUsbPlaybackFormat) {
@@ -6143,10 +6265,36 @@ impl UsbPayloadControl {
         }
     }
 
-    fn apply_pcm_gain(&self, samples: &mut [i32]) {
+    fn apply_pcm_gain(&self, samples: &mut [i32], bit_depth: u8) {
         if let Self::Local(callback_data) = self {
-            apply_usb_pcm_gain(samples, callback_data);
+            apply_usb_pcm_gain(samples, bit_depth, callback_data);
         }
+    }
+
+    fn note_pcm_carrier(&self, transport_bit_depth: u8) {
+        let (source_exact, bit_depth, resampled, remixed, passthrough, unity_gain) =
+            match self {
+                Self::Local(callback_data) => (
+                    callback_data.source_carrier_exact(),
+                    callback_data.source_bit_depth().unwrap_or(0),
+                    callback_data.source_resampled(),
+                    callback_data.source_remixed(),
+                    callback_data.is_passthrough(),
+                    callback_data.get_gain() == 1.0,
+                ),
+                Self::AppRouter(_) => (false, 0, false, false, false, false),
+            };
+        let source_depth_fits =
+            bit_depth == 0 || bit_depth <= u32::from(transport_bit_depth.max(1));
+        PCM_CARRIER_EXACT.store(
+            source_exact && source_depth_fits && passthrough && unity_gain,
+            Ordering::Release,
+        );
+        PCM_SOURCE_BIT_DEPTH.store(bit_depth, Ordering::Release);
+        PCM_SOURCE_RESAMPLED.store(resampled, Ordering::Release);
+        PCM_SOURCE_REMIXED.store(remixed, Ordering::Release);
+        PCM_PATH_PASSTHROUGH.store(passthrough, Ordering::Release);
+        PCM_PATH_UNITY_GAIN.store(unity_gain, Ordering::Release);
     }
 
     fn audits_payload(&self) -> bool {
@@ -6696,8 +6844,12 @@ fn prepare_iso_transfer_payload(
         (underrun, held)
     };
 
+    if dsd_transport == DsdTransportMode::None {
+        control.note_pcm_carrier(candidate.bit_resolution);
+    }
+
     if !held && dsd_transport == DsdTransportMode::None {
-        control.apply_pcm_gain(&mut packet_samples);
+        control.apply_pcm_gain(&mut packet_samples, candidate.bit_resolution);
     }
     let mut transfer_buffer = vec![0u8; total_bytes];
     encode_usb_pcm_slots(
@@ -7058,6 +7210,7 @@ fn run_usb_output_loop(
     let playback_format = state.playback_format.unwrap();
     USB_DSD_PAYLOAD_LATCH.lock().reset();
     USB_PCM_PAYLOAD_LATCH.lock().reset();
+    reset_pcm_carrier_state();
     LAST_BIT_PERFECT_LOGGED.store(false, Ordering::Relaxed);
     let dsd_quirk = resolve_dsd_quirk(
         state.device.vendor_id,
@@ -9428,234 +9581,9 @@ fn validate_transport_against_playback_format(
 
 /// Apply the current master gain before quantizing queued PCM to linear i32.
 /// This also covers a volume change during pause, without touching raw DSD.
-fn apply_usb_pcm_gain(samples: &mut [i32], callback_data: &AudioCallbackData) {
-    let gain = callback_data.get_gain();
-    let mut peak = 0.0f32;
-    let mut clipped = 0;
-    let mut non_finite = 0;
-    for bits in samples {
-        let sample = f32::from_bits(*bits as u32) * gain;
-        if sample.is_finite() {
-            peak = peak.max(sample.abs());
-            clipped += u64::from(sample.abs() > 1.0);
-        } else {
-            non_finite += 1;
-        }
-        *bits = (f64::from(sample.clamp(-1.0, 1.0)) * f64::from(i32::MAX)) as i32;
-    }
-    callback_data.note_output_peak(peak, clipped, non_finite);
-}
-
-/// Map linear PCM `i32` to 16-bit samples for USB.
-///
-/// Uses the top 16 bits (arithmetic shift), matching UAC2-style downscale from
-/// a 32-bit linear container and avoiding a float round-trip.
-#[inline]
-fn linear_pcm_i32_to_i16(sample: i32) -> i16 {
-    (sample >> 16) as i16
-}
-
-/// 24-bit packed little-endian (3 bytes per channel), from linear full-scale i32.
-#[inline]
-fn encode_i24(sample: i32) -> [u8; 3] {
-    let s = sample >> 8;
-    [
-        (s & 0xFF) as u8,
-        ((s >> 8) & 0xFF) as u8,
-        ((s >> 16) & 0xFF) as u8,
-    ]
-}
-
-#[inline]
-fn encode_i32_le(sample: i32) -> [u8; 4] {
-    sample.to_le_bytes()
-}
-
-/// Pack PCM / DoP / native DSD for the active UAC subslot.
-///
-/// PCM and DoP: each i32 encodes `subslot_size` wire bytes.
-/// Native DSD: each i32 carries one DSD byte; `subslot_size` consecutive
-/// same-channel bytes are packed into each wire word (1:1 byte count).
-fn encode_usb_pcm_slots(
-    input: &[i32],
-    output: &mut [u8],
-    subslot_size: u8,
-    bit_resolution: u8,
-    dsd_transport: DsdTransportMode,
-    channels: u16,
-    big_endian: bool,
-    bit_reverse: bool,
-) -> Result<(), String> {
-    let ss = subslot_size as usize;
-    if ss == 0 {
-        return Err("subslot_size is zero".to_string());
-    }
-
-    if dsd_transport == DsdTransportMode::Native {
-        let ch = channels as usize;
-        if ch == 0 {
-            return Err("channels is zero".to_string());
-        }
-        if output.len() != input.len() {
-            return Err(format!(
-                "USB native DSD buffer length mismatch: output {} bytes, expected {} (1:1 with {} samples)",
-                output.len(),
-                input.len(),
-                input.len()
-            ));
-        }
-        if ss == 1 {
-            for (i, &sample) in input.iter().enumerate() {
-                let b = (sample & 0xFF) as u8;
-                output[i] = if bit_reverse { b.reverse_bits() } else { b };
-            }
-        } else {
-            let chunk_samples = ss * ch;
-            let num_chunks = input.len() / chunk_samples;
-            for chunk in 0..num_chunks {
-                let in_base = chunk * chunk_samples;
-                let out_base = chunk * chunk_samples;
-                for chan in 0..ch {
-                    for b in 0..ss {
-                        let in_idx = in_base + chan + b * ch;
-                        let raw = (input[in_idx] & 0xFF) as u8;
-                        let dsd_byte = if bit_reverse { raw.reverse_bits() } else { raw };
-                        let out_b = if big_endian { b } else { ss - 1 - b };
-                        let out_idx = out_base + chan * ss + out_b;
-                        output[out_idx] = dsd_byte;
-                    }
-                }
-            }
-        }
-        return Ok(());
-    }
-
-    let expected = input.len().checked_mul(ss).ok_or_else(|| {
-        format!(
-            "USB PCM sample count overflow: {} samples × {} subslot",
-            input.len(),
-            ss
-        )
-    })?;
-    if output.len() != expected {
-        return Err(format!(
-            "USB PCM buffer length mismatch: output {} bytes, expected {} ({} samples × {} subslot)",
-            output.len(),
-            expected,
-            input.len(),
-            ss
-        ));
-    }
-
-    match dsd_transport {
-        DsdTransportMode::DoP => {
-            encode_dop_slots(input, output, subslot_size, bit_resolution);
-            return Ok(());
-        }
-        DsdTransportMode::Native => unreachable!("handled above"),
-        DsdTransportMode::None => {}
-    }
-
-    match subslot_size {
-        2 => {
-            if bit_resolution == 16 {
-                encode_pcm_i16_le(input, output);
-            } else {
-                encode_pcm_bytes(input, output, subslot_size, bit_resolution);
-            }
-            Ok(())
-        }
-        3 => {
-            for (index, sample) in input.iter().enumerate() {
-                let slot = encode_i24(*sample);
-                let offset = index * 3;
-                output[offset..offset + 3].copy_from_slice(&slot);
-            }
-            Ok(())
-        }
-        4 => {
-            if bit_resolution >= 32 {
-                for (index, &sample) in input.iter().enumerate() {
-                    let offset = index * 4;
-                    output[offset..offset + 4].copy_from_slice(&encode_i32_le(sample));
-                }
-            } else {
-                let unused: u32 = 32u32.saturating_sub(bit_resolution as u32);
-                let mask = !((1u32.wrapping_shl(unused)).wrapping_sub(1) as i32);
-                for (index, &sample) in input.iter().enumerate() {
-                    let offset = index * 4;
-                    let packed = (sample & mask).to_le_bytes();
-                    output[offset..offset + 4].copy_from_slice(&packed);
-                }
-            }
-            Ok(())
-        }
-        _ => {
-            encode_pcm_bytes(input, output, subslot_size, bit_resolution);
-            Ok(())
-        }
-    }
-}
-
-/// DoP frames arrive 32-bit left-justified (marker in bits 31:24, 16 data bits
-/// in 23:8, low byte zero) — the same canonical word the DAP I32 path uses.
-/// Emit the top `subslot_size` bytes little-endian so the marker stays the
-/// most-significant wire byte, where the DAC scans for 0x05/0xFA.
-fn encode_dop_slots(input: &[i32], output: &mut [u8], subslot_size: u8, _bit_resolution: u8) {
-    let ss = subslot_size as usize;
-    for (index, &sample) in input.iter().enumerate() {
-        let w = sample as u32;
-        let offset = index * ss;
-        for b in 0..ss {
-            let shift = 8 * (4usize.saturating_sub(ss) + b);
-            output[offset + b] = if shift < 32 { (w >> shift) as u8 } else { 0 };
-        }
-    }
-}
-
-/// 16-bit PCM: linear i32 → i16 (MSB extract) → LE.
-fn encode_pcm_i16_le(input: &[i32], output: &mut [u8]) {
-    debug_assert_eq!(output.len(), input.len() * 2);
-    for (i, &sample) in input.iter().enumerate() {
-        let i16_val = linear_pcm_i32_to_i16(sample);
-        let bytes = i16_val.to_le_bytes();
-        output[i * 2] = bytes[0];
-        output[i * 2 + 1] = bytes[1];
-    }
-}
-
-/// Pack i32 PCM samples into the USB subslot byte layout.
-///
-/// UAC2 Data Formats spec: PCM is signed two's complement, left-justified
-/// (sign bit is the MSB of the container). Unused LSBs are zero-padded.
-///
-/// When `subslot_size * 8 > bit_resolution`, the sample is shifted left
-/// so that the sign bit occupies the MSB of the container.
-fn encode_pcm_bytes(input: &[i32], output: &mut [u8], subslot_size: u8, bit_resolution: u8) {
-    let subslot_bytes = usize::from(subslot_size);
-    debug_assert_eq!(output.len(), input.len() * subslot_bytes);
-
-    let container_bits = (subslot_size as u32) * 8;
-    let right_shift = 32u32.saturating_sub(bit_resolution as u32);
-    let left_shift = container_bits.saturating_sub(bit_resolution as u32);
-
-    for (index, &sample) in input.iter().enumerate() {
-        let offset = index * subslot_bytes;
-        let kept = if right_shift == 0 {
-            sample
-        } else {
-            sample >> right_shift
-        };
-        let padded = if left_shift == 0 {
-            kept
-        } else {
-            kept << left_shift
-        };
-        let bytes = padded.to_le_bytes();
-        for byte_index in 0..subslot_bytes {
-            output[offset + byte_index] = bytes[byte_index];
-        }
-    }
+fn apply_usb_pcm_gain(samples: &mut [i32], bit_depth: u8, callback_data: &AudioCallbackData) {
+    let stats = apply_gain_and_quantize(samples, callback_data.get_gain(), bit_depth);
+    callback_data.note_output_peak(stats.peak, stats.clipped, stats.non_finite);
 }
 
 fn log_stream_debug_preview(
@@ -9992,71 +9920,6 @@ fn iso_packet_descriptors(
 #[cfg(test)]
 mod dsd_bitperfect_tests {
     use super::*;
-
-    // Native DSD_U32: input is byte-interleaved [c0_b0, c1_b0, c0_b1, c1_b1, ...].
-    // c0 bytes = 10,11,12,13 ; c1 bytes = 20,21,22,23.
-    const NATIVE_IN: [i32; 8] = [10, 20, 11, 21, 12, 22, 13, 23];
-
-    #[test]
-    fn native_dsd_u32_big_endian_groups_channels() {
-        let mut out = [0u8; 8];
-        encode_usb_pcm_slots(
-            &NATIVE_IN, &mut out, 4, 1, DsdTransportMode::Native, 2, true, false,
-        )
-        .unwrap();
-        // BE: each channel word is b0(MSB)..b3(LSB), channel 0 then channel 1.
-        assert_eq!(out, [10, 11, 12, 13, 20, 21, 22, 23]);
-    }
-
-    #[test]
-    fn native_dsd_u32_little_endian_reverses_byte_order() {
-        let mut out = [0u8; 8];
-        encode_usb_pcm_slots(
-            &NATIVE_IN, &mut out, 4, 1, DsdTransportMode::Native, 2, false, false,
-        )
-        .unwrap();
-        assert_eq!(out, [13, 12, 11, 10, 23, 22, 21, 20]);
-    }
-
-    #[test]
-    fn native_dsd_bit_reverse_flips_each_byte() {
-        let mut out = [0u8; 8];
-        encode_usb_pcm_slots(
-            &NATIVE_IN, &mut out, 4, 1, DsdTransportMode::Native, 2, true, true,
-        )
-        .unwrap();
-        let bytes: [u8; 8] = [10, 11, 12, 13, 20, 21, 22, 23];
-        let expect: Vec<u8> = bytes.iter().map(|b| b.reverse_bits()).collect();
-        assert_eq!(out.to_vec(), expect);
-    }
-
-    #[test]
-    fn native_dsd_u8_passes_low_byte() {
-        let input = [0x100u32 as i32, 0x205u32 as i32];
-        let mut out = [0u8; 2];
-        encode_usb_pcm_slots(
-            &input, &mut out, 1, 1, DsdTransportMode::Native, 2, false, false,
-        )
-        .unwrap();
-        assert_eq!(out, [0x00, 0x05]);
-    }
-
-    #[test]
-    fn dop_word_32bit_emits_marker_in_msb() {
-        // marker 0x05 in bits 31:24, dsd0=0x11 @16, dsd1=0x22 @8, low byte 0.
-        let w = (0x05u32 << 24) | (0x11 << 16) | (0x22 << 8);
-        let mut out = [0u8; 4];
-        encode_dop_slots(&[w as i32], &mut out, 4, 32);
-        assert_eq!(out, [0x00, 0x22, 0x11, 0x05]);
-    }
-
-    #[test]
-    fn dop_word_24bit_emits_three_bytes_marker_last() {
-        let w = (0xFAu32 << 24) | (0x11 << 16) | (0x22 << 8);
-        let mut out = [0u8; 3];
-        encode_dop_slots(&[w as i32], &mut out, 3, 24);
-        assert_eq!(out, [0x22, 0x11, 0xFA]);
-    }
 
     #[test]
     fn unified_quirk_db_resolves_dsd_fields() {
