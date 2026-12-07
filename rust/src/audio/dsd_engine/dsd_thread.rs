@@ -135,12 +135,20 @@ impl DsdDecoderThread {
             0
         };
 
+        let pcm_decimation = pcm_chain.is_some();
         let source_info = SourceInfo {
             path: path.clone(),
             range: crate::audio::source::PlaybackRange::default(),
             original_sample_rate: decoder.sample_rate(),
             output_sample_rate,
             channels: output_channels,
+            source_channels,
+            // DSD is a 1-bit carrier; integer PCM depth gating does not apply.
+            bits_per_sample: None,
+            // A DSD→PCM decimation chain is a format conversion, never an
+            // exact carrier for the USB PCM path.
+            resampled: pcm_decimation,
+            remixed: source_channels != output_channels,
             total_samples: total_output_samples,
             duration_secs,
             http_origin: None,
