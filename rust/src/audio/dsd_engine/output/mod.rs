@@ -1,6 +1,6 @@
 use super::dsd::dop::DopPacker;
 use super::dsd::DsdDecimationPipeline;
-use super::dsd::{DsdOutputMode, DsdRate};
+use super::dsd::{DsdOutputMode, DsdRate, PcmSeekPlan};
 use super::format::DsdBitOrder;
 use anyhow::Result;
 use std::sync::atomic::{AtomicBool, AtomicI8, AtomicU8, Ordering};
@@ -88,7 +88,7 @@ impl DsdOutputRouter {
         target_rate: u32,
         channels: usize,
         source_bit_order: DsdBitOrder,
-    ) -> Self {
+    ) -> Result<Self> {
         let pcm_pipeline = match mode {
             DsdOutputMode::PcmDecimation | DsdOutputMode::Auto => {
                 Some(DsdDecimationPipeline::new(
@@ -96,7 +96,7 @@ impl DsdOutputRouter {
                     target_rate,
                     channels,
                     needs_bit_reversal(source_bit_order),
-                ))
+                )?)
             }
             DsdOutputMode::Dop | DsdOutputMode::Native => None,
         };
@@ -110,12 +110,12 @@ impl DsdOutputRouter {
             DsdOutputMode::PcmDecimation | DsdOutputMode::Native | DsdOutputMode::Auto => None,
         };
 
-        Self {
+        Ok(Self {
             mode,
             source_bit_order,
             pcm_pipeline,
             dop_packer,
-        }
+        })
     }
 
     pub fn output_sample_rate(&self, dsd_rate: DsdRate) -> u32 {
@@ -143,7 +143,7 @@ impl DsdOutputRouter {
         match self.mode {
             DsdOutputMode::PcmDecimation | DsdOutputMode::Auto => {
                 if let Some(ref mut pipeline) = self.pcm_pipeline {
-                    pipeline.process_bytes(dsd_bytes, channel_offsets, output);
+                    pipeline.process_bytes(dsd_bytes, channel_offsets, output)?;
                 }
             }
             DsdOutputMode::Dop => {
@@ -167,10 +167,30 @@ impl DsdOutputRouter {
         }
     }
 
-    pub fn flush_dop(&mut self, output: &mut Vec<f32>) {
+    pub fn flush(&mut self, output: &mut Vec<f32>) {
         output.clear();
-        if let Some(packer) = self.dop_packer.as_mut() {
-            packer.flush_to_f32(output);
+        match self.mode {
+            DsdOutputMode::PcmDecimation | DsdOutputMode::Auto => {
+                if let Some(pipeline) = self.pcm_pipeline.as_mut() {
+                    pipeline.flush(output);
+                }
+            }
+            DsdOutputMode::Dop => {
+                if let Some(packer) = self.dop_packer.as_mut() {
+                    packer.flush_to_f32(output);
+                }
+            }
+            DsdOutputMode::Native => {}
+        }
+    }
+
+    pub fn plan_pcm_seek(&self, target_sample: u64, total_samples: u64) -> PcmSeekPlan {
+        match self.pcm_pipeline.as_ref() {
+            Some(pipeline) => pipeline.plan_pcm_seek(target_sample, total_samples),
+            None => PcmSeekPlan {
+                seek_sample: target_sample.min(total_samples),
+                discard_frames: 0,
+            },
         }
     }
 }
@@ -241,5 +261,36 @@ fn pack_native_dsd_f32(
             let normalized = normalize_dsd_byte(b, source_bit_order);
             output.push(f32::from_bits(normalized as u32));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pcm_router_flush_drains_tail_and_is_idempotent() {
+        let mut router = DsdOutputRouter::new(
+            DsdOutputMode::PcmDecimation,
+            DsdRate::Dsd128,
+            176_400,
+            1,
+            DsdBitOrder::LsbFirst,
+        )
+        .unwrap();
+
+        let mut output = Vec::new();
+        router
+            .process_dsd_bytes(&[0xFF; 1024], &[0], &mut output)
+            .unwrap();
+        assert_eq!(output.len(), 225);
+
+        let mut tail = Vec::new();
+        router.flush(&mut tail);
+        assert_eq!(tail.len(), 31);
+
+        let mut second = Vec::new();
+        router.flush(&mut second);
+        assert!(second.is_empty());
     }
 }
