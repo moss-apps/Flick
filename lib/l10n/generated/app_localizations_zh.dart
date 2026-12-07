@@ -1426,6 +1426,42 @@ class AppLocalizationsZh extends AppLocalizations {
   String get bitPerfectVerified => '位完美已验证';
 
   @override
+  String get verificationStage => '验证阶段';
+
+  @override
+  String get evidenceScope => '证据范围';
+
+  @override
+  String get configurationPlusHealth => '配置 + 信号健康';
+
+  @override
+  String get configurationOnly => '仅配置';
+
+  @override
+  String get sourceToWireIdentity => '源到线身份';
+
+  @override
+  String get notMeasured => '未测量';
+
+  @override
+  String get verificationStageIdle => '空闲';
+
+  @override
+  String get verificationStageNotEligible => '不符合条件';
+
+  @override
+  String get verificationStageConfigured => '已配置';
+
+  @override
+  String get verificationStageFormatClockLocked => '格式与时钟已锁定';
+
+  @override
+  String get verificationStagePayloadHealthy => '负载健康';
+
+  @override
+  String get verificationStageTransportContinuous => '传输连续';
+
+  @override
   String get bitSubslotsLlRrPer => '16bit 子槽：每帧 LL|RR';
 
   @override

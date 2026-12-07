@@ -2665,6 +2665,78 @@ abstract class AppLocalizations {
   /// **'Bit-perfect verified'**
   String get bitPerfectVerified;
 
+  /// No description provided for @verificationStage.
+  ///
+  /// In en, this message translates to:
+  /// **'Verification stage'**
+  String get verificationStage;
+
+  /// No description provided for @evidenceScope.
+  ///
+  /// In en, this message translates to:
+  /// **'Evidence scope'**
+  String get evidenceScope;
+
+  /// No description provided for @configurationPlusHealth.
+  ///
+  /// In en, this message translates to:
+  /// **'Configuration + signal health'**
+  String get configurationPlusHealth;
+
+  /// No description provided for @configurationOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Configuration only'**
+  String get configurationOnly;
+
+  /// No description provided for @sourceToWireIdentity.
+  ///
+  /// In en, this message translates to:
+  /// **'Source-to-wire identity'**
+  String get sourceToWireIdentity;
+
+  /// No description provided for @notMeasured.
+  ///
+  /// In en, this message translates to:
+  /// **'Not measured'**
+  String get notMeasured;
+
+  /// No description provided for @verificationStageIdle.
+  ///
+  /// In en, this message translates to:
+  /// **'Idle'**
+  String get verificationStageIdle;
+
+  /// No description provided for @verificationStageNotEligible.
+  ///
+  /// In en, this message translates to:
+  /// **'Not eligible'**
+  String get verificationStageNotEligible;
+
+  /// No description provided for @verificationStageConfigured.
+  ///
+  /// In en, this message translates to:
+  /// **'Configured'**
+  String get verificationStageConfigured;
+
+  /// No description provided for @verificationStageFormatClockLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Format and clock locked'**
+  String get verificationStageFormatClockLocked;
+
+  /// No description provided for @verificationStagePayloadHealthy.
+  ///
+  /// In en, this message translates to:
+  /// **'Payload healthy'**
+  String get verificationStagePayloadHealthy;
+
+  /// No description provided for @verificationStageTransportContinuous.
+  ///
+  /// In en, this message translates to:
+  /// **'Transport continuous'**
+  String get verificationStageTransportContinuous;
+
   /// lib/features/settings/screens/uac2_preferences_screen.dart:1768
   ///
   /// In en, this message translates to:

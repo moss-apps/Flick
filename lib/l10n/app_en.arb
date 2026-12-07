@@ -1541,6 +1541,18 @@
     }
   },
   "bitPerfectVerified": "Bit-perfect verified",
+  "verificationStage": "Verification stage",
+  "evidenceScope": "Evidence scope",
+  "configurationPlusHealth": "Configuration + signal health",
+  "configurationOnly": "Configuration only",
+  "sourceToWireIdentity": "Source-to-wire identity",
+  "notMeasured": "Not measured",
+  "verificationStageIdle": "Idle",
+  "verificationStageNotEligible": "Not eligible",
+  "verificationStageConfigured": "Configured",
+  "verificationStageFormatClockLocked": "Format and clock locked",
+  "verificationStagePayloadHealthy": "Payload healthy",
+  "verificationStageTransportContinuous": "Transport continuous",
   "@bitPerfectVerified": {
     "description": "lib/features/player/widgets/bit_perfect_indicator.dart:490"
   },

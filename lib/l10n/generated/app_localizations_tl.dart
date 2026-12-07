@@ -1566,6 +1566,45 @@ class AppLocalizationsTl extends AppLocalizations {
   String get bitPerfectVerified => 'Napatunayang bit-perfect';
 
   @override
+  String get verificationStage => 'Yugto ng pagpapatunay';
+
+  @override
+  String get evidenceScope => 'Saklaw ng ebidensya';
+
+  @override
+  String get configurationPlusHealth => 'Configuration + kalusugan ng signal';
+
+  @override
+  String get configurationOnly => 'Configuration lang';
+
+  @override
+  String get sourceToWireIdentity =>
+      'Pagkakakilanlan mula source hanggang wire';
+
+  @override
+  String get notMeasured => 'Hindi sinusukat';
+
+  @override
+  String get verificationStageIdle => 'Walang aktibidad';
+
+  @override
+  String get verificationStageNotEligible => 'Hindi karapat-dapat';
+
+  @override
+  String get verificationStageConfigured => 'Naka-configure';
+
+  @override
+  String get verificationStageFormatClockLocked =>
+      'Naka-lock ang format at clock';
+
+  @override
+  String get verificationStagePayloadHealthy => 'Malusog ang payload';
+
+  @override
+  String get verificationStageTransportContinuous =>
+      'Tuloy-tuloy ang transport';
+
+  @override
   String get bitSubslotsLlRrPer => '16-bit subslot: LL|RR bawat frame';
 
   @override
