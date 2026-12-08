@@ -4441,6 +4441,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'How far the arc opens from the left edge';
 
   @override
+  String get howFarTheArcOpensFromRight =>
+      'How far the arc opens from the right edge';
+
+  @override
   String get howMuchSideCardsShrinkAway =>
       'How much side cards shrink away from center';
 
@@ -6083,6 +6087,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get orbitLayoutProfile => 'Layout Profile';
 
   @override
+  String get orbitLeftSide => 'Left side';
+
+  @override
   String get orbitPortraitHint =>
       'Used when the app window is taller than it is wide.';
 
@@ -6097,7 +6104,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get orbitPreviewShow => 'Show preview';
 
   @override
+  String get orbitRightSide => 'Right side';
+
+  @override
   String get orbitSharedVisuals => 'Shared Visuals';
+
+  @override
+  String get orbitSide => 'Orbit Side';
+
+  @override
+  String get orbitSideHint => 'Which edge the orbit arc opens toward';
 
   @override
   String get otherPlaylists => 'Other Playlists';

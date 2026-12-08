@@ -7585,6 +7585,12 @@ abstract class AppLocalizations {
   /// **'How far the arc opens from the left edge'**
   String get howFarTheArcOpensFrom;
 
+  /// Horizontal Reach description for the right-side portrait Orbit.
+  ///
+  /// In en, this message translates to:
+  /// **'How far the arc opens from the right edge'**
+  String get howFarTheArcOpensFromRight;
+
   /// lib/features/settings/screens/orbit_settings_screen.dart:126
   ///
   /// In en, this message translates to:
@@ -10392,6 +10398,12 @@ abstract class AppLocalizations {
   /// **'Layout Profile'**
   String get orbitLayoutProfile;
 
+  /// Option to curve portrait Orbit toward the physical left edge.
+  ///
+  /// In en, this message translates to:
+  /// **'Left side'**
+  String get orbitLeftSide;
+
   /// Explains when the portrait orbit profile is applied.
   ///
   /// In en, this message translates to:
@@ -10416,11 +10428,29 @@ abstract class AppLocalizations {
   /// **'Show preview'**
   String get orbitPreviewShow;
 
+  /// Option to curve portrait Orbit toward the physical right edge.
+  ///
+  /// In en, this message translates to:
+  /// **'Right side'**
+  String get orbitRightSide;
+
   /// Header for orbit visuals shared by both orientation profiles.
   ///
   /// In en, this message translates to:
   /// **'Shared Visuals'**
   String get orbitSharedVisuals;
+
+  /// Setting for which physical edge portrait Orbit curves toward.
+  ///
+  /// In en, this message translates to:
+  /// **'Orbit Side'**
+  String get orbitSide;
+
+  /// Subtitle explaining the Orbit Side choice.
+  ///
+  /// In en, this message translates to:
+  /// **'Which edge the orbit arc opens toward'**
+  String get orbitSideHint;
 
   /// lib/features/playlists/screens/playlist_detail_screen.dart:604
   ///

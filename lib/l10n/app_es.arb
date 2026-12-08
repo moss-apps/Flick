@@ -5224,6 +5224,10 @@
   "@howFarTheArcOpensFrom": {
     "description": "lib/features/settings/screens/orbit_settings_screen.dart:51"
   },
+  "howFarTheArcOpensFromRight": "Qué tanto se abre el arco desde el borde derecho",
+  "@howFarTheArcOpensFromRight": {
+    "description": "Horizontal Reach description for the right-side portrait Orbit."
+  },
   "howMuchSideCardsShrinkAway": "Cuánto se reducen las tarjetas laterales al alejarse del centro",
   "@howMuchSideCardsShrinkAway": {
     "description": "lib/features/settings/screens/orbit_settings_screen.dart:126"
@@ -7468,6 +7472,10 @@
   "@orbitLayoutProfile": {
     "description": "Header for choosing the portrait or landscape orbit profile."
   },
+  "orbitLeftSide": "Lado izquierdo",
+  "@orbitLeftSide": {
+    "description": "Option to curve portrait Orbit toward the physical left edge."
+  },
   "orbitPortraitHint": "Se usa cuando la ventana de la app es más alta que ancha.",
   "@orbitPortraitHint": {
     "description": "Explains when the portrait orbit profile is applied."
@@ -7484,9 +7492,21 @@
   "@orbitPreviewShow": {
     "description": "Tooltip for expanding the orbit preview."
   },
+  "orbitRightSide": "Lado derecho",
+  "@orbitRightSide": {
+    "description": "Option to curve portrait Orbit toward the physical right edge."
+  },
   "orbitSharedVisuals": "Elementos visuales compartidos",
   "@orbitSharedVisuals": {
     "description": "Header for orbit visuals shared by both orientation profiles."
+  },
+  "orbitSide": "Lado de la órbita",
+  "@orbitSide": {
+    "description": "Setting for which physical edge portrait Orbit curves toward."
+  },
+  "orbitSideHint": "Hacia qué borde se abre el arco de la órbita",
+  "@orbitSideHint": {
+    "description": "Subtitle explaining the Orbit Side choice."
   },
   "otherPlaylists": "Otras listas de reproducción",
   "@otherPlaylists": {

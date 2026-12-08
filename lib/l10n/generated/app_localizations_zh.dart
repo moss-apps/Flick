@@ -4119,6 +4119,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get howFarTheArcOpensFrom => '弧线从左边延伸的距离';
 
   @override
+  String get howFarTheArcOpensFromRight => '弧线从右边延伸的距离';
+
+  @override
   String get howMuchSideCardsShrinkAway => '侧边卡片相对中心缩小的程度';
 
   @override
@@ -5670,6 +5673,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get orbitLayoutProfile => '布局配置';
 
   @override
+  String get orbitLeftSide => '左侧';
+
+  @override
   String get orbitPortraitHint => '当应用窗口高大于宽时使用。';
 
   @override
@@ -5682,7 +5688,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get orbitPreviewShow => '显示预览';
 
   @override
+  String get orbitRightSide => '右侧';
+
+  @override
   String get orbitSharedVisuals => '共享视觉效果';
+
+  @override
+  String get orbitSide => '轨道所在侧';
+
+  @override
+  String get orbitSideHint => '轨道弧线向哪一侧展开';
 
   @override
   String get otherPlaylists => '其他播放列表';

@@ -4493,6 +4493,10 @@ class AppLocalizationsTl extends AppLocalizations {
       'Layo ng pagbukas ng kurba mula sa kaliwang gilid';
 
   @override
+  String get howFarTheArcOpensFromRight =>
+      'Layo ng pagbukas ng kurba mula sa kanang gilid';
+
+  @override
   String get howMuchSideCardsShrinkAway =>
       'Pagliit ng mga card habang lumalayo sa gitna';
 
@@ -6145,6 +6149,9 @@ class AppLocalizationsTl extends AppLocalizations {
   String get orbitLayoutProfile => 'Profile ng layout';
 
   @override
+  String get orbitLeftSide => 'Kaliwang gilid';
+
+  @override
   String get orbitPortraitHint =>
       'Ginagamit kapag mas matangkad kaysa lapad ang window ng app.';
 
@@ -6159,7 +6166,16 @@ class AppLocalizationsTl extends AppLocalizations {
   String get orbitPreviewShow => 'Ipakita ang preview';
 
   @override
+  String get orbitRightSide => 'Kanang gilid';
+
+  @override
   String get orbitSharedVisuals => 'Mga shared na visual';
+
+  @override
+  String get orbitSide => 'Gilid ng orbit';
+
+  @override
+  String get orbitSideHint => 'Kung saang gilid bumubukas ang arko ng orbit';
 
   @override
   String get otherPlaylists => 'Iba pang talaan ng kanta';

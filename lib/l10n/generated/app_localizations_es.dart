@@ -4498,6 +4498,10 @@ class AppLocalizationsEs extends AppLocalizations {
       'Qué tanto se abre el arco desde el borde izquierdo';
 
   @override
+  String get howFarTheArcOpensFromRight =>
+      'Qué tanto se abre el arco desde el borde derecho';
+
+  @override
   String get howMuchSideCardsShrinkAway =>
       'Cuánto se reducen las tarjetas laterales al alejarse del centro';
 
@@ -6156,6 +6160,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get orbitLayoutProfile => 'Perfil de diseño';
 
   @override
+  String get orbitLeftSide => 'Lado izquierdo';
+
+  @override
   String get orbitPortraitHint =>
       'Se usa cuando la ventana de la app es más alta que ancha.';
 
@@ -6170,7 +6177,16 @@ class AppLocalizationsEs extends AppLocalizations {
   String get orbitPreviewShow => 'Mostrar vista previa';
 
   @override
+  String get orbitRightSide => 'Lado derecho';
+
+  @override
   String get orbitSharedVisuals => 'Elementos visuales compartidos';
+
+  @override
+  String get orbitSide => 'Lado de la órbita';
+
+  @override
+  String get orbitSideHint => 'Hacia qué borde se abre el arco de la órbita';
 
   @override
   String get otherPlaylists => 'Otras listas de reproducción';
