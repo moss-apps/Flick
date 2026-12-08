@@ -2941,5 +2941,25 @@
   "hearingSafetyTitle": "Binaba ang volume para sa iyong kaligtasan",
   "hearingSafetyBodyPercent": "Para maprotektahan ang iyong pandinig, itinakda ng Flick ang volume sa {percent}% para sa device na ito. Maaari mo itong taasan anumang oras.",
   "hearingSafetyBodyPercentDb": "Para maprotektahan ang iyong pandinig, itinakda ng Flick ang volume sa {percent}% ({db} dB) para sa device na ito. Maaari mo itong taasan anumang oras.",
-  "hearingSafetyGotIt": "Nakuha ko"
+  "hearingSafetyGotIt": "Nakuha ko",
+  "albumCompletenessBadge": "Badge ng pagkakumpleto ng album",
+  "@albumCompletenessBadge": {
+    "description": "Settings toggle for the album completeness overlay icon."
+  },
+  "albumCompletenessBadgeDescription": "Ipakita ang icon ng katayuan sa kanang ibabang sulok ng album art",
+  "@albumCompletenessBadgeDescription": {
+    "description": "Subtitle for the album completeness badge toggle."
+  },
+  "startupTab": "Tab sa pagbubukas",
+  "@startupTab": {
+    "description": "Settings row that chooses which tab opens when the app starts."
+  },
+  "startupTabAutomaticDescription": "Gamitin ang default na tab kapag binuksan ang Flick",
+  "@startupTabAutomaticDescription": {
+    "description": "Subtitle for automatic startup tab selection."
+  },
+  "releaseYear": "Taon ng paglabas",
+  "@releaseYear": {
+    "description": "Album sort option that orders albums by release year, newest first."
+  }
 }

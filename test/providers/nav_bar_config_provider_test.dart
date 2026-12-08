@@ -142,4 +142,86 @@ void main() {
       expect(container.read(navBarConfigProvider).widthFraction, 1);
     },
   );
+
+  test('saved startup tab is restored after the config is ready', () async {
+    SharedPreferences.setMockInitialValues({
+      'nav_bar_buttons': 'albums,songs,settings',
+      'nav_bar_startup_tab': 'albums',
+    });
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+
+    final notifier = container.read(navBarConfigProvider.notifier);
+    await notifier.ready;
+
+    expect(notifier.state.startupTab, NavBarButton.albums);
+  });
+
+  test('unknown or disabled saved startup tabs fall back to automatic', () async {
+    for (final startup in ['not-a-tab', 'favorites']) {
+      SharedPreferences.setMockInitialValues({
+        'nav_bar_buttons': 'songs,settings',
+        'nav_bar_startup_tab': startup,
+      });
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+
+      final notifier = container.read(navBarConfigProvider.notifier);
+      await notifier.ready;
+
+      expect(notifier.state.startupTab, isNull, reason: startup);
+    }
+  });
+
+  test('startup tab selection persists and disabling it clears it', () async {
+    SharedPreferences.setMockInitialValues({
+      'nav_bar_buttons': 'albums,songs,settings',
+    });
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+
+    final notifier = container.read(navBarConfigProvider.notifier);
+    await notifier.ready;
+    await notifier.setStartupTab(NavBarButton.albums);
+    expect(notifier.state.startupTab, NavBarButton.albums);
+
+    var prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('nav_bar_startup_tab'), 'albums');
+
+    await notifier.toggleButton(NavBarButton.albums);
+    expect(notifier.state.startupTab, isNull);
+    prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('nav_bar_startup_tab'), isNull);
+
+    await notifier.setStartupTab(NavBarButton.songs);
+    await notifier.setEnabledButtons([
+      NavBarButton.albums,
+      NavBarButton.settings,
+    ]);
+    expect(notifier.state.startupTab, isNull);
+    expect(
+      (await SharedPreferences.getInstance()).getString('nav_bar_startup_tab'),
+      isNull,
+    );
+  });
+
+  test('startup tab rejects tabs that are not enabled', () async {
+    SharedPreferences.setMockInitialValues({
+      'nav_bar_buttons': 'songs,settings',
+    });
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+
+    final notifier = container.read(navBarConfigProvider.notifier);
+    await notifier.ready;
+    await notifier.setStartupTab(NavBarButton.albums);
+
+    expect(notifier.state.startupTab, isNull);
+  });
+
+  test('null clears the startup tab through copyWith', () {
+    const config = NavBarConfig(startupTab: NavBarButton.albums);
+    expect(config.copyWith().startupTab, NavBarButton.albums);
+    expect(config.copyWith(startupTab: null).startupTab, isNull);
+  });
 }

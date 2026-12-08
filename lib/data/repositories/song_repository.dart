@@ -13,12 +13,32 @@ class AlbumGroup {
   final String albumArtist;
   final List<Song> songs;
 
+  /// First positive track year in canonical album order, when available.
+  final int? releaseYear;
+
   const AlbumGroup({
     required this.key,
     required this.albumName,
     required this.albumArtist,
     required this.songs,
+    this.releaseYear,
   });
+
+  /// Newest first; unknown years last; ties stay stable by name and artist.
+  static int compareByReleaseYear(AlbumGroup a, AlbumGroup b) {
+    final yearA = a.releaseYear;
+    final yearB = b.releaseYear;
+    final hasYearA = yearA != null && yearA > 0;
+    final hasYearB = yearB != null && yearB > 0;
+    if (hasYearA != hasYearB) return hasYearA ? -1 : 1;
+    if (hasYearA) {
+      final yearCompare = yearB!.compareTo(yearA);
+      if (yearCompare != 0) return yearCompare;
+    }
+    final albumCompare = compareCaseInsensitive(a.albumName, b.albumName);
+    if (albumCompare != 0) return albumCompare;
+    return compareCaseInsensitive(a.albumArtist, b.albumArtist);
+  }
 }
 
 /// Repository for song CRUD operations.
@@ -517,6 +537,7 @@ class SongRepository {
           albumArtistsByKey[entry.key] ?? const {},
         ),
         songs: songs,
+        releaseYear: releaseYearForSongs(songs),
       );
     }).toList();
 
@@ -645,6 +666,14 @@ class SongRepository {
       sorted.addAll(albumSongs);
     }
     return sorted;
+  }
+
+  static int? releaseYearForSongs(Iterable<Song> songs) {
+    for (final song in songs) {
+      final year = song.year;
+      if (year != null && year > 0) return year;
+    }
+    return null;
   }
 
   static String _albumNameFor(Song song) {

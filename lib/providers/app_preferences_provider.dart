@@ -570,6 +570,14 @@ class AppPreferencesNotifier extends Notifier<AppPreferences> {
     await ref.read(appPreferencesServiceProvider).setGlanceCardMinimized(value);
   }
 
+  Future<void> setAlbumCompletenessBadgeEnabled(bool value) async {
+    if (state.albumCompletenessBadgeEnabled == value) return;
+    state = state.copyWith(albumCompletenessBadgeEnabled: value);
+    await ref
+        .read(appPreferencesServiceProvider)
+        .setAlbumCompletenessBadgeEnabled(value);
+  }
+
   Future<void> setReplaceAlbumWithBitPerfectCapsule(bool value) async {
     if (state.replaceAlbumWithBitPerfectCapsule == value) return;
     state = state.copyWith(replaceAlbumWithBitPerfectCapsule: value);

@@ -44,7 +44,7 @@ import 'package:flick/l10n/l10n.dart';
 import 'package:flick/widgets/common/library_heading.dart';
 import 'package:flick/widgets/common/music_folder_import_panel.dart';
 
-enum _AlbumGridSortOption { name, artist, tracks }
+enum _AlbumGridSortOption { name, artist, tracks, year }
 
 enum _AlbumOverflowAction { viewMode, albumOptions, sortFilter }
 
@@ -321,6 +321,7 @@ class _SongsScreenState extends ConsumerState<SongsScreen>
                     albumName: group.albumName,
                     albumArtist: group.albumArtist,
                     songs: filtered,
+                    releaseYear: group.releaseYear,
                   ),
                 );
               }
@@ -660,6 +661,8 @@ class _SongsScreenState extends ConsumerState<SongsScreen>
           final c = b.songs.length.compareTo(a.songs.length);
           return c != 0 ? c : compareCaseInsensitive(a.albumName, b.albumName);
         });
+      case _AlbumGridSortOption.year:
+        sorted.sort(AlbumGroup.compareByReleaseYear);
     }
     return sorted;
   }
@@ -2920,13 +2923,7 @@ class _AlbumListTile extends StatelessWidget {
     final artPath = artSong?.albumArt;
     final sourcePath = artSong?.filePath ?? album.songs.first.filePath;
     final trackCount = album.songs.length;
-    int? albumYear;
-    for (final s in album.songs) {
-      if (s.year != null && s.year! > 0) {
-        albumYear = s.year;
-        break;
-      }
-    }
+    final albumYear = album.releaseYear;
 
     return Material(
       color: Colors.transparent,
@@ -3313,6 +3310,8 @@ class _AlbumFilterSheetState extends State<_AlbumFilterSheet> {
         return LucideIcons.mic;
       case _AlbumGridSortOption.tracks:
         return LucideIcons.hash;
+      case _AlbumGridSortOption.year:
+        return LucideIcons.calendar;
     }
   }
 
@@ -3324,6 +3323,8 @@ class _AlbumFilterSheetState extends State<_AlbumFilterSheet> {
         return l10n.albumArtist;
       case _AlbumGridSortOption.tracks:
         return l10n.trackCount;
+      case _AlbumGridSortOption.year:
+        return l10n.releaseYear;
     }
   }
 }

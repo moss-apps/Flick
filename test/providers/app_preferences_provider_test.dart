@@ -343,4 +343,50 @@ void main() {
       expect(prefs.getBool('artwork_card_fluid_enabled'), isTrue);
     },
   );
+
+  test('album completeness badge defaults to visible', () async {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    expect(
+      container.read(appPreferencesProvider).albumCompletenessBadgeEnabled,
+      isTrue,
+    );
+    await pumpEventQueue();
+    expect(
+      container.read(appPreferencesProvider).albumCompletenessBadgeEnabled,
+      isTrue,
+    );
+  });
+
+  test(
+    'album completeness badge preference survives reopening the preferences',
+    () async {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      container.read(appPreferencesProvider);
+      await pumpEventQueue();
+      await container
+          .read(appPreferencesProvider.notifier)
+          .setAlbumCompletenessBadgeEnabled(false);
+      expect(
+        container.read(appPreferencesProvider).albumCompletenessBadgeEnabled,
+        isFalse,
+      );
+
+      final restored = ProviderContainer();
+      addTearDown(restored.dispose);
+      restored.read(appPreferencesProvider);
+      await pumpEventQueue();
+      expect(
+        restored.read(appPreferencesProvider).albumCompletenessBadgeEnabled,
+        isFalse,
+      );
+
+      final prefs = await SharedPreferences.getInstance();
+      expect(
+        prefs.getBool('album_completeness_badge_enabled'),
+        isFalse,
+      );
+    },
+  );
 }

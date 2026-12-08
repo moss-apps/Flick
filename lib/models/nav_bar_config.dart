@@ -19,6 +19,8 @@ enum NavBarButton {
   final IconData icon;
 }
 
+const Object _unsetStartupTab = Object();
+
 class NavBarConfig {
   final List<NavBarButton> enabledButtons;
   final Set<NavBarButton> hidden;
@@ -27,6 +29,10 @@ class NavBarConfig {
   final double iconSizeFactor;
   final bool showLabels;
   final double widthFraction;
+
+  /// Tab to open on launch. `null` means automatic: Songs when available,
+  /// otherwise Menu.
+  final NavBarButton? startupTab;
 
   /// Layout used only when no saved navigation config exists. Once a user has
   /// run the app, the resolved layout is persisted so future default changes
@@ -47,6 +53,7 @@ class NavBarConfig {
     this.iconSizeFactor = 1.0,
     this.showLabels = false,
     this.widthFraction = 1.0,
+    this.startupTab,
   });
 
   static const defaultConfig = NavBarConfig();
@@ -82,6 +89,7 @@ class NavBarConfig {
     double? iconSizeFactor,
     bool? showLabels,
     double? widthFraction,
+    Object? startupTab = _unsetStartupTab,
   }) {
     return NavBarConfig(
       enabledButtons: enabledButtons ?? this.enabledButtons,
@@ -91,6 +99,9 @@ class NavBarConfig {
       iconSizeFactor: iconSizeFactor ?? this.iconSizeFactor,
       showLabels: showLabels ?? this.showLabels,
       widthFraction: widthFraction ?? this.widthFraction,
+      startupTab: identical(startupTab, _unsetStartupTab)
+          ? this.startupTab
+          : startupTab as NavBarButton?,
     );
   }
 }

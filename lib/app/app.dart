@@ -193,10 +193,13 @@ class _MainShellState extends ConsumerState<MainShell>
     // controller is inert until the user opts in from Integrations.
     ref.read(discordPresenceControllerProvider);
     final initialConfig = ref.read(navBarConfigProvider);
-    final defaultPage =
-        initialConfig.orderedButtons.contains(NavBarButton.songs)
-        ? NavBarButton.songs.pageIndex
-        : NavBarButton.menu.pageIndex;
+    // A guided tour owns the first destination. Starting on a custom tab would
+    // flash that page before the overlay moves to the step's required tab.
+    final tutorialActive = ref.read(tutorialProvider).active;
+    final initialTab = tutorialActive
+        ? _automaticInitialTab(initialConfig)
+        : _resolveInitialTab(initialConfig);
+    final defaultPage = initialTab.pageIndex;
     final initialOrder = _getPageOrder(initialConfig);
     final initialPosition = initialOrder.indexWhere(
       (b) => b.pageIndex == defaultPage,
@@ -1185,6 +1188,21 @@ class _MainShellState extends ConsumerState<MainShell>
     );
   }
 
+  NavBarButton _resolveInitialTab(NavBarConfig config) {
+    final startupTab = config.startupTab;
+    if (startupTab != null && config.enabledButtons.contains(startupTab)) {
+      return startupTab;
+    }
+    return _automaticInitialTab(config);
+  }
+
+  NavBarButton _automaticInitialTab(NavBarConfig config) {
+    if (config.enabledButtons.contains(NavBarButton.songs)) {
+      return NavBarButton.songs;
+    }
+    return NavBarButton.menu;
+  }
+
   List<NavBarButton> _getPageOrder(NavBarConfig config) {
     final disabledEssentials = [
       NavBarButton.menu,
@@ -1287,6 +1305,18 @@ class _MainShellState extends ConsumerState<MainShell>
   }
 }
 
+class _MainShellLoading extends StatelessWidget {
+  const _MainShellLoading();
+
+  @override
+  Widget build(BuildContext context) {
+    return ColoredBox(
+      color: Theme.of(context).scaffoldBackgroundColor,
+      child: const SizedBox.expand(),
+    );
+  }
+}
+
 class _RootRouter extends ConsumerWidget {
   const _RootRouter();
 
@@ -1294,6 +1324,7 @@ class _RootRouter extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final onboardingComplete = ref.watch(onboardingCompletedProvider);
     final appPreferences = ref.watch(appPreferencesProvider);
+    final navConfigReady = ref.watch(navBarConfigReadyProvider);
 
     // Apply animation and haptic preferences globally.
     // When the OS requests reduced motion (e.g. Accessibility "remove
@@ -1306,7 +1337,11 @@ class _RootRouter extends ConsumerWidget {
     AppHaptics.setEnabled(appPreferences.hapticsEnabled);
 
     final child = onboardingComplete
-        ? const MainShell()
+        ? navConfigReady.when(
+            data: (_) => const MainShell(),
+            loading: () => const _MainShellLoading(),
+            error: (_, _) => const MainShell(),
+          )
         : const OnboardingScreen();
 
     return DisplayModeController(

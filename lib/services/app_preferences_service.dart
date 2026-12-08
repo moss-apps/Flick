@@ -72,6 +72,7 @@ class AppPreferences {
   final bool welcomeCardDismissed;
   final bool glanceCardHidden;
   final bool glanceCardMinimized;
+  final bool albumCompletenessBadgeEnabled;
   final bool replaceAlbumWithBitPerfectCapsule;
   final bool albumsStretchArtwork;
   final bool animatedAlbumArt;
@@ -213,6 +214,7 @@ class AppPreferences {
     this.welcomeCardDismissed = false,
     this.glanceCardHidden = false,
     this.glanceCardMinimized = false,
+    this.albumCompletenessBadgeEnabled = true,
     this.replaceAlbumWithBitPerfectCapsule = false,
     this.albumsStretchArtwork = false,
     this.animatedAlbumArt = true,
@@ -351,6 +353,7 @@ class AppPreferences {
     bool? welcomeCardDismissed,
     bool? glanceCardHidden,
     bool? glanceCardMinimized,
+    bool? albumCompletenessBadgeEnabled,
     bool? replaceAlbumWithBitPerfectCapsule,
     bool? albumsStretchArtwork,
     bool? animatedAlbumArt,
@@ -516,6 +519,8 @@ class AppPreferences {
       welcomeCardDismissed: welcomeCardDismissed ?? this.welcomeCardDismissed,
       glanceCardHidden: glanceCardHidden ?? this.glanceCardHidden,
       glanceCardMinimized: glanceCardMinimized ?? this.glanceCardMinimized,
+      albumCompletenessBadgeEnabled:
+          albumCompletenessBadgeEnabled ?? this.albumCompletenessBadgeEnabled,
       replaceAlbumWithBitPerfectCapsule:
           replaceAlbumWithBitPerfectCapsule ??
           this.replaceAlbumWithBitPerfectCapsule,
@@ -690,6 +695,8 @@ class AppPreferencesService {
   static const _welcomeCardDismissedKey = 'welcome_card_dismissed';
   static const _glanceCardHiddenKey = 'glance_card_hidden';
   static const _glanceCardMinimizedKey = 'glance_card_minimized';
+  static const _albumCompletenessBadgeEnabledKey =
+      'album_completeness_badge_enabled';
   static const _replaceAlbumWithBitPerfectCapsuleKey =
       'replace_album_with_bit_perfect_capsule';
   static const _albumsStretchArtworkKey = 'albums_stretch_artwork';
@@ -877,6 +884,8 @@ class AppPreferencesService {
       welcomeCardDismissed: prefs.getBool(_welcomeCardDismissedKey) ?? false,
       glanceCardHidden: prefs.getBool(_glanceCardHiddenKey) ?? false,
       glanceCardMinimized: prefs.getBool(_glanceCardMinimizedKey) ?? false,
+      albumCompletenessBadgeEnabled:
+          prefs.getBool(_albumCompletenessBadgeEnabledKey) ?? true,
       replaceAlbumWithBitPerfectCapsule:
           prefs.getBool(_replaceAlbumWithBitPerfectCapsuleKey) ?? false,
       albumsStretchArtwork: prefs.getBool(_albumsStretchArtworkKey) ?? false,
@@ -1647,6 +1656,16 @@ class AppPreferencesService {
   Future<void> setGlanceCardHidden(bool value) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_glanceCardHiddenKey, value);
+  }
+
+  Future<bool> getAlbumCompletenessBadgeEnabled() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_albumCompletenessBadgeEnabledKey) ?? true;
+  }
+
+  Future<void> setAlbumCompletenessBadgeEnabled(bool value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_albumCompletenessBadgeEnabledKey, value);
   }
 
   Future<bool> getGlanceCardMinimized() async {

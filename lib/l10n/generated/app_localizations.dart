@@ -2263,6 +2263,18 @@ abstract class AppLocalizations {
   /// **'Automatic'**
   String get automatic;
 
+  /// Settings toggle for the album completeness overlay icon.
+  ///
+  /// In en, this message translates to:
+  /// **'Album completeness badge'**
+  String get albumCompletenessBadge;
+
+  /// Subtitle for the album completeness badge toggle.
+  ///
+  /// In en, this message translates to:
+  /// **'Show the status icon in the bottom-right corner of album artwork'**
+  String get albumCompletenessBadgeDescription;
+
   /// lib/features/settings/screens/app_info_settings_screen.dart:173
   ///
   /// In en, this message translates to:
@@ -13956,6 +13968,18 @@ abstract class AppLocalizations {
   /// **'SORT BY'**
   String get sortBy;
 
+  /// Settings row that chooses which tab opens when the app starts.
+  ///
+  /// In en, this message translates to:
+  /// **'Startup tab'**
+  String get startupTab;
+
+  /// Subtitle for automatic startup tab selection.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the default tab when Flick starts'**
+  String get startupTabAutomaticDescription;
+
   /// lib/providers/tutorial_provider.dart:27
   ///
   /// In en, this message translates to:
@@ -16437,6 +16461,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Year'**
   String get year;
+
+  /// Album sort option that orders albums by release year, newest first.
+  ///
+  /// In en, this message translates to:
+  /// **'Release year'**
+  String get releaseYear;
 
   /// lib/data/repositories/recently_played_repository.dart:17
   ///

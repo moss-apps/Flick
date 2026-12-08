@@ -1369,7 +1369,7 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
         ),
         playerService: _playerService,
         favoritesService: _favoritesService,
-        onToggleLyrics: () => setState(() => _isLyricsMode = !lm),
+        onToggleLyrics: () => _setLyricsMode(!lm),
         onToggleVisualization: _handleToggleVisualization,
         visualizerUnavailable:
             visualizerMode == VisualizerSourceMode.unavailable ||
@@ -1641,6 +1641,8 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
                                     onVinylChanged: (v) => _isVinylMode = v,
                                     onToggleLyrics: () =>
                                         _setLyricsMode(!_isLyricsMode),
+                                    onArtworkLongPress: () =>
+                                        _setLyricsMode(true),
                                     showWaveform: false,
                                     active: isCurrent,
                                   );
@@ -1904,6 +1906,7 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
                         vinylMode: _isVinylMode,
                         onVinylChanged: (v) => _isVinylMode = v,
                         onToggleLyrics: () => _setLyricsMode(!_isLyricsMode),
+                        onArtworkLongPress: () => _setLyricsMode(true),
                         showWaveform: false,
                         motionArtEnabled: isCurrent,
                         active: isCurrent,

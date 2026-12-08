@@ -12831,5 +12831,25 @@
   "hearingSafetyGotIt": "J’ai compris",
   "@hearingSafetyGotIt": {
     "description": "lib/widgets/uac2/hearing_safety_sheet.dart"
+  },
+  "albumCompletenessBadge": "Badge de complétude de l’album",
+  "@albumCompletenessBadge": {
+    "description": "Settings toggle for the album completeness overlay icon."
+  },
+  "albumCompletenessBadgeDescription": "Afficher l’icône d’état dans le coin inférieur droit de la pochette de l’album",
+  "@albumCompletenessBadgeDescription": {
+    "description": "Subtitle for the album completeness badge toggle."
+  },
+  "startupTab": "Onglet de démarrage",
+  "@startupTab": {
+    "description": "Settings row that chooses which tab opens when the app starts."
+  },
+  "startupTabAutomaticDescription": "Utiliser l’onglet par défaut au démarrage de Flick",
+  "@startupTabAutomaticDescription": {
+    "description": "Subtitle for automatic startup tab selection."
+  },
+  "releaseYear": "Année de sortie",
+  "@releaseYear": {
+    "description": "Album sort option that orders albums by release year, newest first."
   }
 }

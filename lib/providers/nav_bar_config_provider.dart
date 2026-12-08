@@ -11,9 +11,13 @@ class NavBarConfigNotifier extends Notifier<NavBarConfig> {
   static const _iconSizeKey = 'nav_bar_icon_size';
   static const _showLabelsKey = 'nav_bar_show_labels';
   static const _widthFractionKey = 'nav_bar_width_fraction';
+  static const _startupTabKey = 'nav_bar_startup_tab';
 
   bool _initialized = false;
   late Future<void> _ready;
+
+  /// Completes once the persisted navigation config has been loaded.
+  Future<void> get ready => _ready;
 
   @override
   NavBarConfig build() {
@@ -41,6 +45,15 @@ class NavBarConfigNotifier extends Notifier<NavBarConfig> {
         ? _parseButtonSet(hiddenStr)
         : <NavBarButton>{};
 
+    NavBarButton? startupTab;
+    final startupName = prefs.getString(_startupTabKey);
+    if (startupName != null) {
+      try {
+        final parsed = NavBarButton.values.byName(startupName);
+        if (buttons.contains(parsed)) startupTab = parsed;
+      } catch (_) {}
+    }
+
     state = NavBarConfig(
       enabledButtons: buttons,
       hidden: hidden,
@@ -54,6 +67,7 @@ class NavBarConfigNotifier extends Notifier<NavBarConfig> {
         0.7,
         1.0,
       ),
+      startupTab: startupTab,
     );
 
     // Freeze the resolved layout on first run so a later default change does
@@ -113,26 +127,48 @@ class NavBarConfigNotifier extends Notifier<NavBarConfig> {
     await prefs.setDouble(_iconSizeKey, state.iconSizeFactor);
     await prefs.setBool(_showLabelsKey, state.showLabels);
     await prefs.setDouble(_widthFractionKey, state.widthFraction);
+    final startupTab = state.startupTab;
+    if (startupTab == null) {
+      await prefs.remove(_startupTabKey);
+    } else {
+      await prefs.setString(_startupTabKey, startupTab.name);
+    }
   }
 
   Future<void> setEnabledButtons(List<NavBarButton> buttons) async {
     if (buttons.isEmpty) return;
     if (!await _readyForMutation()) return;
     if (_buttonsEqual(state.enabledButtons, buttons)) return;
-    state = state.copyWith(enabledButtons: buttons);
+    final startupTab = state.startupTab;
+    state = state.copyWith(
+      enabledButtons: buttons,
+      startupTab: startupTab != null && !buttons.contains(startupTab)
+          ? null
+          : startupTab,
+    );
     await _persist();
   }
 
   Future<void> toggleButton(NavBarButton button) async {
     if (!await _readyForMutation()) return;
     final updated = List<NavBarButton>.from(state.enabledButtons);
+    var startupTab = state.startupTab;
     if (updated.contains(button)) {
       if (updated.length == 1) return;
       updated.remove(button);
+      if (startupTab == button) startupTab = null;
     } else {
       updated.add(button);
     }
-    state = state.copyWith(enabledButtons: updated);
+    state = state.copyWith(enabledButtons: updated, startupTab: startupTab);
+    await _persist();
+  }
+
+  Future<void> setStartupTab(NavBarButton? button) async {
+    if (!await _readyForMutation()) return;
+    if (button != null && !state.enabledButtons.contains(button)) return;
+    if (state.startupTab == button) return;
+    state = state.copyWith(startupTab: button);
     await _persist();
   }
 
@@ -209,3 +245,9 @@ final navBarConfigProvider =
     NotifierProvider<NavBarConfigNotifier, NavBarConfig>(
       NavBarConfigNotifier.new,
     );
+
+/// Resolves once the saved navigation layout is available, before the main
+/// shell chooses its initial tab.
+final navBarConfigReadyProvider = FutureProvider<void>((ref) async {
+  await ref.read(navBarConfigProvider.notifier).ready;
+});
