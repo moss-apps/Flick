@@ -1,5 +1,8 @@
 pub mod dff_decoder;
+pub mod dsdiff;
 pub mod dsf_decoder;
+pub mod dst;
+pub mod dst_dff_decoder;
 pub mod wavpack_decoder;
 
 use anyhow::Result;
@@ -143,6 +146,24 @@ pub trait DsdFormatDecoder: Send {
     }
 }
 
+fn open_dff_decoder(path: &Path) -> Result<Box<dyn DsdFormatDecoder>> {
+    match dff_decoder::DffDecoder::open(path) {
+        Ok(decoder) => Ok(Box::new(decoder)),
+        Err(raw_error) => {
+            // `dff-meta` rejects DST before it can describe the audio. Probe
+            // the container only after that failure so existing raw DFF
+            // behaviour is unchanged.
+            let info = match dsdiff::probe(path) {
+                Ok(info) if info.is_dst() => info,
+                Ok(_) => return Err(raw_error),
+                Err(_) => return Err(raw_error),
+            };
+            let decoder = dst_dff_decoder::DstDffDecoder::open_with_info(path, info)?;
+            Ok(Box::new(decoder))
+        }
+    }
+}
+
 pub fn open_dsd_decoder(path: &Path) -> Result<Box<dyn DsdFormatDecoder>> {
     let ext = path
         .extension()
@@ -155,10 +176,7 @@ pub fn open_dsd_decoder(path: &Path) -> Result<Box<dyn DsdFormatDecoder>> {
             let decoder = dsf_decoder::DsfDecoder::open(path)?;
             Ok(Box::new(decoder))
         }
-        "dff" => {
-            let decoder = dff_decoder::DffDecoder::open(path)?;
-            Ok(Box::new(decoder))
-        }
+        "dff" => open_dff_decoder(path),
         "wv" => {
             let decoder = wavpack_decoder::WavpackDsdDecoder::open(path)?;
             Ok(Box::new(decoder))
