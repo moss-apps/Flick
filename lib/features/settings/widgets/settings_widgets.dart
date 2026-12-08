@@ -176,7 +176,7 @@ class ToggleSetting extends StatelessWidget {
           padding: const EdgeInsets.all(AppConstants.spacingLg),
           child: Row(
             children: [
-              _SettingsIcon(
+              SettingsIcon(
                 icon: icon,
                 asset: iconAsset,
                 assetColor: iconAssetColor,
@@ -255,7 +255,7 @@ class NavigationSetting extends StatelessWidget {
           padding: const EdgeInsets.all(AppConstants.spacingLg),
           child: Row(
             children: [
-              _SettingsIcon(icon: icon),
+              SettingsIcon(icon: icon),
               const SizedBox(width: AppConstants.spacingMd),
               Expanded(
                 child: Column(
@@ -316,7 +316,7 @@ class InfoSetting extends StatelessWidget {
       padding: const EdgeInsets.all(AppConstants.spacingLg),
       child: Row(
         children: [
-          _SettingsIcon(icon: icon),
+          SettingsIcon(icon: icon),
           const SizedBox(width: AppConstants.spacingMd),
           Expanded(
             child: Column(
@@ -478,7 +478,7 @@ class SelectionSetting extends StatelessWidget {
           padding: const EdgeInsets.all(AppConstants.spacingLg),
           child: Row(
             children: [
-              _SettingsIcon(
+              SettingsIcon(
                 icon: icon,
                 asset: iconAsset,
                 assetColor: iconAssetColor,
@@ -573,7 +573,7 @@ class ActionButton extends StatelessWidget {
           padding: const EdgeInsets.all(AppConstants.spacingLg),
           child: Row(
             children: [
-              _SettingsIcon(
+              SettingsIcon(
                 icon: icon,
                 color:
                     onTap != null
@@ -719,7 +719,7 @@ class SliderSetting extends StatelessWidget {
         children: [
           Row(
             children: [
-              _SettingsIcon(icon: icon),
+              SettingsIcon(icon: icon),
               const SizedBox(width: AppConstants.spacingMd),
               Expanded(
                 child: Column(
@@ -802,8 +802,9 @@ class SliderSetting extends StatelessWidget {
 }
 
 /// Small icon container used by every settings tile.
-class _SettingsIcon extends StatelessWidget {
-  const _SettingsIcon({
+class SettingsIcon extends StatelessWidget {
+  const SettingsIcon({
+    super.key,
     required this.icon,
     this.asset,
     this.color,

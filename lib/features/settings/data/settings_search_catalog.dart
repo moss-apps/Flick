@@ -636,6 +636,13 @@ List<SettingsSearchPage> buildSettingsSearchCatalog() {
           ('horizontalReach', l10n.horizontalReach),
           ('itemSpacing', l10n.itemSpacing),
         ]),
+        _section(
+          'orbitSide',
+          l10n.orbitSide,
+          [],
+          keywords:
+              'right hand left hand ${l10n.orbitLeftSide} ${l10n.orbitRightSide}',
+        ),
         _section('sizing', l10n.sizing, [
           ('cardSize', l10n.cardSize),
           ('cardWidth', l10n.cardWidth),
