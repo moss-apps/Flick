@@ -6264,6 +6264,29 @@
       "source": { "type": "String" }
     }
   },
+  "lyricsSourceRateLimited": "Se alcanzó el límite de {source}. Inténtalo más tarde o elige otra fuente.",
+  "@lyricsSourceRateLimited": {
+    "description": "lib/features/player/widgets/online_lyrics_search_sheet.dart",
+    "placeholders": {
+      "source": { "type": "String" }
+    }
+  },
+  "betterLyrics": "Better Lyrics",
+  "@betterLyrics": {
+    "description": "lib/features/player/widgets/online_lyrics_search_sheet.dart"
+  },
+  "kugou": "KuGou",
+  "@kugou": {
+    "description": "lib/features/player/widgets/online_lyrics_search_sheet.dart"
+  },
+  "qqMusic": "QQ Music",
+  "@qqMusic": {
+    "description": "lib/features/player/widgets/online_lyrics_search_sheet.dart"
+  },
+  "betterLyricsKeyRequired": "Better Lyrics no tiene esta pista en caché y requiere una clave de API. Elige otra fuente.",
+  "@betterLyricsKeyRequired": {
+    "description": "lib/features/player/widgets/online_lyrics_search_sheet.dart"
+  },
   "lyricsExported": "Letras guardadas.",
   "@lyricsExported": {
     "description": "lib/features/player/widgets/online_lyrics_search_sheet.dart"
@@ -10725,7 +10748,7 @@
   "@theAppDoesNotKnowinglyCollect": {
     "description": "lib/features/settings/screens/privacy_policy_screen.dart:81"
   },
-  "theAppQueriesPublicApisMusicbrainz": "La app consulta API públicas (MusicBrainz/Cover Art Archive, iTunes/Apple Music, Deezer y LRCLib) para encontrar portadas, metadatos y letras. Las búsquedas usan metadatos locales de música y el contenido descargado se guarda en caché local.",
+  "theAppQueriesPublicApisMusicbrainz": "La app consulta API públicas (MusicBrainz/Cover Art Archive, iTunes/Apple Music, Deezer, LRCLib, lyrics.ovh y Better Lyrics) para encontrar portadas, metadatos y letras. Las búsquedas usan metadatos locales de música y el contenido descargado se guarda en caché local.",
   "@theAppQueriesPublicApisMusicbrainz": {
     "description": "lib/features/settings/screens/privacy_policy_screen.dart:66"
   },

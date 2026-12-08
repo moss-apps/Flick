@@ -4822,6 +4822,24 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String lyricsSourceRateLimited(String source) {
+    return '$source 已达到请求限制。请稍后重试或选择其他来源。';
+  }
+
+  @override
+  String get betterLyrics => 'Better Lyrics';
+
+  @override
+  String get kugou => 'KuGou';
+
+  @override
+  String get qqMusic => 'QQ Music';
+
+  @override
+  String get betterLyricsKeyRequired =>
+      'Better Lyrics 未缓存此曲目，需要 API 密钥。请选择其他来源。';
+
+  @override
   String get lyricsExported => '歌词已保存。';
 
   @override
@@ -7987,7 +8005,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get theAppQueriesPublicApisMusicbrainz =>
-      '应用会查询公开 API（MusicBrainz/Cover Art Archive、iTunes/Apple Music、Deezer 和 LRCLib）以查找专辑封面、元数据和歌词。搜索使用本地音乐元数据，下载的内容会缓存在本地。';
+      '应用会查询公开 API（MusicBrainz/Cover Art Archive、iTunes/Apple Music、Deezer、LRCLib、lyrics.ovh 和 Better Lyrics）以查找专辑封面、元数据和歌词。搜索使用本地音乐元数据，下载的内容会缓存在本地。';
 
   @override
   String get theAudioEngineDeterminesHowYour =>

@@ -8853,6 +8853,36 @@ abstract class AppLocalizations {
   /// lib/features/player/widgets/online_lyrics_search_sheet.dart
   ///
   /// In en, this message translates to:
+  /// **'Rate limited by {source}. Try again later or choose another source.'**
+  String lyricsSourceRateLimited(String source);
+
+  /// lib/features/player/widgets/online_lyrics_search_sheet.dart
+  ///
+  /// In en, this message translates to:
+  /// **'Better Lyrics'**
+  String get betterLyrics;
+
+  /// lib/features/player/widgets/online_lyrics_search_sheet.dart
+  ///
+  /// In en, this message translates to:
+  /// **'KuGou'**
+  String get kugou;
+
+  /// lib/features/player/widgets/online_lyrics_search_sheet.dart
+  ///
+  /// In en, this message translates to:
+  /// **'QQ Music'**
+  String get qqMusic;
+
+  /// lib/features/player/widgets/online_lyrics_search_sheet.dart
+  ///
+  /// In en, this message translates to:
+  /// **'This track is not cached by Better Lyrics and needs an API key. Try another source.'**
+  String get betterLyricsKeyRequired;
+
+  /// lib/features/player/widgets/online_lyrics_search_sheet.dart
+  ///
+  /// In en, this message translates to:
   /// **'Lyrics saved.'**
   String get lyricsExported;
 
@@ -14637,7 +14667,7 @@ abstract class AppLocalizations {
   /// lib/features/settings/screens/privacy_policy_screen.dart:66
   ///
   /// In en, this message translates to:
-  /// **'The app queries public APIs (MusicBrainz/Cover Art Archive, iTunes/Apple Music, Deezer, and LRCLib) to find album art, metadata, and lyrics. Searches use local music metadata, and downloaded content is cached locally.'**
+  /// **'The app queries public APIs (MusicBrainz/Cover Art Archive, iTunes/Apple Music, Deezer, LRCLib, lyrics.ovh, and Better Lyrics) to find album art, metadata, and lyrics. Searches use local music metadata, and downloaded content is cached locally.'**
   String get theAppQueriesPublicApisMusicbrainz;
 
   /// lib/features/menu/screens/menu_screen.dart:473

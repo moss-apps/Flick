@@ -5250,6 +5250,24 @@ class AppLocalizationsTl extends AppLocalizations {
   }
 
   @override
+  String lyricsSourceRateLimited(String source) {
+    return 'Naabot ang limitasyon ng $source. Subukan mamaya o pumili ng ibang source.';
+  }
+
+  @override
+  String get betterLyrics => 'Better Lyrics';
+
+  @override
+  String get kugou => 'KuGou';
+
+  @override
+  String get qqMusic => 'QQ Music';
+
+  @override
+  String get betterLyricsKeyRequired =>
+      'Wala sa cache ng Better Lyrics ang awit na ito at nangangailangan ito ng API key. Pumili ng ibang source.';
+
+  @override
   String get lyricsExported => 'Na-save ang lirika.';
 
   @override
@@ -8737,7 +8755,7 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get theAppQueriesPublicApisMusicbrainz =>
-      'Naghahanap ang app sa mga pampublikong API (MusicBrainz/Cover Art Archive, iTunes/Apple Music, Deezer, at LRCLib) ng album art, metadata, at lyrics. Metadata ng lokal na musika ang gamit sa paghahanap, at lokal na naka-cache ang mga na-download na nilalaman.';
+      'Naghahanap ang app sa mga pampublikong API (MusicBrainz/Cover Art Archive, iTunes/Apple Music, Deezer, at LRCLib, lyrics.ovh, at Better Lyrics) ng album art, metadata, at lyrics. Metadata ng lokal na musika ang gamit sa paghahanap, at lokal na naka-cache ang mga na-download na nilalaman.';
 
   @override
   String get theAudioEngineDeterminesHowYour =>

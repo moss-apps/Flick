@@ -6278,6 +6278,29 @@
       "source": { "type": "String" }
     }
   },
+  "lyricsSourceRateLimited": "Limite atteinte pour {source}. Réessayez plus tard ou choisissez une autre source.",
+  "@lyricsSourceRateLimited": {
+    "description": "lib/features/player/widgets/online_lyrics_search_sheet.dart",
+    "placeholders": {
+      "source": { "type": "String" }
+    }
+  },
+  "betterLyrics": "Better Lyrics",
+  "@betterLyrics": {
+    "description": "lib/features/player/widgets/online_lyrics_search_sheet.dart"
+  },
+  "kugou": "KuGou",
+  "@kugou": {
+    "description": "lib/features/player/widgets/online_lyrics_search_sheet.dart"
+  },
+  "qqMusic": "QQ Music",
+  "@qqMusic": {
+    "description": "lib/features/player/widgets/online_lyrics_search_sheet.dart"
+  },
+  "betterLyricsKeyRequired": "Ce titre n’est pas en cache sur Better Lyrics et nécessite une clé API. Choisissez une autre source.",
+  "@betterLyricsKeyRequired": {
+    "description": "lib/features/player/widgets/online_lyrics_search_sheet.dart"
+  },
   "lyricsExported": "Paroles enregistrées.",
   "@lyricsExported": {
     "description": "lib/features/player/widgets/online_lyrics_search_sheet.dart"
@@ -10739,7 +10762,7 @@
   "@theAppDoesNotKnowinglyCollect": {
     "description": "lib/features/settings/screens/privacy_policy_screen.dart:81"
   },
-  "theAppQueriesPublicApisMusicbrainz": "L’application interroge des API publiques (MusicBrainz/Cover Art Archive, iTunes/Apple Music, Deezer et LRCLIB) pour trouver des pochettes, des métadonnées et des paroles. Les recherches utilisent les métadonnées musicales locales, et le contenu téléchargé est mis en cache localement.",
+  "theAppQueriesPublicApisMusicbrainz": "L’application interroge des API publiques (MusicBrainz/Cover Art Archive, iTunes/Apple Music, Deezer, LRCLIB, lyrics.ovh et Better Lyrics) pour trouver des pochettes, des métadonnées et des paroles. Les recherches utilisent les métadonnées musicales locales, et le contenu téléchargé est mis en cache localement.",
   "@theAppQueriesPublicApisMusicbrainz": {
     "description": "lib/features/settings/screens/privacy_policy_screen.dart:66"
   },
