@@ -18,7 +18,14 @@ import 'package:flick/widgets/common/glass_bottom_sheet.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flick/l10n/english_l10n.dart';
 
-enum _LyricsSourceChoice { auto, lrclib, lyricsOvh }
+enum _LyricsSourceChoice {
+  auto,
+  lrclib,
+  lyricsOvh,
+  betterLyrics,
+  kugou,
+  qqMusic,
+}
 
 class OnlineLyricsSearchSheet extends StatefulWidget {
   final Song song;
@@ -131,12 +138,28 @@ class _OnlineLyricsSearchSheetState extends State<OnlineLyricsSearchSheet>
     _LyricsSourceChoice.auto => null,
     _LyricsSourceChoice.lrclib => OnlineLyricsProvider.lrclib,
     _LyricsSourceChoice.lyricsOvh => OnlineLyricsProvider.lyricsOvh,
+    _LyricsSourceChoice.betterLyrics => OnlineLyricsProvider.betterLyrics,
+    _LyricsSourceChoice.kugou => OnlineLyricsProvider.kugou,
+    _LyricsSourceChoice.qqMusic => OnlineLyricsProvider.qqMusic,
   };
 
-  String _providerLabel(OnlineLyricsProvider provider) =>
-      provider == OnlineLyricsProvider.lrclib
-      ? l10n.lrclib
-      : provider.displayName;
+  String _providerLabel(OnlineLyricsProvider provider) => switch (provider) {
+    OnlineLyricsProvider.lrclib => l10n.lrclib,
+    OnlineLyricsProvider.lyricsOvh => 'lyrics.ovh',
+    OnlineLyricsProvider.betterLyrics => l10n.betterLyrics,
+    OnlineLyricsProvider.kugou => l10n.kugou,
+    OnlineLyricsProvider.qqMusic => l10n.qqMusic,
+  };
+
+  String _sourceError(OnlineLyricsException exception) {
+    if (exception.isKeyRequired) {
+      return l10n.betterLyricsKeyRequired;
+    }
+    if (exception.isRateLimited) {
+      return l10n.lyricsSourceRateLimited(exception.provider.displayName);
+    }
+    return l10n.lyricsSourceUnavailable(exception.provider.displayName);
+  }
 
   Future<({OnlineLyricsResult? exact, List<OnlineLyricsResult> results})>
   _searchProvider(OnlineLyricsProvider provider) async {
@@ -147,6 +170,22 @@ class _OnlineLyricsSearchSheetState extends State<OnlineLyricsSearchSheet>
         provider: provider,
       );
       return (exact: results.isEmpty ? null : results.first, results: results);
+    }
+
+    if (provider.isBetterLyricsBacked) {
+      final exact = await _onlineService.fetchExact(
+        artist: widget.song.artist,
+        title: widget.song.title,
+        album: widget.song.album,
+        duration: widget.song.duration,
+        provider: provider,
+      );
+      return (
+        exact: exact,
+        results: exact == null
+            ? <OnlineLyricsResult>[]
+            : <OnlineLyricsResult>[exact],
+      );
     }
 
     // Run exact + fuzzy in parallel — both hit LRCLIB independently, so the
@@ -223,10 +262,10 @@ class _OnlineLyricsSearchSheetState extends State<OnlineLyricsSearchSheet>
           exact = fallback.exact;
           results = fallback.results;
         } on OnlineLyricsException {
-          error = l10n.lyricsSourceUnavailable(e.provider.displayName);
+          error = _sourceError(e);
         }
       } else {
-        error = l10n.lyricsSourceUnavailable(e.provider.displayName);
+        error = _sourceError(e);
       }
     } catch (_) {
       error = l10n.lyricsSourceUnavailable(
@@ -287,7 +326,7 @@ class _OnlineLyricsSearchSheetState extends State<OnlineLyricsSearchSheet>
         }
       }
     } on OnlineLyricsException catch (e) {
-      error = l10n.lyricsSourceUnavailable(e.provider.displayName);
+      error = _sourceError(e);
     } catch (_) {
       error = l10n.lyricsSourceUnavailable(
         (selected ?? OnlineLyricsProvider.lrclib).displayName,
@@ -307,7 +346,17 @@ class _OnlineLyricsSearchSheetState extends State<OnlineLyricsSearchSheet>
   }
 
   void _tryOtherSource() {
-    setState(() => _sourceChoice = _LyricsSourceChoice.lyricsOvh);
+    const order = [
+      _LyricsSourceChoice.lyricsOvh,
+      _LyricsSourceChoice.betterLyrics,
+      _LyricsSourceChoice.kugou,
+      _LyricsSourceChoice.qqMusic,
+    ];
+    final current = order.indexOf(_sourceChoice);
+    final next = current < 0
+        ? order.first
+        : order[(current + 1) % order.length];
+    setState(() => _sourceChoice = next);
     _doInitialSearch();
   }
 
@@ -643,6 +692,21 @@ class _OnlineLyricsSearchSheetState extends State<OnlineLyricsSearchSheet>
             chip(
               OnlineLyricsProvider.lyricsOvh.displayName,
               _LyricsSourceChoice.lyricsOvh,
+            ),
+            const SizedBox(width: 6),
+            chip(
+              _providerLabel(OnlineLyricsProvider.betterLyrics),
+              _LyricsSourceChoice.betterLyrics,
+            ),
+            const SizedBox(width: 6),
+            chip(
+              _providerLabel(OnlineLyricsProvider.kugou),
+              _LyricsSourceChoice.kugou,
+            ),
+            const SizedBox(width: 6),
+            chip(
+              _providerLabel(OnlineLyricsProvider.qqMusic),
+              _LyricsSourceChoice.qqMusic,
             ),
           ],
         ),
@@ -1154,7 +1218,7 @@ class _OnlineLyricsSearchSheetState extends State<OnlineLyricsSearchSheet>
                   ),
                 ),
               ),
-            if (_sourceChoice != _LyricsSourceChoice.lyricsOvh)
+            if (_sourceChoice != _LyricsSourceChoice.qqMusic)
               TextButton.icon(
                 onPressed: _tryOtherSource,
                 icon: Icon(

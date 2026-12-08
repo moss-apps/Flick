@@ -2263,6 +2263,18 @@ abstract class AppLocalizations {
   /// **'Automatic'**
   String get automatic;
 
+  /// Settings toggle for the album completeness overlay icon.
+  ///
+  /// In en, this message translates to:
+  /// **'Album completeness badge'**
+  String get albumCompletenessBadge;
+
+  /// Subtitle for the album completeness badge toggle.
+  ///
+  /// In en, this message translates to:
+  /// **'Show the status icon in the bottom-right corner of album artwork'**
+  String get albumCompletenessBadgeDescription;
+
   /// lib/features/settings/screens/app_info_settings_screen.dart:173
   ///
   /// In en, this message translates to:
@@ -7573,6 +7585,12 @@ abstract class AppLocalizations {
   /// **'How far the arc opens from the left edge'**
   String get howFarTheArcOpensFrom;
 
+  /// Horizontal Reach description for the right-side portrait Orbit.
+  ///
+  /// In en, this message translates to:
+  /// **'How far the arc opens from the right edge'**
+  String get howFarTheArcOpensFromRight;
+
   /// lib/features/settings/screens/orbit_settings_screen.dart:126
   ///
   /// In en, this message translates to:
@@ -8837,6 +8855,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not reach {source}. Try again or choose another source.'**
   String lyricsSourceUnavailable(String source);
+
+  /// lib/features/player/widgets/online_lyrics_search_sheet.dart
+  ///
+  /// In en, this message translates to:
+  /// **'Rate limited by {source}. Try again later or choose another source.'**
+  String lyricsSourceRateLimited(String source);
+
+  /// lib/features/player/widgets/online_lyrics_search_sheet.dart
+  ///
+  /// In en, this message translates to:
+  /// **'Better Lyrics'**
+  String get betterLyrics;
+
+  /// lib/features/player/widgets/online_lyrics_search_sheet.dart
+  ///
+  /// In en, this message translates to:
+  /// **'KuGou'**
+  String get kugou;
+
+  /// lib/features/player/widgets/online_lyrics_search_sheet.dart
+  ///
+  /// In en, this message translates to:
+  /// **'QQ Music'**
+  String get qqMusic;
+
+  /// lib/features/player/widgets/online_lyrics_search_sheet.dart
+  ///
+  /// In en, this message translates to:
+  /// **'This track is not cached by Better Lyrics and needs an API key. Try another source.'**
+  String get betterLyricsKeyRequired;
 
   /// lib/features/player/widgets/online_lyrics_search_sheet.dart
   ///
@@ -10350,6 +10398,12 @@ abstract class AppLocalizations {
   /// **'Layout Profile'**
   String get orbitLayoutProfile;
 
+  /// Option to curve portrait Orbit toward the physical left edge.
+  ///
+  /// In en, this message translates to:
+  /// **'Left side'**
+  String get orbitLeftSide;
+
   /// Explains when the portrait orbit profile is applied.
   ///
   /// In en, this message translates to:
@@ -10374,11 +10428,29 @@ abstract class AppLocalizations {
   /// **'Show preview'**
   String get orbitPreviewShow;
 
+  /// Option to curve portrait Orbit toward the physical right edge.
+  ///
+  /// In en, this message translates to:
+  /// **'Right side'**
+  String get orbitRightSide;
+
   /// Header for orbit visuals shared by both orientation profiles.
   ///
   /// In en, this message translates to:
   /// **'Shared Visuals'**
   String get orbitSharedVisuals;
+
+  /// Setting for which physical edge portrait Orbit curves toward.
+  ///
+  /// In en, this message translates to:
+  /// **'Orbit Side'**
+  String get orbitSide;
+
+  /// Subtitle explaining the Orbit Side choice.
+  ///
+  /// In en, this message translates to:
+  /// **'Which edge the orbit arc opens toward'**
+  String get orbitSideHint;
 
   /// lib/features/playlists/screens/playlist_detail_screen.dart:604
   ///
@@ -13956,6 +14028,18 @@ abstract class AppLocalizations {
   /// **'SORT BY'**
   String get sortBy;
 
+  /// Settings row that chooses which tab opens when the app starts.
+  ///
+  /// In en, this message translates to:
+  /// **'Startup tab'**
+  String get startupTab;
+
+  /// Subtitle for automatic startup tab selection.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the default tab when Flick starts'**
+  String get startupTabAutomaticDescription;
+
   /// lib/providers/tutorial_provider.dart:27
   ///
   /// In en, this message translates to:
@@ -14613,7 +14697,7 @@ abstract class AppLocalizations {
   /// lib/features/settings/screens/privacy_policy_screen.dart:66
   ///
   /// In en, this message translates to:
-  /// **'The app queries public APIs (MusicBrainz/Cover Art Archive, iTunes/Apple Music, Deezer, and LRCLib) to find album art, metadata, and lyrics. Searches use local music metadata, and downloaded content is cached locally.'**
+  /// **'The app queries public APIs (MusicBrainz/Cover Art Archive, iTunes/Apple Music, Deezer, LRCLib, lyrics.ovh, and Better Lyrics) to find album art, metadata, and lyrics. Searches use local music metadata, and downloaded content is cached locally.'**
   String get theAppQueriesPublicApisMusicbrainz;
 
   /// lib/features/menu/screens/menu_screen.dart:473
@@ -16437,6 +16521,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Year'**
   String get year;
+
+  /// Album sort option that orders albums by release year, newest first.
+  ///
+  /// In en, this message translates to:
+  /// **'Release year'**
+  String get releaseYear;
 
   /// lib/data/repositories/recently_played_repository.dart:17
   ///

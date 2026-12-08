@@ -1225,6 +1225,14 @@
   "@automatic": {
     "description": "lib/features/settings/screens/bluetooth_settings_screen.dart:311"
   },
+  "albumCompletenessBadge": "Album completeness badge",
+  "@albumCompletenessBadge": {
+    "description": "Settings toggle for the album completeness overlay icon."
+  },
+  "albumCompletenessBadgeDescription": "Show the status icon in the bottom-right corner of album artwork",
+  "@albumCompletenessBadgeDescription": {
+    "description": "Subtitle for the album completeness badge toggle."
+  },
   "automaticUpdateChecks": "Automatic Update Checks",
   "@automaticUpdateChecks": {
     "description": "lib/features/settings/screens/app_info_settings_screen.dart:173"
@@ -5224,6 +5232,10 @@
   "@howFarTheArcOpensFrom": {
     "description": "lib/features/settings/screens/orbit_settings_screen.dart:51"
   },
+  "howFarTheArcOpensFromRight": "How far the arc opens from the right edge",
+  "@howFarTheArcOpensFromRight": {
+    "description": "Horizontal Reach description for the right-side portrait Orbit."
+  },
   "howMuchSideCardsShrinkAway": "How much side cards shrink away from center",
   "@howMuchSideCardsShrinkAway": {
     "description": "lib/features/settings/screens/orbit_settings_screen.dart:126"
@@ -6263,6 +6275,29 @@
     "placeholders": {
       "source": { "type": "String" }
     }
+  },
+  "lyricsSourceRateLimited": "Rate limited by {source}. Try again later or choose another source.",
+  "@lyricsSourceRateLimited": {
+    "description": "lib/features/player/widgets/online_lyrics_search_sheet.dart",
+    "placeholders": {
+      "source": { "type": "String" }
+    }
+  },
+  "betterLyrics": "Better Lyrics",
+  "@betterLyrics": {
+    "description": "lib/features/player/widgets/online_lyrics_search_sheet.dart"
+  },
+  "kugou": "KuGou",
+  "@kugou": {
+    "description": "lib/features/player/widgets/online_lyrics_search_sheet.dart"
+  },
+  "qqMusic": "QQ Music",
+  "@qqMusic": {
+    "description": "lib/features/player/widgets/online_lyrics_search_sheet.dart"
+  },
+  "betterLyricsKeyRequired": "This track is not cached by Better Lyrics and needs an API key. Try another source.",
+  "@betterLyricsKeyRequired": {
+    "description": "lib/features/player/widgets/online_lyrics_search_sheet.dart"
   },
   "lyricsExported": "Lyrics saved.",
   "@lyricsExported": {
@@ -7445,6 +7480,10 @@
   "@orbitLayoutProfile": {
     "description": "Header for choosing the portrait or landscape orbit profile."
   },
+  "orbitLeftSide": "Left side",
+  "@orbitLeftSide": {
+    "description": "Option to curve portrait Orbit toward the physical left edge."
+  },
   "orbitPortraitHint": "Used when the app window is taller than it is wide.",
   "@orbitPortraitHint": {
     "description": "Explains when the portrait orbit profile is applied."
@@ -7461,9 +7500,21 @@
   "@orbitPreviewShow": {
     "description": "Tooltip for expanding the orbit preview."
   },
+  "orbitRightSide": "Right side",
+  "@orbitRightSide": {
+    "description": "Option to curve portrait Orbit toward the physical right edge."
+  },
   "orbitSharedVisuals": "Shared Visuals",
   "@orbitSharedVisuals": {
     "description": "Header for orbit visuals shared by both orientation profiles."
+  },
+  "orbitSide": "Orbit Side",
+  "@orbitSide": {
+    "description": "Setting for which physical edge portrait Orbit curves toward."
+  },
+  "orbitSideHint": "Which edge the orbit arc opens toward",
+  "@orbitSideHint": {
+    "description": "Subtitle explaining the Orbit Side choice."
   },
   "otherPlaylists": "Other Playlists",
   "@otherPlaylists": {
@@ -10244,6 +10295,14 @@
   "@sortBy": {
     "description": "lib/features/songs/screens/songs_screen.dart:2878"
   },
+  "startupTab": "Startup tab",
+  "@startupTab": {
+    "description": "Settings row that chooses which tab opens when the app starts."
+  },
+  "startupTabAutomaticDescription": "Use the default tab when Flick starts",
+  "@startupTabAutomaticDescription": {
+    "description": "Subtitle for automatic startup tab selection."
+  },
   "sortFilter": "Sort & Filter",
   "@sortFilter": {
     "description": "lib/providers/tutorial_provider.dart:27"
@@ -10725,7 +10784,7 @@
   "@theAppDoesNotKnowinglyCollect": {
     "description": "lib/features/settings/screens/privacy_policy_screen.dart:81"
   },
-  "theAppQueriesPublicApisMusicbrainz": "The app queries public APIs (MusicBrainz/Cover Art Archive, iTunes/Apple Music, Deezer, and LRCLib) to find album art, metadata, and lyrics. Searches use local music metadata, and downloaded content is cached locally.",
+  "theAppQueriesPublicApisMusicbrainz": "The app queries public APIs (MusicBrainz/Cover Art Archive, iTunes/Apple Music, Deezer, LRCLib, lyrics.ovh, and Better Lyrics) to find album art, metadata, and lyrics. Searches use local music metadata, and downloaded content is cached locally.",
   "@theAppQueriesPublicApisMusicbrainz": {
     "description": "lib/features/settings/screens/privacy_policy_screen.dart:66"
   },
@@ -12140,6 +12199,10 @@
   "year": "Year",
   "@year": {
     "description": "lib/features/player/widgets/song_metadata_sheet.dart:72"
+  },
+  "releaseYear": "Release year",
+  "@releaseYear": {
+    "description": "Album sort option that orders albums by release year, newest first."
   },
   "yearly": "Yearly",
   "@yearly": {

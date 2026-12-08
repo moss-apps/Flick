@@ -24,6 +24,9 @@ class AlbumArtBox extends ConsumerStatefulWidget {
   final ValueChanged<bool>? onVinylChanged;
   final bool showFrame;
 
+  /// Optional shortcut on the artwork itself, typically opening lyrics.
+  final VoidCallback? onLongPress;
+
   /// Gates Motion Art even when the user preference is enabled (for example
   /// for off-screen carousel pages).
   final bool motionArtEnabled;
@@ -37,6 +40,7 @@ class AlbumArtBox extends ConsumerStatefulWidget {
     this.initialVinyl = false,
     this.onVinylChanged,
     this.showFrame = true,
+    this.onLongPress,
     this.motionArtEnabled = true,
   });
 
@@ -68,6 +72,7 @@ class _AlbumArtBoxState extends ConsumerState<AlbumArtBox>
   static const double _hapticTickInterval = math.pi / 16;
   late final DoubleTapGestureRecognizer _doubleTapRecognizer;
   late final TapGestureRecognizer _singleTapRecognizer;
+  late final LongPressGestureRecognizer _longPressRecognizer;
   late final _RotationSeekRecognizer _rotationRecognizer;
 
   bool get _isPlaying => widget.playerService?.isPlayingNotifier.value ?? false;
@@ -102,6 +107,8 @@ class _AlbumArtBoxState extends ConsumerState<AlbumArtBox>
     _doubleTapRecognizer = DoubleTapGestureRecognizer()..onDoubleTap = _toggle;
     _singleTapRecognizer = TapGestureRecognizer()
       ..onTap = _handleVinylSingleTap;
+    _longPressRecognizer = LongPressGestureRecognizer()
+      ..onLongPress = () => widget.onLongPress?.call();
     _rotationRecognizer = _RotationSeekRecognizer(
       onStart: _onRotationStart,
       onUpdate: _onRotationUpdate,
@@ -170,6 +177,7 @@ class _AlbumArtBoxState extends ConsumerState<AlbumArtBox>
     widget.playerService?.isPlayingNotifier.removeListener(_onPlayingChanged);
     _doubleTapRecognizer.dispose();
     _singleTapRecognizer.dispose();
+    _longPressRecognizer.dispose();
     _rotationRecognizer.dispose();
     _outlineController.dispose();
     _seekAngleController.dispose();
@@ -420,6 +428,11 @@ class _AlbumArtBoxState extends ConsumerState<AlbumArtBox>
                 () => _singleTapRecognizer,
                 (_) {},
               ),
+          if (widget.onLongPress != null)
+            LongPressGestureRecognizer:
+                GestureRecognizerFactoryWithHandlers<
+                  LongPressGestureRecognizer
+                >(() => _longPressRecognizer, (_) {}),
           if (_isRotationEnabled)
             _RotationSeekRecognizer:
                 GestureRecognizerFactoryWithHandlers<_RotationSeekRecognizer>(

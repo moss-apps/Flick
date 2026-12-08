@@ -2,11 +2,12 @@ import 'package:flick/data/repositories/song_repository.dart';
 import 'package:flick/models/song.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-Song _song({required String artist, String? albumArtist}) => Song(
+Song _song({required String artist, String? albumArtist, int? year}) => Song(
   id: artist,
   title: 'T',
   artist: artist,
   albumArtist: albumArtist,
+  year: year,
   duration: Duration(seconds: 1),
   fileType: 'FLAC',
 );
@@ -37,6 +38,69 @@ void main() {
           _song(artist: 'Kendrick Lamar', albumArtist: 'ScHoolboy Q'),
         ),
         'ScHoolboy Q',
+      );
+    });
+  });
+
+  group('SongRepository.releaseYearForSongs', () {
+    test('uses the first positive year in album order', () {
+      expect(
+        SongRepository.releaseYearForSongs([
+          _song(artist: 'A', year: null),
+          _song(artist: 'B', year: 0),
+          _song(artist: 'C', year: 1999),
+          _song(artist: 'D', year: 2004),
+        ]),
+        1999,
+      );
+    });
+
+    test('returns null when no track has a usable year', () {
+      expect(
+        SongRepository.releaseYearForSongs([
+          _song(artist: 'A'),
+          _song(artist: 'B', year: 0),
+        ]),
+        isNull,
+      );
+      expect(SongRepository.releaseYearForSongs(const []), isNull);
+    });
+  });
+
+  group('AlbumGroup.compareByReleaseYear', () {
+    AlbumGroup album(String name, String artist, int? year) => AlbumGroup(
+      key: name,
+      albumName: name,
+      albumArtist: artist,
+      songs: const [],
+      releaseYear: year,
+    );
+
+    test('sorts newest first with unknown years last', () {
+      final albums = [
+        album('No Year', 'A', null),
+        album('Old', 'A', 1970),
+        album('Zero', 'A', 0),
+        album('New', 'A', 2024),
+      ]..sort(AlbumGroup.compareByReleaseYear);
+
+      expect(
+        albums.map((album) => album.albumName),
+        ['New', 'Old', 'No Year', 'Zero'],
+      );
+    });
+
+    test('ties break by album name and then artist', () {
+      final albums = [
+        album('Zulu', 'Z', 2000),
+        album('Alpha', 'B', 2000),
+        album('Alpha', 'A', 2000),
+        album('Alpha', 'A', 1999),
+      ]..sort(AlbumGroup.compareByReleaseYear);
+
+      expect(
+        albums.map((album) => '${album.albumName}/${album.albumArtist}'),
+        ['Alpha/A', 'Alpha/B', 'Zulu/Z', 'Alpha/A'],
       );
     });
   });

@@ -87,6 +87,7 @@ final globalSearchResultsProvider =
         albumArtistsByKey[entry.key] ?? const {},
       ),
       songs: list,
+      releaseYear: SongRepository.releaseYearForSongs(list),
     );
   }).toList()
     ..sort((a, b) {

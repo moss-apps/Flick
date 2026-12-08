@@ -432,6 +432,7 @@ class SongsState {
           albumArtistsByKey[entry.key] ?? const {},
         ),
         songs: songsList,
+        releaseYear: SongRepository.releaseYearForSongs(songsList),
       );
     }).toList();
 

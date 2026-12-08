@@ -134,6 +134,19 @@ class InterfaceSettingsScreen extends ConsumerWidget {
               ),
               const SettingsDivider(),
               ToggleSetting(
+                icon: LucideIcons.badgeCheck,
+                title: l10n.englishForFilipino.albumCompletenessBadge,
+                subtitle:
+                    l10n.englishForFilipino.albumCompletenessBadgeDescription,
+                value: appPreferences.albumCompletenessBadgeEnabled,
+                onChanged: (value) {
+                  ref
+                      .read(appPreferencesProvider.notifier)
+                      .setAlbumCompletenessBadgeEnabled(value);
+                },
+              ),
+              const SettingsDivider(),
+              ToggleSetting(
                 icon: LucideIcons.flame,
                 title: l10n.englishForFilipino.dayStreaks,
                 subtitle: l10n.trackConsecutiveListeningDaysAndShow,

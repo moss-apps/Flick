@@ -1197,6 +1197,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get automatic => '自动';
 
   @override
+  String get albumCompletenessBadge => '专辑完整度标记';
+
+  @override
+  String get albumCompletenessBadgeDescription => '在专辑封面右下角显示状态图标';
+
+  @override
   String get automaticUpdateChecks => '自动检查更新';
 
   @override
@@ -4113,6 +4119,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get howFarTheArcOpensFrom => '弧线从左边延伸的距离';
 
   @override
+  String get howFarTheArcOpensFromRight => '弧线从右边延伸的距离';
+
+  @override
   String get howMuchSideCardsShrinkAway => '侧边卡片相对中心缩小的程度';
 
   @override
@@ -4814,6 +4823,24 @@ class AppLocalizationsZh extends AppLocalizations {
   String lyricsSourceUnavailable(String source) {
     return '无法连接 $source。请重试或选择其他来源。';
   }
+
+  @override
+  String lyricsSourceRateLimited(String source) {
+    return '$source 已达到请求限制。请稍后重试或选择其他来源。';
+  }
+
+  @override
+  String get betterLyrics => 'Better Lyrics';
+
+  @override
+  String get kugou => 'KuGou';
+
+  @override
+  String get qqMusic => 'QQ Music';
+
+  @override
+  String get betterLyricsKeyRequired =>
+      'Better Lyrics 未缓存此曲目，需要 API 密钥。请选择其他来源。';
 
   @override
   String get lyricsExported => '歌词已保存。';
@@ -5646,6 +5673,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get orbitLayoutProfile => '布局配置';
 
   @override
+  String get orbitLeftSide => '左侧';
+
+  @override
   String get orbitPortraitHint => '当应用窗口高大于宽时使用。';
 
   @override
@@ -5658,7 +5688,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get orbitPreviewShow => '显示预览';
 
   @override
+  String get orbitRightSide => '右侧';
+
+  @override
   String get orbitSharedVisuals => '共享视觉效果';
+
+  @override
+  String get orbitSide => '轨道所在侧';
+
+  @override
+  String get orbitSideHint => '轨道弧线向哪一侧展开';
 
   @override
   String get otherPlaylists => '其他播放列表';
@@ -7624,6 +7663,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get sortBy => '排序方式';
 
   @override
+  String get startupTab => '启动标签页';
+
+  @override
+  String get startupTabAutomaticDescription => 'Flick 启动时使用默认标签页';
+
+  @override
   String get sortFilter => '排序与筛选';
 
   @override
@@ -7975,7 +8020,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get theAppQueriesPublicApisMusicbrainz =>
-      '应用会查询公开 API（MusicBrainz/Cover Art Archive、iTunes/Apple Music、Deezer 和 LRCLib）以查找专辑封面、元数据和歌词。搜索使用本地音乐元数据，下载的内容会缓存在本地。';
+      '应用会查询公开 API（MusicBrainz/Cover Art Archive、iTunes/Apple Music、Deezer、LRCLib、lyrics.ovh 和 Better Lyrics）以查找专辑封面、元数据和歌词。搜索使用本地音乐元数据，下载的内容会缓存在本地。';
 
   @override
   String get theAudioEngineDeterminesHowYour =>
@@ -9012,6 +9057,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get year => '年份';
+
+  @override
+  String get releaseYear => '发行年份';
 
   @override
   String get yearly => '每年';

@@ -211,14 +211,7 @@ class _AlbumDetailScreenState extends ConsumerState<AlbumDetailScreen>
     return '${minutes}m';
   }
 
-  int? get _albumYear {
-    for (final song in widget.songs) {
-      if (song.year != null && song.year! > 0) {
-        return song.year;
-      }
-    }
-    return null;
-  }
+  int? get _albumYear => SongRepository.releaseYearForSongs(widget.songs);
 
   String? get _albumGenre {
     for (final song in widget.songs) {

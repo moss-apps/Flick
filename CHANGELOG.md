@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Issue #451
+
+- **Lyrics on the player** — long-press the active album artwork in portrait or landscape to open the existing lyrics panel. The configurable Lyrics action remains available.
+- **Startup tab** — Settings → Interface → Bottom Bar now offers Automatic or any enabled tab as the cold-start destination.
+- **Visibility controls** — the existing Library Glance Card and Floating Island toggles remain, and album tiles gain an on/off preference for the bottom-right completeness badge.
+- **Release-year sorting** — Albums and the Songs album view can sort newest first by release year, with unknown years last.
+- **More lyrics sources** — the online lyrics sheet adds Better Lyrics, KuGou, and QQ Music as explicit sources. Better Lyrics TTML and QQ Music QRC word timings are normalized into Flick’s synced lyrics, and KuGou LRC is preserved line-for-line. Auto remains LRCLIB → lyrics.ovh.
+
 ## 0.24.0-beta.1 (2026-12-06)
 
 App Router for another app's playback through Flick's USB output, Android Auto, Discord Rich Presence, Diffuse fluid backgrounds, a resizable Now Playing home widget, in-app USB exclusive routing with reconnect recovery and hardware volume, French localization with a searchable language picker, a guided onboarding tour with inline music import, new lyrics sources with on-device romanization and tag embedding, plus scanning, privacy, stability, and interface refinements.

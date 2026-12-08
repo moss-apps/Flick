@@ -3,9 +3,11 @@ import 'package:flick/widgets/common/flick_snackbar.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flick/core/constants/app_constants.dart';
+import 'package:flick/core/theme/adaptive_color_provider.dart';
 import 'package:flick/core/utils/adaptive_layout.dart';
 import 'package:flick/providers/app_preferences_provider.dart';
 import 'package:flick/features/settings/widgets/orbit_preview.dart';
+import 'package:flick/features/settings/widgets/settings_scroll_target.dart';
 import 'package:flick/features/settings/widgets/settings_widgets.dart';
 import 'package:flick/l10n/settings_l10n.dart';
 import 'package:flick/models/orbit_card_background_style.dart';
@@ -35,6 +37,7 @@ class _OrbitSettingsScreenState extends ConsumerState<OrbitSettingsScreen> {
     _profileInitialized = true;
     _profile =
         widget.initialSection == 'cardBackground' ||
+            widget.initialSection == 'orbitSide' ||
             !AdaptiveLayout.isWide(MediaQuery.sizeOf(context))
         ? _OrbitLayoutProfile.portrait
         : _OrbitLayoutProfile.landscape;
@@ -119,6 +122,77 @@ class _OrbitSettingsScreenState extends ConsumerState<OrbitSettingsScreen> {
           ),
           SettingsCard(
             children: [
+              if (!_landscape) ...[
+                SettingsSectionAnchor(
+                  id: 'orbitSide',
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppConstants.spacingLg,
+                      AppConstants.spacingMd,
+                      AppConstants.spacingMd,
+                      AppConstants.spacingSm,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            const SettingsIcon(
+                              icon: LucideIcons.flipHorizontal,
+                            ),
+                            const SizedBox(width: AppConstants.spacingMd),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    l10n.orbitSide,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleMedium
+                                        ?.copyWith(
+                                          color: context.adaptiveTextPrimary,
+                                        ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    l10n.orbitSideHint,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodyMedium
+                                        ?.copyWith(
+                                          color: context.adaptiveTextTertiary,
+                                        ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: AppConstants.spacingSm),
+                        Wrap(
+                          spacing: AppConstants.spacingSm,
+                          children: [
+                            ChoiceChip(
+                              label: Text(l10n.orbitLeftSide),
+                              selected: !prefs.orbitPortraitOnRight,
+                              onSelected: (_) =>
+                                  notifier.setOrbitPortraitOnRight(false),
+                            ),
+                            ChoiceChip(
+                              label: Text(l10n.orbitRightSide),
+                              selected: prefs.orbitPortraitOnRight,
+                              onSelected: (_) =>
+                                  notifier.setOrbitPortraitOnRight(true),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SettingsDivider(),
+              ],
               SliderSetting(
                 icon: LucideIcons.radius,
                 title: l10n.englishForFilipino.curvature,
@@ -151,7 +225,9 @@ class _OrbitSettingsScreenState extends ConsumerState<OrbitSettingsScreen> {
                 SliderSetting(
                   icon: LucideIcons.moveHorizontal,
                   title: l10n.englishForFilipino.horizontalReach,
-                  subtitle: l10n.howFarTheArcOpensFrom,
+                  subtitle: prefs.orbitPortraitOnRight
+                      ? l10n.howFarTheArcOpensFromRight
+                      : l10n.howFarTheArcOpensFrom,
                   value: prefs.orbitCenterOffsetRatio,
                   displayValue: prefs.orbitCenterOffsetRatio.toStringAsFixed(2),
                   min: -1.0,

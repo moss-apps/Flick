@@ -3,17 +3,36 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import 'online_lyrics_parser.dart';
+
 enum OnlineLyricsProvider {
   lrclib,
-  lyricsOvh;
+  lyricsOvh,
+  betterLyrics,
+  kugou,
+  qqMusic;
 
   String get displayName => switch (this) {
     OnlineLyricsProvider.lrclib => 'LRCLIB',
     OnlineLyricsProvider.lyricsOvh => 'lyrics.ovh',
+    OnlineLyricsProvider.betterLyrics => 'Better Lyrics',
+    OnlineLyricsProvider.kugou => 'KuGou',
+    OnlineLyricsProvider.qqMusic => 'QQ Music',
   };
+
+  String? get betterLyricsPath => switch (this) {
+    OnlineLyricsProvider.betterLyrics => '/getLyrics',
+    OnlineLyricsProvider.kugou => '/kugou/getLyrics',
+    OnlineLyricsProvider.qqMusic => '/qq/getLyrics',
+    _ => null,
+  };
+
+  bool get isBetterLyricsBacked => betterLyricsPath != null;
+
+  bool get supportsCatalogSearch => this == OnlineLyricsProvider.lrclib;
 }
 
-enum OnlineLyricsFailure { timeout, network, http }
+enum OnlineLyricsFailure { timeout, network, http, keyRequired }
 
 class OnlineLyricsException implements Exception {
   final OnlineLyricsProvider provider;
@@ -27,6 +46,8 @@ class OnlineLyricsException implements Exception {
   });
 
   bool get isRateLimited => statusCode == 429;
+  bool get isKeyRequired => failure == OnlineLyricsFailure.keyRequired;
+  bool get isCacheOnly => statusCode == 503;
 
   @override
   String toString() =>
@@ -124,6 +145,7 @@ class OnlineLyricsResult {
 class OnlineLyricsService {
   static const String _lrclibBaseUrl = 'https://lrclib.net/api';
   static const String _lyricsOvhBaseUrl = 'https://api.lyrics.ovh/v1';
+  static const String _betterLyricsBaseUrl = 'https://api.betterlyrics.org';
   static const Duration _requestTimeout = Duration(seconds: 8);
   static const int _maxCacheEntries = 50;
 
@@ -202,6 +224,15 @@ class OnlineLyricsService {
         artist: artist,
         title: title,
       ),
+      OnlineLyricsProvider.betterLyrics ||
+      OnlineLyricsProvider.kugou ||
+      OnlineLyricsProvider.qqMusic => _fetchBetterLyrics(
+        provider: provider,
+        artist: artist,
+        title: title,
+        album: album,
+        duration: duration,
+      ),
     };
 
     final value = await result;
@@ -276,6 +307,90 @@ class OnlineLyricsService {
     );
   }
 
+  Future<OnlineLyricsResult?> _fetchBetterLyrics({
+    required OnlineLyricsProvider provider,
+    required String artist,
+    required String title,
+    String? album,
+    Duration? duration,
+  }) async {
+    final cleanArtist = artist.trim();
+    final cleanTitle = title.trim();
+    if (cleanArtist.isEmpty && cleanTitle.isEmpty) return null;
+
+    final path = provider.betterLyricsPath;
+    if (path == null) return null;
+
+    final queryParams = <String, String>{};
+    if (cleanTitle.isNotEmpty) queryParams['s'] = cleanTitle;
+    if (cleanArtist.isNotEmpty) queryParams['a'] = cleanArtist;
+    if (album != null && album.trim().isNotEmpty) {
+      queryParams['al'] = album.trim();
+    }
+    if (duration != null && duration.inSeconds > 0) {
+      queryParams['d'] = duration.inSeconds.toString();
+    }
+
+    final uri = Uri.https(
+      Uri.parse(_betterLyricsBaseUrl).host,
+      path,
+      queryParams.isEmpty ? null : queryParams,
+    );
+    final response = await _get(uri, provider);
+    if (response.statusCode == 404) return null;
+    if (response.statusCode != 200) {
+      throw _statusException(provider, response.statusCode);
+    }
+
+    final body = utf8.decode(response.bodyBytes);
+    ParsedOnlineLyrics parsed;
+    final trimmed = body.trim();
+    if (trimmed.startsWith('{')) {
+      final json = jsonDecode(trimmed) as Map<String, dynamic>;
+      if (provider == OnlineLyricsProvider.betterLyrics) {
+        final ttml = json['ttml'] as String?;
+        if (ttml == null || ttml.trim().isEmpty) return null;
+        parsed = OnlineLyricsParser.parseTtml(ttml);
+      } else if (provider == OnlineLyricsProvider.kugou) {
+        final lyrics = json['lyrics'] as String?;
+        if (lyrics == null || lyrics.trim().isEmpty) return null;
+        parsed = OnlineLyricsParser.parseLrc(lyrics);
+      } else if (provider == OnlineLyricsProvider.qqMusic) {
+        final lyrics = json['lyrics'] as String?;
+        if (lyrics == null || lyrics.trim().isEmpty) return null;
+        parsed = OnlineLyricsParser.parseQrc(lyrics);
+      } else {
+        return null;
+      }
+    } else {
+      parsed = switch (provider) {
+        OnlineLyricsProvider.betterLyrics => OnlineLyricsParser.parseTtml(body),
+        OnlineLyricsProvider.kugou => OnlineLyricsParser.parseLrc(body),
+        OnlineLyricsProvider.qqMusic => OnlineLyricsParser.parseQrc(body),
+        _ => const ParsedOnlineLyrics(),
+      };
+    }
+
+    if (parsed.isEmpty) return null;
+
+    final artistLabel = cleanArtist.isEmpty ? null : cleanArtist;
+    final titleLabel = cleanTitle.isEmpty ? null : cleanTitle;
+    return OnlineLyricsResult(
+      id: _stableId(
+        '${provider.name}|${_norm(artistLabel)}|${_norm(titleLabel)}|'
+        '${_norm(album)}|${duration?.inSeconds ?? 0}',
+      ),
+      provider: provider,
+      trackName: titleLabel,
+      artistName: artistLabel,
+      albumName: album,
+      duration: duration?.inSeconds.toDouble(),
+      instrumental: false,
+      plainLyrics: parsed.plainLyrics,
+      syncedLyrics: parsed.syncedLyrics,
+    );
+  }
+
   Future<List<OnlineLyricsResult>> search({
     String? query,
     String? artist,
@@ -303,6 +418,15 @@ class OnlineLyricsService {
         query: query,
         artist: artist,
         title: title,
+      ),
+      OnlineLyricsProvider.betterLyrics ||
+      OnlineLyricsProvider.kugou ||
+      OnlineLyricsProvider.qqMusic => _searchBetterLyrics(
+        provider: provider,
+        query: query,
+        artist: artist,
+        title: title,
+        album: album,
       ),
     };
 
@@ -379,6 +503,36 @@ class OnlineLyricsService {
     return result == null ? const [] : [result];
   }
 
+  Future<List<OnlineLyricsResult>> _searchBetterLyrics({
+    required OnlineLyricsProvider provider,
+    String? query,
+    String? artist,
+    String? title,
+    String? album,
+  }) async {
+    var lookupArtist = artist?.trim() ?? '';
+    var lookupTitle = title?.trim() ?? '';
+    final rawQuery = query?.trim() ?? '';
+    if (rawQuery.isNotEmpty) {
+      final separator = RegExp(r'\s+[-–—|]\s+').firstMatch(rawQuery);
+      if (separator != null) {
+        lookupArtist = rawQuery.substring(0, separator.start).trim();
+        lookupTitle = rawQuery.substring(separator.end).trim();
+      } else {
+        lookupTitle = rawQuery;
+      }
+    }
+    if (lookupTitle.isEmpty) return const [];
+
+    final result = await fetchExact(
+      artist: lookupArtist,
+      title: lookupTitle,
+      album: album,
+      provider: provider,
+    );
+    return result == null ? const [] : [result];
+  }
+
   Future<http.Response> _get(Uri uri, OnlineLyricsProvider provider) async {
     try {
       return await _client.get(uri).timeout(_requestTimeout);
@@ -401,7 +555,9 @@ class OnlineLyricsService {
   ) {
     return OnlineLyricsException(
       provider: provider,
-      failure: OnlineLyricsFailure.http,
+      failure: statusCode == 401
+          ? OnlineLyricsFailure.keyRequired
+          : OnlineLyricsFailure.http,
       statusCode: statusCode,
     );
   }

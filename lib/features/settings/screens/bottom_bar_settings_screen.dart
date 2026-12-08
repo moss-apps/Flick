@@ -11,6 +11,7 @@ import 'package:flick/models/nav_bar_config.dart';
 import 'package:flick/providers/providers.dart';
 import 'package:flick/services/app_preferences_service.dart';
 import 'package:flick/widgets/navigation/bottom_bar_geometry.dart';
+import 'package:flick/widgets/common/glass_bottom_sheet.dart';
 import 'package:flick/features/settings/widgets/settings_widgets.dart';
 import 'package:flick/features/settings/widgets/mini_player_customization.dart';
 import 'package:flick/l10n/settings_l10n.dart';
@@ -73,6 +74,23 @@ class BottomBarSettingsScreen extends ConsumerWidget {
                   },
                 ),
               ],
+            ],
+          ),
+          const SizedBox(height: AppConstants.spacingLg),
+          SettingsSectionHeader(
+            l10n.englishForFilipino.startupTab,
+            sectionId: 'startupTab',
+          ),
+          SettingsCard(
+            children: [
+              NavigationSetting(
+                icon: LucideIcons.play,
+                title: l10n.englishForFilipino.startupTab,
+                subtitle: config.startupTab == null
+                    ? l10n.englishForFilipino.startupTabAutomaticDescription
+                    : config.startupTab!.labelFor(l10n.englishForFilipino),
+                onTap: () => _showStartupTabPicker(context, ref, config),
+              ),
             ],
           ),
           const SizedBox(height: AppConstants.spacingLg),
@@ -330,6 +348,111 @@ class BottomBarSettingsScreen extends ConsumerWidget {
           ),
           const SizedBox(height: AppConstants.navBarHeight + 40),
         ],
+      ),
+    );
+  }
+}
+
+class _StartupTabSelection {
+  const _StartupTabSelection(this.button);
+
+  final NavBarButton? button;
+}
+
+Future<void> _showStartupTabPicker(
+  BuildContext context,
+  WidgetRef ref,
+  NavBarConfig config,
+) async {
+  final settingsL10n = context.l10n.englishForFilipino;
+  final selection = await GlassBottomSheet.show<_StartupTabSelection>(
+    context: context,
+    title: settingsL10n.startupTab,
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _StartupTabTile(
+          icon: LucideIcons.sparkles,
+          title: settingsL10n.automatic,
+          selected: config.startupTab == null,
+          onTap: () => Navigator.of(
+            context,
+            rootNavigator: true,
+          ).pop(const _StartupTabSelection(null)),
+        ),
+        for (final button in config.enabledButtons)
+          _StartupTabTile(
+            icon: button.icon,
+            title: button.labelFor(settingsL10n),
+            selected: config.startupTab == button,
+            onTap: () => Navigator.of(
+              context,
+              rootNavigator: true,
+            ).pop(_StartupTabSelection(button)),
+          ),
+      ],
+    ),
+  );
+  if (selection == null) return;
+  await ref.read(navBarConfigProvider.notifier).setStartupTab(selection.button);
+}
+
+class _StartupTabTile extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _StartupTabTile({
+    required this.icon,
+    required this.title,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(AppConstants.radiusMd),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppConstants.spacingSm,
+            vertical: AppConstants.spacingMd,
+          ),
+          child: Row(
+            children: [
+              Icon(
+                icon,
+                size: 20,
+                color: selected
+                    ? AppColors.accent
+                    : context.adaptiveTextSecondary,
+              ),
+              const SizedBox(width: AppConstants.spacingMd),
+              Expanded(
+                child: Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.normal,
+                    color: selected
+                        ? AppColors.accent
+                        : context.adaptiveTextPrimary,
+                  ),
+                ),
+              ),
+              if (selected)
+                const Icon(
+                  Icons.check_rounded,
+                  size: 20,
+                  color: AppColors.accent,
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }

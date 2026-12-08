@@ -1324,6 +1324,13 @@ class AppLocalizationsEs extends AppLocalizations {
   String get automatic => 'Automático';
 
   @override
+  String get albumCompletenessBadge => 'Insignia de álbum completo';
+
+  @override
+  String get albumCompletenessBadgeDescription =>
+      'Mostrar el icono de estado en la esquina inferior derecha de la portada del álbum';
+
+  @override
   String get automaticUpdateChecks => 'Buscar actualizaciones automáticamente';
 
   @override
@@ -4491,6 +4498,10 @@ class AppLocalizationsEs extends AppLocalizations {
       'Qué tanto se abre el arco desde el borde izquierdo';
 
   @override
+  String get howFarTheArcOpensFromRight =>
+      'Qué tanto se abre el arco desde el borde derecho';
+
+  @override
   String get howMuchSideCardsShrinkAway =>
       'Cuánto se reducen las tarjetas laterales al alejarse del centro';
 
@@ -5247,6 +5258,24 @@ class AppLocalizationsEs extends AppLocalizations {
   String lyricsSourceUnavailable(String source) {
     return 'No se pudo conectar con $source. Inténtalo de nuevo o elige otra fuente.';
   }
+
+  @override
+  String lyricsSourceRateLimited(String source) {
+    return 'Se alcanzó el límite de $source. Inténtalo más tarde o elige otra fuente.';
+  }
+
+  @override
+  String get betterLyrics => 'Better Lyrics';
+
+  @override
+  String get kugou => 'KuGou';
+
+  @override
+  String get qqMusic => 'QQ Music';
+
+  @override
+  String get betterLyricsKeyRequired =>
+      'Better Lyrics no tiene esta pista en caché y requiere una clave de API. Elige otra fuente.';
 
   @override
   String get lyricsExported => 'Letras guardadas.';
@@ -6131,6 +6160,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get orbitLayoutProfile => 'Perfil de diseño';
 
   @override
+  String get orbitLeftSide => 'Lado izquierdo';
+
+  @override
   String get orbitPortraitHint =>
       'Se usa cuando la ventana de la app es más alta que ancha.';
 
@@ -6145,7 +6177,16 @@ class AppLocalizationsEs extends AppLocalizations {
   String get orbitPreviewShow => 'Mostrar vista previa';
 
   @override
+  String get orbitRightSide => 'Lado derecho';
+
+  @override
   String get orbitSharedVisuals => 'Elementos visuales compartidos';
+
+  @override
+  String get orbitSide => 'Lado de la órbita';
+
+  @override
+  String get orbitSideHint => 'Hacia qué borde se abre el arco de la órbita';
 
   @override
   String get otherPlaylists => 'Otras listas de reproducción';
@@ -8345,6 +8386,13 @@ class AppLocalizationsEs extends AppLocalizations {
   String get sortBy => 'ORDENAR POR';
 
   @override
+  String get startupTab => 'Pestaña de inicio';
+
+  @override
+  String get startupTabAutomaticDescription =>
+      'Usar la pestaña predeterminada al iniciar Flick';
+
+  @override
   String get sortFilter => 'Ordenar y filtrar';
 
   @override
@@ -8735,7 +8783,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get theAppQueriesPublicApisMusicbrainz =>
-      'La app consulta API públicas (MusicBrainz/Cover Art Archive, iTunes/Apple Music, Deezer y LRCLib) para encontrar portadas, metadatos y letras. Las búsquedas usan metadatos locales de música y el contenido descargado se guarda en caché local.';
+      'La app consulta API públicas (MusicBrainz/Cover Art Archive, iTunes/Apple Music, Deezer, LRCLib, lyrics.ovh y Better Lyrics) para encontrar portadas, metadatos y letras. Las búsquedas usan metadatos locales de música y el contenido descargado se guarda en caché local.';
 
   @override
   String get theAudioEngineDeterminesHowYour =>
@@ -9863,6 +9911,9 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get year => 'Año';
+
+  @override
+  String get releaseYear => 'Año de lanzamiento';
 
   @override
   String get yearly => 'Anual';

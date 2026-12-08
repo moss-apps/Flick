@@ -26,7 +26,7 @@ import 'package:flick/widgets/common/glass_bottom_sheet.dart';
 import 'package:flick/l10n/l10n.dart';
 import 'package:flick/widgets/common/library_heading.dart';
 
-enum AlbumSortOption { name, artist, tracks }
+enum AlbumSortOption { name, artist, tracks, year }
 
 /// Albums screen with masonry grid of album artwork.
 class AlbumsScreen extends ConsumerStatefulWidget {
@@ -49,9 +49,13 @@ class _AlbumsScreenState extends ConsumerState<AlbumsScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _loadSortOption();
-      _loadAlbums();
+      _initialize();
     });
+  }
+
+  Future<void> _initialize() async {
+    await _loadSortOption();
+    await _loadAlbums();
   }
 
   Future<void> _loadSortOption() async {
@@ -129,6 +133,8 @@ class _AlbumsScreenState extends ConsumerState<AlbumsScreen> {
         });
       case AlbumSortOption.tracks:
         _sortedAlbums.sort((a, b) => b.songs.length.compareTo(a.songs.length));
+      case AlbumSortOption.year:
+        _sortedAlbums.sort(AlbumGroup.compareByReleaseYear);
     }
   }
 
@@ -528,6 +534,9 @@ class _AlbumsScreenState extends ConsumerState<AlbumsScreen> {
                   stretchArtwork: ref
                       .watch(appPreferencesProvider)
                       .albumsStretchArtwork,
+                  showCompletenessBadge: ref
+                      .watch(appPreferencesProvider)
+                      .albumCompletenessBadgeEnabled,
                   onTap: () => _openAlbumDetail(album),
                 );
               },
@@ -546,6 +555,7 @@ class _AlbumCard extends StatefulWidget {
   final String? albumArt;
   final String? albumArtSourcePath;
   final bool stretchArtwork;
+  final bool showCompletenessBadge;
   final VoidCallback onTap;
 
   const _AlbumCard({
@@ -555,6 +565,7 @@ class _AlbumCard extends StatefulWidget {
     required this.albumArt,
     required this.albumArtSourcePath,
     required this.stretchArtwork,
+    required this.showCompletenessBadge,
     required this.onTap,
   });
 
@@ -718,7 +729,8 @@ class _AlbumCardState extends State<_AlbumCard>
                                     ),
                                   ),
                                 ),
-                                if (!completeness.isUnknown)
+                                if (widget.showCompletenessBadge &&
+                                    !completeness.isUnknown)
                                   Positioned(
                                     right: AppConstants.spacingSm,
                                     bottom: AppConstants.spacingSm,
@@ -924,6 +936,8 @@ class _AlbumSortSheet extends StatelessWidget {
         return LucideIcons.mic;
       case AlbumSortOption.tracks:
         return LucideIcons.hash;
+      case AlbumSortOption.year:
+        return LucideIcons.calendar;
     }
   }
 
@@ -935,6 +949,8 @@ class _AlbumSortSheet extends StatelessWidget {
         return l10n.artist;
       case AlbumSortOption.tracks:
         return l10n.trackCount;
+      case AlbumSortOption.year:
+        return l10n.releaseYear;
     }
   }
 }

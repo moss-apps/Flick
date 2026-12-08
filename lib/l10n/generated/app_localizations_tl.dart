@@ -1323,6 +1323,13 @@ class AppLocalizationsTl extends AppLocalizations {
   String get automatic => 'Awtomatiko';
 
   @override
+  String get albumCompletenessBadge => 'Badge ng pagkakumpleto ng album';
+
+  @override
+  String get albumCompletenessBadgeDescription =>
+      'Ipakita ang icon ng katayuan sa kanang ibabang sulok ng album art';
+
+  @override
   String get automaticUpdateChecks => 'Awtomatikong pagsuri ng update';
 
   @override
@@ -4486,6 +4493,10 @@ class AppLocalizationsTl extends AppLocalizations {
       'Layo ng pagbukas ng kurba mula sa kaliwang gilid';
 
   @override
+  String get howFarTheArcOpensFromRight =>
+      'Layo ng pagbukas ng kurba mula sa kanang gilid';
+
+  @override
   String get howMuchSideCardsShrinkAway =>
       'Pagliit ng mga card habang lumalayo sa gitna';
 
@@ -5241,6 +5252,24 @@ class AppLocalizationsTl extends AppLocalizations {
   String lyricsSourceUnavailable(String source) {
     return 'Hindi maabot ang $source. Subukan muli o pumili ng ibang source.';
   }
+
+  @override
+  String lyricsSourceRateLimited(String source) {
+    return 'Naabot ang limitasyon ng $source. Subukan mamaya o pumili ng ibang source.';
+  }
+
+  @override
+  String get betterLyrics => 'Better Lyrics';
+
+  @override
+  String get kugou => 'KuGou';
+
+  @override
+  String get qqMusic => 'QQ Music';
+
+  @override
+  String get betterLyricsKeyRequired =>
+      'Wala sa cache ng Better Lyrics ang awit na ito at nangangailangan ito ng API key. Pumili ng ibang source.';
 
   @override
   String get lyricsExported => 'Na-save ang lirika.';
@@ -6120,6 +6149,9 @@ class AppLocalizationsTl extends AppLocalizations {
   String get orbitLayoutProfile => 'Profile ng layout';
 
   @override
+  String get orbitLeftSide => 'Kaliwang gilid';
+
+  @override
   String get orbitPortraitHint =>
       'Ginagamit kapag mas matangkad kaysa lapad ang window ng app.';
 
@@ -6134,7 +6166,16 @@ class AppLocalizationsTl extends AppLocalizations {
   String get orbitPreviewShow => 'Ipakita ang preview';
 
   @override
+  String get orbitRightSide => 'Kanang gilid';
+
+  @override
   String get orbitSharedVisuals => 'Mga shared na visual';
+
+  @override
+  String get orbitSide => 'Gilid ng orbit';
+
+  @override
+  String get orbitSideHint => 'Kung saang gilid bumubukas ang arko ng orbit';
 
   @override
   String get otherPlaylists => 'Iba pang talaan ng kanta';
@@ -8333,6 +8374,13 @@ class AppLocalizationsTl extends AppLocalizations {
   String get sortBy => 'AYUSIN AYON SA';
 
   @override
+  String get startupTab => 'Tab sa pagbubukas';
+
+  @override
+  String get startupTabAutomaticDescription =>
+      'Gamitin ang default na tab kapag binuksan ang Flick';
+
+  @override
   String get sortFilter => 'Ayusin at salain';
 
   @override
@@ -8723,7 +8771,7 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get theAppQueriesPublicApisMusicbrainz =>
-      'Naghahanap ang app sa mga pampublikong API (MusicBrainz/Cover Art Archive, iTunes/Apple Music, Deezer, at LRCLib) ng album art, metadata, at lyrics. Metadata ng lokal na musika ang gamit sa paghahanap, at lokal na naka-cache ang mga na-download na nilalaman.';
+      'Naghahanap ang app sa mga pampublikong API (MusicBrainz/Cover Art Archive, iTunes/Apple Music, Deezer, at LRCLib, lyrics.ovh, at Better Lyrics) ng album art, metadata, at lyrics. Metadata ng lokal na musika ang gamit sa paghahanap, at lokal na naka-cache ang mga na-download na nilalaman.';
 
   @override
   String get theAudioEngineDeterminesHowYour =>
@@ -9853,6 +9901,9 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get year => 'Taon';
+
+  @override
+  String get releaseYear => 'Taon ng paglabas';
 
   @override
   String get yearly => 'Taunan';

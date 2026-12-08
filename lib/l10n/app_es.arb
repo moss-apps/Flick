@@ -5224,6 +5224,10 @@
   "@howFarTheArcOpensFrom": {
     "description": "lib/features/settings/screens/orbit_settings_screen.dart:51"
   },
+  "howFarTheArcOpensFromRight": "Qué tanto se abre el arco desde el borde derecho",
+  "@howFarTheArcOpensFromRight": {
+    "description": "Horizontal Reach description for the right-side portrait Orbit."
+  },
   "howMuchSideCardsShrinkAway": "Cuánto se reducen las tarjetas laterales al alejarse del centro",
   "@howMuchSideCardsShrinkAway": {
     "description": "lib/features/settings/screens/orbit_settings_screen.dart:126"
@@ -6263,6 +6267,29 @@
     "placeholders": {
       "source": { "type": "String" }
     }
+  },
+  "lyricsSourceRateLimited": "Se alcanzó el límite de {source}. Inténtalo más tarde o elige otra fuente.",
+  "@lyricsSourceRateLimited": {
+    "description": "lib/features/player/widgets/online_lyrics_search_sheet.dart",
+    "placeholders": {
+      "source": { "type": "String" }
+    }
+  },
+  "betterLyrics": "Better Lyrics",
+  "@betterLyrics": {
+    "description": "lib/features/player/widgets/online_lyrics_search_sheet.dart"
+  },
+  "kugou": "KuGou",
+  "@kugou": {
+    "description": "lib/features/player/widgets/online_lyrics_search_sheet.dart"
+  },
+  "qqMusic": "QQ Music",
+  "@qqMusic": {
+    "description": "lib/features/player/widgets/online_lyrics_search_sheet.dart"
+  },
+  "betterLyricsKeyRequired": "Better Lyrics no tiene esta pista en caché y requiere una clave de API. Elige otra fuente.",
+  "@betterLyricsKeyRequired": {
+    "description": "lib/features/player/widgets/online_lyrics_search_sheet.dart"
   },
   "lyricsExported": "Letras guardadas.",
   "@lyricsExported": {
@@ -7445,6 +7472,10 @@
   "@orbitLayoutProfile": {
     "description": "Header for choosing the portrait or landscape orbit profile."
   },
+  "orbitLeftSide": "Lado izquierdo",
+  "@orbitLeftSide": {
+    "description": "Option to curve portrait Orbit toward the physical left edge."
+  },
   "orbitPortraitHint": "Se usa cuando la ventana de la app es más alta que ancha.",
   "@orbitPortraitHint": {
     "description": "Explains when the portrait orbit profile is applied."
@@ -7461,9 +7492,21 @@
   "@orbitPreviewShow": {
     "description": "Tooltip for expanding the orbit preview."
   },
+  "orbitRightSide": "Lado derecho",
+  "@orbitRightSide": {
+    "description": "Option to curve portrait Orbit toward the physical right edge."
+  },
   "orbitSharedVisuals": "Elementos visuales compartidos",
   "@orbitSharedVisuals": {
     "description": "Header for orbit visuals shared by both orientation profiles."
+  },
+  "orbitSide": "Lado de la órbita",
+  "@orbitSide": {
+    "description": "Setting for which physical edge portrait Orbit curves toward."
+  },
+  "orbitSideHint": "Hacia qué borde se abre el arco de la órbita",
+  "@orbitSideHint": {
+    "description": "Subtitle explaining the Orbit Side choice."
   },
   "otherPlaylists": "Otras listas de reproducción",
   "@otherPlaylists": {
@@ -10725,7 +10768,7 @@
   "@theAppDoesNotKnowinglyCollect": {
     "description": "lib/features/settings/screens/privacy_policy_screen.dart:81"
   },
-  "theAppQueriesPublicApisMusicbrainz": "La app consulta API públicas (MusicBrainz/Cover Art Archive, iTunes/Apple Music, Deezer y LRCLib) para encontrar portadas, metadatos y letras. Las búsquedas usan metadatos locales de música y el contenido descargado se guarda en caché local.",
+  "theAppQueriesPublicApisMusicbrainz": "La app consulta API públicas (MusicBrainz/Cover Art Archive, iTunes/Apple Music, Deezer, LRCLib, lyrics.ovh y Better Lyrics) para encontrar portadas, metadatos y letras. Las búsquedas usan metadatos locales de música y el contenido descargado se guarda en caché local.",
   "@theAppQueriesPublicApisMusicbrainz": {
     "description": "lib/features/settings/screens/privacy_policy_screen.dart:66"
   },
@@ -12795,5 +12838,25 @@
   "hearingSafetyGotIt": "Entendido",
   "@hearingSafetyGotIt": {
     "description": "lib/widgets/uac2/hearing_safety_sheet.dart"
+  },
+  "albumCompletenessBadge": "Insignia de álbum completo",
+  "@albumCompletenessBadge": {
+    "description": "Settings toggle for the album completeness overlay icon."
+  },
+  "albumCompletenessBadgeDescription": "Mostrar el icono de estado en la esquina inferior derecha de la portada del álbum",
+  "@albumCompletenessBadgeDescription": {
+    "description": "Subtitle for the album completeness badge toggle."
+  },
+  "startupTab": "Pestaña de inicio",
+  "@startupTab": {
+    "description": "Settings row that chooses which tab opens when the app starts."
+  },
+  "startupTabAutomaticDescription": "Usar la pestaña predeterminada al iniciar Flick",
+  "@startupTabAutomaticDescription": {
+    "description": "Subtitle for automatic startup tab selection."
+  },
+  "releaseYear": "Año de lanzamiento",
+  "@releaseYear": {
+    "description": "Album sort option that orders albums by release year, newest first."
   }
 }

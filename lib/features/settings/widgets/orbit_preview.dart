@@ -404,6 +404,7 @@ class _PreviewOrbit extends StatelessWidget {
       songs: songs,
       selectedIndex: selectedIndex,
       scrollDirection: landscape ? Axis.horizontal : Axis.vertical,
+      portraitOnRight: !landscape && prefs.orbitPortraitOnRight,
       radiusRatio: landscape
           ? prefs.orbitLandscapeRadiusRatio
           : prefs.orbitRadiusRatio,

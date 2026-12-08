@@ -141,13 +141,18 @@ List<SettingsSearchPage> buildSettingsSearchCatalog() {
           ),
           SettingsSearchItem('floatingMiniPlayer', l10n.floatingMiniPlayer),
         ]),
-        _section('display', l10n.display, [
-          ('songViewOrbital', l10n.songViewOrbital),
-          ('songViewList', l10n.songViewList),
-          ('bottomBarAlwaysVisible', l10n.bottomBarAlwaysVisible),
-          ('floatingIsland', l10n.floatingIsland),
-          ('immersiveFullViewTimer', l10n.immersiveFullViewTimer),
-        ]),
+        _section(
+          'display',
+          l10n.display,
+          [
+            ('songViewOrbital', l10n.songViewOrbital),
+            ('songViewList', l10n.songViewList),
+            ('bottomBarAlwaysVisible', l10n.bottomBarAlwaysVisible),
+            ('floatingIsland', l10n.floatingIsland),
+            ('immersiveFullViewTimer', l10n.immersiveFullViewTimer),
+          ],
+          keywords: 'top island floating mini player pill overlay',
+        ),
         _section('fastIndexScrolling', l10n.fastIndexScrolling, [
           ('fastIndexScrolling', l10n.fastIndexScrolling),
           ('autoHideTimeout', l10n.autoHideTimeout),
@@ -348,7 +353,17 @@ List<SettingsSearchPage> buildSettingsSearchCatalog() {
             l10n.autoFocusSearch,
             keywords: 'keyboard',
           ),
-          SettingsSearchItem('libraryGlanceCard', l10n.libraryGlanceCard),
+          SettingsSearchItem(
+            'libraryGlanceCard',
+            l10n.libraryGlanceCard,
+            keywords: 'collection at a glance summary header',
+          ),
+          SettingsSearchItem(
+            'albumCompletenessBadge',
+            l10n.albumCompletenessBadge,
+            keywords:
+                'bottom right icon artwork album incomplete missing tracks status',
+          ),
           SettingsSearchItem('dayStreaks', l10n.dayStreaks),
           SettingsSearchItem('resetStreakData2', l10n.resetStreakData2),
         ]),
@@ -527,6 +542,9 @@ List<SettingsSearchPage> buildSettingsSearchCatalog() {
           ('autoCollapse', l10n.autoCollapse),
           ('collapseAfter', l10n.collapseAfter),
         ]),
+        _section('startupTab', l10n.startupTab, [
+          ('startupTab', l10n.startupTab),
+        ], keywords: 'launch start default open initial screen tab'),
         _section(
           'buttons',
           l10n.buttons,
@@ -618,6 +636,13 @@ List<SettingsSearchPage> buildSettingsSearchCatalog() {
           ('horizontalReach', l10n.horizontalReach),
           ('itemSpacing', l10n.itemSpacing),
         ]),
+        _section(
+          'orbitSide',
+          l10n.orbitSide,
+          [],
+          keywords:
+              'right hand left hand ${l10n.orbitLeftSide} ${l10n.orbitRightSide}',
+        ),
         _section('sizing', l10n.sizing, [
           ('cardSize', l10n.cardSize),
           ('cardWidth', l10n.cardWidth),

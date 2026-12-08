@@ -26,7 +26,7 @@ Builds at [GitHub Releases](https://github.com/moss-apps/Flick/releases) or the 
 - **Rust audio engine** — bit-perfect USB DAC output (UAC 2.0), native DSD (DSF/DFF/WavPack, including DST-compressed DFF), DoP, and DAP hi-res via Oboe/AAudio exclusive mode. Falls back to Android's standard pipeline when needed.
 - **31-band parametric EQ** with dynamics (compressor/limiter), convolution reverb from IR files, crossfade, and gapless playback.
 - **Library** — MediaStore scanner with differential sync, removable storage (SD/USB) via SAF, metadata editing that writes back to files, album art from MusicBrainz/iTunes/Deezer. CUE sheet support, EAC rip logs, duplicate detection.
-- **Lyrics** — search via LRCLIB and lyrics.ovh, synced LRC editor, plain text fallback, offline romanization, and .lrc export or tag embedding.
+- **Lyrics** — search via LRCLIB, lyrics.ovh, and Better Lyrics-powered KuGou, QQ Music, and lrc.red-backed catalogs, synced LRC editor, plain text fallback, offline romanization, and .lrc export or tag embedding.
 - **Widgets** — mini player, compact, and full-size widgets that work when the app is killed.
 - **Flick Replay** — daily/weekly/monthly/yearly listening recaps you can save as PNG.
 - **Last.fm scrobbling**, adaptive theming from album art, star ratings, sleep timer, waveform seek bar, FFT visualizer, vinyl disc animation.

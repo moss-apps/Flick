@@ -54,7 +54,7 @@ class _InlineLyricsPanelState extends ConsumerState<InlineLyricsPanel> {
   bool _plainRomanizationRequestInFlight = false;
   bool _isLoading = true;
   bool _hasManualLyricsSelection = false;
-  bool _isMetaCollapsed = false;
+  bool _isMetaCollapsed = true;
 
   @override
   void initState() {
@@ -66,6 +66,7 @@ class _InlineLyricsPanelState extends ConsumerState<InlineLyricsPanel> {
   void didUpdateWidget(covariant InlineLyricsPanel oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.song.id != widget.song.id) {
+      _isMetaCollapsed = true;
       _loadLyricsForSong(widget.song);
     }
   }

@@ -28,9 +28,11 @@ void main() {
     PageController pages, {
     int selected = 15,
     Axis axis = Axis.horizontal,
+    bool portraitOnRight = false,
     OrbitScrollController? orbit,
     ValueChanged<int>? onChanged,
-    ValueChanged<int>? onAction,
+    ValueChanged<int>? onSwipeLeft,
+    ValueChanged<int>? onSwipeRight,
     double textScale = 1,
     double radiusRatio = 1.0,
     double centerYRatio = 0.42,
@@ -63,6 +65,7 @@ void main() {
                   songs: _songs,
                   selectedIndex: selected,
                   scrollDirection: axis,
+                  portraitOnRight: portraitOnRight,
                   controller: orbit,
                   swipeActionsEnabled: true,
                   radiusRatio: radiusRatio,
@@ -73,8 +76,8 @@ void main() {
                   visibleItems: visibleItems,
                   cardWidthRatio: cardWidthRatio,
                   onSelectedIndexChanged: onChanged,
-                  onSongSwipedLeft: onAction,
-                  onSongSwipedRight: onAction,
+                  onSongSwipedLeft: onSwipeLeft,
+                  onSongSwipedRight: onSwipeRight,
                 ),
               ),
             ],
@@ -94,7 +97,12 @@ void main() {
     var selected = 15;
     var actions = 0;
     await tester.pumpWidget(
-      host(pages, onChanged: (i) => selected = i, onAction: (_) => actions++),
+      host(
+        pages,
+        onChanged: (i) => selected = i,
+        onSwipeLeft: (_) => actions++,
+        onSwipeRight: (_) => actions++,
+      ),
     );
     final card = find.byWidgetPredicate((w) => w is SongCard && w.isSelected);
     await tester.dragFrom(tester.getCenter(card), const Offset(-180, 0));
@@ -141,7 +149,7 @@ void main() {
     expect(pages.page, 1);
   });
 
-  testWidgets('cancel and rotation retain selection and external jumps', (
+  testWidgets('rotating to right-side portrait retains focus and gestures', (
     tester,
   ) async {
     setView(tester, const Size(900, 411));
@@ -161,15 +169,37 @@ void main() {
     await tester.pump();
     expect(selected, 24);
     tester.view.physicalSize = const Size(411, 900);
+    final queued = <int>[];
+    final favorited = <int>[];
     await tester.pumpWidget(
-      host(pages, orbit: orbit, axis: Axis.vertical, selected: selected),
+      host(
+        pages,
+        orbit: orbit,
+        axis: Axis.vertical,
+        portraitOnRight: true,
+        selected: selected,
+        onChanged: (i) => selected = i,
+        onSwipeLeft: queued.add,
+        onSwipeRight: favorited.add,
+      ),
     );
     await tester.pumpAndSettle();
-    final card = tester.widget<SongCard>(
-      find.byWidgetPredicate((w) => w is SongCard && w.isSelected),
-    );
+    final focus = find.byWidgetPredicate((w) => w is SongCard && w.isSelected);
+    final card = tester.widget<SongCard>(focus);
     expect(card.song.id, 'orbit-24');
     expect(card.artworkAbove, isFalse);
+
+    await tester.dragFrom(tester.getCenter(focus), const Offset(-120, 0));
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.dragFrom(tester.getCenter(focus), const Offset(120, 0));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(queued, [24]);
+    expect(favorited, [24]);
+    expect(pages.page, 0);
+
+    await tester.dragFrom(tester.getCenter(focus), const Offset(0, -130));
+    await tester.pumpAndSettle();
+    expect(selected, greaterThan(24));
     expect(tester.takeException(), isNull);
   });
 
