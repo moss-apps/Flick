@@ -8,9 +8,11 @@ import 'package:flick/core/utils/adaptive_layout.dart';
 import 'package:flick/features/songs/screens/songs_screen.dart';
 import 'package:flick/features/songs/widgets/orbit_scroll.dart';
 import 'package:flick/features/songs/widgets/song_card.dart';
+import 'package:flick/features/songs/widgets/song_fast_index_overlay.dart';
 import 'package:flick/l10n/l10n.dart';
 import 'package:flick/models/nav_bar_config.dart';
 import 'package:flick/models/song.dart';
+import 'package:flick/models/song_view_mode.dart';
 import 'package:flick/providers/providers.dart';
 import 'package:flick/services/app_preferences_service.dart';
 import 'package:flutter/material.dart';
@@ -193,7 +195,12 @@ void main() {
       final container = await _pumpScreen(tester, size);
       final prefs =
           container.read(appPreferencesProvider.notifier) as _OrbitPreferences;
-      final stage = tester.getRect(find.byType(OrbitScroll));
+      await prefs.setOrbitPortraitOnRight(true);
+      await tester.pumpAndSettle();
+
+      final orbit = find.byType(OrbitScroll);
+      expect(tester.widget<OrbitScroll>(orbit).portraitOnRight, isFalse);
+      final stage = tester.getRect(orbit);
       final width = size.width.toInt();
       final height = size.height.toInt();
       final cards = await _pixels(tester, '${width}_cards');
@@ -268,6 +275,89 @@ void main() {
     });
   }
 
+  testWidgets('portrait side mirrors custom reach and keeps the focused song', (
+    tester,
+  ) async {
+    final container = await _pumpScreen(
+      tester,
+      const Size(411, 900),
+      railWidth: 0,
+    );
+    final prefs = container.read(appPreferencesProvider.notifier);
+    await prefs.setOrbitCenterOffsetRatio(-0.6);
+    await tester.pumpAndSettle();
+
+    final stage = tester.getRect(find.byType(OrbitScroll));
+    final focus = find.byWidgetPredicate((w) => w is SongCard && w.isSelected);
+    final neighbor = find.byWidgetPredicate(
+      (w) => w is SongCard && w.song.id == 'orbit-16',
+    );
+    final leftFocus = tester.getCenter(focus);
+    final leftNeighbor = tester.getCenter(neighbor);
+    expect(leftNeighbor.dx, lessThan(leftFocus.dx));
+    expect(leftFocus.dx, lessThan(stage.center.dx));
+
+    await prefs.setOrbitPortraitOnRight(true);
+    await tester.pumpAndSettle();
+
+    expect(tester.widget<SongCard>(focus).song.id, 'orbit-15');
+    expect(focus.hitTestable(), findsOneWidget);
+    final rightFocus = tester.getCenter(focus);
+    final rightNeighbor = tester.getCenter(neighbor);
+    expect(rightFocus.dx + leftFocus.dx, closeTo(2 * stage.center.dx, 0.001));
+    expect(
+      rightNeighbor.dx + leftNeighbor.dx,
+      closeTo(2 * stage.center.dx, 0.001),
+    );
+    expect(rightFocus.dy, closeTo(leftFocus.dy, 0.001));
+    expect(rightNeighbor.dy, closeTo(leftNeighbor.dy, 0.001));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('right-side portrait fast index opens its bubble inward', (
+    tester,
+  ) async {
+    final container = await _pumpScreen(
+      tester,
+      const Size(411, 900),
+      railWidth: 0,
+    );
+    final prefs = container.read(appPreferencesProvider.notifier);
+    await prefs.setFastIndexEnabled(true);
+    await prefs.setFastIndexTimeoutSeconds(0);
+    await tester.pumpAndSettle();
+
+    final rail = find.byType(SongFastIndexOverlay);
+    final stageCenter = tester.getCenter(find.byType(OrbitScroll)).dx;
+    expect(tester.getRect(rail).left, greaterThan(stageCenter));
+
+    await prefs.setOrbitPortraitOnRight(true);
+    await tester.pumpAndSettle();
+
+    final leftRail = tester.getRect(rail);
+    expect(leftRail.right, lessThan(stageCenter));
+    final labels = find.descendant(of: rail, matching: find.text('S'));
+    final gesture = await tester.startGesture(tester.getCenter(labels));
+    await gesture.moveBy(const Offset(0, 30));
+    await tester.pump();
+
+    expect(labels, findsNWidgets(2));
+    expect(tester.getRect(labels.last).left, greaterThan(leftRail.right));
+    await gesture.up();
+    await tester.pumpAndSettle();
+
+    final focus = find.byWidgetPredicate((w) => w is SongCard && w.isSelected);
+    expect(tester.widget<SongCard>(focus).song.id, 'orbit-0');
+
+    await container
+        .read(songsViewModeProvider.notifier)
+        .setMode(SongViewMode.list);
+    await tester.pumpAndSettle();
+
+    expect(tester.getRect(rail).left, greaterThan(stageCenter));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('portrait orbit paints behind the library header', (tester) async {
     final container = await _pumpScreen(
       tester,
@@ -307,7 +397,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('portrait ribbon still paints through the shell bottom inset', (
+  testWidgets('portrait ribbon mirrors through the shell bottom inset', (
     tester,
   ) async {
     final container = await _pumpScreen(
@@ -316,14 +406,22 @@ void main() {
       railWidth: 0,
       bottomInset: 180,
     );
-    (container.read(appPreferencesProvider.notifier) as _OrbitPreferences)
-        .update(path: true);
-    await tester.pumpAndSettle();
-    final pixels = await _pixels(tester, 'portrait_bottom_overflow');
-    expect(
-      _paintedPixels(pixels, 800, const Rect.fromLTRB(0, 1101, 800, 1280)),
-      greaterThan(100),
-    );
+    final prefs = container.read(appPreferencesProvider.notifier);
+    await prefs.setOrbitShowPath(true);
+
+    const left = Rect.fromLTRB(0, 1101, 400, 1280);
+    const right = Rect.fromLTRB(400, 1101, 800, 1280);
+    for (final onRight in [false, true]) {
+      await prefs.setOrbitPortraitOnRight(onRight);
+      await tester.pumpAndSettle();
+
+      final pixels = await _pixels(tester, 'portrait_bottom_overflow_$onRight');
+      expect(
+        _paintedPixels(pixels, 800, onRight ? right : left),
+        greaterThan(100),
+      );
+      expect(_paintedPixels(pixels, 800, onRight ? left : right), 0);
+    }
     expect(tester.takeException(), isNull);
   });
 }

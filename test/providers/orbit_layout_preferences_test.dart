@@ -53,7 +53,9 @@ void main() {
     final container = await newContainer();
     final notifier = container.read(appPreferencesProvider.notifier);
 
+    await notifier.setOrbitPortraitOnRight(true);
     await notifier.setOrbitRadiusRatio(0.82);
+    await notifier.setOrbitCenterOffsetRatio(-0.65);
     await notifier.setOrbitCenterYRatio(0.36);
     await notifier.setOrbitItemSpacing(0.19);
     await notifier.setOrbitSelectedScale(1.4);
@@ -72,7 +74,9 @@ void main() {
 
     final restored = await newContainer();
     final prefs = restored.read(appPreferencesProvider);
+    expect(prefs.orbitPortraitOnRight, isTrue);
     expect(prefs.orbitRadiusRatio, 0.82);
+    expect(prefs.orbitCenterOffsetRatio, -0.65);
     expect(prefs.orbitCenterYRatio, 0.36);
     expect(prefs.orbitItemSpacing, 0.19);
     expect(prefs.orbitSelectedScale, 1.4);
@@ -104,7 +108,9 @@ void main() {
 
     final container = await newContainer();
     final prefs = container.read(appPreferencesProvider);
+    expect(prefs.orbitPortraitOnRight, isFalse);
     expect(prefs.orbitRadiusRatio, 0.74);
+    expect(prefs.orbitCenterOffsetRatio, -0.8);
     expect(prefs.orbitCenterYRatio, 0.33);
     expect(prefs.orbitLandscapeRadiusRatio, 1.0);
     expect(prefs.orbitLandscapeCenterYRatio, 0.48);
@@ -121,6 +127,7 @@ void main() {
       final container = await newContainer();
       final notifier = container.read(appPreferencesProvider.notifier);
 
+      await notifier.setOrbitPortraitOnRight(true);
       await notifier.setOrbitRadiusRatio(0.82);
       await notifier.setOrbitVisibleItems(7);
       await notifier.setOrbitLandscapeRadiusRatio(1.36);
@@ -141,6 +148,7 @@ void main() {
       expect(prefs.orbitLandscapeDepth, 0.75);
       expect(prefs.orbitLandscapeVisibleItems, 5);
       expect(prefs.orbitLandscapeCardWidthRatio, 0.68);
+      expect(prefs.orbitPortraitOnRight, isTrue);
       expect(prefs.orbitRadiusRatio, 0.82);
       expect(prefs.orbitVisibleItems, 7);
       expect(prefs.orbitCardBackgroundStyle, 'black_gradient');
@@ -150,6 +158,7 @@ void main() {
 
       var stored = await SharedPreferences.getInstance();
       expect(stored.getDouble('orbit_landscape_radius_ratio'), isNull);
+      expect(stored.getBool('orbit_portrait_on_right'), isTrue);
       expect(stored.getDouble('orbit_radius_ratio'), 0.82);
       expect(stored.getDouble('orbit_art_resolution_multiplier'), 3.0);
       expect(stored.getBool('orbit_show_path'), isFalse);
@@ -157,6 +166,7 @@ void main() {
       await notifier.resetOrbitLayout(landscape: false);
 
       prefs = container.read(appPreferencesProvider);
+      expect(prefs.orbitPortraitOnRight, isFalse);
       expect(prefs.orbitRadiusRatio, 1.0);
       expect(prefs.orbitCenterOffsetRatio, -0.5);
       expect(prefs.orbitCenterYRatio, 0.42);
@@ -171,10 +181,26 @@ void main() {
       expect(prefs.orbitArtResolutionMultiplier, 3.0);
 
       stored = await SharedPreferences.getInstance();
+      expect(stored.getBool('orbit_portrait_on_right'), isNull);
       expect(stored.getDouble('orbit_radius_ratio'), isNull);
       expect(stored.getDouble('orbit_landscape_radius_ratio'), isNull);
       expect(stored.getString('orbit_card_background_style'), isNull);
       expect(stored.getDouble('orbit_art_resolution_multiplier'), 3.0);
     },
   );
+
+  test('resetting all Orbit settings restores the left side', () async {
+    final container = await newContainer();
+    final notifier = container.read(appPreferencesProvider.notifier);
+
+    await notifier.setOrbitPortraitOnRight(true);
+    await notifier.resetOrbitSettings();
+
+    expect(
+      container.read(appPreferencesProvider).orbitPortraitOnRight,
+      isFalse,
+    );
+    final restored = await newContainer();
+    expect(restored.read(appPreferencesProvider).orbitPortraitOnRight, isFalse);
+  });
 }

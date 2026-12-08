@@ -4,6 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:flick/core/theme/app_theme.dart';
+import 'package:flick/features/settings/data/settings_search.dart';
+import 'package:flick/features/settings/data/settings_search_catalog.dart';
 import 'package:flick/features/settings/screens/orbit_settings_screen.dart';
 import 'package:flick/features/settings/widgets/settings_scroll_target.dart';
 import 'package:flick/features/songs/widgets/orbit_scroll.dart';
@@ -131,6 +133,29 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('Orbit Side search opens the portrait setting in a wide window', (
+    tester,
+  ) async {
+    final copy = lookupFlickLocalizations(kFallbackLocale);
+    final results = searchSettings(
+      'right-hand orbit',
+      buildSettingsSearchCatalog(),
+    );
+    final result = results.singleWhere((r) => r.page.id == 'orbit_settings');
+    final match = result.matches.singleWhere((m) => m.title == copy.orbitSide);
+    final page = result.page.buildPage(match.section.id) as OrbitSettingsScreen;
+
+    await _pumpScreen(
+      tester,
+      size: const Size(900, 411),
+      initialSection: page.initialSection,
+    );
+
+    expect(find.text(copy.orbitRightSide).hitTestable(), findsOneWidget);
+    expect(find.text(copy.horizontalReach), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('profile selector switches without rotating the window', (
     tester,
   ) async {
@@ -148,12 +173,15 @@ void main() {
 
     expect(find.text(copy.portrait), findsOneWidget);
     expect(find.text(copy.landscape), findsOneWidget);
+    expect(find.text(copy.orbitSide), findsOneWidget);
+    expect(find.text(copy.orbitSideHint), findsOneWidget);
     expect(find.text(copy.horizontalReach), findsOneWidget);
     expect(find.text(copy.cardSize), findsOneWidget);
 
     await tester.tap(find.text(copy.landscape));
     await tester.pumpAndSettle();
 
+    expect(find.text(copy.orbitSide), findsNothing);
     expect(find.text(copy.horizontalReach), findsNothing);
     expect(find.text(copy.cardSize), findsNothing);
     expect(find.text(copy.cardWidth), findsOneWidget);
@@ -261,10 +289,22 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('full-screen preview uses the real screen and can be closed', (
+  testWidgets('Orbit Side updates the live and full-screen previews', (
     tester,
   ) async {
     await _pumpScreen(tester);
+    final copy = lookupFlickLocalizations(kFallbackLocale);
+    final rightSide = find.text(copy.orbitRightSide);
+    final orbit = find.byType(OrbitScroll);
+
+    expect(tester.widget<OrbitScroll>(orbit).portraitOnRight, isFalse);
+    await tester.ensureVisible(rightSide);
+    await tester.pumpAndSettle();
+    await tester.tap(rightSide);
+    await tester.pumpAndSettle();
+
+    expect(tester.widget<OrbitScroll>(orbit).portraitOnRight, isTrue);
+    expect(find.text(copy.howFarTheArcOpensFromRight), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('orbit_preview_fullscreen_button')));
     await tester.pumpAndSettle();
@@ -275,17 +315,14 @@ void main() {
     );
     expect(size.width, 411);
     expect(size.height, greaterThan(300));
-    expect(
-      tester
-          .widget<OrbitScroll>(
-            find.descendant(
-              of: find.byKey(const Key('orbit_preview_fullscreen')),
-              matching: find.byType(OrbitScroll),
-            ),
-          )
-          .scrollDirection,
-      Axis.vertical,
+    final fullscreenOrbit = tester.widget<OrbitScroll>(
+      find.descendant(
+        of: find.byKey(const Key('orbit_preview_fullscreen')),
+        matching: orbit,
+      ),
     );
+    expect(fullscreenOrbit.scrollDirection, Axis.vertical);
+    expect(fullscreenOrbit.portraitOnRight, isTrue);
 
     await tester.tap(find.byKey(const Key('orbit_preview_close')));
     await tester.pumpAndSettle();
