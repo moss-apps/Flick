@@ -1,4 +1,4 @@
-# DSD / DSF / DFF / WavPack Playback Architecture
+# DSD / DSF / DFF (including DST) / WavPack Playback Architecture
 
 USB hardening implementation and outstanding validation:
 [`audio/usb-dsd-hardening-plan.md`](audio/usb-dsd-hardening-plan.md).
@@ -9,6 +9,7 @@ USB hardening implementation and outstanding validation:
 |--------|-----------|-----------|--------|
 | **DSF** (DSD Stream File) | `.dsf` | Sony DSD container | Bounded Rust chunk reader |
 | **DFF** (DSD Interchange File) | `.dff` | Philips DSD container | `dff_meta` crate |
+| **DFF with DST** | `.dff` | DSDIFF with DST-compressed frames | In-tree `dsdiff` + `dst` decoders |
 | **WavPack DSD** | `.wv` | WavPack with DSD content | `wavpack-sys` C bindings |
 | **WavPack PCM** | `.wv` | WavPack with lossless PCM | `wavpack-sys` C bindings |
 
@@ -33,6 +34,8 @@ enum FileType { Standard, Dsd, WavPack }
 - `.wv` → probes `is_wavpack_dsd()` (bit 31 of WavPack mode flags). DSD → `FileType::Dsd`, PCM → `FileType::WavPack`
 - Everything else → `FileType::Standard` (Symphonia)
 
+Within `FileType::Dsd`, `.dff` normally opens through `dff_meta`. If the container uses DST compression, `open_dff_decoder()` probes the DSDIFF layout and switches to the in-tree DST decoder.
+
 `engine.rs:2024-2061` — `spawn_decoder()`:
 
 ```
@@ -43,7 +46,7 @@ FileType::Standard → DecoderThread (Symphonia)
 
 ## 2. Format Decoders
 
-All DSD decoders implement `DsdFormatDecoder` (`rust/src/audio/dsd_engine/format/mod.rs:14-23`):
+All DSD decoders implement `DsdFormatDecoder` (`rust/src/audio/dsd_engine/format/mod.rs`):
 
 ```rust
 trait DsdFormatDecoder: Send {
@@ -59,7 +62,7 @@ trait DsdFormatDecoder: Send {
 }
 ```
 
-`DsdBitOrder` indicates source bit ordering. DSF follows its header (1-bit storage is LSB-first, 8-bit storage is MSB-first); DFF and WavPack native output are MSB-first. `open_dsd_decoder()` dispatches by extension.
+`DsdBitOrder` indicates source bit ordering. DSF follows its header (1-bit storage is LSB-first, 8-bit storage is MSB-first); DFF (raw and DST) and WavPack native output are MSB-first. `open_dsd_decoder()` dispatches by extension; DFF additionally probes for DST when `dff_meta` rejects the container.
 
 ### DSF (`format/dsf_decoder.rs`)
 Sequential channel blocks: all bytes for channel 0, then channel 1, etc. Each block is `block_size` bytes (typically 4096).
@@ -75,6 +78,17 @@ Interleaved: one byte per channel per frame.
 - `DsdChannelLayout::Interleaved`
 - Seek: byte-level (`sample / 8 * channels`)
 - Thread layer deinterleaves (section 4)
+
+### DFF with DST (`format/dsdiff.rs`, `format/dst/`, `format/dst_dff_decoder.rs`)
+A DSDIFF file can carry a `DST ` chunk containing DST-compressed frames instead of a raw `DSD ` audio chunk. `dff_meta` rejects that layout, so `open_dff_decoder()` falls back to the tolerant in-tree DSDIFF probe and then to `DstDffDecoder`.
+- `dsdiff` parses `FRM8`, `PROP` (`FS`, `CHNL`, `CMPR`), and the `DST ` chunk's `FRTE` header (`numFrames`, `frameRate`). Chunk order is arbitrary, odd-sized chunks are padded, and over-declared `FRM8` sizes are clamped to the physical file.
+- Frame length is `sample_rate / (frame_rate * 8)` bytes per channel; duration comes from `num_frames * frame_length * 8 / sample_rate`.
+- `format/dst/` decodes uncoded and arithmetic-coded DST frames, including general segmentation, mapping, filter coefficient, and probability-table variants. Each frame is independently decodable.
+- Output is `DsdChannelLayout::Interleaved`, MSB-first, matching the raw DFF contract. The thread layer deinterleaves as usual.
+- Seek is byte-aligned and frame-based. DSTF offsets are indexed lazily as the file is scanned or played; sequential playback from the start does not build an index.
+- `DSTC` CRC chunks are skipped and `DSTI` indexes are not used. `CHNL` channel IDs are parsed but not reordered; DFF channel order remains count-based.
+- Supported DST channel counts are 1–6. Files above six channels are rejected rather than guessed.
+- The library scanner uses the same probe as a fallback when `dff_meta` fails, so DST DFF files report sample rate, duration, and bitrate.
 
 ### WavPack DSD (`format/wavpack_decoder.rs`)
 Opened via `wavpack-sys` with `OPEN_DSD_NATIVE` (0x100) — returns raw DSD bitstream instead of PCM.
@@ -130,7 +144,7 @@ Device-specific quirks for USB native DSD, in `KNOWN_DSD_QUIRKS` (`rust/src/uac2
 
 `dsd_decode_thread()` runs on a background thread. Per loop:
 1. Read raw DSD bytes (`decoder.read_dsd_bytes()`)
-2. Deinterleave if interleaved layout (DFF, WavPack DSD): `deinterleave_dsd()` (`dsd_thread.rs:219-234`) rearranges `[C0F0, C1F0, C0F1, C1F1]` → `[C0F0, C0F1, C1F0, C1F1]`. DSF (sequential blocks) skips this.
+2. Deinterleave if interleaved layout (raw DFF, DST DFF, WavPack DSD): `deinterleave_dsd()` (`dsd_thread.rs:219-234`) rearranges `[C0F0, C1F0, C0F1, C1F1]` → `[C0F0, C0F1, C1F0, C1F1]`. DSF (sequential blocks) skips this.
 3. `output_router.process_dsd_bytes()`
 4. `write_to_ring_buffer()` (f32 samples)
 
@@ -374,6 +388,7 @@ Wire DSD volume constraint:
 - **USB native DSD uses quirk-based config.** Per-device byte ordering (endianness, bit reversal, subslot) via `lookup_dsd_quirk()` at USB output loop init.
 - **I32 streams required for DoP/DSD on DAP.** F32 streams apply format conversion that corrupts DoP markers. I32 passes raw bit patterns through AAudio.
 - **DSF channel blocks** are deblocked inside the decoder; emitted reads are whole interleaved channel frames bounded to valid samples.
+- **DST is lossless DSD compression.** DST frames decode to the same interleaved MSB-first bytes as raw DFF; no PCM conversion is involved. `DSTC` CRCs are not yet validated, so a corrupt frame may be detected only by structural checks.
 - **CIC decimation** introduces passband droop; the FIR stage compensates via Blackman-windowed lowpass.
 - **WavPack DSD detection** is via bit 31 of mode flags, NOT extension. The same `.wv` extension serves DSD and PCM WavPack.
 - **Ring buffer is fixed at 480,000 f32 samples** (~2.7s at 176.4k mono, ~170ms at 705.6k stereo). Producers block when full; consumers output silence when empty.
