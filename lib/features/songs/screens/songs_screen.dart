@@ -29,6 +29,7 @@ import 'package:flick/data/repositories/song_repository.dart';
 import 'package:flick/features/albums/screens/album_detail_screen.dart';
 import 'package:flick/features/settings/screens/casting_settings_screen.dart';
 import 'package:flick/providers/providers.dart';
+import 'package:flick/services/app_preferences_service.dart';
 import 'package:flick/services/music_folder_service.dart';
 import 'package:flick/services/player_service.dart';
 import 'package:flick/models/nav_bar_config.dart';
@@ -163,9 +164,7 @@ class _SongsScreenState extends ConsumerState<SongsScreen>
               ? AdaptiveLayout.sideMiniPlayerContentInset
               : 0),
     );
-    final swipeActionsEnabled = ref
-        .watch(appPreferencesProvider)
-        .swipeActionsEnabled;
+    final appPrefs = ref.watch(appPreferencesProvider);
     final navBarConfig = ref.watch(navBarConfigProvider);
     final searchInNavBar = navBarConfig.orderedButtons.contains(
       NavBarButton.search,
@@ -356,7 +355,6 @@ class _SongsScreenState extends ConsumerState<SongsScreen>
         _syncSelectedTokenForIndex(songs, _selectedIndex);
 
         final tokenToIndexMap = _buildFastIndexMap(songs);
-        final appPrefs = ref.watch(appPreferencesProvider);
 
         return TutorialTargetAnchor(
           target: TutorialTarget.songLibrary,
@@ -365,8 +363,7 @@ class _SongsScreenState extends ConsumerState<SongsScreen>
             viewMode,
             tokenToIndexMap,
             navBarVisible,
-            swipeActionsEnabled,
-            appPrefs.fastIndexEnabled,
+            appPrefs,
             orbitSideOverflow,
           ),
         );
@@ -402,14 +399,19 @@ class _SongsScreenState extends ConsumerState<SongsScreen>
     SongViewMode viewMode,
     Map<String, int> tokenToIndexMap,
     bool isBottomBarVisible,
-    bool swipeActionsEnabled,
-    bool fastIndexEnabled,
+    AppPreferences prefs,
     EdgeInsets orbitSideOverflow,
   ) {
-    final overlayRailVisible = fastIndexEnabled && _fastIndexVisible;
+    final landscape = AdaptiveLayout.isWide(MediaQuery.sizeOf(context));
+    final overlayRailVisible = prefs.fastIndexEnabled && _fastIndexVisible;
     final content = viewMode == SongViewMode.list
-        ? _buildListView(songs, swipeActionsEnabled, overlayRailVisible)
-        : _buildOrbitView(songs, swipeActionsEnabled, orbitSideOverflow);
+        ? _buildListView(songs, prefs.swipeActionsEnabled, overlayRailVisible)
+        : _buildOrbitView(
+            songs,
+            prefs,
+            orbitSideOverflow,
+            landscape: landscape,
+          );
 
     if (tokenToIndexMap.isEmpty) {
       return content;
@@ -435,6 +437,11 @@ class _SongsScreenState extends ConsumerState<SongsScreen>
     }
 
     final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
+    final railOnLeft =
+        viewMode == SongViewMode.orbit &&
+        !landscape &&
+        prefs.orbitPortraitOnRight;
+    final railSideInset = overlayRailVisible ? AppConstants.spacingSm : -40.0;
     final railTopInset = AppConstants.spacingSm;
     final railBottomInset = viewMode == SongViewMode.list && isBottomBarVisible
         ? AppConstants.navBarHeight + 90 + AppConstants.spacingSm
@@ -447,7 +454,8 @@ class _SongsScreenState extends ConsumerState<SongsScreen>
         AnimatedPositioned(
           duration: AppConstants.animationNormal,
           curve: Curves.easeOutCubic,
-          right: overlayRailVisible ? AppConstants.spacingSm : -40,
+          left: railOnLeft ? railSideInset : null,
+          right: railOnLeft ? null : railSideInset,
           top: railTopInset,
           bottom: railBottomInset - keyboardInset,
           child: IgnorePointer(
@@ -456,6 +464,7 @@ class _SongsScreenState extends ConsumerState<SongsScreen>
               duration: AppConstants.animationNormal,
               opacity: overlayRailVisible ? 1.0 : 0.0,
               child: SongFastIndexOverlay(
+                railOnLeft: railOnLeft,
                 tokenToIndex: tokenToIndexMap,
                 selectedToken: _selectedFastToken,
                 tokens: tokens,
@@ -480,11 +489,10 @@ class _SongsScreenState extends ConsumerState<SongsScreen>
 
   Widget _buildOrbitView(
     List<Song> songs,
-    bool swipeActionsEnabled,
-    EdgeInsets sideOverflow,
-  ) {
-    final orbit = ref.watch(appPreferencesProvider);
-    final landscape = AdaptiveLayout.isWide(MediaQuery.sizeOf(context));
+    AppPreferences orbit,
+    EdgeInsets sideOverflow, {
+    required bool landscape,
+  }) {
     return GestureDetector(
       onLongPress: () {
         if (_selectionMode) return;
@@ -498,10 +506,11 @@ class _SongsScreenState extends ConsumerState<SongsScreen>
       },
       child: OrbitScroll(
         scrollDirection: landscape ? Axis.horizontal : Axis.vertical,
+        portraitOnRight: !landscape && orbit.orbitPortraitOnRight,
         controller: _orbitScrollController,
         songs: songs,
         selectedIndex: _selectedIndex.clamp(0, songs.length - 1).toInt(),
-        swipeActionsEnabled: swipeActionsEnabled && !_selectionMode,
+        swipeActionsEnabled: orbit.swipeActionsEnabled && !_selectionMode,
         isSelectionMode: _selectionMode,
         selectedIds: _selectedIds,
         radiusRatio: landscape

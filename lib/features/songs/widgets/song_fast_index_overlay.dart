@@ -42,6 +42,7 @@ class SongFastIndexOverlay extends StatefulWidget {
   final FastIndexSelectCallback onSelect;
   final String? selectedToken;
   final List<String> tokens;
+  final bool railOnLeft;
 
   const SongFastIndexOverlay({
     super.key,
@@ -49,6 +50,7 @@ class SongFastIndexOverlay extends StatefulWidget {
     required this.onSelect,
     this.selectedToken,
     this.tokens = defaultTokens,
+    this.railOnLeft = false,
   });
 
   @override
@@ -216,7 +218,8 @@ class _SongFastIndexOverlayState extends State<SongFastIndexOverlay> {
             ),
             if (_isDragging && _dragToken != null)
               Positioned(
-                right: 34,
+                left: widget.railOnLeft ? 34 : null,
+                right: widget.railOnLeft ? null : 34,
                 top: constraints.maxHeight * 0.5 - 24,
                 child: Container(
                   width: 56,

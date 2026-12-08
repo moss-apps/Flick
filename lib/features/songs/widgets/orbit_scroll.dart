@@ -65,6 +65,9 @@ class OrbitScroll extends StatefulWidget {
   /// surrounding header and side gutters remain available to tab navigation.
   final Axis scrollDirection;
 
+  /// Curves the vertical orbit toward the physical right edge.
+  final bool portraitOnRight;
+
   final double radiusRatio;
   final double centerOffsetRatio;
   final double centerYRatio;
@@ -106,6 +109,7 @@ class OrbitScroll extends StatefulWidget {
     this.selectedIds = const {},
     this.controller,
     this.scrollDirection = Axis.vertical,
+    this.portraitOnRight = false,
     this.radiusRatio = 1.0,
     this.centerOffsetRatio = -0.5,
     this.centerYRatio = 0.42,
@@ -158,6 +162,8 @@ class _OrbitScrollState extends State<OrbitScroll>
   final Map<int, _ItemTransform> _transformCache = {};
   static const int _maxCacheSize = 120;
 
+  double get _portraitXDirection => widget.portraitOnRight ? -1.0 : 1.0;
+
   // ponytail: recompute each build (~9 ints). Was a static final keyed on
   // AppConstants.orbitVisibleItems; now derives from widget.visibleItems so the
   // user-tunable count takes effect. Upgrade to a memo if this ever shows in a profile.
@@ -199,6 +205,7 @@ class _OrbitScrollState extends State<OrbitScroll>
         oldWidget.centerYRatio != widget.centerYRatio ||
         oldWidget.cardArtSize != widget.cardArtSize ||
         oldWidget.cardWidthRatio != widget.cardWidthRatio ||
+        oldWidget.portraitOnRight != widget.portraitOnRight ||
         oldWidget.scrollDirection != widget.scrollDirection) {
       _transformCache.clear();
       _positionCache.clear();
@@ -479,9 +486,12 @@ class _OrbitScrollState extends State<OrbitScroll>
           final orbitRadius = horizontal
               ? size.width * widget.radiusRatio.clamp(0.5, 2.0)
               : size.width * widget.radiusRatio;
+          final portraitCenterX = size.width * widget.centerOffsetRatio;
           final orbitCenterX = horizontal
               ? size.width / 2
-              : size.width * widget.centerOffsetRatio;
+              : widget.portraitOnRight
+              ? size.width - portraitCenterX
+              : portraitCenterX;
           final landscapeCardHeight = horizontal
               ? _landscapeCardHeight(size, compactHorizontal)
               : 0.0;
@@ -652,7 +662,7 @@ class _OrbitScrollState extends State<OrbitScroll>
 
   Widget _buildSelectionGlow(double centerX, double centerY, double radius) {
     final horizontal = widget.scrollDirection == Axis.horizontal;
-    final x = horizontal ? centerX : centerX + radius;
+    final x = horizontal ? centerX : centerX + _portraitXDirection * radius;
     final y = horizontal ? centerY - radius : centerY;
     return Positioned(
       left: x - 120, // Slightly larger glow
@@ -885,7 +895,7 @@ class _OrbitScrollState extends State<OrbitScroll>
     final horizontal = widget.scrollDirection == Axis.horizontal;
     final x = horizontal
         ? centerX + radius * math.sin(angle)
-        : centerX + radius * math.cos(angle);
+        : centerX + _portraitXDirection * radius * math.cos(angle);
     final y = horizontal
         ? centerY - radius * math.cos(angle)
         : centerY + radius * math.sin(angle);
