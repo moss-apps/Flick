@@ -106,6 +106,7 @@ class AppPreferences {
   final bool visualizerEnabled;
   final bool lockScreenVisualizerEnabled;
   final bool simulatedAodEnabled;
+  final bool orbitPortraitOnRight;
   final double orbitRadiusRatio;
   final double orbitCenterOffsetRatio;
   final double orbitCenterYRatio;
@@ -248,6 +249,7 @@ class AppPreferences {
     this.visualizerEnabled = true,
     this.lockScreenVisualizerEnabled = false,
     this.simulatedAodEnabled = false,
+    this.orbitPortraitOnRight = false,
     this.orbitRadiusRatio = 1.0,
     this.orbitCenterOffsetRatio = -0.5,
     this.orbitCenterYRatio = 0.42,
@@ -387,6 +389,7 @@ class AppPreferences {
     bool? visualizerEnabled,
     bool? lockScreenVisualizerEnabled,
     bool? simulatedAodEnabled,
+    bool? orbitPortraitOnRight,
     double? orbitRadiusRatio,
     double? orbitCenterOffsetRatio,
     double? orbitCenterYRatio,
@@ -571,6 +574,7 @@ class AppPreferences {
       lockScreenVisualizerEnabled:
           lockScreenVisualizerEnabled ?? this.lockScreenVisualizerEnabled,
       simulatedAodEnabled: simulatedAodEnabled ?? this.simulatedAodEnabled,
+      orbitPortraitOnRight: orbitPortraitOnRight ?? this.orbitPortraitOnRight,
       orbitRadiusRatio: orbitRadiusRatio ?? this.orbitRadiusRatio,
       orbitCenterOffsetRatio:
           orbitCenterOffsetRatio ?? this.orbitCenterOffsetRatio,
@@ -742,6 +746,7 @@ class AppPreferencesService {
   static const _lockScreenVisualizerEnabledKey =
       'lock_screen_visualizer_enabled';
   static const _simulatedAodEnabledKey = 'simulated_aod_enabled';
+  static const _orbitPortraitOnRightKey = 'orbit_portrait_on_right';
   static const _orbitRadiusRatioKey = 'orbit_radius_ratio';
   static const _orbitCenterOffsetRatioKey = 'orbit_center_offset_ratio';
   static const _orbitCenterYRatioKey = 'orbit_center_y_ratio';
@@ -933,6 +938,7 @@ class AppPreferencesService {
       lockScreenVisualizerEnabled:
           prefs.getBool(_lockScreenVisualizerEnabledKey) ?? false,
       simulatedAodEnabled: prefs.getBool(_simulatedAodEnabledKey) ?? false,
+      orbitPortraitOnRight: prefs.getBool(_orbitPortraitOnRightKey) ?? false,
       orbitRadiusRatio: prefs.getDouble(_orbitRadiusRatioKey) ?? 1.0,
       orbitCenterOffsetRatio:
           prefs.getDouble(_orbitCenterOffsetRatioKey) ?? -0.5,
@@ -2101,6 +2107,11 @@ class AppPreferencesService {
     await prefs.setBool(_simulatedAodEnabledKey, value);
   }
 
+  Future<void> setOrbitPortraitOnRight(bool value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_orbitPortraitOnRightKey, value);
+  }
+
   Future<void> setOrbitRadiusRatio(double value) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setDouble(_orbitRadiusRatioKey, value);
@@ -2263,6 +2274,7 @@ class AppPreferencesService {
 
   Future<void> clearOrbitPortraitLayout() async {
     final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_orbitPortraitOnRightKey);
     await prefs.remove(_orbitRadiusRatioKey);
     await prefs.remove(_orbitCenterOffsetRatioKey);
     await prefs.remove(_orbitCenterYRatioKey);
