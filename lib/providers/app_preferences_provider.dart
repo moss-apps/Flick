@@ -815,6 +815,14 @@ class AppPreferencesNotifier extends Notifier<AppPreferences> {
     await ref.read(appPreferencesServiceProvider).setSimulatedAodEnabled(value);
   }
 
+  Future<void> setOrbitPortraitOnRight(bool value) async {
+    if (state.orbitPortraitOnRight == value) return;
+    state = state.copyWith(orbitPortraitOnRight: value);
+    await ref
+        .read(appPreferencesServiceProvider)
+        .setOrbitPortraitOnRight(value);
+  }
+
   Future<void> setOrbitRadiusRatio(double value) async {
     if (state.orbitRadiusRatio == value) return;
     state = state.copyWith(orbitRadiusRatio: value);
@@ -1010,6 +1018,7 @@ class AppPreferencesNotifier extends Notifier<AppPreferences> {
       return;
     }
     state = state.copyWith(
+      orbitPortraitOnRight: false,
       orbitRadiusRatio: 1.0,
       orbitCenterOffsetRatio: -0.5,
       orbitCenterYRatio: 0.42,
@@ -1026,6 +1035,7 @@ class AppPreferencesNotifier extends Notifier<AppPreferences> {
 
   Future<void> resetOrbitSettings() async {
     state = state.copyWith(
+      orbitPortraitOnRight: false,
       orbitRadiusRatio: 1.0,
       orbitCenterOffsetRatio: -0.5,
       orbitCenterYRatio: 0.42,
