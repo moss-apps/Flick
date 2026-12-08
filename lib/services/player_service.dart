@@ -371,10 +371,12 @@ Future<Uac2AudioFormat?> resolveDirectUsbTrackFormat(
   required Future<rust_audio.AudioProbeFormat?> Function() probe,
 }) async {
   if (song.isDsd) return metadataFormat;
-  final isFlac = canonicalPlaybackFileType(
-    fileType: song.fileType,
-    filePath: song.filePath,
-  ) == 'flac';
+  final isFlac =
+      canonicalPlaybackFileType(
+        fileType: song.fileType,
+        filePath: song.filePath,
+      ) ==
+      'flac';
   final needsVerifiedFormat =
       isFlac && ((song.sampleRate ?? 0) <= 0 || (song.bitDepth ?? 0) <= 0);
   rust_audio.AudioProbeFormat? source;
@@ -383,7 +385,8 @@ Future<Uac2AudioFormat?> resolveDirectUsbTrackFormat(
   } catch (error) {
     devLog('[Engine] Direct USB source format probe failed: $error');
   }
-  final depth = source?.bitsPerSample ?? (isFlac ? null : metadataFormat?.bitDepth);
+  final depth =
+      source?.bitsPerSample ?? (isFlac ? null : metadataFormat?.bitDepth);
   if (source != null &&
       source.sampleRate > 0 &&
       source.channels > 0 &&
@@ -680,6 +683,7 @@ class PlayerService {
   final ValueNotifier<bool> bitPerfectProcessingLockedNotifier = ValueNotifier(
     false,
   );
+
   /// True while motion art must not start ExoPlayer: on direct/exclusive
   /// bit-perfect paths a second audio client can preempt the native stream.
   final ValueNotifier<bool> motionArtSuppressedNotifier = ValueNotifier(false);
@@ -741,7 +745,9 @@ class PlayerService {
   // cannot release a newer safety block after the future has been discarded.
   int _usbVolumeSafetyGeneration = 0;
   Future<bool>? _usbVolumeSafetyPause;
-  final ValueNotifier<bool> usbVolumeSafetyBlockedNotifier = ValueNotifier(false);
+  final ValueNotifier<bool> usbVolumeSafetyBlockedNotifier = ValueNotifier(
+    false,
+  );
   String? _physicalOutputGuardKey;
   bool _physicalOutputGuardApplied = false;
   AudioEngineType? _physicalOutputGuardMode;
@@ -775,8 +781,9 @@ class PlayerService {
   /// on the system tier.
   ReplayGainAppliedState _replayGainState = ReplayGainAppliedState.neutral;
 
-  final ValueNotifier<bool> extendedVolumeEnabledNotifier =
-      ValueNotifier<bool>(false);
+  final ValueNotifier<bool> extendedVolumeEnabledNotifier = ValueNotifier<bool>(
+    false,
+  );
 
   /// Lie-detector: set when a DAC that claimed hardware volume rejects
   /// writes or fails the GET_CUR health check.
@@ -796,8 +803,9 @@ class PlayerService {
   String? _activeUsbDsdMode;
   String? _activeUsbDsdSongId;
   bool _switchingDsdForVolume = false;
-  final ValueNotifier<VolumeTier> volumeTierNotifier =
-      ValueNotifier(VolumeTier.system);
+  final ValueNotifier<VolumeTier> volumeTierNotifier = ValueNotifier(
+    VolumeTier.system,
+  );
 
   /// Shown by the app-level volume indicator after a phone volume key moves
   /// the DAC; there is no system panel to do it while the DAC owns the keys.
@@ -837,7 +845,9 @@ class PlayerService {
   /// stream attach or cache download). UI surfaces a loading indicator so the
   /// user sees that their tap was registered during the network round-trip.
   final ValueNotifier<bool> isNetworkLoadingNotifier = ValueNotifier(false);
-  final ValueNotifier<String?> networkPlaybackErrorNotifier = ValueNotifier(null);
+  final ValueNotifier<String?> networkPlaybackErrorNotifier = ValueNotifier(
+    null,
+  );
   // ponytail: monotonically increasing token; only the most-recent network
   // play request is allowed to clear the loading flag. Upgrade path: a per-
   // song Set<int> if multiple concurrent network loads ever need tracking.
@@ -1049,8 +1059,8 @@ class PlayerService {
     bitPerfectProcessingLockedNotifier.addListener(_bitPerfectLockedListener!);
     _updateBitPerfectProcessingLocked();
     _uac2Service.addStatusListener(_mirrorUsbVolumeFromUac2Status);
-    _removeUsbVolumeStatusListener =
-        () => _uac2Service.removeStatusListener(_mirrorUsbVolumeFromUac2Status);
+    _removeUsbVolumeStatusListener = () =>
+        _uac2Service.removeStatusListener(_mirrorUsbVolumeFromUac2Status);
     _syncDacVolumeKeys(force: true);
     _notifyQueueChanged();
     unawaited(_loadGaplessPlaybackPreference());
@@ -1081,7 +1091,9 @@ class PlayerService {
   }
 
   void _initUsbDacDisconnectHandling() {
-    _usbDacDetachSubscription = _uac2Service.deviceDetachedEvents.listen((name) {
+    _usbDacDetachSubscription = _uac2Service.deviceDetachedEvents.listen((
+      name,
+    ) {
       unawaited(_handleUsbDacDetached(name));
     });
   }
@@ -1131,16 +1143,22 @@ class PlayerService {
 
   Future<void> _handleUsbDacDetached(String? name) {
     final status = _uac2Service.currentDeviceStatus;
-    final activeName = _activeUsbReconnect?.device.deviceName ??
-        (status?.directUsbRegistered == true ? status!.device.deviceName : null);
+    final activeName =
+        _activeUsbReconnect?.device.deviceName ??
+        (status?.directUsbRegistered == true
+            ? status!.device.deviceName
+            : null);
     final expectedName = activeName ?? _usbReconnectIntent?.device.deviceName;
-    if (name != null && expectedName != null && name != expectedName &&
+    if (name != null &&
+        expectedName != null &&
+        name != expectedName &&
         // A candidate can detach while its USB permission prompt is open.
-        _usbAttachEngage == null && !_midStreamUsbFallbackActive) {
+        _usbAttachEngage == null &&
+        !_midStreamUsbFallbackActive) {
       return Future<void>.value();
     }
-    final wasDirect = _sessionManager.initializedMode ==
-        AudioEngineType.usbDacExperimental;
+    final wasDirect =
+        _sessionManager.initializedMode == AudioEngineType.usbDacExperimental;
     final intent = _rememberDirectUsbPlayback();
     final generation = ++_usbConnectionGeneration;
     _cancelUsbIdleReleaseTimer();
@@ -1158,13 +1176,14 @@ class PlayerService {
     _usbSoftwareVolumeUsed = false;
     usbVolumeSafetyBlockedNotifier.value = false;
     return _enqueuePlaybackRequest(() async {
-      final pauseOnDisconnect =
-          await _appPreferencesService.getPauseOnUsbDacDisconnect();
+      final pauseOnDisconnect = await _appPreferencesService
+          .getPauseOnUsbDacDisconnect();
       if (wasDirect || pauseOnDisconnect) {
         await _pauseInternal(preserveUsbResumeIntent: true);
       }
       if (!wasDirect && intent == null) return;
-      if (_sessionManager.initializedMode == AudioEngineType.usbDacExperimental) {
+      if (_sessionManager.initializedMode ==
+          AudioEngineType.usbDacExperimental) {
         await _tearDownDirectUsbForRecovery(reason: 'USB DAC detached');
       }
       // Continuing on Android is only allowed for a real removal and an
@@ -1224,21 +1243,29 @@ class PlayerService {
   Future<void> _tearDownDirectUsbForRecovery({required String reason}) async {
     // Dispose the engine first so Android does not release its interfaces
     // while Rust is still draining transfers.
-    await _sessionManager.switchMode(AudioEngineType.normalAndroid, reason: reason);
+    await _sessionManager.switchMode(
+      AudioEngineType.normalAndroid,
+      reason: reason,
+    );
     await _uac2Service.releaseAndroidDirectUsbRuntime();
   }
 
   /// Only a direct stream on the previously playing DAC can satisfy a
   /// queued reconnect. No engine retry here may start a managed route.
-  Future<bool> _tryResumeDirectUsb(_UsbReconnectIntent intent, int generation) async {
-    bool isCurrent() => _usbReconnectIsCurrent(intent, generation) &&
+  Future<bool> _tryResumeDirectUsb(
+    _UsbReconnectIntent intent,
+    int generation,
+  ) async {
+    bool isCurrent() =>
+        _usbReconnectIsCurrent(intent, generation) &&
         _uac2Service.isBitPerfectEnabledSync;
     if (!isCurrent()) return false;
     var triedToPrepare = false;
     var started = false;
     try {
       final old = intent.device;
-      final key = '${old.vendorId}:${old.productId}:${old.serial ?? old.deviceName}';
+      final key =
+          '${old.vendorId}:${old.productId}:${old.serial ?? old.deviceName}';
       if (await _preferencesService.getAudioEnginePreference() !=
               AudioEnginePreference.isochronousUsb ||
           !await _preferencesService.getAutoEngageUsbDacEnabled() ||
@@ -1274,9 +1301,12 @@ class PlayerService {
       if (triedToPrepare && !started) {
         // A failed attempt can have claimed the DAC before engine startup.
         // Do not leave that claim around, or replay on an Android fallback.
-        if (_usbReconnectIsCurrent(intent, generation)) _usbReconnectIntent = null;
+        if (_usbReconnectIsCurrent(intent, generation))
+          _usbReconnectIntent = null;
         await _pauseInternal(preserveUsbResumeIntent: true);
-        await _tearDownDirectUsbForRecovery(reason: 'direct USB reconnect failed');
+        await _tearDownDirectUsbForRecovery(
+          reason: 'direct USB reconnect failed',
+        );
       }
     }
   }
@@ -2158,7 +2188,9 @@ class PlayerService {
     } on UsbDacVolumeRestoreError catch (error) {
       // A preference listener must not turn a deliberate playback refusal into
       // an unhandled asynchronous error. The slider notice supplies recovery.
-      _debugLog('[VolFlow] Processing preference held for volume safety: $error');
+      _debugLog(
+        '[VolFlow] Processing preference held for volume safety: $error',
+      );
       return false;
     }
   }
@@ -2246,7 +2278,10 @@ class PlayerService {
         }
         if (_sessionManager.initializedMode ==
             AudioEngineType.usbDacExperimental) {
-          await _sessionManager.switchMode(nextMode, reason: 'leaving direct USB');
+          await _sessionManager.switchMode(
+            nextMode,
+            reason: 'leaving direct USB',
+          );
         }
         await _uac2Service.releaseAndroidDirectUsbRuntime();
       });
@@ -2258,7 +2293,8 @@ class PlayerService {
     await setAudioEnginePreference(AudioEnginePreference.isochronousUsb);
     var applied = false;
     await _enqueuePlaybackRequest(() async {
-      final deferActivation = isPlayingNotifier.value &&
+      final deferActivation =
+          isPlayingNotifier.value &&
           currentEngineType != AudioEngineType.usbDacExperimental;
       applied = await _uac2Service.setBitPerfectEnabled(
         true,
@@ -2266,7 +2302,9 @@ class PlayerService {
       );
       if (!applied || deferActivation) return;
       try {
-        await _restoreUsbDacVolumeBeforePlayback(AudioEngineType.usbDacExperimental);
+        await _restoreUsbDacVolumeBeforePlayback(
+          AudioEngineType.usbDacExperimental,
+        );
       } catch (error) {
         applied = false;
         _debugLog('[USB] DAC handoff failed: $error');
@@ -2338,8 +2376,8 @@ class PlayerService {
         enabled: Uac2PreferencesService.is432HzTuningEnabledSync,
       );
 
-      _extendedVolumeEnabled =
-          await _appPreferencesService.getExtendedVolumeEnabled();
+      _extendedVolumeEnabled = await _appPreferencesService
+          .getExtendedVolumeEnabled();
       extendedVolumeEnabledNotifier.value = _extendedVolumeEnabled;
 
       final engineType = _sessionManager.selectedMode;
@@ -2829,7 +2867,9 @@ class PlayerService {
 
   void _updatePriorityAnchor() {
     final shouldAnchor =
-        _isAnchorEligiblePath && _priorityAnchorEnabled && isPlayingNotifier.value;
+        _isAnchorEligiblePath &&
+        _priorityAnchorEnabled &&
+        isPlayingNotifier.value;
     if (shouldAnchor && !_priorityAnchorActive) {
       _uac2Service.startPriorityAnchor();
       _priorityAnchorActive = true;
@@ -2840,7 +2880,8 @@ class PlayerService {
   }
 
   Future<void> _loadPriorityAnchorPreference() async {
-    _priorityAnchorEnabled = await _appPreferencesService.getPriorityAnchorEnabled();
+    _priorityAnchorEnabled = await _appPreferencesService
+        .getPriorityAnchorEnabled();
     _updatePriorityAnchor();
   }
 
@@ -2945,8 +2986,9 @@ class PlayerService {
   /// A dragged slider asks for DAC levels faster than a SET_CUR and its
   /// readback complete. One write is in flight; the newest request replaces any
   /// queued one. Every write still runs the full [_setHardwareVolume] gating.
-  late final _hardwareVolumeWriter =
-      LatestValueWriter<_HardwareVolumeRequest>(_setHardwareVolume);
+  late final _hardwareVolumeWriter = LatestValueWriter<_HardwareVolumeRequest>(
+    _setHardwareVolume,
+  );
 
   Future<void> _setHardwareVolume(_HardwareVolumeRequest request) async {
     final (:volume, :route, :sliderCurve, :keyChange) = request;
@@ -2965,7 +3007,10 @@ class PlayerService {
     // Do not write DAC gain during a safety pause or a change of authority.
     final safetyGeneration = directUsb
         ? await _confirmUsbVolumeSafety(
-            requirePause: !_sameUsbVolumeDevice(_usbHardwareVolumeReadyFor, device),
+            requirePause: !_sameUsbVolumeDevice(
+              _usbHardwareVolumeReadyFor,
+              device,
+            ),
           )
         : null;
     bool currentSafety() =>
@@ -3049,13 +3094,18 @@ class PlayerService {
           currentEngineType == AudioEngineType.dapInternalHighRes);
 
   String? get _currentUsbDsdMode =>
-      _activeUsbDsdSongId == currentSongNotifier.value?.id ? _activeUsbDsdMode : null;
+      _activeUsbDsdSongId == currentSongNotifier.value?.id
+      ? _activeUsbDsdMode
+      : null;
 
-  bool get _usbDsdWireActive => _isDirectUsbPath &&
-      (_currentUsbDsdMode == 'dop' || _currentUsbDsdMode == 'native' ||
+  bool get _usbDsdWireActive =>
+      _isDirectUsbPath &&
+      (_currentUsbDsdMode == 'dop' ||
+          _currentUsbDsdMode == 'native' ||
           (_currentUsbDsdMode == null &&
               currentSongNotifier.value?.isDsd == true &&
-              Uac2PreferencesService.dsdOutputModeSync != DsdOutputMode.forcePcm));
+              Uac2PreferencesService.dsdOutputModeSync !=
+                  DsdOutputMode.forcePcm));
 
   /// Whether the user can change volume right now. False in bit-perfect
   /// passthrough when the DAC has no hardware (UAC2 Feature Unit) volume —
@@ -3068,7 +3118,8 @@ class PlayerService {
   /// authority; the UI should display the DAC level only then. Otherwise the
   /// bar shows [currentVolume], which is what [setVolume] actually writes.
   bool get isHardwareVolumeAuthority =>
-      !_castingService.isActive && _determineCurrentTier() == VolumeTier.hardware;
+      !_castingService.isActive &&
+      _determineCurrentTier() == VolumeTier.hardware;
 
   double get hardwareVolumeSliderValue {
     final status = _uac2Service.currentDeviceStatus;
@@ -3141,12 +3192,17 @@ class PlayerService {
       return false;
     }
     final mode = _usbDsdModeForSong(song);
-    return mode == 'dop' || mode == 'native' ||
-        (mode == null && song.isDsd &&
+    return mode == 'dop' ||
+        mode == 'native' ||
+        (mode == null &&
+            song.isDsd &&
             Uac2PreferencesService.dsdOutputModeSync != DsdOutputMode.forcePcm);
   }
 
-  VolumeTier _determineCurrentTier({Song? song, AudioEngineType? playbackMode}) {
+  VolumeTier _determineCurrentTier({
+    Song? song,
+    AudioEngineType? playbackMode,
+  }) {
     // The DAC's hardware control leaves with a released stream; keep the tier
     // it had instead of reading that as lost volume authority.
     if (_usbIdleSuspended &&
@@ -3156,7 +3212,8 @@ class PlayerService {
     final mode = playbackMode ?? currentEngineType;
     if (mode == AudioEngineType.usbDacExperimental &&
         usbVolumeSafetyBlockedNotifier.value &&
-        _uac2Service.currentDeviceStatus?.volumeMode != Uac2VolumeMode.hardware) {
+        _uac2Service.currentDeviceStatus?.volumeMode !=
+            Uac2VolumeMode.hardware) {
       return VolumeTier.unavailable;
     }
     // Keep the established live-engine calculation for current playback.
@@ -3164,10 +3221,11 @@ class PlayerService {
       return determineVolumeTier(
         isBitPerfectVolumePath: song == null || !_isDirectUsbPath
             ? _isBitPerfectVolumePath
-            : isBitPerfectModeEnabled && _usbDsdModeForSong(song) != 'pcm' &&
-                !(song.isDsd &&
-                    Uac2PreferencesService.dsdOutputModeSync ==
-                        DsdOutputMode.forcePcm),
+            : isBitPerfectModeEnabled &&
+                  _usbDsdModeForSong(song) != 'pcm' &&
+                  !(song.isDsd &&
+                      Uac2PreferencesService.dsdOutputModeSync ==
+                          DsdOutputMode.forcePcm),
         volumeMode: _uac2Service.currentDeviceStatus?.volumeMode,
         hwVolumeFailed: _hwVolumeFailed,
         isDoP: song == null ? _usbDsdWireActive : _usbDsdWireForSong(song),
@@ -3182,9 +3240,11 @@ class PlayerService {
     // During preparation initializedMode can still be the outgoing Standard or
     // High Quality engine. Volume authority belongs to the incoming engine.
     final targetSong = song ?? currentSongNotifier.value;
-    final directUsb = (Platform.isAndroid || _testDirectUsb) &&
+    final directUsb =
+        (Platform.isAndroid || _testDirectUsb) &&
         playbackMode == AudioEngineType.usbDacExperimental;
-    final convertedUsbDsd = directUsb &&
+    final convertedUsbDsd =
+        directUsb &&
         targetSong != null &&
         (_usbDsdModeForSong(targetSong) == 'pcm' ||
             (targetSong.isDsd &&
@@ -3196,7 +3256,8 @@ class PlayerService {
       isBitPerfectVolumePath: bitPerfectPath,
       volumeMode: _uac2Service.currentDeviceStatus?.volumeMode,
       hwVolumeFailed: _hwVolumeFailed,
-      isDoP: targetSong != null &&
+      isDoP:
+          targetSong != null &&
           _usbDsdWireForSong(targetSong, playbackMode: playbackMode),
       autoSwitchDsdForVolume: Uac2PreferencesService.autoSwitchDsdForVolumeSync,
       // The policy below explicitly enables passthrough for the target mode;
@@ -3223,8 +3284,10 @@ class PlayerService {
     final tier = playbackMode == null ? _determineCurrentTier() : requestedTier;
     volumeTierNotifier.value = tier;
     _syncDacVolumeKeys();
-    final directUsb = (Platform.isAndroid || _testDirectUsb) &&
-        (playbackMode ?? currentEngineType) == AudioEngineType.usbDacExperimental;
+    final directUsb =
+        (Platform.isAndroid || _testDirectUsb) &&
+        (playbackMode ?? currentEngineType) ==
+            AudioEngineType.usbDacExperimental;
     if (directUsb) {
       if (usbVolumeSafetyBlockedNotifier.value) return;
       final ready = _usbHardwareVolumeReadyFor;
@@ -3235,7 +3298,8 @@ class PlayerService {
                 _uac2Service.currentDeviceStatus?.device,
               ))) {
         await _blockUsbVolumeForSafety(
-          reason: 'DAC volume authority lost (tier=${tier.name}, '
+          reason:
+              'DAC volume authority lost (tier=${tier.name}, '
               'expected=${ready.deviceName}, '
               'reported=${_uac2Service.currentDeviceStatus?.device.deviceName})',
         );
@@ -3243,7 +3307,9 @@ class PlayerService {
       }
       if (tier == VolumeTier.hardware && ready == null) {
         if (_usbSoftwareVolumeUsed) {
-          await _blockUsbVolumeForSafety(reason: 'handoff to DAC hardware volume');
+          await _blockUsbVolumeForSafety(
+            reason: 'handoff to DAC hardware volume',
+          );
         }
         // The pre-playback restore (or an explicit, verified slider write)
         // must complete before releasing any existing engine attenuation.
@@ -3271,7 +3337,8 @@ class PlayerService {
         : _currentVolume;
     // Reconciliation runs on diagnostics, knob updates and slider changes as
     // well as focus events, so all of them must retain the temporary duck.
-    final duck = _isDucked &&
+    final duck =
+        _isDucked &&
         !(passthroughActive ?? _isPassthroughActive) &&
         tier != VolumeTier.unavailable;
     await _rustAudioService.setVolume(
@@ -3558,8 +3625,8 @@ class PlayerService {
     await _reconcileVolumeForTier(
       _determineCurrentTier(song: song, playbackMode: playbackMode),
       playbackMode: playbackMode,
-      usbDsdWireActive: song != null &&
-          _usbDsdWireForSong(song, playbackMode: playbackMode),
+      usbDsdWireActive:
+          song != null && _usbDsdWireForSong(song, playbackMode: playbackMode),
     );
     if (usbVolumeSafetyBlockedNotifier.value) {
       throw UsbDacVolumeRestoreError('DAC volume authority changed');
@@ -3906,14 +3973,17 @@ class PlayerService {
     final outputStrategy = usbIdle
         ? 'usb_idle'
         : _stringValue(
-          engineState?['output_strategy'] ?? engineState?['outputStrategy'],
-        ) ??
-        (outputSignature?.startsWith('android-uac2:') == true
-            ? 'usb_direct'
-            : outputSignature?.startsWith('android-shared:usb-dsd-native:') ==
-                  true
-            ? 'usb_dsd_native'
-            : 'resampled_fallback');
+                engineState?['output_strategy'] ??
+                    engineState?['outputStrategy'],
+              ) ??
+              (outputSignature?.startsWith('android-uac2:') == true
+                  ? 'usb_direct'
+                  : outputSignature?.startsWith(
+                          'android-shared:usb-dsd-native:',
+                        ) ==
+                        true
+                  ? 'usb_dsd_native'
+                  : 'resampled_fallback');
     final engineRequestedSampleRate = _intValue(
       engineState?['requested_sample_rate'] ??
           engineState?['requestedSampleRate'],
@@ -3927,7 +3997,8 @@ class PlayerService {
     final enginePassthroughAllowed =
         engineState?['passthrough_allowed'] == true ||
         engineState?['passthroughAllowed'] == true;
-    final directUsbActive = usesRustDiagnostics &&
+    final directUsbActive =
+        usesRustDiagnostics &&
         (engineState?['direct_usb_active'] == true ||
             engineState?['directUsbActive'] == true);
     final dsdEffectiveMode = _stringValue(
@@ -3959,6 +4030,24 @@ class PlayerService {
     final directUsbBitPerfectVerified =
         directUsbState?['bit_perfect_verified'] == true ||
         directUsbState?['bitPerfectVerified'] == true;
+    final directUsbBitPerfectReason = _stringValue(
+      directUsbState?['bit_perfect_reason'] ??
+          directUsbState?['bitPerfectReason'],
+    );
+    final directUsbVerificationStage = BitPerfectVerificationStage.fromWire(
+      _stringValue(
+        directUsbState?['verification_stage'] ??
+            directUsbState?['verificationStage'],
+      ),
+    );
+    final directUsbVerificationReasons = _stringListValue(
+      directUsbState?['verification_reasons'] ??
+          directUsbState?['verificationReasons'],
+    );
+    final directUsbSourceToWireIdentity = _stringValue(
+      directUsbState?['source_to_wire_identity'] ??
+          directUsbState?['sourceToWireIdentity'],
+    );
     final lostFrames = _intValue(
       directUsbState?['lost_frames'] ?? directUsbState?['lostFrames'],
     );
@@ -3992,7 +4081,8 @@ class PlayerService {
         directUsbState?['idle_lock_held'] == true ||
         directUsbState?['stream_active'] == true;
     final usbStreamStable =
-        !usbIdle && !directUsbTransportInterrupted &&
+        !usbIdle &&
+        !directUsbTransportInterrupted &&
         (directUsbState?['usb_stream_stable'] == true ||
             directUsbState?['usbStreamStable'] == true);
     final audioFocusHeld = debugState?['audioFocusHeld'] == true;
@@ -4022,8 +4112,10 @@ class PlayerService {
         (pathManagement == AudioPathManagement.directUsbExperimental
             ? directUsbConfiguredSampleRate
             : engineConfiguredSampleRate ?? trackFormat?.sampleRate);
-    final reportedOutputSampleRate = !usesRustDiagnostics ? null
-        : directUsbActive ? directUsbClockReportedSampleRate
+    final reportedOutputSampleRate = !usesRustDiagnostics
+        ? null
+        : directUsbActive
+        ? directUsbClockReportedSampleRate
         : engineActualSampleRate ?? engineConfiguredSampleRate;
     final resamplerActive =
         (usesRustDiagnostics && engineResamplerActive) ||
@@ -4031,23 +4123,26 @@ class PlayerService {
             usesRustDiagnostics &&
             reportedOutputSampleRate != null &&
             requestedOutputSampleRate != reportedOutputSampleRate);
-    final passthroughAllowed =
-        usesRustDiagnostics &&
-        enginePassthroughAllowed;
+    final passthroughAllowed = usesRustDiagnostics && enginePassthroughAllowed;
     // These checks describe the active configuration, clock and framing.
     // They are not an independent byte-for-byte comparison against the source.
-    final effectiveBitPerfect = !usbIdle &&
+    final effectiveBitPerfect =
+        !usbIdle &&
         (directUsbActive
-        ? (directUsbBitPerfectVerified && passthroughAllowed &&
-            directUsbClockVerificationPassed && usbStreamStable && !resamplerActive)
-        : (usesRustDiagnostics && passthroughAllowed && !resamplerActive));
+            ? (directUsbBitPerfectVerified &&
+                  passthroughAllowed &&
+                  directUsbClockVerificationPassed &&
+                  usbStreamStable &&
+                  !resamplerActive)
+            : (usesRustDiagnostics && passthroughAllowed && !resamplerActive));
     final verificationReason = usbIdle
         ? 'USB stream released while paused'
         : directUsbTransportInterrupted
         ? directUsbLastError ?? 'USB transport interrupted or unverified'
         : (!usesRustDiagnostics ? null : engineVerificationReason) ??
               (pathManagement == AudioPathManagement.directUsbExperimental
-                  ? directUsbRefusalReason ??
+                  ? directUsbBitPerfectReason ??
+                        directUsbRefusalReason ??
                         directUsbLastError ??
                         directUsbEngineStateReason ??
                         (!directUsbClockVerificationPassed
@@ -4114,7 +4209,8 @@ class PlayerService {
             'usb_dsd_native' => 'USB DSD native',
             'usb_direct' when dsdTransport == 'usb-pcm-folddown' =>
               'USB direct (stereo fold-down)',
-            'usb_direct' when effectiveBitPerfect => 'USB direct (clock/payload checked)',
+            'usb_direct' when effectiveBitPerfect =>
+              'USB direct (clock/payload checked)',
             'usb_direct' => 'USB direct',
             'dsd_native' when passthroughAllowed => 'Verified DSD native',
             'dsd_native' => 'DSD native',
@@ -4137,15 +4233,19 @@ class PlayerService {
         pathManagement == AudioPathManagement.directUsbExperimental
         ? directUsbDacClockPolicy
         : null;
-    final effectiveClockOk = !usbIdle &&
+    final effectiveClockOk =
+        !usbIdle &&
         (pathManagement == AudioPathManagement.directUsbExperimental
             ? directUsbClockControlSucceeded
             : usesRustDiagnostics && engineActualSampleRate != null);
     final effectiveRateVerified =
-        !usbIdle && (pathManagement == AudioPathManagement.directUsbExperimental
+        !usbIdle &&
+        (pathManagement == AudioPathManagement.directUsbExperimental
             ? directUsbClockVerificationPassed
-            : usesRustDiagnostics && engineRequestedSampleRate != null &&
-                engineRequestedSampleRate == engineActualSampleRate && !resamplerActive);
+            : usesRustDiagnostics &&
+                  engineRequestedSampleRate != null &&
+                  engineRequestedSampleRate == engineActualSampleRate &&
+                  !resamplerActive);
 
     final capabilityFlags = AudioCapabilityFlags(
       supportsExclusiveUsbOwnership:
@@ -4238,7 +4338,8 @@ class PlayerService {
           directUsbState?['driftMsFromTarget'],
     );
     final urbTransport =
-        !usbIdle && usesRustDiagnostics &&
+        !usbIdle &&
+            usesRustDiagnostics &&
             pathManagement == AudioPathManagement.directUsbExperimental
         ? UrbTransportInfo(
             activeAltSetting: activeAltSetting,
@@ -4274,12 +4375,15 @@ class PlayerService {
       _activeUsbDsdMode = directUsbActive ? dsdEffectiveMode : null;
       _activeUsbDsdSongId = directUsbActive ? song?.id : null;
     }
-    final hardwareGeneration = _intValue(directUsbState?['hardware_volume_generation']);
+    final hardwareGeneration = _intValue(
+      directUsbState?['hardware_volume_generation'],
+    );
     if (hardwareGeneration != _hardwareVolumeGeneration) {
       _hardwareVolumeGeneration = hardwareGeneration;
       _hwVolumeFailed = false;
     }
-    if (!_usbIdleSuspended && _isDirectUsbPath &&
+    if (!_usbIdleSuspended &&
+        _isDirectUsbPath &&
         _usbHardwareVolumeReadyFor != null &&
         hardwareGeneration != null &&
         hardwareGeneration != _usbHardwareVolumeCheckedGeneration) {
@@ -4288,8 +4392,7 @@ class PlayerService {
       // its actual readback must still be checked against the verified level.
       final streamActive =
           _boolValue(
-            directUsbState?['stream_active'] ??
-                directUsbState?['streamActive'],
+            directUsbState?['stream_active'] ?? directUsbState?['streamActive'],
           ) ==
           true;
       if (streamActive) {
@@ -4313,7 +4416,8 @@ class PlayerService {
                 hardwareLevel > verifiedLevel + 1e-6);
         if (unsafe) {
           await _blockUsbVolumeForSafety(
-            reason: 'new USB stream volume ${hardwareLevel ?? 'unknown'}, '
+            reason:
+                'new USB stream volume ${hardwareLevel ?? 'unknown'}, '
                 'verified level $verifiedLevel',
           );
         }
@@ -4357,6 +4461,19 @@ class PlayerService {
       hardwareVolumeError: usesRustDiagnostics && directUsbRegistered
           ? _stringValue(directUsbState?['hardware_volume_error'])
           : null,
+      verificationStage:
+          usesRustDiagnostics &&
+              pathManagement == AudioPathManagement.directUsbExperimental
+          ? directUsbVerificationStage
+          : null,
+      verificationReasons:
+          usesRustDiagnostics &&
+              pathManagement == AudioPathManagement.directUsbExperimental
+          ? directUsbVerificationReasons
+          : const [],
+      sourceToWireIdentity: usesRustDiagnostics
+          ? directUsbSourceToWireIdentity ?? 'not_measured'
+          : null,
     );
     unawaited(_reconcileVolumeForTier(_determineCurrentTier()));
 
@@ -4368,18 +4485,17 @@ class PlayerService {
         ? null
         : reportedOutputSampleRate == null
         ? 'unknown'
-        : reportedOutputSampleRate == 44100 ||
-              reportedOutputSampleRate == 48000
+        : reportedOutputSampleRate == 44100 || reportedOutputSampleRate == 48000
         ? 'app-stream-may-match-link'
         : 'app-stream-resampled-by-bt-mixer';
     final pcmSkippedStages = pcmCallbackState == null
         ? -1
         : (_intValue(pcmCallbackState['skipped_pitch']) ?? 0) +
-            (_intValue(pcmCallbackState['skipped_eq']) ?? 0) +
-            (_intValue(pcmCallbackState['skipped_crossfeed']) ?? 0) +
-            (_intValue(pcmCallbackState['skipped_fx']) ?? 0) +
-            (_intValue(pcmCallbackState['skipped_convolver']) ?? 0) +
-            (_intValue(pcmCallbackState['skipped_dynamics']) ?? 0);
+              (_intValue(pcmCallbackState['skipped_eq']) ?? 0) +
+              (_intValue(pcmCallbackState['skipped_crossfeed']) ?? 0) +
+              (_intValue(pcmCallbackState['skipped_fx']) ?? 0) +
+              (_intValue(pcmCallbackState['skipped_convolver']) ?? 0) +
+              (_intValue(pcmCallbackState['skipped_dynamics']) ?? 0);
 
     _debugLog(
       '[Diagnostics] $reason: mode=${mode.logLabel}, '
@@ -4397,6 +4513,10 @@ class PlayerService {
       'clockOk=$effectiveClockOk, rateVerified=$effectiveRateVerified, '
       'dacPolicy=${effectiveDirectUsbDacClockPolicy ?? 'none'}, '
       'bitPerfectConfigured=$effectiveBitPerfect, byteIdentityVerified=false, '
+      'bitPerfectStage=${directUsbVerificationStage?.wireValue ?? 'none'}, '
+      'bitPerfectScope=${audioOutputDiagnosticsNotifier.value?.verificationScope.name ?? 'unavailable'}, '
+      'sourceToWireIdentity=${directUsbSourceToWireIdentity ?? 'not_measured'}, '
+      'bitPerfectReason=${directUsbBitPerfectReason ?? 'none'}, '
       'serviceUs=${activeServiceIntervalUs ?? -1}, maxPacket=${activeMaxPacketBytes ?? -1}, '
       'bufferMs=${bufferFillMs ?? -1}/${bufferTargetMs ?? -1}/${bufferCapacityMs ?? -1}, '
       'framesPerPacket=${framesPerPacket ?? -1}, underruns=${underrunCount ?? -1}, '
@@ -4487,6 +4607,13 @@ class PlayerService {
 
   String? _stringValue(dynamic value) {
     return value is String && value.isNotEmpty ? value : null;
+  }
+
+  List<String> _stringListValue(dynamic value) {
+    if (value is! List) return const [];
+    return List.unmodifiable(
+      value.whereType<String>().where((entry) => entry.isNotEmpty),
+    );
   }
 
   int? _intValue(dynamic value) {
@@ -4641,7 +4768,8 @@ class PlayerService {
     _midStreamUsbFallbackActive = true;
     final failedEngine = _rustEngine;
     final normalized = message.toLowerCase();
-    final connectionLost = normalized.contains('usb dac disconnected') ||
+    final connectionLost =
+        normalized.contains('usb dac disconnected') ||
         normalized.contains('code -4');
     if (!connectionLost) _cancelUsbReconnect();
     final intent = connectionLost ? _rememberDirectUsbPlayback() : null;
@@ -4650,18 +4778,23 @@ class PlayerService {
       try {
         if (_appRouterService.blocksLocalPlayback ||
             generation != _usbConnectionGeneration ||
-            _sessionManager.initializedMode != AudioEngineType.usbDacExperimental ||
+            _sessionManager.initializedMode !=
+                AudioEngineType.usbDacExperimental ||
             !identical(failedEngine, _rustEngine)) {
           return;
         }
         await _pauseInternal(preserveUsbResumeIntent: true);
-        await _tearDownDirectUsbForRecovery(reason: 'direct USB transport lost');
+        await _tearDownDirectUsbForRecovery(
+          reason: 'direct USB transport lost',
+        );
         if (intent != null &&
             !await _appPreferencesService.getPauseOnUsbDacConnect() &&
             await _tryResumeDirectUsb(intent, generation)) {
           return;
         }
-        _debugLog('[USB] Direct playback paused after transport loss: $message');
+        _debugLog(
+          '[USB] Direct playback paused after transport loss: $message',
+        );
       } finally {
         _midStreamUsbFallbackActive = false;
       }
@@ -4707,7 +4840,9 @@ class PlayerService {
       _debugLog('[PlayerService] Rust backend error: $message');
       // The in-flight direct-only attempt owns its startup failure. Do not
       // let the generic error listener queue a second recovery or fallback.
-      if (_activeUsbReconnect != null || _usbIdleSuspended || _resumingIdleUsbOutput) {
+      if (_activeUsbReconnect != null ||
+          _usbIdleSuspended ||
+          _resumingIdleUsbOutput) {
         return;
       }
       if (Platform.isAndroid &&
@@ -5042,7 +5177,9 @@ class PlayerService {
       // This is checked when the serialized request runs, not at event poll
       // time. A newly accepted play may use the exact same file and CUE range.
       if (endedSource.playbackId != acceptedId) {
-        _debugLog('Ignoring completion for superseded play: ${endedSource.path}');
+        _debugLog(
+          'Ignoring completion for superseded play: ${endedSource.path}',
+        );
         return;
       }
       if (nextPlaybackId == null) {
@@ -5185,7 +5322,9 @@ class PlayerService {
     if (engineSource?.playbackId == nextPlaybackId &&
         expectedPath != null &&
         !matchesPlaybackSource(currentSong, expectedPath, engineSource)) {
-      _debugLog('[crossfade] reloading ${currentSong.title} after handoff mismatch');
+      _debugLog(
+        '[crossfade] reloading ${currentSong.title} after handoff mismatch',
+      );
       await _playSongAtCurrentIndex();
       return;
     }
@@ -5319,7 +5458,8 @@ class PlayerService {
     }
 
     if (song.isNetworkSource) {
-      final needsClipping = song.startOffsetMs != null || song.endOffsetMs != null;
+      final needsClipping =
+          song.startOffsetMs != null || song.endOffsetMs != null;
       final protected = NetworkProtocol.usesAuthenticatedHttp(song.sourceType);
       final remote = RemoteSourceService.instance;
       final stream = protected && needsClipping
@@ -5405,8 +5545,7 @@ class PlayerService {
         defaultTargetPlatform == TargetPlatform.android &&
         parsed?.scheme == 'content';
 
-    final needsWavWork = isAndroidContentUri ||
-        _shouldConvertToWav(song);
+    final needsWavWork = isAndroidContentUri || _shouldConvertToWav(song);
     if (needsWavWork) {
       final normalizedType = _playbackFileType(song);
       _debugLog(
@@ -5952,7 +6091,8 @@ class PlayerService {
       await _restoreUsbDacVolumeBeforePlayback(playbackMode, song: song);
     }
     final activeSong = song ?? currentSongNotifier.value;
-    final usbDsdWireActive = activeSong != null &&
+    final usbDsdWireActive =
+        activeSong != null &&
         _usbDsdWireForSong(activeSong, playbackMode: playbackMode);
     final bitPerfect = _isBitPerfectModeEnabledFor(playbackMode);
 
@@ -5965,7 +6105,8 @@ class PlayerService {
 
     // The engine can remain in passthrough after bit-perfect is disabled.
     // Select DSP before sending software volume so the callback applies it.
-    final convertedUsbDsd = playbackMode == AudioEngineType.usbDacExperimental &&
+    final convertedUsbDsd =
+        playbackMode == AudioEngineType.usbDacExperimental &&
         (song ?? currentSongNotifier.value)?.isDsd == true &&
         Uac2PreferencesService.dsdOutputModeSync == DsdOutputMode.forcePcm;
     if (!bitPerfect || convertedUsbDsd) {
@@ -5980,11 +6121,14 @@ class PlayerService {
         final base = !usbDsdWireActive && tier == VolumeTier.software
             ? _currentVolume
             : 1.0;
-        final duck = _isDucked && !usbDsdWireActive && !passthroughActive &&
+        final duck =
+            _isDucked &&
+            !usbDsdWireActive &&
+            !passthroughActive &&
             tier != VolumeTier.unavailable;
-        await _rustAudioService.setVolume(duck
-            ? attenuateSoftwareVolume(base, _duckVolumeScale)
-            : base);
+        await _rustAudioService.setVolume(
+          duck ? attenuateSoftwareVolume(base, _duckVolumeScale) : base,
+        );
         return;
       }
       await _reconcileVolumeForTier(
@@ -6000,8 +6144,9 @@ class PlayerService {
         enabled: false,
         durationSecs: _rustAudioService.crossfadeDurationNotifier.value,
       );
-      if (!convertedUsbDsd && (playbackMode == AudioEngineType.usbDacExperimental ||
-          playbackMode == AudioEngineType.dapInternalHighRes)) {
+      if (!convertedUsbDsd &&
+          (playbackMode == AudioEngineType.usbDacExperimental ||
+              playbackMode == AudioEngineType.dapInternalHighRes)) {
         await _rustAudioService.setPipelineModePassthrough(true);
       }
       await applyVolumePolicy(passthroughActive: !convertedUsbDsd);
@@ -6333,7 +6478,8 @@ class PlayerService {
     );
     // An explicit selection of a track uses the usual format/volume preflight,
     // even when the existing Dart engine still owns a closed idle output.
-    if (preparedEngine == AudioEngineType.usbDacExperimental && _usbIdleReleased) {
+    if (preparedEngine == AudioEngineType.usbDacExperimental &&
+        _usbIdleReleased) {
       final engine = _rustEngine!;
       await _rustAudioService.prepareEngine();
       engine.discardReleasedTrack();
@@ -6395,7 +6541,8 @@ class PlayerService {
           },
         );
         if (trackFormat == null) {
-          const failure = 'track format is unavailable before USB engine startup';
+          const failure =
+              'track format is unavailable before USB engine startup';
           if (reconnect != null) throw StateError(failure);
           await _uac2Service.markAndroidDirectUsbFallback(failure);
           await _uac2Service.releaseAndroidDirectUsbRuntime();
@@ -6447,7 +6594,8 @@ class PlayerService {
               reconnect: reconnect,
             );
         if (!prepared) {
-          final failure = _uac2Service.currentDeviceStatus?.errorMessage ??
+          final failure =
+              _uac2Service.currentDeviceStatus?.errorMessage ??
               'experimental direct USB path could not be prepared';
           if (reconnect != null) throw StateError(failure);
           await _uac2Service.markAndroidDirectUsbFallback(failure);
@@ -6466,7 +6614,8 @@ class PlayerService {
             _uac2Service.lastKnownFormat ??
             trackFormat;
         final needsDirectUsbPrewarm =
-            alreadyInUsbMode && !_usbIdleReleased &&
+            alreadyInUsbMode &&
+            !_usbIdleReleased &&
             !_sameUac2Format(currentUsbFormat, preparedUsbFormat);
         if (needsDirectUsbPrewarm && _rustAudioService.isInitialized) {
           _debugLog(
@@ -6478,7 +6627,10 @@ class PlayerService {
           await _rustAudioService.prepareEngine(
             preferredSampleRate: preparedUsbFormat.sampleRate,
           );
-          await _applyRustPlaybackProcessingPolicy(normalizedEngine, song: song);
+          await _applyRustPlaybackProcessingPolicy(
+            normalizedEngine,
+            song: song,
+          );
         }
 
         if (Platform.isAndroid) await _rustAudioService.setHighResMode(false);
@@ -6527,16 +6679,11 @@ class PlayerService {
       '${currentEngineType.logLabel}',
     );
     unawaited(
-      _enqueuePlaybackRequest(
-        () => _rerouteTrackToRustDecoder(song, position),
-      ),
+      _enqueuePlaybackRequest(() => _rerouteTrackToRustDecoder(song, position)),
     );
   }
 
-  Future<void> _rerouteTrackToRustDecoder(
-    Song song,
-    Duration position,
-  ) async {
+  Future<void> _rerouteTrackToRustDecoder(Song song, Duration position) async {
     try {
       await initAudio();
       final activeEngine = await _ensureEngineReady(
@@ -6565,9 +6712,7 @@ class PlayerService {
         activeSong: song,
       );
     } catch (e) {
-      _debugLog(
-        '[Engine] Rust decoder reroute failed for ${song.title}: $e',
-      );
+      _debugLog('[Engine] Rust decoder reroute failed for ${song.title}: $e');
     }
   }
 
@@ -6921,8 +7066,9 @@ class PlayerService {
     // HTTP-first: try a direct ranged stream, fall back to cache-then-play.
     if (nextSong.isNetworkSource) {
       try {
-        final http = await RemoteSourceService.instance
-            .resolveHttpPlayback(nextSong);
+        final http = await RemoteSourceService.instance.resolveHttpPlayback(
+          nextSong,
+        );
         if (http != null) {
           if (!stillCurrent()) {
             _debugLog(
@@ -6955,7 +7101,9 @@ class PlayerService {
           return;
         }
       } catch (e) {
-        _debugLog('HTTP queue-next failed, falling back to cache (${e.runtimeType})');
+        _debugLog(
+          'HTTP queue-next failed, falling back to cache (${e.runtimeType})',
+        );
       }
     }
 
@@ -6971,9 +7119,7 @@ class PlayerService {
         await _computeReplayGainDbFor(nextSong),
       );
       if (!stillCurrent()) {
-        _debugLog(
-          '[crossfade] local queue abandoned after ReplayGain update',
-        );
+        _debugLog('[crossfade] local queue abandoned after ReplayGain update');
         return;
       }
       await _rustAudioService.queueNext(
@@ -7246,8 +7392,10 @@ class PlayerService {
       return true;
     }
     if (!requestIsCurrent()) return false;
-    if (_usbIdleReleased && _releasedUsbOutput != null &&
-        reconnect == null && requestedMode == null) {
+    if (_usbIdleReleased &&
+        _releasedUsbOutput != null &&
+        reconnect == null &&
+        requestedMode == null) {
       return _resumeUsbEngineFromIdle(requestIsCurrent);
     }
     await initAudio();
@@ -7290,9 +7438,12 @@ class PlayerService {
       });
       await _restoreUsbVolumeForResume(activeEngine, song: song);
       await _ensurePhysicalOutputVolumeBeforePlayback();
-      if (_sessionManager.initializedMode != AudioEngineType.usbDacExperimental ||
+      if (_sessionManager.initializedMode !=
+              AudioEngineType.usbDacExperimental ||
           !_isUsbReconnectRouteCurrent(reconnect) ||
-          !await _uac2Service.setAndroidUsbReconnectTarget(reconnect.device.deviceName)) {
+          !await _uac2Service.setAndroidUsbReconnectTarget(
+            reconnect.device.deviceName,
+          )) {
         return false;
       }
       try {
@@ -7312,14 +7463,18 @@ class PlayerService {
       if (canResumeDirectly) {
         await _playbackManager.play();
       } else {
-        final resumePosition = retainedPosition ??
+        final resumePosition =
+            retainedPosition ??
             (positionNotifier.value > Duration.zero
                 ? positionNotifier.value
                 : _consumeRestoredPositionForSong(song));
         await _prepareImmediatePlaybackAsset(song);
         if (!requestIsCurrent()) return false;
         await _runWithSuppressedSequenceStateUpdates(() async {
-          await _playbackManager.playTrack(song, initialPosition: resumePosition);
+          await _playbackManager.playTrack(
+            song,
+            initialPosition: resumePosition,
+          );
         });
       }
     }
@@ -7380,7 +7535,9 @@ class PlayerService {
 
   void _syncUsbIdleReleaseTimer() {
     final previous = _usbIdlePause;
-    if (_canCountUsbIdlePause && previous != null && _hasIdleUsbRoute(previous)) {
+    if (_canCountUsbIdlePause &&
+        previous != null &&
+        _hasIdleUsbRoute(previous)) {
       return;
     }
     _cancelUsbIdleReleaseTimer();
@@ -7421,9 +7578,11 @@ class PlayerService {
         if (retryIfBusy && identical(pause, _usbIdlePause)) {
           // A volume readback can briefly hold the native release guard.
           _usbIdleReleaseTimer = Timer(const Duration(seconds: 1), () {
-            unawaited(_enqueuePlaybackRequest(
-              () => _releaseUsbEngineForIdle(pause, retryIfBusy: false),
-            ));
+            unawaited(
+              _enqueuePlaybackRequest(
+                () => _releaseUsbEngineForIdle(pause, retryIfBusy: false),
+              ),
+            );
           });
         }
         return;
@@ -7443,13 +7602,16 @@ class PlayerService {
     } finally {
       _closingIdleUsbOutput = false;
       _syncDacVolumeKeys();
-      if (!_usbIdleReleased && volumeTierNotifier.value == VolumeTier.hardware) {
+      if (!_usbIdleReleased &&
+          volumeTierNotifier.value == VolumeTier.hardware) {
         _startHwVolumeHealthTimer();
       }
     }
   }
 
-  Future<bool> _resumeUsbEngineFromIdle(bool Function() requestIsCurrent) async {
+  Future<bool> _resumeUsbEngineFromIdle(
+    bool Function() requestIsCurrent,
+  ) async {
     final pause = _releasedUsbOutput;
     if (pause == null) return false;
     final intent = _usbPlaybackIntentRevision;
@@ -7492,7 +7654,9 @@ class PlayerService {
     } catch (error) {
       // A failed idle resume is deliberately not eligible for a managed route.
       _debugLog('[Engine] Direct USB idle resume refused: $error');
-      AppLog.instance.add('[Engine] USB idle resume refused; playback stayed paused');
+      AppLog.instance.add(
+        '[Engine] USB idle resume refused; playback stayed paused',
+      );
       return false;
     } finally {
       _resumingIdleUsbOutput = false;
@@ -7974,7 +8138,8 @@ class PlayerService {
     // Random shuffle: next is non-deterministic; approximate with linear next
     // so the user still sees a peek. Visual mismatch is preferable to no peek.
     if (shuffle == ShuffleMode.random) {
-      if (_currentIndex < _playlist.length - 1) return _playlist[_currentIndex + 1];
+      if (_currentIndex < _playlist.length - 1)
+        return _playlist[_currentIndex + 1];
       if (loopModeNotifier.value == LoopMode.all) return _playlist.first;
       return null;
     }
@@ -7982,10 +8147,12 @@ class PlayerService {
     // peek returns linear next; commit will resolve via real _nextInternal.
     if (shuffle == ShuffleMode.categories ||
         shuffle == ShuffleMode.songsAndCategories) {
-      if (_currentIndex < _playlist.length - 1) return _playlist[_currentIndex + 1];
+      if (_currentIndex < _playlist.length - 1)
+        return _playlist[_currentIndex + 1];
       return null;
     }
-    if (_currentIndex < _playlist.length - 1) return _playlist[_currentIndex + 1];
+    if (_currentIndex < _playlist.length - 1)
+      return _playlist[_currentIndex + 1];
     if (loopModeNotifier.value == LoopMode.all) return _playlist.first;
     if (loopModeNotifier.value.isAdvanceMode) return null; // async advance
     return null;
@@ -8275,7 +8442,8 @@ class PlayerService {
       return;
     }
     final tier = route.tier;
-    final tierSupportsBoost = _extendedVolumeEnabled &&
+    final tierSupportsBoost =
+        _extendedVolumeEnabled &&
         (tier == VolumeTier.software || tier == VolumeTier.system);
     final maxForTier = tierSupportsBoost ? 2.0 : 1.0;
     final clampedVolume = volume.clamp(0.0, maxForTier).toDouble();
@@ -8370,7 +8538,8 @@ class PlayerService {
   int? get _dacVolumeKeyGeneration {
     final status = _uac2Service.currentDeviceStatus;
     final generation = status?.hardwareVolumeGeneration;
-    if (_dacVolumeKeysDisposed || _usbIdleSuspended ||
+    if (_dacVolumeKeysDisposed ||
+        _usbIdleSuspended ||
         generation == null ||
         generation == _detachedDacVolumeGeneration ||
         status?.directUsbRegistered != true ||
@@ -8404,7 +8573,8 @@ class PlayerService {
         : (
             generation: generation,
             percent:
-                (_uac2Service.currentDeviceStatus!.volume!.clamp(0.0, 1.0) * 100)
+                (_uac2Service.currentDeviceStatus!.volume!.clamp(0.0, 1.0) *
+                        100)
                     .round(),
           );
     if (!force && state == _dacVolumeKeysPublished) return;
@@ -8553,8 +8723,8 @@ class PlayerService {
     final mode = await _appPreferencesService.getReplayGainMode();
     if (mode == ReplayGainMode.off) return 0.0;
     final preampDb = await _appPreferencesService.getReplayGainPreampDb();
-    final preventClipping =
-        await _appPreferencesService.getReplayGainPreventClipping();
+    final preventClipping = await _appPreferencesService
+        .getReplayGainPreventClipping();
     return computeReplayGainDbForSong(
       song,
       mode: mode,
@@ -8577,8 +8747,8 @@ class PlayerService {
       _replayGainState = ReplayGainAppliedState.neutral;
     } else {
       final preampDb = await _appPreferencesService.getReplayGainPreampDb();
-      final preventClipping =
-          await _appPreferencesService.getReplayGainPreventClipping();
+      final preventClipping = await _appPreferencesService
+          .getReplayGainPreventClipping();
       _replayGainState = ReplayGainAppliedState(
         mode: mode,
         gainDb: computeReplayGainDbForSong(
@@ -8589,7 +8759,9 @@ class PlayerService {
         ),
       );
     }
-    if (pushSpawnDefault && _usingRustBackend && _rustAudioService.isInitialized) {
+    if (pushSpawnDefault &&
+        _usingRustBackend &&
+        _rustAudioService.isInitialized) {
       try {
         await _rustAudioService.setReplayGainDefault(_replayGainState.gainDb);
       } catch (e) {
@@ -8621,8 +8793,8 @@ class PlayerService {
   /// Re-apply ReplayGain to the current track after the user changes the
   /// settings (mode / pre-amp / clipping prevention).
   Future<void> applyReplayGainFromSettings() async {
-    final song = currentSongNotifier.value ??
-        _playbackManager.latestState?.currentTrack;
+    final song =
+        currentSongNotifier.value ?? _playbackManager.latestState?.currentTrack;
     await _refreshReplayGainForSong(song);
     if (_usingRustBackend && _rustAudioService.isInitialized) {
       try {
@@ -8657,10 +8829,14 @@ class PlayerService {
       await _rustAudioService.setVolume(volume);
       await _rustAudioService.play(path);
       if (!wasPlaying) await _rustAudioService.pause();
-      await _rustAudioService.seek(Duration(milliseconds: (posSecs * 1000).round()));
+      await _rustAudioService.seek(
+        Duration(milliseconds: (posSecs * 1000).round()),
+      );
       await _refreshAudioOutputDiagnostics(reason: 'DSD volume PCM conversion');
       if (_currentUsbDsdMode != 'pcm') {
-        throw StateError('DSD volume conversion did not activate direct USB PCM');
+        throw StateError(
+          'DSD volume conversion did not activate direct USB PCM',
+        );
       }
       _rememberSoftwareVolume(volume);
       _debugLog('[VolFlow] DSD → PCM transport and decoder reconfigured');
@@ -8668,22 +8844,30 @@ class PlayerService {
       // Fail stopped: never resume packed DSD through an uncertain format.
       await _rustAudioService.stop();
       await Uac2PreferencesService().setDsdOutputMode(previousMode);
-      rust_audio.audioSetDsdOutputMode(mode: switch (previousMode) {
-        DsdOutputMode.auto => 3,
-        DsdOutputMode.forcePcm => 0,
-        DsdOutputMode.forceDop => 1,
-        DsdOutputMode.native => 2,
-      });
+      rust_audio.audioSetDsdOutputMode(
+        mode: switch (previousMode) {
+          DsdOutputMode.auto => 3,
+          DsdOutputMode.forcePcm => 0,
+          DsdOutputMode.forceDop => 1,
+          DsdOutputMode.native => 2,
+        },
+      );
       await _rustAudioService.setVolume(1.0);
       _activeUsbDsdMode = null;
       _activeUsbDsdSongId = null;
-      await _syncUac2PlaybackStatus(currentSongNotifier.value, isPlaying: false);
+      await _syncUac2PlaybackStatus(
+        currentSongNotifier.value,
+        isPlaying: false,
+      );
       _debugLog('[VolFlow] DSD → PCM conversion refused: $error');
       rethrow;
     } finally {
       _switchingDsdForVolume = false;
     }
-    await _syncUac2PlaybackStatus(currentSongNotifier.value, isPlaying: wasPlaying);
+    await _syncUac2PlaybackStatus(
+      currentSongNotifier.value,
+      isPlaying: wasPlaying,
+    );
     await _reconcileVolumeForTier(_determineCurrentTier());
     unawaited(_queueNextTrackForGapless());
   }
@@ -9095,10 +9279,7 @@ class PlayerService {
   }
 
   @visibleForTesting
-  void setPlaybackContextForTesting(
-    List<Song> songs, {
-    int currentIndex = 0,
-  }) {
+  void setPlaybackContextForTesting(List<Song> songs, {int currentIndex = 0}) {
     _replacePlaybackContext(songs);
     _setCurrentIndex(currentIndex);
   }
@@ -9200,7 +9381,8 @@ class PlayerService {
   }
 
   Future<void> _checkHwVolumeHealth() async {
-    if (_usbIdleSuspended || volumeTierNotifier.value != VolumeTier.hardware) return;
+    if (_usbIdleSuspended || volumeTierNotifier.value != VolumeTier.hardware)
+      return;
     final device = _uac2Service.currentDeviceStatus?.device;
     final generation = _usbDacVolumeRestore.connectionGeneration;
     final revision = _usbHardwareVolumeRevision;
@@ -9208,7 +9390,10 @@ class PlayerService {
     if (_usbIdleSuspended ||
         generation != _usbDacVolumeRestore.connectionGeneration ||
         revision != _usbHardwareVolumeRevision ||
-        !_sameUsbVolumeDevice(device, _uac2Service.currentDeviceStatus?.device)) {
+        !_sameUsbVolumeDevice(
+          device,
+          _uac2Service.currentDeviceStatus?.device,
+        )) {
       return;
     }
     if (healthy == false) {
@@ -9238,7 +9423,9 @@ class PlayerService {
   }
 
   void dispose() {
-    _appRouterService.blocksPlayback.removeListener(_onAppRouterOwnershipChanged);
+    _appRouterService.blocksPlayback.removeListener(
+      _onAppRouterOwnershipChanged,
+    );
     _playbackDiagnosticsDebounceTimer?.cancel();
     _playbackDiagnosticsDebounceTimer = null;
     _queueDebounceTimer?.cancel();
@@ -9383,8 +9570,7 @@ class PlayerService {
       try {
         final allSongs = await _songRepository.getAllSongs();
         final currentId = currentSongNotifier.value?.id;
-        final candidates =
-            allSongs.where((s) => s.id != currentId).toList();
+        final candidates = allSongs.where((s) => s.id != currentId).toList();
         if (candidates.isNotEmpty) {
           final rng = math.Random();
           await _playInternal(
@@ -9696,8 +9882,10 @@ class PlayerService {
   }
 }
 
-typedef _UsbReconnectAttempt =
-    ({Uac2DeviceInfo device, bool Function() isCurrent});
+typedef _UsbReconnectAttempt = ({
+  Uac2DeviceInfo device,
+  bool Function() isCurrent,
+});
 
 class _UsbIdlePause {
   const _UsbIdlePause(this.song, this.engine, this.device, this.connection);

@@ -218,6 +218,14 @@ fn build_probe_result(
         (declared_sample_rate, declared_channels)
     };
 
+    // A lying container can also lie about the sample container. Keep the
+    // bit depth only when the rest of the layout was plausible.
+    let bits_per_sample = if header_lies {
+        None
+    } else {
+        codec_params.bits_per_sample
+    };
+
     // Calculate duration. A lying header also carries a lying time_base
     // (derived from the fake rate), so only use it for plausible headers.
     let duration_secs = if let Some(n_frames) = num_frames {
@@ -252,6 +260,10 @@ fn build_probe_result(
         original_sample_rate: sample_rate,
         output_sample_rate: sample_rate,
         channels,
+        source_channels: channels,
+        bits_per_sample,
+        resampled: false,
+        remixed: false,
         total_samples,
         duration_secs,
         http_origin: None,
@@ -439,6 +451,9 @@ impl DecoderThread {
         source_info.duration_secs = duration_frames
             .map(|frames| frames as f64 / source_rate as f64)
             .unwrap_or(0.0);
+        source_info.source_channels = source_info.channels;
+        source_info.resampled = source_rate != output_sample_rate;
+        source_info.remixed = source_info.channels != output_channels;
         source_info.output_sample_rate = output_sample_rate;
         source_info.channels = output_channels;
         source_info.total_samples = (source_info.duration_secs * output_sample_rate as f64).round()

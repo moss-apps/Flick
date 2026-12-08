@@ -58,6 +58,14 @@ pub struct SourceInfo {
     pub output_sample_rate: u32,
     /// Number of channels
     pub channels: usize,
+    /// Channel count of the decoded source before any channel remix.
+    pub source_channels: usize,
+    /// Bits per sample reported by the container/decoder, when known.
+    pub bits_per_sample: Option<u32>,
+    /// True when the source rate was resampled to the engine output rate.
+    pub resampled: bool,
+    /// True when the source channel count was remixed to the output channels.
+    pub remixed: bool,
     /// Total duration in samples (after resampling to output rate)
     pub total_samples: u64,
     /// Total duration in seconds
@@ -69,6 +77,20 @@ pub struct SourceInfo {
     // on track change. Note: HashMap Debug would print headers — never log
     // SourceInfo wholesale in release paths.
     pub http_origin: Option<(String, HashMap<String, String>)>,
+}
+
+impl SourceInfo {
+    /// Whether the source's integer PCM carrier can cross the f32 ring and the
+    /// unity-gain USB quantizer without added loss.
+    ///
+    /// 16- and 24-bit integers are exact in f32. Known 32-bit integer/float
+    /// carriers are withheld until a typed integer path exists; unknown depth
+    /// keeps the legacy behavior. Resampling and remixing always invalidate.
+    pub fn carrier_exact(&self) -> bool {
+        !self.resampled
+            && !self.remixed
+            && self.bits_per_sample.map_or(true, |bits| bits <= 24)
+    }
 }
 
 /// State of an audio source.
@@ -631,6 +653,10 @@ mod tests {
             original_sample_rate: 48_000,
             output_sample_rate: 48_000,
             channels: 2,
+            source_channels: 2,
+            bits_per_sample: Some(16),
+            resampled: false,
+            remixed: false,
             total_samples: 4,
             duration_secs: 4.0 / 48_000.0 / 2.0,
             http_origin: None,

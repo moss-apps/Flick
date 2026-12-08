@@ -124,9 +124,28 @@ impl DsdDecoderThread {
             output_sample_rate,
         );
 
+        let output_router = DsdOutputRouter::new(
+            output_mode,
+            dsd_rate,
+            router_rate,
+            source_channels,
+            source_bit_order,
+        )?;
+
+        let mut pcm_seek_discard_frames = 0u64;
         if let Some(position) = start_position_secs.filter(|&position| position > 0.0) {
             let target_sample = (position * decoder.sample_rate() as f64) as u64;
-            decoder.seek(target_sample)?;
+            match output_mode {
+                DsdOutputMode::PcmDecimation | DsdOutputMode::Auto => {
+                    let plan =
+                        output_router.plan_pcm_seek(target_sample, decoder.total_samples());
+                    decoder.seek(plan.seek_sample)?;
+                    pcm_seek_discard_frames = plan.discard_frames;
+                }
+                DsdOutputMode::Dop | DsdOutputMode::Native => {
+                    decoder.seek(target_sample)?;
+                }
+            }
         }
 
         let total_output_samples = if duration_secs > 0.0 {
@@ -135,12 +154,20 @@ impl DsdDecoderThread {
             0
         };
 
+        let pcm_decimation = pcm_chain.is_some();
         let source_info = SourceInfo {
             path: path.clone(),
             range: crate::audio::source::PlaybackRange::default(),
             original_sample_rate: decoder.sample_rate(),
             output_sample_rate,
             channels: output_channels,
+            source_channels,
+            // DSD is a 1-bit carrier; integer PCM depth gating does not apply.
+            bits_per_sample: None,
+            // A DSD→PCM decimation chain is a format conversion, never an
+            // exact carrier for the USB PCM path.
+            resampled: pcm_decimation,
+            remixed: source_channels != output_channels,
             total_samples: total_output_samples,
             duration_secs,
             http_origin: None,
@@ -162,14 +189,6 @@ impl DsdDecoderThread {
             }
         }
 
-        let output_router = DsdOutputRouter::new(
-            output_mode,
-            dsd_rate,
-            router_rate,
-            source_channels,
-            source_bit_order,
-        );
-
         let stop_signal = Arc::new(AtomicBool::new(false));
         let stop_clone = Arc::clone(&stop_signal);
 
@@ -183,6 +202,7 @@ impl DsdDecoderThread {
                     output_router,
                     source_channels,
                     pcm_chain,
+                    pcm_seek_discard_frames,
                     stop_clone,
                     channel_layout,
                     source_bit_order,
@@ -246,6 +266,7 @@ fn dsd_decode_thread(
     mut output_router: DsdOutputRouter,
     source_channels: usize,
     mut pcm_chain: Option<PcmOutputChain>,
+    mut pcm_seek_discard_frames: u64,
     stop_signal: Arc<AtomicBool>,
     channel_layout: DsdChannelLayout,
     _source_bit_order: DsdBitOrder,
@@ -357,6 +378,14 @@ fn dsd_decode_thread(
             return Err(e);
         }
 
+        if pcm_seek_discard_frames > 0 && !output_buf.is_empty() {
+            pcm_seek_discard_frames = discard_pcm_frames(
+                &mut output_buf,
+                source_channels,
+                pcm_seek_discard_frames,
+            );
+        }
+
         if let Some(f) = dump_prod.as_mut() {
             if dump_prod_n < (5 << 20) {
                 use std::io::Write;
@@ -378,8 +407,21 @@ fn dsd_decode_thread(
     }
 
     if !stop_signal.load(Ordering::Acquire) && !producer.should_stop() {
-        output_router.flush_dop(&mut output_buf);
-        write_to_ring_buffer(&output_buf, &mut producer, &stop_signal);
+        output_router.flush(&mut output_buf);
+        if pcm_seek_discard_frames > 0 && !output_buf.is_empty() {
+            let _ = discard_pcm_frames(
+                &mut output_buf,
+                source_channels,
+                pcm_seek_discard_frames,
+            );
+        }
+        if !output_buf.is_empty() {
+            let samples: &[f32] = match pcm_chain.as_mut() {
+                Some(chain) => chain.process(&output_buf),
+                None => output_buf.as_slice(),
+            };
+            write_to_ring_buffer(samples, &mut producer, &stop_signal);
+        }
     }
     if let Some(chain) = pcm_chain.as_mut() {
         loop {
@@ -393,6 +435,29 @@ fn dsd_decode_thread(
 
     producer.finish();
     Ok(())
+}
+
+/// Drop whole interleaved PCM frames from `output` until the seek pre-roll is
+/// consumed. Returns the number of frames still to discard.
+fn discard_pcm_frames(output: &mut Vec<f32>, channels: usize, frames: u64) -> u64 {
+    if frames == 0 || channels == 0 || output.is_empty() {
+        return frames;
+    }
+
+    let available_frames = (output.len() / channels) as u64;
+    let discard_frames = available_frames.min(frames) as usize;
+    if discard_frames == 0 {
+        return frames;
+    }
+
+    let discard_samples = discard_frames * channels;
+    if discard_samples == output.len() {
+        output.clear();
+    } else {
+        output.drain(..discard_samples);
+    }
+
+    frames - discard_frames as u64
 }
 
 fn deinterleave_dsd(interleaved: &[u8], channels: usize) -> Vec<u8> {
@@ -708,9 +773,10 @@ mod tests {
             0.25,
             0.5,
         );
-        let mut pipeline = DsdDecimationPipeline::new(DsdRate::Dsd128, 176_400, 1, false);
+        let mut pipeline =
+            DsdDecimationPipeline::new(DsdRate::Dsd128, 176_400, 1, false).unwrap();
         let mut pcm = Vec::new();
-        pipeline.process_bytes(&dsd_bytes, &[0], &mut pcm);
+        pipeline.process_bytes(&dsd_bytes, &[0], &mut pcm).unwrap();
         assert!(pcm.len() > 8_000, "decimator produced {} samples", pcm.len());
 
         let mut chain = PcmOutputChain::new(176_400, 48_000, 1, 1, None)

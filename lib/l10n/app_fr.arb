@@ -1556,6 +1556,18 @@
     }
   },
   "bitPerfectVerified": "Bit-perfect vérifié",
+  "verificationStage": "Étape de vérification",
+  "evidenceScope": "Portée des preuves",
+  "configurationPlusHealth": "Configuration + intégrité du signal",
+  "configurationOnly": "Configuration uniquement",
+  "sourceToWireIdentity": "Identité source-câble",
+  "notMeasured": "Non mesuré",
+  "verificationStageIdle": "Inactif",
+  "verificationStageNotEligible": "Non éligible",
+  "verificationStageConfigured": "Configuré",
+  "verificationStageFormatClockLocked": "Format et horloge verrouillés",
+  "verificationStagePayloadHealthy": "Flux de données sain",
+  "verificationStageTransportContinuous": "Transport continu",
   "@bitPerfectVerified": {
     "description": "lib/features/player/widgets/bit_perfect_indicator.dart:490"
   },

@@ -330,6 +330,13 @@ pub struct AudioCallbackData {
     dop_wire_silence: AtomicBool,
     /// Phase for the alternating 0x05/0xFA DoP silence marker.
     dop_marker_phase: AtomicBool,
+    /// Source-carrier facts for honest bit-perfect claiming. Updated from the
+    /// active source at each render. A resampled, remixed, or known >24-bit
+    /// carrier cannot cross the f32 ring and unity USB quantizer exactly.
+    source_present: AtomicBool,
+    source_bit_depth: AtomicU32,
+    source_resampled: AtomicBool,
+    source_remixed: AtomicBool,
     /// Telemetry: DSD silence samples injected due to short ring reads.
     dsd_starved_samples: AtomicU64,
     /// Telemetry: callbacks silenced by `sources` lock contention.
@@ -464,6 +471,10 @@ impl AudioCallbackData {
             dsd_wire_silence: AtomicBool::new(false),
             dop_wire_silence: AtomicBool::new(false),
             dop_marker_phase: AtomicBool::new(false),
+            source_present: AtomicBool::new(false),
+            source_bit_depth: AtomicU32::new(0),
+            source_resampled: AtomicBool::new(false),
+            source_remixed: AtomicBool::new(false),
             dsd_starved_samples: AtomicU64::new(0),
             dsd_lock_misses: AtomicU64::new(0),
             pcm_source_lock_misses: AtomicU64::new(0),
@@ -706,6 +717,60 @@ impl AudioCallbackData {
             clipped_samples: self.output_clipped_samples.load(Ordering::Relaxed),
             non_finite_samples: self.output_nonfinite_samples.load(Ordering::Relaxed),
         }
+    }
+
+    /// Publish the active source's carrier facts for the direct-USB verifier.
+    /// Called from the render callback, so reads are plain relaxed stores.
+    #[inline]
+    pub(crate) fn note_source_carrier(&self, source: Option<&AudioSource>) {
+        match source {
+            Some(source) => {
+                self.source_present.store(true, Ordering::Relaxed);
+                self.source_bit_depth.store(
+                    source.info.bits_per_sample.unwrap_or(0),
+                    Ordering::Relaxed,
+                );
+                self.source_resampled
+                    .store(source.info.resampled, Ordering::Relaxed);
+                self.source_remixed
+                    .store(source.info.remixed, Ordering::Relaxed);
+            }
+            None => {
+                self.source_present.store(false, Ordering::Relaxed);
+                self.source_bit_depth.store(0, Ordering::Relaxed);
+                self.source_resampled.store(false, Ordering::Relaxed);
+                self.source_remixed.store(false, Ordering::Relaxed);
+            }
+        }
+    }
+
+    /// Whether the current source can be claimed exact through the f32 ring.
+    /// Unknown bit depth keeps legacy behavior; known 32-bit is withheld.
+    #[inline]
+    pub(crate) fn source_carrier_exact(&self) -> bool {
+        let bit_depth = self.source_bit_depth.load(Ordering::Relaxed);
+        self.source_present.load(Ordering::Relaxed)
+            && !self.source_resampled.load(Ordering::Relaxed)
+            && !self.source_remixed.load(Ordering::Relaxed)
+            && (bit_depth == 0 || bit_depth <= 24)
+    }
+
+    #[inline]
+    pub(crate) fn source_bit_depth(&self) -> Option<u32> {
+        match self.source_bit_depth.load(Ordering::Relaxed) {
+            0 => None,
+            bits => Some(bits),
+        }
+    }
+
+    #[inline]
+    pub(crate) fn source_resampled(&self) -> bool {
+        self.source_resampled.load(Ordering::Relaxed)
+    }
+
+    #[inline]
+    pub(crate) fn source_remixed(&self) -> bool {
+        self.source_remixed.load(Ordering::Relaxed)
     }
 
     /// Record the output peak and clipping/non-finite sample counts after the
@@ -4344,6 +4409,7 @@ fn audio_callback_unpaused(
             }
         };
         let (read, old_source) = sources.read(output);
+        data.note_source_carrier(sources.current());
         if let Some(source) = old_source {
             data.report_track_finished(source, sources.current());
         }
@@ -4375,6 +4441,7 @@ fn audio_callback_unpaused(
         };
 
         let (read, old_source) = sources.read(output);
+        data.note_source_carrier(sources.current());
         if let Some(source) = old_source {
             data.report_track_finished(source, sources.current());
         }
@@ -4411,6 +4478,8 @@ fn audio_callback_unpaused(
             return;
         }
     };
+
+    data.note_source_carrier(sources.current());
 
     // Only touch crossfader state when a fade can exist. A disabled crossfade
     // must not contend with the command loop's auto-fade check on every block.
@@ -6007,6 +6076,10 @@ mod tests {
             original_sample_rate: sample_rate,
             output_sample_rate: sample_rate,
             channels,
+            source_channels: channels,
+            bits_per_sample: None,
+            resampled: false,
+            remixed: false,
             total_samples: samples.len() as u64,
             duration_secs,
             http_origin: None,
@@ -6031,6 +6104,10 @@ mod tests {
             original_sample_rate: sample_rate,
             output_sample_rate: sample_rate,
             channels,
+            source_channels: channels,
+            bits_per_sample: None,
+            resampled: false,
+            remixed: false,
             total_samples: sample_rate as u64 * channels as u64 * 2,
             duration_secs: 2.0,
             http_origin: None,

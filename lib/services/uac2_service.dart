@@ -67,6 +67,19 @@ class Uac2AudioFormat {
       ? sampleRate * 16
       : sampleRate;
 
+  /// DoP carrier for this native DSD byte-rate format. Native DSD stores one
+  /// byte per eight DSD bits; DoP packs two DSD bits per PCM sample, so the
+  /// carrier rate is half the native byte rate.
+  Uac2AudioFormat? get dopCarrierFormat {
+    if (!isNativeDsd || sampleRate < 2) return null;
+    return Uac2AudioFormat(
+      sampleRate: sampleRate ~/ 2,
+      bitDepth: 24,
+      channels: channels,
+      isDop: true,
+    );
+  }
+
   /// SACD-style rate label (mirrors Song.dsdRateLabel thresholds).
   String get dsdRateLabel {
     final bitRate = dsdBitRateHz;
@@ -899,7 +912,7 @@ class Uac2Service {
     }
 
     final capabilities = await getDeviceCapabilities(resolvedDevice);
-    final selectedFormat = _chooseAndroidExperimentalUsbOutputFormat(
+    final selectedFormat = chooseAndroidExperimentalUsbOutputFormat(
       format,
       capabilities,
       disallowedSampleRates: disallowedSampleRates,
@@ -994,14 +1007,14 @@ class Uac2Service {
     final capabilities = device == null
         ? null
         : await getDeviceCapabilities(device);
-    return _chooseAndroidExperimentalUsbOutputFormat(
+    return chooseAndroidExperimentalUsbOutputFormat(
       requested,
       capabilities,
       disallowedSampleRates: disallowedSampleRates,
     );
   }
 
-  Uac2AudioFormat? _chooseAndroidExperimentalUsbOutputFormat(
+  static Uac2AudioFormat? chooseAndroidExperimentalUsbOutputFormat(
     Uac2AudioFormat requested,
     Uac2DeviceCapabilities? capabilities, {
     Set<int> disallowedSampleRates = const <int>{},
@@ -1018,6 +1031,21 @@ class Uac2Service {
     final supportedChannels =
         (capabilities?.supportedChannels ?? const <int>[]).toSet().toList()
           ..sort();
+
+    if (requested.isNativeDsd) {
+      final carrier = _chooseAndroidExperimentalUsbDopCarrier(
+        requested,
+        supportedSampleRates,
+        supportedBitDepths,
+        supportedChannels,
+      );
+      if (carrier != null) return carrier;
+      devLog(
+        'Uac2Service: no DoP carrier for native DSD '
+        '${requested.sampleRate}Hz/${requested.bitDepth}-bit/'
+        '${requested.channels}ch; falling back to PCM selection',
+      );
+    }
 
     final sampleRate = switch (supportedSampleRates.isEmpty) {
       true when disallowedSampleRates.contains(requested.sampleRate) =>
@@ -1063,7 +1091,39 @@ class Uac2Service {
     );
   }
 
-  List<int> _preferredAndroidUsbFallbackRates(int requestedSampleRate) {
+  static Uac2AudioFormat? _chooseAndroidExperimentalUsbDopCarrier(
+    Uac2AudioFormat requested,
+    List<int> supportedSampleRates,
+    List<int> supportedBitDepths,
+    List<int> supportedChannels,
+  ) {
+    final carrier = requested.dopCarrierFormat;
+    if (carrier == null ||
+        !supportedSampleRates.contains(carrier.sampleRate)) {
+      return null;
+    }
+    final bitDepth = supportedBitDepths.contains(24)
+        ? 24
+        : supportedBitDepths.contains(32)
+        ? 32
+        : null;
+    if (bitDepth == null) return null;
+    final channels = supportedChannels.isEmpty
+        ? carrier.channels
+        : supportedChannels.contains(carrier.channels)
+        ? carrier.channels
+        : supportedChannels.contains(2)
+        ? 2
+        : supportedChannels.first;
+    return Uac2AudioFormat(
+      sampleRate: carrier.sampleRate,
+      bitDepth: bitDepth,
+      channels: channels,
+      isDop: true,
+    );
+  }
+
+  static List<int> _preferredAndroidUsbFallbackRates(int requestedSampleRate) {
     final preferred = <int>[
       48000,
       96000,
@@ -1385,25 +1445,60 @@ Future<void> stopPriorityAnchor() async {
 
   /// Refresh the actual DAC level through GET_CUR. A physical button change is
   /// healthy, not evidence that the DAC ignored a previous write.
-  /// Returns `false` on a control failure; DSD must not fall back to software.
-  /// Returns `null` if the check cannot be performed (no device, not Android).
+  ///
+  /// A native success is authoritative: the cached Android route snapshot can
+  /// lag a stream reopen, so a null route-volume read must not be reported as
+  /// a DAC control failure. Returns `false` only when the native control
+  /// transfer fails; DSD must not fall back to software. Returns `null` if the
+  /// check cannot be performed (no device, not Android).
   Future<bool?> verifyHardwareVolumeHealth() async {
     if (!Platform.isAndroid) return null;
     try {
-      final result = await _channel.invokeMethod<int>('verifyHardwareVolumeHealth');
-      if (result == null) return null;
-      if (result == 1) {
-        final volume = await getVolume();
-        // Mute may be absent or fail independently of a healthy volume control.
-        await getMute();
-        return volume != null;
-      }
-      if (result == 0) return false;
-      return null; // -1 or any other value
+      return await evaluateHardwareVolumeHealth(
+        readNativeResult: () =>
+            _channel.invokeMethod<int>('verifyHardwareVolumeHealth'),
+        readVolume: getVolume,
+        refreshRouteStatus: refreshAndroidRouteStatus,
+        readMute: getMute,
+        log: devLog,
+      );
     } catch (e) {
       devLog('Uac2Service.verifyHardwareVolumeHealth failed: $e');
       return null;
     }
+  }
+
+  /// Applies the hardware-volume health policy without depending on the
+  /// Android method channel so the stale-route behavior is testable on host.
+  @visibleForTesting
+  static Future<bool?> evaluateHardwareVolumeHealth({
+    required Future<int?> Function() readNativeResult,
+    required Future<double?> Function() readVolume,
+    required Future<void> Function() refreshRouteStatus,
+    required Future<void> Function() readMute,
+    required void Function(String message) log,
+  }) async {
+    final result = await readNativeResult();
+    if (result == null) return null;
+    if (result == 0) return false;
+    if (result != 1) return null;
+
+    var volume = await readVolume();
+    if (volume == null) {
+      // The native GET_CUR succeeded. Resync the cached route generation and
+      // retry the UI read, but keep the native verdict.
+      await refreshRouteStatus();
+      volume = await readVolume();
+      if (volume == null) {
+        log(
+          'Uac2Service.verifyHardwareVolumeHealth: native control healthy, '
+          'route volume unavailable',
+        );
+      }
+    }
+    // Mute may be absent or fail independently of a healthy volume control.
+    await readMute();
+    return true;
   }
 
   Future<double?> getVolume() async {

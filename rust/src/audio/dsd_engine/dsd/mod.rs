@@ -1,6 +1,8 @@
 pub mod coefficients;
 pub mod dop;
 
+use anyhow::{bail, Result};
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DsdOutputMode {
     PcmDecimation,
@@ -105,6 +107,17 @@ pub fn resolve_dsd_pcm_sample_rate(dsd_rate: DsdRate, engine_rate: u32) -> u32 {
     dsd_rate.best_pcm_target(engine_rate)
 }
 
+/// Result of planning a PCM decimation seek.
+///
+/// The decoder must start at `seek_sample` so the FIR has enough real history
+/// at the requested target, then the producer drops `discard_frames` output
+/// frames before exposing audio to the ring buffer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PcmSeekPlan {
+    pub seek_sample: u64,
+    pub discard_frames: u64,
+}
+
 pub struct DsdDecimationPipeline {
     dsd_rate: DsdRate,
     target_pcm_rate: u32,
@@ -114,6 +127,14 @@ pub struct DsdDecimationPipeline {
     /// bytes must be flipped to read the stream in its original order.
     reverse_bits: bool,
     cic_decimation: usize,
+    stage2_decimation: usize,
+    total_decimation: usize,
+    /// Combined CIC + FIR group delay, expressed in output PCM frames.
+    group_delay_frames: f64,
+    /// Whole output frames discarded at startup to align the stream.
+    leading_trim_frames: usize,
+    /// CIC bit phase carried across `process_bytes` calls.
+    cic_bit_phase: usize,
     cic_int_c: Vec<i64>,
     cic_int_f: Vec<f64>,
     cic_comb_c: Vec<i64>,
@@ -125,7 +146,12 @@ pub struct DsdDecimationPipeline {
     /// Reversed (oldest-first) and normalization-scaled FIR coefficients.
     stage2_coeffs: Vec<f64>,
     cic_buffer: Vec<f64>,
+    /// Completed CIC samples waiting for a full stage-2 group.
+    stage2_pending: Vec<Vec<f64>>,
     channel_buffers: Vec<Vec<f32>>,
+    /// Number of FIR output frames generated before leading trim was applied.
+    internal_frames: u64,
+    flushed: bool,
 }
 
 impl DsdDecimationPipeline {
@@ -139,9 +165,37 @@ impl DsdDecimationPipeline {
         target_pcm_rate: u32,
         channels: usize,
         reverse_bits: bool,
-    ) -> Self {
-        let total_decimation = dsd_rate.sample_rate() / target_pcm_rate.max(1);
+    ) -> Result<Self> {
+        if channels == 0 {
+            bail!("DSD decimation requires at least one channel");
+        }
+        if target_pcm_rate == 0 {
+            bail!("DSD PCM target rate must be nonzero");
+        }
+        if dsd_rate.sample_rate() % target_pcm_rate != 0 {
+            bail!(
+                "DSD rate {} is not an integer multiple of target PCM rate {}",
+                dsd_rate.sample_rate(),
+                target_pcm_rate
+            );
+        }
+
+        let total_decimation = (dsd_rate.sample_rate() / target_pcm_rate) as usize;
+        if total_decimation == 0 {
+            bail!("DSD PCM decimation factor must be nonzero");
+        }
         let cic_decimation = Self::compute_cic_decimation(total_decimation);
+        if cic_decimation == 0 || total_decimation % cic_decimation != 0 {
+            bail!(
+                "DSD PCM decimation factor {} is not divisible by CIC factor {}",
+                total_decimation,
+                cic_decimation
+            );
+        }
+        let stage2_decimation = total_decimation / cic_decimation;
+        if stage2_decimation == 0 {
+            bail!("DSD PCM stage-2 decimation factor must be nonzero");
+        }
 
         let intermediate_rate = dsd_rate.sample_rate() / cic_decimation as u32;
         let cutoff = Self::AUDIO_BAND_HZ.min(intermediate_rate / 2);
@@ -160,12 +214,21 @@ impl DsdDecimationPipeline {
             *coeff *= norm;
         }
 
-        Self {
+        let group_delay_frames =
+            Self::compute_group_delay_frames(total_decimation, cic_decimation);
+        let leading_trim_frames = group_delay_frames.round().max(0.0) as usize;
+
+        Ok(Self {
             dsd_rate,
             target_pcm_rate,
             channels,
             reverse_bits,
             cic_decimation,
+            stage2_decimation,
+            total_decimation,
+            group_delay_frames,
+            leading_trim_frames,
+            cic_bit_phase: 0,
             cic_int_c: vec![0; channels * Self::CIC_ORDER],
             cic_int_f: vec![0.0; channels * Self::CIC_ORDER],
             cic_comb_c: vec![0; channels * Self::CIC_ORDER],
@@ -174,26 +237,42 @@ impl DsdDecimationPipeline {
             fir_pos: vec![0; channels],
             stage2_coeffs,
             cic_buffer: Vec::new(),
+            stage2_pending: vec![Vec::new(); channels],
             channel_buffers: vec![Vec::new(); channels],
-        }
+            internal_frames: 0,
+            flushed: false,
+        })
     }
 
-    fn compute_cic_decimation(total_decimation: u32) -> usize {
-        if total_decimation == 0 {
-            return 1;
-        }
+    fn compute_cic_decimation(total_decimation: usize) -> usize {
         let mut best = 1usize;
         for factor in (1..=Self::MAX_CIC_DECIMATION).rev() {
-            if total_decimation as usize % factor == 0 {
+            if total_decimation % factor == 0 {
                 best = factor;
                 break;
             }
         }
-        if best < 2 {
-            // fallback: accept any factor, round FIR decimation
-            best = 1;
-        }
         best
+    }
+
+    /// Combined group delay of the CIC and FIR stages, in output frames.
+    ///
+    /// The CIC runs in source-bit time (`CIC_ORDER * (M-1)/2` bits) and the
+    /// 512-tap FIR runs in CIC-sample time. After the stage-2 decimation, the
+    /// first FIR output is produced after a complete stage-2 group, which
+    /// contributes the `- (total - 1)` term.
+    fn compute_group_delay_frames(total_decimation: usize, cic_decimation: usize) -> f64 {
+        let fir_delay_bits =
+            cic_decimation as f64 * (Self::FIXED_FIR_TAPS as f64 - 1.0) / 2.0;
+        let cic_delay_bits = Self::CIC_ORDER as f64 * (cic_decimation as f64 - 1.0) / 2.0;
+        (fir_delay_bits + cic_delay_bits - (total_decimation as f64 - 1.0))
+            / total_decimation as f64
+    }
+
+    fn filter_warmup_frames(&self) -> usize {
+        let cic_delay_samples = (Self::CIC_ORDER * (self.cic_decimation - 1))
+            .div_ceil(2 * self.cic_decimation);
+        (Self::FIXED_FIR_TAPS + cic_delay_samples).div_ceil(self.stage2_decimation)
     }
 
     pub fn target_pcm_rate(&self) -> u32 {
@@ -205,8 +284,38 @@ impl DsdDecimationPipeline {
     }
 
     pub fn stage2_decimation(&self) -> usize {
-        let total = self.dsd_rate.sample_rate() / self.target_pcm_rate.max(1);
-        total as usize / self.cic_decimation.max(1)
+        self.stage2_decimation
+    }
+
+    pub fn total_decimation(&self) -> usize {
+        self.total_decimation
+    }
+
+    pub fn group_delay_frames(&self) -> f64 {
+        self.group_delay_frames
+    }
+
+    pub fn leading_trim_frames(&self) -> usize {
+        self.leading_trim_frames
+    }
+
+    /// Plan a seek that preserves enough source history for the FIR.
+    ///
+    /// `target_sample` is a DSD bit position (per channel), matching the
+    /// decoder's `seek` units. `total_samples` is the source length in the
+    /// same units.
+    pub fn plan_pcm_seek(&self, target_sample: u64, total_samples: u64) -> PcmSeekPlan {
+        let target = target_sample.min(total_samples);
+        let pre_roll_frames =
+            self.filter_warmup_frames().saturating_sub(self.leading_trim_frames);
+        let pre_roll_bits = pre_roll_frames as u64 * self.total_decimation as u64;
+        let seek_sample = target.saturating_sub(pre_roll_bits) & !7u64;
+        let discard_frames = (target - seek_sample) / self.total_decimation as u64;
+
+        PcmSeekPlan {
+            seek_sample,
+            discard_frames,
+        }
     }
 
     fn cic_normalization(&self) -> f64 {
@@ -243,40 +352,84 @@ impl DsdDecimationPipeline {
         dsd_bytes: &[u8],
         channel_data_offsets: &[usize],
         output: &mut Vec<f32>,
-    ) {
-        let stage2_decimation = self.stage2_decimation();
-        let bytes_per_channel_block = dsd_bytes.len() / self.channels.max(1);
-
-        let bits_per_channel = bytes_per_channel_block * 8;
-        let cic_out_count = bits_per_channel / self.cic_decimation;
-        let mut cic_buffer = std::mem::take(&mut self.cic_buffer);
-        cic_buffer.resize(cic_out_count, 0.0);
+    ) -> Result<()> {
         output.clear();
 
+        if self.flushed {
+            bail!("DSD decimation pipeline cannot process after flush");
+        }
+        if dsd_bytes.len() % self.channels != 0 {
+            bail!(
+                "DSD input length {} is not divisible by {} channels",
+                dsd_bytes.len(),
+                self.channels
+            );
+        }
+        if channel_data_offsets.len() != self.channels {
+            bail!(
+                "DSD channel offset count {} does not match {} channels",
+                channel_data_offsets.len(),
+                self.channels
+            );
+        }
+
+        let bytes_per_channel_block = dsd_bytes.len() / self.channels;
+        if bytes_per_channel_block == 0 {
+            return Ok(());
+        }
+
+        let bits_per_channel = bytes_per_channel_block * 8;
+        let start_phase = self.cic_bit_phase;
+        let cic_out_count = (start_phase + bits_per_channel) / self.cic_decimation;
+        let stage2_decimation = self.stage2_decimation;
+
+        for &ch_offset in channel_data_offsets {
+            let end = ch_offset
+                .checked_add(bytes_per_channel_block)
+                .ok_or_else(|| anyhow::anyhow!("DSD channel offset overflow"))?;
+            if end > dsd_bytes.len() {
+                bail!(
+                    "DSD channel block [{}, {}) exceeds input length {}",
+                    ch_offset,
+                    end,
+                    dsd_bytes.len()
+                );
+            }
+        }
+
+        let mut cic_buffer = std::mem::take(&mut self.cic_buffer);
+        cic_buffer.resize(cic_out_count, 0.0);
         let norm = self.cic_normalization();
 
         for ch in 0..self.channels {
-            let ch_offset = channel_data_offsets
-                .get(ch)
-                .copied()
-                .unwrap_or(ch * bytes_per_channel_block);
+            let ch_offset = channel_data_offsets[ch];
             let ch_bytes = &dsd_bytes[ch_offset..ch_offset + bytes_per_channel_block];
 
-            self.run_cic_stage(ch, ch_bytes, &mut cic_buffer);
+            self.run_cic_stage(ch, ch_bytes, start_phase, &mut cic_buffer);
 
-            let stage2_count = cic_buffer.len() / stage2_decimation;
             let coeffs = &self.stage2_coeffs;
+            let pending = &mut self.stage2_pending[ch];
             let fir_state = &mut self.fir_state[ch];
             let fir_pos = &mut self.fir_pos[ch];
             let mut pos = *fir_pos;
             let ch_output = &mut self.channel_buffers[ch];
             ch_output.clear();
-            ch_output.reserve(stage2_count);
 
-            for i in 0..stage2_count {
-                let base = i * stage2_decimation;
-                for j in 0..stage2_decimation {
-                    let sample = cic_buffer[base + j];
+            let mut cic_idx = 0usize;
+            while cic_idx < cic_buffer.len() {
+                let take = (stage2_decimation - pending.len())
+                    .min(cic_buffer.len() - cic_idx);
+                if take == 0 {
+                    debug_assert!(false, "stage-2 pending buffer reached a full group");
+                    break;
+                }
+                pending.extend_from_slice(&cic_buffer[cic_idx..cic_idx + take]);
+                cic_idx += take;
+                if pending.len() < stage2_decimation {
+                    break;
+                }
+
+                for &sample in pending.iter() {
                     fir_state[pos] = sample;
                     fir_state[pos + Self::FIXED_FIR_TAPS] = sample;
                     pos += 1;
@@ -284,6 +437,7 @@ impl DsdDecimationPipeline {
                         pos = 0;
                     }
                 }
+                pending.clear();
 
                 // `pos` now points at the oldest of the last 512 samples; the
                 // mirrored buffer makes that window contiguous for the dot
@@ -294,11 +448,26 @@ impl DsdDecimationPipeline {
             *fir_pos = pos;
         }
 
+        self.cic_bit_phase = (start_phase + bits_per_channel) % self.cic_decimation;
         self.cic_buffer = cic_buffer;
 
         let frames = self.channel_buffers.first().map_or(0, |c| c.len());
-        output.reserve(frames * self.channels);
-        for i in 0..frames {
+        debug_assert!(self
+            .channel_buffers
+            .iter()
+            .all(|channel| channel.len() == frames));
+
+        let frames_before = self.internal_frames.min(usize::MAX as u64) as usize;
+        let skip = self
+            .leading_trim_frames
+            .saturating_sub(frames_before)
+            .min(frames);
+        self.internal_frames = self
+            .internal_frames
+            .saturating_add(frames as u64);
+
+        output.reserve((frames - skip).saturating_mul(self.channels));
+        for i in skip..frames {
             for ch in 0..self.channels {
                 output.push(self.channel_buffers[ch][i]);
             }
@@ -307,15 +476,103 @@ impl DsdDecimationPipeline {
         if log::log_enabled!(log::Level::Debug) && !output.is_empty() {
             let peak = output.iter().map(|s| s.abs()).fold(0.0f32, f32::max);
             log::debug!(
-                "[DSD-PCM] dsd={:?} target={} cic_dec={} s2_dec={} norm={:.6} peak={:.4} frames={}",
+                "[DSD-PCM] dsd={:?} target={} cic_dec={} s2_dec={} norm={:.6} trim={} delay={:.4} peak={:.4} frames={}",
                 self.dsd_rate,
                 self.target_pcm_rate,
                 self.cic_decimation,
                 stage2_decimation,
                 norm,
+                self.leading_trim_frames,
+                self.group_delay_frames,
                 peak,
                 frames,
             );
+        }
+
+        Ok(())
+    }
+
+    /// Drain the FIR tail at end-of-stream.
+    ///
+    /// The last partial stage-2 group is completed with zeros at the
+    /// stage-2 input. Do not append `0x00` DSD bytes: those are a constant
+    /// -1 signal, not silence.
+    pub fn flush(&mut self, output: &mut Vec<f32>) {
+        output.clear();
+        if self.flushed {
+            return;
+        }
+        self.flushed = true;
+
+        let stage2_decimation = self.stage2_decimation;
+        let trim = self.leading_trim_frames;
+        if trim == 0 {
+            return;
+        }
+
+        let coeffs = &self.stage2_coeffs;
+        for ch in 0..self.channels {
+            let pending = &mut self.stage2_pending[ch];
+            let fir_state = &mut self.fir_state[ch];
+            let fir_pos = &mut self.fir_pos[ch];
+            let mut pos = *fir_pos;
+            let ch_output = &mut self.channel_buffers[ch];
+            ch_output.clear();
+            ch_output.reserve(trim);
+
+            for &sample in pending.iter() {
+                fir_state[pos] = sample;
+                fir_state[pos + Self::FIXED_FIR_TAPS] = sample;
+                pos += 1;
+                if pos == Self::FIXED_FIR_TAPS {
+                    pos = 0;
+                }
+            }
+            let pending_len = pending.len();
+            pending.clear();
+            for _ in pending_len..stage2_decimation {
+                fir_state[pos] = 0.0;
+                fir_state[pos + Self::FIXED_FIR_TAPS] = 0.0;
+                pos += 1;
+                if pos == Self::FIXED_FIR_TAPS {
+                    pos = 0;
+                }
+            }
+
+            let window = &fir_state[pos..pos + Self::FIXED_FIR_TAPS];
+            ch_output.push(Self::dot_product(window, coeffs) as f32);
+
+            for _ in 1..trim {
+                for _ in 0..stage2_decimation {
+                    fir_state[pos] = 0.0;
+                    fir_state[pos + Self::FIXED_FIR_TAPS] = 0.0;
+                    pos += 1;
+                    if pos == Self::FIXED_FIR_TAPS {
+                        pos = 0;
+                    }
+                }
+                let window = &fir_state[pos..pos + Self::FIXED_FIR_TAPS];
+                ch_output.push(Self::dot_product(window, coeffs) as f32);
+            }
+
+            *fir_pos = pos;
+        }
+
+        let frames = self.channel_buffers.first().map_or(0, |c| c.len());
+        debug_assert!(self
+            .channel_buffers
+            .iter()
+            .all(|channel| channel.len() == frames));
+
+        let frames_before = self.internal_frames.min(usize::MAX as u64) as usize;
+        let skip = trim.saturating_sub(frames_before).min(frames);
+        self.internal_frames = self.internal_frames.saturating_add(frames as u64);
+
+        output.reserve((frames - skip).saturating_mul(self.channels));
+        for i in skip..frames {
+            for ch in 0..self.channels {
+                output.push(self.channel_buffers[ch][i]);
+            }
         }
     }
 
@@ -345,12 +602,19 @@ impl DsdDecimationPipeline {
         *f = full - carry;
     }
 
-    fn run_cic_stage(&mut self, channel: usize, bytes: &[u8], output: &mut [f64]) {
+    fn run_cic_stage(
+        &mut self,
+        channel: usize,
+        bytes: &[u8],
+        start_phase: usize,
+        output: &mut [f64],
+    ) {
         let order = Self::CIC_ORDER;
         let integ_base = channel * order;
         let comb_base = channel * order;
         let dec = self.cic_decimation;
-        let mut bit_idx = 0usize;
+        let mut bit_idx = start_phase;
+        let mut out_idx = 0usize;
 
         for &raw_byte in bytes.iter() {
             let byte = if self.reverse_bits {
@@ -383,8 +647,7 @@ impl DsdDecimationPipeline {
                 }
 
                 bit_idx += 1;
-                if bit_idx % dec == 0 {
-                    let out_idx = bit_idx / dec - 1;
+                if bit_idx == dec {
                     if out_idx < output.len() {
                         let mut val_c = self.cic_int_c[integ_base + order - 1];
                         let mut val_f = self.cic_int_f[integ_base + order - 1];
@@ -402,9 +665,13 @@ impl DsdDecimationPipeline {
 
                         output[out_idx] = val_c as f64 + val_f;
                     }
+                    out_idx += 1;
+                    bit_idx = 0;
                 }
             }
         }
+
+        debug_assert_eq!(out_idx, output.len());
     }
 
     pub fn reset(&mut self) {
@@ -416,6 +683,16 @@ impl DsdDecimationPipeline {
             state.fill(0.0);
         }
         self.fir_pos.fill(0);
+        for pending in &mut self.stage2_pending {
+            pending.clear();
+        }
+        self.cic_buffer.clear();
+        for channel in &mut self.channel_buffers {
+            channel.clear();
+        }
+        self.cic_bit_phase = 0;
+        self.internal_frames = 0;
+        self.flushed = false;
     }
 }
 
@@ -480,6 +757,330 @@ mod tests {
         bytes
     }
 
+    /// Feed a deinterleaved source through the pipeline in whole per-channel
+    /// chunks, then flush. `chunk_sizes` is cycled until the end of the source.
+    fn process_deinterleaved(
+        pipeline: &mut DsdDecimationPipeline,
+        source: &[u8],
+        channels: usize,
+        start_byte: usize,
+        chunk_sizes: &[usize],
+    ) -> Vec<f32> {
+        assert!(!chunk_sizes.is_empty());
+        let per_channel = source.len() / channels;
+        assert!(start_byte <= per_channel);
+
+        let mut output = Vec::new();
+        let mut cursor = start_byte;
+        let mut chunk_index = 0usize;
+
+        while cursor < per_channel {
+            let requested = chunk_sizes[chunk_index % chunk_sizes.len()].max(1);
+            let take = requested.min(per_channel - cursor);
+            let mut block = Vec::with_capacity(take * channels);
+            for ch in 0..channels {
+                let base = ch * per_channel + cursor;
+                block.extend_from_slice(&source[base..base + take]);
+            }
+            let offsets: Vec<usize> = (0..channels).map(|ch| ch * take).collect();
+            let mut call_output = Vec::new();
+            pipeline
+                .process_bytes(&block, &offsets, &mut call_output)
+                .unwrap();
+            output.extend_from_slice(&call_output);
+            cursor += take;
+            chunk_index += 1;
+        }
+
+        let mut tail = Vec::new();
+        pipeline.flush(&mut tail);
+        output.extend_from_slice(&tail);
+        output
+    }
+
+    #[test]
+    fn chunked_processing_is_bit_identical_to_single_shot() {
+        let cases = [
+            (DsdRate::Dsd64, 44_100u32),
+            (DsdRate::Dsd128, 176_400u32),
+            (DsdRate::Dsd256, 176_400u32),
+        ];
+        let patterns: &[&[usize]] = &[&[1], &[3], &[7], &[64], &[1024]];
+
+        for (rate, target) in cases {
+            let source = dsd_sine_bytes(997.0, rate.sample_rate(), 0.02, 0.5);
+            let per_channel = source.len();
+
+            let mut single_pipeline = DsdDecimationPipeline::new(rate, target, 1, false).unwrap();
+            let single = process_deinterleaved(
+                &mut single_pipeline,
+                &source,
+                1,
+                0,
+                &[per_channel],
+            );
+            assert!(!single.is_empty());
+
+            for pattern in patterns {
+                let mut pipeline = DsdDecimationPipeline::new(rate, target, 1, false).unwrap();
+                let chunked = process_deinterleaved(&mut pipeline, &source, 1, 0, pattern);
+                assert_eq!(
+                    chunked, single,
+                    "chunking {:?} changed output for {rate:?} -> {target}",
+                    pattern
+                );
+            }
+        }
+
+        let left = dsd_sine_bytes(997.0, DsdRate::Dsd128.sample_rate(), 0.02, 0.5);
+        let right = dsd_sine_bytes(2_003.0, DsdRate::Dsd128.sample_rate(), 0.02, 0.5);
+        let mut stereo = left.clone();
+        stereo.extend_from_slice(&right);
+
+        let mut single_pipeline =
+            DsdDecimationPipeline::new(DsdRate::Dsd128, 176_400, 2, false).unwrap();
+        let single =
+            process_deinterleaved(&mut single_pipeline, &stereo, 2, 0, &[left.len()]);
+        for pattern in patterns {
+            let mut pipeline =
+                DsdDecimationPipeline::new(DsdRate::Dsd128, 176_400, 2, false).unwrap();
+            let chunked = process_deinterleaved(&mut pipeline, &stereo, 2, 0, pattern);
+            assert_eq!(
+                chunked, single,
+                "stereo chunking {:?} changed output",
+                pattern
+            );
+        }
+    }
+
+    #[test]
+    fn output_frame_count_matches_decimation_contract() {
+        let mut pipeline =
+            DsdDecimationPipeline::new(DsdRate::Dsd128, 176_400, 1, false).unwrap();
+        let decimation = pipeline.total_decimation() as u64;
+        let trim = pipeline.leading_trim_frames() as u64;
+        let chunks = [1usize, 2, 7, 31, 100, 859];
+        let mut cumulative_bytes = 0u64;
+        let mut cumulative_frames = 0u64;
+
+        for size in chunks {
+            let input = vec![0xA5u8; size];
+            let mut output = Vec::new();
+            pipeline.process_bytes(&input, &[0], &mut output).unwrap();
+            cumulative_bytes += size as u64;
+            cumulative_frames += output.len() as u64;
+
+            let expected = (cumulative_bytes * 8 / decimation).saturating_sub(trim);
+            assert_eq!(
+                cumulative_frames, expected,
+                "frame contract broke after {cumulative_bytes} bytes"
+            );
+        }
+
+        let mut tail = Vec::new();
+        pipeline.flush(&mut tail);
+        cumulative_frames += tail.len() as u64;
+        assert_eq!(
+            cumulative_frames,
+            cumulative_bytes * 8 / decimation,
+            "flush did not restore the canonical frame count"
+        );
+    }
+
+    #[test]
+    fn short_streams_flush_only_available_frames() {
+        let trim = {
+            let pipeline =
+                DsdDecimationPipeline::new(DsdRate::Dsd128, 176_400, 1, false).unwrap();
+            assert_eq!(pipeline.leading_trim_frames(), 31);
+            pipeline.leading_trim_frames()
+        };
+
+        for (bytes, expected_frames) in [(1usize, 0usize), (4, 1), (124, trim), (128, trim + 1)]
+        {
+            let mut pipeline =
+                DsdDecimationPipeline::new(DsdRate::Dsd128, 176_400, 1, false).unwrap();
+            let mut output = Vec::new();
+            pipeline
+                .process_bytes(&vec![0xFFu8; bytes], &[0], &mut output)
+                .unwrap();
+            let no_flush_frames = output.len();
+            let mut tail = Vec::new();
+            pipeline.flush(&mut tail);
+
+            assert_eq!(
+                no_flush_frames + tail.len(),
+                expected_frames,
+                "wrong output length for {bytes} input bytes"
+            );
+            let expected_process = expected_frames.saturating_sub(trim).min(no_flush_frames);
+            assert_eq!(no_flush_frames, expected_process);
+        }
+    }
+
+    #[test]
+    fn flush_is_terminal_and_idempotent() {
+        let mut pipeline =
+            DsdDecimationPipeline::new(DsdRate::Dsd128, 176_400, 1, false).unwrap();
+        let mut output = Vec::new();
+        pipeline
+            .process_bytes(&vec![0xFFu8; 1_000], &[0], &mut output)
+            .unwrap();
+        assert!(!output.is_empty());
+
+        let mut tail = Vec::new();
+        pipeline.flush(&mut tail);
+        assert!(!tail.is_empty());
+
+        let mut second_tail = Vec::new();
+        pipeline.flush(&mut second_tail);
+        assert!(second_tail.is_empty());
+
+        let mut after_flush = Vec::new();
+        assert!(pipeline
+            .process_bytes(&[0xFFu8; 4], &[0], &mut after_flush)
+            .is_err());
+    }
+
+    #[test]
+    fn leading_trim_aligns_a_step_to_the_source_position() {
+        let pipeline =
+            DsdDecimationPipeline::new(DsdRate::Dsd128, 176_400, 1, false).unwrap();
+        assert_eq!(pipeline.leading_trim_frames(), 31);
+        assert!((pipeline.group_delay_frames() - 31.109375).abs() < 1e-9);
+
+        let step_frame = 1_024usize;
+        let step_bytes = step_frame * pipeline.total_decimation() / 8;
+        let mut source = vec![0x00u8; step_bytes + 4_096];
+        source[step_bytes..].fill(0xFF);
+
+        let mut pipeline =
+            DsdDecimationPipeline::new(DsdRate::Dsd128, 176_400, 1, false).unwrap();
+        let output = process_deinterleaved(
+            &mut pipeline,
+            &source,
+            1,
+            0,
+            &[source.len()],
+        );
+        let crossing = output
+            .iter()
+            .position(|&sample| sample >= 0.0)
+            .expect("step did not cross zero");
+        assert!(
+            (crossing as isize - step_frame as isize).abs() <= 2,
+            "step at {step_frame} crossed at {crossing}"
+        );
+    }
+
+    #[test]
+    fn reset_replays_the_same_output() {
+        let source = dsd_sine_bytes(997.0, DsdRate::Dsd128.sample_rate(), 0.005, 0.5);
+        let mut pipeline =
+            DsdDecimationPipeline::new(DsdRate::Dsd128, 176_400, 1, false).unwrap();
+        let mut first = Vec::new();
+        pipeline.process_bytes(&source, &[0], &mut first).unwrap();
+
+        pipeline.reset();
+        let mut second = Vec::new();
+        pipeline.process_bytes(&source, &[0], &mut second).unwrap();
+        assert_eq!(first, second, "reset did not restore the initial state");
+
+        pipeline.reset();
+        let mut tail = Vec::new();
+        pipeline.flush(&mut tail);
+        assert!(tail.is_empty(), "flush after reset should have no history");
+    }
+
+    #[test]
+    fn rejects_invalid_configuration_and_channel_blocks() {
+        assert!(DsdDecimationPipeline::new(DsdRate::Dsd64, 44_100, 0, false).is_err());
+        assert!(DsdDecimationPipeline::new(DsdRate::Dsd64, 0, 1, false).is_err());
+        assert!(DsdDecimationPipeline::new(DsdRate::Dsd64, 3_000_000, 1, false).is_err());
+
+        let mut pipeline =
+            DsdDecimationPipeline::new(DsdRate::Dsd128, 176_400, 2, false).unwrap();
+        let mut output = Vec::new();
+        assert!(pipeline
+            .process_bytes(&[0u8; 3], &[0, 1], &mut output)
+            .is_err());
+        assert!(pipeline
+            .process_bytes(&[0u8; 4], &[0], &mut output)
+            .is_err());
+        assert!(pipeline
+            .process_bytes(&[0u8; 4], &[0, 3], &mut output)
+            .is_err());
+    }
+
+    #[test]
+    fn seek_plan_rolls_back_full_filter_history() {
+        let pipeline =
+            DsdDecimationPipeline::new(DsdRate::Dsd128, 176_400, 1, false).unwrap();
+        assert_eq!(pipeline.leading_trim_frames(), 31);
+
+        let plan = pipeline.plan_pcm_seek(1_000_000, 10_000_000);
+        assert_eq!(plan.seek_sample % 8, 0);
+        assert_eq!(plan.seek_sample, 998_912);
+        assert_eq!(plan.discard_frames, 34);
+
+        let early = pipeline.plan_pcm_seek(10, 10_000_000);
+        assert_eq!(early.seek_sample, 0);
+        assert_eq!(early.discard_frames, 0);
+
+        let partial = pipeline.plan_pcm_seek(100, 10_000_000);
+        assert_eq!(partial.seek_sample, 0);
+        assert_eq!(partial.discard_frames, 3);
+
+        let clamped = pipeline.plan_pcm_seek(11_000_000, 10_000_000);
+        assert_eq!(clamped.seek_sample, 9_998_912);
+        assert_eq!(clamped.discard_frames, 34);
+    }
+
+    #[test]
+    fn seek_pre_roll_matches_the_continuous_suffix() {
+        let source = dsd_sine_bytes(997.0, DsdRate::Dsd128.sample_rate(), 0.02, 0.5);
+        let per_channel = source.len();
+        let total_samples = (per_channel * 8) as u64;
+
+        let mut full_pipeline =
+            DsdDecimationPipeline::new(DsdRate::Dsd128, 176_400, 1, false).unwrap();
+        let full = process_deinterleaved(
+            &mut full_pipeline,
+            &source,
+            1,
+            0,
+            &[per_channel],
+        );
+
+        let target_frame = 500usize;
+        let target_sample = (target_frame * 32) as u64;
+        let mut seek_pipeline =
+            DsdDecimationPipeline::new(DsdRate::Dsd128, 176_400, 1, false).unwrap();
+        let plan = seek_pipeline.plan_pcm_seek(target_sample, total_samples);
+        assert!(plan.discard_frames > 0);
+
+        let seeked = process_deinterleaved(
+            &mut seek_pipeline,
+            &source,
+            1,
+            plan.seek_sample as usize / 8,
+            &[1, 3, 7, 64, 1024],
+        );
+        let seeked = &seeked[plan.discard_frames as usize..];
+        let expected = &full[target_frame..];
+
+        assert_eq!(seeked.len(), expected.len());
+        let max_diff = seeked
+            .iter()
+            .zip(expected)
+            .map(|(&a, &b)| (a - b).abs())
+            .fold(0.0f32, f32::max);
+        assert!(
+            max_diff < 1e-4,
+            "seek pre-roll differs from continuous output: max diff {max_diff}"
+        );
+    }
+
     #[test]
     fn reverse_bits_reads_lsb_first_stream_msb_first() {
         // 0x80 walked MSB-first and 0x01 walked with per-byte reversal
@@ -489,14 +1090,18 @@ mod tests {
         let lsb_source = vec![0x01u8; 4096];
 
         let mut msb_pipeline =
-            DsdDecimationPipeline::new(DsdRate::Dsd64, 44_100, 1, false);
+            DsdDecimationPipeline::new(DsdRate::Dsd64, 44_100, 1, false).unwrap();
         let mut lsb_pipeline =
-            DsdDecimationPipeline::new(DsdRate::Dsd64, 44_100, 1, true);
+            DsdDecimationPipeline::new(DsdRate::Dsd64, 44_100, 1, true).unwrap();
 
         let mut msb_out = Vec::new();
         let mut lsb_out = Vec::new();
-        msb_pipeline.process_bytes(&msb_source, &[0], &mut msb_out);
-        lsb_pipeline.process_bytes(&lsb_source, &[0], &mut lsb_out);
+        msb_pipeline
+            .process_bytes(&msb_source, &[0], &mut msb_out)
+            .unwrap();
+        lsb_pipeline
+            .process_bytes(&lsb_source, &[0], &mut lsb_out)
+            .unwrap();
 
         assert!(!msb_out.is_empty());
         assert_eq!(msb_out, lsb_out);
@@ -505,9 +1110,10 @@ mod tests {
     #[test]
     fn full_scale_bits_decimate_to_full_scale_pcm() {
         let bytes = vec![0xFFu8; 65_536];
-        let mut pipeline = DsdDecimationPipeline::new(DsdRate::Dsd64, 44_100, 1, false);
+        let mut pipeline =
+            DsdDecimationPipeline::new(DsdRate::Dsd64, 44_100, 1, false).unwrap();
         let mut output = Vec::new();
-        pipeline.process_bytes(&bytes, &[0], &mut output);
+        pipeline.process_bytes(&bytes, &[0], &mut output).unwrap();
 
         let tail = &output[2_048..];
         let mean = tail.iter().map(|&sample| sample as f64).sum::<f64>() / tail.len() as f64;
@@ -517,9 +1123,10 @@ mod tests {
         );
 
         let bytes = vec![0x00u8; 65_536];
-        let mut pipeline = DsdDecimationPipeline::new(DsdRate::Dsd64, 44_100, 1, false);
+        let mut pipeline =
+            DsdDecimationPipeline::new(DsdRate::Dsd64, 44_100, 1, false).unwrap();
         let mut output = Vec::new();
-        pipeline.process_bytes(&bytes, &[0], &mut output);
+        pipeline.process_bytes(&bytes, &[0], &mut output).unwrap();
 
         let tail = &output[2_048..];
         let mean = tail.iter().map(|&sample| sample as f64).sum::<f64>() / tail.len() as f64;
@@ -533,9 +1140,12 @@ mod tests {
     fn decimation_preserves_tone_frequency_and_level() {
         let tone_hz = 1_000.0;
         let dsd_bytes = dsd_sine_bytes(tone_hz, DsdRate::Dsd64.sample_rate(), 0.25, 0.5);
-        let mut pipeline = DsdDecimationPipeline::new(DsdRate::Dsd64, 44_100, 1, false);
+        let mut pipeline =
+            DsdDecimationPipeline::new(DsdRate::Dsd64, 44_100, 1, false).unwrap();
         let mut output = Vec::new();
-        pipeline.process_bytes(&dsd_bytes, &[0], &mut output);
+        pipeline
+            .process_bytes(&dsd_bytes, &[0], &mut output)
+            .unwrap();
 
         assert!(
             output.len() > 4_096,
@@ -564,9 +1174,12 @@ mod tests {
         let mut source = left.clone();
         source.extend_from_slice(&right);
 
-        let mut pipeline = DsdDecimationPipeline::new(DsdRate::Dsd128, 176_400, 2, false);
+        let mut pipeline =
+            DsdDecimationPipeline::new(DsdRate::Dsd128, 176_400, 2, false).unwrap();
         let mut output = Vec::new();
-        pipeline.process_bytes(&source, &[0, left.len()], &mut output);
+        pipeline
+            .process_bytes(&source, &[0, left.len()], &mut output)
+            .unwrap();
 
         assert!(
             output.len() > 8_192,

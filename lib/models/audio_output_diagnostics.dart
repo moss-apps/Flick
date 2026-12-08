@@ -9,6 +9,42 @@ enum AudioPathManagement {
   managedDirectExclusive,
 }
 
+/// Evidence rungs reported by the direct USB path. These describe what has
+/// been observed, not source-to-wire identity.
+enum BitPerfectVerificationStage {
+  idle('idle'),
+  notEligible('not_eligible'),
+  configured('configured'),
+  formatClockLocked('format_clock_locked'),
+  payloadHealthy('payload_healthy'),
+  transportContinuous('transport_continuous');
+
+  const BitPerfectVerificationStage(this.wireValue);
+
+  final String wireValue;
+
+  static BitPerfectVerificationStage? fromWire(String? value) {
+    if (value == null) return null;
+    for (final stage in values) {
+      if (stage.wireValue == value) return stage;
+    }
+    return null;
+  }
+}
+
+/// How much evidence backs the current bit-perfect claim.
+enum BitPerfectEvidenceScope {
+  /// Direct USB: configuration, clock, payload health, and transport continuity.
+  directUsbConfigurationAndHealth,
+
+  /// Managed/DAP paths: requested and actual configuration only. Payload health
+  /// is not observed on these paths.
+  managedConfigurationOnly,
+
+  /// No Rust verification evidence is available.
+  unavailable,
+}
+
 @immutable
 class AudioCapabilityFlags {
   const AudioCapabilityFlags({
@@ -117,6 +153,9 @@ class AudioOutputDiagnostics {
     this.dsdEffectiveMode,
     this.dsdTransport,
     this.hardwareVolumeError,
+    this.verificationStage,
+    this.verificationReasons = const [],
+    this.sourceToWireIdentity,
   });
 
   final AudioEngineType selectedMode;
@@ -145,12 +184,38 @@ class AudioOutputDiagnostics {
   final String? fallbackReason;
   final AudioCapabilityFlags capabilityFlags;
   final UrbTransportInfo? urbTransport;
+
   /// Actual negotiated DSD delivery mode from the engine (`native`/`dop`/`pcm`),
   /// not the preference-derived format shown by the device status.
   final String? dsdEffectiveMode;
+
   /// Actual wire DSD transport label (e.g. `usb-dop-24-bit`, `usb-dsd-native`);
   /// null for PCM.
   final String? dsdTransport;
+
   /// Native USB volume discovery/control failure; not an audio-path failure.
   final String? hardwareVolumeError;
+
+  /// Highest direct-USB evidence rung observed for this snapshot.
+  final BitPerfectVerificationStage? verificationStage;
+
+  /// All failed direct-USB evidence gates, in the legacy primary-reason order.
+  final List<String> verificationReasons;
+
+  /// Source-to-wire identity state. Currently always `not_measured`: the app
+  /// does not hash or compare the source samples against the USB payload.
+  final String? sourceToWireIdentity;
+
+  BitPerfectEvidenceScope get verificationScope {
+    switch (pathManagement) {
+      case AudioPathManagement.directUsbExperimental:
+        return BitPerfectEvidenceScope.directUsbConfigurationAndHealth;
+      case AudioPathManagement.alsaDirectDap:
+      case AudioPathManagement.managedDirectExclusive:
+      case AudioPathManagement.androidManagedLowLatency:
+        return BitPerfectEvidenceScope.managedConfigurationOnly;
+      case AudioPathManagement.androidManagedShared:
+        return BitPerfectEvidenceScope.unavailable;
+    }
+  }
 }

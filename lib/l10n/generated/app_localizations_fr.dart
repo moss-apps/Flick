@@ -1569,6 +1569,43 @@ class AppLocalizationsFr extends AppLocalizations {
   String get bitPerfectVerified => 'Bit-perfect vérifié';
 
   @override
+  String get verificationStage => 'Étape de vérification';
+
+  @override
+  String get evidenceScope => 'Portée des preuves';
+
+  @override
+  String get configurationPlusHealth => 'Configuration + intégrité du signal';
+
+  @override
+  String get configurationOnly => 'Configuration uniquement';
+
+  @override
+  String get sourceToWireIdentity => 'Identité source-câble';
+
+  @override
+  String get notMeasured => 'Non mesuré';
+
+  @override
+  String get verificationStageIdle => 'Inactif';
+
+  @override
+  String get verificationStageNotEligible => 'Non éligible';
+
+  @override
+  String get verificationStageConfigured => 'Configuré';
+
+  @override
+  String get verificationStageFormatClockLocked =>
+      'Format et horloge verrouillés';
+
+  @override
+  String get verificationStagePayloadHealthy => 'Flux de données sain';
+
+  @override
+  String get verificationStageTransportContinuous => 'Transport continu';
+
+  @override
   String get bitSubslotsLlRrPer =>
       'Sous-emplacements 16 bits : LL|RR par trame';
 

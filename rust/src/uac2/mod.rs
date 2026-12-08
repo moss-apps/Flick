@@ -36,6 +36,8 @@ mod device_enumeration;
 #[cfg(feature = "uac2")]
 mod device_info_extractor;
 #[cfg(feature = "uac2")]
+mod direct_verification;
+#[cfg(feature = "uac2")]
 mod endpoint;
 #[cfg(feature = "uac2")]
 pub(crate) mod error;
@@ -57,6 +59,8 @@ mod iso_transport_loss;
 mod logging;
 #[cfg(feature = "uac2")]
 mod payload_audit_latch;
+#[cfg(feature = "uac2")]
+mod pcm_wire;
 #[cfg(feature = "uac2")]
 mod quirk;
 #[cfg(feature = "uac2")]
@@ -103,7 +107,6 @@ pub use android_direct::{
     set_android_usb_dsd_native_mode, set_android_usb_lock_enabled, set_android_usb_playback_format,
     validate_android_direct_request, wait_for_android_usb_session_stop, AndroidDirectUsbBackend,
     AndroidDirectUsbDebugState, AndroidDirectUsbDevice, AndroidDirectUsbPlaybackFormat,
-    DsdTransportMode,
 };
 #[cfg(feature = "uac2")]
 pub use audio_format::{
@@ -166,6 +169,8 @@ pub use format_negotiation::{
 };
 #[cfg(feature = "uac2")]
 pub use logging::{init_logging, LogConfig, LogContext, LogLevel};
+#[cfg(feature = "uac2")]
+pub use pcm_wire::DsdTransportMode;
 #[cfg(feature = "uac2")]
 pub use quirk::{QuirkDatabase, UsbAudioQuirk, QUIRK_DATABASE};
 #[cfg(feature = "uac2")]
