@@ -90,6 +90,34 @@ void main() {
     });
   });
 
+  testWidgets('main shell opens the saved startup tab', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'nav_bar_buttons': 'menu,equalizer,albums,songs,settings,search',
+      'nav_bar_startup_tab': 'albums',
+      'streak_popup_snoozed_until': 99991231,
+    });
+    const homeWidget = MethodChannel('home_widget');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(homeWidget, (_) async => null);
+    addTearDown(() => messenger.setMockMethodCallHandler(homeWidget, null));
+    await tester.runAsync(() async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            connectivityProvider.overrideWith(_OfflineConnectivity.new),
+            equalizerProvider.overrideWith(_TestEqualizer.new),
+            onboardingCompletedProvider.overrideWith(_CompletedOnboarding.new),
+          ],
+          child: const FlickPlayerApp(),
+        ),
+      );
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Albums'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+  });
+
   testWidgets('full player reopens with the current song selected', (
     tester,
   ) async {

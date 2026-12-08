@@ -1197,6 +1197,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get automatic => '自动';
 
   @override
+  String get albumCompletenessBadge => '专辑完整度标记';
+
+  @override
+  String get albumCompletenessBadgeDescription => '在专辑封面右下角显示状态图标';
+
+  @override
   String get automaticUpdateChecks => '自动检查更新';
 
   @override
@@ -7624,6 +7630,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get sortBy => '排序方式';
 
   @override
+  String get startupTab => '启动标签页';
+
+  @override
+  String get startupTabAutomaticDescription => 'Flick 启动时使用默认标签页';
+
+  @override
   String get sortFilter => '排序与筛选';
 
   @override
@@ -9012,6 +9024,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get year => '年份';
+
+  @override
+  String get releaseYear => '发行年份';
 
   @override
   String get yearly => '每年';

@@ -82,6 +82,7 @@ class SongStage extends ConsumerWidget {
   final bool vinylMode;
   final ValueChanged<bool>? onVinylChanged;
   final VoidCallback onToggleLyrics;
+  final VoidCallback? onArtworkLongPress;
   final bool showWaveform;
 
   /// Selects the full portrait stage or one pane of the landscape layout.
@@ -134,6 +135,7 @@ class SongStage extends ConsumerWidget {
     this.vinylMode = false,
     this.onVinylChanged,
     required this.onToggleLyrics,
+    this.onArtworkLongPress,
     this.showWaveform = true,
     this.pane = SongStagePane.full,
     this.motionArtEnabled = true,
@@ -243,6 +245,7 @@ class SongStage extends ConsumerWidget {
                         initialVinyl: vinylMode,
                         onVinylChanged: onVinylChanged,
                         showFrame: artworkCardShowFrame,
+                        onLongPress: active ? onArtworkLongPress : null,
                         motionArtEnabled: motionArtEnabled,
                       ),
               ),
@@ -792,6 +795,9 @@ class SongStage extends ConsumerWidget {
                                                         onVinylChanged,
                                                     showFrame:
                                                         artworkCardShowFrame,
+                                                    onLongPress: active
+                                                        ? onArtworkLongPress
+                                                        : null,
                                                     motionArtEnabled:
                                                         motionArtEnabled,
                                                   ),

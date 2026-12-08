@@ -1325,6 +1325,13 @@ class AppLocalizationsFr extends AppLocalizations {
   String get automatic => 'Automatique';
 
   @override
+  String get albumCompletenessBadge => 'Badge de complétude de l’album';
+
+  @override
+  String get albumCompletenessBadgeDescription =>
+      'Afficher l’icône d’état dans le coin inférieur droit de la pochette de l’album';
+
+  @override
   String get automaticUpdateChecks =>
       'Vérifications de mise à jour automatiques';
 
@@ -8346,6 +8353,13 @@ class AppLocalizationsFr extends AppLocalizations {
   String get sortBy => 'TRIER PAR';
 
   @override
+  String get startupTab => 'Onglet de démarrage';
+
+  @override
+  String get startupTabAutomaticDescription =>
+      'Utiliser l’onglet par défaut au démarrage de Flick';
+
+  @override
   String get sortFilter => 'Trier et filtrer';
 
   @override
@@ -9870,6 +9884,9 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get year => 'Année';
+
+  @override
+  String get releaseYear => 'Année de sortie';
 
   @override
   String get yearly => 'Annuel';

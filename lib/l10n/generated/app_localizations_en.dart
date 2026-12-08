@@ -1311,6 +1311,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get automatic => 'Automatic';
 
   @override
+  String get albumCompletenessBadge => 'Album completeness badge';
+
+  @override
+  String get albumCompletenessBadgeDescription =>
+      'Show the status icon in the bottom-right corner of album artwork';
+
+  @override
   String get automaticUpdateChecks => 'Automatic Update Checks';
 
   @override
@@ -8247,6 +8254,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sortBy => 'SORT BY';
 
   @override
+  String get startupTab => 'Startup tab';
+
+  @override
+  String get startupTabAutomaticDescription =>
+      'Use the default tab when Flick starts';
+
+  @override
   String get sortFilter => 'Sort & Filter';
 
   @override
@@ -9743,6 +9757,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get year => 'Year';
+
+  @override
+  String get releaseYear => 'Release year';
 
   @override
   String get yearly => 'Yearly';

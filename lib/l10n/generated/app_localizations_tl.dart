@@ -1323,6 +1323,13 @@ class AppLocalizationsTl extends AppLocalizations {
   String get automatic => 'Awtomatiko';
 
   @override
+  String get albumCompletenessBadge => 'Badge ng pagkakumpleto ng album';
+
+  @override
+  String get albumCompletenessBadgeDescription =>
+      'Ipakita ang icon ng katayuan sa kanang ibabang sulok ng album art';
+
+  @override
   String get automaticUpdateChecks => 'Awtomatikong pagsuri ng update';
 
   @override
@@ -8333,6 +8340,13 @@ class AppLocalizationsTl extends AppLocalizations {
   String get sortBy => 'AYUSIN AYON SA';
 
   @override
+  String get startupTab => 'Tab sa pagbubukas';
+
+  @override
+  String get startupTabAutomaticDescription =>
+      'Gamitin ang default na tab kapag binuksan ang Flick';
+
+  @override
   String get sortFilter => 'Ayusin at salain';
 
   @override
@@ -9853,6 +9867,9 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get year => 'Taon';
+
+  @override
+  String get releaseYear => 'Taon ng paglabas';
 
   @override
   String get yearly => 'Taunan';

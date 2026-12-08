@@ -1225,6 +1225,14 @@
   "@automatic": {
     "description": "lib/features/settings/screens/bluetooth_settings_screen.dart:311"
   },
+  "albumCompletenessBadge": "Album completeness badge",
+  "@albumCompletenessBadge": {
+    "description": "Settings toggle for the album completeness overlay icon."
+  },
+  "albumCompletenessBadgeDescription": "Show the status icon in the bottom-right corner of album artwork",
+  "@albumCompletenessBadgeDescription": {
+    "description": "Subtitle for the album completeness badge toggle."
+  },
   "automaticUpdateChecks": "Automatic Update Checks",
   "@automaticUpdateChecks": {
     "description": "lib/features/settings/screens/app_info_settings_screen.dart:173"
@@ -10244,6 +10252,14 @@
   "@sortBy": {
     "description": "lib/features/songs/screens/songs_screen.dart:2878"
   },
+  "startupTab": "Startup tab",
+  "@startupTab": {
+    "description": "Settings row that chooses which tab opens when the app starts."
+  },
+  "startupTabAutomaticDescription": "Use the default tab when Flick starts",
+  "@startupTabAutomaticDescription": {
+    "description": "Subtitle for automatic startup tab selection."
+  },
   "sortFilter": "Sort & Filter",
   "@sortFilter": {
     "description": "lib/providers/tutorial_provider.dart:27"
@@ -12140,6 +12156,10 @@
   "year": "Year",
   "@year": {
     "description": "lib/features/player/widgets/song_metadata_sheet.dart:72"
+  },
+  "releaseYear": "Release year",
+  "@releaseYear": {
+    "description": "Album sort option that orders albums by release year, newest first."
   },
   "yearly": "Yearly",
   "@yearly": {
