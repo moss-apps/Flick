@@ -1,3 +1,4 @@
+use crate::audio::dsd_engine::format::dsdiff;
 use crate::frb_generated::StreamSink;
 use dff_meta::DffFile;
 use dsf_meta::DsfFile;
@@ -977,8 +978,8 @@ fn extract_dff_metadata(
     // ID3 parse errors, so tolerate an unusable file object and recover text
     // tags through the tolerant walker.
     let dff = DffFile::open(path).ok();
-    let sample_rate = dff.as_ref().and_then(|d| d.get_sample_rate().ok());
-    let duration_ms = sample_rate.and_then(|rate| {
+    let mut sample_rate = dff.as_ref().and_then(|d| d.get_sample_rate().ok());
+    let mut duration_ms = sample_rate.and_then(|rate| {
         if rate == 0 {
             return None;
         }
@@ -990,6 +991,20 @@ fn extract_dff_metadata(
         let total_samples = dff.get_audio_length() * 8 / num_channels as u64;
         Some((total_samples * 1000 / rate as u64) as u64)
     });
+
+    // `dff-meta` rejects DST at the CMPR chunk. The tolerant DSDIFF probe can
+    // still supply the audio format for playback and library metadata.
+    if sample_rate.is_none() || duration_ms.is_none() {
+        if let Ok(info) = dsdiff::probe(path) {
+            if sample_rate.is_none() {
+                sample_rate = Some(info.sample_rate);
+            }
+            if duration_ms.is_none() && info.sample_rate > 0 {
+                duration_ms = Some(info.total_samples * 1000 / info.sample_rate as u64);
+            }
+        }
+    }
+
     let bitrate = duration_ms.and_then(|ms| {
         if ms > 0 {
             Some((entry.file_size * 8 * 1000 / ms) as u32)
@@ -1250,6 +1265,58 @@ mod tests {
         bytes.extend_from_slice(&(id3_bytes.len() as u64).to_be_bytes());
         bytes.extend_from_slice(id3_bytes);
         bytes
+    }
+
+    fn dff_chunk(id: &[u8; 4], body: &[u8]) -> Vec<u8> {
+        let mut bytes = Vec::new();
+        bytes.extend_from_slice(id);
+        bytes.extend_from_slice(&(body.len() as u64).to_be_bytes());
+        bytes.extend_from_slice(body);
+        if body.len() & 1 != 0 {
+            bytes.push(0);
+        }
+        bytes
+    }
+
+    fn build_dst_dff_bytes() -> Vec<u8> {
+        let sample_rate = 2_822_400u32;
+        let channels = 2u16;
+        let frame_length = 4704usize;
+        let mut prop = b"SND ".to_vec();
+        prop.extend_from_slice(&dff_chunk(b"FS  ", &sample_rate.to_be_bytes()));
+        prop.extend_from_slice(&dff_chunk(b"CHNL", &channels.to_be_bytes()));
+
+        let mut frte = Vec::new();
+        frte.extend_from_slice(&1u32.to_be_bytes());
+        frte.extend_from_slice(&75u16.to_be_bytes());
+        let mut dst = dff_chunk(b"FRTE", &frte);
+        let mut frame = vec![0u8];
+        frame.resize(1 + frame_length * channels as usize, 0);
+        dst.extend_from_slice(&dff_chunk(b"DSTF", &frame));
+
+        let mut bytes = Vec::new();
+        bytes.extend_from_slice(b"FRM8");
+        bytes.extend_from_slice(&0u64.to_be_bytes());
+        bytes.extend_from_slice(b"DSD ");
+        bytes.extend_from_slice(&dff_chunk(b"PROP", &prop));
+        bytes.extend_from_slice(&dff_chunk(b"DST ", &dst));
+        let size = bytes.len() as u64 - 12;
+        bytes[4..12].copy_from_slice(&size.to_be_bytes());
+        bytes
+    }
+
+    #[test]
+    fn extract_dst_dff_metadata_uses_tolerant_probe() {
+        let dir = TestDir::new("dst-meta");
+        let path = dir.path().join("track.dff");
+        write_bytes(&path, &build_dst_dff_bytes());
+
+        let meta = extract_file_metadata(path.to_string_lossy().to_string())
+            .expect("DST DFF metadata");
+        assert_eq!(meta.sample_rate, Some(2_822_400));
+        assert_eq!(meta.duration_ms, Some(13));
+        assert_eq!(meta.bit_depth, Some(1));
+        assert!(meta.bitrate.is_some());
     }
 
     #[test]
