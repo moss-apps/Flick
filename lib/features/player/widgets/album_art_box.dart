@@ -20,7 +20,9 @@ class AlbumArtBox extends ConsumerStatefulWidget {
   final double? size;
   final PlayerService? playerService;
   final void Function(bool enabled)? onRotationEnabledChanged;
-  final bool initialVinyl;
+  /// Controlled vinyl state: the parent owns this value and rebuilds with
+  /// the new mode after a toggle request via [onVinylChanged].
+  final bool vinylMode;
   final ValueChanged<bool>? onVinylChanged;
   final bool showFrame;
 
@@ -37,7 +39,7 @@ class AlbumArtBox extends ConsumerStatefulWidget {
     this.size,
     this.playerService,
     this.onRotationEnabledChanged,
-    this.initialVinyl = false,
+    this.vinylMode = false,
     this.onVinylChanged,
     this.showFrame = true,
     this.onLongPress,
@@ -121,7 +123,7 @@ class _AlbumArtBoxState extends ConsumerState<AlbumArtBox>
       service.positionNotifier.addListener(_onPositionChanged);
       service.isPlayingNotifier.addListener(_onPlayingChanged);
     }
-    if (widget.initialVinyl) {
+    if (widget.vinylMode) {
       _isVinyl = true;
       _morphController.value = 1.0;
       if (_isPlaying) {
@@ -164,6 +166,31 @@ class _AlbumArtBoxState extends ConsumerState<AlbumArtBox>
       } else {
         _lastObservedPosition = Duration.zero;
       }
+    }
+    _syncVinylMode();
+  }
+
+  /// Aligns the internal mirror with the controlled [AlbumArtBox.vinylMode].
+  ///
+  /// Runs on every update so a box whose element/state is reused for another
+  /// song (carousel slot reuse) or that was created off-screen as a peek
+  /// stage cannot keep stale vinyl state. No-op when already in sync, so the
+  /// toggle round-trip (request -> parent rebuild) and unrelated rebuilds do
+  /// not restart the morph.
+  void _syncVinylMode() {
+    final vinyl = widget.vinylMode;
+    if (_isVinyl == vinyl) return;
+    _isVinyl = vinyl;
+    if (vinyl) {
+      _morphController.forward();
+    } else {
+      _spinController.stop();
+      _seekAngleController.stop();
+      _seekAngleController.value = 0;
+      _userRotationOffset.value = 0.0;
+      _isRotationEnabled = false;
+      _outlineController.value = 0;
+      _morphController.reverse();
     }
   }
 
@@ -309,21 +336,9 @@ class _AlbumArtBoxState extends ConsumerState<AlbumArtBox>
 
   void _toggle() {
     AppHaptics.confirm();
-    setState(() {
-      _isVinyl = !_isVinyl;
-      if (_isVinyl) {
-        _morphController.forward();
-      } else {
-        _spinController.stop();
-        _seekAngleController.stop();
-        _seekAngleController.value = 0;
-        _userRotationOffset.value = 0.0;
-        _isRotationEnabled = false;
-        _outlineController.value = 0;
-        _morphController.reverse();
-      }
-    });
-    widget.onVinylChanged?.call(_isVinyl);
+    // Controlled: only request the change. The parent rebuilds with the new
+    // vinylMode and _syncVinylMode drives the morph/spin from there.
+    widget.onVinylChanged?.call(!widget.vinylMode);
   }
 
   void _handleVinylSingleTap() {
@@ -335,6 +350,41 @@ class _AlbumArtBoxState extends ConsumerState<AlbumArtBox>
     } else {
       _outlineController.forward();
     }
+  }
+
+  /// Lays the artwork out at its largest size and scales it down for the
+  /// morph instead of shrinking the layout box every frame.
+  ///
+  /// [CachedImageWidget] derives its decode target from layout constraints, so
+  /// an animating box would key a new [BoundedArtworkImage] every frame and
+  /// flash placeholder -> image during the whole 700ms vinyl morph. A constant
+  /// layout keeps one decoded image; because both boxes are square and the
+  /// image uses [BoxFit.cover], the scaled-down painting is pixel-identical.
+  Widget _buildStableArtContent({
+    required double artSize,
+    required double resolvedSize,
+    required double iconSize,
+    required double t,
+    required bool motionEnabled,
+  }) {
+    return SizedBox(
+      width: artSize,
+      height: artSize,
+      child: OverflowBox(
+        minWidth: resolvedSize,
+        maxWidth: resolvedSize,
+        minHeight: resolvedSize,
+        maxHeight: resolvedSize,
+        child: Transform.scale(
+          scale: artSize / resolvedSize,
+          child: _buildArtContent(
+            iconSize: iconSize,
+            t: t,
+            motionEnabled: motionEnabled,
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _buildArtContent({
@@ -551,7 +601,9 @@ class _AlbumArtBoxState extends ConsumerState<AlbumArtBox>
                               borderRadius: BorderRadius.circular(
                                 artInnerRadius,
                               ),
-                              child: _buildArtContent(
+                              child: _buildStableArtContent(
+                                artSize: artSize,
+                                resolvedSize: resolvedSize,
                                 iconSize: iconSize,
                                 t: t,
                                 motionEnabled: motionEnabled,
@@ -563,7 +615,9 @@ class _AlbumArtBoxState extends ConsumerState<AlbumArtBox>
                             child: SizedBox(
                               width: artSize,
                               height: artSize,
-                              child: _buildArtContent(
+                              child: _buildStableArtContent(
+                                artSize: artSize,
+                                resolvedSize: resolvedSize,
                                 iconSize: iconSize,
                                 t: t,
                                 motionEnabled: motionEnabled,

@@ -242,7 +242,7 @@ class SongStage extends ConsumerWidget {
                         size: artworkSize,
                         playerService: playerService,
                         onRotationEnabledChanged: onRotationEnabledChanged,
-                        initialVinyl: vinylMode,
+                        vinylMode: vinylMode,
                         onVinylChanged: onVinylChanged,
                         showFrame: artworkCardShowFrame,
                         onLongPress: active ? onArtworkLongPress : null,
@@ -790,7 +790,7 @@ class SongStage extends ConsumerWidget {
                                                         playerService,
                                                     onRotationEnabledChanged:
                                                         onRotationEnabledChanged,
-                                                    initialVinyl: vinylMode,
+                                                    vinylMode: vinylMode,
                                                     onVinylChanged:
                                                         onVinylChanged,
                                                     showFrame:
