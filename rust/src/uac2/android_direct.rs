@@ -2808,6 +2808,48 @@ pub fn negotiate_android_direct_output_sample_rate(
 
         if state.stream_active || USB_SESSION_ACTIVE.load(Ordering::SeqCst) {
             state.requested_playback_format = Some(requested_format);
+            // The active path used to accept any requested rate and overwrite
+            // the effective wire format. A 44.1 kHz track on a 48 kHz-only DAC
+            // then forced an engine recreate at an unsupported rate and a
+            // silent Android-managed fallback. Only switch the wire format
+            // when the capability model proves the active stream can carry it;
+            // otherwise keep the working rate and let the decoder resample.
+            let requested_supported = state.capability_model.as_ref().map_or(true, |model| {
+                model.alt_settings.is_empty()
+                    || capability_model_supports_playback_format(model, requested_format)
+            });
+            if requested_supported {
+                if state.playback_format.map(|f| f.sample_rate)
+                    != Some(requested_format.sample_rate)
+                {
+                    state.playback_format = Some(requested_format);
+                }
+                return Ok(Some(requested_format.sample_rate));
+            }
+            // Only a PCM sample-rate change may keep the existing wire format.
+            // Bit-depth/channel/DSD changes must go through the normal engine
+            // recreate path instead of silently leaving a mismatched stream.
+            let rate_only_change = !requested_format.is_dop
+                && requested_format.dsd_transport == DsdTransportMode::None
+                && state.playback_format.is_some_and(|current| {
+                    !current.is_dop
+                        && current.dsd_transport == DsdTransportMode::None
+                        && current.bit_depth == requested_format.bit_depth
+                        && current.channels == requested_format.channels
+                        && current.sample_rate != requested_format.sample_rate
+                });
+            if rate_only_change {
+                let effective_rate = state
+                    .playback_format
+                    .map(|f| f.sample_rate)
+                    .unwrap_or(requested_format.sample_rate);
+                log::warn!(
+                    "[USB] Requested {} Hz is not supported by the active direct USB stream; keeping {} Hz wire rate and resampling at the decoder",
+                    requested_format.sample_rate,
+                    effective_rate,
+                );
+                return Ok(Some(effective_rate));
+            }
             if state.playback_format.map(|f| f.sample_rate) != Some(requested_format.sample_rate) {
                 state.playback_format = Some(requested_format);
             }
@@ -2857,6 +2899,7 @@ fn negotiate_android_direct_playback_format(
     let lock_requested = current_lock_requested_for_fd(device.fd);
     let mut cleanup_interface: Option<u8> = None;
     let negotiated = (|| {
+        let mut requested_format = requested_format;
         let usb_device = claimed_handle.handle.device();
         let speed = resolve_device_speed(&usb_device);
         let capability_model =
@@ -2871,9 +2914,53 @@ fn negotiate_android_direct_playback_format(
         ) {
             Ok(c) => c,
             Err(error) => {
-                set_last_error(Some(error.clone()));
-                set_direct_mode_refusal_reason(Some(error.clone()));
-                return Err(error);
+                // An unsupported source rate is recoverable for PCM: pick a
+                // rate the endpoint and clock can carry and let the decoder
+                // resample. DSD/DoP stays strict because the carrier and
+                // framing contract is not interchangeable.
+                if requested_format.is_dop
+                    || requested_format.dsd_transport != DsdTransportMode::None
+                {
+                    set_last_error(Some(error.clone()));
+                    set_direct_mode_refusal_reason(Some(error.clone()));
+                    return Err(error);
+                }
+                let Some(actual_rate) = choose_adaptive_sample_rate(
+                    requested_format.sample_rate,
+                    None,
+                    None,
+                    capability_model.as_ref(),
+                    &usb_device,
+                    &claimed_handle.handle,
+                    speed,
+                    requested_format,
+                )?
+                else {
+                    set_last_error(Some(error.clone()));
+                    set_direct_mode_refusal_reason(Some(error.clone()));
+                    return Err(error);
+                };
+                log::warn!(
+                    "[USB] Requested {} Hz / {}-bit / {} ch is not supported by the direct USB endpoints; using {} Hz wire rate and resampling at the decoder",
+                    requested_format.sample_rate,
+                    requested_format.bit_depth,
+                    requested_format.channels,
+                    actual_rate,
+                );
+                requested_format.sample_rate = actual_rate;
+                match select_stream_candidate(
+                    &usb_device,
+                    &claimed_handle.handle,
+                    requested_format,
+                    speed,
+                ) {
+                    Ok(c) => c,
+                    Err(retry_error) => {
+                        set_last_error(Some(retry_error.clone()));
+                        set_direct_mode_refusal_reason(Some(retry_error.clone()));
+                        return Err(retry_error);
+                    }
+                }
             }
         };
 
@@ -3141,9 +3228,6 @@ fn choose_adaptive_sample_rate(
     }
 
     let mut candidates = Vec::new();
-    if let Some(current_rate) = current_rate {
-        candidates.push(current_rate);
-    }
     if let Some(ranges) = supported_ranges {
         candidates.extend(candidate_rates_from_supported_ranges(
             ranges,
@@ -3153,55 +3237,19 @@ fn choose_adaptive_sample_rate(
     if let Some(capability_model) = capability_model {
         candidates.extend(capability_model.supported_sample_rates.iter().copied());
     }
-    candidates.sort_unstable();
-    candidates.dedup();
 
-    let mut ordered_candidates = Vec::new();
-    if let Some(current_rate) = current_rate {
-        ordered_candidates.push(current_rate);
-    }
-    ordered_candidates.extend(preferred_adaptive_sample_rates(requested_sample_rate));
-    if let Some(ranges) = supported_ranges {
-        ordered_candidates.extend(candidate_rates_from_supported_ranges(
-            ranges,
-            requested_sample_rate,
-        ));
-    }
-    ordered_candidates.extend(candidates);
-    ordered_candidates.sort_unstable();
-    ordered_candidates.dedup();
-
-    for candidate_rate in ordered_candidates {
-        let candidate_format = AndroidDirectUsbPlaybackFormat {
-            sample_rate: candidate_rate,
-            ..requested_format
-        };
-        if select_stream_candidate(device, handle, candidate_format, speed).is_ok() {
-            return Ok(Some(candidate_rate));
-        }
-    }
-
-    Ok(None)
-}
-
-fn preferred_adaptive_sample_rates(requested_sample_rate: u32) -> Vec<u32> {
-    let mut preferred = Vec::new();
-    for rate in [
+    Ok(crate::uac2::rate_policy::first_supported_rate(
         requested_sample_rate,
-        48_000,
-        96_000,
-        192_000,
-        384_000,
-        44_100,
-        88_200,
-        176_400,
-        352_800,
-    ] {
-        if !preferred.contains(&rate) {
-            preferred.push(rate);
-        }
-    }
-    preferred
+        current_rate,
+        candidates,
+        |candidate_rate| {
+            let candidate_format = AndroidDirectUsbPlaybackFormat {
+                sample_rate: candidate_rate,
+                ..requested_format
+            };
+            select_stream_candidate(device, handle, candidate_format, speed).is_ok()
+        },
+    ))
 }
 
 fn candidate_rates_from_supported_ranges(
@@ -3209,7 +3257,8 @@ fn candidate_rates_from_supported_ranges(
     requested_sample_rate: u32,
 ) -> Vec<u32> {
     let mut candidates = Vec::new();
-    let preferred = preferred_adaptive_sample_rates(requested_sample_rate);
+    let preferred =
+        crate::uac2::rate_policy::preferred_adaptive_sample_rates(requested_sample_rate);
 
     for range in ranges {
         if range.res == 0 || range.min == range.max {
@@ -4727,6 +4776,68 @@ fn build_android_usb_capability_model(
         supported_bit_depths,
         supported_channels,
         alt_settings,
+    })
+}
+
+/// Whether some advertised alternate setting can carry `playback_format` with
+/// its endpoint bandwidth. This is a planning check for the already-active
+/// path; opening the stream still performs the authoritative validation.
+fn capability_model_supports_playback_format(
+    capability_model: &AndroidDirectUsbCapabilityModel,
+    playback_format: AndroidDirectUsbPlaybackFormat,
+) -> bool {
+    let is_native_dsd = playback_format.dsd_transport == DsdTransportMode::Native;
+
+    capability_model.alt_settings.iter().any(|alt| {
+        let format_matches = if is_native_dsd {
+            alt.format_tag == "DSD"
+        } else {
+            alt.format_tag == "PCM"
+        };
+        if !format_matches
+            || alt.channels != playback_format.channels
+            || alt.subslot_size == 0
+            || alt.endpoint_interval == 0
+        {
+            return false;
+        }
+        if !matches!(
+            alt.usage_type.as_str(),
+            "data" | "feedback" | "feedback-data"
+        ) {
+            return false;
+        }
+
+        let effective_sample_rate = if is_native_dsd {
+            if playback_format.dsd_bit_rate == 0 {
+                return false;
+            }
+            playback_format.dsd_bit_rate / (8 * u32::from(alt.subslot_size))
+        } else {
+            let Some(min_subslot_size) = bytes_per_sample(playback_format.bit_depth) else {
+                return false;
+            };
+            if alt.bit_resolution != playback_format.bit_depth
+                || alt.subslot_size < min_subslot_size as u8
+            {
+                return false;
+            }
+            playback_format.sample_rate
+        };
+
+        if u32::from(alt.bit_resolution) > u32::from(alt.subslot_size) * 8 {
+            return false;
+        }
+        if !alt.sample_rates.is_empty() && !alt.sample_rates.contains(&effective_sample_rate) {
+            return false;
+        }
+
+        let required_bytes = required_max_packet_bytes(
+            effective_sample_rate,
+            alt.service_interval_us,
+            alt.subslot_size as usize * alt.channels as usize,
+        );
+        alt.max_packet_bytes >= required_bytes
     })
 }
 

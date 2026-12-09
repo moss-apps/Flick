@@ -821,9 +821,10 @@ class _AudioInfoBottomSheetState extends ConsumerState<_AudioInfoBottomSheet> {
     final fallback = d?.fallbackReason;
     if (verification != null && verification.isNotEmpty) {
       // `verificationReason` also carries expected limitations (for example a
-      // multichannel DSD fold-down). Only call it "Verified" when the path is
-      // actually bit-perfect; otherwise present it as the active fallback.
-      final isBitPerfect = d?.passthroughAllowed == true;
+      // multichannel DSD fold-down). Only call it "Verified" when the overall
+      // path is actually verified; otherwise present it as the active fallback.
+      final isBitPerfect =
+          d?.capabilityFlags.supportsVerifiedBitPerfect == true;
       rows.add(
         _buildRow(
           context,

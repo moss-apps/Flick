@@ -4014,6 +4014,16 @@ class PlayerService {
       directUsbState?['playback_format_sample_rate'] ??
           directUsbState?['playbackFormatSampleRate'],
     );
+    final directUsbRequestedSampleRate = _intValue(
+      directUsbState?['requested_playback_sample_rate'] ??
+          directUsbState?['requestedPlaybackSampleRate'],
+    );
+    final directUsbResamplingActive =
+        directUsbState?['resampling_active'] == true ||
+        directUsbState?['resamplingActive'] == true ||
+        (directUsbRequestedSampleRate != null &&
+            directUsbConfiguredSampleRate != null &&
+            directUsbRequestedSampleRate != directUsbConfiguredSampleRate);
     final directUsbClockReportedSampleRate = _intValue(
       directUsbState?['clock_reported_sample_rate'] ??
           directUsbState?['clockReportedSampleRate'],
@@ -4117,13 +4127,29 @@ class PlayerService {
         : directUsbActive
         ? directUsbClockReportedSampleRate
         : engineActualSampleRate ?? engineConfiguredSampleRate;
+    final isDsdOutput =
+        dsdEffectiveMode != null ||
+        outputStrategy == 'usb_dsd_native' ||
+        outputStrategy == 'dsd_native' ||
+        outputStrategy == 'dsd_dop';
+    final trackRateDiffersFromOutput =
+        !isDsdOutput &&
+        trackFormat?.sampleRate != null &&
+        reportedOutputSampleRate != null &&
+        trackFormat!.sampleRate != reportedOutputSampleRate;
     final resamplerActive =
         (usesRustDiagnostics && engineResamplerActive) ||
+        (!usbIdle && directUsbResamplingActive) ||
+        (usesRustDiagnostics && trackRateDiffersFromOutput) ||
         (requestedOutputSampleRate != null &&
             usesRustDiagnostics &&
             reportedOutputSampleRate != null &&
             requestedOutputSampleRate != reportedOutputSampleRate);
-    final passthroughAllowed = usesRustDiagnostics && enginePassthroughAllowed;
+    // Passthrough is only truthful when no conversion step is active. The
+    // engine-side flag describes its own requested/opened rates and cannot see
+    // a decoder resample performed before the engine boundary.
+    final passthroughAllowed =
+        usesRustDiagnostics && enginePassthroughAllowed && !resamplerActive;
     // These checks describe the active configuration, clock and framing.
     // They are not an independent byte-for-byte comparison against the source.
     final effectiveBitPerfect =
