@@ -4729,7 +4729,7 @@ fn build_android_usb_capability_model(
 
                 let service_interval_us = service_interval_micros(speed, endpoint.interval());
                 let max_packet_bytes =
-                    effective_iso_packet_bytes(endpoint.max_packet_size(), speed);
+                    effective_iso_packet_bytes(endpoint.max_packet_size(), speed, endpoint.extra());
 
                 supported_bit_depths.push(stream_format.bit_resolution);
                 supported_channels.push(stream_format.channels);
@@ -8174,7 +8174,7 @@ fn select_stream_candidate(
                 );
                 let service_interval_us = service_interval_micros(speed, endpoint.interval());
                 let max_packet_bytes =
-                    effective_iso_packet_bytes(endpoint.max_packet_size(), speed);
+                    effective_iso_packet_bytes(endpoint.max_packet_size(), speed, endpoint.extra());
                 let feedback_endpoint = find_feedback_endpoint(
                     &descriptor,
                     endpoint.synch_address(),
@@ -8404,7 +8404,7 @@ fn find_feedback_endpoint(
         transfer_type: endpoint.transfer_type,
         interval: endpoint.interval,
         service_interval_us: service_interval_micros(speed, endpoint.interval),
-        max_packet_bytes: effective_iso_packet_bytes(endpoint.max_packet_size, speed),
+        max_packet_bytes: effective_iso_packet_bytes(endpoint.max_packet_size, speed, None),
     };
     let resolution = if feedback_address != 0 && endpoint.address == feedback_address {
         "bSynchAddress"
@@ -9286,15 +9286,22 @@ fn apply_sampling_frequency(
     }
 }
 
-fn effective_iso_packet_bytes(raw_max_packet_size: u16, speed: Speed) -> usize {
+fn effective_iso_packet_bytes(
+    raw_max_packet_size: u16,
+    speed: Speed,
+    endpoint_extra: Option<&[u8]>,
+) -> usize {
     let base_bytes = (raw_max_packet_size & 0x07ff) as usize;
-    let transactions = match speed {
-        Speed::High | Speed::Super | Speed::SuperPlus => {
-            1 + ((raw_max_packet_size >> 11) & 0x03) as usize
+    match speed {
+        Speed::High => {
+            let transactions = 1 + ((raw_max_packet_size >> 11) & 0x03) as usize;
+            base_bytes.saturating_mul(transactions)
         }
-        _ => 1,
-    };
-    base_bytes.saturating_mul(transactions)
+        Speed::Super | Speed::SuperPlus => endpoint_extra
+            .and_then(crate::uac2::iso_packet_validation::ss_companion_bytes_per_interval)
+            .unwrap_or(base_bytes),
+        _ => base_bytes,
+    }
 }
 
 fn service_interval_micros(speed: Speed, interval: u8) -> u32 {
