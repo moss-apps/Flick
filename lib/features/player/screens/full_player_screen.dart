@@ -242,6 +242,14 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
     _refreshImmersiveFullViewTimer();
   }
 
+  /// Vinyl is a single global mode for every carousel stage (current and
+  /// peeks). Rebuild on change so all stages sync via their controlled
+  /// `vinylMode` prop instead of diverging until the next unrelated rebuild.
+  void _setVinylMode(bool value) {
+    if (_isVinylMode == value) return;
+    setState(() => _isVinylMode = value);
+  }
+
   void _setLyricsMode(bool value) {
     final nextVisualizationMode = value ? false : _isVisualizationMode;
     final nextImmersiveFullView = value ? false : _isImmersiveFullView;
@@ -1492,7 +1500,7 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
                             _isVinylRotationActive = enabled;
                           },
                           vinylMode: _isVinylMode,
-                          onVinylChanged: (v) => _isVinylMode = v,
+                          onVinylChanged: _setVinylMode,
                           onToggleLyrics: () => _setLyricsMode(!_isLyricsMode),
                           showWaveform: false,
                           motionArtEnabled: isCurrent,
@@ -1651,7 +1659,7 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
                                       _isVinylRotationActive = enabled;
                                     },
                                     vinylMode: _isVinylMode,
-                                    onVinylChanged: (v) => _isVinylMode = v,
+                                    onVinylChanged: _setVinylMode,
                                     onToggleLyrics: () =>
                                         _setLyricsMode(!_isLyricsMode),
                                     onArtworkLongPress: () =>
@@ -1917,7 +1925,7 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
                           _isVinylRotationActive = enabled;
                         },
                         vinylMode: _isVinylMode,
-                        onVinylChanged: (v) => _isVinylMode = v,
+                        onVinylChanged: _setVinylMode,
                         onToggleLyrics: () => _setLyricsMode(!_isLyricsMode),
                         onArtworkLongPress: () => _setLyricsMode(true),
                         showWaveform: false,
@@ -1988,7 +1996,7 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
                   _isVinylRotationActive = enabled;
                 },
                 vinylMode: _isVinylMode,
-                onVinylChanged: (v) => _isVinylMode = v,
+                onVinylChanged: _setVinylMode,
                 onToggleLyrics: () => _setLyricsMode(!_isLyricsMode),
                 showWaveform: false,
                 motionArtEnabled: true,

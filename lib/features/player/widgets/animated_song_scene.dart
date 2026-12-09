@@ -1167,7 +1167,7 @@ class AnimatedSongScene extends ConsumerWidget {
                                                         playerService,
                                                     onRotationEnabledChanged:
                                                         onRotationEnabledChanged,
-                                                    initialVinyl: vinylMode,
+                                                    vinylMode: vinylMode,
                                                     onVinylChanged:
                                                         onVinylChanged,
                                                     showFrame:

@@ -1,14 +1,15 @@
 # DSD / DSF / DFF (including DST) / WavPack Playback Architecture
 
-USB hardening implementation and outstanding validation:
-[`audio/usb-dsd-hardening-plan.md`](audio/usb-dsd-hardening-plan.md).
+Current playback-fidelity claims and evidence limits:
+[`audio/playback-fidelity.md`](audio/playback-fidelity.md). Historical USB DSD
+hardening record: [`audio/usb-dsd-hardening-plan.md`](audio/usb-dsd-hardening-plan.md).
 
 ## Overview
 
 | Format | Extension | Container | Source |
 |--------|-----------|-----------|--------|
 | **DSF** (DSD Stream File) | `.dsf` | Sony DSD container | Bounded Rust chunk reader |
-| **DFF** (DSD Interchange File) | `.dff` | Philips DSD container | `dff_meta` crate |
+| **DFF** (DSD Interchange File) | `.dff` | Philips DSD container | In-tree `dsdiff` parser (`dff_meta` for scan metadata) |
 | **DFF with DST** | `.dff` | DSDIFF with DST-compressed frames | In-tree `dsdiff` + `dst` decoders |
 | **WavPack DSD** | `.wv` | WavPack with DSD content | `wavpack-sys` C bindings |
 | **WavPack PCM** | `.wv` | WavPack with lossless PCM | `wavpack-sys` C bindings |
@@ -17,9 +18,16 @@ Three output modes for DSD content:
 
 | Mode | Behavior | Requirement |
 |------|----------|-------------|
-| **PCM Decimation** | DSD bitstream → integer-multiple PCM (44.1k–705.6k) via software CIC+FIR decimator | Any output device |
-| **DoP** (DSD over PCM) | Raw DSD bits packed into 24/32-bit PCM frames with 0x05/0xFA markers | DoP-capable DAC |
+| **PCM Decimation** | DSD bitstream → integer-multiple PCM via software CIC+FIR decimator. Candidate rates reach 705.6k; automatic selection is capped at 176.4k | Any output device |
+| **DoP** (DSD over PCM) | Raw DSD bits packed into 24 significant bits with 0x05/0xFA markers; a 32-bit container only adds padding | DoP-capable DAC |
 | **Native DSD** | Raw DSD bitstream delivered directly, no DSP. USB isochronous (quirk-based byte order) or AAudio I32 (DAP) | Native-DSD-capable DAC |
+
+Recognized DSD source bit rates extend through DSD2048: 2.8224, 5.6448,
+11.2896, 22.5792, 45.1584, and 90.3168 MHz. A recognised source rate does not
+by itself make a wire mode playable: DoP needs `bitrate / 16` on a PCM alt with
+at least 24 significant bits, native USB needs `bitrate / 8` divided again by
+the negotiated 1/2/4-byte subslot, and automatic PCM decimation stays capped at
+176.4 kHz. Transport capacity and clock support are checked per endpoint.
 
 ## 1. File Detection and Routing
 
@@ -34,7 +42,7 @@ enum FileType { Standard, Dsd, WavPack }
 - `.wv` → probes `is_wavpack_dsd()` (bit 31 of WavPack mode flags). DSD → `FileType::Dsd`, PCM → `FileType::WavPack`
 - Everything else → `FileType::Standard` (Symphonia)
 
-Within `FileType::Dsd`, `.dff` normally opens through `dff_meta`. If the container uses DST compression, `open_dff_decoder()` probes the DSDIFF layout and switches to the in-tree DST decoder.
+Within `FileType::Dsd`, `.dff` is parsed once by the in-tree DSDIFF parser. The same open file handle feeds either the raw DSD decoder or, for a `DST ` audio chunk, the in-tree DST decoder.
 
 `engine.rs:2024-2061` — `spawn_decoder()`:
 
@@ -62,7 +70,7 @@ trait DsdFormatDecoder: Send {
 }
 ```
 
-`DsdBitOrder` indicates source bit ordering. DSF follows its header (1-bit storage is LSB-first, 8-bit storage is MSB-first); DFF (raw and DST) and WavPack native output are MSB-first. `open_dsd_decoder()` dispatches by extension; DFF additionally probes for DST when `dff_meta` rejects the container.
+`DsdBitOrder` indicates source bit ordering. DSF follows its header (1-bit storage is LSB-first, 8-bit storage is MSB-first); DFF (raw and DST) and WavPack native output are MSB-first. `open_dsd_decoder()` dispatches by extension; DFF parses the DSDIFF container once and routes raw versus DST from its audio chunk.
 
 ### DSF (`format/dsf_decoder.rs`)
 Sequential channel blocks: all bytes for channel 0, then channel 1, etc. Each block is `block_size` bytes (typically 4096).
@@ -70,17 +78,17 @@ Sequential channel blocks: all bytes for channel 0, then channel 1, etc. Each bl
 - Audio bounds use the seekable physical extent; stale outer sizes or removed-tag pointers do not invalidate an otherwise complete audio chunk. Metadata overlap and truncated channel blocks still fail with boundary details.
 - Channel blocks are read intact, then emitted as `DsdChannelLayout::Interleaved`
 - Seek: exact byte-aligned sample (`sample / 8`), loading the containing channel block
-- Only declared valid samples are emitted; padding is not audio
+- Non-byte-aligned counts are rounded up to the enclosing byte with a warning when the required blocks are present. If the count exceeds nonempty, complete channel blocks by only 1–7 bits per channel, playback stops at the last stored byte and logs the mismatch. Block padding beyond the enclosing byte is excluded.
 
 ### DFF (`format/dff_decoder.rs`)
 Interleaved: one byte per channel per frame.
-- Header via `dff_meta::DffFile`
+- Header via the in-tree bounded `dsdiff` parser, shared with DST
 - `DsdChannelLayout::Interleaved`
 - Seek: byte-level (`sample / 8 * channels`)
 - Thread layer deinterleaves (section 4)
 
 ### DFF with DST (`format/dsdiff.rs`, `format/dst/`, `format/dst_dff_decoder.rs`)
-A DSDIFF file can carry a `DST ` chunk containing DST-compressed frames instead of a raw `DSD ` audio chunk. `dff_meta` rejects that layout, so `open_dff_decoder()` falls back to the tolerant in-tree DSDIFF probe and then to `DstDffDecoder`.
+A DSDIFF file can carry a `DST ` chunk containing DST-compressed frames instead of a raw `DSD ` audio chunk. `open_dff_decoder()` parses the container once and routes a DST audio chunk to `DstDffDecoder`.
 - `dsdiff` parses `FRM8`, `PROP` (`FS`, `CHNL`, `CMPR`), and the `DST ` chunk's `FRTE` header (`numFrames`, `frameRate`). Chunk order is arbitrary, odd-sized chunks are padded, and over-declared `FRM8` sizes are clamped to the physical file.
 - Frame length is `sample_rate / (frame_rate * 8)` bytes per channel; duration comes from `num_frames * frame_length * 8 / sample_rate`.
 - `format/dst/` decodes uncoded and arithmetic-coded DST frames, including general segmentation, mapping, filter coefficient, and probability-table variants. Each frame is independently decodable.
@@ -136,7 +144,7 @@ Device-specific quirks for USB native DSD, in `KNOWN_DSD_QUIRKS` (`rust/src/uac2
 | `big_endian` | Byte order for multi-byte payloads |
 | `bit_reverse` | Whether bit reversal is needed |
 
-`lookup_dsd_quirk()` queries during USB output loop init, feeding `dsd_big_endian` into `prepare_iso_transfer_payload()`. Known entry: MOONDROP Dawn Pro.
+`resolve_dsd_quirk()` / `resolve_dsd_quirk_for_device()` query during USB output loop init, merging `KNOWN_DSD_QUIRKS` with the unified `QUIRK_DATABASE`, then feed `dsd_big_endian`, `bit_reverse`, and `preferred_subslot` into stream selection and payload packing. Known legacy entry: MOONDROP Dawn Pro.
 
 ## 4. DSD Decoder Thread
 
@@ -144,13 +152,14 @@ Device-specific quirks for USB native DSD, in `KNOWN_DSD_QUIRKS` (`rust/src/uac2
 
 `dsd_decode_thread()` runs on a background thread. Per loop:
 1. Read raw DSD bytes (`decoder.read_dsd_bytes()`)
-2. Deinterleave if interleaved layout (raw DFF, DST DFF, WavPack DSD): `deinterleave_dsd()` (`dsd_thread.rs:219-234`) rearranges `[C0F0, C1F0, C0F1, C1F1]` → `[C0F0, C0F1, C1F0, C1F1]`. DSF (sequential blocks) skips this.
+2. Deinterleave the decoder's channel layout. DSF converts its on-disk sequential macroblocks into interleaved frames inside the decoder; raw DFF, DST DFF, and WavPack DSD also report interleaved output, so the thread's `deinterleave_dsd()` step handles them uniformly. A legacy `SequentialBlocks` layout is deinterleaved with its declared block size.
 3. `output_router.process_dsd_bytes()`
 4. `write_to_ring_buffer()` (f32 samples)
 
-Read chunk size: 262,144 bytes, aligned to channel-block boundaries for DSF.
-At EOF the router flushes the PCM FIR tail (or the DoP packer), then the
-optional output resampler is drained before the producer finishes.
+Read chunk size: a 262,144-byte target, rounded to whole channel frames (and to
+sequential block groups when that layout is used). At EOF the router flushes the
+PCM FIR tail (or the DoP packer), then the optional output resampler is drained
+before the producer finishes.
 
 ## 5. PCM Decimation Pipeline
 
@@ -193,18 +202,22 @@ For each channel, with `D_total = cic_decimation * stage2_decimation` and
   documented as such. `process_bytes` rejects malformed channel blocks.
 
 ### Decimation Targets
-| DSD Rate | Byte Rate | PCM Targets (Hz) |
-|----------|-----------|-------------------|
+| DSD Rate | Byte Rate | PCM Candidate Targets (Hz) |
+|----------|-----------|-----------------------------|
 | DSD64 (2.8M) | 352.8k | 176.4k, 88.2k, 44.1k |
 | DSD128 (5.6M) | 705.6k | 352.8k, 176.4k, 88.2k, 44.1k |
 | DSD256 (11.3M) | 1.41M | 705.6k, 352.8k, 176.4k, 88.2k |
 | DSD512 (22.6M) | 2.82M | 705.6k, 352.8k, 176.4k, 88.2k |
+| DSD1024 (45.2M) | 5.64M | 705.6k, 352.8k, 176.4k, 88.2k |
+| DSD2048 (90.3M) | 11.3M | 705.6k, 352.8k, 176.4k, 88.2k |
 
-All targets are integer subdivisions of 44.1k × 64 (DSD base clock).
+All candidate targets are integer subdivisions of 44.1k × 64 (DSD base clock).
 Automatic selection caps the PCM decimation target at 176.4 kHz
-(`MAX_PCM_TARGET`); the output chain resamples to other engine rates when
-needed. The 352.8/705.6 kHz entries are DoP carrier rates and are not selected
-by automatic PCM decimation.
+(`MAX_PCM_TARGET`) and chooses the highest candidate at or below the ceiling;
+the output chain resamples to other engine rates when needed. The higher entries
+(352.8/705.6 kHz) remain valid explicit pipeline targets and can be constructed
+with `DsdDecimationPipeline::new`; they are simply never selected automatically.
+DoP carrier rates are a separate table and are not PCM decimation targets.
 
 ### Multichannel Sources (Stereo Fold-down)
 DSF carries an explicit `channel_type` value (1 mono, 2 stereo, 3 = FL/FR/C,
@@ -224,9 +237,15 @@ bus. More than six source channels are refused rather than guessed.
 
 ### FIR Coefficient Generation (`coefficients.rs`)
 ```rust
+generate_sinc_filter(num_taps, normalized_cutoff, window) → Vec<f64>
 generate_lowpass_fir(num_taps, input_rate, output_rate) → Vec<f64>
 ```
-Windows: Blackman (default), Hamming, Kaiser. Coefficients generated once via `OnceLock`. Kaiser's Bessel I0 function computed via series expansion.
+The active decimator calls `generate_sinc_filter` with a Kaiser window
+(`beta = 10`) when each `DsdDecimationPipeline` is constructed; there is no
+`OnceLock` cache. `generate_lowpass_fir` is a generic helper whose default is a
+Blackman window, but it is not the active DSD decimator. Kaiser's Bessel I0
+function is computed via series expansion. Filter response, THD, and CPU cost
+are not measured by the test suite.
 
 ## 6. DoP (DSD over PCM) Packer
 
@@ -235,7 +254,7 @@ Windows: Blackman (default), Hamming, Kaiser. Coefficients generated once via `O
 DoP encodes DSD inside PCM frames. Each PCM sample carries one DSD channel plus an 8-bit marker.
 
 ### DoP Word Building
-`build_dop_word()` constructs a 32-bit DoP word from DSD bytes + marker. Shared between the f32-packing path and the I32 integer stream path — consistent marker placement regardless of output format.
+`build_dop_word()` constructs a 32-bit container word holding a 24-bit DoP sample (two DSD bytes + marker). Shared between the f32-packing path and the I32 integer stream path — consistent marker placement regardless of output format.
 
 ### I32 Packing
 `pack_dop_to_i32()` builds the same DoP words, writes `i32` directly into the output buffer. Bypasses the f32 bit-layer indirection, preserving raw DoP bit patterns for integer streams.
@@ -251,6 +270,8 @@ A DoP DAC detects these to identify the stream as DoP. Without markers, the stre
 | DSD128 | 24-bit | 16 | 2 | 352.8 kHz |
 | DSD256 | 24-bit | 16 | 2 | 705.6 kHz |
 | DSD512 | 24-bit | 16 | 2 | 1411.2 kHz |
+| DSD1024 | 24-bit | 16 | 2 | 2822.4 kHz |
+| DSD2048 | 24-bit | 16 | 2 | 5644.8 kHz |
 
 **DSD64 24-bit frame** (2 bytes DSD + 1 marker, per channel):
 ```
@@ -261,9 +282,16 @@ byte 2: DSD channel byte 1
 ```
 
 All rates use two DSD bytes plus one marker per channel. A 32-bit PCM container
-adds padding, not a third DSD byte. DSD512 DoP is refused unless the required
-1,411,200 Hz carrier is supported; native DSD or explicit PCM conversion are
-separate alternatives.
+adds padding, not a third DSD byte. DSD512 DoP requires the 1,411,200 Hz
+carrier, DSD1024 requires 2,822,400 Hz, and DSD2048 requires 5,644,800 Hz.
+Carrier support is necessary but not sufficient: the endpoint must also have
+the packet capacity. A high-speed USB isochronous OUT endpoint carries at most
+3,072 bytes per 125 µs service interval, while packed stereo DSD2048 DoP needs
+4,236 bytes. Stereo DSD2048 DoP therefore requires a verified SuperSpeed
+alternate setting with enough endpoint-companion `wBytesPerInterval`; it is not
+silently downgraded or claimed on a high-speed link. Stereo native DSD2048
+needs 2,824 bytes per 125 µs and remains limited by the DAC's native alt,
+clock, subslot, and packet headroom.
 
 ### Packing (`DopPacker::pack_to_f32()`)
 Per frame and channel:
@@ -297,11 +325,16 @@ Uses the same `write_to_ring_buffer()` back-pressure loop as the DSD thread.
 ### Pipeline Modes (`engine.rs:70-74`)
 ```rust
 enum PipelineMode {
-    Passthrough = 0,  // No DSP, gain only (bit-perfect path)
+    Passthrough = 0,  // No DSP; software gain still applies unless unity
     Dsp = 1,          // Full processing chain
-    Dop = 2,          // DoP passthrough (no gain, no DSP)
+    Dop = 2,          // DoP/native passthrough (no gain, no DSP)
 }
 ```
+
+`Passthrough` only describes the processing graph. Direct-USB evidence also
+tracks source resampling/remixing, source bit depth, and unity gain; the reported
+stage stops at `transport_continuous` and source-to-wire identity remains
+`not_measured`. See [`audio/playback-fidelity.md`](audio/playback-fidelity.md).
 
 ### DoP Callback Path (`engine.rs:1488-1516`)
 When `PipelineMode::Dop`: read samples directly from `SourceProvider`, write to output with no processing (no gain, EQ, dynamics, or crossfade). The f32 samples are opaque DoP bit containers, forwarded as-is. Applying gain or DSP would corrupt the marker bytes and DSD data.
@@ -342,24 +375,35 @@ All decoder threads share the ring-buffer `SourceProvider`. On new track:
 
 ## 9. Platform Output
 
-### Non-Android (cpal)
-Always `PipelineMode::Dsp`. DoP not supported — f32 samples play as literal PCM (silence/garbage). Use PCM decimation mode.
+### Host/test builds (cpal)
+The product target is Android. A cpal path exists for host diagnostics and test
+builds; it always uses `PipelineMode::Dsp`. DoP is not supported there — f32
+samples would play as literal PCM. Do not treat this as a supported desktop
+product path.
 
 ### Android Oboe (Managed)
-- Stereo f32 or i32 at device sample rate (I32 for DoP/DSD native, preserves bit patterns)
+- Stereo f32 or i32 at device sample rate (I32 preserves DoP/DSD bit patterns where supported)
 - Strategy selection: `DsdNative`, `DapNative`, `MixerBitPerfect`, `DsdDoP`, `UsbDirect`, `UsbDsdNative`, `MixerMatched`, `ResampledFallback`
 - DoP: mode `Dop`; carrier rate negotiated with DAC
-- Native DSD: mode `Dop`; raw bytes packed into f32 containers or I32 passthrough
+- Native DSD: `DsdNativeBackend` using the vendor `libsmartaudioservice.so` offload shim where available, or AAudio I32 (`ENCODING_DSD`) when the runtime probe succeeds. Wire grouping/bit order is runtime-selectable and device-calibrated. If unavailable, fall back to DoP or PCM with the reason surfaced.
+
+These routes are Android-managed or vendor-offloaded. They can provide
+high-resolution output, but diagnostics do not establish source-to-wire identity.
 
 ### Android USB Direct (UAC2)
 - DoP format negotiation via UAC2 descriptors; `AndroidDirectUsbPlaybackFormat.is_dop` flag
 - `AndroidDirectUsbPlaybackFormat.dsd_bit_rate` for native DSD wire rate
-- DoP encoding: `encode_dop_slots()` (`uac2/android_direct.rs`)
-- Native DSD encoding: `encode_usb_pcm_slots()` with `dsd_big_endian` flag and `channels`
+- DoP encoding: `encode_dop_slots()` in `uac2/pcm_wire.rs`
+- Native DSD encoding: `encode_usb_pcm_slots()` in `uac2/pcm_wire.rs` with `dsd_big_endian`, `bit_reverse`, and `channels`
 - Multi-byte interleaved payload packing: `subslot_size=1` for direct byte copy, `>1` for interleaved multi-byte per channel with configurable endianness
-- Pipeline mode: `Passthrough` (bit-perfect verified PCM), `Dop` (DoP + native DSD)
+- Pipeline mode: `Passthrough` for reported PCM passthrough, `Dop` for DoP and native DSD. Passthrough plus runtime gates does not include source-to-wire identity
 - Device classifier checks `FORMAT_TAG_DSD = 0x0008` and `FormatType::Dsd`
-- DSD quirks lookup at USB output loop init for per-device byte ordering
+- Stream selection computes `ceil(clock * service_interval) * subslot * channels`
+  and rejects an alt whose endpoint cannot carry it. High-speed transaction
+  multiplier bits are applied only on high-speed links; SuperSpeed uses the
+  endpoint companion's `wBytesPerInterval`, falling back to the base
+  `wMaxPacketSize` when no companion is present
+- DSD quirks resolved at USB output loop init for per-device byte ordering
 
 ## 10. Settings
 
@@ -382,14 +426,14 @@ Wire DSD volume constraint:
 
 ## 11. Key Constraints
 
-- **DoP requires bit-perfect passthrough.** Any DSP corrupts markers and DSD data.
-- **Native DSD requires bit-perfect passthrough.** Same constraint — any gain or DSP destroys the 1-bit sigma-delta bitstream.
+- **DoP requires unaltered passthrough.** Any DSP corrupts markers and DSD data. This is a processing requirement, not a source-to-wire identity claim.
+- **Native DSD requires unaltered passthrough.** Same constraint — any gain or DSP destroys the 1-bit sigma-delta bitstream.
 - **DSD bit order is format-specific.** LSB vs MSB; the output router normalizes via the decoder's `bit_order()`. A global override inverts this for DACs expecting reversed byte order.
-- **USB native DSD uses quirk-based config.** Per-device byte ordering (endianness, bit reversal, subslot) via `lookup_dsd_quirk()` at USB output loop init.
-- **I32 streams required for DoP/DSD on DAP.** F32 streams apply format conversion that corrupts DoP markers. I32 passes raw bit patterns through AAudio.
+- **USB native DSD uses quirk-based config.** Per-device byte ordering (endianness, bit reversal, subslot) is resolved by `resolve_dsd_quirk()` / `resolve_dsd_quirk_for_device()` at USB output loop init. Unlisted devices use defaults and remain unverified.
+- **I32 streams required for DoP/DSD on DAP.** F32 streams apply format conversion that corrupts DoP markers. I32 passes raw bit patterns through AAudio where that path is supported.
 - **DSF channel blocks** are deblocked inside the decoder; emitted reads are whole interleaved channel frames bounded to valid samples.
 - **DST is lossless DSD compression.** DST frames decode to the same interleaved MSB-first bytes as raw DFF; no PCM conversion is involved. `DSTC` CRCs are not yet validated, so a corrupt frame may be detected only by structural checks.
-- **CIC decimation** introduces passband droop; the FIR stage compensates via Blackman-windowed lowpass.
+- **CIC decimation can introduce passband droop.** The active pipeline follows it with a 512-tap Kaiser-windowed FIR; measured passband/THD performance is not recorded, so do not claim exact droop compensation.
 - **WavPack DSD detection** is via bit 31 of mode flags, NOT extension. The same `.wv` extension serves DSD and PCM WavPack.
-- **Ring buffer is fixed at 480,000 f32 samples** (~2.7s at 176.4k mono, ~170ms at 705.6k stereo). Producers block when full; consumers output silence when empty.
-- **DAP native DSD requires real ENCODING_DSD support.** The runtime probe (`DsdAudioTrackManager.isEncodingDsdAvailable`) validates both the `AudioFormat.ENCODING_DSD` constant AND `getMinBufferSize > 0` at DSD64. HiBy DAPs expose the constant but the HAL may reject DSD creation; the probe catches this. Without real support, Native falls back to DoP (carrier-rate PCM with 0x05/0xFA markers) or PCM decimation — the `supports_native_dsd` flag in `DeviceProfile` is `caps || runtime_probe` only, never assumed from `is_dap`.
+- **The ring buffer defaults to 480,000 f32 samples.** `AudioSource::new_with_capacity` allows larger native-DSD buffers. Capacity is samples, not frames: duration = capacity / (rate × channels). Example: ~340 ms at 705.6 kHz stereo. Producers block when full; consumers output silence when empty.
+- **DAP native DSD requires a working runtime path.** The runtime probes the vendor offload shim (`libsmartaudioservice.so`), `AudioFormat.ENCODING_DSD` via `DsdAudioTrackManager.isEncodingDsdAvailable` (including `getMinBufferSize > 0`), and, where applicable, direct ALSA availability. HiBy DAPs may expose the constant while the HAL rejects DSD creation. Without a working path, Native falls back to DoP (carrier-rate PCM with 0x05/0xFA markers) or PCM decimation. `DeviceProfile::supports_native_dsd` is not assumed from `is_dap` alone.

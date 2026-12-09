@@ -186,6 +186,29 @@ fn format_diagnostics(
     )
 }
 
+/// Total bytes a SuperSpeed isochronous endpoint can carry per service
+/// interval, read from its endpoint companion descriptor.
+///
+/// High-speed `wMaxPacketSize` packs the transaction count into the top bits;
+/// SuperSpeed instead advertises burst capacity in the companion descriptor's
+/// `wBytesPerInterval`. Without a companion, only `wMaxPacketSize` is known and
+/// that is the conservative bound.
+pub(crate) fn ss_companion_bytes_per_interval(extra: &[u8]) -> Option<usize> {
+    const USB_DT_SS_ENDPOINT_COMPANION: u8 = 0x30;
+    let mut offset = 0;
+    while offset + 2 <= extra.len() {
+        let length = extra[offset] as usize;
+        if length < 2 || offset + length > extra.len() {
+            break;
+        }
+        if extra[offset + 1] == USB_DT_SS_ENDPOINT_COMPANION && length >= 6 {
+            return Some(u16::from_le_bytes([extra[offset + 4], extra[offset + 5]]) as usize);
+        }
+        offset += length;
+    }
+    None
+}
+
 pub(crate) fn iso_transfer_status_label(status: i32) -> &'static str {
     match status {
         LIBUSB_TRANSFER_COMPLETED => "completed",

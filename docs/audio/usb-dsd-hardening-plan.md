@@ -1,7 +1,27 @@
 # USB DSD hardening: plan and implementation record
 
+> **Historical record (2026-10-12 batch).** This document preserves the plan,
+> implementation record, and limited hardware observations from that batch. It
+> is not a current acceptance statement. Current fidelity claims and evidence
+> levels: [`playback-fidelity.md`](playback-fidelity.md). Current DSD
+> architecture: [`../DSD_ARCHITECTURE.md`](../DSD_ARCHITECTURE.md).
+>
+> Present-day disposition of the main open items:
+>
+> - Persistent asynchronous feedback IN transfers are **implemented in source**
+>   (`FeedbackTransferSlot` / `pump_feedback_transfer`), but broad endpoint and
+>   long-run hardware coverage is still pending.
+> - Independent source-to-wire byte comparisons are **still not implemented**;
+>   source-to-wire identity remains `not_measured`.
+> - The hardware matrix, long-session stress, and fault-injection coverage
+>   remain **pending**. The user reports below cover two working tracks and one
+>   failing six-channel DSF on one phone/DAC combination.
+> - The "user tests before the agent runs anything" workflow below applied to
+>   this historical batch. Current project guidance is to run local automated
+>   checks before asking the user for hardware testing.
+
 **Date:** 2026-10-12  
-**Status:** User's first build/hardware pass completed; DSF compatibility and badge follow-up implemented, awaiting user retest. No agent-run builds or tests.
+**Status at time of writing:** User's first build/hardware pass completed; DSF compatibility and badge follow-up implemented, awaiting user retest. No agent-run builds or tests.
 
 ## Goal and reported hardware
 
@@ -126,6 +146,10 @@ reason before sending an unsafe stream. Working tracks and DAPs do not regress.
 
 ## User-first testing handoff
 
+> **Historical workflow for this batch.** Current project guidance is to run
+> local automated checks yourself and leave device installation/hardware testing
+> to the user. Do not read this section as a standing instruction.
+
 After implementation, the user tests before the agent runs anything. Start at a
 safe DAC/headphone level using hardware controls; do not assume a newly detected
 control is safe at 100%. Collect full Rust/native and Flutter logs, including
@@ -167,7 +191,9 @@ packer fixtures do not require a DAC. No new dependency or vendor quirk was adde
 - **Persistent asynchronous feedback IN transfers:** the existing synchronous
   feedback path remains. It can still delay OUT resubmission; this is a separate
   transfer-lifecycle change requiring real endpoint descriptors and hardware
-  validation, not something this batch claims to solve.
+  validation, not something this batch claims to solve. **Superseded in source:**
+  the current direct-USB engine has persistent asynchronous feedback IN
+  transfers; broad hardware validation remains outstanding.
 - **Independent source-to-wire byte comparisons and reference WavPack fixtures:**
   marker checks, GET_CUR success and a DAC lock are not fidelity or audible-volume
   proof. The legacy opt-in dump is not a portable or complete DoP capture.
@@ -184,8 +210,8 @@ packer fixtures do not require a DAC. No new dependency or vendor quirk was adde
   unverified.
 - **Hardware matrix, long sessions and fault injection:** no device/firmware is
   newly certified by these changes; the supplied failing file is still needed to
-  confirm its specific cause. DSF non-byte-aligned sample counts are explicitly
-  refused, not silently rounded.
+  confirm its specific cause. For current DSF tail handling, see
+  [DSF format decoding](../DSD_ARCHITECTURE.md#dsf-formatdsf_decoderrs).
 
 ### Verification status and next step
 
@@ -255,3 +281,22 @@ batch; preserving its code path is not evidence of a passed regression test.
 - **Still deferred:** DFF/WavPack explicit layout masks (count-based mapping
   only), >6-channel sources, sample-accurate start of the conversion replay,
   independent byte identity.
+
+## Current disposition (2026-12-09)
+
+This is a status check, not a re-certification. Items not re-audited in this
+documentation pass are marked as such.
+
+| October item | Current disposition |
+|---|---|
+| Persistent async feedback IN | Implemented in source; hardware/endpoint coverage still pending |
+| Independent source-to-wire comparisons | Not implemented; identity remains `not_measured` |
+| Full format-contract/gapless coverage | Not re-audited; no claim of complete coverage |
+| Sample-accurate PCM conversion restart | Not re-audited; treat the known limitation as unresolved |
+| Broader control topologies/vendor protocols | Still conservative/unavailable where ambiguous |
+| Hardware matrix, long sessions, fault injection | Still pending; only the limited reports above exist |
+| DFF/WavPack explicit layout masks | Still count-based |
+| Sources above six channels | Still refused rather than guessed |
+| DSF failing-file root cause | The file was six-channel; PCM fold-down is implemented for `auto`. Byte identity and long-run behavior remain unverified |
+
+For current claims, use [`playback-fidelity.md`](playback-fidelity.md).

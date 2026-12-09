@@ -2773,11 +2773,15 @@ class PlayerService {
 
     if (song.isDsd) {
       final dsdMode = Uac2PreferencesService.dsdOutputModeSync;
+      final rawRate = song.sampleRate;
+      if (rawRate == null) {
+        // A prewarm hint without a probed DSD rate would be a guess; let the
+        // engine negotiate from the actual decoded source instead.
+        return null;
+      }
       if (dsdMode == DsdOutputMode.native || dsdMode == DsdOutputMode.auto) {
-        final rawRate = song.sampleRate ?? 2822400;
-        final byteRate = rawRate ~/ 8;
         return Uac2AudioFormat(
-          sampleRate: byteRate,
+          sampleRate: rawRate ~/ 8,
           bitDepth: 8,
           channels: 2,
           isDop: false,
@@ -2785,20 +2789,20 @@ class PlayerService {
         );
       }
       if (dsdMode == DsdOutputMode.forceDop) {
-        final dopRate = Song.dsdToDopRate(song.sampleRate) ?? 176400;
-        final dopBitDepth = (song.sampleRate ?? 0) >= 22579200 ? 32 : 24;
+        final dopRate = Song.dsdToDopRate(rawRate);
+        if (dopRate == null) return null;
         return Uac2AudioFormat(
           sampleRate: dopRate,
-          bitDepth: dopBitDepth,
+          bitDepth: 24,
           channels: 2,
           isDop: true,
         );
       } else {
-        final pcmRate = Song.dsdToPcmRate(song.sampleRate) ?? 88200;
-        final bitDepth = (song.sampleRate ?? 0) >= 22579200 ? 32 : 24;
+        final pcmRate = Song.dsdToPcmRate(rawRate);
+        if (pcmRate == null) return null;
         return Uac2AudioFormat(
           sampleRate: pcmRate,
-          bitDepth: bitDepth,
+          bitDepth: 32,
           channels: 2,
         );
       }

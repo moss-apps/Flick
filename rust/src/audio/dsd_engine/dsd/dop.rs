@@ -219,7 +219,14 @@ mod tests {
 
     #[test]
     fn all_dop_rates_use_standard_two_byte_payloads() {
-        for rate in [DsdRate::Dsd64, DsdRate::Dsd128, DsdRate::Dsd256, DsdRate::Dsd512] {
+        for rate in [
+            DsdRate::Dsd64,
+            DsdRate::Dsd128,
+            DsdRate::Dsd256,
+            DsdRate::Dsd512,
+            DsdRate::Dsd1024,
+            DsdRate::Dsd2048,
+        ] {
             assert_eq!(rate.dop_carrier_rate() * 16, rate.sample_rate());
             assert_eq!(rate.dop_bits_per_frame(), 24);
         }

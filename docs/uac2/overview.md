@@ -2,11 +2,16 @@
 
 Reference for the USB Audio Class 2.0 engine in Flick Player.
 
-> **Status (partial deprecation):** UAC2 routing shifted to Android's native
-> USB DAC handling (see `rust/src/uac2/android_direct.rs`). The `pipeline-info`
-> and `transfer-stats` widgets were removed. The Rust engine — device
-> discovery, descriptor parsing, isochronous transfers — remains the source of
-> truth for this document.
+> **Status (historical reference):** This overview describes the Rust UAC2
+> module. The current Android direct path is Flick's own Rust/libusb backend in
+> `rust/src/uac2/android_direct.rs`, not Android's native USB DAC handling. The
+> `pipeline-info` and `transfer-stats` widgets were removed. The Rust engine —
+> device discovery, descriptor parsing, isochronous transfers — remains the
+> implementation reference for this document.
+>
+> Current fidelity claims and evidence limits:
+> [`../audio/playback-fidelity.md`](../audio/playback-fidelity.md). This overview
+> is not current acceptance evidence.
 
 ## Setup
 
@@ -56,7 +61,7 @@ await Uac2Service.instance.initialize();
 
 Threads: main (UI/state), audio (high-priority processing), USB (async transfers), worker pool (parallel descriptor parsing).
 
-Memory: pre-allocated transfer buffers, lock-free ring buffer, zero-copy where possible, no allocations in the hot path.
+Memory: pre-allocated transfer buffers and a ring buffer; zero-copy is used where practical. Hot-path allocation behavior has not been independently profiled and is not a current guarantee.
 
 ## Module Hierarchy
 
@@ -743,7 +748,7 @@ DsdQuirk {
 - `big_endian`: when packing multi-byte interleaved channel data, send MSB first.
 - `bit_reverse`: invert bit order within each byte.
 
-The quirk applies during USB output loop initialization via `lookup_dsd_quirk()`, which feeds the `dsd_big_endian` flag into `prepare_iso_transfer_payload()` for native DSD payload packing.
+The quirk is resolved during USB output loop initialization via `resolve_dsd_quirk()` / `resolve_dsd_quirk_for_device()`, which merges `KNOWN_DSD_QUIRKS` with `QUIRK_DATABASE` and feeds byte order, bit reversal, and `preferred_subslot` into native DSD stream selection and payload packing.
 
 ### DAP Registry
 

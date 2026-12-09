@@ -77,7 +77,61 @@ void main() {
       expect(selected.isNativeDsd, isFalse);
     });
 
-    test('unsupported carrier keeps the existing PCM fallback', () {
+    test('DSD512 maps to a 1411200/24 DoP carrier', () {
+      final selected = Uac2Service.chooseAndroidExperimentalUsbOutputFormat(
+        _nativeDsd(2822400),
+        const Uac2DeviceCapabilities(
+          supportedSampleRates: [1411200],
+          supportedBitDepths: [24, 32],
+          supportedChannels: [2],
+          deviceType: 'usb',
+        ),
+      );
+
+      expect(selected, isNotNull);
+      expect(selected!.sampleRate, 1411200);
+      expect(selected.bitDepth, 24);
+      expect(selected.isDop, isTrue);
+      expect(selected.isNativeDsd, isFalse);
+    });
+
+    test('DSD1024 maps to a 2822400/24 DoP carrier', () {
+      final selected = Uac2Service.chooseAndroidExperimentalUsbOutputFormat(
+        _nativeDsd(5644800),
+        const Uac2DeviceCapabilities(
+          supportedSampleRates: [2822400],
+          supportedBitDepths: [24, 32],
+          supportedChannels: [2],
+          deviceType: 'usb',
+        ),
+      );
+
+      expect(selected, isNotNull);
+      expect(selected!.sampleRate, 2822400);
+      expect(selected.bitDepth, 24);
+      expect(selected.isDop, isTrue);
+      expect(selected.isNativeDsd, isFalse);
+    });
+
+    test('DSD2048 maps to a 5644800/24 DoP carrier', () {
+      final selected = Uac2Service.chooseAndroidExperimentalUsbOutputFormat(
+        _nativeDsd(11289600),
+        const Uac2DeviceCapabilities(
+          supportedSampleRates: [2822400, 5644800],
+          supportedBitDepths: [24, 32],
+          supportedChannels: [2],
+          deviceType: 'usb',
+        ),
+      );
+
+      expect(selected, isNotNull);
+      expect(selected!.sampleRate, 5644800);
+      expect(selected.bitDepth, 24);
+      expect(selected.isDop, isTrue);
+      expect(selected.isNativeDsd, isFalse);
+    });
+
+    test('unsupported carrier falls back to PCM without a DSD claim', () {
       final selected = Uac2Service.chooseAndroidExperimentalUsbOutputFormat(
         _nativeDsd(705600),
         const Uac2DeviceCapabilities(
@@ -92,7 +146,7 @@ void main() {
       expect(selected!.sampleRate, 48000);
       expect(selected.bitDepth, 32);
       expect(selected.isDop, isFalse);
-      expect(selected.isNativeDsd, isTrue);
+      expect(selected.isNativeDsd, isFalse);
     });
 
     test('PCM requests keep their format', () {

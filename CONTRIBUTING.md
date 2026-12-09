@@ -15,6 +15,12 @@ Contributions are welcome. Bug fixes, hardware compatibility improvements, DSP w
 - **No ads, no tracking, no premium tier.** Don't add anything that phones home or gates features.
 - **MIT.** Your contribution lands under the same license.
 
+## Documentation and evidence
+
+- If you change audio formats, wire packing, DSD conversion, DSP/gain eligibility, routing, or verification, update `docs/audio/playback-fidelity.md` and the relevant architecture doc in the same PR.
+- State what is implemented, what has test coverage, what was actually executed, and what was hardware-observed. Do not call DAC lock, listening results, or another player's capture proof of source-to-wire identity.
+- Keep historical plans dated and clearly historical. They are context, not current acceptance evidence.
+
 ## Code
 
 - Frontend is Flutter (Riverpod). Backend is Rust, bridged via `flutter_rust_bridge`.

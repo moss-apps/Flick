@@ -403,6 +403,18 @@ pub struct AudioCallbackData {
     visualizer: VisualizerTap,
 }
 
+/// Scratch-buffer samples for the DSP path. PCM keeps the historical
+/// one-second/0.1-second sizing; raw DSD/DoP wire modes bypass the mix and
+/// speed buffers, so they only need the callback floor.
+fn scratch_buffer_size(sample_rate: u32, channels: usize, dsd_mode: EngineDsdMode) -> usize {
+    let channels = channels.max(1);
+    if dsd_mode == EngineDsdMode::Pcm {
+        (sample_rate as usize * channels).max(8192 * channels)
+    } else {
+        8192 * channels
+    }
+}
+
 impl AudioCallbackData {
     pub(crate) fn new(
         sample_rate: u32,
@@ -415,7 +427,10 @@ impl AudioCallbackData {
         // for any platform's output callback (cpal can deliver up to 8k
         // frames; Oboe typically ~1k). The floor keeps a bogus sample rate
         // from collapsing the scratch buffers to callback-hostile sizes.
-        let buffer_size = (sample_rate as usize * channels).max(8192 * channels.max(1));
+        // Raw DSD/DoP pipelines bypass these buffers entirely, so a one-second
+        // allocation at a multi-MHz wire rate would reserve hundreds of MiB
+        // for nothing. Keep only the callback floor for wire modes.
+        let buffer_size = scratch_buffer_size(sample_rate, channels, engine_dsd_mode);
         // Speed buffer needs to be larger to handle 2x speed (need 2x input for 1x output)
         let speed_buffer_size = buffer_size * 3;
 
@@ -1131,8 +1146,13 @@ impl AudioCallbackData {
     pub fn reconfigure_sample_rate(&self, sample_rate: u32) {
         // Floor keeps a bogus rate from collapsing the scratch buffers below
         // a usable callback size (see the buffer guard in the callback).
-        let buffer_size =
-            ((sample_rate as usize / 10) * self.channels).max(8192 * self.channels.max(1));
+        // Wire-mode engines only need callback-sized scratch; the DSP path is
+        // never reached for raw DSD/DoP payloads.
+        let buffer_size = if self.engine_dsd_mode() == EngineDsdMode::Pcm {
+            ((sample_rate as usize / 10) * self.channels).max(8192 * self.channels.max(1))
+        } else {
+            scratch_buffer_size(sample_rate, self.channels, self.engine_dsd_mode())
+        };
         let speed_buffer_size = buffer_size * 3;
 
         self.dsp_burst_frames_cap
@@ -1395,6 +1415,16 @@ impl AudioEngineHandle {
     /// Check if the engine is currently in DoP (DSD over PCM) mode.
     pub fn is_dop(&self) -> bool {
         self.callback_data.is_dop()
+    }
+
+    /// The engine's configured DSD delivery mode. `PcmDecimation` means the
+    /// engine consumes ordinary PCM (including decimated DSD).
+    pub fn dsd_output_mode(&self) -> crate::audio::dsd_engine::dsd::DsdOutputMode {
+        match self.callback_data.engine_dsd_mode() {
+            EngineDsdMode::Native => crate::audio::dsd_engine::dsd::DsdOutputMode::Native,
+            EngineDsdMode::Dop => crate::audio::dsd_engine::dsd::DsdOutputMode::Dop,
+            EngineDsdMode::Pcm => crate::audio::dsd_engine::dsd::DsdOutputMode::PcmDecimation,
+        }
     }
 
     /// Latest real PCM spectrum, or None when the tap has no data yet.
@@ -2281,8 +2311,15 @@ pub fn create_audio_engine(
     // Bogus track rates (lying M4A headers advertise 1 Hz) must never reach
     // an output stream config: the callback buffers collapse and the audio
     // thread dies. Treat them as "no preference" and use the platform default.
-    let preferred_sample_rate =
-        preferred_sample_rate.filter(|rate| crate::audio::decoder::plausible_sample_rate(*rate));
+    // DSD transport clocks are exempt from the PCM plausibility ceiling only
+    // while a DSD track is active: DSD1024 native bytes and DSD2048 DoP
+    // carriers are above 3.528 MHz but are not bogus PCM headers.
+    let active_dsd_rate = crate::api::audio_api::current_dsd_track_rate()
+        .and_then(crate::audio::dsd_engine::dsd::DsdRate::from_sample_rate);
+    let preferred_sample_rate = preferred_sample_rate.filter(|rate| {
+        crate::audio::decoder::plausible_sample_rate(*rate)
+            || active_dsd_rate.is_some_and(|dsd| dsd.is_transport_rate(*rate))
+    });
 
     // When a DAP device has bit-perfect disabled, force the output to
     // 48 kHz so that all DSP runs at a fixed rate and the in-app rubato
@@ -2332,11 +2369,9 @@ pub fn create_audio_engine(
             })
         });
 
-    let dsd_rate = crate::api::audio_api::current_dsd_track_rate()
-        .and_then(crate::audio::dsd_engine::dsd::DsdRate::from_sample_rate)
-        .or_else(|| {
-            crate::audio::dsd_engine::dsd::DsdRate::from_sample_rate(requested_sample_rate)
-        });
+    let dsd_rate = active_dsd_rate.or_else(|| {
+        crate::audio::dsd_engine::dsd::DsdRate::from_sample_rate(requested_sample_rate)
+    });
     let supports_native_dsd = device_profile
         .as_ref()
         .is_some_and(|p| p.supports_native_dsd);
@@ -6147,6 +6182,22 @@ mod tests {
         let data = AudioCallbackData::new(352_800, 2, finished_tx, pipeline, mode);
         data.reconfigure_sample_rate(352_800);
         data
+    }
+
+    #[test]
+    fn wire_mode_scratch_buffers_do_not_scale_with_transport_rate() {
+        let (finished_tx, _finished_rx) = bounded(8);
+        let data = AudioCallbackData::new(
+            5_644_800,
+            2,
+            finished_tx,
+            PipelineMode::Dop,
+            EngineDsdMode::Dop,
+        );
+
+        assert_eq!(data.mix_buffer_a.lock().len(), 8192 * 2);
+        assert_eq!(data.mix_buffer_b.lock().len(), 8192 * 2);
+        assert_eq!(data.speed_buffer.lock().len(), 8192 * 2 * 3);
     }
 
     fn put_u32_le(buf: &mut [u8], offset: usize, value: u32) {

@@ -17,3 +17,5 @@
 - [ ] No secrets, keys, tokens, or machine-local files committed
 - [ ] One change per PR; no unrelated reformatting in the same diff
 - [ ] Hardware tested if the Rust audio engine or USB/DAC output changed
+- [ ] Audio format/packing/DSP/routing/verification changes: linked docs updated and claims match source (N/A for docs-only or unrelated changes)
+- [ ] Evidence claims distinguish implemented, tests present/executed, and hardware-observed; no new bit-perfect claim without source-to-wire evidence

@@ -1,3 +1,4 @@
+use super::dsdiff::{self, DsdiffAudio, DsdiffInfo};
 use super::{DsdBitOrder, DsdChannelLayout, DsdFormatDecoder};
 use anyhow::{anyhow, Result};
 use std::fs::File;
@@ -16,45 +17,28 @@ pub struct DffDecoder {
 
 impl DffDecoder {
     pub fn open(path: &Path) -> Result<Self> {
-        let dff = dff_meta::DffFile::open(path)
-            .map_err(|e| anyhow!("Failed to parse DFF header: {}", e))?;
+        let (file, info) = dsdiff::open_and_parse(path)?;
+        Self::open_with_info(file, info)
+    }
 
-        let sample_rate = dff
-            .get_sample_rate()
-            .map_err(|e| anyhow!("Failed to get DFF sample rate: {}", e))?;
-        let channels =
-            dff.get_num_channels()
-                .map_err(|e| anyhow!("Failed to get DFF channel count: {}", e))?;
-        let data_offset = dff.get_dsd_data_offset();
-        let audio_length = dff.get_audio_length();
-        if sample_rate == 0 || !(1..=32).contains(&channels) {
-            return Err(anyhow!("Invalid DFF sample rate or channel count"));
-        }
-        if audio_length % channels as u64 != 0 {
-            return Err(anyhow!("DFF audio ends in a partial channel frame"));
-        }
-        let total_samples = (audio_length / channels as u64)
-            .checked_mul(8)
-            .ok_or_else(|| anyhow!("DFF sample count overflow"))?;
-
-        let mut file = File::open(path)?;
-        let audio_end = data_offset.checked_add(audio_length)
-            .ok_or_else(|| anyhow!("DFF audio boundary overflow"))?;
-        if audio_end > file.metadata()?.len() {
-            return Err(anyhow!("Truncated DFF audio chunk"));
-        }
+    /// Build a decoder from a container that `dsdiff` already parsed.
+    ///
+    /// Taking the open handle avoids parsing or reopening the header a second
+    /// time on the playback path.
+    pub(super) fn open_with_info(mut file: File, info: DsdiffInfo) -> Result<Self> {
+        let DsdiffAudio::Dsd { data_offset, .. } = info.audio else {
+            return Err(anyhow!("DFF file is not raw DSD"));
+        };
         file.seek(SeekFrom::Start(data_offset))?;
-
-        drop(dff);
 
         Ok(Self {
             file,
-            sample_rate,
-            channels: channels as u16,
-            total_samples,
+            sample_rate: info.sample_rate,
+            channels: info.channels,
+            total_samples: info.total_samples,
             data_offset,
             current_position: 0,
-            finished: total_samples == 0,
+            finished: info.total_samples == 0,
         })
     }
 }
@@ -128,6 +112,97 @@ impl DsdFormatDecoder for DffDecoder {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn chunk(id: &[u8; 4], body: &[u8]) -> Vec<u8> {
+        let mut out = Vec::with_capacity(12 + body.len() + 1);
+        out.extend_from_slice(id);
+        out.extend_from_slice(&(body.len() as u64).to_be_bytes());
+        out.extend_from_slice(body);
+        if body.len() & 1 != 0 {
+            out.push(0);
+        }
+        out
+    }
+
+    fn raw_dff(rate: u32, payload: &[u8], trailing_metadata: &[u8]) -> Vec<u8> {
+        let mut prop = b"SND ".to_vec();
+        prop.extend_from_slice(&chunk(b"FS  ", &rate.to_be_bytes()));
+        prop.extend_from_slice(&chunk(
+            b"CHNL",
+            &[0, 2, b'S', b'L', b'F', b'T', b'S', b'R', b'G', b'T'],
+        ));
+
+        // Real DSDIFF files carry an odd-sized CMPR body: a four-byte type,
+        // a one-byte name length, and an odd-length compression name. The
+        // pad byte after the body must be consumed before the next chunk.
+        let mut cmpr = b"DSD ".to_vec();
+        cmpr.push(14);
+        cmpr.extend_from_slice(b"not compressed");
+        prop.extend_from_slice(&chunk(b"CMPR", &cmpr));
+
+        let mut bytes = b"FRM8".to_vec();
+        bytes.extend_from_slice(&[0u8; 8]);
+        bytes.extend_from_slice(b"DSD ");
+        bytes.extend_from_slice(&chunk(b"FVER", &[1, 5, 0, 0]));
+        bytes.extend_from_slice(&chunk(b"PROP", &prop));
+        bytes.extend_from_slice(&chunk(b"DSD ", payload));
+        if !trailing_metadata.is_empty() {
+            bytes.extend_from_slice(&chunk(b"ID3 ", trailing_metadata));
+        }
+        let size = bytes.len() as u64 - 12;
+        bytes[4..12].copy_from_slice(&size.to_be_bytes());
+        bytes
+    }
+
+    fn temp_path(name: &str) -> std::path::PathBuf {
+        std::env::temp_dir().join(format!("flick_dff_{name}_{}.dff", std::process::id()))
+    }
+
+    #[test]
+    fn playback_opener_handles_odd_compression_chunk_and_trailing_metadata() {
+        let payload = [0x16, 0x83, 0x24, 0x91, 0x42, 0x11, 0x7e, 0x00];
+        let path = temp_path("odd_cmpr");
+        std::fs::write(&path, raw_dff(11_289_600, &payload, b"tag")).unwrap();
+
+        let mut decoder = crate::audio::dsd_engine::format::open_dsd_decoder(&path)
+            .expect("open raw DFF with an odd CMPR chunk");
+        assert_eq!(decoder.sample_rate(), 11_289_600);
+        assert_eq!(decoder.channels(), 2);
+        assert_eq!(decoder.total_samples(), 32);
+        assert_eq!(decoder.duration_secs(), 32.0 / 11_289_600.0);
+        assert_eq!(decoder.bit_order(), DsdBitOrder::MsbFirst);
+
+        let mut output = [0u8; 32];
+        let read = decoder.read_dsd_bytes(&mut output).expect("read DSD payload");
+        assert_eq!(read, payload.len());
+        assert_eq!(&output[..read], &payload);
+        assert_eq!(decoder.read_dsd_bytes(&mut output).unwrap(), 0);
+
+        decoder.seek(16).expect("seek to second frame");
+        let read = decoder.read_dsd_bytes(&mut output).expect("read after seek");
+        assert_eq!(&output[..read], &payload[4..]);
+        assert_eq!(decoder.read_dsd_bytes(&mut output).unwrap(), 0);
+        assert!(decoder.is_finished());
+
+        std::fs::remove_file(&path).unwrap();
+    }
+
+    #[test]
+    fn playback_opener_rejects_truncated_raw_audio() {
+        let payload = [0u8; 8];
+        let mut bytes = raw_dff(11_289_600, &payload, &[]);
+        bytes.truncate(bytes.len() - 3);
+        let path = temp_path("truncated");
+        std::fs::write(&path, bytes).unwrap();
+
+        let err = match crate::audio::dsd_engine::format::open_dsd_decoder(&path) {
+            Ok(_) => panic!("truncated DFF audio must not open"),
+            Err(err) => err.to_string(),
+        };
+        assert!(err.contains("DSD "), "{err}");
+        assert!(err.contains("extends past the container end"), "{err}");
+        std::fs::remove_file(&path).unwrap();
+    }
 
     #[test]
     fn reads_and_seeks_do_not_include_trailing_metadata() {

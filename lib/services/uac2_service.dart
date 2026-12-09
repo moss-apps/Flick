@@ -83,6 +83,8 @@ class Uac2AudioFormat {
   /// SACD-style rate label (mirrors Song.dsdRateLabel thresholds).
   String get dsdRateLabel {
     final bitRate = dsdBitRateHz;
+    if (bitRate >= 90316800) return 'DSD2048';
+    if (bitRate >= 45158400) return 'DSD1024';
     if (bitRate >= 22579200) return 'DSD512';
     if (bitRate >= 11289600) return 'DSD256';
     if (bitRate >= 5644800) return 'DSD128';
@@ -928,7 +930,9 @@ class Uac2Service {
     final usingFallbackFormat =
         selectedFormat.sampleRate != format.sampleRate ||
         selectedFormat.bitDepth != format.bitDepth ||
-        selectedFormat.channels != format.channels;
+        selectedFormat.channels != format.channels ||
+        selectedFormat.isDop != format.isDop ||
+        selectedFormat.isNativeDsd != format.isNativeDsd;
     if (usingFallbackFormat) {
       devLog(
         'Uac2Service.prepareAndroidExperimentalUsbPlayback: using fallback '
@@ -1082,12 +1086,19 @@ class Uac2Service {
         ? 2
         : supportedChannels.first;
 
+    final exactFormat =
+        sampleRate == requested.sampleRate &&
+        bitDepth == requested.bitDepth &&
+        channels == requested.channels;
+    // A PCM fallback is PCM. Only preserve DSD flags when the selected format
+    // is byte-for-byte the requested wire contract; otherwise the prewarm would
+    // advertise native DSD (or DoP) at a substituted PCM rate/depth.
     return Uac2AudioFormat(
       sampleRate: sampleRate,
       bitDepth: bitDepth,
       channels: channels,
-      isDop: requested.isDop,
-      isNativeDsd: requested.isNativeDsd,
+      isDop: exactFormat && requested.isDop,
+      isNativeDsd: exactFormat && requested.isNativeDsd,
     );
   }
 

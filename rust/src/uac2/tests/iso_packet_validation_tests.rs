@@ -228,3 +228,29 @@ fn test_failure_packet_dump_is_bounded_but_totals_cover_all_packets() {
     assert!(error.contains("requested_total=960 descriptor_total=960 actual_total=800"));
     assert!(error.contains("length_mismatches=40"));
 }
+
+#[test]
+fn ss_companion_reports_wbytesperinterval() {
+    // bLength=6, bDescriptorType=0x30, bMaxBurst=0, bmAttributes=0,
+    // wBytesPerInterval=4236 (packed stereo DSD2048 DoP at 8 kHz service).
+    let extra = [0x06, 0x30, 0x00, 0x00, 0x8c, 0x10];
+    assert_eq!(
+        crate::uac2::iso_packet_validation::ss_companion_bytes_per_interval(&extra),
+        Some(4236)
+    );
+}
+
+#[test]
+fn ss_companion_skips_unknown_descriptors_and_rejects_truncation() {
+    let unknown_then_companion = [0x04, 0x99, 0xaa, 0xbb, 0x06, 0x30, 0x01, 0x00, 0x40, 0x0b];
+    assert_eq!(
+        crate::uac2::iso_packet_validation::ss_companion_bytes_per_interval(
+            &unknown_then_companion
+        ),
+        Some(2880)
+    );
+    assert_eq!(
+        crate::uac2::iso_packet_validation::ss_companion_bytes_per_interval(&[0x06, 0x30, 0x00]),
+        None
+    );
+}

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:isar_community/isar.dart';
@@ -22,6 +23,13 @@ class Database {
   static const String _databaseName = 'flick_player';
 
   static Isar? _instance;
+
+  /// Isar watchers are not tracked by `Isar.close()`: it drains async
+  /// transactions but closes the native environment while a watcher cursor may
+  /// still be open, which aborts libmdbx. Keep count of live watcher streams so
+  /// [close] can wait until every subscription has cancelled first.
+  static int _activeWatchers = 0;
+  static final List<Completer<void>> _watchersIdleWaiters = <Completer<void>>[];
 
   static Isar get instance {
     if (_instance == null) {
@@ -95,8 +103,46 @@ class Database {
     }
   }
 
+  /// Wraps an Isar watcher stream so [close] can wait for its subscription to
+  /// cancel before tearing down the native database environment.
+  static Stream<void> trackWatcher(Stream<void> stream) {
+    late final StreamController<void> controller;
+    StreamSubscription<void>? subscription;
+    controller = StreamController<void>(
+      onListen: () {
+        _activeWatchers++;
+        subscription = stream.listen(
+          controller.add,
+          onError: controller.addError,
+          onDone: controller.close,
+        );
+      },
+      onCancel: () async {
+        await subscription?.cancel();
+        _activeWatchers--;
+        if (_activeWatchers == 0) {
+          final waiters = List<Completer<void>>.of(_watchersIdleWaiters);
+          _watchersIdleWaiters.clear();
+          for (final waiter in waiters) {
+            waiter.complete();
+          }
+        }
+      },
+    );
+    return controller.stream;
+  }
+
+  static Future<void> _waitForWatchers() async {
+    while (_activeWatchers > 0) {
+      final waiter = Completer<void>();
+      _watchersIdleWaiters.add(waiter);
+      await waiter.future;
+    }
+  }
+
   /// Close the database connection.
   static Future<void> close() async {
+    await _waitForWatchers();
     await _instance?.close();
     _instance = null;
   }

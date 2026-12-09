@@ -163,14 +163,31 @@ class Song {
 
   static const _dsdExtensions = {'dsf', 'dff'};
   static const _wavpackExtension = 'wv';
+  static const _dsdBitRates = {
+    2822400,
+    5644800,
+    11289600,
+    22579200,
+    45158400,
+    90316800,
+  };
+
+  static bool _isKnownDsdBitRate(int? rate) =>
+      rate != null && _dsdBitRates.contains(rate);
 
   bool get isDsd {
-    if (sampleRate != null && sampleRate! >= 2822400) return true;
+    final ft = fileType.toUpperCase();
+    if (ft == 'DSF' || ft == 'DFF' || ft == 'DSD' || ft == 'WV-DSD') {
+      return true;
+    }
     final ext = filePath?.split('.').last.toLowerCase() ?? '';
     if (_dsdExtensions.contains(ext)) return true;
-    if (ext == _wavpackExtension && (fileType.toUpperCase() == 'WV-DSD' || (sampleRate != null && sampleRate! >= 2822400))) return true;
-    final ft = fileType.toUpperCase();
-    return ft == 'DSF' || ft == 'DFF' || ft == 'DSD' || ft == 'WV-DSD';
+    if (ext == _wavpackExtension) {
+      return _isKnownDsdBitRate(sampleRate);
+    }
+    // Rate-only fallback for legacy rows without a container type. Only exact
+    // DSD bit rates qualify: a high-rate PCM file must never be labelled DSD.
+    return fileType.isEmpty && _isKnownDsdBitRate(sampleRate);
   }
 
   /// WavPack container (DSD or PCM payload). The Android system tier cannot
@@ -189,31 +206,28 @@ class Song {
   String get dsdRateLabel {
     if (!isDsd) return '';
     final rate = sampleRate ?? 0;
+    if (rate >= 90316800) return 'DSD2048';
+    if (rate >= 45158400) return 'DSD1024';
     if (rate >= 22579200) return 'DSD512';
     if (rate >= 11289600) return 'DSD256';
     if (rate >= 5644800) return 'DSD128';
     if (rate >= 2822400) return 'DSD64';
-    final ft = fileType.toUpperCase();
-    if (ft == 'DSF' || ft == 'DFF' || ft == 'DSD') return 'DSD';
     return 'DSD';
   }
 
+  /// Highest PCM rate the Rust decimator targets for a managed output.
+  /// This mirrors `DsdRate::MAX_PCM_TARGET`; the engine may choose a lower
+  /// family rate and resample. It is a prewarm hint, not a wire claim.
   static int? dsdToPcmRate(int? dsdRate) {
-    if (dsdRate == null) return null;
-    if (dsdRate >= 22579200) return 705600;
-    if (dsdRate >= 11289600) return 352800;
-    if (dsdRate >= 5644800) return 176400;
-    if (dsdRate >= 2822400) return 88200;
-    return null;
+    if (!_isKnownDsdBitRate(dsdRate)) return null;
+    return 176400;
   }
 
+  /// Standard DoP carrier: the DSD bit rate divided by 16. Exact rates only;
+  /// an unknown rate must not be guessed into a wire format.
   static int? dsdToDopRate(int? dsdRate) {
-    if (dsdRate == null) return null;
-    if (dsdRate >= 22579200) return 705600;
-    if (dsdRate >= 11289600) return 705600;
-    if (dsdRate >= 5644800) return 352800;
-    if (dsdRate >= 2822400) return 176400;
-    return null;
+    if (!_isKnownDsdBitRate(dsdRate)) return null;
+    return dsdRate! ~/ 16;
   }
 
   /// Format duration as mm:ss or hh:mm:ss

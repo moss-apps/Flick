@@ -5395,6 +5395,8 @@ impl SseDecode for crate::audio::dsd_engine::dsd::DsdRate {
             1 => crate::audio::dsd_engine::dsd::DsdRate::Dsd128,
             2 => crate::audio::dsd_engine::dsd::DsdRate::Dsd256,
             3 => crate::audio::dsd_engine::dsd::DsdRate::Dsd512,
+            4 => crate::audio::dsd_engine::dsd::DsdRate::Dsd1024,
+            5 => crate::audio::dsd_engine::dsd::DsdRate::Dsd2048,
             _ => unreachable!("Invalid variant for DsdRate: {}", inner),
         };
     }
@@ -7302,6 +7304,8 @@ impl flutter_rust_bridge::IntoDart for crate::audio::dsd_engine::dsd::DsdRate {
             Self::Dsd128 => 1.into_dart(),
             Self::Dsd256 => 2.into_dart(),
             Self::Dsd512 => 3.into_dart(),
+            Self::Dsd1024 => 4.into_dart(),
+            Self::Dsd2048 => 5.into_dart(),
             _ => unreachable!(),
         }
     }
@@ -8204,6 +8208,8 @@ impl SseEncode for crate::audio::dsd_engine::dsd::DsdRate {
                 crate::audio::dsd_engine::dsd::DsdRate::Dsd128 => 1,
                 crate::audio::dsd_engine::dsd::DsdRate::Dsd256 => 2,
                 crate::audio::dsd_engine::dsd::DsdRate::Dsd512 => 3,
+                crate::audio::dsd_engine::dsd::DsdRate::Dsd1024 => 4,
+                crate::audio::dsd_engine::dsd::DsdRate::Dsd2048 => 5,
                 _ => {
                     unimplemented!("");
                 }

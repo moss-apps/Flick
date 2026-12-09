@@ -57,15 +57,24 @@ impl DsdiffInfo {
     }
 }
 
-/// Probe a DSDIFF file without reading its audio payload.
-pub fn probe(path: &Path) -> Result<DsdiffInfo> {
+/// Open and parse a DSDIFF file, returning the same handle to the caller.
+///
+/// Playback uses this so the container is parsed once and the decoder can
+/// continue reading the audio payload from the already-open file.
+pub fn open_and_parse(path: &Path) -> Result<(File, DsdiffInfo)> {
     let mut file =
         File::open(path).with_context(|| format!("opening DFF container {}", path.display()))?;
     let file_len = file
         .metadata()
         .with_context(|| format!("reading DFF file size {}", path.display()))?
         .len();
-    parse(&mut file, file_len)
+    let info = parse(&mut file, file_len)?;
+    Ok((file, info))
+}
+
+/// Probe a DSDIFF file without reading its audio payload.
+pub fn probe(path: &Path) -> Result<DsdiffInfo> {
+    open_and_parse(path).map(|(_, info)| info)
 }
 
 /// Parse a DSDIFF container that is already open.
@@ -115,9 +124,13 @@ pub fn parse(file: &mut File, file_len: u64) -> Result<DsdiffInfo> {
             .context("DFF chunk size overflows")?;
         if body_end > form_end {
             bail!(
-                "DFF chunk {} at offset {} extends past the container end",
+                "DFF chunk {} at offset {} extends past the container end \
+                 (chunk end {}, container end {}, file length {})",
                 chunk_header.id_string(),
-                pos
+                pos,
+                body_end,
+                form_end,
+                file_len
             );
         }
 
@@ -286,7 +299,11 @@ fn parse_prop(
             .checked_add(chunk_header.size)
             .context("DFF property chunk size overflows")?;
         if body_end > prop_end {
-            bail!("DFF property chunk extends past the PROP chunk end");
+            bail!(
+                "DFF property chunk {} at offset {} extends past the PROP chunk end",
+                chunk_header.id_string(),
+                pos
+            );
         }
 
         match &chunk_header.id {

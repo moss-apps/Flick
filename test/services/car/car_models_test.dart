@@ -83,6 +83,8 @@ void main() {
       expect(carQualityLabel(dsd(5644800)), 'DSD128');
       expect(carQualityLabel(dsd(11289600)), 'DSD256');
       expect(carQualityLabel(dsd(22579200)), 'DSD512');
+      expect(carQualityLabel(dsd(45158400)), 'DSD1024');
+      expect(carQualityLabel(dsd(90316800)), 'DSD2048');
     });
 
     test('DSD wins over bit depth and rate', () {

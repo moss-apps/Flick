@@ -278,10 +278,13 @@ fn build_probe_result(
     })
 }
 
-/// Rates outside this window cannot be real audio — they are lying container
-/// headers (e.g. 1 Hz ALAC stsd) and must never reach an output stream config.
-/// The ceiling clears DSD-over-PCM byte rates (DSD1024 ≈ 2.82 MHz) and 1536k
-/// USB links while still rejecting nonsense.
+/// Rates outside this window cannot be real *PCM* audio — they are lying
+/// container headers (e.g. 1 Hz ALAC stsd) and must never reach an output
+/// stream config. DSD transport rates above this ceiling are admitted only by
+/// the engine's active-DSD-track check, never as general PCM rates:
+/// DSD1024 native bytes are 5.6448 MHz, DSD2048 DoP is 5.6448 MHz, and DSD2048
+/// native bytes are 11.2896 MHz. This ceiling keeps the malformed-PCM guard
+/// while the DSD path validates the exact recognized source rate separately.
 pub(crate) const MIN_PLAUSIBLE_SAMPLE_RATE: u32 = 8_000;
 pub(crate) const MAX_PLAUSIBLE_SAMPLE_RATE: u32 = 3_528_000;
 
