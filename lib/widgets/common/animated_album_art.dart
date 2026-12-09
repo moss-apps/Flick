@@ -80,6 +80,9 @@ class _AnimatedAlbumArtState extends State<AnimatedAlbumArt>
       fit: BoxFit.cover,
       placeholder: widget.placeholder,
       errorWidget: widget.errorWidget,
+      // Ken Burns tops out at 1.12×; fixed headroom keeps the bitmap sharp
+      // through the animation without decoding a new variant per frame.
+      decodeScale: 1.12,
     );
     final kenBurns = ClipRect(
       child: AnimatedBuilder(

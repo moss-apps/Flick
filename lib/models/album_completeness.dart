@@ -61,6 +61,24 @@ class AlbumCompleteness {
   bool get hasDiscSpecificMissingTracks =>
       missingTracks.any((position) => position.isDiscSpecific);
 
+  /// Video editions can tag their music videos as part of the track total even
+  /// though only audio files are indexed. Absent positions in those releases do
+  /// not prove that audio tracks are missing.
+  static final RegExp _mixedMediaEditionTitle = RegExp(
+    r'\bvideo\s+(?:deluxe|edition|version|album|collection|anthology)\b'
+    r'|\b(?:deluxe|edition|version)\s+video\b'
+    r'|\bmusic\s+videos?\b'
+    r'|\bvisual\s+album\b',
+    caseSensitive: false,
+  );
+
+  static bool _includesVideoContent(Iterable<Song> tracks) {
+    return tracks.any(
+      (song) =>
+          song.album != null && _mixedMediaEditionTitle.hasMatch(song.album!),
+    );
+  }
+
   /// Resolves completeness conservatively from embedded track/disc totals.
   ///
   /// A track-number gap alone is not proof that a track is missing: without a
@@ -164,6 +182,15 @@ class AlbumCompleteness {
     final trackResult = ambiguousNumbering
         ? const _TrackResolution(status: AlbumCompletenessStatus.unknown)
         : _resolvePerDisc(byDisc);
+
+    // A video edition's total can include companion videos, which the library
+    // scanner does not collect as songs. Do not turn those positions into a
+    // missing-audio warning.
+    if (_includesVideoContent(tracks) &&
+        (missingDiscs.isNotEmpty ||
+            trackResult.status == AlbumCompletenessStatus.incomplete)) {
+      return unknown;
+    }
 
     if (missingDiscs.isNotEmpty) {
       return AlbumCompleteness._(

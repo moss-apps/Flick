@@ -1,12 +1,36 @@
+import 'dart:io';
+import 'dart:math' as math;
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flick/data/entities/song_entity.dart';
 import 'package:flick/services/album_art_service.dart';
+import 'package:image/image.dart' as img;
 
 SongEntity _song(String path) =>
     SongEntity()
       ..filePath = path
       ..title = 'Title'
       ..artist = 'Artist';
+
+/// A valid, realistically large cover (>512 KiB, long edge >1000) so the old
+/// normalizer would have resized and JPEG-re-encoded it.
+Uint8List _largeArtworkPng() {
+  final image = img.Image(width: 1200, height: 900);
+  final random = math.Random(7);
+  for (var y = 0; y < image.height; y++) {
+    for (var x = 0; x < image.width; x++) {
+      image.setPixelRgb(
+        x,
+        y,
+        random.nextInt(256),
+        random.nextInt(256),
+        random.nextInt(256),
+      );
+    }
+  }
+  return Uint8List.fromList(img.encodePng(image));
+}
 
 void main() {
   group('isFolderCoverImageName', () {
@@ -63,6 +87,77 @@ void main() {
       );
 
       expect(reported, [(0, 0)]);
+    });
+  });
+
+  group('artwork cache', () {
+    late Directory tempDir;
+    late Uint8List largePng;
+
+    setUpAll(() {
+      largePng = _largeArtworkPng();
+    });
+
+    setUp(() async {
+      tempDir = await Directory.systemTemp.createTemp('flick_artwork_');
+      AlbumArtService.instance.debugArtworkDirectoryOverride = tempDir;
+    });
+
+    tearDown(() async {
+      AlbumArtService.instance.debugArtworkDirectoryOverride = null;
+      if (await tempDir.exists()) {
+        await tempDir.delete(recursive: true);
+      }
+    });
+
+    test('stores extracted bytes untouched instead of re-encoding', () async {
+      expect(largePng.length, greaterThan(512 * 1024));
+
+      final cachedPath = await AlbumArtService.instance
+          .cacheArtworkBytesForTest(largePng);
+
+      expect(cachedPath, contains('embedded-artwork:v2:'));
+      expect(await File(cachedPath).readAsBytes(), largePng);
+    });
+
+    test('content addressing reuses one file for identical bytes', () async {
+      final first = await AlbumArtService.instance.cacheArtworkBytesForTest(
+        largePng,
+      );
+      final second = await AlbumArtService.instance.cacheArtworkBytesForTest(
+        largePng,
+      );
+
+      expect(second, first);
+    });
+
+    test('distinguishes legacy and current managed cache paths', () {
+      expect(
+        AlbumArtService.isLegacyArtworkPath('embedded-artwork:0123abcd'),
+        isTrue,
+      );
+      expect(
+        AlbumArtService.isLegacyArtworkPath('embedded-artwork:v2:0123abcd'),
+        isFalse,
+      );
+      expect(
+        AlbumArtService.isManagedArtworkPath('embedded-artwork:0123abcd'),
+        isTrue,
+      );
+      expect(
+        AlbumArtService.isManagedArtworkPath('embedded-artwork:v2:0123abcd'),
+        isTrue,
+      );
+      expect(
+        AlbumArtService.isManagedArtworkPath(
+          '/data/user/0/app/files/album_art_overrides/abc.cover',
+        ),
+        isFalse,
+      );
+      expect(
+        AlbumArtService.isManagedArtworkPath('https://example.com/cover.jpg'),
+        isFalse,
+      );
     });
   });
 }

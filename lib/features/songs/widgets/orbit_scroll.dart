@@ -854,6 +854,9 @@ class _OrbitScrollState extends State<OrbitScroll>
               width: cardWidth,
               height: cardHeight,
               artResolutionMultiplier: widget.artResolutionMultiplier,
+              // Stable maximum paint scale: sizing the decode for the focused
+              // card keeps it sharp without new bitmaps on every motion tick.
+              maxScale: math.max(1.0, widget.selectedScale),
               backgroundStyle: widget.cardBackgroundStyle,
               onTap: () {
                 AppHaptics.tap();

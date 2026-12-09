@@ -9,12 +9,13 @@ Song _song({
   int? disc = 1,
   int? trackTotal,
   int? discTotal,
+  String album = 'Album',
 }) {
   return Song(
     id: '${disc ?? 1}-$track',
     title: 'Track $track',
     artist: 'Artist',
-    album: 'Album',
+    album: album,
     duration: const Duration(minutes: 3),
     fileType: 'FLAC',
     trackNumber: track,
@@ -30,6 +31,7 @@ List<Song> _tracks(
   int? trackTotal,
   int? discTotal,
   int start = 1,
+  String album = 'Album',
 }) {
   return [
     for (var track = start; track < start + count; track++)
@@ -38,6 +40,7 @@ List<Song> _tracks(
         disc: disc,
         trackTotal: trackTotal,
         discTotal: discTotal,
+        album: album,
       ),
   ];
 }
@@ -222,6 +225,59 @@ void main() {
         AlbumCompleteness.resolve([...songs, songs.first]).isComplete,
         isTrue,
       );
+    });
+
+    test('video edition tracks do not become missing audio warnings', () {
+      final songs = _tracks(
+        30,
+        trackTotal: 62,
+        album: "Red (Taylor's Version) [Video Deluxe]",
+      );
+
+      // Two copies of the same audio tracks (for example Atmos and ALAC).
+      final result = AlbumCompleteness.resolve([...songs, ...songs]);
+
+      expect(result.isUnknown, isTrue);
+      expect(result.missingTracks, isEmpty);
+    });
+
+    test('video edition with audio-only totals can still be complete', () {
+      final result = AlbumCompleteness.resolve(
+        _tracks(
+          30,
+          trackTotal: 30,
+          album: "Red (Taylor's Version) [Video Deluxe]",
+        ),
+      );
+
+      expect(result.isComplete, isTrue);
+    });
+
+    test('video edition titles are recognized in common forms', () {
+      for (final album in [
+        'Album [Video Deluxe]',
+        'Album (Video Edition)',
+        'Album (Deluxe Video Edition)',
+        'Album (Music Videos)',
+        'Album (Visual Album)',
+      ]) {
+        expect(
+          AlbumCompleteness.resolve(
+            _tracks(3, trackTotal: 4, album: album),
+          ).isUnknown,
+          isTrue,
+          reason: album,
+        );
+      }
+    });
+
+    test('a non-video album title is not mistaken for a video edition', () {
+      final result = AlbumCompleteness.resolve(
+        _tracks(3, trackTotal: 4, album: 'Video Games (Deluxe Edition)'),
+      );
+
+      expect(result.isIncomplete, isTrue);
+      expect(result.missingTrackNumbers, [4]);
     });
 
     test('different titles at the same position suggest mixed editions', () {

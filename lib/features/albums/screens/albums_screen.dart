@@ -607,10 +607,10 @@ class _AlbumCardState extends State<_AlbumCard>
     final devicePixelRatio = MediaQuery.of(context).devicePixelRatio;
     final cardWidth = context.scaleSize(AppConstants.cardWidthMd);
     final artworkTargetWidth = (cardWidth * devicePixelRatio).round();
-    // ponytail: only set thumbnailHeight when stretching — passing both
-    // cacheWidth+cacheHeight forces the decoder to a square bitmap, which
-    // distorts non-square art. Null height lets aspect ratio survive so
-    // BoxFit.cover can crop.
+    // Both values are physical pixels. The shared artwork provider preserves
+    // the source aspect ratio, so supplying a square target no longer forces
+    // a distorted square bitmap; the height stays null when the card should
+    // simply follow the artwork's own proportions.
     final artworkTargetHeight = widget.stretchArtwork
         ? artworkTargetWidth
         : null;
