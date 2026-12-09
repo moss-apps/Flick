@@ -1,6 +1,6 @@
 # Playback Fidelity: Current Status and Evidence
 
-**Status:** Current as of 2026-12-09 (`dce35e7`).
+**Status:** Current as of 2026-12-09 (`versionF` working tree).
 **Scope:** Flick's Android playback paths.
 
 This document records what Flick can claim about playback fidelity, at which
@@ -82,9 +82,18 @@ not fidelity.
 
 **Implemented:** Standard DoP with one marker (`0x05`/`0xFA`) per channel per
 frame and two DSD data bytes per channel per frame. All DSD rates use **24
-significant bits**: DSD64/128/256/512 carriers are 176.4, 352.8, 705.6, and
-1411.2 kHz respectively. A 32-bit PCM container adds padding; it is not a third
-DSD data byte. DSD512 DoP requires the 1,411,200 Hz carrier.
+significant bits**: DSD64/128/256/512/1024/2048 carriers are 176.4, 352.8,
+705.6, 1411.2, 2822.4, and 5644.8 kHz respectively. A 32-bit PCM container adds
+padding; it is not a third DSD data byte. DSD512 DoP requires the 1,411,200 Hz
+carrier, DSD1024 requires 2,822,400 Hz, and DSD2048 requires 5,644,800 Hz.
+
+Bandwidth is part of negotiation, not an assumption. A high-speed USB
+isochronous OUT endpoint carries at most 3,072 bytes per 125 µs service
+interval. Packed stereo DSD2048 DoP needs 4,236 bytes, so it requires a verified
+SuperSpeed alternate setting with enough endpoint-companion capacity; on a
+high-speed link Flick reports the route as unsupported rather than silently
+lowering it. Stereo native DSD2048 needs 2,824 bytes per interval and is still
+gated by the DAC's native alt, clock, subslot, and packet headroom.
 
 **Reported:** Format/clock, structural DoP marker/channel audit, and transport
 continuity.
@@ -118,6 +127,16 @@ present.
 
 - **DoP is 24 significant bits at every DSD rate.** The carrier rate changes,
   not the DoP data width. A 32-bit container is padding.
+- **Source-rate recognition extends through DSD2048.** DSF, raw DFF, DST DFF,
+  and WavPack DSD map exact 44.1-family bit rates (2.8224-90.3168 MHz) to a
+  `DsdRate`; unknown rates are rejected rather than guessed. Recognition is not
+  a playability claim: DoP still needs its carrier and packet capacity, native
+  still needs a matching alt/clock/subslot, and PCM decimation still targets a
+  supported output rate.
+- **DSF reads whole bytes within the validated audio chunk.** The decoder
+  keeps a stored final byte even if only some of its bits are declared. If the
+  header overstates nonempty, complete channel blocks by 1–7 bits per channel,
+  playback stops at the stored end with a warning and does not invent bits.
 - **The decimator uses a 512-tap Kaiser-windowed sinc** (`beta = 10`) with a
   cutoff of `min(18 kHz, intermediate_rate / 2)`, after a 3rd-order CIC stage
   with a maximum decimation of 4. The active pipeline generates coefficients per
@@ -153,6 +172,12 @@ These are user-reported observations for that device, firmware, track, and
 session. They are not byte identity, not a full rate/mode matrix, and not a
 long-term stability certification. The failing six-channel DSF investigation and
 the stereo fold-down follow-up are recorded in the hardening plan.
+
+DSD1024 and DSD2048 source decoding, DoP/native negotiation, and high-rate PCM
+decimation have **no hardware observation on record**. Their host tests cover
+rate mapping, packing, packet arithmetic, and chunk invariance only; a DAC that
+advertises the rate still needs a user-run device test before that combination
+is described as working.
 
 No other device or firmware is certified by this document.
 

@@ -210,8 +210,8 @@ packer fixtures do not require a DAC. No new dependency or vendor quirk was adde
   unverified.
 - **Hardware matrix, long sessions and fault injection:** no device/firmware is
   newly certified by these changes; the supplied failing file is still needed to
-  confirm its specific cause. DSF non-byte-aligned sample counts are explicitly
-  refused, not silently rounded.
+  confirm its specific cause. For current DSF tail handling, see
+  [DSF format decoding](../DSD_ARCHITECTURE.md#dsf-formatdsf_decoderrs).
 
 ### Verification status and next step
 
