@@ -8,4 +8,4 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 enum DsdOutputMode { pcmDecimation, dop, native, auto }
 
-enum DsdRate { dsd64, dsd128, dsd256, dsd512 }
+enum DsdRate { dsd64, dsd128, dsd256, dsd512, dsd1024, dsd2048 }
