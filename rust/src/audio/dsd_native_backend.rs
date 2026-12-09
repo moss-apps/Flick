@@ -166,7 +166,9 @@ fn dsd_native_render_loop(
     channels: usize,
     stop: Arc<AtomicBool>,
 ) {
-    let valid_byte_rates = [352_800, 705_600, 1_411_200, 2_822_400];
+    let valid_byte_rates = [
+        352_800, 705_600, 1_411_200, 2_822_400, 5_644_800, 11_289_600,
+    ];
     if !valid_byte_rates.contains(&sample_rate) {
         log::error!(
             "[DSD-NATIVE] Unexpected byte_rate={} — expected one of {:?}",
