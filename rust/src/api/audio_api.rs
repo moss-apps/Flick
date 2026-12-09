@@ -114,7 +114,12 @@ pub(crate) fn effective_dsd_output_mode_for_rate_and_channels(
     dsd_rate: Option<DsdRate>,
     source_channels: Option<u16>,
 ) -> DsdOutputMode {
-    let is_dsd256_plus = dsd_rate.is_some_and(|r| matches!(r, DsdRate::Dsd256 | DsdRate::Dsd512));
+    let is_dsd256_plus = dsd_rate.is_some_and(|r| {
+        matches!(
+            r,
+            DsdRate::Dsd256 | DsdRate::Dsd512 | DsdRate::Dsd1024 | DsdRate::Dsd2048
+        )
+    });
 
     // Capability of the registered UAC2 DAC, from its discovered alt settings.
     // These are populated at registration (before the stream starts), so this
@@ -518,7 +523,19 @@ fn resolve_track_playback_output_sample_rate(
 fn resolve_dsd_engine_sample_rate(
     path: &PathBuf,
     effective_mode: DsdOutputMode,
+    negotiate_wire: bool,
 ) -> Result<Option<u32>, String> {
+    // DSD wire clocks are exact. During queue planning `negotiate_wire` is
+    // false: the Android USB negotiation path treats an explicit rate as a PCM
+    // request and clears the live stream's DSD transport flags. Actual playback
+    // passes true so a cold engine still records the requested USB format.
+    let dsd_wire_rate = |rate: u32| {
+        if negotiate_wire {
+            resolve_requested_output_sample_rate(Some(rate))
+        } else {
+            Ok(Some(rate))
+        }
+    };
     if effective_mode == DsdOutputMode::Dop {
         let decoder = open_dsd_decoder(path)
             .map_err(|e| format!("Failed to probe DSD rate for {}: {}", path.display(), e))?;
@@ -530,7 +547,7 @@ fn resolve_dsd_engine_sample_rate(
             dsd_rate.sample_rate(),
             carrier
         );
-        return resolve_requested_output_sample_rate(Some(carrier));
+        return dsd_wire_rate(carrier);
     }
     let decoder = open_dsd_decoder(path)
         .map_err(|e| format!("Failed to probe DSD rate for {}: {}", path.display(), e))?;
@@ -559,29 +576,39 @@ fn resolve_dsd_engine_sample_rate(
                     dsd_rate.sample_rate(),
                     frame_rate
                 );
-                return resolve_requested_output_sample_rate(Some(frame_rate));
+                return dsd_wire_rate(frame_rate);
             }
             #[cfg(feature = "uac2")]
             {
                 if crate::uac2::is_usb_session_active() {
+                    // Queue planning happens against a live transport. Use its
+                    // negotiated subslot so the planned clock is the actual
+                    // native wire clock, not the U8 byte-rate assumption.
+                    let actual_subslot = crate::uac2::android_direct_debug_state()
+                        .transport_subslot_size
+                        .filter(|&size| matches!(size, 1 | 2 | 4));
+                    let wire_rate = actual_subslot
+                        .map(|size| dsd_rate.sample_rate() / (8 * u32::from(size)))
+                        .unwrap_or(frame_rate);
                     log_info!(
-                        "[AUDIO] DSD Native USB: dsd_rate={} Hz -> frame_rate={} Hz",
+                        "[AUDIO] DSD Native USB: dsd_rate={} Hz, subslot={:?} -> wire_rate={} Hz",
                         dsd_rate.sample_rate(),
-                        frame_rate
+                        actual_subslot,
+                        wire_rate
                     );
-                    return resolve_requested_output_sample_rate(Some(frame_rate));
+                    return dsd_wire_rate(wire_rate);
                 }
             }
         }
 
         #[cfg(not(target_os = "android"))]
         {
-            return resolve_requested_output_sample_rate(Some(dsd_rate.byte_rate()));
+            return dsd_wire_rate(dsd_rate.byte_rate());
         }
 
         #[cfg(target_os = "android")]
         {
-            return resolve_requested_output_sample_rate(Some(dsd_rate.byte_rate()));
+            return dsd_wire_rate(dsd_rate.byte_rate());
         }
     }
     let existing_rate = read_audio_engine(|handle| handle.sample_rate()).unwrap_or(0);
@@ -685,8 +712,8 @@ fn plan_track_engine_config(path: &PathBuf) -> Result<TrackEnginePlan, String> {
                 Some(dsd_rate),
                 Some(decoder.channels()),
             );
-            let sample_rate =
-                resolve_dsd_engine_sample_rate(path, mode)?.unwrap_or(DEFAULT_ENGINE_SAMPLE_RATE);
+            let sample_rate = resolve_dsd_engine_sample_rate(path, mode, false)?
+                .unwrap_or(DEFAULT_ENGINE_SAMPLE_RATE);
             Ok(TrackEnginePlan {
                 sample_rate,
                 is_raw: matches!(mode, DsdOutputMode::Dop | DsdOutputMode::Native),
@@ -720,17 +747,25 @@ fn plan_track_engine_config(path: &PathBuf) -> Result<TrackEnginePlan, String> {
     }
 }
 
+/// Raw wire mode (native DSD or DoP), or None for PCM, including decimated DSD.
+/// The exact encoding matters: DSD1024 DoP and DSD2048 native U32 can share the
+/// same numeric clock, but the engine pipeline cannot switch between them.
+fn raw_wire_mode(mode: Option<DsdOutputMode>) -> Option<DsdOutputMode> {
+    mode.filter(|mode| matches!(mode, DsdOutputMode::Dop | DsdOutputMode::Native))
+}
+
 /// True when a track can ride the live engine's fixed clock and pipeline
-/// state without renegotiation. DSD↔PCM and rate-changing boundaries cannot
-/// be gapless: queueing them would push the decoder into the old clock or
-/// raw-DSD pipeline (audible distortion). The caller skips the queue and the
-/// track-ended fallback replays with full renegotiation instead.
+/// state without renegotiation. DSD↔PCM, native-vs-DoP, and rate-changing
+/// boundaries cannot be gapless: queueing them would push the decoder into
+/// the old clock or raw-DSD pipeline (audible distortion). The caller skips
+/// the queue and the track-ended fallback replays with full renegotiation.
 fn queue_compatible_with_engine(
     engine_sample_rate: u32,
-    engine_is_raw: bool,
+    engine_dsd_mode: Option<DsdOutputMode>,
     plan: &TrackEnginePlan,
 ) -> bool {
-    engine_sample_rate == plan.sample_rate && engine_is_raw == plan.is_raw
+    engine_sample_rate == plan.sample_rate
+        && raw_wire_mode(engine_dsd_mode) == raw_wire_mode(plan.dsd_mode)
 }
 
 /// What to do with a successor track against the live engine's fixed config.
@@ -753,13 +788,14 @@ enum QueuePlanDecision {
 /// instead.
 fn decide_queue_plan(
     engine_sample_rate: u32,
-    engine_is_raw: bool,
+    engine_dsd_mode: Option<DsdOutputMode>,
     plan: &TrackEnginePlan,
     crossfade_pins_output_rate: bool,
 ) -> QueuePlanDecision {
-    if queue_compatible_with_engine(engine_sample_rate, engine_is_raw, plan) {
+    if queue_compatible_with_engine(engine_sample_rate, engine_dsd_mode, plan) {
         return QueuePlanDecision::Compatible;
     }
+    let engine_is_raw = raw_wire_mode(engine_dsd_mode).is_some();
     if crossfade_pins_output_rate && !engine_is_raw && !plan.is_raw && plan.dsd_mode.is_none() {
         return QueuePlanDecision::PinResampleToEngineRate;
     }
@@ -1546,7 +1582,7 @@ pub fn audio_play(
                 crate::audio::dsd_native_jni::dsd_track_preload_class();
             }
             if let Err(e) =
-                ensure_audio_engine(resolve_dsd_engine_sample_rate(&path, effective_mode)?)
+                ensure_audio_engine(resolve_dsd_engine_sample_rate(&path, effective_mode, true)?)
             {
                 if e.starts_with("DSD_NATIVE_FALLBACK:") {
                     record_dsd_native_failure(&e);
@@ -1556,7 +1592,7 @@ pub fn audio_play(
                     );
                     effective_mode = DsdOutputMode::Dop;
                     ensure_audio_engine_excluded(
-                        resolve_dsd_engine_sample_rate(&path, effective_mode)?,
+                        resolve_dsd_engine_sample_rate(&path, effective_mode, true)?,
                         vec![OutputStrategy::DsdNative],
                     )?;
                 } else {
@@ -1716,7 +1752,7 @@ pub fn audio_queue_next(
                     crate::audio::dsd_native_jni::dsd_track_preload_class();
                 }
                 if let Err(e) =
-                    ensure_audio_engine(resolve_dsd_engine_sample_rate(&path, effective_mode)?)
+                    ensure_audio_engine(resolve_dsd_engine_sample_rate(&path, effective_mode, true)?)
                 {
                     if e.starts_with("DSD_NATIVE_FALLBACK:") {
                         record_dsd_native_failure(&e);
@@ -1726,7 +1762,7 @@ pub fn audio_queue_next(
                         );
                         effective_mode = DsdOutputMode::Dop;
                         ensure_audio_engine_excluded(
-                            resolve_dsd_engine_sample_rate(&path, effective_mode)?,
+                            resolve_dsd_engine_sample_rate(&path, effective_mode, true)?,
                             vec![OutputStrategy::DsdNative],
                         )?;
                     } else {
@@ -1835,12 +1871,17 @@ pub fn audio_queue_next(
         }
     }
 
-    let (output_sample_rate, output_channels, engine_is_raw) =
-        with_audio_engine(|handle| Ok((handle.sample_rate(), handle.channels(), handle.is_dop())))?;
+    let (output_sample_rate, output_channels, engine_dsd_mode) = with_audio_engine(|handle| {
+        Ok((
+            handle.sample_rate(),
+            handle.channels(),
+            handle.dsd_output_mode(),
+        ))
+    })?;
     let plan = plan_track_engine_config(&path)?;
     match decide_queue_plan(
         output_sample_rate,
-        engine_is_raw,
+        Some(engine_dsd_mode),
         &plan,
         CROSSFADE_PINS_OUTPUT_RATE.load(Ordering::Relaxed),
     ) {
@@ -1862,7 +1903,7 @@ pub fn audio_queue_next(
                 plan.sample_rate,
                 plan.is_raw,
                 output_sample_rate,
-                engine_is_raw
+                raw_wire_mode(Some(engine_dsd_mode)).is_some()
             );
             return Ok(());
         }
@@ -2453,8 +2494,16 @@ mod tests {
             is_raw: false,
             dsd_mode: None,
         };
-        assert!(!queue_compatible_with_engine(176_400, true, &flac_plan));
-        assert!(!queue_compatible_with_engine(2_822_400, true, &flac_plan));
+        assert!(!queue_compatible_with_engine(
+            176_400,
+            Some(DsdOutputMode::Dop),
+            &flac_plan
+        ));
+        assert!(!queue_compatible_with_engine(
+            2_822_400,
+            Some(DsdOutputMode::Native),
+            &flac_plan
+        ));
     }
 
     #[test]
@@ -2465,8 +2514,8 @@ mod tests {
             is_raw: true,
             dsd_mode: Some(DsdOutputMode::Native),
         };
-        assert!(!queue_compatible_with_engine(44_100, false, &dsd_plan));
-        assert!(!queue_compatible_with_engine(176_400, false, &dsd_plan));
+        assert!(!queue_compatible_with_engine(44_100, None, &dsd_plan));
+        assert!(!queue_compatible_with_engine(176_400, None, &dsd_plan));
     }
 
     #[test]
@@ -2476,14 +2525,38 @@ mod tests {
             is_raw: false,
             dsd_mode: None,
         };
-        assert!(queue_compatible_with_engine(44_100, false, &pcm));
+        assert!(queue_compatible_with_engine(44_100, None, &pcm));
 
         let dop = TrackEnginePlan {
             sample_rate: 176_400,
             is_raw: true,
             dsd_mode: Some(DsdOutputMode::Dop),
         };
-        assert!(queue_compatible_with_engine(176_400, true, &dop));
+        assert!(queue_compatible_with_engine(
+            176_400,
+            Some(DsdOutputMode::Dop),
+            &dop
+        ));
+    }
+
+    #[test]
+    fn queue_compat_distinguishes_native_and_dop_at_the_same_clock() {
+        // DSD1024 DoP and DSD2048 native (32-bit slot) can both run at
+        // 2,822,400 Hz. The numeric clock alone is not a transport contract.
+        let dsd1024_dop = TrackEnginePlan {
+            sample_rate: 2_822_400,
+            is_raw: true,
+            dsd_mode: Some(DsdOutputMode::Dop),
+        };
+        assert!(queue_compatible_with_engine(
+            2_822_400,
+            Some(DsdOutputMode::Dop),
+            &dsd1024_dop
+        ));
+        assert!(
+            !queue_compatible_with_engine(2_822_400, Some(DsdOutputMode::Native), &dsd1024_dop),
+            "native-vs-DoP must rebuild even at the same numeric clock"
+        );
     }
 
     #[test]
@@ -2494,7 +2567,7 @@ mod tests {
             dsd_mode: None,
         };
         assert!(
-            !queue_compatible_with_engine(44_100, false, &pcm_96),
+            !queue_compatible_with_engine(44_100, None, &pcm_96),
             "rate change must skip"
         );
 
@@ -2504,7 +2577,7 @@ mod tests {
             dsd_mode: Some(DsdOutputMode::Dop),
         };
         assert!(
-            !queue_compatible_with_engine(44_100, false, &dop),
+            !queue_compatible_with_engine(44_100, None, &dop),
             "raw flip must skip"
         );
     }
@@ -2517,7 +2590,7 @@ mod tests {
             dsd_mode: None,
         };
         assert_eq!(
-            decide_queue_plan(44_100, false, &pcm_96, true),
+            decide_queue_plan(44_100, None, &pcm_96, true),
             QueuePlanDecision::PinResampleToEngineRate,
             "crossfade must be able to queue a rate-changing PCM successor"
         );
@@ -2528,11 +2601,11 @@ mod tests {
             dsd_mode: None,
         };
         assert_eq!(
-            decide_queue_plan(44_100, false, &pcm_44, true),
+            decide_queue_plan(44_100, None, &pcm_44, true),
             QueuePlanDecision::Compatible
         );
         assert_eq!(
-            decide_queue_plan(44_100, false, &pcm_96, false),
+            decide_queue_plan(44_100, None, &pcm_96, false),
             QueuePlanDecision::Skip,
             "without the pin a rate change must still renegotiate"
         );
@@ -2546,7 +2619,7 @@ mod tests {
             dsd_mode: Some(DsdOutputMode::Dop),
         };
         assert_eq!(
-            decide_queue_plan(44_100, false, &dsd_plan, true),
+            decide_queue_plan(44_100, None, &dsd_plan, true),
             QueuePlanDecision::Skip,
             "DSD boundaries hard-cut instead of pinning"
         );
@@ -2557,7 +2630,7 @@ mod tests {
             dsd_mode: Some(DsdOutputMode::PcmDecimation),
         };
         assert_eq!(
-            decide_queue_plan(96_000, false, &dsd_pcm, true),
+            decide_queue_plan(96_000, None, &dsd_pcm, true),
             QueuePlanDecision::Skip
         );
 
@@ -2567,7 +2640,7 @@ mod tests {
             dsd_mode: None,
         };
         assert_eq!(
-            decide_queue_plan(176_400, true, &pcm, true),
+            decide_queue_plan(176_400, Some(DsdOutputMode::Native), &pcm, true),
             QueuePlanDecision::Skip,
             "a raw engine cannot take a PCM pin"
         );
