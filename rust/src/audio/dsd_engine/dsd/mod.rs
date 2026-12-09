@@ -17,6 +17,8 @@ pub enum DsdRate {
     Dsd128,
     Dsd256,
     Dsd512,
+    Dsd1024,
+    Dsd2048,
 }
 
 impl DsdRate {
@@ -31,6 +33,8 @@ impl DsdRate {
             Self::Dsd128 => 5_644_800,
             Self::Dsd256 => 11_289_600,
             Self::Dsd512 => 22_579_200,
+            Self::Dsd1024 => 45_158_400,
+            Self::Dsd2048 => 90_316_800,
         }
     }
 
@@ -40,6 +44,8 @@ impl DsdRate {
             5_644_800 => Some(Self::Dsd128),
             11_289_600 => Some(Self::Dsd256),
             22_579_200 => Some(Self::Dsd512),
+            45_158_400 => Some(Self::Dsd1024),
+            90_316_800 => Some(Self::Dsd2048),
             _ => None,
         }
     }
@@ -48,12 +54,24 @@ impl DsdRate {
         self.sample_rate() / 8
     }
 
+    /// True when `rate` is one of the transport clocks this source rate can
+    /// legitimately use: the native byte stream, its DoP carrier, or the
+    /// 32-bit-slot native wire clock. Used only while a DSD track is active;
+    /// never as a general PCM plausibility ceiling.
+    pub fn is_transport_rate(&self, rate: u32) -> bool {
+        rate == self.byte_rate()
+            || rate == self.dop_carrier_rate()
+            || rate == self.sample_rate() / 32
+    }
+
     pub fn dop_carrier_rate(&self) -> u32 {
         match self {
             Self::Dsd64 => 176_400,
             Self::Dsd128 => 352_800,
             Self::Dsd256 => 705_600,
             Self::Dsd512 => 1_411_200,
+            Self::Dsd1024 => 2_822_400,
+            Self::Dsd2048 => 5_644_800,
         }
     }
 
@@ -72,11 +90,15 @@ impl DsdRate {
         static DSD128: &[u32] = &[352_800, 176_400, 88_200, 44_100];
         static DSD256: &[u32] = &[705_600, 352_800, 176_400, 88_200];
         static DSD512: &[u32] = &[705_600, 352_800, 176_400, 88_200];
+        static DSD1024: &[u32] = &[705_600, 352_800, 176_400, 88_200];
+        static DSD2048: &[u32] = &[705_600, 352_800, 176_400, 88_200];
         match self {
             Self::Dsd64 => DSD64,
             Self::Dsd128 => DSD128,
             Self::Dsd256 => DSD256,
             Self::Dsd512 => DSD512,
+            Self::Dsd1024 => DSD1024,
+            Self::Dsd2048 => DSD2048,
         }
     }
 
@@ -801,14 +823,17 @@ mod tests {
     #[test]
     fn chunked_processing_is_bit_identical_to_single_shot() {
         let cases = [
-            (DsdRate::Dsd64, 44_100u32),
-            (DsdRate::Dsd128, 176_400u32),
-            (DsdRate::Dsd256, 176_400u32),
+            (DsdRate::Dsd64, 44_100u32, 0.02),
+            (DsdRate::Dsd128, 176_400, 0.02),
+            (DsdRate::Dsd256, 176_400, 0.02),
+            (DsdRate::Dsd512, 176_400, 0.01),
+            (DsdRate::Dsd1024, 176_400, 0.005),
+            (DsdRate::Dsd2048, 176_400, 0.005),
         ];
         let patterns: &[&[usize]] = &[&[1], &[3], &[7], &[64], &[1024]];
 
-        for (rate, target) in cases {
-            let source = dsd_sine_bytes(997.0, rate.sample_rate(), 0.02, 0.5);
+        for (rate, target, duration) in cases {
+            let source = dsd_sine_bytes(997.0, rate.sample_rate(), duration, 0.5);
             let per_channel = source.len();
 
             let mut single_pipeline = DsdDecimationPipeline::new(rate, target, 1, false).unwrap();
@@ -1213,6 +1238,8 @@ mod tests {
         assert_eq!(DsdRate::Dsd128.best_pcm_target(0), 176_400);
         assert_eq!(DsdRate::Dsd256.best_pcm_target(0), 176_400);
         assert_eq!(DsdRate::Dsd512.best_pcm_target(0), 176_400);
+        assert_eq!(DsdRate::Dsd1024.best_pcm_target(0), 176_400);
+        assert_eq!(DsdRate::Dsd2048.best_pcm_target(0), 176_400);
 
         // The DoP carrier for DSD128 is 352.8 kHz; PCM decimation must not
         // select it even though it appears in the target list.
@@ -1225,5 +1252,39 @@ mod tests {
         assert_eq!(DsdRate::Dsd128.best_pcm_target(96_000), 88_200);
         assert_eq!(DsdRate::Dsd128.best_pcm_target(48_000), 44_100);
         assert_eq!(DsdRate::Dsd128.best_pcm_target(44_100), 44_100);
+    }
+
+    #[test]
+    fn high_rate_mappings_are_exact() {
+        for rate in [
+            DsdRate::Dsd64,
+            DsdRate::Dsd128,
+            DsdRate::Dsd256,
+            DsdRate::Dsd512,
+            DsdRate::Dsd1024,
+            DsdRate::Dsd2048,
+        ] {
+            assert_eq!(
+                DsdRate::from_sample_rate(rate.sample_rate()),
+                Some(rate),
+                "source rate must round-trip for {rate:?}"
+            );
+            assert_eq!(rate.byte_rate(), rate.sample_rate() / 8);
+            assert_eq!(rate.dop_carrier_rate(), rate.sample_rate() / 16);
+            assert_eq!(rate.dop_bits_per_frame(), 24);
+            assert_eq!(rate.dsd_bytes_per_channel_per_dop_frame(), 2);
+            assert_eq!(
+                rate.sample_rate() % DsdRate::MAX_PCM_TARGET,
+                0,
+                "{rate:?} must decimate to the managed PCM ceiling exactly"
+            );
+        }
+
+        assert_eq!(DsdRate::Dsd1024.sample_rate(), 45_158_400);
+        assert_eq!(DsdRate::Dsd1024.byte_rate(), 5_644_800);
+        assert_eq!(DsdRate::Dsd1024.dop_carrier_rate(), 2_822_400);
+        assert_eq!(DsdRate::Dsd2048.sample_rate(), 90_316_800);
+        assert_eq!(DsdRate::Dsd2048.byte_rate(), 11_289_600);
+        assert_eq!(DsdRate::Dsd2048.dop_carrier_rate(), 5_644_800);
     }
 }
