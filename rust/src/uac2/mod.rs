@@ -63,6 +63,8 @@ mod payload_audit_latch;
 mod pcm_wire;
 #[cfg(feature = "uac2")]
 mod quirk;
+#[cfg(all(feature = "uac2", any(target_os = "android", test)))]
+mod rate_policy;
 #[cfg(feature = "uac2")]
 mod registry;
 #[cfg(feature = "uac2")]
