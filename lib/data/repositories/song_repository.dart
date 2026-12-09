@@ -604,7 +604,7 @@ class SongRepository {
 
   /// Watch for changes in the songs collection.
   Stream<void> watchSongs() {
-    return _isar.songEntitys.watchLazy();
+    return Database.trackWatcher(_isar.songEntitys.watchLazy());
   }
 
   /// Convert entity to Song model.
