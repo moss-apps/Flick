@@ -22,6 +22,7 @@ Widget _host({
   bool isMultiSelected = false,
   double artSizeLarge = 110,
   double artResolutionMultiplier = 1.5,
+  double maxScale = 1.25,
   VoidCallback? onTap,
   VoidCallback? onSwipeLeft,
   VoidCallback? onSwipeRight,
@@ -39,6 +40,7 @@ Widget _host({
         artSizeBase: 70,
         artSizeLarge: artSizeLarge,
         artResolutionMultiplier: artResolutionMultiplier,
+        maxScale: maxScale,
         swipeActionsEnabled: true,
         onTap: onTap,
         onSwipeLeft: onSwipeLeft,
@@ -143,16 +145,34 @@ void main() {
     await tester.pumpWidget(_host());
     final imageFinder = find.byType(CachedImageWidget).first;
     final imageState = tester.state(imageFinder);
-    expect(tester.widget<CachedImageWidget>(imageFinder).thumbnailWidth, 105);
+    // Medium (1.5) at the default 1.25 max scale: 0.5 + 0.25 * 1.5 = 0.875.
+    expect(
+      tester.widget<CachedImageWidget>(imageFinder).decodeScale,
+      closeTo(1.09375, 1e-9),
+    );
 
+    // Selection changes the card face, but not the decode resolution.
     await tester.pumpWidget(_host(isSelected: true));
-    expect(tester.widget<CachedImageWidget>(imageFinder).thumbnailWidth, 165);
+    expect(
+      tester.widget<CachedImageWidget>(imageFinder).decodeScale,
+      closeTo(1.09375, 1e-9),
+    );
     expect(tester.state(imageFinder), same(imageState));
 
-    await tester.pumpWidget(
-      _host(isSelected: true, artSizeLarge: 120, artResolutionMultiplier: 2),
+    // High (2.0) decodes at screen-native size at maximum focus scale.
+    await tester.pumpWidget(_host(artResolutionMultiplier: 2));
+    expect(
+      tester.widget<CachedImageWidget>(imageFinder).decodeScale,
+      closeTo(1.25, 1e-9),
     );
-    expect(tester.widget<CachedImageWidget>(imageFinder).thumbnailWidth, 240);
+    expect(tester.state(imageFinder), same(imageState));
+
+    // Larger configured focus scales add matching headroom.
+    await tester.pumpWidget(_host(artResolutionMultiplier: 2, maxScale: 1.8));
+    expect(
+      tester.widget<CachedImageWidget>(imageFinder).decodeScale,
+      closeTo(1.8, 1e-9),
+    );
     expect(tester.state(imageFinder), same(imageState));
     expect(tester.takeException(), isNull);
   });
