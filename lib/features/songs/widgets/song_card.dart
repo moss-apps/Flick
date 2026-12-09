@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flick/core/theme/flick_outline.dart';
@@ -58,8 +57,12 @@ class SongCard extends StatefulWidget {
   /// Card width as a fraction of screen width (overrides default).
   final double cardWidthRatio;
 
-  /// Decode-resolution multiplier applied to art size (higher = sharper, heavier).
+  /// Decode-resolution multiplier (higher = sharper, heavier).
   final double artResolutionMultiplier;
+
+  /// Largest stable scale this card reaches in the orbit. Used once to size the
+  /// decoded bitmap so animation ticks never create new image variants.
+  final double maxScale;
   final double? width;
   final double? height;
   final bool artworkAbove;
@@ -83,6 +86,7 @@ class SongCard extends StatefulWidget {
     this.artSizeLarge = AppConstants.songCardArtSizeLarge,
     this.cardWidthRatio = 0.68,
     this.artResolutionMultiplier = 2.0,
+    this.maxScale = 1.25,
     this.width,
     this.height,
     this.artworkAbove = false,
@@ -134,6 +138,7 @@ class _SongCardState extends State<SongCard> {
         oldWidget.artSizeBase != widget.artSizeBase ||
         oldWidget.artSizeLarge != widget.artSizeLarge ||
         oldWidget.artResolutionMultiplier != widget.artResolutionMultiplier ||
+        oldWidget.maxScale != widget.maxScale ||
         oldWidget.artworkAbove != widget.artworkAbove ||
         oldWidget.backgroundStyle != widget.backgroundStyle) {
       _cardFace = null;
@@ -270,12 +275,12 @@ class _SongCardState extends State<SongCard> {
   }
 
   Widget _buildCardFace(double artSize) {
-    if (widget.artworkAbove) return _buildArtworkCard(artSize);
+    if (widget.artworkAbove) return _buildArtworkCard();
     return ClipRRect(
       borderRadius: const BorderRadius.all(Radius.circular(AppConstants.radiusLg)),
       child: Stack(
         children: [
-          Positioned.fill(child: _buildPortraitBackground(artSize)),
+          Positioned.fill(child: _buildPortraitBackground()),
           Positioned.fill(
             child: Padding(
               padding: const EdgeInsets.all(AppConstants.spacingMd),
@@ -311,7 +316,7 @@ class _SongCardState extends State<SongCard> {
     );
   }
 
-  Widget _buildArtworkCard(double artSize) {
+  Widget _buildArtworkCard() {
     return Semantics(
       selected: widget.isSelected || widget.isMultiSelected,
       child: Container(
@@ -343,10 +348,6 @@ class _SongCardState extends State<SongCard> {
                         child: _buildRawImage(
                           widget.song.albumArt ?? '',
                           audioSourcePath: widget.song.filePath,
-                          artSize: math.max(
-                            artSize,
-                            constraints.maxWidth,
-                          ),
                         ),
                       ),
                     ),
@@ -519,23 +520,23 @@ class _SongCardState extends State<SongCard> {
     );
   }
 
-  Widget _buildPortraitBackground(double size) {
+  Widget _buildPortraitBackground() {
     switch (widget.backgroundStyle) {
       case OrbitCardBackgroundStyle.blurGradient:
-        return _buildBlurPortraitBackground(size);
+        return _buildBlurPortraitBackground();
       case OrbitCardBackgroundStyle.albumColorGradient:
         return FutureBuilder<Color?>(
           future: _albumColorFuture,
           builder: (context, snapshot) {
-            return _buildAlbumColorPortraitBackground(size, snapshot.data);
+            return _buildAlbumColorPortraitBackground(snapshot.data);
           },
         );
       case OrbitCardBackgroundStyle.blackGradient:
-        return _buildBlackPortraitBackground(size);
+        return _buildBlackPortraitBackground();
     }
   }
 
-  Widget _buildBlackPortraitBackground(double size) {
+  Widget _buildBlackPortraitBackground() {
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -543,7 +544,6 @@ class _SongCardState extends State<SongCard> {
           widget.song.albumArt ?? '',
           audioSourcePath: widget.song.filePath,
           fit: BoxFit.cover,
-          artSize: size,
         ),
         // Keep the original two-pass black fade for the legacy style.
         Container(
@@ -570,7 +570,7 @@ class _SongCardState extends State<SongCard> {
     );
   }
 
-  Widget _buildBlurPortraitBackground(double size) {
+  Widget _buildBlurPortraitBackground() {
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -578,7 +578,6 @@ class _SongCardState extends State<SongCard> {
           widget.song.albumArt ?? '',
           audioSourcePath: widget.song.filePath,
           fit: BoxFit.cover,
-          artSize: size,
         ),
         // The blur and fade are baked once into a small cached image, so orbit
         // motion draws a plain texture instead of rerunning a live filter. The
@@ -606,8 +605,8 @@ class _SongCardState extends State<SongCard> {
     );
   }
 
-  Widget _buildAlbumColorPortraitBackground(double size, Color? albumColor) {
-    if (albumColor == null) return _buildBlackPortraitBackground(size);
+  Widget _buildAlbumColorPortraitBackground(Color? albumColor) {
+    if (albumColor == null) return _buildBlackPortraitBackground();
 
     final tint = albumSurface(albumColor, 0.5);
     return Stack(
@@ -617,7 +616,6 @@ class _SongCardState extends State<SongCard> {
           widget.song.albumArt ?? '',
           audioSourcePath: widget.song.filePath,
           fit: BoxFit.cover,
-          artSize: size,
         ),
         Container(
           decoration: BoxDecoration(
@@ -652,26 +650,38 @@ class _SongCardState extends State<SongCard> {
     );
   }
 
+  /// Decode headroom for the orbit card.
+  ///
+  /// The old code decoded at `artSize * multiplier`, but [artSize] only sizes
+  /// the metadata spacer — the cover fills the whole (much larger) card and the
+  /// decode ignored device pixel ratio. Anchor to screen-native size instead
+  /// and reinterpret the stored multiplier as a supersampling factor:
+  /// Low 0.75×, Medium 0.875×, High 1.0×, Ultra 1.25× of the scaled card.
+  /// This keeps every level distinct, preserves the low-memory option, and
+  /// makes High exactly one image pixel per screen pixel at maximum zoom.
+  double get _decodeScale {
+    final multiplier = widget.artResolutionMultiplier;
+    final quality = multiplier.isFinite && multiplier > 0
+        ? 0.5 + 0.25 * multiplier
+        : 1.0;
+    final headroom = widget.maxScale.isFinite && widget.maxScale > 0
+        ? widget.maxScale
+        : 1.0;
+    return headroom * quality;
+  }
+
   Widget _buildRawImage(
     String path, {
     String? audioSourcePath,
     BoxFit fit = BoxFit.cover,
-    required double artSize,
   }) {
-    // ponytail: cap decode at artSize * multiplier. Selected card used to decode
-    // full-res, OOM'ing during fast orbit fling. Multiplier is now user-tunable;
-    // default 2x stays soft on >2x DPR — scale up if it shows.
-    final decodeDim = (artSize * widget.artResolutionMultiplier).toInt();
-
     return CachedImageWidget(
       imagePath: path,
       audioSourcePath: audioSourcePath,
       fit: fit,
       placeholder: _buildPlaceholderArt(),
       errorWidget: _buildPlaceholderArt(),
-      useThumbnail: true,
-      thumbnailWidth: decodeDim,
-      thumbnailHeight: decodeDim,
+      decodeScale: _decodeScale,
     );
   }
 
