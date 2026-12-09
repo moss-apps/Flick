@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flick/core/theme/flick_outline.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -38,6 +37,7 @@ import 'package:flick/services/player_screen_mode_preference_service.dart';
 import 'package:flick/services/uac2_preferences_service.dart';
 import 'package:flick/services/visualizer_source.dart';
 import 'package:flick/widgets/common/animated_album_art.dart';
+import 'package:flick/widgets/common/artwork_image_provider.dart';
 import 'package:flick/widgets/common/cached_image_widget.dart';
 import 'package:flick/widgets/common/flick_artwork_placeholder.dart';
 import 'package:flick/widgets/uac2/iso_volume_popup.dart';
@@ -1561,9 +1561,22 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
                               final next = _playerService.peekNext;
                               // Precache adjacent artwork for buttery peek
                               final nextArt = next?.albumArt;
-                              if (nextArt != null) {
+                              if (nextArt != null && nextArt.isNotEmpty) {
+                                // Bound the peek preload like the visible cover;
+                                // full-res originals can be tens of megabytes.
+                                final media = MediaQuery.sizeOf(context);
+                                final dpr = MediaQuery.devicePixelRatioOf(
+                                  context,
+                                );
+                                final target = (media.longestSide * dpr * 1.12)
+                                    .round()
+                                    .clamp(256, 4096);
                                 precacheImage(
-                                  FileImage(File(nextArt)),
+                                  BoundedArtworkImage(
+                                    path: nextArt,
+                                    maxWidth: target,
+                                    maxHeight: target,
+                                  ),
                                   context,
                                   onError: (_, __) {},
                                 );
