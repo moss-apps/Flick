@@ -3,7 +3,6 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
-import 'package:image/image.dart' as img;
 import 'package:path_provider/path_provider.dart';
 
 import '../core/utils/dev_log.dart';
@@ -29,6 +28,17 @@ class AlbumArtService {
   static const int _artworkMaxEntries = 500;
   static const Duration _pruneInterval = Duration(hours: 6);
 
+  // Versioned cache namespace. Version 1 (`embedded-artwork:<md5>`) stored a
+  // 1000px nearest-neighbor JPEG re-encode; version 2 stores the extracted
+  // bytes untouched and lets the renderer decode at display size. Bump the
+  // prefix for any future change that makes old cache files unusable.
+  static const String _legacyCacheKeyPrefix = 'embedded-artwork:';
+  static const String _cacheKeyPrefix = 'embedded-artwork:v2:';
+
+  /// Re-attempt a failed legacy upgrade after this delay (e.g. an SD card was
+  /// remounted) without retrying on every widget mount in between.
+  static const Duration _legacyUpgradeRetryDelay = Duration(minutes: 30);
+
   Directory? _artworkDir;
   DateTime _lastPrune = DateTime.fromMillisecondsSinceEpoch(0);
 
@@ -39,10 +49,45 @@ class AlbumArtService {
   final MusicFolderService _musicFolderService = MusicFolderService();
   final Map<String, Future<String?>> _inFlightResolutions = {};
   final Map<String, Future<String?>> _inFlightArtistResolutions = {};
+  final Map<String, Future<String>> _inFlightCacheWrites = {};
+
+  // Legacy cache path -> upgraded path. Lets tiles that still hold the old DB
+  // pointer resolve instantly instead of re-extracting the same cover.
+  final Map<String, String> _upgradedLegacyPaths = {};
+  final Map<String, DateTime> _failedLegacyUpgrades = {};
 
   // ponytail: album tracks share one folder cover; cache the raw bytes so a
   // 20-track album reads cover.jpg once, not 20 times.
   final Map<String, Uint8List?> _folderCoverCache = {};
+
+  /// Points the cache at [dir] and skips the next prune. Test-only: avoids
+  /// platform channels and the database when verifying byte preservation.
+  @visibleForTesting
+  set debugArtworkDirectoryOverride(Directory? dir) {
+    _artworkDir = dir;
+    _lastPrune = DateTime.now();
+  }
+
+  @visibleForTesting
+  Future<String> cacheArtworkBytesForTest(Uint8List raw) {
+    return _cacheArtworkBytes(raw);
+  }
+
+  /// True for any auto-extracted artwork file this service owns. Custom
+  /// overrides and network markers deliberately do not match.
+  static bool isManagedArtworkPath(String? path) {
+    if (path == null || path.isEmpty) return false;
+    return path.startsWith(_legacyCacheKeyPrefix) ||
+        path.startsWith(_cacheKeyPrefix);
+  }
+
+  /// True for artwork written by the old lossy normalizer. These remain usable
+  /// as fallbacks but should be re-extracted from the source when possible.
+  static bool isLegacyArtworkPath(String? path) {
+    if (path == null || path.isEmpty) return false;
+    return path.startsWith(_legacyCacheKeyPrefix) &&
+        !path.startsWith(_cacheKeyPrefix);
+  }
 
   Future<String?> resolveArtworkPath({
     String? existingPath,
@@ -52,8 +97,23 @@ class AlbumArtService {
       return null;
     }
 
-    if (await _isUsableImagePath(existingPath)) {
+    final existingUsable = await _isUsableImagePath(existingPath);
+    final needsUpgrade = isLegacyArtworkPath(existingPath);
+    if (existingUsable && !needsUpgrade) {
       return existingPath;
+    }
+
+    if (needsUpgrade && existingPath != null) {
+      final upgraded = _upgradedLegacyPaths[existingPath];
+      if (upgraded != null) {
+        if (await _isUsableImagePath(upgraded)) return upgraded;
+        _upgradedLegacyPaths.remove(existingPath);
+      }
+      final failedAt = _failedLegacyUpgrades[existingPath];
+      if (failedAt != null &&
+          DateTime.now().difference(failedAt) < _legacyUpgradeRetryDelay) {
+        return existingPath;
+      }
     }
 
     final future = _inFlightResolutions.putIfAbsent(audioSourcePath, () async {
@@ -62,11 +122,24 @@ class AlbumArtService {
         existingPath: existingPath,
       );
       if (raw == null || raw.isEmpty) {
+        if (existingUsable) {
+          // Keep showing the old cover when the source is unavailable (removed
+          // SD card, offline network, staging refusal). Only a genuine miss
+          // with no fallback clears the stored pointer.
+          if (needsUpgrade && existingPath != null) {
+            _failedLegacyUpgrades[existingPath] = DateTime.now();
+          }
+          return existingPath;
+        }
         await _persistArtworkPath(audioSourcePath, null);
         return null;
       }
 
       final cachedPath = await _cacheArtworkBytes(raw);
+      if (needsUpgrade && existingPath != null) {
+        _upgradedLegacyPaths[existingPath] = cachedPath;
+        _failedLegacyUpgrades.remove(existingPath);
+      }
       await _persistArtworkPath(audioSourcePath, cachedPath);
       return cachedPath;
     });
@@ -102,16 +175,42 @@ class AlbumArtService {
     }
   }
 
-  /// Extension is irrelevant: Flutter's image decoder sniffs magic bytes, so
-  /// keying the file on the content hash alone keeps lookup O(1) with no glob
-  /// and no raw-vs-normalized format mismatch.
-  Future<String> _cacheArtworkBytes(Uint8List raw) async {
+  /// Store the extracted bytes untouched. The extension is irrelevant:
+  /// Flutter's image decoder sniffs magic bytes, and content-addressing keeps
+  /// lookup O(1) while deduplicating album tracks that share one picture.
+  Future<String> _cacheArtworkBytes(Uint8List raw) {
     final cacheKey = _cacheKey(raw);
+    final inFlight = _inFlightCacheWrites[cacheKey];
+    if (inFlight != null) return inFlight;
+
+    final future = _writeArtworkBytes(cacheKey, raw);
+    _inFlightCacheWrites[cacheKey] = future;
+    // Callers still receive the original error; this chain only clears the
+    // bookkeeping entry so a failed write does not stick around forever.
+    unawaited(
+      future.then<void>(
+        (_) => _inFlightCacheWrites.remove(cacheKey),
+        onError: (Object _) => _inFlightCacheWrites.remove(cacheKey),
+      ),
+    );
+    return future;
+  }
+
+  Future<String> _writeArtworkBytes(String cacheKey, Uint8List raw) async {
     final dir = await _ensureArtworkDir();
     final cachedFile = File('${dir.path}/$cacheKey');
     if (!await _isUsableImagePath(cachedFile.path)) {
-      final bytes = await _normalizeArtworkBytes(raw);
-      await cachedFile.writeAsBytes(bytes, flush: true);
+      // Write-then-rename keeps a half-written cover from ever being visible
+      // or lingering as a usable cache entry after an interrupted write.
+      final temp = File('${dir.path}/.tmp-$cacheKey');
+      try {
+        await temp.writeAsBytes(raw, flush: true);
+        await temp.rename(cachedFile.path);
+      } finally {
+        try {
+          if (await temp.exists()) await temp.delete();
+        } catch (_) {}
+      }
     }
     unawaited(_pruneIfNeeded(dir));
     return cachedFile.path;
@@ -137,6 +236,10 @@ class AlbumArtService {
         if (path.isEmpty) continue;
         final scheme = Uri.tryParse(path)?.scheme;
         if (isSupportedNetworkProtocol(scheme)) continue;
+        // Legacy lossy cache files are upgraded when the cover is actually
+        // displayed, not during a whole-library backfill: SAF extraction may
+        // stage each file and this pass is detached from user-visible work.
+        if (isLegacyArtworkPath(song.albumArtPath)) continue;
         // One unreadable/corrupt file must not abort artwork backfill for the
         // rest of the folder.
         try {
@@ -169,6 +272,8 @@ class AlbumArtService {
   }
 
   Future<void> clearCache() async {
+    _upgradedLegacyPaths.clear();
+    _failedLegacyUpgrades.clear();
     final dir = await _ensureArtworkDir();
     try {
       await for (final entity in dir.list(followLinks: false)) {
@@ -455,10 +560,6 @@ class AlbumArtService {
     return path.substring(dot + 1).toLowerCase();
   }
 
-  Future<Uint8List> _normalizeArtworkBytes(Uint8List raw) {
-    return compute(_normalizeArtworkIsolate, raw);
-  }
-
   Future<void> _persistArtworkPath(
     String audioSourcePath,
     String? albumArtPath,
@@ -486,13 +587,9 @@ class AlbumArtService {
 
   String _cacheKey(Uint8List bytes) {
     final digest = md5.convert(bytes);
-    return 'embedded-artwork:${digest.toString()}';
+    return '$_cacheKeyPrefix${digest.toString()}';
   }
 }
-
-const int _artworkMaxDimension = 1000;
-const int _artworkPassthroughBytes = 512 * 1024;
-const int _artworkJpegQuality = 85;
 
 /// Sibling cover stems, matching the SMB/WebDAV scanners so local folders
 /// behave the same.
@@ -524,30 +621,4 @@ bool isFolderCoverImageName(String name) {
     return false;
   }
   return _folderCoverStems.any((c) => stem == c || stem.startsWith('$c.'));
-}
-
-Uint8List _normalizeArtworkIsolate(Uint8List raw) {
-  if (raw.length < _artworkPassthroughBytes) {
-    return raw;
-  }
-
-  final decoded = img.decodeImage(raw);
-  if (decoded == null) {
-    return raw;
-  }
-
-  final img.Image target;
-  if (decoded.width >= decoded.height) {
-    target = decoded.width > _artworkMaxDimension
-        ? img.copyResize(decoded, width: _artworkMaxDimension)
-        : decoded;
-  } else {
-    target = decoded.height > _artworkMaxDimension
-        ? img.copyResize(decoded, height: _artworkMaxDimension)
-        : decoded;
-  }
-
-  return Uint8List.fromList(
-    img.encodeJpg(target, quality: _artworkJpegQuality),
-  );
 }

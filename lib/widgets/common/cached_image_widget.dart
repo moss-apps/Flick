@@ -2,11 +2,12 @@
 
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
-import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:flick/core/theme/app_colors.dart';
 import 'package:flick/services/album_art_service.dart';
 import 'package:flick/services/artwork_gate.dart';
+import 'package:flick/widgets/common/artwork_image_provider.dart';
 import 'package:flick/widgets/common/flick_artwork_placeholder.dart';
 
 export 'package:flick/services/artwork_gate.dart';
@@ -44,6 +45,14 @@ class CachedImageWidget extends StatefulWidget {
   /// Target height for thumbnail (if useThumbnail is true)
   final int? thumbnailHeight;
 
+  /// Extra decode headroom for artwork painted through a transform.
+  ///
+  /// Pass the largest stable scale the image can reach (Ken Burns, orbit focus
+  /// scale) so the bitmap stays sharp while the transform animates. Keep this
+  /// constant per card; deriving it from an animation value would create a new
+  /// decoded image every frame.
+  final double decodeScale;
+
   const CachedImageWidget({
     super.key,
     this.imagePath,
@@ -56,6 +65,7 @@ class CachedImageWidget extends StatefulWidget {
     this.useThumbnail = false,
     this.thumbnailWidth,
     this.thumbnailHeight,
+    this.decodeScale = 1.0,
   });
 
   /// Default placeholder widget
@@ -125,18 +135,25 @@ class _CachedImageWidgetState extends State<CachedImageWidget> {
       );
     }
 
-    // For file paths, use FileImage with caching
-    if (!imagePath.startsWith('http')) {
-      return _buildFileImage(imagePath);
-    }
-
-    // For network URLs, use cached network image
-    return _buildNetworkImage(imagePath);
+    // The real display rectangle may come from the parent (grid cells, orbit
+    // cards, the full player) rather than explicit width/height, so read the
+    // constraints instead of assuming the caller sized the bitmap.
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final target = _decodeTarget(constraints);
+        return imagePath.startsWith('http')
+            ? _buildNetworkImage(imagePath, target)
+            : _buildFileImage(imagePath, target);
+      },
+    );
   }
 
   Future<void> _resolveEmbeddedArtwork() async {
     final directPath = _usablePath(widget.imagePath);
-    if (directPath != null) {
+    // Legacy auto-cache files were lossily re-encoded, so showing them is fine
+    // as a fallback but must not short-circuit the lossless re-extraction.
+    final needsUpgrade = AlbumArtService.isLegacyArtworkPath(directPath);
+    if (directPath != null && !needsUpgrade) {
       if (_resolvedImagePath != directPath && mounted) {
         setState(() {
           _resolvedImagePath = directPath;
@@ -147,9 +164,15 @@ class _CachedImageWidgetState extends State<CachedImageWidget> {
 
     final audioSourcePath = widget.audioSourcePath;
     if (audioSourcePath == null || audioSourcePath.isEmpty) {
-      if (_resolvedImagePath != null && mounted) {
+      // Keep a usable legacy cover on screen when the source is unknown; the
+      // service is the only place that can replace it.
+      if (_resolvedImagePath != null && !needsUpgrade && mounted) {
         setState(() {
           _resolvedImagePath = null;
+        });
+      } else if (directPath != null && _resolvedImagePath == null && mounted) {
+        setState(() {
+          _resolvedImagePath = directPath;
         });
       }
       return;
@@ -210,11 +233,48 @@ class _CachedImageWidgetState extends State<CachedImageWidget> {
     return null;
   }
 
-  Widget _buildFileImage(String imagePath) {
-    final file = File(imagePath);
+  /// Physical decode box for the current display rectangle.
+  ///
+  /// Explicit thumbnail sizes win because callers chose them deliberately;
+  /// otherwise the widget's own size or incoming constraints are scaled by the
+  /// device pixel ratio and [CachedImageWidget.decodeScale].
+  ({int? width, int? height}) _decodeTarget(BoxConstraints constraints) {
+    final explicitWidth = widget.useThumbnail ? widget.thumbnailWidth : null;
+    final explicitHeight = widget.useThumbnail ? widget.thumbnailHeight : null;
+    if (explicitWidth != null && explicitHeight != null) {
+      return (width: explicitWidth, height: explicitHeight);
+    }
 
-    return Image.file(
-      file,
+    final dpr = MediaQuery.maybeDevicePixelRatioOf(context) ?? 1.0;
+    final headroom = widget.decodeScale.isFinite && widget.decodeScale > 0
+        ? widget.decodeScale
+        : 1.0;
+
+    int? toPixels(double? logical) {
+      if (logical == null || !logical.isFinite || logical <= 0) return null;
+      return math.max(1, (logical * dpr * headroom).round());
+    }
+
+    final layoutWidth =
+        widget.width ??
+        (constraints.hasBoundedWidth ? constraints.maxWidth : null);
+    final layoutHeight =
+        widget.height ??
+        (constraints.hasBoundedHeight ? constraints.maxHeight : null);
+
+    return (
+      width: explicitWidth ?? toPixels(layoutWidth),
+      height: explicitHeight ?? toPixels(layoutHeight),
+    );
+  }
+
+  Widget _buildFileImage(String imagePath, ({int? width, int? height}) target) {
+    return Image(
+      image: BoundedArtworkImage(
+        path: imagePath,
+        maxWidth: target.width,
+        maxHeight: target.height,
+      ),
       width: widget.width,
       height: widget.height,
       fit: widget.fit,
@@ -236,13 +296,6 @@ class _CachedImageWidgetState extends State<CachedImageWidget> {
           child: widget.errorWidget ?? CachedImageWidget.defaultErrorWidget(),
         );
       },
-      // Use lower resolution for thumbnails
-      cacheWidth: widget.useThumbnail && widget.thumbnailWidth != null
-          ? widget.thumbnailWidth
-          : null,
-      cacheHeight: widget.useThumbnail && widget.thumbnailHeight != null
-          ? widget.thumbnailHeight
-          : null,
     );
   }
 
@@ -253,10 +306,13 @@ class _CachedImageWidgetState extends State<CachedImageWidget> {
     }
     _recoveryAttempted.add(failedPath);
     _knownExistingPaths.remove(failedPath);
+    // Only the service's own cache files may be deleted. A corrupt custom
+    // override is user data and must stay put for the user to replace.
+    final deleteCachedFile = AlbumArtService.isManagedArtworkPath(failedPath);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final file = File(failedPath);
-      if (file.existsSync()) {
+      if (deleteCachedFile && file.existsSync()) {
         try {
           file.deleteSync();
         } catch (_) {}
@@ -270,9 +326,16 @@ class _CachedImageWidgetState extends State<CachedImageWidget> {
     });
   }
 
-  Widget _buildNetworkImage(String imagePath) {
-    return Image.network(
-      imagePath,
+  Widget _buildNetworkImage(
+    String imagePath,
+    ({int? width, int? height}) target,
+  ) {
+    return Image(
+      image: BoundedArtworkImage(
+        path: imagePath,
+        maxWidth: target.width,
+        maxHeight: target.height,
+      ),
       width: widget.width,
       height: widget.height,
       fit: widget.fit,
@@ -293,30 +356,27 @@ class _CachedImageWidgetState extends State<CachedImageWidget> {
           child: widget.errorWidget ?? CachedImageWidget.defaultErrorWidget(),
         );
       },
-      loadingBuilder: (context, child, loadingProgress) {
-        if (loadingProgress == null) {
-          return child;
-        }
-        return SizedBox(
-          width: widget.width,
-          height: widget.height,
-          child: widget.placeholder ?? CachedImageWidget.defaultPlaceholder(),
-        );
-      },
-      // Use lower resolution for thumbnails
-      cacheWidth: widget.useThumbnail && widget.thumbnailWidth != null
-          ? widget.thumbnailWidth
-          : null,
-      cacheHeight: widget.useThumbnail && widget.thumbnailHeight != null
-          ? widget.thumbnailHeight
-          : null,
     );
   }
 }
 
 /// Helper class for preloading images
 class ImagePreloader {
-  static final DefaultCacheManager _cacheManager = DefaultCacheManager();
+  /// Screen-sized decode target. Precaching never needs more than a full-screen
+  /// cover, and bounding it keeps a multi-megapixel original from becoming a
+  /// large one-off allocation in the image cache.
+  static BoundedArtworkImage _boundedProvider(
+    BuildContext context,
+    String path,
+  ) {
+    final size = MediaQuery.maybeSizeOf(context);
+    final dpr = MediaQuery.maybeDevicePixelRatioOf(context) ?? 1.0;
+    final side = ((size?.longestSide ?? 1024.0) * dpr * 1.12).round().clamp(
+      256,
+      4096,
+    );
+    return BoundedArtworkImage(path: path, maxWidth: side, maxHeight: side);
+  }
 
   static Future<void> preloadFile(
     String filePath,
@@ -334,11 +394,8 @@ class ImagePreloader {
     }
 
     try {
-      // Decode the image to cache it in memory
-      final imageProvider = FileImage(file);
-      // Check again before precaching (context might be invalid)
       if (isMounted()) {
-        await precacheImage(imageProvider, context);
+        await precacheImage(_boundedProvider(context, filePath), context);
       }
     } catch (e) {
       // Ignore errors during preloading (context might be invalid)
@@ -351,19 +408,8 @@ class ImagePreloader {
     required bool Function() isMounted,
   }) async {
     try {
-      // First cache the file
-      await _cacheManager.getSingleFile(url);
-
-      // Check if widget is still mounted before using context
-      if (!isMounted()) {
-        return;
-      }
-
-      // Then decode it into memory
-      final imageProvider = NetworkImage(url);
-      // Check again before precaching (context might be invalid)
       if (isMounted()) {
-        await precacheImage(imageProvider, context);
+        await precacheImage(_boundedProvider(context, url), context);
       }
     } catch (e) {
       // Ignore errors during preloading (context might be invalid)
