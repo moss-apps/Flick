@@ -263,7 +263,7 @@ Kotlin → Dart:
 
 Dart → Kotlin: `changed {what: queue | modes | library | track}`, coalesced to one call per 150 ms.
 
-`quality` is a short label built in Dart: `DSD64`…`DSD512` for DSD, otherwise
+`quality` is a short label built in Dart: `DSD64`…`DSD2048` for DSD, otherwise
 `"{bitDepth}/{kHz} {fileType}"` when bit depth and sample rate are known, else the file type.
 
 Dart keeps one library snapshot (album groups, artist map) and drops it on library change, so a
