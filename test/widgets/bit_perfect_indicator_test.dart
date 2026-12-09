@@ -27,6 +27,10 @@ AudioOutputDiagnostics _diagnostics({
   required bool verified,
   int? requestedRate = 96000,
   int? reportedRate,
+  int trackSampleRate = 96000,
+  bool resamplerActive = false,
+  bool? passthroughAllowed,
+  String? verificationReason,
   BitPerfectVerificationStage? verificationStage,
   List<String> verificationReasons = const [],
   String? sourceToWireIdentity,
@@ -57,13 +61,13 @@ AudioOutputDiagnostics _diagnostics({
     directUsbRegistered: direct,
     usbInterfaceClaimed: direct,
     usbStreamStable: verified,
-    trackSampleRate: 96000,
+    trackSampleRate: trackSampleRate,
     requestedOutputSampleRate: requestedRate,
     reportedOutputSampleRate: reportedRate,
-    resamplerActive: false,
-    passthroughAllowed: verified,
+    resamplerActive: resamplerActive,
+    passthroughAllowed: passthroughAllowed ?? verified,
     activeOutputSignature: null,
-    verificationReason: null,
+    verificationReason: verificationReason,
     fallbackReason: direct ? null : 'USB transfer timed out',
     capabilityFlags: AudioCapabilityFlags(
       supportsExclusiveUsbOwnership: direct,
@@ -266,5 +270,34 @@ void main() {
       _rowChild(l10n.evidenceScope, find.text(l10n.configurationOnly)),
       findsOneWidget,
     );
+  });
+
+  testWidgets('resampled source is blocked and never labelled verified', (
+    tester,
+  ) async {
+    final player = await _openSheet(tester);
+    player.audioOutputDiagnosticsNotifier.value = _diagnostics(
+      direct: true,
+      verified: false,
+      requestedRate: 48000,
+      reportedRate: 48000,
+      trackSampleRate: 44100,
+      resamplerActive: true,
+      passthroughAllowed: false,
+      verificationReason: 'source was resampled before USB',
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text(l10n.bitPerfectVerified), findsNothing);
+    expect(_rowChild(l10n.resampler, find.text(l10n.active)), findsOneWidget);
+    expect(
+      _rowChild(l10n.passthrough, find.text(l10n.blocked)),
+      findsOneWidget,
+    );
+    expect(
+      _rowChild(l10n.fallback, find.text('source was resampled before USB')),
+      findsOneWidget,
+    );
+    expect(find.text(l10n.verified), findsNothing);
   });
 }

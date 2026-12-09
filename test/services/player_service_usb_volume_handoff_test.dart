@@ -1516,6 +1516,51 @@ void main() {
     },
   );
 
+  test(
+    'decoder resampling is reflected when engine and wire rates agree',
+    () async {
+      final usb = _Usb();
+      final player = _player(AudioEngineType.usbDacExperimental, usb);
+      player.currentSongNotifier.value = _song;
+      usb.playbackDebugState = {
+        'rustAudioState': {
+          'engine': {
+            'direct_usb_active': true,
+            'requested_sample_rate': 48000,
+            'actual_sample_rate': 48000,
+            'resampler_active': false,
+            'passthrough_allowed': true,
+            'output_strategy': 'usb_direct',
+          },
+          'direct_usb': {
+            'requested_playback_sample_rate': 44100,
+            'playback_format_sample_rate': 48000,
+            'resampling_active': true,
+            'clock_verification_passed': true,
+            'clock_reported_sample_rate': 48000,
+            'bit_perfect_verified': false,
+            'bit_perfect_reason': 'source was resampled before USB',
+            'usb_stream_stable': true,
+            'lost_frames': 0,
+          },
+        },
+      };
+
+      await player.refreshAudioOutputDiagnosticsForTesting();
+      final diagnostics = player.audioOutputDiagnosticsNotifier.value!;
+      expect(diagnostics.trackSampleRate, 44100);
+      expect(diagnostics.requestedOutputSampleRate, 48000);
+      expect(diagnostics.reportedOutputSampleRate, 48000);
+      expect(diagnostics.resamplerActive, isTrue);
+      expect(diagnostics.passthroughAllowed, isFalse);
+      expect(diagnostics.capabilityFlags.supportsVerifiedBitPerfect, isFalse);
+      expect(
+        diagnostics.verificationReason,
+        'source was resampled before USB',
+      );
+    },
+  );
+
   test('a native transport latch clears direct USB verification', () async {
     final usb = _Usb();
     final player = _player(AudioEngineType.usbDacExperimental, usb);
