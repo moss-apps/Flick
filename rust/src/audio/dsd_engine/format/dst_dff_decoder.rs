@@ -6,7 +6,7 @@ use std::path::Path;
 
 use anyhow::{bail, Context, Result};
 
-use super::dsdiff::{probe, DsdiffAudio, DsdiffInfo};
+use super::dsdiff::{open_and_parse, DsdiffAudio, DsdiffInfo};
 use super::dst::DstFrameDecoder;
 use super::{DsdBitOrder, DsdChannelLayout, DsdFormatDecoder};
 
@@ -37,11 +37,15 @@ pub struct DstDffDecoder {
 
 impl DstDffDecoder {
     pub fn open(path: &Path) -> Result<Self> {
-        let info = probe(path)?;
-        Self::open_with_info(path, info)
+        let (file, info) = open_and_parse(path)?;
+        Self::open_with_info(file, info)
     }
 
-    pub fn open_with_info(path: &Path, info: DsdiffInfo) -> Result<Self> {
+    /// Build a decoder from a container that `dsdiff` already parsed.
+    ///
+    /// Taking the open handle avoids parsing or reopening the header a second
+    /// time on the playback path.
+    pub(super) fn open_with_info(file: File, info: DsdiffInfo) -> Result<Self> {
         let DsdiffAudio::Dst(dst) = info.audio else {
             bail!("DFF file is not DST-compressed");
         };
@@ -49,8 +53,6 @@ impl DstDffDecoder {
             bail!("DST channel count {} is not supported", info.channels);
         }
 
-        let file =
-            File::open(path).with_context(|| format!("opening DST DFF {}", path.display()))?;
         let frame_bytes = (dst.frame_length as usize)
             .checked_mul(info.channels as usize)
             .ok_or_else(|| anyhow::anyhow!("DST frame buffer size overflows"))?;
@@ -406,7 +408,7 @@ mod tests {
     }
 
     #[test]
-    fn routing_uses_dst_decoder_after_dff_meta_rejects_container() {
+    fn routing_uses_dst_decoder_for_dst_container() {
         let frames = vec![frame(7)];
         let path = write_temp("routing", &file(1, &frames, false));
         let mut decoder =

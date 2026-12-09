@@ -147,20 +147,17 @@ pub trait DsdFormatDecoder: Send {
 }
 
 fn open_dff_decoder(path: &Path) -> Result<Box<dyn DsdFormatDecoder>> {
-    match dff_decoder::DffDecoder::open(path) {
-        Ok(decoder) => Ok(Box::new(decoder)),
-        Err(raw_error) => {
-            // `dff-meta` rejects DST before it can describe the audio. Probe
-            // the container only after that failure so existing raw DFF
-            // behaviour is unchanged.
-            let info = match dsdiff::probe(path) {
-                Ok(info) if info.is_dst() => info,
-                Ok(_) => return Err(raw_error),
-                Err(_) => return Err(raw_error),
-            };
-            let decoder = dst_dff_decoder::DstDffDecoder::open_with_info(path, info)?;
-            Ok(Box::new(decoder))
-        }
+    // Parse the DSDIFF container once and hand the same handle to the
+    // decoder. `dff-meta` has a known bug where an odd-sized `CMPR` body can
+    // leave it one byte short of the next chunk header; `dsdiff` consumes the
+    // required padding and validates the audio bounds.
+    let (file, info) = dsdiff::open_and_parse(path)?;
+    if info.is_dst() {
+        let decoder = dst_dff_decoder::DstDffDecoder::open_with_info(file, info)?;
+        Ok(Box::new(decoder))
+    } else {
+        let decoder = dff_decoder::DffDecoder::open_with_info(file, info)?;
+        Ok(Box::new(decoder))
     }
 }
 

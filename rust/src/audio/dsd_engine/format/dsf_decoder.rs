@@ -84,14 +84,11 @@ impl DsfDecoder {
         let channel_type = u32_at(&fmt, 8);
         let sample_rate = u32_at(&fmt, 16);
         let bits_per_sample = u32_at(&fmt, 20);
-        let total_samples = u64_at(&fmt, 24);
+        let declared_samples = u64_at(&fmt, 24);
         let block_size = u32_at(&fmt, 32);
         if channel_count == 0 || channel_count > 32 || sample_rate == 0 || block_size == 0
             || block_size as u64 * channel_count as u64 > 8 * 1024 * 1024 {
             bail!("Invalid DSF channel/rate/block contract");
-        }
-        if total_samples % 8 != 0 {
-            bail!("DSF bit-tail is not byte-aligned; refusing to truncate source samples");
         }
         let channels = channel_count as u16;
         // The channel_type field disambiguates layouts that share a count
@@ -119,14 +116,35 @@ impl DsfDecoder {
                 DsdChannelConfig::from_count(channels)
             }
         };
-        let bytes_per_channel = total_samples / 8;
-        let blocks = bytes_per_channel / block_size as u64
-            + u64::from(bytes_per_channel % block_size as u64 != 0);
-        let required = blocks.checked_mul(block_size as u64 * channels as u64)
+        let block_bytes = block_size as usize * channels as usize;
+        let tail_bits = declared_samples % 8;
+        let bytes_per_channel = declared_samples.div_ceil(8);
+        let rounded_samples = bytes_per_channel.checked_mul(8)
             .ok_or_else(|| anyhow!("DSF sample count overflow"))?;
-        if required > data_size {
-            bail!("DSF data chunk is shorter than its declared channel blocks: required={required}, available={data_size}, samples={total_samples}, channels={channels}, block_size={block_size}");
-        }
+        let required = bytes_per_channel.div_ceil(block_size as u64)
+            .checked_mul(block_bytes as u64)
+            .ok_or_else(|| anyhow!("DSF sample count overflow"))?;
+        let total_samples = if required <= data_size {
+            if tail_bits != 0 {
+                log::warn!(
+                    "[DSF] sample count is not byte-aligned: declared={declared_samples} padded={rounded_samples} valid_bits_in_final_byte={tail_bits}; emitting the full final byte"
+                );
+            }
+            rounded_samples
+        } else if tail_bits != 0 && data_size != 0
+            && data_size % block_bytes as u64 == 0
+            && data_size / channels as u64 == declared_samples / 8
+        {
+            // The complete stored blocks cover every whole byte in the
+            // declared count. Only the claimed partial byte is absent.
+            let stored_samples = declared_samples - tail_bits;
+            log::warn!(
+                "[DSF] sample count exceeds complete channel blocks: declared={declared_samples} stored={stored_samples} missing_bits_per_channel={tail_bits}; using stored samples"
+            );
+            stored_samples
+        } else {
+            bail!("DSF data chunk is shorter than its declared channel blocks: required={required}, available={data_size}, samples={rounded_samples}, channels={channels}, block_size={block_size}");
+        };
         // DSF's `bits per sample` field is really a bit-order flag:
         // 1 = LSB-first (the common case), 8 = MSB-first.
         let bit_order = match bits_per_sample {
@@ -134,7 +152,6 @@ impl DsfDecoder {
             8 => DsdBitOrder::MsbFirst,
             _ => bail!("Invalid DSF bit-order flag: {bits_per_sample}"),
         };
-        let block_bytes = block_size as usize * channels as usize;
         let block_seconds = block_size as f64 / (sample_rate as f64 / 8.0);
         log::info!(
             "[DSF] opened: rate={} Hz channels={} bit_order={} samples={} duration={:.3}s block_size={}B block_seconds={:.3} data_size={}B",
@@ -491,6 +508,117 @@ mod tests {
         let error = DsfDecoder::open(&path).err().unwrap();
         assert!(error.to_string().contains("required=16384, available=8192"));
         std::fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn non_byte_aligned_tail_keeps_final_byte() {
+        let audio: Vec<u8> = (0..8192).map(|i| (i * 11 + 5) as u8).collect();
+        let mut bytes = synthetic_dsf(1, &audio);
+        // 4096 bytes/channel = 32768 samples; declare five fewer bits.
+        put_u64(&mut bytes, 64, 32_765);
+        let path = write_temp("unaligned_tail", &bytes);
+        let mut decoder = DsfDecoder::open(&path).unwrap();
+
+        assert_eq!(decoder.total_samples(), 32_768);
+        let mut output = vec![0u8; audio.len()];
+        assert_eq!(decoder.read_dsd_bytes(&mut output).unwrap(), audio.len());
+        let expected: Vec<_> = (0..4096).flat_map(|i| [audio[i], audio[4096 + i]]).collect();
+        assert_eq!(output, expected, "the final partial byte must be emitted whole");
+        assert!(decoder.is_finished());
+        std::fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn non_byte_aligned_count_just_past_complete_blocks_keeps_stored_audio() {
+        let audio: Vec<u8> = (0..8192).map(|i| (i * 11 + i / 4096) as u8).collect();
+        let stored_samples = (audio.len() / 2 * 8) as u64;
+        let expected: Vec<_> = (0..4096).flat_map(|i| [audio[i], audio[4096 + i]]).collect();
+        for bit_order in [1, 8] {
+            for extra_bits in 1..8 {
+                let mut bytes = synthetic_dsf(bit_order, &audio);
+                put_u64(&mut bytes, 64, stored_samples + extra_bits);
+                let data_end = bytes.len() as u64;
+                put_u64(&mut bytes, 20, data_end);
+                bytes.extend_from_slice(b"ID3 metadata must not become a missing tail byte");
+                let size = bytes.len() as u64;
+                put_u64(&mut bytes, 12, size);
+                let path = write_temp(&format!("overstated_{bit_order}_{extra_bits}"), &bytes);
+                let mut decoder = DsfDecoder::open(&path).unwrap();
+
+                assert_eq!(decoder.total_samples(), stored_samples);
+                assert_eq!(decoder.duration_secs(), stored_samples as f64 / 2_822_400.0);
+                let mut output = vec![0xa5; audio.len() + 8];
+                assert_eq!(decoder.read_dsd_bytes(&mut output).unwrap(), audio.len());
+                assert_eq!(&output[..audio.len()], expected.as_slice());
+                assert_eq!(&output[audio.len()..], &[0xa5; 8]);
+                assert!(decoder.is_finished());
+                assert_eq!(decoder.read_dsd_bytes(&mut output).unwrap(), 0);
+
+                decoder.seek(stored_samples - 8).unwrap();
+                assert_eq!(decoder.read_dsd_bytes(&mut output).unwrap(), 2);
+                assert_eq!(&output[..2], &expected[expected.len() - 2..]);
+                decoder.seek(stored_samples + extra_bits).unwrap();
+                assert!(decoder.is_finished());
+                assert_eq!(decoder.read_dsd_bytes(&mut output).unwrap(), 0);
+                std::fs::remove_file(path).unwrap();
+            }
+        }
+    }
+
+    #[test]
+    fn seek_at_recovered_end_with_large_data_chunk() {
+        let data_size = 275_054_592u64;
+        let rounded_samples = 1_100_218_376u64;
+        let stored_samples = data_size / 2 * 8;
+        let mut bytes = synthetic_dsf(1, &[]);
+        put_u64(&mut bytes, 12, 92 + data_size);
+        put_u64(&mut bytes, 84, 12 + data_size);
+        // The log contains the rounded count, not the original remainder.
+        put_u64(&mut bytes, 64, rounded_samples - 1);
+        let path = write_temp("large_unaligned_boundary", &bytes);
+        let mut file = std::fs::OpenOptions::new().write(true).open(&path).unwrap();
+        // A sparse fixture reproduces the reported extent without allocating
+        // or writing 275 MB of audio.
+        file.set_len(92 + data_size).unwrap();
+        let mut last_block = vec![0u8; 8192];
+        last_block[4094..4096].copy_from_slice(&[0x12, 0x34]);
+        last_block[8190..8192].copy_from_slice(&[0x56, 0x78]);
+        file.seek(SeekFrom::Start(92 + data_size - 8192)).unwrap();
+        file.write_all(&last_block).unwrap();
+        drop(file);
+
+        let mut decoder = DsfDecoder::open(&path).unwrap();
+        assert_eq!(decoder.total_samples(), stored_samples);
+        decoder.seek(stored_samples - 16).unwrap();
+        let mut output = [0xa5; 8];
+        assert_eq!(decoder.read_dsd_bytes(&mut output).unwrap(), 4);
+        assert_eq!(output, [0x12, 0x56, 0x34, 0x78, 0xa5, 0xa5, 0xa5, 0xa5]);
+        assert!(decoder.is_finished());
+        assert_eq!(decoder.read_dsd_bytes(&mut output).unwrap(), 0);
+        std::fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn non_byte_aligned_larger_overstatements_require_complete_channel_blocks() {
+        let mut bytes = synthetic_dsf(1, &[0x69; 8192]);
+        // More than seven overstated bits cannot be a missing partial byte.
+        put_u64(&mut bytes, 64, 32_777);
+        let path = write_temp("unaligned_short_blocks", &bytes);
+        let error = DsfDecoder::open(&path).err().unwrap();
+        assert!(error.to_string().contains("required=16384, available=8192"));
+        std::fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn non_byte_aligned_count_does_not_hide_empty_or_incomplete_blocks() {
+        for data_size in [0, 8190, 8191] {
+            let mut bytes = synthetic_dsf(1, &vec![0x69; data_size]);
+            put_u64(&mut bytes, 64, (data_size / 2 * 8) as u64 + 1);
+            let path = write_temp(&format!("unaligned_incomplete_{data_size}"), &bytes);
+            let error = DsfDecoder::open(&path).err().unwrap();
+            assert!(error.to_string().contains("shorter than its declared channel blocks"));
+            std::fs::remove_file(path).unwrap();
+        }
     }
 
     #[test]
