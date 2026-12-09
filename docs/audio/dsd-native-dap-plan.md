@@ -18,9 +18,10 @@ original ALSA-based phases (probe via HW_REFINE, per-DAP ALSA hints, ALSA
 settings UI) are obsolete; kept in git history and summarized in §G/H.
 
 Companion docs: `docs/DSD_ARCHITECTURE.md` (current architecture),
-`docs/audio/usb-dsd-bitperfect-plan.md` (USB `UsbDsdNative` — complete, shipped
-v0.20.4-beta.5+), `docs/DSD_CPP_NATIVE_OUTPUT_PLAN.md` (superseded C++/tinyalsa
-draft).
+`docs/audio/playback-fidelity.md` (current claims and evidence limits),
+`docs/audio/usb-dsd-bitperfect-plan.md` (historical USB plan; not current
+acceptance evidence), `docs/DSD_CPP_NATIVE_OUTPUT_PLAN.md` (superseded
+C++/tinyalsa draft).
 
 **Failure policy** (decided): when DSD output mode is `native` and native fails,
 fall back to DoP **and surface the exact failure reason** in diagnostics.
@@ -34,7 +35,7 @@ fall back to DoP **and surface the exact failure reason** in diagnostics.
 | DSD decode (DSF/DFF/WavPack) | `rust/src/audio/dsd_engine/` (`OPEN_DSD_NATIVE`) | Working — already feeds DoP and USB-native paths. |
 | DSD byte stream access | `dsd_engine/output/mod.rs` | The engine already emits raw DSD bytes for DoP/USB-native; the shim backend re-packs them into 32-bit wire subslots. |
 | Native f32 packing | `dsd_engine/output/mod.rs:185` `pack_native_dsd_f32` | Interleaved frame-major f32s, DSD byte in low 8 bits, per-byte bit-order normalize (`DSD_BIT_REVERSE_OVERRIDE` global). Used by old `DsdNativeBackend`; the shim backend reuses the same normalize plumbing. |
-| USB native DSD packer | `uac2/android_direct.rs` `encode_usb_pcm_slots` | Existing 32-bit-slot packer (BE/LE/bit-reverse variants) — the model for the shim wire packer. |
+| USB native DSD packer | `uac2/pcm_wire.rs` `encode_usb_pcm_slots` | Existing 32-bit-slot packer (BE/LE/bit-reverse variants) — the model for the shim wire packer. |
 | USB native DSD | `uac2/android_direct.rs` (`UsbDsdNative`) | Complete incl. `KNOWN_DSD_QUIRKS`; proves the render-thread + ring + fallback architecture. |
 | Old direct-ALSA DSD ioctl engine | `dsd_alsa_direct.rs` | Kept for rooted/friendly devices (desktops, some ROMs); not usable on the R4 (SELinux). |
 | DSD output mode plumbing | Dart `uac2_preferences_service.dart:12` → `rust_audio_service.dart:315` → `audio_api.rs:59-66` | Enum `{auto, forcePcm, forceDop, native}` already exists end-to-end; `native` option present in UI (`uac2_preferences_screen.dart:1553`). |

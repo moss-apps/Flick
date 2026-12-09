@@ -1,4 +1,13 @@
-# Custom UAC 2.0 Implementation Checklist
+# Custom UAC 2.0 Implementation Checklist (Historical)
+
+> **Historical checklist (last updated 2026-05-09).** This records the state and
+> intentions of the UAC2 work at that time. It is not current acceptance
+> evidence. Checked boxes mean "implemented or believed done then", not
+> independently verified behavior. Current fidelity claims and evidence levels:
+> [`audio/playback-fidelity.md`](audio/playback-fidelity.md).
+>
+> Legend: `[X]` checked at the time; `[ ]` not done or not evidenced;
+> `[-]` removed/not applicable.
 
 ## Overview
 
@@ -229,10 +238,10 @@ Custom USB Audio Class 2.0 (UAC 2.0) driver in Rust for Flick Player. Covers DAC
 - [X] Unit tests for descriptor parsing
 - [X] Unit tests for control requests
 - [X] Integration tests for device enumeration
-- [X] Integration tests for audio streaming
-- [X] Test with multiple UAC 2.0 devices
-- [X] Test bit-perfect verification (compare input/output)
-- [X] Performance tests for low-latency streaming
+- [ ] Integration tests for audio streaming — some host-buildable packing/verification tests exist; full end-to-end coverage is not evidenced
+- [ ] Test with multiple UAC 2.0 devices — no executed device matrix recorded (see 12.2)
+- [ ] Test bit-perfect verification (compare input/output) — the runtime audit is structural, not a source-to-wire comparison (see 12.3)
+- [ ] Performance tests for low-latency streaming — no recorded artifact
 
 ---
 
@@ -352,9 +361,12 @@ Custom USB Audio Class 2.0 (UAC 2.0) driver in Rust for Flick Player. Covers DAC
 - [X] Test format negotiation logic
 - [X] Test error handling paths
 - [X] Test device enumeration logic
-- [X] Achieve >80% code coverage
+- [ ] Achieve >80% code coverage — no coverage artifact recorded
 
 ### 12.2 Integration Testing
+
+These are the hardware-validation items that still matter. Earlier checked
+boxes in 7.3 are not executed evidence for them.
 
 - [ ] Test with real UAC 2.0 devices
 - [ ] Test device hot-plug scenarios
@@ -371,6 +383,11 @@ Custom USB Audio Class 2.0 (UAC 2.0) driver in Rust for Flick Player. Covers DAC
 - [ ] Verify no bit depth conversion (when not needed)
 - [ ] Verify no DSP processing
 - [ ] Document verification methodology
+
+The current runtime audit checks configuration, format/clock, structural payload
+health, and transport continuity. It does not compare source bytes with USB
+output; `source_to_wire_identity` remains `not_measured`. See
+[`audio/playback-fidelity.md`](audio/playback-fidelity.md).
 
 ---
 
@@ -396,7 +413,10 @@ Custom USB Audio Class 2.0 (UAC 2.0) driver in Rust for Flick Player. Covers DAC
 
 ---
 
-*Last Updated: 2026-05-09*
+*Last Updated: 2026-05-09 (historical checklist; not maintained as current acceptance evidence).*
 
 > UAC2 pipeline info and transfer stats widgets (and their Rust API methods) were removed in commits `d51b784`/`f368367`. The `Uac2ConnectionManager` widget remains active (commit `d6041d4`, snackbar toast on device connect/stream start). Core UAC2 engine (discovery, descriptor parsing, isochronous transfers, hardware volume) remains active in Rust.
+>
+> Current fidelity claims, evidence levels, and remaining gaps:
+> [`audio/playback-fidelity.md`](audio/playback-fidelity.md).
 

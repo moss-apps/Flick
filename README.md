@@ -17,7 +17,7 @@
 
 ---
 
-An Android music player with a Rust audio engine. Bit-perfect PCM and native DSD to USB DACs, hi-res on DAPs, plus a full DSP chain.
+An Android music player with a Rust audio engine. Bit-perfect PCM and native DSD to USB DACs where the source, DSP, and USB path stay exact; hi-res on DAPs; plus a full DSP chain. See [playback fidelity](docs/audio/playback-fidelity.md) for evidence limits.
 
 Builds at [GitHub Releases](https://github.com/moss-apps/Flick/releases) or the [Play Store](https://play.google.com/store/apps/details?id=com.mossapps.flick).
 
@@ -50,6 +50,7 @@ no All Files Access).
 
 ## Docs
 
+- [`docs/audio/playback-fidelity.md`](docs/audio/playback-fidelity.md) — what Flick verifies, and does not verify, about playback fidelity
 - [`docs/DSD_ARCHITECTURE.md`](docs/DSD_ARCHITECTURE.md)
 - [`docs/LIBRARY_SCAN_ARCHITECTURE.md`](docs/LIBRARY_SCAN_ARCHITECTURE.md)
 - [`docs/RELEASING.md`](docs/RELEASING.md)

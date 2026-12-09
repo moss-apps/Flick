@@ -1,5 +1,11 @@
 # USB DAC Architecture Audit
 
+> **Historical architecture audit (pre-refactor, with later annotations).**
+> Current fidelity claims and evidence limits:
+> [`playback-fidelity.md`](playback-fidelity.md). The transport audit described
+> below checks configuration, format/clock, payload health, and continuity; it
+> is not source-to-wire byte identity.
+
 ## Scope
 
 Audits Flick's Android playback architecture for: external USB DAC playback, sample-rate behavior, app-only/exclusive playback behavior, and bit-perfect claims. "Exclusive" means the app has taken direct responsibility for the USB device path and is no longer relying on Android's shared mixer for that path — not a guarantee of system-wide hardware exclusivity.
@@ -82,19 +88,25 @@ No verified bit-perfect claim should be made for Android playback:
 - The direct USB path avoids Android's shared mixer, but verified bit-perfect still depends on alternate setting, transport format, clock programming, and device-specific behavior.
 - Metadata gaps can force fallback before direct USB is attempted.
 
-`supportsVerifiedBitPerfect` is now `true` for the `USB_DAC_EXPERIMENTAL` path when the
-transport-layer audit holds (see below); `false` for `NORMAL_ANDROID` and
-`DAP_INTERNAL_HIGH_RES`.
+`supportsVerifiedBitPerfect` is a **legacy diagnostic flag**, not a byte-identity
+claim. It is `true` for the `USB_DAC_EXPERIMENTAL` path when the transport-layer
+audit holds (configuration, format/clock, payload health, continuity); `false`
+for `NORMAL_ANDROID` and `DAP_INTERNAL_HIGH_RES`. Source-to-wire identity is a
+separate axis and remains `not_measured`.
 
 > PCM wire audit (Phase B): `audit_pcm_payload` runs on every isochronous transfer in
 > `prepare_iso_transfer_payload`, mirroring `audit_dsd_payload`. It decodes channel-0
 > samples at the negotiated subslot width (little-endian signed, UAC2 Type I PCM) and
 > requires at least two distinct values across the buffer — a gross guard against a
-> stuck/dead pipeline (all-zero or constant DC). The result gates
-> `direct_path_is_bit_perfect` via `usb_pcm_payload_verified`, the same way
-> `USB_DSD_PAYLOAD_VERIFIED` gates the DSD path. Evidence: the one-shot devLog line
+> stuck/dead pipeline (all-zero or constant DC). The result gates the runtime health
+> claim via `usb_pcm_payload_verified`, the same way `USB_DSD_PAYLOAD_VERIFIED` gates
+> the DSD path. It is **not** a fidelity or identity check: a silence buffer can fail
+> the health heuristic while still being exact, and a varying buffer can pass without
+> proving byte equality. Evidence: the one-shot devLog line
 > `[USB-BITPERFECT] verified: <bits>/<rate> Hz <ch>ch pcm direct on "<device>"` fires
-> the first time all conditions hold per stream.
+> the first time all runtime gates hold per stream. Read it as "health gates passed",
+> not "bit-perfect confirmed". Current evidence model:
+> [`playback-fidelity.md`](playback-fidelity.md).
 
 ## Runtime Capability Rules
 
@@ -104,7 +116,7 @@ Computed from runtime mode + diagnostics, not optimistic route labels:
 |------|-----------|
 | `supportsExclusiveUsbOwnership` | Direct USB experimental path active + USB interfaces claimed |
 | `supportsDirectSampleRateSwitching` | Direct USB active + reported output rate matches requested track rate |
-| `supportsVerifiedBitPerfect` | Direct USB active + format/rate match + clock verified + PCM/DSD wire payload audit passed (`AndroidDirectUsbDebugState.bit_perfect_verified`) |
+| `supportsVerifiedBitPerfect` | Legacy display flag. For direct USB: active + format/rate match + clock verified + PCM/DSD payload audit + transport continuity (`AndroidDirectUsbDebugState.bit_perfect_verified`); other output strategies use their own passthrough/rate checks. Does not include source-to-wire identity |
 | `supportsAndroidManagedHighResOnly` | `DAP_INTERNAL_HIGH_RES` active |
 | `supportsInternalDapPathOnly` | `DAP_INTERNAL_HIGH_RES` without attached USB DAC |
 

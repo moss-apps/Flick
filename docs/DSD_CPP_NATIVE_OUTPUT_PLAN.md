@@ -1,5 +1,12 @@
 # Native DSD via C++ ALSA Backend — Planning Document
 
+> **Superseded historical draft. Do not implement.** The SELinux/tinyalsa route
+> described here was ruled out on the target DAP. The current native-DSD path
+> uses the vendor `libsmartaudioservice.so` offload shim, with runtime probing
+> and fallback. See [`DSD_ARCHITECTURE.md`](DSD_ARCHITECTURE.md),
+> [`audio/playback-fidelity.md`](audio/playback-fidelity.md), and
+> [`audio/dsd-native-dap-plan.md`](audio/dsd-native-dap-plan.md).
+
 ## Problem
 
 The HiBy R4's HAL does not expose `AudioFormat.ENCODING_DSD` through the public
