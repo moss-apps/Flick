@@ -63,10 +63,9 @@ class _PlayerLayoutSettingsScreenState
     final backgroundStyle = ImmersiveBackgroundStyleX.fromStorageValue(
       appPrefs.immersiveBackgroundStyle,
     );
-    final copy = l10n;
 
     return SettingsScaffold(
-      title: copy.playerLayout,
+      title: l10n.playerLayout,
       initialSection: widget.initialSection,
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -81,13 +80,13 @@ class _PlayerLayoutSettingsScreenState
                 : backgroundStyle == ImmersiveBackgroundStyle.fluid,
           ),
           const SizedBox(height: AppConstants.spacingLg),
-          SettingsSectionHeader(copy.layoutMode, sectionId: 'layoutMode'),
+          SettingsSectionHeader(l10n.layoutMode, sectionId: 'layoutMode'),
           SettingsCard(
             children: [
               SelectionSetting(
                 icon: Icons.fit_screen_rounded,
-                title: PlayerScreenMode.immersive.labelFor(copy),
-                subtitle: PlayerScreenMode.immersive.descriptionFor(copy),
+                title: PlayerScreenMode.immersive.labelFor(l10n),
+                subtitle: PlayerScreenMode.immersive.descriptionFor(l10n),
                 selected: playerScreenMode == PlayerScreenMode.immersive,
                 onTap: () => ref
                     .read(playerScreenModeProvider.notifier)
@@ -96,8 +95,8 @@ class _PlayerLayoutSettingsScreenState
               const SettingsDivider(),
               SelectionSetting(
                 icon: Icons.rounded_corner_rounded,
-                title: PlayerScreenMode.artworkCard.labelFor(copy),
-                subtitle: PlayerScreenMode.artworkCard.descriptionFor(copy),
+                title: PlayerScreenMode.artworkCard.labelFor(l10n),
+                subtitle: PlayerScreenMode.artworkCard.descriptionFor(l10n),
                 selected: playerScreenMode == PlayerScreenMode.artworkCard,
                 onTap: () => ref
                     .read(playerScreenModeProvider.notifier)
@@ -106,12 +105,10 @@ class _PlayerLayoutSettingsScreenState
             ],
           ),
           const SizedBox(height: AppConstants.spacingLg),
-          SettingsSectionHeader(
-            'Customize layout',
-            sectionId: _linkedMode == null
-                ? 'customize'
-                : widget.initialSection,
-          ),
+          if (isArtworkCard)
+            SettingsSectionHeader(l10n.artworkCard, sectionId: 'artworkCard')
+          else
+            SettingsSectionHeader(l10n.immersive, sectionId: 'immersive'),
           SettingsCard(
             children: [
               Padding(
@@ -124,7 +121,7 @@ class _PlayerLayoutSettingsScreenState
                         for (final mode in PlayerScreenMode.values)
                           ButtonSegment(
                             value: mode,
-                            label: Text(mode.labelFor(copy)),
+                            label: Text(mode.labelFor(l10n)),
                           ),
                       ],
                       selected: {editMode},
@@ -136,11 +133,11 @@ class _PlayerLayoutSettingsScreenState
                       segments: [
                         ButtonSegment(
                           value: PlayerLayoutOrientation.portrait,
-                          label: Text(copy.portrait),
+                          label: Text(l10n.portrait),
                         ),
                         ButtonSegment(
                           value: PlayerLayoutOrientation.landscape,
-                          label: Text(copy.landscape),
+                          label: Text(l10n.landscape),
                         ),
                       ],
                       selected: {editOrientation},
@@ -154,8 +151,8 @@ class _PlayerLayoutSettingsScreenState
               if (isArtworkCard) ...[
                 ToggleSetting(
                   icon: LucideIcons.waves,
-                  title: copy.fluidBackground,
-                  subtitle: copy.fluidBackgroundSubtitle,
+                  title: l10n.fluidBackground,
+                  subtitle: l10n.fluidBackgroundSubtitle,
                   value: appPrefs.artworkCardFluidEnabled,
                   onChanged: (value) => unawaited(_setArtworkCardFluid(value)),
                 ),
@@ -163,27 +160,27 @@ class _PlayerLayoutSettingsScreenState
                   const SettingsDivider(),
                   NavigationSetting(
                     icon: LucideIcons.download,
-                    title: copy.installDiffuse,
-                    subtitle: copy.installDiffuseSubtitle,
+                    title: l10n.installDiffuse,
+                    subtitle: l10n.installDiffuseSubtitle,
                     onTap: () => showDiffuseInstallSheet(context),
                   ),
                 ],
                 const SettingsDivider(),
                 ToggleSetting(
                   icon: LucideIcons.shieldCheck,
-                  title: copy.bitPerfectCapsule,
-                  subtitle: copy.replaceAlbumNameWithAVerified,
+                  title: l10n.bitPerfectCapsule,
+                  subtitle: l10n.replaceAlbumNameWithAVerified,
                   value: appPrefs.replaceAlbumWithBitPerfectCapsule,
                   onChanged: prefsNotifier.setReplaceAlbumWithBitPerfectCapsule,
                 ),
               ] else
                 SliderSetting(
                   icon: LucideIcons.clock,
-                  title: copy.autoFullView,
-                  subtitle: copy.autoShowFullViewAfterInactivity,
+                  title: l10n.autoFullView,
+                  subtitle: l10n.autoShowFullViewAfterInactivity,
                   value: appPrefs.immersiveAutoFullViewSeconds.toDouble(),
                   displayValue: appPrefs.immersiveAutoFullViewSeconds == 0
-                      ? copy.off
+                      ? l10n.off
                       : '${appPrefs.immersiveAutoFullViewSeconds}s',
                   min: 0,
                   max: 15,

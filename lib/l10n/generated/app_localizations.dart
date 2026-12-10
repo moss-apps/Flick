@@ -1237,18 +1237,6 @@ abstract class AppLocalizations {
   /// **'Adjust audio frequencies'**
   String get adjustAudioFrequencies;
 
-  /// lib/features/settings/screens/player_layout_settings_screen.dart:256
-  ///
-  /// In en, this message translates to:
-  /// **'Adjust metadata text size in artwork card mode'**
-  String get adjustMetadataTextSizeInArtwork;
-
-  /// lib/features/settings/screens/player_layout_settings_screen.dart:133
-  ///
-  /// In en, this message translates to:
-  /// **'Adjust metadata text size in immersive mode'**
-  String get adjustMetadataTextSizeInImmersive;
-
   /// lib/features/manual/data/manual_data.dart
   ///
   /// In en, this message translates to:
@@ -3679,12 +3667,6 @@ abstract class AppLocalizations {
   /// **'Content & Controls'**
   String get contentControls;
 
-  /// lib/features/player/widgets/player_layout_sheet.dart:228
-  ///
-  /// In en, this message translates to:
-  /// **'Content placement'**
-  String get contentPlacement;
-
   /// lib/features/settings/screens/player_layout_settings_screen.dart:271
   ///
   /// In en, this message translates to:
@@ -5719,53 +5701,11 @@ abstract class AppLocalizations {
   /// **'Display'**
   String get display;
 
-  /// lib/features/settings/screens/player_layout_settings_screen.dart:205
-  ///
-  /// In en, this message translates to:
-  /// **'Display file format and bitrate in immersive mode'**
-  String get displayFileFormatAndBitrateIn;
-
-  /// lib/features/settings/screens/player_layout_settings_screen.dart:343
-  ///
-  /// In en, this message translates to:
-  /// **'Display file format and bitrate in artwork card mode'**
-  String get displayFileFormatAndBitrateIn2;
-
   /// lib/features/settings/screens/bottom_bar_settings_screen.dart:307
   ///
   /// In en, this message translates to:
   /// **'Display text labels below icons'**
   String get displayTextLabelsBelowIcons;
-
-  /// lib/features/settings/screens/player_layout_settings_screen.dart:330
-  ///
-  /// In en, this message translates to:
-  /// **'Display the album name in artwork card mode'**
-  String get displayTheAlbumNameInArtwork;
-
-  /// lib/features/settings/screens/player_layout_settings_screen.dart:318
-  ///
-  /// In en, this message translates to:
-  /// **'Display the artist name in artwork card mode'**
-  String get displayTheArtistNameInArtwork;
-
-  /// lib/features/settings/screens/player_layout_settings_screen.dart:193
-  ///
-  /// In en, this message translates to:
-  /// **'Display the artist name in immersive mode'**
-  String get displayTheArtistNameInImmersive;
-
-  /// lib/features/settings/screens/player_layout_settings_screen.dart:306
-  ///
-  /// In en, this message translates to:
-  /// **'Display the track title in artwork card mode'**
-  String get displayTheTrackTitleInArtwork;
-
-  /// lib/features/settings/screens/player_layout_settings_screen.dart:181
-  ///
-  /// In en, this message translates to:
-  /// **'Display the track title in immersive mode'**
-  String get displayTheTrackTitleInImmersive;
 
   /// lib/features/settings/screens/orbit_settings_screen.dart:63
   ///
@@ -5844,12 +5784,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Double-tap to reset this band'**
   String get doubleTapToResetThisBand;
-
-  /// lib/features/player/widgets/player_layout_sheet.dart:566
-  ///
-  /// In en, this message translates to:
-  /// **'{arg1} down'**
-  String down(Object arg1);
 
   /// lib/features/settings/screens/app_info_settings_screen.dart:145
   ///
@@ -6810,12 +6744,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Fixed center frequencies with a {arg1} dB range. Tap to interact.'**
   String fixedCenterFrequenciesWithADb(Object arg1);
-
-  /// lib/features/player/widgets/player_layout_sheet.dart:1200
-  ///
-  /// In en, this message translates to:
-  /// **'FLAC · 24-bit / 96 kHz'**
-  String get flac24Bit96Khz;
 
   /// lib/services/eq_preset_service.dart:280
   ///
@@ -8293,6 +8221,12 @@ abstract class AppLocalizations {
   /// **'Layout mode, sizing, and quick actions'**
   String get layoutModeSizingAndQuickActions;
 
+  /// Sample track title in the player layout preview.
+  ///
+  /// In en, this message translates to:
+  /// **'Midnight City'**
+  String get layoutPreviewSongTitle;
+
   /// lib/features/settings/screens/bluetooth_settings_screen.dart:497
   ///
   /// In en, this message translates to:
@@ -9180,12 +9114,6 @@ abstract class AppLocalizations {
   /// **'Midnight Dreams'**
   String get midnightDreams;
 
-  /// lib/features/player/widgets/player_layout_sheet.dart:914
-  ///
-  /// In en, this message translates to:
-  /// **'Midnight Signal'**
-  String get midnightSignal;
-
   /// lib/app/app.dart:402
   ///
   /// In en, this message translates to:
@@ -9251,12 +9179,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'MinimServer · Serviio · Kodi'**
   String get minimserverServiioKodi;
-
-  /// lib/features/player/widgets/player_layout_sheet.dart:1187
-  ///
-  /// In en, this message translates to:
-  /// **'Mirror Test'**
-  String get mirrorTest;
 
   /// lib/features/settings/screens/visualizer_settings_screen.dart:103
   ///
@@ -9959,12 +9881,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No servers connected'**
   String get noServersConnected;
-
-  /// lib/features/settings/screens/player_layout_settings_screen.dart:701
-  ///
-  /// In en, this message translates to:
-  /// **'No song playing'**
-  String get noSongPlaying;
 
   /// lib/features/folders/screens/folders_screen.dart:1362
   ///
@@ -12390,18 +12306,6 @@ abstract class AppLocalizations {
   /// **'Scale of the centered, focused song card'**
   String get scaleOfTheCenteredFocusedSong;
 
-  /// lib/features/settings/screens/player_layout_settings_screen.dart:240
-  ///
-  /// In en, this message translates to:
-  /// **'Scale the album art card'**
-  String get scaleTheAlbumArtCard;
-
-  /// lib/features/settings/screens/player_layout_settings_screen.dart:165
-  ///
-  /// In en, this message translates to:
-  /// **'Scale the full-view album art card'**
-  String get scaleTheFullViewAlbumArt;
-
   /// lib/features/settings/screens/widget_settings_screen.dart:236
   ///
   /// In en, this message translates to:
@@ -12906,24 +12810,6 @@ abstract class AppLocalizations {
   /// **'Sharp (recommended)'**
   String get sharpRecommended;
 
-  /// lib/features/settings/screens/player_layout_settings_screen.dart:149
-  ///
-  /// In en, this message translates to:
-  /// **'Shift metadata text up or down'**
-  String get shiftMetadataTextUpOrDown;
-
-  /// lib/features/settings/screens/player_layout_settings_screen.dart:289
-  ///
-  /// In en, this message translates to:
-  /// **'Shift only the album art up or down'**
-  String get shiftOnlyTheAlbumArtUp;
-
-  /// lib/features/settings/screens/player_layout_settings_screen.dart:272
-  ///
-  /// In en, this message translates to:
-  /// **'Shift only the song details up or down'**
-  String get shiftOnlyTheSongDetailsUp;
-
   /// lib/features/settings/screens/playback_display_settings_screen.dart:86
   ///
   /// In en, this message translates to:
@@ -13127,12 +13013,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Show the floating mini-player pill on screens'**
   String get showTheFloatingMiniPlayerPill;
-
-  /// lib/features/settings/screens/player_layout_settings_screen.dart:355
-  ///
-  /// In en, this message translates to:
-  /// **'Show the glass frame around album art'**
-  String get showTheGlassFrameAroundAlbum;
 
   /// lib/features/settings/screens/ui_customization_settings_screen.dart:30
   ///
@@ -15507,12 +15387,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Unsaved Changes'**
   String get unsavedChanges;
-
-  /// lib/features/player/widgets/player_layout_sheet.dart:566
-  ///
-  /// In en, this message translates to:
-  /// **'{arg1} up'**
-  String up(Object arg1);
 
   /// lib/features/queue/screens/queue_screen.dart:141
   ///

@@ -35,24 +35,23 @@ class PlayerLayoutProfileEditor extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final copy = l10n;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        _sectionTitle(copy.metadata),
-        _buildMetadataSection(copy),
+        _sectionTitle(l10n.metadata),
+        _buildMetadataSection(),
         const SizedBox(height: 14),
-        _sectionTitle(copy.artwork),
-        _buildArtworkSection(copy),
+        _sectionTitle(l10n.artwork),
+        _buildArtworkSection(),
         const SizedBox(height: 14),
-        _buildQuickActionsSection(context, copy),
+        _buildQuickActionsSection(context),
         const SizedBox(height: 14),
-        _sectionTitle(copy.progressBar),
+        _sectionTitle(l10n.progressBar),
         _buildProgressSection(),
         const SizedBox(height: 14),
         _sectionTitle('Media controls'),
-        _buildControlsSection(copy),
+        _buildControlsSection(),
         const SizedBox(height: 14),
         _sectionTitle('Vertical spacing'),
         _buildSpacingSection(),
@@ -62,7 +61,7 @@ class PlayerLayoutProfileEditor extends StatelessWidget {
           child: TextButton.icon(
             onPressed: onReset,
             icon: const Icon(Icons.restart_alt_rounded, size: 18),
-            label: Text(copy.reset),
+            label: Text(l10n.reset),
           ),
         ),
       ],
@@ -73,13 +72,13 @@ class PlayerLayoutProfileEditor extends StatelessWidget {
   // Metadata
   // ---------------------------------------------------------------------------
 
-  Widget _buildMetadataSection(AppLocalizations copy) {
+  Widget _buildMetadataSection() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
         _toggleRow(
-          copy.showTitle,
+          l10n.showTitle,
           profile.showTitle,
           (value) => _update(profile.copyWith(showTitle: value)),
         ),
@@ -93,13 +92,13 @@ class PlayerLayoutProfileEditor extends StatelessWidget {
           (value) => _update(profile.copyWith(titleScale: value)),
         ),
         _textAlignmentRow(
-          copy.title,
+          l10n.title,
           profile.titleAlignment,
           (value) => _update(profile.copyWith(titleAlignment: value)),
         ),
         const SizedBox(height: 8),
         _toggleRow(
-          copy.showArtist,
+          l10n.showArtist,
           profile.showArtist,
           (value) => _update(profile.copyWith(showArtist: value)),
         ),
@@ -113,13 +112,13 @@ class PlayerLayoutProfileEditor extends StatelessWidget {
           (value) => _update(profile.copyWith(artistScale: value)),
         ),
         _textAlignmentRow(
-          copy.artist,
+          l10n.artist,
           profile.artistAlignment,
           (value) => _update(profile.copyWith(artistAlignment: value)),
         ),
         const SizedBox(height: 8),
         _toggleRow(
-          copy.showAlbum,
+          l10n.showAlbum,
           profile.showAlbum,
           (value) => _update(profile.copyWith(showAlbum: value)),
         ),
@@ -133,13 +132,13 @@ class PlayerLayoutProfileEditor extends StatelessWidget {
           (value) => _update(profile.copyWith(albumScale: value)),
         ),
         _textAlignmentRow(
-          copy.album,
+          l10n.album,
           profile.albumAlignment,
           (value) => _update(profile.copyWith(albumAlignment: value)),
         ),
         const SizedBox(height: 8),
         _sliderRow(
-          copy.textPlacement,
+          l10n.textPlacement,
           profile.textVerticalOffset,
           -80,
           80,
@@ -155,14 +154,14 @@ class PlayerLayoutProfileEditor extends StatelessWidget {
   // Artwork
   // ---------------------------------------------------------------------------
 
-  Widget _buildArtworkSection(AppLocalizations copy) {
+  Widget _buildArtworkSection() {
     if (!_isArtwork) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
           _sliderRow(
-            copy.fullViewCardSize,
+            l10n.fullViewCardSize,
             profile.immersiveFullViewScale,
             0.6,
             1.5,
@@ -178,7 +177,7 @@ class PlayerLayoutProfileEditor extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         _sliderRow(
-          copy.artworkSize,
+          l10n.artworkSize,
           profile.artworkScale,
           0.5,
           1.5,
@@ -187,7 +186,7 @@ class PlayerLayoutProfileEditor extends StatelessWidget {
           (value) => _update(profile.copyWith(artworkScale: value)),
         ),
         _sliderRow(
-          copy.artworkPlacement,
+          l10n.artworkPlacement,
           profile.artworkVerticalOffset,
           -96,
           96,
@@ -196,7 +195,7 @@ class PlayerLayoutProfileEditor extends StatelessWidget {
           (value) => _update(profile.copyWith(artworkVerticalOffset: value)),
         ),
         _toggleRow(
-          copy.showFrame,
+          l10n.showFrame,
           profile.showFrame,
           (value) => _update(profile.copyWith(showFrame: value)),
         ),
@@ -208,69 +207,66 @@ class PlayerLayoutProfileEditor extends StatelessWidget {
   // Quick actions & file info
   // ---------------------------------------------------------------------------
 
-  Widget _buildQuickActionsSection(
-    BuildContext context,
-    AppLocalizations copy,
-  ) {
+  Widget _buildQuickActionsSection(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
         if (inlineActionChips)
-          _sectionTitle(copy.quickActions)
+          _sectionTitle(l10n.quickActions)
         else
-          SettingsSectionHeader(copy.quickActions, sectionId: 'quickActions'),
+          SettingsSectionHeader(l10n.quickActions, sectionId: 'quickActions'),
         _toggleRow(
-          copy.showFileInfo,
+          l10n.showFileInfo,
           profile.showFileInfo,
           (value) => _update(profile.copyWith(showFileInfo: value)),
         ),
         if (inlineActionChips) ...[
           _slotChips(
-            copy.leftTop,
+            l10n.leftTop,
             profile.leftTopAction,
             (action) => _update(profile.copyWith(leftTopAction: action)),
           ),
           _slotChips(
-            copy.leftBottom,
+            l10n.leftBottom,
             profile.leftAction,
             (action) => _update(profile.copyWith(leftAction: action)),
           ),
           _slotChips(
-            copy.rightTop,
+            l10n.rightTop,
             profile.rightTopAction,
             (action) => _update(profile.copyWith(rightTopAction: action)),
           ),
           _slotChips(
-            copy.rightBottom,
+            l10n.rightBottom,
             profile.rightAction,
             (action) => _update(profile.copyWith(rightAction: action)),
           ),
         ] else ...[
           _actionPickerRow(
             context,
-            copy.leftTopButton,
+            l10n.leftTopButton,
             profile.leftTopAction,
             (action) => _update(profile.copyWith(leftTopAction: action)),
           ),
           const SettingsDivider(),
           _actionPickerRow(
             context,
-            copy.leftBottomButton,
+            l10n.leftBottomButton,
             profile.leftAction,
             (action) => _update(profile.copyWith(leftAction: action)),
           ),
           const SettingsDivider(),
           _actionPickerRow(
             context,
-            copy.rightTopButton,
+            l10n.rightTopButton,
             profile.rightTopAction,
             (action) => _update(profile.copyWith(rightTopAction: action)),
           ),
           const SettingsDivider(),
           _actionPickerRow(
             context,
-            copy.rightBottomButton,
+            l10n.rightBottomButton,
             profile.rightAction,
             (action) => _update(profile.copyWith(rightAction: action)),
           ),
@@ -326,7 +322,6 @@ class PlayerLayoutProfileEditor extends StatelessWidget {
     PlayerActionButton current,
     ValueChanged<PlayerActionButton> onChanged,
   ) {
-    final copy = l10n;
     return Padding(
       padding: const EdgeInsets.only(top: 8),
       child: Column(
@@ -343,7 +338,7 @@ class PlayerLayoutProfileEditor extends StatelessWidget {
                   Padding(
                     padding: const EdgeInsets.only(right: 6),
                     child: ChoiceChip(
-                      label: Text(action.labelFor(copy)),
+                      label: Text(action.labelFor(l10n)),
                       selected: action == current,
                       visualDensity: VisualDensity.compact,
                       onSelected: (_) => onChanged(action),
@@ -363,11 +358,10 @@ class PlayerLayoutProfileEditor extends StatelessWidget {
     PlayerActionButton current,
     ValueChanged<PlayerActionButton> onChanged,
   ) {
-    final copy = l10n;
     return NavigationSetting(
       icon: current.icon,
       title: label,
-      subtitle: current.labelFor(copy),
+      subtitle: current.labelFor(l10n),
       onTap: () => _pickAction(context, label, current, onChanged),
     );
   }
@@ -378,19 +372,18 @@ class PlayerLayoutProfileEditor extends StatelessWidget {
     PlayerActionButton current,
     ValueChanged<PlayerActionButton> onChanged,
   ) async {
-    final copy = l10n;
     final selected = await Navigator.of(context).push<PlayerActionButton>(
       MaterialPageRoute<PlayerActionButton>(
         builder: (pickerContext) {
           return Scaffold(
-            appBar: AppBar(title: Text(copy.chooseAction.toUpperCase())),
+            appBar: AppBar(title: Text(l10n.chooseAction.toUpperCase())),
             body: ListView.builder(
               itemCount: PlayerActionButton.values.length,
               itemBuilder: (context, index) {
                 final action = PlayerActionButton.values[index];
                 return ListTile(
                   leading: Icon(action.icon),
-                  title: Text(action.labelFor(copy)),
+                  title: Text(action.labelFor(l10n)),
                   trailing: action == current
                       ? const Icon(Icons.check_rounded)
                       : null,
@@ -410,7 +403,6 @@ class PlayerLayoutProfileEditor extends StatelessWidget {
   // ---------------------------------------------------------------------------
 
   Widget _buildProgressSection() {
-    final copy = l10n;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
@@ -441,7 +433,7 @@ class PlayerLayoutProfileEditor extends StatelessWidget {
           'Duration format',
           profile.durationFormat,
           [
-            (PlayerDurationFormatMode.auto, copy.automatic),
+            (PlayerDurationFormatMode.auto, l10n.automatic),
             (PlayerDurationFormatMode.compact, 'Compact'),
             (PlayerDurationFormatMode.alwaysHours, 'Always hours'),
           ],
@@ -455,7 +447,7 @@ class PlayerLayoutProfileEditor extends StatelessWidget {
   // Media controls
   // ---------------------------------------------------------------------------
 
-  Widget _buildControlsSection(AppLocalizations copy) {
+  Widget _buildControlsSection() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
@@ -491,10 +483,10 @@ class PlayerLayoutProfileEditor extends StatelessWidget {
           'Alignment',
           profile.controlsAlignment,
           [
-            (PlayerControlsAlignment.adaptive, copy.adaptive),
-            (PlayerControlsAlignment.left, copy.left),
-            (PlayerControlsAlignment.center, copy.center),
-            (PlayerControlsAlignment.right, copy.right),
+            (PlayerControlsAlignment.adaptive, l10n.adaptive),
+            (PlayerControlsAlignment.left, l10n.left),
+            (PlayerControlsAlignment.center, l10n.center),
+            (PlayerControlsAlignment.right, l10n.right),
             (PlayerControlsAlignment.spread, 'Spread'),
           ],
           (value) => _update(profile.copyWith(controlsAlignment: value)),
@@ -692,11 +684,10 @@ class PlayerLayoutProfileEditor extends StatelessWidget {
     PlayerTextAlignment value,
     ValueChanged<PlayerTextAlignment> onChanged,
   ) {
-    final copy = l10n;
     return _choiceRow<PlayerTextAlignment>(label, value, [
-      (PlayerTextAlignment.left, copy.left),
-      (PlayerTextAlignment.center, copy.center),
-      (PlayerTextAlignment.right, copy.right),
+      (PlayerTextAlignment.left, l10n.left),
+      (PlayerTextAlignment.center, l10n.center),
+      (PlayerTextAlignment.right, l10n.right),
     ], onChanged);
   }
 

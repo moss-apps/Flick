@@ -701,14 +701,6 @@ class AppLocalizationsEs extends AppLocalizations {
   String get adjustAudioFrequencies => 'Ajustar las frecuencias de audio';
 
   @override
-  String get adjustMetadataTextSizeInArtwork =>
-      'Ajusta el tamaño del texto de los metadatos en el modo de tarjeta con ilustración';
-
-  @override
-  String get adjustMetadataTextSizeInImmersive =>
-      'Ajusta el tamaño del texto de los metadatos en el modo inmersivo';
-
-  @override
   String get adjustPlaybackSpeed05x =>
       'Ajusta la velocidad de reproducción (0.5x–2x) desde el control de velocidad. Se conserva el tono.';
 
@@ -2146,9 +2138,6 @@ class AppLocalizationsEs extends AppLocalizations {
   String get contentControls => 'Contenido y controles';
 
   @override
-  String get contentPlacement => 'Ubicación del contenido';
-
-  @override
   String get contentPlacement2 => 'Ubicación del contenido';
 
   @override
@@ -3363,36 +3352,8 @@ class AppLocalizationsEs extends AppLocalizations {
   String get display => 'Pantalla';
 
   @override
-  String get displayFileFormatAndBitrateIn =>
-      'Mostrar el formato de archivo y la tasa de bits en el modo inmersivo';
-
-  @override
-  String get displayFileFormatAndBitrateIn2 =>
-      'Mostrar el formato de archivo y la tasa de bits en el modo de tarjeta con portada';
-
-  @override
   String get displayTextLabelsBelowIcons =>
       'Mostrar etiquetas de texto debajo de los íconos';
-
-  @override
-  String get displayTheAlbumNameInArtwork =>
-      'Mostrar el nombre del álbum en el modo de tarjeta con portada';
-
-  @override
-  String get displayTheArtistNameInArtwork =>
-      'Mostrar el nombre del artista en el modo de tarjeta con portada';
-
-  @override
-  String get displayTheArtistNameInImmersive =>
-      'Mostrar el nombre del artista en el modo inmersivo';
-
-  @override
-  String get displayTheTrackTitleInArtwork =>
-      'Mostrar el título de la pista en el modo de tarjeta con portada';
-
-  @override
-  String get displayTheTrackTitleInImmersive =>
-      'Mostrar el título de la pista en el modo inmersivo';
 
   @override
   String get distanceBetweenSongsAlongTheArc =>
@@ -3438,11 +3399,6 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get doubleTapToResetThisBand =>
       'Toca dos veces para restablecer esta banda';
-
-  @override
-  String down(Object arg1) {
-    return '$arg1 abajo';
-  }
 
   @override
   String get downloadTheLatestApkFromFlick =>
@@ -4046,9 +4002,6 @@ class AppLocalizationsEs extends AppLocalizations {
   String fixedCenterFrequenciesWithADb(Object arg1) {
     return 'Frecuencias centrales fijas con un rango de $arg1 dB. Toca para interactuar.';
   }
-
-  @override
-  String get flac24Bit96Khz => 'FLAC · 24 bits / 96 kHz';
 
   @override
   String get flat => 'Plano';
@@ -4934,6 +4887,9 @@ class AppLocalizationsEs extends AppLocalizations {
       'Modo de diseño, tamaño y acciones rápidas';
 
   @override
+  String get layoutPreviewSongTitle => 'Ciudad de la medianoche';
+
+  @override
   String get ldac330Kbps => 'LDAC 330 kbps';
 
   @override
@@ -5454,9 +5410,6 @@ class AppLocalizationsEs extends AppLocalizations {
   String get midnightDreams => 'Sueños de medianoche';
 
   @override
-  String get midnightSignal => 'Señal de medianoche';
-
-  @override
   String get milestone => 'Hito';
 
   @override
@@ -5491,9 +5444,6 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get minimserverServiioKodi => 'MinimServer · Serviio · Kodi';
-
-  @override
-  String get mirrorTest => 'Prueba de espejo';
 
   @override
   String get mirrored => 'En espejo';
@@ -5914,9 +5864,6 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get noServersConnected => 'No hay servidores conectados';
-
-  @override
-  String get noSongPlaying => 'No se está reproduciendo ninguna canción';
 
   @override
   String get noSongsFound => 'No se encontraron canciones';
@@ -7342,14 +7289,6 @@ class AppLocalizationsEs extends AppLocalizations {
       'Tamaño de la tarjeta de canción centrada y enfocada';
 
   @override
-  String get scaleTheAlbumArtCard =>
-      'Ajustar el tamaño de la tarjeta con portada';
-
-  @override
-  String get scaleTheFullViewAlbumArt =>
-      'Ajustar el tamaño de la tarjeta con portada en vista completa';
-
-  @override
   String get scalesWithWidgetSizeAutomatically =>
       'Se ajusta automáticamente al tamaño del widget';
 
@@ -7659,18 +7598,6 @@ class AppLocalizationsEs extends AppLocalizations {
   String get sharpRecommended => 'Nítido (recomendado)';
 
   @override
-  String get shiftMetadataTextUpOrDown =>
-      'Mover el texto de metadatos hacia arriba o abajo';
-
-  @override
-  String get shiftOnlyTheAlbumArtUp =>
-      'Mover solo la portada del álbum hacia arriba o abajo';
-
-  @override
-  String get shiftOnlyTheSongDetailsUp =>
-      'Mover solo los detalles de la canción hacia arriba o abajo';
-
-  @override
   String get showASystemOverlayMiniPlayer =>
       'Mostrar un minirreproductor superpuesto sobre otras apps';
 
@@ -7789,10 +7716,6 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get showTheFloatingMiniPlayerPill =>
       'Mostrar la pastilla flotante del minirreproductor en las pantallas';
-
-  @override
-  String get showTheGlassFrameAroundAlbum =>
-      'Mostrar el marco de vidrio alrededor de la portada del álbum';
 
   @override
   String get showTheGridOfShortcutCards =>
@@ -9281,11 +9204,6 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get unsavedChanges => 'Cambios sin guardar';
-
-  @override
-  String up(Object arg1) {
-    return '$arg1 arriba';
-  }
 
   @override
   String get upNext => 'A continuación';

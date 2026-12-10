@@ -134,9 +134,9 @@ class _PreviewLivePlayerState extends State<_PreviewLivePlayer> {
   Song get _song {
     final song = widget.song;
     if (song != null) return song;
-    return const Song(
+    return Song(
       id: 'layout_preview',
-      title: 'Midnight City',
+      title: l10n.layoutPreviewSongTitle,
       artist: 'M83',
       album: "Hurry Up, We're Dreaming",
       duration: Duration(minutes: 2, seconds: 34),
@@ -806,19 +806,25 @@ class _PlayerLayoutPreviewTileState extends State<PlayerLayoutPreviewTile> {
                         ),
                       ),
                     ),
-                    TextButton.icon(
-                      onPressed: open,
-                      icon: const Icon(Icons.open_in_full_rounded, size: 14),
-                      label: Text(l10n.fullscreen),
-                      style: TextButton.styleFrom(
-                        foregroundColor: Colors.white.withValues(alpha: 0.86),
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        minimumSize: const Size(0, 32),
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        textStyle: const TextStyle(
-                          fontFamily: 'GoogleSansFlex',
-                          fontSize: 11,
-                          fontWeight: FontWeight.w500,
+                    Flexible(
+                      child: TextButton.icon(
+                        onPressed: open,
+                        icon: const Icon(Icons.open_in_full_rounded, size: 14),
+                        label: Text(
+                          l10n.fullscreen,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        style: TextButton.styleFrom(
+                          foregroundColor: Colors.white.withValues(alpha: 0.86),
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          minimumSize: const Size(0, 32),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          textStyle: const TextStyle(
+                            fontFamily: 'GoogleSansFlex',
+                            fontSize: 11,
+                            fontWeight: FontWeight.w500,
+                          ),
                         ),
                       ),
                     ),

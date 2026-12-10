@@ -702,14 +702,6 @@ class AppLocalizationsTl extends AppLocalizations {
   String get adjustAudioFrequencies => 'Ayusin ang mga frequency ng tunog';
 
   @override
-  String get adjustMetadataTextSizeInArtwork =>
-      'Ayusin ang laki ng teksto ng metadata sa artwork card mode';
-
-  @override
-  String get adjustMetadataTextSizeInImmersive =>
-      'Ayusin ang laki ng teksto ng metadata sa immersive mode';
-
-  @override
   String get adjustPlaybackSpeed05x =>
       'Mas mabagal o mas mabilis? Sa speed control mo i-adjust ang playback mula 0.5x hanggang 2x. Hindi magbabago ang pitch.';
 
@@ -2146,9 +2138,6 @@ class AppLocalizationsTl extends AppLocalizations {
   String get contentControls => 'Nilalaman at mga kontrol';
 
   @override
-  String get contentPlacement => 'Puwesto ng nilalaman';
-
-  @override
   String get contentPlacement2 => 'Puwesto ng nilalaman';
 
   @override
@@ -3362,36 +3351,8 @@ class AppLocalizationsTl extends AppLocalizations {
   String get display => 'Pagpapakita';
 
   @override
-  String get displayFileFormatAndBitrateIn =>
-      'Ipakita ang file format at bitrate sa immersive mode';
-
-  @override
-  String get displayFileFormatAndBitrateIn2 =>
-      'Ipakita ang file format at bitrate sa artwork card mode';
-
-  @override
   String get displayTextLabelsBelowIcons =>
       'Ipakita ang mga label sa ilalim ng mga icon';
-
-  @override
-  String get displayTheAlbumNameInArtwork =>
-      'Ipakita ang pangalan ng album sa artwork card mode';
-
-  @override
-  String get displayTheArtistNameInArtwork =>
-      'Ipakita ang pangalan ng kumanta sa artwork card mode';
-
-  @override
-  String get displayTheArtistNameInImmersive =>
-      'Ipakita ang pangalan ng kumanta sa immersive mode';
-
-  @override
-  String get displayTheTrackTitleInArtwork =>
-      'Ipakita ang pamagat ng kanta sa artwork card mode';
-
-  @override
-  String get displayTheTrackTitleInImmersive =>
-      'Ipakita ang pamagat ng kanta sa immersive mode';
 
   @override
   String get distanceBetweenSongsAlongTheArc => 'Pagitan ng mga kanta sa kurba';
@@ -3436,11 +3397,6 @@ class AppLocalizationsTl extends AppLocalizations {
   @override
   String get doubleTapToResetThisBand =>
       'Pindutin nang dalawang beses upang i-reset ang band na ito';
-
-  @override
-  String down(Object arg1) {
-    return '$arg1 pababa';
-  }
 
   @override
   String get downloadTheLatestApkFromFlick =>
@@ -4040,9 +3996,6 @@ class AppLocalizationsTl extends AppLocalizations {
   String fixedCenterFrequenciesWithADb(Object arg1) {
     return 'Nakapirming center frequency na may saklaw na $arg1 dB. Pindutin upang baguhin.';
   }
-
-  @override
-  String get flac24Bit96Khz => 'FLAC · 24-bit / 96 kHz';
 
   @override
   String get flat => 'Pantay';
@@ -4928,6 +4881,9 @@ class AppLocalizationsTl extends AppLocalizations {
       'Mode ng ayos, laki, at mabilisang aksiyon';
 
   @override
+  String get layoutPreviewSongTitle => 'Midnight City';
+
+  @override
   String get ldac330Kbps => 'LDAC 330 kbps';
 
   @override
@@ -5446,9 +5402,6 @@ class AppLocalizationsTl extends AppLocalizations {
   String get midnightDreams => 'Mga panaginip sa hatinggabi';
 
   @override
-  String get midnightSignal => 'Signal ng hatinggabi';
-
-  @override
   String get milestone => 'Yugto ng tagumpay';
 
   @override
@@ -5483,9 +5436,6 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get minimserverServiioKodi => 'MinimServer · Serviio · Kodi';
-
-  @override
-  String get mirrorTest => 'Pagsubok ng salamin';
 
   @override
   String get mirrored => 'Nakasalamin';
@@ -5904,9 +5854,6 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get noServersConnected => 'Walang nakakonektang server';
-
-  @override
-  String get noSongPlaying => 'Walang tumutugtog na kanta';
 
   @override
   String get noSongsFound => 'Walang nahanap na kanta';
@@ -7334,14 +7281,6 @@ class AppLocalizationsTl extends AppLocalizations {
       'Sukat ng nakagitna at nakatutok na card ng kanta';
 
   @override
-  String get scaleTheAlbumArtCard =>
-      'Baguhin ang sukat ng card ng larawan ng album';
-
-  @override
-  String get scaleTheFullViewAlbumArt =>
-      'Baguhin ang sukat ng card ng album sa buong tanaw';
-
-  @override
   String get scalesWithWidgetSizeAutomatically =>
       'Awtomatikong umaayon sa laki ng widget';
 
@@ -7649,18 +7588,6 @@ class AppLocalizationsTl extends AppLocalizations {
   String get sharpRecommended => 'Matalas (inirerekomenda)';
 
   @override
-  String get shiftMetadataTextUpOrDown =>
-      'Iusog pataas o pababa ang teksto ng metadata';
-
-  @override
-  String get shiftOnlyTheAlbumArtUp =>
-      'Larawan lamang ng album ang iusog pataas o pababa';
-
-  @override
-  String get shiftOnlyTheSongDetailsUp =>
-      'Detalye lamang ng kanta ang iusog pataas o pababa';
-
-  @override
   String get showASystemOverlayMiniPlayer =>
       'Ipakita ang mini player bilang system overlay sa ibabaw ng ibang app';
 
@@ -7779,10 +7706,6 @@ class AppLocalizationsTl extends AppLocalizations {
   @override
   String get showTheFloatingMiniPlayerPill =>
       'Ipakita ang lumulutang na mini player sa mga pahina';
-
-  @override
-  String get showTheGlassFrameAroundAlbum =>
-      'Ipakita ang mala-salaming frame sa paligid ng larawan ng album';
 
   @override
   String get showTheGridOfShortcutCards =>
@@ -9268,11 +9191,6 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get unsavedChanges => 'Mga pagbabagong hindi pa na-save';
-
-  @override
-  String up(Object arg1) {
-    return '$arg1 pagtaas';
-  }
 
   @override
   String get upNext => 'Susunod';
