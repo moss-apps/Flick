@@ -12,11 +12,9 @@ import 'package:flick/services/player_service.dart' show VolumeTier;
 import 'package:flick/l10n/l10n.dart';
 import 'package:flick/widgets/uac2/volume_slider_interaction.dart';
 
-VoidCallback? showIsoVolumePopup(BuildContext context, GlobalKey buttonKey) {
-  final buttonContext = buttonKey.currentContext;
-  if (buttonContext == null) return null;
-
-  final renderBox = buttonContext.findRenderObject() as RenderBox;
+VoidCallback? showIsoVolumePopup(BuildContext buttonContext) {
+  final renderBox = buttonContext.findRenderObject();
+  if (renderBox is! RenderBox || !renderBox.hasSize) return null;
   final buttonSize = renderBox.size;
   final buttonPosition = renderBox.localToGlobal(Offset.zero);
   final screenSize = MediaQuery.of(buttonContext).size;
