@@ -639,12 +639,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get adjustAudioFrequencies => '调整音频频率';
 
   @override
-  String get adjustMetadataTextSizeInArtwork => '调整封面卡片模式下的元数据文字大小';
-
-  @override
-  String get adjustMetadataTextSizeInImmersive => '调整沉浸模式下的元数据文字大小';
-
-  @override
   String get adjustPlaybackSpeed05x => '在倍速控制中调整播放速度（0.5x–2x），音高保持不变。';
 
   @override
@@ -1972,9 +1966,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get contentControls => '内容与控件';
 
   @override
-  String get contentPlacement => '内容位置';
-
-  @override
   String get contentPlacement2 => '内容位置';
 
   @override
@@ -3078,28 +3069,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get display => '显示';
 
   @override
-  String get displayFileFormatAndBitrateIn => '在沉浸模式下显示文件格式与码率';
-
-  @override
-  String get displayFileFormatAndBitrateIn2 => '在封面卡片模式下显示文件格式与码率';
-
-  @override
   String get displayTextLabelsBelowIcons => '在图标下方显示文字标签';
-
-  @override
-  String get displayTheAlbumNameInArtwork => '在封面卡片模式下显示专辑名';
-
-  @override
-  String get displayTheArtistNameInArtwork => '在封面卡片模式下显示艺术家名';
-
-  @override
-  String get displayTheArtistNameInImmersive => '在沉浸模式下显示艺术家名';
-
-  @override
-  String get displayTheTrackTitleInArtwork => '在封面卡片模式下显示曲目标题';
-
-  @override
-  String get displayTheTrackTitleInImmersive => '在沉浸模式下显示曲目标题';
 
   @override
   String get distanceBetweenSongsAlongTheArc => '弧线上歌曲之间的距离';
@@ -3140,11 +3110,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get doubleTapToResetThisBand => '双击重置此频段';
-
-  @override
-  String down(Object arg1) {
-    return '下移 $arg1';
-  }
 
   @override
   String get downloadTheLatestApkFromFlick => '从 flick-player.site 下载最新的 APK';
@@ -3697,9 +3662,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String fixedCenterFrequenciesWithADb(Object arg1) {
     return '固定中心频率，范围 $arg1 dB。点按可交互。';
   }
-
-  @override
-  String get flac24Bit96Khz => 'FLAC · 24bit / 96kHz';
 
   @override
   String get flat => '平坦';
@@ -4517,6 +4479,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get layoutModeSizingAndQuickActions => '布局模式、尺寸与快捷操作';
 
   @override
+  String get layoutPreviewSongTitle => '午夜城市';
+
+  @override
   String get ldac330Kbps => 'LDAC 330 kbps';
 
   @override
@@ -5004,9 +4969,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get midnightDreams => '午夜之梦';
 
   @override
-  String get midnightSignal => '午夜信号';
-
-  @override
   String get milestone => '里程碑';
 
   @override
@@ -5040,9 +5002,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get minimserverServiioKodi => 'MinimServer · Serviio · Kodi';
-
-  @override
-  String get mirrorTest => '镜像测试';
 
   @override
   String get mirrored => '镜像';
@@ -5444,9 +5403,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get noServersConnected => '未连接服务器';
-
-  @override
-  String get noSongPlaying => '暂无播放';
 
   @override
   String get noSongsFound => '未找到歌曲';
@@ -6757,12 +6713,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get scaleOfTheCenteredFocusedSong => '居中聚焦歌曲卡片的缩放';
 
   @override
-  String get scaleTheAlbumArtCard => '缩放专辑封面卡片';
-
-  @override
-  String get scaleTheFullViewAlbumArt => '缩放全屏视图的专辑封面卡片';
-
-  @override
   String get scalesWithWidgetSizeAutomatically => '随小组件尺寸自动缩放';
 
   @override
@@ -7043,15 +6993,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get sharpRecommended => '锐利（推荐）';
 
   @override
-  String get shiftMetadataTextUpOrDown => '上下移动元数据文字';
-
-  @override
-  String get shiftOnlyTheAlbumArtUp => '仅上下移动专辑封面';
-
-  @override
-  String get shiftOnlyTheSongDetailsUp => '仅上下移动歌曲详情';
-
-  @override
   String get showASystemOverlayMiniPlayer => '在其他应用上层显示系统悬浮迷你播放器';
 
   @override
@@ -7153,9 +7094,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get showTheFloatingMiniPlayerPill => '在界面上显示悬浮迷你播放条';
-
-  @override
-  String get showTheGlassFrameAroundAlbum => '显示专辑封面周围的玻璃边框';
 
   @override
   String get showTheGridOfShortcutCards => '在主屏幕显示快捷卡片网格';
@@ -8483,11 +8421,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get unsavedChanges => '未保存的更改';
-
-  @override
-  String up(Object arg1) {
-    return '上移 $arg1';
-  }
 
   @override
   String get upNext => '即将播放';

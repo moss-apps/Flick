@@ -469,14 +469,6 @@
   "@adjustAudioFrequencies": {
     "description": "lib/features/settings/screens/audio_settings_screen.dart:63"
   },
-  "adjustMetadataTextSizeInArtwork": "Ajusta el tamaño del texto de los metadatos en el modo de tarjeta con ilustración",
-  "@adjustMetadataTextSizeInArtwork": {
-    "description": "lib/features/settings/screens/player_layout_settings_screen.dart:256"
-  },
-  "adjustMetadataTextSizeInImmersive": "Ajusta el tamaño del texto de los metadatos en el modo inmersivo",
-  "@adjustMetadataTextSizeInImmersive": {
-    "description": "lib/features/settings/screens/player_layout_settings_screen.dart:133"
-  },
   "adjustPlaybackSpeed05x": "Ajusta la velocidad de reproducción (0.5x–2x) desde el control de velocidad. Se conserva el tono.",
   "@adjustPlaybackSpeed05x": {
     "description": "lib/features/manual/data/manual_data.dart"
@@ -2260,10 +2252,6 @@
   "@contentControls": {
     "description": "lib/features/settings/widgets/mini_player_customization.dart:148"
   },
-  "contentPlacement": "Ubicación del contenido",
-  "@contentPlacement": {
-    "description": "lib/features/player/widgets/player_layout_sheet.dart:228"
-  },
   "contentPlacement2": "Ubicación del contenido",
   "@contentPlacement2": {
     "description": "lib/features/settings/screens/player_layout_settings_screen.dart:271"
@@ -3729,37 +3717,9 @@
   "@display": {
     "description": "lib/features/settings/screens/lyrics_settings_screen.dart:38"
   },
-  "displayFileFormatAndBitrateIn": "Mostrar el formato de archivo y la tasa de bits en el modo inmersivo",
-  "@displayFileFormatAndBitrateIn": {
-    "description": "lib/features/settings/screens/player_layout_settings_screen.dart:205"
-  },
-  "displayFileFormatAndBitrateIn2": "Mostrar el formato de archivo y la tasa de bits en el modo de tarjeta con portada",
-  "@displayFileFormatAndBitrateIn2": {
-    "description": "lib/features/settings/screens/player_layout_settings_screen.dart:343"
-  },
   "displayTextLabelsBelowIcons": "Mostrar etiquetas de texto debajo de los íconos",
   "@displayTextLabelsBelowIcons": {
     "description": "lib/features/settings/screens/bottom_bar_settings_screen.dart:307"
-  },
-  "displayTheAlbumNameInArtwork": "Mostrar el nombre del álbum en el modo de tarjeta con portada",
-  "@displayTheAlbumNameInArtwork": {
-    "description": "lib/features/settings/screens/player_layout_settings_screen.dart:330"
-  },
-  "displayTheArtistNameInArtwork": "Mostrar el nombre del artista en el modo de tarjeta con portada",
-  "@displayTheArtistNameInArtwork": {
-    "description": "lib/features/settings/screens/player_layout_settings_screen.dart:318"
-  },
-  "displayTheArtistNameInImmersive": "Mostrar el nombre del artista en el modo inmersivo",
-  "@displayTheArtistNameInImmersive": {
-    "description": "lib/features/settings/screens/player_layout_settings_screen.dart:193"
-  },
-  "displayTheTrackTitleInArtwork": "Mostrar el título de la pista en el modo de tarjeta con portada",
-  "@displayTheTrackTitleInArtwork": {
-    "description": "lib/features/settings/screens/player_layout_settings_screen.dart:306"
-  },
-  "displayTheTrackTitleInImmersive": "Mostrar el título de la pista en el modo inmersivo",
-  "@displayTheTrackTitleInImmersive": {
-    "description": "lib/features/settings/screens/player_layout_settings_screen.dart:181"
   },
   "distanceBetweenSongsAlongTheArc": "Distancia entre canciones a lo largo del arco",
   "@distanceBetweenSongsAlongTheArc": {
@@ -3812,15 +3772,6 @@
   "doubleTapToResetThisBand": "Toca dos veces para restablecer esta banda",
   "@doubleTapToResetThisBand": {
     "description": "lib/features/settings/screens/equalizer_screen.dart:1904"
-  },
-  "down": "{arg1} abajo",
-  "@down": {
-    "description": "lib/features/player/widgets/player_layout_sheet.dart:566",
-    "placeholders": {
-      "arg1": {
-        "type": "Object"
-      }
-    }
   },
   "downloadTheLatestApkFromFlick": "Descarga el APK más reciente desde flick-player.site",
   "@downloadTheLatestApkFromFlick": {
@@ -4640,10 +4591,6 @@
         "type": "Object"
       }
     }
-  },
-  "flac24Bit96Khz": "FLAC · 24 bits / 96 kHz",
-  "@flac24Bit96Khz": {
-    "description": "lib/features/player/widgets/player_layout_sheet.dart:1200"
   },
   "flat": "Plano",
   "@flat": {
@@ -5834,6 +5781,10 @@
   "@layoutModeSizingAndQuickActions": {
     "description": "lib/features/settings/screens/settings_screen.dart:126"
   },
+  "layoutPreviewSongTitle": "Ciudad de la medianoche",
+  "@layoutPreviewSongTitle": {
+    "description": "Sample track title in the player layout preview."
+  },
   "ldac330Kbps": "LDAC 330 kbps",
   "@ldac330Kbps": {
     "description": "lib/features/settings/screens/bluetooth_settings_screen.dart:497"
@@ -6522,10 +6473,6 @@
   "@midnightDreams": {
     "description": "lib/models/song.dart:318"
   },
-  "midnightSignal": "Señal de medianoche",
-  "@midnightSignal": {
-    "description": "lib/features/player/widgets/player_layout_sheet.dart:914"
-  },
   "milestone": "Hito",
   "@milestone": {
     "description": "lib/app/app.dart:402"
@@ -6574,10 +6521,6 @@
   "minimserverServiioKodi": "MinimServer · Serviio · Kodi",
   "@minimserverServiioKodi": {
     "description": "lib/features/settings/screens/network_server_edit_screen.dart:82"
-  },
-  "mirrorTest": "Prueba de espejo",
-  "@mirrorTest": {
-    "description": "lib/features/player/widgets/player_layout_sheet.dart:1187"
   },
   "mirrored": "En espejo",
   "@mirrored": {
@@ -7179,10 +7122,6 @@
   "noServersConnected": "No hay servidores conectados",
   "@noServersConnected": {
     "description": "lib/features/settings/screens/network_sources_screen.dart:190"
-  },
-  "noSongPlaying": "No se está reproduciendo ninguna canción",
-  "@noSongPlaying": {
-    "description": "lib/features/settings/screens/player_layout_settings_screen.dart:701"
   },
   "noSongsFound": "No se encontraron canciones",
   "@noSongsFound": {
@@ -9012,14 +8951,6 @@
   "@scaleOfTheCenteredFocusedSong": {
     "description": "lib/features/settings/screens/orbit_settings_screen.dart:114"
   },
-  "scaleTheAlbumArtCard": "Ajustar el tamaño de la tarjeta con portada",
-  "@scaleTheAlbumArtCard": {
-    "description": "lib/features/settings/screens/player_layout_settings_screen.dart:240"
-  },
-  "scaleTheFullViewAlbumArt": "Ajustar el tamaño de la tarjeta con portada en vista completa",
-  "@scaleTheFullViewAlbumArt": {
-    "description": "lib/features/settings/screens/player_layout_settings_screen.dart:165"
-  },
   "scalesWithWidgetSizeAutomatically": "Se ajusta automáticamente al tamaño del widget",
   "@scalesWithWidgetSizeAutomatically": {
     "description": "lib/features/settings/screens/widget_settings_screen.dart:236"
@@ -9419,18 +9350,6 @@
   "@sharpRecommended": {
     "description": "lib/features/settings/screens/orbit_settings_screen.dart:159"
   },
-  "shiftMetadataTextUpOrDown": "Mover el texto de metadatos hacia arriba o abajo",
-  "@shiftMetadataTextUpOrDown": {
-    "description": "lib/features/settings/screens/player_layout_settings_screen.dart:149"
-  },
-  "shiftOnlyTheAlbumArtUp": "Mover solo la portada del álbum hacia arriba o abajo",
-  "@shiftOnlyTheAlbumArtUp": {
-    "description": "lib/features/settings/screens/player_layout_settings_screen.dart:289"
-  },
-  "shiftOnlyTheSongDetailsUp": "Mover solo los detalles de la canción hacia arriba o abajo",
-  "@shiftOnlyTheSongDetailsUp": {
-    "description": "lib/features/settings/screens/player_layout_settings_screen.dart:272"
-  },
   "showASystemOverlayMiniPlayer": "Mostrar un minirreproductor superpuesto sobre otras apps",
   "@showASystemOverlayMiniPlayer": {
     "description": "lib/features/settings/screens/playback_display_settings_screen.dart:86"
@@ -9566,10 +9485,6 @@
   "showTheFloatingMiniPlayerPill": "Mostrar la pastilla flotante del minirreproductor en las pantallas",
   "@showTheFloatingMiniPlayerPill": {
     "description": "lib/features/settings/screens/playback_display_settings_screen.dart:156"
-  },
-  "showTheGlassFrameAroundAlbum": "Mostrar el marco de vidrio alrededor de la portada del álbum",
-  "@showTheGlassFrameAroundAlbum": {
-    "description": "lib/features/settings/screens/player_layout_settings_screen.dart:355"
   },
   "showTheGridOfShortcutCards": "Mostrar la cuadrícula de tarjetas de acceso directo en la pantalla de inicio",
   "@showTheGridOfShortcutCards": {
@@ -11459,15 +11374,6 @@
   "unsavedChanges": "Cambios sin guardar",
   "@unsavedChanges": {
     "description": "lib/features/player/screens/lyrics_sync_screen.dart:586"
-  },
-  "up": "{arg1} arriba",
-  "@up": {
-    "description": "lib/features/player/widgets/player_layout_sheet.dart:566",
-    "placeholders": {
-      "arg1": {
-        "type": "Object"
-      }
-    }
   },
   "upNext": "A continuación",
   "@upNext": {

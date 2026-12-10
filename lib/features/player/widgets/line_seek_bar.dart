@@ -209,6 +209,7 @@ class _LineSeekBarState extends State<LineSeekBar>
     return LayoutBuilder(
       builder: (context, constraints) {
         final isScrubbing = _isFineScrubbing || _isDragging;
+        final height = _isFineScrubbing ? _expandedHeight : _baseHeight;
         final progress = widget.duration.inMilliseconds == 0
             ? 0.0
             : _displayPosition.inMilliseconds / widget.duration.inMilliseconds;
@@ -231,7 +232,7 @@ class _LineSeekBarState extends State<LineSeekBar>
               child: AnimatedContainer(
                 duration: AppConstants.animationFast,
                 curve: Curves.easeOutCubic,
-                height: _isFineScrubbing ? _expandedHeight : _baseHeight,
+                height: height,
                 width: double.infinity,
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(18),
@@ -241,7 +242,7 @@ class _LineSeekBarState extends State<LineSeekBar>
                 ),
                 padding: _isFineScrubbing
                     ? EdgeInsets.symmetric(
-                        vertical: (_expandedHeight - _finePaintHeight) / 2,
+                        vertical: (height - _finePaintHeight) / 2,
                       )
                     : EdgeInsets.only(
                         top: 26,

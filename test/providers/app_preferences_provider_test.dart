@@ -2,12 +2,107 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:flick/models/player_action_button.dart';
+import 'package:flick/models/player_layout_profile.dart';
+import 'package:flick/models/player_screen_mode.dart';
 import 'package:flick/providers/app_preferences_provider.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  test(
+    'Player profiles seed from legacy preferences and reset independently',
+    () async {
+      SharedPreferences.setMockInitialValues({
+        'artwork_card_text_scale': 1.2,
+        'left_action_button': 'queue',
+      });
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final notifier = container.read(appPreferencesProvider.notifier);
+      await notifier.loaded;
+      final initial = container.read(appPreferencesProvider);
+      const artwork = PlayerScreenMode.artworkCard;
+      const immersive = PlayerScreenMode.immersive;
+      const portrait = PlayerLayoutOrientation.portrait;
+      const landscape = PlayerLayoutOrientation.landscape;
+      final artworkPortrait = initial.playerLayoutProfileFor(artwork, portrait);
+      final artworkLandscape = initial.playerLayoutProfileFor(
+        artwork,
+        landscape,
+      );
+      final immersivePortrait = initial.playerLayoutProfileFor(
+        immersive,
+        portrait,
+      );
+      final immersiveLandscape = initial.playerLayoutProfileFor(
+        immersive,
+        landscape,
+      );
+      expect(artworkPortrait.titleScale, 1.2);
+      expect(artworkLandscape.artistScale, 1.2);
+      expect(artworkPortrait.titleAlignment, PlayerTextAlignment.center);
+      expect(artworkLandscape.titleAlignment, PlayerTextAlignment.left);
+      expect(immersiveLandscape.leftAction, PlayerActionButton.queue);
+
+      final customLandscape = artworkLandscape.copyWith(
+        titleScale: 0.5,
+        artistAlignment: PlayerTextAlignment.right,
+        progressWidthScale: 0.45,
+      );
+      final customImmersive = immersivePortrait.copyWith(
+        showAlbum: true,
+        timeMode: PlayerTimeMode.elapsedRemaining,
+      );
+      await notifier.setPlayerLayoutProfile(
+        artwork,
+        landscape,
+        customLandscape,
+      );
+      await notifier.setPlayerLayoutProfile(
+        immersive,
+        portrait,
+        customImmersive,
+      );
+
+      final restored = ProviderContainer();
+      addTearDown(restored.dispose);
+      final restoredNotifier = restored.read(appPreferencesProvider.notifier);
+      await restoredNotifier.loaded;
+      final preferences = restored.read(appPreferencesProvider);
+      expect(
+        preferences.playerLayoutProfileFor(artwork, portrait),
+        artworkPortrait,
+      );
+      expect(
+        preferences.playerLayoutProfileFor(artwork, landscape),
+        customLandscape,
+      );
+      expect(
+        preferences.playerLayoutProfileFor(immersive, portrait),
+        customImmersive,
+      );
+      expect(
+        preferences.playerLayoutProfileFor(immersive, landscape),
+        immersiveLandscape,
+      );
+
+      await restoredNotifier.resetPlayerLayoutProfile(artwork, landscape);
+      final afterReset = await restored
+          .read(appPreferencesServiceProvider)
+          .getPreferences();
+      expect(
+        afterReset.playerLayoutProfileFor(artwork, landscape),
+        artworkLandscape,
+      );
+      expect(
+        afterReset.playerLayoutProfileFor(immersive, portrait),
+        customImmersive,
+      );
+    },
+  );
 
   test('Replay widgets default to Acid when no look was chosen', () async {
     final container = ProviderContainer();
@@ -119,9 +214,15 @@ void main() {
     () async {
       final container = ProviderContainer();
       addTearDown(container.dispose);
-      expect(container.read(appPreferencesProvider).showOutlineBorders, isFalse);
+      expect(
+        container.read(appPreferencesProvider).showOutlineBorders,
+        isFalse,
+      );
       await pumpEventQueue();
-      expect(container.read(appPreferencesProvider).showOutlineBorders, isFalse);
+      expect(
+        container.read(appPreferencesProvider).showOutlineBorders,
+        isFalse,
+      );
       expect(
         await container
             .read(appPreferencesServiceProvider)
@@ -275,34 +376,31 @@ void main() {
     );
   });
 
-  test(
-    'immersive blur gradient survives reopening the preferences',
-    () async {
-      final container = ProviderContainer();
-      addTearDown(container.dispose);
-      container.read(appPreferencesProvider);
-      await pumpEventQueue();
-      await container
-          .read(appPreferencesProvider.notifier)
-          .setImmersiveBackgroundStyle('blur_gradient');
-      expect(
-        container.read(appPreferencesProvider).immersiveBackgroundStyle,
-        'blur_gradient',
-      );
+  test('immersive blur gradient survives reopening the preferences', () async {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    container.read(appPreferencesProvider);
+    await pumpEventQueue();
+    await container
+        .read(appPreferencesProvider.notifier)
+        .setImmersiveBackgroundStyle('blur_gradient');
+    expect(
+      container.read(appPreferencesProvider).immersiveBackgroundStyle,
+      'blur_gradient',
+    );
 
-      final restored = ProviderContainer();
-      addTearDown(restored.dispose);
-      restored.read(appPreferencesProvider);
-      await pumpEventQueue();
-      expect(
-        restored.read(appPreferencesProvider).immersiveBackgroundStyle,
-        'blur_gradient',
-      );
+    final restored = ProviderContainer();
+    addTearDown(restored.dispose);
+    restored.read(appPreferencesProvider);
+    await pumpEventQueue();
+    expect(
+      restored.read(appPreferencesProvider).immersiveBackgroundStyle,
+      'blur_gradient',
+    );
 
-      final prefs = await SharedPreferences.getInstance();
-      expect(prefs.getString('immersive_background_style'), 'blur_gradient');
-    },
-  );
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('immersive_background_style'), 'blur_gradient');
+  });
 
   test('artwork card fluid background defaults to off', () async {
     final container = ProviderContainer();
@@ -383,10 +481,7 @@ void main() {
       );
 
       final prefs = await SharedPreferences.getInstance();
-      expect(
-        prefs.getBool('album_completeness_badge_enabled'),
-        isFalse,
-      );
+      expect(prefs.getBool('album_completeness_badge_enabled'), isFalse);
     },
   );
 }

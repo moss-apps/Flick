@@ -469,14 +469,6 @@
   "@adjustAudioFrequencies": {
     "description": "lib/features/settings/screens/audio_settings_screen.dart:63"
   },
-  "adjustMetadataTextSizeInArtwork": "Adjust metadata text size in artwork card mode",
-  "@adjustMetadataTextSizeInArtwork": {
-    "description": "lib/features/settings/screens/player_layout_settings_screen.dart:256"
-  },
-  "adjustMetadataTextSizeInImmersive": "Adjust metadata text size in immersive mode",
-  "@adjustMetadataTextSizeInImmersive": {
-    "description": "lib/features/settings/screens/player_layout_settings_screen.dart:133"
-  },
   "adjustPlaybackSpeed05x": "Adjust playback speed (0.5x\\u20132x) from the speed control. Pitch is preserved.",
   "@adjustPlaybackSpeed05x": {
     "description": "lib/features/manual/data/manual_data.dart"
@@ -2268,10 +2260,6 @@
   "@contentControls": {
     "description": "lib/features/settings/widgets/mini_player_customization.dart:148"
   },
-  "contentPlacement": "Content placement",
-  "@contentPlacement": {
-    "description": "lib/features/player/widgets/player_layout_sheet.dart:228"
-  },
   "contentPlacement2": "Content Placement",
   "@contentPlacement2": {
     "description": "lib/features/settings/screens/player_layout_settings_screen.dart:271"
@@ -3737,37 +3725,9 @@
   "@display": {
     "description": "lib/features/settings/screens/lyrics_settings_screen.dart:38"
   },
-  "displayFileFormatAndBitrateIn": "Display file format and bitrate in immersive mode",
-  "@displayFileFormatAndBitrateIn": {
-    "description": "lib/features/settings/screens/player_layout_settings_screen.dart:205"
-  },
-  "displayFileFormatAndBitrateIn2": "Display file format and bitrate in artwork card mode",
-  "@displayFileFormatAndBitrateIn2": {
-    "description": "lib/features/settings/screens/player_layout_settings_screen.dart:343"
-  },
   "displayTextLabelsBelowIcons": "Display text labels below icons",
   "@displayTextLabelsBelowIcons": {
     "description": "lib/features/settings/screens/bottom_bar_settings_screen.dart:307"
-  },
-  "displayTheAlbumNameInArtwork": "Display the album name in artwork card mode",
-  "@displayTheAlbumNameInArtwork": {
-    "description": "lib/features/settings/screens/player_layout_settings_screen.dart:330"
-  },
-  "displayTheArtistNameInArtwork": "Display the artist name in artwork card mode",
-  "@displayTheArtistNameInArtwork": {
-    "description": "lib/features/settings/screens/player_layout_settings_screen.dart:318"
-  },
-  "displayTheArtistNameInImmersive": "Display the artist name in immersive mode",
-  "@displayTheArtistNameInImmersive": {
-    "description": "lib/features/settings/screens/player_layout_settings_screen.dart:193"
-  },
-  "displayTheTrackTitleInArtwork": "Display the track title in artwork card mode",
-  "@displayTheTrackTitleInArtwork": {
-    "description": "lib/features/settings/screens/player_layout_settings_screen.dart:306"
-  },
-  "displayTheTrackTitleInImmersive": "Display the track title in immersive mode",
-  "@displayTheTrackTitleInImmersive": {
-    "description": "lib/features/settings/screens/player_layout_settings_screen.dart:181"
   },
   "distanceBetweenSongsAlongTheArc": "Distance between songs along the arc",
   "@distanceBetweenSongsAlongTheArc": {
@@ -3820,15 +3780,6 @@
   "doubleTapToResetThisBand": "Double-tap to reset this band",
   "@doubleTapToResetThisBand": {
     "description": "lib/features/settings/screens/equalizer_screen.dart:1904"
-  },
-  "down": "{arg1} down",
-  "@down": {
-    "description": "lib/features/player/widgets/player_layout_sheet.dart:566",
-    "placeholders": {
-      "arg1": {
-        "type": "Object"
-      }
-    }
   },
   "downloadTheLatestApkFromFlick": "Download the latest APK from flick-player.site",
   "@downloadTheLatestApkFromFlick": {
@@ -4648,10 +4599,6 @@
         "type": "Object"
       }
     }
-  },
-  "flac24Bit96Khz": "FLAC · 24-bit / 96 kHz",
-  "@flac24Bit96Khz": {
-    "description": "lib/features/player/widgets/player_layout_sheet.dart:1200"
   },
   "flat": "Flat",
   "@flat": {
@@ -5842,6 +5789,10 @@
   "@layoutModeSizingAndQuickActions": {
     "description": "lib/features/settings/screens/settings_screen.dart:126"
   },
+  "layoutPreviewSongTitle": "Midnight City",
+  "@layoutPreviewSongTitle": {
+    "description": "Sample track title in the player layout preview."
+  },
   "ldac330Kbps": "LDAC 330 kbps",
   "@ldac330Kbps": {
     "description": "lib/features/settings/screens/bluetooth_settings_screen.dart:497"
@@ -6530,10 +6481,6 @@
   "@midnightDreams": {
     "description": "lib/models/song.dart:318"
   },
-  "midnightSignal": "Midnight Signal",
-  "@midnightSignal": {
-    "description": "lib/features/player/widgets/player_layout_sheet.dart:914"
-  },
   "milestone": "Milestone",
   "@milestone": {
     "description": "lib/app/app.dart:402"
@@ -6582,10 +6529,6 @@
   "minimserverServiioKodi": "MinimServer · Serviio · Kodi",
   "@minimserverServiioKodi": {
     "description": "lib/features/settings/screens/network_server_edit_screen.dart:82"
-  },
-  "mirrorTest": "Mirror Test",
-  "@mirrorTest": {
-    "description": "lib/features/player/widgets/player_layout_sheet.dart:1187"
   },
   "mirrored": "Mirrored",
   "@mirrored": {
@@ -7187,10 +7130,6 @@
   "noServersConnected": "No servers connected",
   "@noServersConnected": {
     "description": "lib/features/settings/screens/network_sources_screen.dart:190"
-  },
-  "noSongPlaying": "No song playing",
-  "@noSongPlaying": {
-    "description": "lib/features/settings/screens/player_layout_settings_screen.dart:701"
   },
   "noSongsFound": "No Songs Found",
   "@noSongsFound": {
@@ -9020,14 +8959,6 @@
   "@scaleOfTheCenteredFocusedSong": {
     "description": "lib/features/settings/screens/orbit_settings_screen.dart:114"
   },
-  "scaleTheAlbumArtCard": "Scale the album art card",
-  "@scaleTheAlbumArtCard": {
-    "description": "lib/features/settings/screens/player_layout_settings_screen.dart:240"
-  },
-  "scaleTheFullViewAlbumArt": "Scale the full-view album art card",
-  "@scaleTheFullViewAlbumArt": {
-    "description": "lib/features/settings/screens/player_layout_settings_screen.dart:165"
-  },
   "scalesWithWidgetSizeAutomatically": "Scales with widget size automatically",
   "@scalesWithWidgetSizeAutomatically": {
     "description": "lib/features/settings/screens/widget_settings_screen.dart:236"
@@ -9427,18 +9358,6 @@
   "@sharpRecommended": {
     "description": "lib/features/settings/screens/orbit_settings_screen.dart:159"
   },
-  "shiftMetadataTextUpOrDown": "Shift metadata text up or down",
-  "@shiftMetadataTextUpOrDown": {
-    "description": "lib/features/settings/screens/player_layout_settings_screen.dart:149"
-  },
-  "shiftOnlyTheAlbumArtUp": "Shift only the album art up or down",
-  "@shiftOnlyTheAlbumArtUp": {
-    "description": "lib/features/settings/screens/player_layout_settings_screen.dart:289"
-  },
-  "shiftOnlyTheSongDetailsUp": "Shift only the song details up or down",
-  "@shiftOnlyTheSongDetailsUp": {
-    "description": "lib/features/settings/screens/player_layout_settings_screen.dart:272"
-  },
   "showASystemOverlayMiniPlayer": "Show a system overlay mini-player over other apps",
   "@showASystemOverlayMiniPlayer": {
     "description": "lib/features/settings/screens/playback_display_settings_screen.dart:86"
@@ -9574,10 +9493,6 @@
   "showTheFloatingMiniPlayerPill": "Show the floating mini-player pill on screens",
   "@showTheFloatingMiniPlayerPill": {
     "description": "lib/features/settings/screens/playback_display_settings_screen.dart:156"
-  },
-  "showTheGlassFrameAroundAlbum": "Show the glass frame around album art",
-  "@showTheGlassFrameAroundAlbum": {
-    "description": "lib/features/settings/screens/player_layout_settings_screen.dart:355"
   },
   "showTheGridOfShortcutCards": "Show the grid of shortcut cards on the home screen",
   "@showTheGridOfShortcutCards": {
@@ -11475,15 +11390,6 @@
   "unsavedChanges": "Unsaved Changes",
   "@unsavedChanges": {
     "description": "lib/features/player/screens/lyrics_sync_screen.dart:586"
-  },
-  "up": "{arg1} up",
-  "@up": {
-    "description": "lib/features/player/widgets/player_layout_sheet.dart:566",
-    "placeholders": {
-      "arg1": {
-        "type": "Object"
-      }
-    }
   },
   "upNext": "Up next",
   "@upNext": {

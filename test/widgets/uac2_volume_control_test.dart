@@ -121,7 +121,6 @@ Future<void> _pumpControl(
   bool popup = false,
   double textScale = 1.0,
 }) async {
-  final buttonKey = GlobalKey();
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
@@ -135,12 +134,11 @@ Future<void> _pumpControl(
               tester.view,
             ).copyWith(textScaler: TextScaler.linear(textScale)),
             child: popup
-                ? Builder(
-                    builder: (context) => Align(
-                      alignment: Alignment.bottomCenter,
-                      child: TextButton(
-                        key: buttonKey,
-                        onPressed: () => showIsoVolumePopup(context, buttonKey),
+                ? Align(
+                    alignment: Alignment.bottomCenter,
+                    child: Builder(
+                      builder: (buttonContext) => TextButton(
+                        onPressed: () => showIsoVolumePopup(buttonContext),
                         child: const Text('Open volume'),
                       ),
                     ),

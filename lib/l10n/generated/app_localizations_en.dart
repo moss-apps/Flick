@@ -695,14 +695,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get adjustAudioFrequencies => 'Adjust audio frequencies';
 
   @override
-  String get adjustMetadataTextSizeInArtwork =>
-      'Adjust metadata text size in artwork card mode';
-
-  @override
-  String get adjustMetadataTextSizeInImmersive =>
-      'Adjust metadata text size in immersive mode';
-
-  @override
   String get adjustPlaybackSpeed05x =>
       'Adjust playback speed (0.5x\\u20132x) from the speed control. Pitch is preserved.';
 
@@ -2123,9 +2115,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get contentControls => 'Content & Controls';
 
   @override
-  String get contentPlacement => 'Content placement';
-
-  @override
   String get contentPlacement2 => 'Content Placement';
 
   @override
@@ -3328,35 +3317,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get display => 'Display';
 
   @override
-  String get displayFileFormatAndBitrateIn =>
-      'Display file format and bitrate in immersive mode';
-
-  @override
-  String get displayFileFormatAndBitrateIn2 =>
-      'Display file format and bitrate in artwork card mode';
-
-  @override
   String get displayTextLabelsBelowIcons => 'Display text labels below icons';
-
-  @override
-  String get displayTheAlbumNameInArtwork =>
-      'Display the album name in artwork card mode';
-
-  @override
-  String get displayTheArtistNameInArtwork =>
-      'Display the artist name in artwork card mode';
-
-  @override
-  String get displayTheArtistNameInImmersive =>
-      'Display the artist name in immersive mode';
-
-  @override
-  String get displayTheTrackTitleInArtwork =>
-      'Display the track title in artwork card mode';
-
-  @override
-  String get displayTheTrackTitleInImmersive =>
-      'Display the track title in immersive mode';
 
   @override
   String get distanceBetweenSongsAlongTheArc =>
@@ -3400,11 +3361,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get doubleTapToResetThisBand => 'Double-tap to reset this band';
-
-  @override
-  String down(Object arg1) {
-    return '$arg1 down';
-  }
 
   @override
   String get downloadTheLatestApkFromFlick =>
@@ -3991,9 +3947,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String fixedCenterFrequenciesWithADb(Object arg1) {
     return 'Fixed center frequencies with a $arg1 dB range. Tap to interact.';
   }
-
-  @override
-  String get flac24Bit96Khz => 'FLAC · 24-bit / 96 kHz';
 
   @override
   String get flat => 'Flat';
@@ -4873,6 +4826,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'Layout mode, sizing, and quick actions';
 
   @override
+  String get layoutPreviewSongTitle => 'Midnight City';
+
+  @override
   String get ldac330Kbps => 'LDAC 330 kbps';
 
   @override
@@ -5390,9 +5346,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get midnightDreams => 'Midnight Dreams';
 
   @override
-  String get midnightSignal => 'Midnight Signal';
-
-  @override
   String get milestone => 'Milestone';
 
   @override
@@ -5426,9 +5379,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get minimserverServiioKodi => 'MinimServer · Serviio · Kodi';
-
-  @override
-  String get mirrorTest => 'Mirror Test';
 
   @override
   String get mirrored => 'Mirrored';
@@ -5844,9 +5794,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get noServersConnected => 'No servers connected';
-
-  @override
-  String get noSongPlaying => 'No song playing';
 
   @override
   String get noSongsFound => 'No Songs Found';
@@ -7259,12 +7206,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Scale of the centered, focused song card';
 
   @override
-  String get scaleTheAlbumArtCard => 'Scale the album art card';
-
-  @override
-  String get scaleTheFullViewAlbumArt => 'Scale the full-view album art card';
-
-  @override
   String get scalesWithWidgetSizeAutomatically =>
       'Scales with widget size automatically';
 
@@ -7570,16 +7511,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sharpRecommended => 'Sharp (recommended)';
 
   @override
-  String get shiftMetadataTextUpOrDown => 'Shift metadata text up or down';
-
-  @override
-  String get shiftOnlyTheAlbumArtUp => 'Shift only the album art up or down';
-
-  @override
-  String get shiftOnlyTheSongDetailsUp =>
-      'Shift only the song details up or down';
-
-  @override
   String get showASystemOverlayMiniPlayer =>
       'Show a system overlay mini-player over other apps';
 
@@ -7697,10 +7628,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get showTheFloatingMiniPlayerPill =>
       'Show the floating mini-player pill on screens';
-
-  @override
-  String get showTheGlassFrameAroundAlbum =>
-      'Show the glass frame around album art';
 
   @override
   String get showTheGridOfShortcutCards =>
@@ -9168,11 +9095,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get unsavedChanges => 'Unsaved Changes';
-
-  @override
-  String up(Object arg1) {
-    return '$arg1 up';
-  }
 
   @override
   String get upNext => 'Up next';

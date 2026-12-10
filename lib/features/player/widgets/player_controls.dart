@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flick/widgets/common/flick_snackbar.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -5,6 +7,8 @@ import 'package:flick/services/player_service.dart';
 import 'package:flick/models/song.dart';
 import 'package:flick/models/shuffle_mode.dart';
 import 'package:flick/models/album_color_mode.dart';
+import 'package:flick/models/player_layout_profile.dart';
+import 'package:flick/core/utils/duration_format.dart';
 import 'package:flick/core/theme/app_colors.dart';
 import 'package:flick/core/utils/app_haptics.dart';
 import 'package:flick/core/utils/responsive.dart';
@@ -31,6 +35,11 @@ class PlayerControls extends StatelessWidget {
   /// Tighter metrics for the right pane of the landscape player.
   final bool compact;
 
+  /// Spreads compact artwork-card controls across the available pane width.
+  final bool spreadButtons;
+
+  final PlayerLayoutProfile? layoutProfile;
+
   const PlayerControls({
     super.key,
     required this.playerService,
@@ -44,6 +53,8 @@ class PlayerControls extends StatelessWidget {
     this.albumColor,
     this.showTimeLabels = true,
     this.compact = false,
+    this.spreadButtons = false,
+    this.layoutProfile,
   });
 
   @override
@@ -58,229 +69,284 @@ class PlayerControls extends StatelessWidget {
     final activeAccent = hasAlbumTint
         ? albumAccent(albumColor!, accentBlend)
         : AppColors.accent;
-    final sideSize = compact ? 44.0 : context.responsive(40.0, 44.0, 48.0);
-    final iconSize = compact ? 18.0 : context.responsive(18.0, 20.0, 22.0);
-    final gap = compact ? 4.0 : context.responsive(14.0, 18.0, 22.0);
+    final profile = layoutProfile ?? const PlayerLayoutProfile();
+    // Adaptive keeps the historical behaviour: spread in the short landscape
+    // pane, centred everywhere else. Explicit alignments always win.
+    final isAdaptive =
+        profile.controlsAlignment == PlayerControlsAlignment.adaptive;
+    final effectiveSpread =
+        profile.controlsAlignment == PlayerControlsAlignment.spread ||
+        (isAdaptive && spreadButtons);
+    final preferredSideSize =
+        (compact ? 44.0 : context.responsive(40.0, 44.0, 48.0)) *
+        profile.sideButtonScale;
+    final iconSize =
+        (compact ? 18.0 : context.responsive(18.0, 20.0, 22.0)) *
+        profile.sideButtonScale;
+    final baseGap = compact ? 4.0 : context.responsive(14.0, 18.0, 22.0);
+    final gap = layoutProfile == null
+        ? baseGap
+        : (compact ? profile.controlsSpacing * 0.35 : profile.controlsSpacing);
+    final sideDecoration = BoxDecoration(
+      color: buttonSurface.withValues(alpha: 0.6),
+      shape: BoxShape.circle,
+    );
+    final hitBehavior = HitTestBehavior.opaque;
 
-    return RepaintBoundary(
-      child: ValueListenableBuilder<Duration>(
-        valueListenable: positionNotifier ?? playerService.positionNotifier,
-        builder: (context, position, _) {
-          return ValueListenableBuilder<Duration>(
-            valueListenable: playerService.durationNotifier,
-            builder: (context, engineDuration, _) {
-              final duration = engineDuration.inMilliseconds > 0
-                  ? engineDuration
-                  : (currentSong?.duration ?? Duration.zero);
+    Widget sideButton(Widget child, BoxDecoration decoration, double sideSize) {
+      final hitSize = math.max(48.0, sideSize);
+      return SizedBox.square(
+        dimension: hitSize,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Padding(
+              padding: EdgeInsets.all((hitSize - sideSize) / 2),
+              child: DecoratedBox(decoration: decoration),
+            ),
+            child,
+          ],
+        ),
+      );
+    }
 
-              return Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  AnimatedSize(
-                    duration: const Duration(milliseconds: 400),
-                    curve: Curves.easeInOut,
-                    alignment: Alignment.bottomCenter,
-                    child: AnimatedOpacity(
-                      duration: const Duration(milliseconds: 300),
-                      curve: Curves.easeInOut,
-                      opacity: showTimeLabels ? 1.0 : 0.0,
-                      child: showTimeLabels
-                          ? Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                PlaybackTimeLabels(
-                                  position: position,
-                                  duration: duration,
-                                  formatDuration: formatDuration,
-                                  horizontalPadding: timelineHorizontalPadding,
-                                ),
-                                const SizedBox(height: 12),
-                              ],
-                            )
-                          : const SizedBox.shrink(),
-                    ),
-                  ),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                      // Shuffle
-                      ValueListenableBuilder<ShuffleMode>(
-                        valueListenable: playerService.shuffleModeNotifier,
-                        builder: (context, shuffleMode, _) {
-                          final isActive = shuffleMode.isActive;
-                          final icon = switch (shuffleMode) {
-                            ShuffleMode.categories => LucideIcons.layers,
-                            ShuffleMode.random => LucideIcons.dices,
-                            _ => LucideIcons.shuffle,
-                          };
-                          return GestureDetector(
-                            onTap: () {
-                              AppHaptics.tap();
-                              playerService.toggleShuffle();
-                              final next =
-                                  playerService.shuffleModeNotifier.value;
-                              ScaffoldMessenger.of(context).showFlickSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    l10n.englishForFilipino.shuffle2(
-                                      next.label,
-                                    ),
-                                  ),
-                                  behavior: SnackBarBehavior.floating,
-                                  duration: const Duration(seconds: 1),
-                                ),
-                              );
-                            },
-                            onLongPress: () {
-                              AppHaptics.tap();
-                              ShuffleModeSheet.show(context, playerService);
-                            },
-                            child: Container(
-                              width: sideSize,
-                              height: sideSize,
-                              decoration: BoxDecoration(
-                                color: isActive
-                                    ? activeAccent.withValues(alpha: 0.25)
-                                    : buttonSurface.withValues(alpha: 0.6),
-                                shape: BoxShape.circle,
-                                border: isActive
-                                    ? Border.all(
-                                        color: activeAccent.withValues(
-                                          alpha: 0.6,
-                                        ),
-                                        width: 1.5,
-                                      )
-                                    : null,
-                              ),
-                              child: Icon(
-                                icon,
-                                size: iconSize,
-                                color: isActive
-                                    ? activeAccent
-                                    : Colors.white.withValues(alpha: 0.7),
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                      SizedBox(width: gap),
-                      // Previous
-                      Container(
-                        width: sideSize,
-                        height: sideSize,
-                        decoration: BoxDecoration(
-                          color: buttonSurface.withValues(alpha: 0.6),
-                          shape: BoxShape.circle,
-                        ),
-                        child: IconButton(
-                          onPressed: () {
-                            AppHaptics.tap();
-                            onPrevious();
-                          },
-                          iconSize: iconSize,
-                          padding: EdgeInsets.zero,
-                          icon: Icon(LucideIcons.skipBack, color: Colors.white),
-                        ),
-                      ),
-                      SizedBox(width: gap),
-                      // Play/Pause
-                      _PlayPauseButton(
-                        playerService: playerService,
-                        albumColorMode: albumColorMode,
-                        albumColor: albumColor,
-                        compact: compact,
-                      ),
-                      SizedBox(width: gap),
-                      // Next
-                      Container(
-                        width: sideSize,
-                        height: sideSize,
-                        decoration: BoxDecoration(
-                          color: buttonSurface.withValues(alpha: 0.6),
-                          shape: BoxShape.circle,
-                        ),
-                        child: IconButton(
-                          onPressed: () {
-                            AppHaptics.tap();
-                            onNext();
-                          },
-                          iconSize: iconSize,
-                          padding: EdgeInsets.zero,
-                          icon: Icon(
-                            LucideIcons.skipForward,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
-                      SizedBox(width: gap),
-                      // Repeat/Loop
-                      ValueListenableBuilder<LoopMode>(
-                        valueListenable: playerService.loopModeNotifier,
-                        builder: (context, loopMode, _) {
-                          final icon = LoopModeSheet.iconFor(loopMode);
-                          final isActive = loopMode != LoopMode.off;
-                          final color = isActive
-                              ? activeAccent
-                              : Colors.white.withValues(alpha: 0.7);
-                          return GestureDetector(
-                            onTap: () {
-                              AppHaptics.tap();
-                              playerService.toggleLoopMode();
-                              final next = playerService.loopModeNotifier.value;
-                              ScaffoldMessenger.of(context).showFlickSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    l10n.englishForFilipino.repeat(next.label),
-                                  ),
-                                  behavior: SnackBarBehavior.floating,
-                                  duration: const Duration(seconds: 1),
-                                ),
-                              );
-                            },
-                            onLongPress: () {
-                              AppHaptics.tap();
-                              LoopModeSheet.show(context, playerService);
-                            },
-                            child: Container(
-                              width: sideSize,
-                              height: sideSize,
-                              decoration: BoxDecoration(
-                                color: buttonSurface.withValues(alpha: 0.6),
-                                shape: BoxShape.circle,
-                              ),
-                              child: Stack(
-                                alignment: Alignment.center,
-                                children: [
-                                  Icon(icon, size: iconSize, color: color),
-                                  if (loopMode == LoopMode.all)
-                                    Positioned(
-                                      bottom: 6,
-                                      child: Container(
-                                        width: 4,
-                                        height: 4,
-                                        decoration: BoxDecoration(
-                                          color: activeAccent,
-                                          shape: BoxShape.circle,
-                                        ),
-                                      ),
-                                    ),
-                                ],
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                      ],
-                    ),
-                  ),
-                ],
+    List<Widget> transportButtons(double sideExtent, double playScale) => [
+      ValueListenableBuilder<ShuffleMode>(
+        valueListenable: playerService.shuffleModeNotifier,
+        builder: (context, shuffleMode, _) {
+          final isActive = shuffleMode.isActive;
+          final icon = switch (shuffleMode) {
+            ShuffleMode.categories => LucideIcons.layers,
+            ShuffleMode.random => LucideIcons.dices,
+            _ => LucideIcons.shuffle,
+          };
+          return GestureDetector(
+            behavior: hitBehavior,
+            onTap: () {
+              AppHaptics.tap();
+              playerService.toggleShuffle();
+              final next = playerService.shuffleModeNotifier.value;
+              ScaffoldMessenger.of(context).showFlickSnackBar(
+                SnackBar(
+                  content: Text(l10n.englishForFilipino.shuffle2(next.label)),
+                  behavior: SnackBarBehavior.floating,
+                  duration: const Duration(seconds: 1),
+                ),
               );
             },
+            onLongPress: () {
+              AppHaptics.tap();
+              ShuffleModeSheet.show(context, playerService);
+            },
+            child: sideButton(
+              Icon(
+                icon,
+                size: iconSize,
+                color: isActive
+                    ? activeAccent
+                    : Colors.white.withValues(alpha: 0.7),
+              ),
+              isActive
+                  ? BoxDecoration(
+                      color: activeAccent.withValues(alpha: 0.25),
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: activeAccent.withValues(alpha: 0.6),
+                        width: 1.5,
+                      ),
+                    )
+                  : sideDecoration,
+              sideExtent,
+            ),
           );
         },
+      ),
+      sideButton(
+        IconButton(
+          onPressed: () {
+            AppHaptics.tap();
+            onPrevious();
+          },
+          iconSize: iconSize,
+          padding: EdgeInsets.zero,
+          icon: const Icon(LucideIcons.skipBack, color: Colors.white),
+        ),
+        sideDecoration,
+        sideExtent,
+      ),
+      _PlayPauseButton(
+        playerService: playerService,
+        albumColorMode: albumColorMode,
+        albumColor: albumColor,
+        compact: compact,
+        scale: playScale,
+      ),
+      sideButton(
+        IconButton(
+          onPressed: () {
+            AppHaptics.tap();
+            onNext();
+          },
+          iconSize: iconSize,
+          padding: EdgeInsets.zero,
+          icon: const Icon(LucideIcons.skipForward, color: Colors.white),
+        ),
+        sideDecoration,
+        sideExtent,
+      ),
+      ValueListenableBuilder<LoopMode>(
+        valueListenable: playerService.loopModeNotifier,
+        builder: (context, loopMode, _) {
+          final icon = LoopModeSheet.iconFor(loopMode);
+          final color = loopMode == LoopMode.off
+              ? Colors.white.withValues(alpha: 0.7)
+              : activeAccent;
+          return GestureDetector(
+            behavior: hitBehavior,
+            onTap: () {
+              AppHaptics.tap();
+              playerService.toggleLoopMode();
+              final next = playerService.loopModeNotifier.value;
+              ScaffoldMessenger.of(context).showFlickSnackBar(
+                SnackBar(
+                  content: Text(l10n.englishForFilipino.repeat(next.label)),
+                  behavior: SnackBarBehavior.floating,
+                  duration: const Duration(seconds: 1),
+                ),
+              );
+            },
+            onLongPress: () {
+              AppHaptics.tap();
+              LoopModeSheet.show(context, playerService);
+            },
+            child: sideButton(
+              Stack(
+                alignment: Alignment.center,
+                children: [
+                  Icon(icon, size: iconSize, color: color),
+                  if (loopMode == LoopMode.all)
+                    Positioned(
+                      bottom: spreadButtons ? 8 : 6,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: activeAccent,
+                          shape: BoxShape.circle,
+                        ),
+                        child: const SizedBox.square(dimension: 4),
+                      ),
+                    ),
+                ],
+              ),
+              sideDecoration,
+              sideExtent,
+            ),
+          );
+        },
+      ),
+    ];
+
+    final playBase = compact ? 52.0 : context.responsive(58.0, 64.0, 68.0);
+    final playHitExtent = math.max(48.0, playBase * profile.playButtonScale);
+    final desiredWidth = math.max(48.0, preferredSideSize) * 4 + playHitExtent;
+    final transportBlock = LayoutBuilder(
+      builder: (context, constraints) {
+        final available = constraints.maxWidth.isFinite
+            ? constraints.maxWidth
+            : desiredWidth + gap * 4;
+        final rowWidth = effectiveSpread && isAdaptive
+            ? math.min(available, math.max(296.0, desiredWidth + gap * 4))
+            : available;
+        final alignment = switch (profile.controlsAlignment) {
+          PlayerControlsAlignment.left => Alignment.centerLeft,
+          PlayerControlsAlignment.right => Alignment.centerRight,
+          _ => Alignment.center,
+        };
+        if (rowWidth < 240) {
+          return Align(
+            alignment: alignment,
+            child: Wrap(
+              spacing: gap,
+              runSpacing: math.min(gap, 8),
+              alignment: WrapAlignment.center,
+              children: transportButtons(
+                preferredSideSize,
+                profile.playButtonScale,
+              ),
+            ),
+          );
+        }
+        final sideExtent = math.min(preferredSideSize, (rowWidth - 48) / 4);
+        final sideWidth = math.max(48.0, sideExtent) * 4;
+        final playExtent = math.min(playHitExtent, rowWidth - sideWidth);
+        final playScale = math.min(
+          profile.playButtonScale,
+          playExtent / playBase,
+        );
+        final fittedGap = ((rowWidth - sideWidth - playExtent) / 4).clamp(
+          0.0,
+          gap,
+        );
+        final row = Row(
+          spacing: fittedGap,
+          mainAxisSize: effectiveSpread ? MainAxisSize.max : MainAxisSize.min,
+          mainAxisAlignment: effectiveSpread
+              ? MainAxisAlignment.spaceBetween
+              : MainAxisAlignment.center,
+          children: transportButtons(sideExtent, playScale),
+        );
+        return Align(
+          alignment: alignment,
+          child: effectiveSpread ? SizedBox(width: rowWidth, child: row) : row,
+        );
+      },
+    );
+
+    return RepaintBoundary(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AnimatedSize(
+            duration: const Duration(milliseconds: 400),
+            curve: Curves.easeInOut,
+            alignment: Alignment.bottomCenter,
+            child: AnimatedOpacity(
+              duration: const Duration(milliseconds: 300),
+              curve: Curves.easeInOut,
+              opacity: showTimeLabels ? 1.0 : 0.0,
+              child: showTimeLabels
+                  ? ValueListenableBuilder<Duration>(
+                      valueListenable:
+                          positionNotifier ?? playerService.positionNotifier,
+                      builder: (context, position, _) {
+                        return ValueListenableBuilder<Duration>(
+                          valueListenable: playerService.durationNotifier,
+                          builder: (context, engineDuration, _) {
+                            final duration = engineDuration.inMilliseconds > 0
+                                ? engineDuration
+                                : currentSong?.duration ?? Duration.zero;
+                            return Padding(
+                              padding: const EdgeInsets.only(bottom: 12),
+                              child: PlaybackTimeLabels(
+                                position: position,
+                                duration: duration,
+                                formatDuration: formatDuration,
+                                horizontalPadding: timelineHorizontalPadding,
+                                textScale: profile.timeTextScale,
+                                timeMode: profile.timeMode,
+                                durationFormatMode:
+                                    layoutProfile?.durationFormat,
+                                widthFactor: profile.progressWidthScale,
+                              ),
+                            );
+                          },
+                        );
+                      },
+                    )
+                  : const SizedBox.shrink(),
+            ),
+          ),
+          transportBlock,
+        ],
       ),
     );
   }
@@ -291,6 +357,10 @@ class PlaybackTimeLabels extends StatelessWidget {
   final Duration duration;
   final String Function(Duration) formatDuration;
   final double horizontalPadding;
+  final double textScale;
+  final PlayerTimeMode timeMode;
+  final PlayerDurationFormatMode? durationFormatMode;
+  final double widthFactor;
 
   const PlaybackTimeLabels({
     super.key,
@@ -298,34 +368,49 @@ class PlaybackTimeLabels extends StatelessWidget {
     required this.duration,
     required this.formatDuration,
     this.horizontalPadding = 0,
+    this.textScale = 1.0,
+    this.timeMode = PlayerTimeMode.elapsedTotal,
+    this.durationFormatMode,
+    this.widthFactor = 1,
   });
 
   @override
   Widget build(BuildContext context) {
+    String fmt(Duration value) => durationFormatMode == null
+        ? formatDuration(value)
+        : formatDurationWithMode(value, durationFormatMode!);
+    Widget label(String text, Alignment alignment) => Expanded(
+      child: FittedBox(
+        alignment: alignment,
+        fit: BoxFit.scaleDown,
+        child: Text(
+          text,
+          style: TextStyle(
+            fontFamily: 'GoogleSansFlex',
+            fontSize: 12 * textScale,
+            color: Colors.white,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+      ),
+    );
+    final secondText = switch (timeMode) {
+      PlayerTimeMode.elapsedTotal => fmt(duration),
+      PlayerTimeMode.elapsedRemaining =>
+        '-${fmt(duration - position < Duration.zero ? Duration.zero : duration - position)}',
+    };
+
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(
-            formatDuration(position),
-            style: const TextStyle(
-              fontFamily: 'GoogleSansFlex',
-              fontSize: 12,
-              color: Colors.white,
-              fontFeatures: [FontFeature.tabularFigures()],
-            ),
-          ),
-          Text(
-            formatDuration(duration),
-            style: const TextStyle(
-              fontFamily: 'GoogleSansFlex',
-              fontSize: 12,
-              color: Colors.white,
-              fontFeatures: [FontFeature.tabularFigures()],
-            ),
-          ),
-        ],
+      child: FractionallySizedBox(
+        widthFactor: widthFactor,
+        child: Row(
+          spacing: 4,
+          children: [
+            label(fmt(position), Alignment.centerLeft),
+            label(secondText, Alignment.centerRight),
+          ],
+        ),
       ),
     );
   }
@@ -338,12 +423,14 @@ class _PlayPauseButton extends StatelessWidget {
   final Color? albumColor;
 
   final bool compact;
+  final double scale;
 
   const _PlayPauseButton({
     required this.playerService,
     this.albumColorMode = AlbumColorMode.off,
     this.albumColor,
     this.compact = false,
+    this.scale = 1.0,
   });
 
   @override
@@ -363,14 +450,13 @@ class _PlayPauseButton extends StatelessWidget {
       child: ValueListenableBuilder<bool>(
         valueListenable: playerService.isPlayingNotifier,
         builder: (context, isPlaying, _) {
-          final buttonSize = compact
-              ? 52.0
-              : context.responsive(58.0, 64.0, 68.0);
-          final iconSize = compact
-              ? 24.0
-              : context.responsive(26.0, 28.0, 30.0);
+          final buttonSize =
+              (compact ? 52.0 : context.responsive(58.0, 64.0, 68.0)) * scale;
+          final iconSize =
+              (compact ? 24.0 : context.responsive(26.0, 28.0, 30.0)) * scale;
 
-          return Container(
+          final hitExtent = math.max(48.0, buttonSize);
+          final visual = Container(
             width: buttonSize,
             height: buttonSize,
             decoration: BoxDecoration(
@@ -384,17 +470,26 @@ class _PlayPauseButton extends StatelessWidget {
                 ),
               ],
             ),
-            child: IconButton(
-              onPressed: () {
-                AppHaptics.tap();
-                playerService.togglePlayPause();
-              },
-              iconSize: iconSize,
-              padding: EdgeInsets.zero,
-              icon: Icon(
-                isPlaying ? LucideIcons.pause : LucideIcons.play,
-                color: Colors.white,
-              ),
+          );
+          return SizedBox.square(
+            dimension: hitExtent,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                Center(child: visual),
+                IconButton(
+                  onPressed: () {
+                    AppHaptics.tap();
+                    playerService.togglePlayPause();
+                  },
+                  iconSize: iconSize,
+                  padding: EdgeInsets.zero,
+                  icon: Icon(
+                    isPlaying ? LucideIcons.pause : LucideIcons.play,
+                    color: Colors.white,
+                  ),
+                ),
+              ],
             ),
           );
         },

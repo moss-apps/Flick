@@ -5,6 +5,7 @@ import 'package:flick/models/song.dart';
 import 'package:flick/core/utils/responsive.dart';
 import 'package:flick/features/player/widgets/waveform_layer.dart';
 import 'package:flick/features/player/widgets/player_controls.dart';
+import 'package:flick/models/player_layout_profile.dart';
 
 class _PlaybackTimeRow extends StatelessWidget {
   final PlayerService playerService;
@@ -12,6 +13,9 @@ class _PlaybackTimeRow extends StatelessWidget {
   final String Function(Duration) formatDuration;
   final Song? currentSong;
   final double horizontalPadding;
+  final double textScale;
+  final PlayerTimeMode timeMode;
+  final PlayerDurationFormatMode? durationFormatMode;
 
   const _PlaybackTimeRow({
     required this.playerService,
@@ -19,6 +23,9 @@ class _PlaybackTimeRow extends StatelessWidget {
     required this.formatDuration,
     required this.currentSong,
     this.horizontalPadding = 0,
+    this.textScale = 1.0,
+    this.timeMode = PlayerTimeMode.elapsedTotal,
+    this.durationFormatMode,
   });
 
   @override
@@ -38,6 +45,9 @@ class _PlaybackTimeRow extends StatelessWidget {
               duration: duration,
               formatDuration: formatDuration,
               horizontalPadding: horizontalPadding,
+              textScale: textScale,
+              timeMode: timeMode,
+              durationFormatMode: durationFormatMode,
             );
           },
         );
@@ -55,8 +65,13 @@ class LyricsModeWaveformStrip extends StatefulWidget {
   final VoidCallback onSwipeUp;
   final bool showTimeLabels;
   final bool showArrow;
+  final double progressWidthScale;
+  final double timeTextScale;
+  final PlayerTimeMode timeMode;
+  final PlayerDurationFormatMode? durationFormatMode;
 
-  const LyricsModeWaveformStrip({super.key,
+  const LyricsModeWaveformStrip({
+    super.key,
     required this.playerService,
     required this.positionNotifier,
     required this.currentSong,
@@ -65,6 +80,10 @@ class LyricsModeWaveformStrip extends StatefulWidget {
     required this.onSwipeUp,
     this.showTimeLabels = true,
     this.showArrow = true,
+    this.progressWidthScale = 1.0,
+    this.timeTextScale = 1.0,
+    this.timeMode = PlayerTimeMode.elapsedTotal,
+    this.durationFormatMode,
   });
 
   @override
@@ -142,8 +161,7 @@ class _LyricsModeWaveformStripState extends State<LyricsModeWaveformStrip>
                       builder: (context, child) {
                         final t = _arrowAnimController.value;
                         final bounce = -4.0 * math.sin(t * math.pi);
-                        final opacity =
-                            0.72 + 0.28 * math.sin(t * math.pi);
+                        final opacity = 0.72 + 0.28 * math.sin(t * math.pi);
                         return Transform.translate(
                           offset: Offset(0, bounce),
                           child: Opacity(opacity: opacity, child: child!),
@@ -167,10 +185,16 @@ class _LyricsModeWaveformStripState extends State<LyricsModeWaveformStrip>
           ),
           Padding(
             padding: EdgeInsets.symmetric(horizontal: widget.horizontalPadding),
-            child: WaveformLayer(
-              playerService: widget.playerService,
-              positionNotifier: widget.positionNotifier,
-              currentSong: widget.currentSong,
+            child: Align(
+              alignment: Alignment.center,
+              child: FractionallySizedBox(
+                widthFactor: widget.progressWidthScale.clamp(0.35, 1.0),
+                child: WaveformLayer(
+                  playerService: widget.playerService,
+                  positionNotifier: widget.positionNotifier,
+                  currentSong: widget.currentSong,
+                ),
+              ),
             ),
           ),
           if (widget.showTimeLabels) ...[
@@ -181,6 +205,9 @@ class _LyricsModeWaveformStripState extends State<LyricsModeWaveformStrip>
               formatDuration: widget.formatDuration,
               currentSong: widget.currentSong,
               horizontalPadding: widget.horizontalPadding,
+              textScale: widget.timeTextScale,
+              timeMode: widget.timeMode,
+              durationFormatMode: widget.durationFormatMode,
             ),
           ],
           AnimatedSize(
@@ -195,4 +222,3 @@ class _LyricsModeWaveformStripState extends State<LyricsModeWaveformStrip>
     );
   }
 }
-

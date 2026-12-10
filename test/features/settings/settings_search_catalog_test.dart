@@ -39,6 +39,11 @@ void main() {
             'lib/features/settings/widgets/mini_player_customization.dart',
           ).readAsStringSync();
         }
+        if (stem == 'player_layout_settings') {
+          source += File(
+            'lib/features/player/widgets/player_layout_profile_editor.dart',
+          ).readAsStringSync();
+        }
         final anchors = RegExp(
           r"(?:sectionId:|id:)\s*'([\w]+)'",
         ).allMatches(source).map((m) => m.group(1)!).toSet();

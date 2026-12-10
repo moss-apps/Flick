@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flick/features/onboarding/tutorial_targets.dart';
 import 'package:flick/widgets/common/flick_snackbar.dart';
@@ -10,6 +12,7 @@ import 'package:flick/models/song.dart';
 import 'package:flick/models/album_color_mode.dart';
 import 'package:flick/models/player_screen_mode.dart';
 import 'package:flick/models/player_action_button.dart';
+import 'package:flick/models/player_layout_profile.dart';
 import 'package:flick/services/player_service.dart';
 import 'package:flick/services/favorites_service.dart';
 import 'package:flick/services/uac2_preferences_service.dart';
@@ -42,11 +45,12 @@ class PlayerActionButtonRow extends ConsumerStatefulWidget {
   final void Function(bool) onToggleVisualization;
   final bool visualizerUnavailable;
   final void Function(BuildContext) onOpenQueue;
-  final GlobalKey usbVolumeButtonKey;
   final void Function(BuildContext) onShowUsbVolumePopup;
 
   /// Horizontal, tighter arrangement used by the landscape player pane.
   final bool compact;
+
+  final PlayerLayoutProfile? layoutProfile;
 
   const PlayerActionButtonRow({
     super.key,
@@ -66,9 +70,9 @@ class PlayerActionButtonRow extends ConsumerStatefulWidget {
     required this.onToggleVisualization,
     this.visualizerUnavailable = false,
     required this.onOpenQueue,
-    required this.usbVolumeButtonKey,
     required this.onShowUsbVolumePopup,
     this.compact = false,
+    this.layoutProfile,
   });
 
   @override
@@ -84,20 +88,26 @@ class _PlayerActionButtonRowState extends ConsumerState<PlayerActionButtonRow> {
     final playerScreenMode = widget.playerScreenMode;
     final albumColor = widget.albumColor;
     final albumColorMode = widget.albumColorMode;
-    final leftTopAction = widget.leftTopAction;
-    final leftAction = widget.leftAction;
-    final rightTopAction = widget.rightTopAction;
-    final rightAction = widget.rightAction;
+    final profile = widget.layoutProfile;
+    final leftTopAction = profile?.leftTopAction ?? widget.leftTopAction;
+    final leftAction = profile?.leftAction ?? widget.leftAction;
+    final rightTopAction = profile?.rightTopAction ?? widget.rightTopAction;
+    final rightAction = profile?.rightAction ?? widget.rightAction;
     final immersiveActions = playerScreenMode == PlayerScreenMode.immersive;
-    final actionPadding = widget.compact
-        ? const EdgeInsets.all(15)
-        : immersiveActions
-        ? EdgeInsets.all(context.responsive(8.0, 9.0, 10.0))
-        : EdgeInsets.all(context.responsive(6.0, 7.0, 8.0));
-    final actionRadius = immersiveActions ? 12.0 : 10.0;
-    final actionIconSize = widget.compact
+    final baseActionIconSize = widget.compact
         ? 18.0
         : context.responsive(18.0, 20.0, 22.0);
+    final actionIconSize = baseActionIconSize;
+    final basePadding = widget.compact
+        ? 15.0
+        : immersiveActions
+        ? context.responsive(8.0, 9.0, 10.0)
+        : context.responsive(6.0, 7.0, 8.0);
+    final actionPadding = EdgeInsets.all(basePadding);
+    final actionRadius = immersiveActions ? 12.0 : 10.0;
+    // The icon slider scales the whole visual button, not just the glyph.
+    // The wrapper keeps an invisible 48dp tap zone when it shrinks.
+    final actionScale = profile?.actionIconScale ?? 1.0;
 
     final accentBlend = albumColorMode.accentBlend;
     final surfaceBlend = albumColorMode.surfaceBlend;
@@ -110,60 +120,31 @@ class _PlayerActionButtonRowState extends ConsumerState<PlayerActionButtonRow> {
         ? albumSurface(albumColor, surfaceBlend).withValues(alpha: 0.08)
         : Colors.white.withValues(alpha: 0.08);
 
-    final leftButtons = _buildSideButtons(
-      topAction: leftTopAction,
-      bottomAction: leftAction,
-      context: context,
-      song: song,
-      actionPadding: actionPadding,
-      actionRadius: actionRadius,
-      actionIconSize: actionIconSize,
-      inactiveBg: inactiveBg,
-      inactiveBorder: inactiveBorder,
-      albumColor: albumColor,
-      accentBlend: accentBlend,
-      hasAlbumTint: hasAlbumTint,
-      immersiveActions: immersiveActions,
-      lyricsMode: lyricsMode,
-      compact: widget.compact,
-    );
-    final fileInfo = Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
+    final badgeScale = profile?.fileBadgeScale ?? 1.0;
+    final rate = song.isDsd && song.dsdRateLabel.isNotEmpty
+        ? song.dsdRateLabel
+        : song.resolution;
+    final badges = [
+      if (profile?.showFileTypeBadge ?? true)
         _buildPlayerBadge(context, song.fileType.toUpperCase()),
-        if (song.isDsd && song.dsdRateLabel.isNotEmpty) ...[
-          SizedBox(width: context.responsive(5.0, 6.0, 7.0)),
-          Flexible(
-            child: Text(
-              song.dsdRateLabel,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontFamily: 'GoogleSansFlex',
-                fontSize: context.responsive(9.0, 10.0, 11.0),
-                color: Colors.white.withValues(alpha: 0.7),
-              ),
-            ),
+      if ((profile?.showRateBadge ?? true) && rate != null)
+        Text(
+          rate,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontFamily: 'GoogleSansFlex',
+            fontSize:
+                (widget.compact ? 9.0 : context.responsive(9.0, 10.0, 11.0)) *
+                badgeScale,
+            color: Colors.white.withValues(alpha: 0.7),
           ),
-        ] else if (song.resolution != null) ...[
-          SizedBox(width: context.responsive(5.0, 6.0, 7.0)),
-          Flexible(
-            child: Text(
-              song.resolution!,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontFamily: 'GoogleSansFlex',
-                fontSize: context.responsive(9.0, 10.0, 11.0),
-                color: Colors.white.withValues(alpha: 0.7),
-              ),
-            ),
-          ),
-        ],
-        SizedBox(width: context.responsive(5.0, 6.0, 7.0)),
+        ),
+      if (profile?.showQualityBadge ?? true)
         BitPerfectIndicator(
           song: song,
           playerService: widget.playerService,
+          badgeScale: badgeScale,
           onTap: () {
             final diagnostics = ref.read(audioOutputDiagnosticsProvider);
             final deviceStatus = ref.read(uac2DeviceStatusProvider);
@@ -176,41 +157,101 @@ class _PlayerActionButtonRowState extends ConsumerState<PlayerActionButtonRow> {
             );
           },
         ),
-      ],
+    ];
+    final fileInfo = Wrap(
+      alignment: WrapAlignment.center,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: widget.compact ? 4 : context.responsive(5.0, 6.0, 7.0),
+      runSpacing: 2,
+      children: badges,
     );
-    final rightButtons = _buildSideButtons(
-      topAction: rightTopAction,
-      bottomAction: rightAction,
-      context: context,
-      song: song,
-      actionPadding: actionPadding,
-      actionRadius: actionRadius,
-      actionIconSize: actionIconSize,
-      inactiveBg: inactiveBg,
-      inactiveBorder: inactiveBorder,
-      albumColor: albumColor,
-      accentBlend: accentBlend,
-      hasAlbumTint: hasAlbumTint,
-      immersiveActions: immersiveActions,
-      lyricsMode: lyricsMode,
-      compact: widget.compact,
-    );
+    final left = [
+      leftTopAction,
+      leftAction,
+    ].where((action) => action != PlayerActionButton.none).length;
+    final right = [
+      rightTopAction,
+      rightAction,
+    ].where((action) => action != PlayerActionButton.none).length;
+    final visualActionExtent =
+        (actionIconSize + actionPadding.horizontal) * actionScale;
+    final actionWidth = math.max(48.0, visualActionExtent);
+    final double preferredGap =
+        profile?.actionSpacing ??
+        (widget.compact ? 6.0 : context.responsive<double>(6.0, 7.0, 8.0));
 
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        leftButtons,
-        Flexible(child: fileInfo),
-        rightButtons,
-      ],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        final horizontal =
+            widget.compact && width >= actionWidth * (left + right);
+        final gapCount = math.max(0, left - 1) + math.max(0, right - 1);
+        final spacing = horizontal && gapCount > 0
+            ? math.min(
+                preferredGap,
+                (width - actionWidth * (left + right)) / gapCount,
+              )
+            : preferredGap;
+        Widget side(PlayerActionButton top, PlayerActionButton bottom) =>
+            _buildSideButtons(
+              topAction: top,
+              bottomAction: bottom,
+              context: context,
+              song: song,
+              actionPadding: actionPadding,
+              actionRadius: actionRadius,
+              actionIconSize: actionIconSize,
+              inactiveBg: inactiveBg,
+              inactiveBorder: inactiveBorder,
+              albumColor: albumColor,
+              accentBlend: accentBlend,
+              hasAlbumTint: hasAlbumTint,
+              immersiveActions: immersiveActions,
+              lyricsMode: lyricsMode,
+              compact: horizontal,
+              spacing: spacing,
+            );
+        final leftButtons = side(leftTopAction, leftAction);
+        final rightButtons = side(rightTopAction, rightAction);
+        final sideWidth = horizontal
+            ? actionWidth * (left + right) + spacing * gapCount
+            : actionWidth * ((left > 0 ? 1 : 0) + (right > 0 ? 1 : 0));
+        final badgeRoom = MediaQuery.textScalerOf(
+          context,
+        ).scale(32.0 * badgeScale * badges.length);
+        if (badges.isNotEmpty && width - sideWidth < badgeRoom) {
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [leftButtons, rightButtons],
+              ),
+              const SizedBox(height: 4),
+              fileInfo,
+            ],
+          );
+        }
+        return Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            leftButtons,
+            if (badges.isNotEmpty) Flexible(child: fileInfo),
+            rightButtons,
+          ],
+        );
+      },
     );
   }
 
   Widget _buildPlayerBadge(BuildContext context, String label) {
+    final badgeScale = widget.layoutProfile?.fileBadgeScale ?? 1.0;
     return Container(
       padding: EdgeInsets.symmetric(
-        horizontal: context.responsive(4.0, 5.0, 6.0),
-        vertical: 2,
+        horizontal:
+            (widget.compact ? 3.0 : context.responsive(4.0, 5.0, 6.0)) *
+            badgeScale,
+        vertical: 2 * badgeScale,
       ),
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.2),
@@ -218,9 +259,13 @@ class _PlayerActionButtonRowState extends ConsumerState<PlayerActionButtonRow> {
       ),
       child: Text(
         label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
         style: TextStyle(
           fontFamily: 'GoogleSansFlex',
-          fontSize: context.responsive(9.0, 10.0, 11.0),
+          fontSize:
+              (widget.compact ? 9.0 : context.responsive(9.0, 10.0, 11.0)) *
+              badgeScale,
           fontWeight: FontWeight.w600,
           color: Colors.white,
         ),
@@ -244,33 +289,49 @@ class _PlayerActionButtonRowState extends ConsumerState<PlayerActionButtonRow> {
     required bool immersiveActions,
     required bool lyricsMode,
     required bool compact,
+    required double spacing,
   }) {
     final buttons = <Widget>[];
+    final actionScale = widget.layoutProfile?.actionIconScale ?? 1.0;
+    final layoutExtent = math.max(
+      48.0,
+      (actionIconSize + actionPadding.horizontal) * actionScale,
+    );
     for (final action in [topAction, bottomAction]) {
       if (action == PlayerActionButton.none) continue;
       if (buttons.isNotEmpty) {
         buttons.add(
-          compact
-              ? const SizedBox(width: 6)
-              : SizedBox(height: context.responsive(6.0, 7.0, 8.0)),
+          compact ? SizedBox(width: spacing) : SizedBox(height: spacing),
         );
       }
+      final button = _buildActionButton(
+        context: context,
+        song: song,
+        action: action,
+        actionPadding: actionPadding,
+        actionRadius: actionRadius,
+        actionIconSize: actionIconSize,
+        inactiveBg: inactiveBg,
+        inactiveBorder: inactiveBorder,
+        albumColor: albumColor,
+        accentBlend: accentBlend,
+        hasAlbumTint: hasAlbumTint,
+        immersiveActions: immersiveActions,
+        lyricsMode: lyricsMode,
+      );
       buttons.add(
-        _buildActionButton(
-          context: context,
-          song: song,
-          action: action,
-          actionPadding: actionPadding,
-          actionRadius: actionRadius,
-          actionIconSize: actionIconSize,
-          inactiveBg: inactiveBg,
-          inactiveBorder: inactiveBorder,
-          albumColor: albumColor,
-          accentBlend: accentBlend,
-          hasAlbumTint: hasAlbumTint,
-          immersiveActions: immersiveActions,
-          lyricsMode: lyricsMode,
-        ),
+        widget.layoutProfile == null
+            ? button
+            : SizedBox.square(
+                dimension: layoutExtent,
+                child: Center(
+                  child: Transform.scale(
+                    scale: actionScale,
+                    transformHitTests: false,
+                    child: button,
+                  ),
+                ),
+              ),
       );
     }
     if (buttons.isEmpty) return const SizedBox.shrink();
@@ -791,22 +852,23 @@ class _PlayerActionButtonRowState extends ConsumerState<PlayerActionButtonRow> {
 
     return Tooltip(
       message: l10n.usbVolume,
-      child: GestureDetector(
-        key: widget.usbVolumeButtonKey,
-        onTap: () => widget.onShowUsbVolumePopup(context),
-        child: Container(
-          padding: actionPadding,
-          decoration: widget.compact
-              ? null
-              : BoxDecoration(
-                  color: inactiveBg,
-                  borderRadius: BorderRadius.circular(actionRadius),
-                  border: Border.all(color: inactiveBorder),
-                ),
-          child: Icon(
-            LucideIcons.volume2,
-            color: Colors.white.withValues(alpha: 0.96),
-            size: actionIconSize,
+      child: Builder(
+        builder: (buttonContext) => GestureDetector(
+          onTap: () => widget.onShowUsbVolumePopup(buttonContext),
+          child: Container(
+            padding: actionPadding,
+            decoration: widget.compact
+                ? null
+                : BoxDecoration(
+                    color: inactiveBg,
+                    borderRadius: BorderRadius.circular(actionRadius),
+                    border: Border.all(color: inactiveBorder),
+                  ),
+            child: Icon(
+              LucideIcons.volume2,
+              color: Colors.white.withValues(alpha: 0.96),
+              size: actionIconSize,
+            ),
           ),
         ),
       ),
