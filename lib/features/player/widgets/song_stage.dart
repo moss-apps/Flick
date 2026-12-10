@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flick/core/constants/app_constants.dart';
 import 'package:flick/core/utils/responsive.dart';
 import 'package:flick/models/album_color_mode.dart';
+import 'package:flick/models/player_layout_profile.dart';
 import 'package:flick/models/player_screen_mode.dart';
 import 'package:flick/models/song.dart';
 import 'package:flick/providers/providers.dart';
@@ -15,6 +16,7 @@ import 'package:flick/features/player/widgets/bit_perfect_capsule.dart';
 import 'package:flick/features/player/widgets/bit_perfect_indicator.dart';
 import 'package:flick/features/player/widgets/compact_player_info_layout.dart';
 import 'package:flick/features/player/widgets/inline_lyrics_panel.dart';
+import 'package:flick/features/player/widgets/landscape_player_layout.dart';
 import 'package:flick/features/player/widgets/source_server_capsule.dart';
 import 'package:flick/features/player/widgets/lyrics_mode_waveform_strip.dart';
 import 'package:flick/features/player/widgets/visualizer_art_box.dart';
@@ -78,6 +80,7 @@ class SongStage extends ConsumerWidget {
   final bool immersiveShowTitle;
   final bool immersiveShowArtist;
   final bool immersiveShowFileInfo;
+  final PlayerLayoutProfile? layoutProfile;
   final void Function(bool enabled)? onRotationEnabledChanged;
   final bool vinylMode;
   final ValueChanged<bool>? onVinylChanged;
@@ -131,6 +134,7 @@ class SongStage extends ConsumerWidget {
     this.immersiveShowTitle = true,
     this.immersiveShowArtist = true,
     this.immersiveShowFileInfo = true,
+    this.layoutProfile,
     this.onRotationEnabledChanged,
     this.vinylMode = false,
     this.onVinylChanged,
@@ -141,6 +145,18 @@ class SongStage extends ConsumerWidget {
     this.motionArtEnabled = true,
     this.active = true,
   });
+
+  TextAlign _textAlign(PlayerTextAlignment alignment) => switch (alignment) {
+    PlayerTextAlignment.center => TextAlign.center,
+    PlayerTextAlignment.right => TextAlign.right,
+    PlayerTextAlignment.left => TextAlign.left,
+  };
+
+  Alignment _alignment(PlayerTextAlignment alignment) => switch (alignment) {
+    PlayerTextAlignment.center => Alignment.center,
+    PlayerTextAlignment.right => Alignment.centerRight,
+    PlayerTextAlignment.left => Alignment.centerLeft,
+  };
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -214,57 +230,78 @@ class SongStage extends ConsumerWidget {
       case SongStagePane.artworkOnly:
         return LayoutBuilder(
           builder: (context, constraints) {
-            final extent = math.min(
-              constraints.maxWidth,
-              constraints.maxHeight,
+            final topReserve = layoutProfile?.artworkTopSpacing ?? 0;
+            final effectiveHeight = math.max(
+              0.0,
+              constraints.maxHeight - topReserve,
             );
+            final extent = math.min(constraints.maxWidth, effectiveHeight);
             if (extent < 80) return const SizedBox.shrink();
             final artworkSize = math
-                .max(80.0, extent * 0.92 * artworkCardArtworkScale)
+                .max(
+                  80.0,
+                  extent *
+                      0.92 *
+                      (layoutProfile?.artworkScale ?? artworkCardArtworkScale),
+                )
                 .clamp(80.0, extent)
                 .toDouble();
-            return Center(
-              child: SizedBox(
-                width: artworkSize,
-                height: artworkSize,
-                child: visualizationMode
-                    ? VisualizerArtBox(
-                        playerService: playerService,
-                        size: artworkSize,
-                        animationStyle: visualizerAnimationStyle,
-                        frequencyMode: visualizerFrequencyMode,
-                        movementMode: visualizerMovementMode,
-                        albumColor: albumColor,
-                        showFrame: artworkCardShowFrame,
-                      )
-                    : AlbumArtBox(
-                        song: song,
-                        size: artworkSize,
-                        playerService: playerService,
-                        onRotationEnabledChanged: onRotationEnabledChanged,
-                        vinylMode: vinylMode,
-                        onVinylChanged: onVinylChanged,
-                        showFrame: artworkCardShowFrame,
-                        onLongPress: active ? onArtworkLongPress : null,
-                        motionArtEnabled: motionArtEnabled,
-                      ),
+            final verticalOffset = (layoutProfile?.artworkVerticalOffset ?? 0)
+                .clamp(-80.0, 80.0)
+                .toDouble();
+            final slack = math.max(
+              0.0,
+              (constraints.maxHeight - artworkSize - topReserve) / 2,
+            );
+            final appliedOffset = verticalOffset
+                .clamp(-slack, slack)
+                .toDouble();
+            return Padding(
+              padding: EdgeInsets.only(top: topReserve),
+              child: Center(
+                child: Transform.translate(
+                  offset: Offset(0, appliedOffset),
+                  child: SizedBox(
+                    width: artworkSize,
+                    height: artworkSize,
+                    child: _buildArtworkBox(artworkSize),
+                  ),
+                ),
               ),
             );
           },
         );
       case SongStagePane.immersiveIdentity:
+        final density = LandscapeDetailsScope.of(context);
+        final compact = density != LandscapeDetailsDensity.roomy;
         return Center(
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            padding: EdgeInsets.symmetric(
+              horizontal: compact ? 0 : 12,
+              vertical: compact ? 0 : 8,
+            ),
             child: Transform.translate(
-              offset: Offset(0, immersiveVerticalOffset.clamp(-40.0, 40.0)),
-              child: _buildImmersiveSongHeader(context, landscape: true),
+              offset: Offset(
+                0,
+                (layoutProfile?.textVerticalOffset ?? immersiveVerticalOffset)
+                    .clamp(-80.0, 80.0)
+                    .toDouble(),
+              ),
+              child: _buildImmersiveSongHeader(
+                context,
+                landscape: true,
+                density: density,
+              ),
             ),
           ),
         );
       case SongStagePane.artworkCardDetails:
+        final density = LandscapeDetailsScope.of(context);
         return Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+          padding: EdgeInsets.symmetric(
+            horizontal: 4,
+            vertical: density == LandscapeDetailsDensity.tight ? 0 : 4,
+          ),
           child: _buildSongIdentity(context, compact: true, landscape: true),
         );
     }
@@ -305,6 +342,12 @@ class SongStage extends ConsumerWidget {
                     formatDuration: formatDuration,
                     horizontalPadding: context.responsive(18.0, 24.0, 30.0),
                     onSwipeUp: onToggleLyrics,
+                    progressWidthScale:
+                        layoutProfile?.progressWidthScale ?? 1.0,
+                    timeTextScale: layoutProfile?.timeTextScale ?? 1.0,
+                    timeMode:
+                        layoutProfile?.timeMode ?? PlayerTimeMode.elapsedTotal,
+                    durationFormatMode: layoutProfile?.durationFormat,
                   ),
                 ],
               ],
@@ -316,7 +359,11 @@ class SongStage extends ConsumerWidget {
               children: [
                 const Spacer(flex: 2),
                 Transform.translate(
-                  offset: Offset(0, immersiveVerticalOffset),
+                  offset: Offset(
+                    0,
+                    layoutProfile?.textVerticalOffset ??
+                        immersiveVerticalOffset,
+                  ),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -326,7 +373,8 @@ class SongStage extends ConsumerWidget {
                         ),
                         child: _buildImmersiveSongHeader(context),
                       ),
-                      if (immersiveShowFileInfo) ...[
+                      if (layoutProfile?.showFileInfo ??
+                          immersiveShowFileInfo) ...[
                         Builder(
                           builder: (context) {
                             final diagnostics = ProviderScope.containerOf(
@@ -386,7 +434,9 @@ class SongStage extends ConsumerWidget {
                                   ),
                                 ],
                                 SizedBox(
-                                  height: context.responsive(10.0, 12.0, 14.0),
+                                  height:
+                                      context.responsive(10.0, 12.0, 14.0) +
+                                      (layoutProfile?.actionsTopSpacing ?? 0),
                                 ),
                                 Visibility(
                                   visible: fileInfoRowVisible,
@@ -456,8 +506,14 @@ class SongStage extends ConsumerWidget {
   }
 
   Widget _buildImmersiveFullViewLayout(BuildContext context) {
-    final artworkSize =
-        context.responsive(56.0, 60.0, 64.0) * immersiveFullViewScale;
+    final profile = layoutProfile;
+    final fullViewScale =
+        profile?.immersiveFullViewScale ?? immersiveFullViewScale;
+    final showTitle = profile?.showTitle ?? immersiveShowTitle;
+    final showArtist = profile?.showArtist ?? immersiveShowArtist;
+    final showAlbum = profile?.showAlbum ?? false;
+    final hasAlbum = song.album != null && song.album!.trim().isNotEmpty;
+    final artworkSize = context.responsive(56.0, 60.0, 64.0) * fullViewScale;
     return Align(
       alignment: Alignment.bottomCenter,
       child: Padding(
@@ -471,7 +527,7 @@ class SongStage extends ConsumerWidget {
           constraints: const BoxConstraints(maxWidth: 560),
           child: Container(
             padding: EdgeInsets.all(
-              context.responsive(10.0, 12.0, 14.0) * immersiveFullViewScale,
+              context.responsive(10.0, 12.0, 14.0) * fullViewScale,
             ),
             decoration: BoxDecoration(
               color: const Color(0xFF121212).withValues(alpha: 0.72),
@@ -485,9 +541,7 @@ class SongStage extends ConsumerWidget {
             child: Row(
               children: [
                 ClipRRect(
-                  borderRadius: BorderRadius.circular(
-                    18 * immersiveFullViewScale,
-                  ),
+                  borderRadius: BorderRadius.circular(18 * fullViewScale),
                   child: SizedBox(
                     width: artworkSize,
                     height: artworkSize,
@@ -516,51 +570,108 @@ class SongStage extends ConsumerWidget {
                 Expanded(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                    crossAxisAlignment: profile != null
+                        ? CrossAxisAlignment.stretch
+                        : CrossAxisAlignment.start,
                     children: [
-                      if (immersiveShowTitle)
+                      if (showTitle && (profile?.titleTopSpacing ?? 0) > 0)
+                        SizedBox(height: profile!.titleTopSpacing),
+                      if (showTitle)
                         Text(
                           song.title,
+                          textAlign: profile != null
+                              ? _textAlign(profile.titleAlignment)
+                              : TextAlign.start,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontFamily: 'GoogleSansFlex',
-                            fontSize: context.responsiveText(
-                              context.responsive(18.0, 19.0, 21.0) *
-                                  immersiveTextScale,
-                            ),
+                            fontSize: profile != null
+                                ? context.scaleSize(
+                                    context.responsive(18.0, 19.0, 21.0) *
+                                        profile.titleScale,
+                                  )
+                                : context.responsiveText(
+                                    context.responsive(18.0, 19.0, 21.0) *
+                                        immersiveTextScale,
+                                  ),
                             fontWeight: FontWeight.w700,
                             color: Colors.white,
                             height: 1.12,
                           ),
                         ),
-                      if (immersiveShowTitle && immersiveShowArtist)
-                        SizedBox(height: context.responsive(6.0, 7.0, 8.0)),
-                      if (immersiveShowArtist)
+                      if (showArtist)
+                        SizedBox(
+                          height:
+                              (showTitle
+                                  ? context.responsive(6.0, 7.0, 8.0)
+                                  : 0) +
+                              (profile?.artistTopSpacing ?? 0),
+                        ),
+                      if (showArtist)
                         GestureDetector(
                           onTap: () => onNavigateToArtistDetail(song),
                           child: Text(
                             song.artist,
+                            textAlign: profile != null
+                                ? _textAlign(profile.artistAlignment)
+                                : TextAlign.start,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontFamily: 'GoogleSansFlex',
-                              fontSize: context.responsiveText(
-                                context.responsive(13.0, 14.0, 15.0) *
-                                    immersiveTextScale,
-                              ),
+                              fontSize: profile != null
+                                  ? context.scaleSize(
+                                      context.responsive(13.0, 14.0, 15.0) *
+                                          profile.artistScale,
+                                    )
+                                  : context.responsiveText(
+                                      context.responsive(13.0, 14.0, 15.0) *
+                                          immersiveTextScale,
+                                    ),
                               fontWeight: FontWeight.w500,
                               color: Colors.white.withValues(alpha: 0.78),
                             ),
                           ),
                         ),
-                      if (immersiveShowTitle || immersiveShowArtist)
+                      if (showAlbum && hasAlbum) ...[
+                        SizedBox(
+                          height:
+                              ((showTitle || showArtist) ? 6.0 : 0) +
+                              (profile?.albumTopSpacing ?? 0),
+                        ),
+                        GestureDetector(
+                          onTap: () => onNavigateToAlbumDetail(song),
+                          child: Text(
+                            song.album!,
+                            textAlign: profile != null
+                                ? _textAlign(profile.albumAlignment)
+                                : TextAlign.start,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontFamily: 'GoogleSansFlex',
+                              fontSize: profile != null
+                                  ? context.scaleSize(
+                                      context.responsive(11.0, 12.0, 13.0) *
+                                          profile.albumScale,
+                                    )
+                                  : context.responsiveText(
+                                      context.responsive(11.0, 12.0, 13.0) *
+                                          immersiveTextScale,
+                                    ),
+                              fontWeight: FontWeight.w500,
+                              color: Colors.white.withValues(alpha: 0.68),
+                            ),
+                          ),
+                        ),
+                      ],
+                      if (showTitle || showArtist)
                         SourceServerCapsule(
                           song: song,
                           topSpacing:
-                              context.responsive(5.0, 6.0, 7.0) *
-                              immersiveFullViewScale,
-                          maxWidth: 220 * immersiveFullViewScale,
+                              context.responsive(5.0, 6.0, 7.0) * fullViewScale,
+                          maxWidth: 220 * fullViewScale,
                         ),
                     ],
                   ),
@@ -576,60 +687,143 @@ class SongStage extends ConsumerWidget {
   Widget _buildImmersiveSongHeader(
     BuildContext context, {
     bool landscape = false,
+    LandscapeDetailsDensity density = LandscapeDetailsDensity.roomy,
   }) {
-    final titleSize = landscape ? 24.0 : context.responsive(22.0, 24.0, 28.0);
-    final artistSize = landscape ? 14.0 : context.responsive(13.0, 14.0, 16.0);
-    final titleGap = landscape ? 8.0 : context.responsive(10.0, 12.0, 14.0);
+    final paneCompact = landscape && density != LandscapeDetailsDensity.roomy;
+    final titleSize = landscape
+        ? switch (density) {
+            LandscapeDetailsDensity.roomy => 24.0,
+            LandscapeDetailsDensity.compact => 22.0,
+            LandscapeDetailsDensity.tight => 20.0,
+          }
+        : context.responsive(22.0, 24.0, 28.0);
+    final artistSize = landscape
+        ? switch (density) {
+            LandscapeDetailsDensity.roomy => 14.0,
+            LandscapeDetailsDensity.compact => 13.0,
+            LandscapeDetailsDensity.tight => 12.0,
+          }
+        : context.responsive(13.0, 14.0, 16.0);
+    final titleGap = landscape
+        ? switch (density) {
+            LandscapeDetailsDensity.roomy => 8.0,
+            LandscapeDetailsDensity.compact => 6.0,
+            LandscapeDetailsDensity.tight => 4.0,
+          }
+        : context.responsive(10.0, 12.0, 14.0);
+    // The compact side pane scales from its own width and height, not the
+    // whole window. Let the text widget apply the system text scaler exactly
+    // once; responsiveText would pre-multiply it by the full window width.
+    final profile = layoutProfile;
+    final showTitle = profile?.showTitle ?? immersiveShowTitle;
+    final showArtist = profile?.showArtist ?? immersiveShowArtist;
+    final showAlbum = profile?.showAlbum ?? false;
+    final titleScaleFactor = profile?.titleScale ?? immersiveTextScale;
+    final artistScaleFactor = profile?.artistScale ?? immersiveTextScale;
+    final albumScaleFactor = profile?.albumScale ?? immersiveTextScale;
+    final titleFontSize = paneCompact
+        ? titleSize * titleScaleFactor
+        : profile != null
+        ? context.scaleSize(titleSize * titleScaleFactor)
+        : context.responsiveText(titleSize * titleScaleFactor);
+    final artistFontSize = paneCompact
+        ? artistSize * artistScaleFactor
+        : profile != null
+        ? context.scaleSize(artistSize * artistScaleFactor)
+        : context.responsiveText(artistSize * artistScaleFactor);
+    final albumFontSize = paneCompact
+        ? 11.0 * albumScaleFactor
+        : profile != null
+        ? context.scaleSize(11.0 * albumScaleFactor)
+        : context.responsiveText(11.0 * albumScaleFactor);
+    final hasAlbum = song.album != null && song.album!.trim().isNotEmpty;
     return Row(
-      crossAxisAlignment: CrossAxisAlignment.end,
       children: [
         Expanded(
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: profile != null
+                ? CrossAxisAlignment.stretch
+                : CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (immersiveShowTitle)
+              if (showTitle && (profile?.titleTopSpacing ?? 0) > 0)
+                SizedBox(height: profile!.titleTopSpacing),
+              if (showTitle)
                 Text(
                   song.title,
-                  maxLines: 2,
+                  textAlign: profile != null
+                      ? _textAlign(profile.titleAlignment)
+                      : TextAlign.start,
+                  maxLines: density == LandscapeDetailsDensity.tight ? 1 : 2,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontFamily: 'GoogleSansFlex',
-                    fontSize: context.responsiveText(
-                      titleSize * immersiveTextScale,
-                    ),
+                    fontSize: titleFontSize,
                     fontWeight: FontWeight.w700,
                     color: Colors.white,
                     height: 1.08,
                   ),
                 ),
-              if (immersiveShowTitle && immersiveShowArtist)
-                SizedBox(height: titleGap),
-              if (immersiveShowArtist)
+              if (showArtist)
+                SizedBox(
+                  height:
+                      (showTitle ? titleGap : 0) +
+                      (profile?.artistTopSpacing ?? 0),
+                ),
+              if (showArtist)
                 GestureDetector(
                   onTap: () => onNavigateToArtistDetail(song),
                   child: Text(
                     song.artist,
+                    textAlign: profile != null
+                        ? _textAlign(profile.artistAlignment)
+                        : TextAlign.start,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontFamily: 'GoogleSansFlex',
-                      fontSize: context.responsiveText(
-                        artistSize * immersiveTextScale,
-                      ),
+                      fontSize: artistFontSize,
                       fontWeight: FontWeight.w500,
                       color: Colors.white.withValues(alpha: 0.82),
                     ),
                   ),
                 ),
-              if (immersiveShowTitle || immersiveShowArtist)
+              if (showAlbum && hasAlbum) ...[
+                SizedBox(
+                  height:
+                      ((showTitle || showArtist) ? 6.0 : 0) +
+                      (profile?.albumTopSpacing ?? 0),
+                ),
+                GestureDetector(
+                  onTap: () => onNavigateToAlbumDetail(song),
+                  child: Text(
+                    song.album!,
+                    textAlign: profile != null
+                        ? _textAlign(profile.albumAlignment)
+                        : TextAlign.start,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: 'GoogleSansFlex',
+                      fontSize: albumFontSize,
+                      fontWeight: FontWeight.w500,
+                      color: Colors.white.withValues(alpha: 0.68),
+                    ),
+                  ),
+                ),
+              ],
+              if (showTitle || showArtist)
                 SourceServerCapsule(
                   song: song,
-                  topSpacing: landscape ? 6.0 : titleGap * 0.6,
+                  topSpacing: landscape
+                      ? (paneCompact ? 4.0 : 6.0)
+                      : titleGap * 0.6,
                   maxWidth: landscape ? 220 : 260,
                 ),
-              if (immersiveShowTitle || immersiveShowArtist)
-                SizedBox(height: landscape ? 8.0 : titleGap),
+              if (showTitle || showArtist)
+                SizedBox(
+                  height: landscape ? (paneCompact ? 4.0 : 8.0) : titleGap,
+                ),
             ],
           ),
         ),
@@ -641,9 +835,96 @@ class SongStage extends ConsumerWidget {
   // Artwork card
   // ---------------------------------------------------------------------------
 
+  Widget _buildArtworkBox(double size) {
+    final showFrame = layoutProfile?.showFrame ?? artworkCardShowFrame;
+    return visualizationMode
+        ? VisualizerArtBox(
+            playerService: playerService,
+            size: size,
+            animationStyle: visualizerAnimationStyle,
+            frequencyMode: visualizerFrequencyMode,
+            movementMode: visualizerMovementMode,
+            albumColor: albumColor,
+            showFrame: showFrame,
+          )
+        : AlbumArtBox(
+            song: song,
+            size: size,
+            playerService: playerService,
+            onRotationEnabledChanged: onRotationEnabledChanged,
+            vinylMode: vinylMode,
+            onVinylChanged: onVinylChanged,
+            showFrame: showFrame,
+            onLongPress: active ? onArtworkLongPress : null,
+            motionArtEnabled: motionArtEnabled,
+          );
+  }
+
+  Widget _buildCompactArtworkCard(PlayerLayoutProfile profile) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final actionsGap = math.min(
+          profile.actionsTopSpacing,
+          constraints.maxHeight * 0.2,
+        );
+        final height = constraints.maxHeight - actionsGap;
+        if (height <= 0) return const SizedBox.shrink();
+        final topGap = math.min(profile.artworkTopSpacing, height * 0.4);
+        final size = math.min(
+          (MediaQuery.sizeOf(context).height * 0.24).clamp(88.0, 132.0) *
+              profile.artworkScale,
+          math.min(constraints.maxWidth * 0.4, height - topGap),
+        );
+        final slack = (height - size - topGap) / 2;
+        final artOffset = profile.artworkVerticalOffset.clamp(-slack, slack);
+        final textOffset = profile.textVerticalOffset.clamp(
+          -height * 0.15,
+          height * 0.15,
+        );
+        return Padding(
+          padding: EdgeInsets.only(bottom: actionsGap),
+          child: Row(
+            children: [
+              Padding(
+                padding: EdgeInsets.only(top: topGap),
+                child: Transform.translate(
+                  offset: Offset(0, artOffset),
+                  child: SizedBox.square(
+                    dimension: size,
+                    child: _buildArtworkBox(size),
+                  ),
+                ),
+              ),
+              SizedBox(width: context.responsive(12.0, 16.0, 20.0)),
+              Expanded(
+                child: ClipRect(
+                  child: Padding(
+                    padding: EdgeInsets.only(
+                      top: math.max(0.0, textOffset),
+                      bottom: math.max(0.0, -textOffset),
+                    ),
+                    child: SingleChildScrollView(
+                      primary: false,
+                      child: _buildSongIdentity(
+                        context,
+                        compact: true,
+                        veryCompact: true,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   Widget _buildArtworkCardLayout(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
+        final profile = layoutProfile;
         final isShortHeight = constraints.maxHeight < 620;
         final isVeryShortHeight = constraints.maxHeight < 400;
         final horizontalPadding = constraints.maxWidth < 360
@@ -664,19 +945,23 @@ class SongStage extends ConsumerWidget {
             )
             .clamp(isVeryShortHeight ? 160.0 : 180.0, maxArtworkSize)
             .toDouble();
-        final artworkSize = (baseArtworkSize * artworkCardArtworkScale)
-            .clamp(isVeryShortHeight ? 140.0 : 160.0, constraints.maxWidth)
-            .toDouble();
+        final artworkSize =
+            (baseArtworkSize *
+                    (layoutProfile?.artworkScale ?? artworkCardArtworkScale))
+                .clamp(isVeryShortHeight ? 140.0 : 160.0, constraints.maxWidth)
+                .toDouble();
         final artworkSpacing = isVeryShortHeight
             ? 12.0
             : isShortHeight
             ? 16.0
             : context.responsive(22.0, 26.0, 30.0);
-        final identitySpacing = isVeryShortHeight
-            ? 8.0
-            : isShortHeight
-            ? 12.0
-            : context.responsive(18.0, 20.0, 22.0);
+        final identitySpacing =
+            (isVeryShortHeight
+                ? 8.0
+                : isShortHeight
+                ? 12.0
+                : context.responsive(18.0, 20.0, 22.0)) +
+            (layoutProfile?.actionsTopSpacing ?? 0);
         final lyricsSpacing = isVeryShortHeight
             ? 12.0
             : context.responsive(16.0, 18.0, 20.0);
@@ -745,62 +1030,43 @@ class SongStage extends ConsumerWidget {
                       : KeyedSubtree(
                           key: const ValueKey('artwork-default'),
                           child: isVeryShortHeight
-                              ? Center(
-                                  child: CompactPlayerInfoLayout(
-                                    song: song,
-                                    onNavigateToArtistDetail:
-                                        onNavigateToArtistDetail,
-                                  ),
-                                )
+                              ? profile != null
+                                    ? _buildCompactArtworkCard(profile)
+                                    : Center(
+                                        child: CompactPlayerInfoLayout(
+                                          song: song,
+                                          onNavigateToArtistDetail:
+                                              onNavigateToArtistDetail,
+                                        ),
+                                      )
                               : Column(
                                   mainAxisAlignment: isVeryShortHeight
                                       ? MainAxisAlignment.start
                                       : MainAxisAlignment.center,
                                   children: [
+                                    if ((layoutProfile?.artworkTopSpacing ??
+                                            0) >
+                                        0)
+                                      SizedBox(
+                                        height:
+                                            layoutProfile!.artworkTopSpacing,
+                                      ),
                                     Flexible(
                                       flex: isVeryShortHeight ? 5 : 7,
                                       child: Center(
                                         child: Transform.translate(
                                           offset: Offset(
                                             0,
-                                            artworkCardArtworkOffset,
+                                            layoutProfile
+                                                    ?.artworkVerticalOffset ??
+                                                artworkCardArtworkOffset,
                                           ),
                                           child: OverflowBox(
                                             maxWidth: artworkSize,
                                             maxHeight: artworkSize,
-                                            child: visualizationMode
-                                                ? VisualizerArtBox(
-                                                    playerService:
-                                                        playerService,
-                                                    size: artworkSize,
-                                                    animationStyle:
-                                                        visualizerAnimationStyle,
-                                                    frequencyMode:
-                                                        visualizerFrequencyMode,
-                                                    movementMode:
-                                                        visualizerMovementMode,
-                                                    albumColor: albumColor,
-                                                    showFrame:
-                                                        artworkCardShowFrame,
-                                                  )
-                                                : AlbumArtBox(
-                                                    song: song,
-                                                    size: artworkSize,
-                                                    playerService:
-                                                        playerService,
-                                                    onRotationEnabledChanged:
-                                                        onRotationEnabledChanged,
-                                                    vinylMode: vinylMode,
-                                                    onVinylChanged:
-                                                        onVinylChanged,
-                                                    showFrame:
-                                                        artworkCardShowFrame,
-                                                    onLongPress: active
-                                                        ? onArtworkLongPress
-                                                        : null,
-                                                    motionArtEnabled:
-                                                        motionArtEnabled,
-                                                  ),
+                                            child: _buildArtworkBox(
+                                              artworkSize,
+                                            ),
                                           ),
                                         ),
                                       ),
@@ -809,7 +1075,8 @@ class SongStage extends ConsumerWidget {
                                     Transform.translate(
                                       offset: Offset(
                                         0,
-                                        artworkCardVerticalOffset,
+                                        layoutProfile?.textVerticalOffset ??
+                                            artworkCardVerticalOffset,
                                       ),
                                       child: Padding(
                                         padding: EdgeInsets.symmetric(
@@ -830,7 +1097,7 @@ class SongStage extends ConsumerWidget {
                         ),
                 ),
               ),
-              if (artworkCardShowFileInfo)
+              if (layoutProfile?.showFileInfo ?? artworkCardShowFileInfo)
                 Visibility(
                   visible: fileInfoRowVisible,
                   maintainSize: true,
@@ -839,7 +1106,8 @@ class SongStage extends ConsumerWidget {
                   child: buildFileInfoRow(song, lyricsMode, playerScreenMode),
                 ),
               if (showWaveform) ...[
-                if (artworkCardShowFileInfo) SizedBox(height: playbackSpacing),
+                if (layoutProfile?.showFileInfo ?? artworkCardShowFileInfo)
+                  SizedBox(height: playbackSpacing),
                 _buildWaveformOnly(context),
               ],
             ],
@@ -855,43 +1123,78 @@ class SongStage extends ConsumerWidget {
     bool veryCompact = false,
     bool landscape = false,
   }) {
+    final landscapeDensity = landscape
+        ? LandscapeDetailsScope.of(context)
+        : null;
+    final profile = layoutProfile;
+    final landscapeCompact =
+        landscape && landscapeDensity != LandscapeDetailsDensity.roomy;
+    final separateRows =
+        profile != null &&
+        (profile.artistAlignment != PlayerTextAlignment.left ||
+            profile.albumAlignment != PlayerTextAlignment.left ||
+            profile.albumTopSpacing != 0);
+    if (landscapeDensity == LandscapeDetailsDensity.tight && !separateRows) {
+      return _buildTightLandscapeIdentity(context);
+    }
+
+    Widget alignAlbum(Widget child) => profile == null
+        ? child
+        : Align(alignment: _alignment(profile.albumAlignment), child: child);
+    final showTitle = profile?.showTitle ?? artworkCardShowTitle;
+    final showArtist = profile?.showArtist ?? artworkCardShowArtist;
+    final showAlbum = profile?.showAlbum ?? artworkCardShowAlbum;
+    final titleScaleFactor = profile?.titleScale ?? artworkCardTextScale;
+    final artistScaleFactor = profile?.artistScale ?? artworkCardTextScale;
+    final albumScaleFactor = profile?.albumScale ?? artworkCardTextScale;
+
     final titleSize =
         (landscape
-            ? 22.0
+            ? (landscapeCompact ? 20.0 : 28.0)
             : veryCompact
             ? context.responsive(20.0, 22.0, 25.0)
             : compact
             ? context.responsive(22.0, 25.0, 28.0)
             : context.responsive(25.0, 27.0, 30.0)) *
-        artworkCardTextScale;
+        titleScaleFactor;
     final artistSize =
         (landscape
-            ? 14.0
+            ? (landscapeCompact ? 13.0 : 16.0)
             : veryCompact
             ? context.responsive(13.0, 14.0, 15.0)
             : compact
             ? context.responsive(14.0, 15.0, 16.0)
             : context.responsive(15.0, 16.0, 17.0)) *
-        artworkCardTextScale;
-    final titleToArtistSpacing = veryCompact
+        artistScaleFactor;
+    final titleToArtistSpacing = landscape
+        ? (landscapeCompact ? 4.0 : 10.0)
+        : veryCompact
         ? 6.0
         : context.responsive(8.0, 10.0, 12.0);
-    final artistToAlbumSpacing = veryCompact
+    final artistToAlbumSpacing = landscape
+        ? (landscapeCompact ? 6.0 : 12.0)
+        : veryCompact
         ? 8.0
         : compact
         ? 10.0
         : context.responsive(12.0, 14.0, 16.0);
-    final albumHorizontalPadding = veryCompact
+    final albumHorizontalPadding = landscape
+        ? (landscapeCompact ? 10.0 : 16.0)
+        : veryCompact
         ? 10.0
         : context.responsive(12.0, 14.0, 16.0);
-    final albumVerticalPadding = veryCompact
+    final albumVerticalPadding = landscape
+        ? (landscapeCompact ? 3.0 : 6.0)
+        : veryCompact
         ? 5.0
         : context.responsive(6.0, 7.0, 8.0);
     final albumFontSize =
-        (veryCompact
+        (landscape
+            ? (landscapeCompact ? 11.0 : 13.0)
+            : veryCompact
             ? context.responsive(10.0, 11.0, 12.0)
             : context.responsive(11.0, 12.0, 13.0)) *
-        artworkCardTextScale;
+        albumScaleFactor;
 
     final diagnostics = ProviderScope.containerOf(
       context,
@@ -906,135 +1209,190 @@ class SongStage extends ConsumerWidget {
         diagnostics != null &&
         isBitPerfectVerified;
     final hasAlbum = song.album != null && song.album!.trim().isNotEmpty;
+    // Landscape text is driven by the pane's height, not the window width.
+    // Flutter still applies the platform text scaler once on top of this.
+    final effectiveTitleSize = landscape
+        ? titleSize
+        : profile != null
+        ? context.scaleSize(titleSize)
+        : context.responsiveText(titleSize);
+    final effectiveArtistSize = landscape
+        ? artistSize
+        : profile != null
+        ? context.scaleSize(artistSize)
+        : context.responsiveText(artistSize);
+    final effectiveAlbumSize = landscape
+        ? albumFontSize
+        : profile != null
+        ? context.scaleSize(albumFontSize)
+        : context.responsiveText(albumFontSize);
 
     return Column(
-      crossAxisAlignment: landscape
+      crossAxisAlignment: profile != null
+          ? CrossAxisAlignment.stretch
+          : landscape
           ? CrossAxisAlignment.start
           : CrossAxisAlignment.center,
       children: [
-        if (artworkCardShowTitle)
+        if (showTitle && (profile?.titleTopSpacing ?? 0) > 0)
+          SizedBox(height: profile!.titleTopSpacing),
+        if (showTitle)
           Text(
             song.title,
-            textAlign: landscape ? TextAlign.start : TextAlign.center,
+            textAlign: profile != null
+                ? _textAlign(profile.titleAlignment)
+                : landscape
+                ? TextAlign.start
+                : TextAlign.center,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
               fontFamily: 'GoogleSansFlex',
-              fontSize: context.responsiveText(titleSize),
+              fontSize: effectiveTitleSize,
               fontWeight: FontWeight.w700,
               color: Colors.white,
               height: 1.08,
             ),
           ),
-        if (artworkCardShowTitle && artworkCardShowArtist)
-          SizedBox(height: titleToArtistSpacing),
-        if (artworkCardShowArtist)
+        if (showArtist)
+          SizedBox(
+            height:
+                (showTitle ? titleToArtistSpacing : 0) +
+                (profile?.artistTopSpacing ?? 0),
+          ),
+        if (showArtist)
           GestureDetector(
             onTap: () => onNavigateToArtistDetail(song),
             child: Text(
               song.artist,
-              textAlign: landscape ? TextAlign.start : TextAlign.center,
+              textAlign: profile != null
+                  ? _textAlign(profile.artistAlignment)
+                  : landscape
+                  ? TextAlign.start
+                  : TextAlign.center,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontFamily: 'GoogleSansFlex',
-                fontSize: context.responsiveText(artistSize),
+                fontSize: effectiveArtistSize,
                 fontWeight: FontWeight.w500,
                 color: Colors.white.withValues(alpha: 0.78),
               ),
             ),
           ),
-        if (artworkCardShowAlbum &&
-            (artworkCardShowTitle || artworkCardShowArtist) &&
+        if (showAlbum &&
+            (profile != null || showTitle || showArtist) &&
             (hasAlbum || showBitPerfectCapsule)) ...[
-          SizedBox(height: artistToAlbumSpacing),
+          SizedBox(
+            height:
+                ((showTitle || showArtist) ? artistToAlbumSpacing : 0) +
+                (profile?.albumTopSpacing ?? 0),
+          ),
           if (diagnostics != null && appPrefs.replaceAlbumWithBitPerfectCapsule)
-            Stack(
-              alignment: landscape ? Alignment.centerLeft : Alignment.center,
-              children: [
-                if (hasAlbum)
-                  AnimatedOpacity(
-                    opacity: isBitPerfectVerified ? 0.0 : 1.0,
-                    duration: const Duration(milliseconds: 400),
-                    child: Container(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: albumHorizontalPadding,
-                        vertical: albumVerticalPadding,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.06),
-                        borderRadius: BorderRadius.circular(999),
-                        border: Border.all(
-                          color: context.flickOutlineColor(Colors.white.withValues(alpha: 0.1)),
+            alignAlbum(
+              Stack(
+                alignment: profile != null
+                    ? _alignment(profile.albumAlignment)
+                    : landscape
+                    ? Alignment.centerLeft
+                    : Alignment.center,
+                children: [
+                  if (hasAlbum)
+                    AnimatedOpacity(
+                      opacity: isBitPerfectVerified ? 0.0 : 1.0,
+                      duration: const Duration(milliseconds: 400),
+                      child: Container(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: albumHorizontalPadding,
+                          vertical: albumVerticalPadding,
                         ),
-                      ),
-                      child: GestureDetector(
-                        onTap: () => onNavigateToAlbumDetail(song),
-                        child: Text(
-                          song.album!,
-                          textAlign: landscape
-                              ? TextAlign.start
-                              : TextAlign.center,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontFamily: 'GoogleSansFlex',
-                            fontSize: context.responsiveText(albumFontSize),
-                            color: Colors.white.withValues(alpha: 0.68),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.06),
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color: context.flickOutlineColor(
+                              Colors.white.withValues(alpha: 0.1),
+                            ),
+                          ),
+                        ),
+                        child: GestureDetector(
+                          onTap: () => onNavigateToAlbumDetail(song),
+                          child: Text(
+                            song.album!,
+                            textAlign: profile != null
+                                ? _textAlign(profile.albumAlignment)
+                                : landscape
+                                ? TextAlign.start
+                                : TextAlign.center,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontFamily: 'GoogleSansFlex',
+                              fontSize: effectiveAlbumSize,
+                              color: Colors.white.withValues(alpha: 0.68),
+                            ),
                           ),
                         ),
                       ),
                     ),
+                  BitPerfectCapsule(
+                    diagnostics: diagnostics,
+                    horizontalPadding: albumHorizontalPadding,
+                    verticalPadding: albumVerticalPadding,
+                    fontSize: effectiveAlbumSize,
+                    onTap: () {
+                      final deviceStatus = ProviderScope.containerOf(
+                        context,
+                      ).read(uac2DeviceStatusProvider);
+                      BitPerfectIndicator.showInfoSheet(
+                        context,
+                        song: song,
+                        diagnostics: diagnostics,
+                        deviceStatus: deviceStatus,
+                        playerService: playerService,
+                      );
+                    },
                   ),
-                BitPerfectCapsule(
-                  diagnostics: diagnostics,
-                  horizontalPadding: albumHorizontalPadding,
-                  verticalPadding: albumVerticalPadding,
-                  fontSize: albumFontSize,
-                  onTap: () {
-                    final deviceStatus = ProviderScope.containerOf(
-                      context,
-                    ).read(uac2DeviceStatusProvider);
-                    BitPerfectIndicator.showInfoSheet(
-                      context,
-                      song: song,
-                      diagnostics: diagnostics,
-                      deviceStatus: deviceStatus,
-                      playerService: playerService,
-                    );
-                  },
-                ),
-              ],
+                ],
+              ),
             )
           else if (hasAlbum)
-            GestureDetector(
-              onTap: () => onNavigateToAlbumDetail(song),
-              child: Container(
-                padding: EdgeInsets.symmetric(
-                  horizontal: albumHorizontalPadding,
-                  vertical: albumVerticalPadding,
-                ),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.06),
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(
-                    color: context.flickOutlineColor(Colors.white.withValues(alpha: 0.1)),
+            alignAlbum(
+              GestureDetector(
+                onTap: () => onNavigateToAlbumDetail(song),
+                child: Container(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: albumHorizontalPadding,
+                    vertical: albumVerticalPadding,
                   ),
-                ),
-                child: Text(
-                  song.album!,
-                  textAlign: landscape ? TextAlign.start : TextAlign.center,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontFamily: 'GoogleSansFlex',
-                    fontSize: context.responsiveText(albumFontSize),
-                    color: Colors.white.withValues(alpha: 0.68),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.06),
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(
+                      color: context.flickOutlineColor(
+                        Colors.white.withValues(alpha: 0.1),
+                      ),
+                    ),
+                  ),
+                  child: Text(
+                    song.album!,
+                    textAlign: profile != null
+                        ? _textAlign(profile.albumAlignment)
+                        : landscape
+                        ? TextAlign.start
+                        : TextAlign.center,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: 'GoogleSansFlex',
+                      fontSize: effectiveAlbumSize,
+                      color: Colors.white.withValues(alpha: 0.68),
+                    ),
                   ),
                 ),
               ),
             ),
-          if (artworkCardShowTitle || artworkCardShowArtist)
+          if (showTitle || showArtist)
             SourceServerCapsule(
               song: song,
               topSpacing: veryCompact
@@ -1043,6 +1401,149 @@ class SongStage extends ConsumerWidget {
               maxWidth: landscape ? 220 : 260,
             ),
         ],
+      ],
+    );
+  }
+
+  /// One-line title with the artist and album sharing a single secondary row.
+  /// Used when the landscape artwork card has too little height for separate
+  /// subtitle rows.
+  Widget _buildTightLandscapeIdentity(BuildContext context) {
+    final diagnostics = ProviderScope.containerOf(
+      context,
+    ).read(audioOutputDiagnosticsProvider);
+    final appPrefs = ProviderScope.containerOf(
+      context,
+    ).read(appPreferencesProvider);
+    final isBitPerfectVerified =
+        diagnostics?.capabilityFlags.supportsVerifiedBitPerfect == true;
+    final showBitPerfectCapsule =
+        appPrefs.replaceAlbumWithBitPerfectCapsule &&
+        diagnostics != null &&
+        isBitPerfectVerified;
+    final hasAlbum = song.album != null && song.album!.trim().isNotEmpty;
+    final profile = layoutProfile;
+    final showTitle = profile?.showTitle ?? artworkCardShowTitle;
+    final showArtist = profile?.showArtist ?? artworkCardShowArtist;
+    final showAlbum = profile?.showAlbum ?? artworkCardShowAlbum;
+    final titleScaleFactor = profile?.titleScale ?? artworkCardTextScale;
+    final artistScaleFactor = profile?.artistScale ?? artworkCardTextScale;
+    final albumScaleFactor = profile?.albumScale ?? artworkCardTextScale;
+    final showAlbumSlot =
+        showAlbum &&
+        (profile != null || showTitle || showArtist) &&
+        (hasAlbum || showBitPerfectCapsule);
+    final showSecondaryRow = showArtist || showAlbumSlot;
+    final albumFontSize = 10.5 * albumScaleFactor;
+
+    return Column(
+      crossAxisAlignment: profile != null
+          ? CrossAxisAlignment.stretch
+          : CrossAxisAlignment.start,
+      children: [
+        if (showTitle && (profile?.titleTopSpacing ?? 0) > 0)
+          SizedBox(height: profile!.titleTopSpacing),
+        if (showTitle)
+          Text(
+            song.title,
+            textAlign: profile != null
+                ? _textAlign(profile.titleAlignment)
+                : TextAlign.start,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontFamily: 'GoogleSansFlex',
+              fontSize: 20.0 * titleScaleFactor,
+              fontWeight: FontWeight.w700,
+              color: Colors.white,
+              height: 1.05,
+            ),
+          ),
+        if (showSecondaryRow) ...[
+          SizedBox(
+            height: (showTitle ? 3 : 0) + (profile?.artistTopSpacing ?? 0),
+          ),
+          Row(
+            children: [
+              if (showArtist)
+                Flexible(
+                  child: GestureDetector(
+                    onTap: () => onNavigateToArtistDetail(song),
+                    child: Text(
+                      song.artist,
+                      textAlign: profile != null
+                          ? _textAlign(profile.artistAlignment)
+                          : TextAlign.start,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontFamily: 'GoogleSansFlex',
+                        fontSize: 13.0 * artistScaleFactor,
+                        fontWeight: FontWeight.w500,
+                        color: Colors.white.withValues(alpha: 0.78),
+                      ),
+                    ),
+                  ),
+                ),
+              if (showArtist && showAlbumSlot) const SizedBox(width: 8),
+              if (showAlbumSlot)
+                Flexible(
+                  child: showBitPerfectCapsule
+                      ? BitPerfectCapsule(
+                          diagnostics: diagnostics,
+                          horizontalPadding: 9,
+                          verticalPadding: 2,
+                          fontSize: albumFontSize,
+                          onTap: () {
+                            final deviceStatus = ProviderScope.containerOf(
+                              context,
+                            ).read(uac2DeviceStatusProvider);
+                            BitPerfectIndicator.showInfoSheet(
+                              context,
+                              song: song,
+                              diagnostics: diagnostics,
+                              deviceStatus: deviceStatus,
+                              playerService: playerService,
+                            );
+                          },
+                        )
+                      : GestureDetector(
+                          onTap: () => onNavigateToAlbumDetail(song),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 9,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.06),
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(
+                                color: context.flickOutlineColor(
+                                  Colors.white.withValues(alpha: 0.1),
+                                ),
+                              ),
+                            ),
+                            child: Text(
+                              song.album ?? '',
+                              textAlign: profile != null
+                                  ? _textAlign(profile.albumAlignment)
+                                  : TextAlign.start,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontFamily: 'GoogleSansFlex',
+                                fontSize: albumFontSize,
+                                color: Colors.white.withValues(alpha: 0.68),
+                              ),
+                            ),
+                          ),
+                        ),
+                ),
+            ],
+          ),
+        ],
+        if (showTitle || showArtist)
+          SourceServerCapsule(song: song, topSpacing: 4, maxWidth: 220),
       ],
     );
   }
@@ -1059,10 +1560,19 @@ class SongStage extends ConsumerWidget {
 
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: immersivePlaybackPadding),
-      child: WaveformLayer(
-        playerService: playerService,
-        positionNotifier: positionNotifier,
-        currentSong: song,
+      child: Align(
+        alignment: Alignment.center,
+        child: FractionallySizedBox(
+          widthFactor: (layoutProfile?.progressWidthScale ?? 1.0).clamp(
+            0.35,
+            1.0,
+          ),
+          child: WaveformLayer(
+            playerService: playerService,
+            positionNotifier: positionNotifier,
+            currentSong: song,
+          ),
+        ),
       ),
     );
   }

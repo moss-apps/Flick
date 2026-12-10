@@ -12,7 +12,7 @@ import 'package:flick/core/utils/dev_log.dart';
 //
 // Strategy: decode + blur the album art **once** per song change using
 // dart:ui APIs on the main isolate (async — does not block the UI thread).
-// The result is cached as a plain [ui.Image] and displayed with [RawImage].
+// The result is cached as a plain [ui.Image] for direct rendering.
 //
 // This eliminates the per-frame GPU cost of BackdropFilter (sigma=25).
 // dart:ui APIs MUST run on the main isolate — they cannot be passed to
@@ -182,11 +182,16 @@ class AmbientBackground extends StatefulWidget {
   /// Black scrim drawn over the blurred artwork.
   final double scrimOpacity;
 
+  /// Optional left-to-right artwork fade, as fractions of the widget width.
+  /// The blur is transparent before start and reaches imageOpacity at end.
+  final ({double start, double end})? horizontalFade;
+
   const AmbientBackground({
     super.key,
     this.song,
     this.imageOpacity = 0.6,
     this.scrimOpacity = 0.3,
+    this.horizontalFade,
   });
 
   @override
@@ -296,6 +301,7 @@ class _AmbientBackgroundState extends State<AmbientBackground> {
       return const SizedBox.expand();
     }
 
+    final fade = widget.horizontalFade;
     return RepaintBoundary(
       child: AnimatedSwitcher(
         duration: AppConstants.animationSlow,
@@ -305,11 +311,20 @@ class _AmbientBackgroundState extends State<AmbientBackground> {
             fit: StackFit.expand,
             children: [
               // Pre-blurred raster — zero GPU filter cost per frame
-              RawImage(
-                image: image,
-                fit: BoxFit.cover,
-                opacity: AlwaysStoppedAnimation(widget.imageOpacity),
-              ),
+              if (fade == null)
+                RawImage(
+                  image: image,
+                  fit: BoxFit.cover,
+                  opacity: AlwaysStoppedAnimation(widget.imageOpacity),
+                )
+              else
+                CustomPaint(
+                  painter: _HorizontalArtworkFade(
+                    image,
+                    fade,
+                    widget.imageOpacity,
+                  ),
+                ),
               // Dark scrim for readability
               if (widget.scrimOpacity > 0)
                 ColoredBox(
@@ -321,4 +336,73 @@ class _AmbientBackgroundState extends State<AmbientBackground> {
       ),
     );
   }
+}
+
+class _HorizontalArtworkFade extends CustomPainter {
+  final ui.Image image;
+  final ({double start, double end}) fade;
+  final double opacity;
+
+  _HorizontalArtworkFade(this.image, this.fade, this.opacity);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+
+    final sourceSize = Size(image.width.toDouble(), image.height.toDouble());
+    final fitted = applyBoxFit(BoxFit.cover, sourceSize, size);
+    final source = Alignment.center.inscribe(
+      fitted.source,
+      Offset.zero & sourceSize,
+    );
+    final start = fade.start * size.width;
+    final end = fade.end * size.width;
+    final sourceStart = source.left + fade.start * source.width;
+    final sourceEnd = source.left + fade.end * source.width;
+    final fullBlur = Colors.white.withValues(alpha: opacity);
+    // Apply the alpha ramp directly to the texture, avoiding a full-screen
+    // ShaderMask layer between the sharp and blurred artwork.
+    final strip = ui.Vertices(
+      ui.VertexMode.triangleStrip,
+      [
+        Offset(start, 0),
+        Offset(start, size.height),
+        Offset(end, 0),
+        Offset(end, size.height),
+        Offset(size.width, 0),
+        Offset(size.width, size.height),
+      ],
+      textureCoordinates: [
+        Offset(sourceStart, source.top),
+        Offset(sourceStart, source.bottom),
+        Offset(sourceEnd, source.top),
+        Offset(sourceEnd, source.bottom),
+        source.topRight,
+        source.bottomRight,
+      ],
+      colors: [
+        Colors.transparent,
+        Colors.transparent,
+        fullBlur,
+        fullBlur,
+        fullBlur,
+        fullBlur,
+      ],
+    );
+    final shader = ui.ImageShader(
+      image,
+      TileMode.clamp,
+      TileMode.clamp,
+      Matrix4.identity().storage,
+      filterQuality: FilterQuality.medium,
+    );
+    canvas.drawVertices(strip, BlendMode.modulate, Paint()..shader = shader);
+    shader.dispose();
+  }
+
+  @override
+  bool shouldRepaint(_HorizontalArtworkFade oldDelegate) =>
+      image != oldDelegate.image ||
+      fade != oldDelegate.fade ||
+      opacity != oldDelegate.opacity;
 }

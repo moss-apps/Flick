@@ -14,7 +14,8 @@ class WaveformLayer extends StatefulWidget {
   final ValueNotifier<Duration> positionNotifier;
   final Song? currentSong;
 
-  const WaveformLayer({super.key,
+  const WaveformLayer({
+    super.key,
     required this.playerService,
     required this.positionNotifier,
     required this.currentSong,

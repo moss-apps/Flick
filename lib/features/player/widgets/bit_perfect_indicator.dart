@@ -25,12 +25,14 @@ class BitPerfectIndicator extends ConsumerWidget {
   final Song song;
   final PlayerService playerService;
   final VoidCallback? onTap;
+  final double badgeScale;
 
   const BitPerfectIndicator({
     super.key,
     required this.song,
     required this.playerService,
     this.onTap,
+    this.badgeScale = 1.0,
   });
 
   @override
@@ -53,8 +55,8 @@ class BitPerfectIndicator extends ConsumerWidget {
       behavior: HitTestBehavior.opaque,
       child: Container(
         padding: EdgeInsets.symmetric(
-          horizontal: context.responsive(4.0, 5.0, 6.0),
-          vertical: 2,
+          horizontal: context.responsive(4.0, 5.0, 6.0) * badgeScale,
+          vertical: 2 * badgeScale,
         ),
         decoration: BoxDecoration(
           color: state.bgColor,
@@ -78,18 +80,22 @@ class BitPerfectIndicator extends ConsumerWidget {
             if (state.icon != null) ...[
               Icon(
                 state.icon!,
-                size: context.responsive(8.0, 9.0, 10.0),
+                size: context.responsive(8.0, 9.0, 10.0) * badgeScale,
                 color: state.textColor,
               ),
-              SizedBox(width: context.responsive(2.0, 2.5, 3.0)),
+              SizedBox(width: context.responsive(2.0, 2.5, 3.0) * badgeScale),
             ],
-            Text(
-              label,
-              style: TextStyle(
-                fontFamily: 'GoogleSansFlex',
-                fontSize: context.responsive(9.0, 10.0, 11.0),
-                fontWeight: FontWeight.w600,
-                color: state.textColor,
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontFamily: 'GoogleSansFlex',
+                  fontSize: context.responsive(9.0, 10.0, 11.0) * badgeScale,
+                  fontWeight: FontWeight.w600,
+                  color: state.textColor,
+                ),
               ),
             ),
           ],
