@@ -1,5 +1,9 @@
+import 'dart:convert';
+
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../models/player_layout_profile.dart';
+import '../models/player_screen_mode.dart';
 import '../models/update_channel.dart';
 
 class AppPreferences {
@@ -46,6 +50,7 @@ class AppPreferences {
   final bool immersiveShowTitle;
   final bool immersiveShowArtist;
   final bool immersiveShowFileInfo;
+  final Map<String, PlayerLayoutProfile> playerLayoutProfiles;
   final int widgetBgOpacity;
   final bool widgetShowAlbumArt;
   final bool widgetShowArtist;
@@ -189,6 +194,7 @@ class AppPreferences {
     this.immersiveShowTitle = true,
     this.immersiveShowArtist = true,
     this.immersiveShowFileInfo = true,
+    this.playerLayoutProfiles = const {},
     this.widgetBgOpacity = 3,
     this.widgetShowAlbumArt = true,
     this.widgetShowArtist = true,
@@ -285,6 +291,57 @@ class AppPreferences {
     this.replayGainPreventClipping = true,
   });
 
+  PlayerLayoutProfile seedPlayerLayoutProfile(
+    PlayerScreenMode mode,
+    PlayerLayoutOrientation orientation,
+  ) {
+    return PlayerLayoutProfile.seed(
+      mode: mode,
+      orientation: orientation,
+      artworkCardArtworkScale: artworkCardArtworkScale,
+      artworkCardTextScale: artworkCardTextScale,
+      artworkCardVerticalOffset: artworkCardVerticalOffset,
+      artworkCardArtworkOffset: artworkCardArtworkOffset,
+      artworkCardShowTitle: artworkCardShowTitle,
+      artworkCardShowArtist: artworkCardShowArtist,
+      artworkCardShowAlbum: artworkCardShowAlbum,
+      artworkCardShowFileInfo: artworkCardShowFileInfo,
+      artworkCardShowFrame: artworkCardShowFrame,
+      immersiveTextScale: immersiveTextScale,
+      immersiveVerticalOffset: immersiveVerticalOffset,
+      immersiveFullViewScale: immersiveFullViewScale,
+      immersiveShowTitle: immersiveShowTitle,
+      immersiveShowArtist: immersiveShowArtist,
+      immersiveShowFileInfo: immersiveShowFileInfo,
+      leftActionButton: leftActionButton,
+      rightActionButton: rightActionButton,
+      leftTopActionButton: leftTopActionButton,
+      rightTopActionButton: rightTopActionButton,
+    );
+  }
+
+  PlayerLayoutProfile playerLayoutProfileFor(
+    PlayerScreenMode mode,
+    PlayerLayoutOrientation orientation,
+  ) {
+    return playerLayoutProfiles[PlayerLayoutProfile.keyFor(
+          mode,
+          orientation,
+        )] ??
+        seedPlayerLayoutProfile(mode, orientation);
+  }
+
+  Map<String, PlayerLayoutProfile> withPlayerLayoutProfile(
+    PlayerScreenMode mode,
+    PlayerLayoutOrientation orientation,
+    PlayerLayoutProfile profile,
+  ) {
+    return {
+      ...playerLayoutProfiles,
+      PlayerLayoutProfile.keyFor(mode, orientation): profile,
+    };
+  }
+
   AppPreferences copyWith({
     bool? animationsEnabled,
     bool? showOutlineBorders,
@@ -329,6 +386,7 @@ class AppPreferences {
     bool? immersiveShowTitle,
     bool? immersiveShowArtist,
     bool? immersiveShowFileInfo,
+    Map<String, PlayerLayoutProfile>? playerLayoutProfiles,
     int? widgetBgOpacity,
     bool? widgetShowAlbumArt,
     bool? widgetShowArtist,
@@ -486,6 +544,7 @@ class AppPreferences {
       immersiveShowArtist: immersiveShowArtist ?? this.immersiveShowArtist,
       immersiveShowFileInfo:
           immersiveShowFileInfo ?? this.immersiveShowFileInfo,
+      playerLayoutProfiles: playerLayoutProfiles ?? this.playerLayoutProfiles,
       widgetBgOpacity: widgetBgOpacity ?? this.widgetBgOpacity,
       widgetShowAlbumArt: widgetShowAlbumArt ?? this.widgetShowAlbumArt,
       widgetShowArtist: widgetShowArtist ?? this.widgetShowArtist,
@@ -671,6 +730,7 @@ class AppPreferencesService {
   static const _immersiveShowTitleKey = 'immersive_show_title';
   static const _immersiveShowArtistKey = 'immersive_show_artist';
   static const _immersiveShowFileInfoKey = 'immersive_show_file_info';
+  static const _playerLayoutProfilePrefix = 'player_layout_profile_';
   static const _widgetBgOpacityKey = 'widget_bg_opacity';
   static const _widgetShowAlbumArtKey = 'widget_show_album_art';
   static const _widgetShowArtistKey = 'widget_show_artist';
@@ -793,6 +853,24 @@ class AppPreferencesService {
 
   Future<AppPreferences> getPreferences() async {
     final prefs = await SharedPreferences.getInstance();
+    final playerLayoutProfiles = <String, PlayerLayoutProfile>{};
+    for (final mode in PlayerScreenMode.values) {
+      for (final orientation in PlayerLayoutOrientation.values) {
+        final key = PlayerLayoutProfile.keyFor(mode, orientation);
+        final raw = prefs.getString('$_playerLayoutProfilePrefix$key');
+        if (raw == null) continue;
+        try {
+          final decoded = jsonDecode(raw);
+          if (decoded is Map) {
+            playerLayoutProfiles[key] = PlayerLayoutProfile.fromJson(
+              Map<String, dynamic>.from(decoded),
+            );
+          }
+        } catch (_) {
+          // Corrupt profile JSON falls back to the legacy-seeded profile.
+        }
+      }
+    }
     return AppPreferences(
       animationsEnabled: prefs.getBool(_animationsKey) ?? true,
       showOutlineBorders: prefs.getBool(_showOutlineBordersKey) ?? false,
@@ -852,6 +930,7 @@ class AppPreferencesService {
       immersiveShowTitle: prefs.getBool(_immersiveShowTitleKey) ?? true,
       immersiveShowArtist: prefs.getBool(_immersiveShowArtistKey) ?? true,
       immersiveShowFileInfo: prefs.getBool(_immersiveShowFileInfoKey) ?? true,
+      playerLayoutProfiles: playerLayoutProfiles,
       widgetBgOpacity: prefs.getInt(_widgetBgOpacityKey) ?? 3,
       widgetShowAlbumArt: prefs.getBool(_widgetShowAlbumArtKey) ?? true,
       widgetShowArtist: prefs.getBool(_widgetShowArtistKey) ?? true,
@@ -1417,6 +1496,17 @@ class AppPreferencesService {
   Future<void> setImmersiveFullViewScale(double value) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setDouble(_immersiveFullViewScaleKey, value);
+  }
+
+  Future<void> setPlayerLayoutProfile(
+    PlayerScreenMode mode,
+    PlayerLayoutOrientation orientation,
+    PlayerLayoutProfile profile,
+  ) async {
+    final prefs = await SharedPreferences.getInstance();
+    final key =
+        '$_playerLayoutProfilePrefix${PlayerLayoutProfile.keyFor(mode, orientation)}';
+    await prefs.setString(key, jsonEncode(profile.toJson()));
   }
 
   Future<bool> getImmersiveShowTitle() async {
