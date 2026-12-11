@@ -36,10 +36,11 @@ class LandscapeDetailsScope extends InheritedWidget {
 }
 
 /// A bounded listening composition, not two columns stretched to the window.
-/// The identity and playback stay together.
+/// The right pane owns the identity, quick actions and playback.
 ///
 /// Short side panes never scroll: they tighten their own spacing and
-/// typography to fit the measured height, and only scale the details as a
+/// typography to fit the measured height, keep the identity where it is and
+/// pin the quick-action row just above playback. Only the identity scales as a
 /// last resort. Taller immersive panes keep their scroll fallback because
 /// their identity can legitimately be taller than a short window.
 class LandscapePlayerLayout extends StatelessWidget {
@@ -56,9 +57,8 @@ class LandscapePlayerLayout extends StatelessWidget {
   final bool artworkCard;
   final bool lyricsMode;
 
-  /// Content-placement offset in logical pixels. Positive moves the details
-  /// down. Only the short-window artwork-card pane has a measured details
-  /// region to move the non-scrolling group within.
+  /// Content-placement offset in logical pixels. Positive moves the identity
+  /// down within its measured region in a short-window artwork-card pane.
   final double contentOffset;
   final double actionsTopSpacing;
   final double playbackTopSpacing;
@@ -107,12 +107,18 @@ class LandscapePlayerLayout extends StatelessWidget {
         final height = constraints.maxHeight;
         final artExtent = math.min(400.0, stageWidth);
         final header = compactHeader;
+        final compact = header != null;
+        // Large accessibility text makes the pinned action row taller than the
+        // leftover pane on very short windows. Fall back to scaling the whole
+        // details group instead of overflowing.
+        final splitCompact =
+            compact && MediaQuery.textScalerOf(context).scale(1.0) <= 1.3;
         final detailsPaneHeight =
-            height - (header == null ? 0 : _headerHeight + _headerGap);
+            height - (compact ? _headerHeight + _headerGap : 0.0);
 
         // Short side panes are a single, non-scrolling composition. Pick the
         // densest arrangement that still has room to breathe.
-        final fitDetails = artworkCard || header != null;
+        final fitDetails = artworkCard || compact;
         final density = !fitDetails
             ? LandscapeDetailsDensity.roomy
             : detailsPaneHeight >= 440
@@ -155,27 +161,38 @@ class LandscapePlayerLayout extends StatelessWidget {
           ],
         );
 
-        final detailsRegion = fitDetails
-            ? Flexible(
-                fit: header != null ? FlexFit.tight : FlexFit.loose,
-                child: header != null
-                    ? _OffsetFitDetails(
-                        offset: contentOffset,
-                        child: SizedBox(width: controlsWidth, child: details),
-                      )
-                    : FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.center,
-                        child: SizedBox(width: controlsWidth, child: details),
-                      ),
-              )
-            : Flexible(
-                child: SingleChildScrollView(
-                  key: const ValueKey('landscape-player-details'),
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: details,
-                ),
-              );
+        // Compact panes compose the identity and actions separately so the
+        // quick-action row can rest just above playback while the identity
+        // stays in the upper pane. Large text uses the scalable group; taller
+        // panes keep the centered group.
+        final Widget? detailsRegion;
+        if (splitCompact) {
+          detailsRegion = null;
+        } else if (compact) {
+          detailsRegion = Flexible(
+            fit: FlexFit.tight,
+            child: _OffsetFitDetails(
+              offset: contentOffset,
+              child: SizedBox(width: controlsWidth, child: details),
+            ),
+          );
+        } else if (fitDetails) {
+          detailsRegion = Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.center,
+              child: SizedBox(width: controlsWidth, child: details),
+            ),
+          );
+        } else {
+          detailsRegion = Flexible(
+            child: SingleChildScrollView(
+              key: const ValueKey('landscape-player-details'),
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: details,
+            ),
+          );
+        }
 
         return Center(
           child: SizedBox(
@@ -202,13 +219,46 @@ class LandscapePlayerLayout extends StatelessWidget {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        if (header != null) ...[
+                        if (splitCompact) ...[
                           SizedBox(height: _headerHeight, child: header),
                           const SizedBox(height: _headerGap),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Expanded(
+                                  child: _OffsetFitDetails(
+                                    offset: contentOffset,
+                                    child: SizedBox(
+                                      width: controlsWidth,
+                                      child: identity,
+                                    ),
+                                  ),
+                                ),
+                                if (actions != null) ...[
+                                  if (actionsTopSpacing > 0)
+                                    SizedBox(height: actionsTopSpacing),
+                                  SizedBox(
+                                    width: controlsWidth,
+                                    child: actions!,
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                          SizedBox(height: detailsToPlaybackGap),
+                          playback,
+                        ] else if (compact) ...[
+                          SizedBox(height: _headerHeight, child: header),
+                          const SizedBox(height: _headerGap),
+                          detailsRegion!,
+                          SizedBox(height: detailsToPlaybackGap),
+                          playback,
+                        ] else ...[
+                          detailsRegion!,
+                          SizedBox(height: detailsToPlaybackGap),
+                          playback,
                         ],
-                        detailsRegion,
-                        SizedBox(height: detailsToPlaybackGap),
-                        playback,
                         if (bottomSpacing > 0) SizedBox(height: bottomSpacing),
                       ],
                     ),
@@ -223,13 +273,13 @@ class LandscapePlayerLayout extends StatelessWidget {
   }
 }
 
-/// Fits a details group that must not scroll into the measured pane and lets
-/// the content-placement preference move it inside the leftover room.
+/// Fits a non-scrolling identity block into the measured pane and lets the
+/// content-placement preference move it inside the leftover room.
 ///
-/// Layout keeps the natural width while scaling down only when the group is
-/// taller than the pane. The group is then centred and offset within the
-/// remaining slack, clamped so it can never collide with the header or the
-/// pinned playback controls.
+/// Layout keeps the natural width while scaling down only when the block is
+/// taller than the region. The block is centered in the space above the pinned
+/// quick-action row; the offset is clamped so it cannot collide with the
+/// header or the action row.
 class _OffsetFitDetails extends SingleChildRenderObjectWidget {
   const _OffsetFitDetails({required this.offset, required super.child});
 
