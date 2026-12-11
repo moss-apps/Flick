@@ -111,7 +111,7 @@ void main() {
         lookupAppLocalizations(locale).smbAccessDenied,
         lookupAppLocalizations(locale).smbShareNotFound,
         lookupAppLocalizations(locale).couldNotReachTheServer,
-        lookupAppLocalizations(locale).tidalAppKeyRejected,
+        lookupAppLocalizations(locale).serverPasswordReentryRequired,
       ];
 
       for (final width in _widths) {

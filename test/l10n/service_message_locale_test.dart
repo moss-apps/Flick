@@ -16,6 +16,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:flick/l10n/l10n.dart';
+import 'package:flick/services/sources/network_credential_store.dart';
 
 /// Same wiring as `lib/app/app.dart`: the app builder keeps the global accessor
 /// pointed at the active localizations.
@@ -56,7 +57,7 @@ void main() {
 
     final english = <String>[
       l10n.smbAuthFailed,
-      l10n.tidalSignInExpired,
+      l10n.credentialStorageDecryptFailed,
       l10n.storagePermissionRequiredForRecap,
       l10n.failedToWriteTagsToTheFile,
     ];
@@ -67,7 +68,7 @@ void main() {
     // Read through the global accessor, the same way the services do.
     final chinese = <String>[
       l10n.smbAuthFailed,
-      l10n.tidalSignInExpired,
+      l10n.credentialStorageDecryptFailed,
       l10n.storagePermissionRequiredForRecap,
       l10n.failedToWriteTagsToTheFile,
     ];
@@ -88,7 +89,7 @@ void main() {
     }
   });
 
-  testWidgets('a thrown Tidal message is born in the current locale', (
+  testWidgets('a thrown credential message is born in the current locale', (
     tester,
   ) async {
     // The message text is built when the exception is constructed, which is the
@@ -96,11 +97,15 @@ void main() {
     // screen prints `e.message`.
     await LocaleController.instance.select(const Locale('en'));
     await tester.pumpWidget(_app(const SizedBox.shrink()));
-    final enMessage = l10n.tidalSignInTimedOut;
+    final enMessage = NetworkCredentialException(
+      l10n.credentialMissing('demo'),
+    ).message;
 
     await LocaleController.instance.select(const Locale('zh', 'CN'));
     await tester.pumpAndSettle();
-    final zhMessage = l10n.tidalSignInTimedOut;
+    final zhMessage = NetworkCredentialException(
+      l10n.credentialMissing('demo'),
+    ).message;
 
     expect(enMessage, isNot(zhMessage));
     expect(RegExp(r'[\u4e00-\u9fff]').hasMatch(zhMessage), isTrue);

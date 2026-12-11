@@ -79,10 +79,6 @@ void main() {
     expect(french.pcmFrames, 'Trames PCM');
     expect(french.release, 'Relâchement');
     expect(
-      french.tidalUnsupportedFormat('42'),
-      contains('La piste 42 utilise un format Tidal non pris en charge'),
-    );
-    expect(
       french.experimentalDownTunePlaybackBy432,
       contains('abaisse l’accord de la lecture de 440 à 432 Hz'),
     );
