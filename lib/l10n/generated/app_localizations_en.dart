@@ -894,7 +894,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get allDataIsStoredLocallyOn =>
-      'Library metadata, play history, playlists, equalizer presets, and app preferences are stored locally on your device. Integration credentials for Last.fm, ListenBrainz, Tidal, and network music sources are kept in Android Keystore-backed secure storage. Last.fm passwords are never stored. Data leaves your device only when you enable an integration.';
+      'Library metadata, play history, playlists, equalizer presets, and app preferences are stored locally on your device. Integration credentials for Last.fm, ListenBrainz, and network music sources are kept in Android Keystore-backed secure storage. Last.fm passwords are never stored. Data leaves your device only when you enable an integration.';
 
   @override
   String get allFavoritedTracksInOne =>
@@ -2041,7 +2041,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get connectASubsonicJellyfinWebdavUpnp =>
-      'Connect a Subsonic, Jellyfin, WebDAV, UPnP, or Tidal server to stream your remote library.';
+      'Connect a Subsonic, Jellyfin, WebDAV, or UPnP server to stream your remote library.';
 
   @override
   String get connectAUsbDacOrAudio => 'Connect a USB DAC or audio interface';
@@ -2291,10 +2291,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get couldNotUseTheSelectedLyrics =>
       'Could not use the selected lyrics file.';
-
-  @override
-  String get couldnTOpenTheBrowserAutomatically =>
-      'Couldn\'t open the browser automatically. Authorize on any device with this link — we\'ll finish signing in once you do:';
 
   @override
   String get countingFiles => 'Counting files…';
@@ -5883,10 +5879,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get numberOnArt => 'Number on Art';
 
   @override
-  String get oauthSignInNoPasswordStored =>
-      'OAuth sign-in; no password stored here';
-
-  @override
   String get oceanWaves => 'Ocean Waves';
 
   @override
@@ -5973,9 +5965,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get openInAppleMusic => 'Open in Apple Music';
-
-  @override
-  String get openInBrowser => 'Open in browser';
 
   @override
   String get openInPlayStore => 'Open in Play Store';
@@ -7712,20 +7701,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get shuffleSongsInCurrentList => 'Shuffle songs in current list';
 
   @override
-  String get signInFailedRetry => 'Sign-in Failed — Retry';
-
-  @override
-  String get signInWithTidal => 'Sign in with Tidal';
-
-  @override
-  String get signInWithYourAccountHifi =>
-      'Sign in with your account · HiFi lossless';
-
-  @override
-  String get signInWithYourOwnTidal =>
-      'Sign in with your own Tidal account. HiFi lossless (FLAC/ALAC) plays through the bit-perfect engine; HiRes/MQA and Atmos are gated by Tidal and will show an error instead of playing.';
-
-  @override
   String get signal => 'Signal';
 
   @override
@@ -7862,9 +7837,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get signalVerifiedInLog => 'Verified in log';
-
-  @override
-  String get signedIn => 'Signed in';
 
   @override
   String get silkySmoothBZierCurvesFluid =>
@@ -8686,84 +8658,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get thunderRoad => 'Thunder Road';
-
-  @override
-  String get tidal => 'Tidal';
-
-  @override
-  String get tidalAppKeyRejected =>
-      'Tidal rejected the app sign-in key. It rotates these — the built-in key may be out of date (a known limitation of the unofficial path).';
-
-  @override
-  String tidalCouldNotReach(int status) {
-    return 'Could not reach Tidal (HTTP $status). Check your connection.';
-  }
-
-  @override
-  String tidalEncryptedTrack(String trackId) {
-    return 'Track $trackId is encrypted (HiRes/MQA). Only unencrypted HiFi lossless is supported.';
-  }
-
-  @override
-  String get tidalForTestingOnly =>
-      'For testing only. TIDAL is not available in the Philippines yet, so this integration is unverified. Sign-in, library sync, and playback may not work as expected.';
-
-  @override
-  String tidalManifestDecodeFailed(String trackId, String error) {
-    return 'Could not decode the Tidal manifest for track $trackId: $error';
-  }
-
-  @override
-  String tidalManifestNoStream(String trackId) {
-    return 'Track $trackId has no stream URL in its manifest.';
-  }
-
-  @override
-  String get tidalNoPlayableStream => 'No playable stream for this track.';
-
-  @override
-  String get tidalNoSignInCode => 'Tidal did not return a sign-in code.';
-
-  @override
-  String get tidalNotSignedIn =>
-      'No Tidal sign-in. Tap \"Sign in with Tidal\".';
-
-  @override
-  String tidalOpenLinkManually(String uri) {
-    return 'Couldn\'t open the browser automatically. Open this link on any device to finish signing in, then tap Sign in again:\n\n$uri';
-  }
-
-  @override
-  String get tidalSessionExpired =>
-      'Tidal session expired. Please sign in again.';
-
-  @override
-  String get tidalSignInDenied => 'Tidal sign-in was denied.';
-
-  @override
-  String get tidalSignInExpired => 'The Tidal sign-in code expired. Try again.';
-
-  @override
-  String get tidalSignInRefused => 'Tidal refused the sign-in. Try again.';
-
-  @override
-  String get tidalSignInTimedOut => 'Timed out waiting for Tidal sign-in.';
-
-  @override
-  String get tidalTokenRefreshFailed => 'Tidal token refresh failed.';
-
-  @override
-  String get tidalTooManyRequests =>
-      'Too many Tidal requests. Wait a moment and try again.';
-
-  @override
-  String get tidalUnavailable =>
-      'Tidal is unavailable right now. Try again shortly.';
-
-  @override
-  String tidalUnsupportedFormat(String trackId) {
-    return 'Track $trackId uses an unsupported Tidal format (HiRes/MQA/Atmos). Only unencrypted HiFi lossless is supported.';
-  }
 
   @override
   String get time => 'Time';
@@ -10164,7 +10058,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get castOpenBody =>
-      'UPnP and Tidal tracks load directly from that source. Your server sign-in is not used.';
+      'UPnP tracks load directly from that source. Your server sign-in is not used.';
 
   @override
   String get castDownloadHeading => 'Before playback';
@@ -10244,7 +10138,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get networkIntegrationsBody =>
-      'Optional integrations send data directly to the services you enable: Last.fm, ListenBrainz, Tidal, your Subsonic/Jellyfin/Emby/WebDAV/UPnP/DLNA/SMB servers, LRCLib lyrics, Discord Rich Presence, and casting receivers. These services receive the request data needed for the feature, plus standard technical data such as your IP address and request time. Flick does not operate a server that receives your library or listening data.';
+      'Optional integrations send data directly to the services you enable: Last.fm, ListenBrainz, your Subsonic/Jellyfin/Emby/WebDAV/UPnP/DLNA/SMB servers, LRCLib lyrics, Discord Rich Presence, and casting receivers. These services receive the request data needed for the feature, plus standard technical data such as your IP address and request time. Flick does not operate a server that receives your library or listening data.';
 
   @override
   String get otherDevicePermissions => 'Other Device Permissions';

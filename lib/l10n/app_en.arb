@@ -729,7 +729,7 @@
   "@allClearNoDuplicates": {
     "description": "lib/features/settings/screens/duplicate_cleaner_screen.dart:264"
   },
-  "allDataIsStoredLocallyOn": "Library metadata, play history, playlists, equalizer presets, and app preferences are stored locally on your device. Integration credentials for Last.fm, ListenBrainz, Tidal, and network music sources are kept in Android Keystore-backed secure storage. Last.fm passwords are never stored. Data leaves your device only when you enable an integration.",
+  "allDataIsStoredLocallyOn": "Library metadata, play history, playlists, equalizer presets, and app preferences are stored locally on your device. Integration credentials for Last.fm, ListenBrainz, and network music sources are kept in Android Keystore-backed secure storage. Last.fm passwords are never stored. Data leaves your device only when you enable an integration.",
   "@allDataIsStoredLocallyOn": {
     "description": "lib/features/settings/screens/privacy_policy_screen.dart:41"
   },
@@ -2162,7 +2162,7 @@
   "@connectAMusicServer": {
     "description": "lib/features/settings/screens/network_sources_screen.dart:155"
   },
-  "connectASubsonicJellyfinWebdavUpnp": "Connect a Subsonic, Jellyfin, WebDAV, UPnP, or Tidal server to stream your remote library.",
+  "connectASubsonicJellyfinWebdavUpnp": "Connect a Subsonic, Jellyfin, WebDAV, or UPnP server to stream your remote library.",
   "@connectASubsonicJellyfinWebdavUpnp": {
     "description": "lib/features/settings/screens/network_sources_screen.dart:199"
   },
@@ -2499,10 +2499,6 @@
   "couldNotUseTheSelectedLyrics": "Could not use the selected lyrics file.",
   "@couldNotUseTheSelectedLyrics": {
     "description": "lib/features/player/widgets/inline_lyrics_panel.dart:142"
-  },
-  "couldnTOpenTheBrowserAutomatically": "Couldn't open the browser automatically. Authorize on any device with this link — we'll finish signing in once you do:",
-  "@couldnTOpenTheBrowserAutomatically": {
-    "description": "lib/features/settings/screens/network_server_edit_screen.dart:589"
   },
   "countingFiles": "Counting files…",
   "@countingFiles": {
@@ -7239,10 +7235,6 @@
   "@numberOnArt": {
     "description": "lib/models/song_tile_thumbnail_mode.dart:22"
   },
-  "oauthSignInNoPasswordStored": "OAuth sign-in; no password stored here",
-  "@oauthSignInNoPasswordStored": {
-    "description": "lib/features/settings/screens/network_server_edit_screen.dart:101"
-  },
   "oceanWaves": "Ocean Waves",
   "@oceanWaves": {
     "description": "lib/models/song.dart:312"
@@ -7346,10 +7338,6 @@
   "openInAppleMusic": "Open in Apple Music",
   "@openInAppleMusic": {
     "description": "lib/features/albums/screens/album_detail_screen.dart:360"
-  },
-  "openInBrowser": "Open in browser",
-  "@openInBrowser": {
-    "description": "lib/features/settings/screens/network_server_edit_screen.dart:623"
   },
   "openInPlayStore": "Open in Play Store",
   "@openInPlayStore": {
@@ -9605,22 +9593,6 @@
   "@shuffleSongsInCurrentList": {
     "description": "lib/models/shuffle_mode.dart:20"
   },
-  "signInFailedRetry": "Sign-in Failed — Retry",
-  "@signInFailedRetry": {
-    "description": "lib/features/settings/screens/network_server_edit_screen.dart:355"
-  },
-  "signInWithTidal": "Sign in with Tidal",
-  "@signInWithTidal": {
-    "description": "lib/features/settings/screens/network_server_edit_screen.dart:360"
-  },
-  "signInWithYourAccountHifi": "Sign in with your account · HiFi lossless",
-  "@signInWithYourAccountHifi": {
-    "description": "lib/features/settings/screens/network_server_edit_screen.dart:98"
-  },
-  "signInWithYourOwnTidal": "Sign in with your own Tidal account. HiFi lossless (FLAC/ALAC) plays through the bit-perfect engine; HiRes/MQA and Atmos are gated by Tidal and will show an error instead of playing.",
-  "@signInWithYourOwnTidal": {
-    "description": "lib/features/settings/screens/network_server_edit_screen.dart:419"
-  },
   "signal": "Signal",
   "@signal": {
     "description": "lib/features/recap/widgets/replay_card_options.dart:10"
@@ -9796,10 +9768,6 @@
   "signalVerifiedInLog": "Verified in log",
   "@signalVerifiedInLog": {
     "description": "lib/features/player/widgets/audio_signal_report.dart"
-  },
-  "signedIn": "Signed in",
-  "@signedIn": {
-    "description": "lib/features/settings/screens/network_server_edit_screen.dart:353"
   },
   "silkySmoothBZierCurvesFluid": "Silky smooth Bézier curves — fluid and organic",
   "@silkySmoothBZierCurvesFluid": {
@@ -10795,119 +10763,6 @@
   "thunderRoad": "Thunder Road",
   "@thunderRoad": {
     "description": "lib/models/song.dart:375"
-  },
-  "tidal": "Tidal",
-  "@tidal": {
-    "description": "lib/features/settings/screens/network_server_edit_screen.dart:97"
-  },
-  "tidalAppKeyRejected": "Tidal rejected the app sign-in key. It rotates these — the built-in key may be out of date (a known limitation of the unofficial path).",
-  "@tidalAppKeyRejected": {
-    "description": "l10n pass: user-visible service error"
-  },
-  "tidalCouldNotReach": "Could not reach Tidal (HTTP {status}). Check your connection.",
-  "@tidalCouldNotReach": {
-    "description": "l10n pass: user-visible service error",
-    "placeholders": {
-      "status": {
-        "type": "int"
-      }
-    }
-  },
-  "tidalEncryptedTrack": "Track {trackId} is encrypted (HiRes/MQA). Only unencrypted HiFi lossless is supported.",
-  "@tidalEncryptedTrack": {
-    "description": "l10n pass: user-visible service error",
-    "placeholders": {
-      "trackId": {
-        "type": "String"
-      }
-    }
-  },
-  "tidalForTestingOnly": "For testing only. TIDAL is not available in the Philippines yet, so this integration is unverified. Sign-in, library sync, and playback may not work as expected.",
-  "@tidalForTestingOnly": {
-    "description": "lib/features/settings/screens/network_server_edit_screen.dart"
-  },
-  "tidalManifestDecodeFailed": "Could not decode the Tidal manifest for track {trackId}: {error}",
-  "@tidalManifestDecodeFailed": {
-    "description": "l10n pass: user-visible service error",
-    "placeholders": {
-      "trackId": {
-        "type": "String"
-      },
-      "error": {
-        "type": "String"
-      }
-    }
-  },
-  "tidalManifestNoStream": "Track {trackId} has no stream URL in its manifest.",
-  "@tidalManifestNoStream": {
-    "description": "l10n pass: user-visible service error",
-    "placeholders": {
-      "trackId": {
-        "type": "String"
-      }
-    }
-  },
-  "tidalNoPlayableStream": "No playable stream for this track.",
-  "@tidalNoPlayableStream": {
-    "description": "l10n pass: user-visible service error"
-  },
-  "tidalNoSignInCode": "Tidal did not return a sign-in code.",
-  "@tidalNoSignInCode": {
-    "description": "l10n pass: user-visible service error"
-  },
-  "tidalNotSignedIn": "No Tidal sign-in. Tap \"Sign in with Tidal\".",
-  "@tidalNotSignedIn": {
-    "description": "l10n pass: user-visible service error"
-  },
-  "tidalOpenLinkManually": "Couldn't open the browser automatically. Open this link on any device to finish signing in, then tap Sign in again:\n\n{uri}",
-  "@tidalOpenLinkManually": {
-    "description": "l10n pass: user-visible service error",
-    "placeholders": {
-      "uri": {
-        "type": "String"
-      }
-    }
-  },
-  "tidalSessionExpired": "Tidal session expired. Please sign in again.",
-  "@tidalSessionExpired": {
-    "description": "l10n pass: user-visible service error"
-  },
-  "tidalSignInDenied": "Tidal sign-in was denied.",
-  "@tidalSignInDenied": {
-    "description": "l10n pass: user-visible service error"
-  },
-  "tidalSignInExpired": "The Tidal sign-in code expired. Try again.",
-  "@tidalSignInExpired": {
-    "description": "l10n pass: user-visible service error"
-  },
-  "tidalSignInRefused": "Tidal refused the sign-in. Try again.",
-  "@tidalSignInRefused": {
-    "description": "l10n pass: user-visible service error"
-  },
-  "tidalSignInTimedOut": "Timed out waiting for Tidal sign-in.",
-  "@tidalSignInTimedOut": {
-    "description": "l10n pass: user-visible service error"
-  },
-  "tidalTokenRefreshFailed": "Tidal token refresh failed.",
-  "@tidalTokenRefreshFailed": {
-    "description": "l10n pass: user-visible service error"
-  },
-  "tidalTooManyRequests": "Too many Tidal requests. Wait a moment and try again.",
-  "@tidalTooManyRequests": {
-    "description": "l10n pass: user-visible service error"
-  },
-  "tidalUnavailable": "Tidal is unavailable right now. Try again shortly.",
-  "@tidalUnavailable": {
-    "description": "l10n pass: user-visible service error"
-  },
-  "tidalUnsupportedFormat": "Track {trackId} uses an unsupported Tidal format (HiRes/MQA/Atmos). Only unencrypted HiFi lossless is supported.",
-  "@tidalUnsupportedFormat": {
-    "description": "l10n pass: user-visible service error",
-    "placeholders": {
-      "trackId": {
-        "type": "String"
-      }
-    }
   },
   "time": "Time",
   "@time": {
@@ -12620,7 +12475,7 @@
   "@castOpenHeading": {
     "description": "lib/features/settings/screens/casting_settings_screen.dart"
   },
-  "castOpenBody": "UPnP and Tidal tracks load directly from that source. Your server sign-in is not used.",
+  "castOpenBody": "UPnP tracks load directly from that source. Your server sign-in is not used.",
   "@castOpenBody": {
     "description": "lib/features/settings/screens/casting_settings_screen.dart"
   },
@@ -12712,7 +12567,7 @@
   "@networkIntegrations": {
     "description": "lib/features/settings/screens/privacy_policy_screen.dart"
   },
-  "networkIntegrationsBody": "Optional integrations send data directly to the services you enable: Last.fm, ListenBrainz, Tidal, your Subsonic/Jellyfin/Emby/WebDAV/UPnP/DLNA/SMB servers, LRCLib lyrics, Discord Rich Presence, and casting receivers. These services receive the request data needed for the feature, plus standard technical data such as your IP address and request time. Flick does not operate a server that receives your library or listening data.",
+  "networkIntegrationsBody": "Optional integrations send data directly to the services you enable: Last.fm, ListenBrainz, your Subsonic/Jellyfin/Emby/WebDAV/UPnP/DLNA/SMB servers, LRCLib lyrics, Discord Rich Presence, and casting receivers. These services receive the request data needed for the feature, plus standard technical data such as your IP address and request time. Flick does not operate a server that receives your library or listening data.",
   "@networkIntegrationsBody": {
     "description": "lib/features/settings/screens/privacy_policy_screen.dart"
   },

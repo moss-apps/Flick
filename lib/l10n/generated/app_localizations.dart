@@ -1558,7 +1558,7 @@ abstract class AppLocalizations {
   /// lib/features/settings/screens/privacy_policy_screen.dart:41
   ///
   /// In en, this message translates to:
-  /// **'Library metadata, play history, playlists, equalizer presets, and app preferences are stored locally on your device. Integration credentials for Last.fm, ListenBrainz, Tidal, and network music sources are kept in Android Keystore-backed secure storage. Last.fm passwords are never stored. Data leaves your device only when you enable an integration.'**
+  /// **'Library metadata, play history, playlists, equalizer presets, and app preferences are stored locally on your device. Integration credentials for Last.fm, ListenBrainz, and network music sources are kept in Android Keystore-backed secure storage. Last.fm passwords are never stored. Data leaves your device only when you enable an integration.'**
   String get allDataIsStoredLocallyOn;
 
   /// lib/features/manual/data/manual_data.dart
@@ -3538,7 +3538,7 @@ abstract class AppLocalizations {
   /// lib/features/settings/screens/network_sources_screen.dart:199
   ///
   /// In en, this message translates to:
-  /// **'Connect a Subsonic, Jellyfin, WebDAV, UPnP, or Tidal server to stream your remote library.'**
+  /// **'Connect a Subsonic, Jellyfin, WebDAV, or UPnP server to stream your remote library.'**
   String get connectASubsonicJellyfinWebdavUpnp;
 
   /// lib/features/settings/screens/uac2_settings_screen.dart:296
@@ -3954,12 +3954,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not use the selected lyrics file.'**
   String get couldNotUseTheSelectedLyrics;
-
-  /// lib/features/settings/screens/network_server_edit_screen.dart:589
-  ///
-  /// In en, this message translates to:
-  /// **'Couldn\'t open the browser automatically. Authorize on any device with this link — we\'ll finish signing in once you do:'**
-  String get couldnTOpenTheBrowserAutomatically;
 
   /// lib/features/settings/screens/library_settings_screen.dart:985
   ///
@@ -10044,12 +10038,6 @@ abstract class AppLocalizations {
   /// **'Number on Art'**
   String get numberOnArt;
 
-  /// lib/features/settings/screens/network_server_edit_screen.dart:101
-  ///
-  /// In en, this message translates to:
-  /// **'OAuth sign-in; no password stored here'**
-  String get oauthSignInNoPasswordStored;
-
   /// lib/models/song.dart:312
   ///
   /// In en, this message translates to:
@@ -10205,12 +10193,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open in Apple Music'**
   String get openInAppleMusic;
-
-  /// lib/features/settings/screens/network_server_edit_screen.dart:623
-  ///
-  /// In en, this message translates to:
-  /// **'Open in browser'**
-  String get openInBrowser;
 
   /// lib/features/settings/screens/app_info_settings_screen.dart:631
   ///
@@ -13146,30 +13128,6 @@ abstract class AppLocalizations {
   /// **'Shuffle songs in current list'**
   String get shuffleSongsInCurrentList;
 
-  /// lib/features/settings/screens/network_server_edit_screen.dart:355
-  ///
-  /// In en, this message translates to:
-  /// **'Sign-in Failed — Retry'**
-  String get signInFailedRetry;
-
-  /// lib/features/settings/screens/network_server_edit_screen.dart:360
-  ///
-  /// In en, this message translates to:
-  /// **'Sign in with Tidal'**
-  String get signInWithTidal;
-
-  /// lib/features/settings/screens/network_server_edit_screen.dart:98
-  ///
-  /// In en, this message translates to:
-  /// **'Sign in with your account · HiFi lossless'**
-  String get signInWithYourAccountHifi;
-
-  /// lib/features/settings/screens/network_server_edit_screen.dart:419
-  ///
-  /// In en, this message translates to:
-  /// **'Sign in with your own Tidal account. HiFi lossless (FLAC/ALAC) plays through the bit-perfect engine; HiRes/MQA and Atmos are gated by Tidal and will show an error instead of playing.'**
-  String get signInWithYourOwnTidal;
-
   /// lib/features/recap/widgets/replay_card_options.dart:10
   ///
   /// In en, this message translates to:
@@ -13433,12 +13391,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Verified in log'**
   String get signalVerifiedInLog;
-
-  /// lib/features/settings/screens/network_server_edit_screen.dart:353
-  ///
-  /// In en, this message translates to:
-  /// **'Signed in'**
-  String get signedIn;
 
   /// lib/features/settings/screens/visualizer_settings_screen.dart:95
   ///
@@ -14711,126 +14663,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Thunder Road'**
   String get thunderRoad;
-
-  /// lib/features/settings/screens/network_server_edit_screen.dart:97
-  ///
-  /// In en, this message translates to:
-  /// **'Tidal'**
-  String get tidal;
-
-  /// l10n pass: user-visible service error
-  ///
-  /// In en, this message translates to:
-  /// **'Tidal rejected the app sign-in key. It rotates these — the built-in key may be out of date (a known limitation of the unofficial path).'**
-  String get tidalAppKeyRejected;
-
-  /// l10n pass: user-visible service error
-  ///
-  /// In en, this message translates to:
-  /// **'Could not reach Tidal (HTTP {status}). Check your connection.'**
-  String tidalCouldNotReach(int status);
-
-  /// l10n pass: user-visible service error
-  ///
-  /// In en, this message translates to:
-  /// **'Track {trackId} is encrypted (HiRes/MQA). Only unencrypted HiFi lossless is supported.'**
-  String tidalEncryptedTrack(String trackId);
-
-  /// lib/features/settings/screens/network_server_edit_screen.dart
-  ///
-  /// In en, this message translates to:
-  /// **'For testing only. TIDAL is not available in the Philippines yet, so this integration is unverified. Sign-in, library sync, and playback may not work as expected.'**
-  String get tidalForTestingOnly;
-
-  /// l10n pass: user-visible service error
-  ///
-  /// In en, this message translates to:
-  /// **'Could not decode the Tidal manifest for track {trackId}: {error}'**
-  String tidalManifestDecodeFailed(String trackId, String error);
-
-  /// l10n pass: user-visible service error
-  ///
-  /// In en, this message translates to:
-  /// **'Track {trackId} has no stream URL in its manifest.'**
-  String tidalManifestNoStream(String trackId);
-
-  /// l10n pass: user-visible service error
-  ///
-  /// In en, this message translates to:
-  /// **'No playable stream for this track.'**
-  String get tidalNoPlayableStream;
-
-  /// l10n pass: user-visible service error
-  ///
-  /// In en, this message translates to:
-  /// **'Tidal did not return a sign-in code.'**
-  String get tidalNoSignInCode;
-
-  /// l10n pass: user-visible service error
-  ///
-  /// In en, this message translates to:
-  /// **'No Tidal sign-in. Tap \"Sign in with Tidal\".'**
-  String get tidalNotSignedIn;
-
-  /// l10n pass: user-visible service error
-  ///
-  /// In en, this message translates to:
-  /// **'Couldn\'t open the browser automatically. Open this link on any device to finish signing in, then tap Sign in again:\n\n{uri}'**
-  String tidalOpenLinkManually(String uri);
-
-  /// l10n pass: user-visible service error
-  ///
-  /// In en, this message translates to:
-  /// **'Tidal session expired. Please sign in again.'**
-  String get tidalSessionExpired;
-
-  /// l10n pass: user-visible service error
-  ///
-  /// In en, this message translates to:
-  /// **'Tidal sign-in was denied.'**
-  String get tidalSignInDenied;
-
-  /// l10n pass: user-visible service error
-  ///
-  /// In en, this message translates to:
-  /// **'The Tidal sign-in code expired. Try again.'**
-  String get tidalSignInExpired;
-
-  /// l10n pass: user-visible service error
-  ///
-  /// In en, this message translates to:
-  /// **'Tidal refused the sign-in. Try again.'**
-  String get tidalSignInRefused;
-
-  /// l10n pass: user-visible service error
-  ///
-  /// In en, this message translates to:
-  /// **'Timed out waiting for Tidal sign-in.'**
-  String get tidalSignInTimedOut;
-
-  /// l10n pass: user-visible service error
-  ///
-  /// In en, this message translates to:
-  /// **'Tidal token refresh failed.'**
-  String get tidalTokenRefreshFailed;
-
-  /// l10n pass: user-visible service error
-  ///
-  /// In en, this message translates to:
-  /// **'Too many Tidal requests. Wait a moment and try again.'**
-  String get tidalTooManyRequests;
-
-  /// l10n pass: user-visible service error
-  ///
-  /// In en, this message translates to:
-  /// **'Tidal is unavailable right now. Try again shortly.'**
-  String get tidalUnavailable;
-
-  /// l10n pass: user-visible service error
-  ///
-  /// In en, this message translates to:
-  /// **'Track {trackId} uses an unsupported Tidal format (HiRes/MQA/Atmos). Only unencrypted HiFi lossless is supported.'**
-  String tidalUnsupportedFormat(String trackId);
 
   /// lib/features/settings/screens/library_settings_screen.dart:1030
   ///
@@ -17155,7 +16987,7 @@ abstract class AppLocalizations {
   /// lib/features/settings/screens/casting_settings_screen.dart
   ///
   /// In en, this message translates to:
-  /// **'UPnP and Tidal tracks load directly from that source. Your server sign-in is not used.'**
+  /// **'UPnP tracks load directly from that source. Your server sign-in is not used.'**
   String get castOpenBody;
 
   /// lib/features/settings/screens/casting_settings_screen.dart
@@ -17293,7 +17125,7 @@ abstract class AppLocalizations {
   /// lib/features/settings/screens/privacy_policy_screen.dart
   ///
   /// In en, this message translates to:
-  /// **'Optional integrations send data directly to the services you enable: Last.fm, ListenBrainz, Tidal, your Subsonic/Jellyfin/Emby/WebDAV/UPnP/DLNA/SMB servers, LRCLib lyrics, Discord Rich Presence, and casting receivers. These services receive the request data needed for the feature, plus standard technical data such as your IP address and request time. Flick does not operate a server that receives your library or listening data.'**
+  /// **'Optional integrations send data directly to the services you enable: Last.fm, ListenBrainz, your Subsonic/Jellyfin/Emby/WebDAV/UPnP/DLNA/SMB servers, LRCLib lyrics, Discord Rich Presence, and casting receivers. These services receive the request data needed for the feature, plus standard technical data such as your IP address and request time. Flick does not operate a server that receives your library or listening data.'**
   String get networkIntegrationsBody;
 
   /// lib/features/settings/screens/privacy_policy_screen.dart

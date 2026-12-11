@@ -902,7 +902,7 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get allDataIsStoredLocallyOn =>
-      'Nakaimbak nang lokal sa iyong aparato ang metadata ng library, kasaysayan ng pakikinig, mga playlist, preset ng equalizer, at mga kagustuhan sa app. Ang mga kredensiyal para sa Last.fm, ListenBrainz, Tidal, at mga network music source ay nakaimbak sa secure storage na sinusuportahan ng Android Keystore. Hindi kailanman iniimbak ang password sa Last.fm. Umaalis lamang ang datos sa iyong aparato kapag nag-enable ka ng integrasyon.';
+      'Nakaimbak nang lokal sa iyong aparato ang metadata ng library, kasaysayan ng pakikinig, mga playlist, preset ng equalizer, at mga kagustuhan sa app. Ang mga kredensiyal para sa Last.fm, ListenBrainz, at mga network music source ay nakaimbak sa secure storage na sinusuportahan ng Android Keystore. Hindi kailanman iniimbak ang password sa Last.fm. Umaalis lamang ang datos sa iyong aparato kapag nag-enable ka ng integrasyon.';
 
   @override
   String get allFavoritedTracksInOne =>
@@ -2063,7 +2063,7 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get connectASubsonicJellyfinWebdavUpnp =>
-      'Kumonekta sa Subsonic, Jellyfin, WebDAV, UPnP, o Tidal server upang i-stream ang iyong malayuang aklatan.';
+      'Kumonekta sa Subsonic, Jellyfin, WebDAV, o UPnP server upang i-stream ang iyong malayuang aklatan.';
 
   @override
   String get connectAUsbDacOrAudio => 'Ikonekta ang USB DAC o audio interface';
@@ -2317,10 +2317,6 @@ class AppLocalizationsTl extends AppLocalizations {
   @override
   String get couldNotUseTheSelectedLyrics =>
       'Hindi magamit ang napiling file ng lirika.';
-
-  @override
-  String get couldnTOpenTheBrowserAutomatically =>
-      'Hindi awtomatikong mabuksan ang browser. Pahintulutan sa alinmang aparato gamit ang link na ito — tatapusin namin ang pag-sign in kapag nagawa mo na:';
 
   @override
   String get countingFiles => 'Binibilang ang mga file…';
@@ -5943,10 +5939,6 @@ class AppLocalizationsTl extends AppLocalizations {
   String get numberOnArt => 'Numero sa larawan';
 
   @override
-  String get oauthSignInNoPasswordStored =>
-      'Pag-sign in sa OAuth; walang password na nakaimbak dito';
-
-  @override
   String get oceanWaves => 'Mga alon ng dagat';
 
   @override
@@ -6034,9 +6026,6 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get openInAppleMusic => 'Buksan sa Apple Music';
-
-  @override
-  String get openInBrowser => 'Buksan sa browser';
 
   @override
   String get openInPlayStore => 'Buksan sa Play Store';
@@ -7793,20 +7782,6 @@ class AppLocalizationsTl extends AppLocalizations {
       'Ihalo ang mga kanta sa kasalukuyang listahan';
 
   @override
-  String get signInFailedRetry => 'Hindi naka-sign in — subukan muli';
-
-  @override
-  String get signInWithTidal => 'Mag-sign in sa Tidal';
-
-  @override
-  String get signInWithYourAccountHifi =>
-      'Mag-sign in sa iyong account · HiFi lossless';
-
-  @override
-  String get signInWithYourOwnTidal =>
-      'Mag-sign in gamit ang sarili mong Tidal account. Tinutugtog ang HiFi lossless (FLAC/ALAC) sa bit-perfect engine; kontrolado ng Tidal ang HiRes/MQA at Atmos at magpapakita ang mga ito ng error sa halip na tumugtog.';
-
-  @override
   String get signal => 'Signal';
 
   @override
@@ -7943,9 +7918,6 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get signalVerifiedInLog => 'Napatunayan sa log';
-
-  @override
-  String get signedIn => 'Naka-sign in';
 
   @override
   String get silkySmoothBZierCurvesFluid =>
@@ -8775,88 +8747,6 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get thunderRoad => 'Daan ng kulog';
-
-  @override
-  String get tidal => 'Tidal';
-
-  @override
-  String get tidalAppKeyRejected =>
-      'Tinanggihan ng Tidal ang sign-in key ng app. Pinapalitan nila ang mga ito — maaaring luma na ang nakapaloob na key (kilalang limitasyon ng hindi opisyal na paraan).';
-
-  @override
-  String tidalCouldNotReach(int status) {
-    return 'Hindi maabot ang Tidal (HTTP $status). Suriin ang iyong koneksiyon.';
-  }
-
-  @override
-  String tidalEncryptedTrack(String trackId) {
-    return 'Naka-encrypt ang kantang $trackId (HiRes/MQA). Hindi naka-encrypt na HiFi lossless lamang ang suportado.';
-  }
-
-  @override
-  String get tidalForTestingOnly =>
-      'Para sa pagsubok lamang. Wala pa ang TIDAL sa Pilipinas, kaya hindi pa na-verify ang integrasyong ito. Maaaring hindi gumana nang inaasahan ang pag-sign in, pag-sync ng library, at pag-play.';
-
-  @override
-  String tidalManifestDecodeFailed(String trackId, String error) {
-    return 'Hindi mabasa ang Tidal manifest para sa kantang $trackId: $error';
-  }
-
-  @override
-  String tidalManifestNoStream(String trackId) {
-    return 'Walang stream URL sa manifest ng kantang $trackId.';
-  }
-
-  @override
-  String get tidalNoPlayableStream =>
-      'Walang mapatutugtog na stream para sa kantang ito.';
-
-  @override
-  String get tidalNoSignInCode => 'Walang ibinalik na sign-in code ang Tidal.';
-
-  @override
-  String get tidalNotSignedIn =>
-      'Hindi naka-sign in sa Tidal. Pindutin ang \"Mag-sign in sa Tidal\".';
-
-  @override
-  String tidalOpenLinkManually(String uri) {
-    return 'Hindi awtomatikong mabuksan ang browser. Buksan ang link na ito sa anumang aparato upang tapusin ang pag-sign in, saka pindutin muli ang Mag-sign in:\n\n$uri';
-  }
-
-  @override
-  String get tidalSessionExpired =>
-      'Nag-expire ang sesyon ng Tidal. Mag-sign in muli.';
-
-  @override
-  String get tidalSignInDenied => 'Hindi pinayagan ang pag-sign in sa Tidal.';
-
-  @override
-  String get tidalSignInExpired =>
-      'Nag-expire ang sign-in code ng Tidal. Subukan muli.';
-
-  @override
-  String get tidalSignInRefused =>
-      'Tinanggihan ng Tidal ang pag-sign in. Subukan muli.';
-
-  @override
-  String get tidalSignInTimedOut =>
-      'Naubos ang oras sa paghihintay ng pag-sign in sa Tidal.';
-
-  @override
-  String get tidalTokenRefreshFailed => 'Hindi na-refresh ang token ng Tidal.';
-
-  @override
-  String get tidalTooManyRequests =>
-      'Masyadong maraming kahilingan sa Tidal. Maghintay sandali at subukan muli.';
-
-  @override
-  String get tidalUnavailable =>
-      'Hindi magamit ang Tidal ngayon. Subukan muli mamaya.';
-
-  @override
-  String tidalUnsupportedFormat(String trackId) {
-    return 'Gumagamit ang kantang $trackId ng hindi suportadong format ng Tidal (HiRes/MQA/Atmos). Hindi naka-encrypt na HiFi lossless lamang ang suportado.';
-  }
 
   @override
   String get time => 'Oras';
@@ -10276,7 +10166,7 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get castOpenBody =>
-      'Direktang naglo-load ang mga UPnP at Tidal track mula sa source na iyon. Hindi ginagamit ang sign-in mo sa server.';
+      'Direktang naglo-load ang mga UPnP track mula sa source na iyon. Hindi ginagamit ang sign-in mo sa server.';
 
   @override
   String get castDownloadHeading => 'Bago mag-play';
@@ -10357,7 +10247,7 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get networkIntegrationsBody =>
-      'Ang mga opsyonal na integrasyon ay direktang nagpapadala ng datos sa mga serbisyong iyong i-enable: Last.fm, ListenBrainz, Tidal, ang iyong mga server na Subsonic/Jellyfin/Emby/WebDAV/UPnP/DLNA/SMB, lyrics mula sa LRCLib, Discord Rich Presence, at mga casting receiver. Natatanggap ng mga serbisyong ito ang datos na kailangan para sa feature, kasama ang karaniwang teknikal na datos tulad ng iyong IP address at oras ng request. Hindi nagpapatakbo ang Flick ng server na tumatanggap ng iyong library o kasaysayan ng pakikinig.';
+      'Ang mga opsyonal na integrasyon ay direktang nagpapadala ng datos sa mga serbisyong iyong i-enable: Last.fm, ListenBrainz, ang iyong mga server na Subsonic/Jellyfin/Emby/WebDAV/UPnP/DLNA/SMB, lyrics mula sa LRCLib, Discord Rich Presence, at mga casting receiver. Natatanggap ng mga serbisyong ito ang datos na kailangan para sa feature, kasama ang karaniwang teknikal na datos tulad ng iyong IP address at oras ng request. Hindi nagpapatakbo ang Flick ng server na tumatanggap ng iyong library o kasaysayan ng pakikinig.';
 
   @override
   String get otherDevicePermissions => 'Iba Pang Pahintulot sa Aparato';

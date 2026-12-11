@@ -906,7 +906,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get allDataIsStoredLocallyOn =>
-      'Los metadatos de la biblioteca, el historial de reproducción, las listas, los preajustes del ecualizador y las preferencias de la app se guardan localmente en tu dispositivo. Las credenciales de Last.fm, ListenBrainz, Tidal y las fuentes de música en red se guardan en el almacenamiento seguro respaldado por Android Keystore. Las contraseñas de Last.fm nunca se almacenan. Los datos solo salen de tu dispositivo cuando activas una integración.';
+      'Los metadatos de la biblioteca, el historial de reproducción, las listas, los preajustes del ecualizador y las preferencias de la app se guardan localmente en tu dispositivo. Las credenciales de Last.fm, ListenBrainz y las fuentes de música en red se guardan en el almacenamiento seguro respaldado por Android Keystore. Las contraseñas de Last.fm nunca se almacenan. Los datos solo salen de tu dispositivo cuando activas una integración.';
 
   @override
   String get allFavoritedTracksInOne =>
@@ -2062,7 +2062,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get connectASubsonicJellyfinWebdavUpnp =>
-      'Conecta un servidor Subsonic, Jellyfin, WebDAV, UPnP o Tidal para transmitir desde tu biblioteca remota.';
+      'Conecta un servidor Subsonic, Jellyfin, WebDAV o UPnP para transmitir desde tu biblioteca remota.';
 
   @override
   String get connectAUsbDacOrAudio =>
@@ -2319,10 +2319,6 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get couldNotUseTheSelectedLyrics =>
       'No se pudo usar el archivo de letras seleccionado.';
-
-  @override
-  String get couldnTOpenTheBrowserAutomatically =>
-      'No se pudo abrir el navegador automáticamente. Autoriza el acceso desde cualquier dispositivo con este enlace; completaremos el inicio de sesión cuando lo hagas:\n';
 
   @override
   String get countingFiles => 'Contando archivos…';
@@ -5956,10 +5952,6 @@ class AppLocalizationsEs extends AppLocalizations {
   String get numberOnArt => 'Número en la portada';
 
   @override
-  String get oauthSignInNoPasswordStored =>
-      'Inicio de sesión con OAuth; aquí no se guarda ninguna contraseña';
-
-  @override
   String get oceanWaves => 'Olas del océano';
 
   @override
@@ -6046,9 +6038,6 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get openInAppleMusic => 'Abrir en Apple Music';
-
-  @override
-  String get openInBrowser => 'Abrir en el navegador';
 
   @override
   String get openInPlayStore => 'Abrir en Play Store';
@@ -7803,20 +7792,6 @@ class AppLocalizationsEs extends AppLocalizations {
       'Mezclar canciones de la lista actual';
 
   @override
-  String get signInFailedRetry => 'Error al iniciar sesión: volver a intentar';
-
-  @override
-  String get signInWithTidal => 'Iniciar sesión con Tidal';
-
-  @override
-  String get signInWithYourAccountHifi =>
-      'Inicia sesión con tu cuenta · HiFi sin pérdida';
-
-  @override
-  String get signInWithYourOwnTidal =>
-      'Inicia sesión con tu cuenta de Tidal. El audio sin pérdida HiFi (FLAC/ALAC) se reproduce con el motor bit perfecto; Tidal restringe HiRes/MQA y Atmos, que mostrarán un error en lugar de reproducirse.';
-
-  @override
   String get signal => 'Señal';
 
   @override
@@ -7955,9 +7930,6 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get signalVerifiedInLog => 'Verificado en el registro';
-
-  @override
-  String get signedIn => 'Sesión iniciada';
 
   @override
   String get silkySmoothBZierCurvesFluid =>
@@ -8786,90 +8758,6 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get thunderRoad => 'Thunder Road';
-
-  @override
-  String get tidal => 'Tidal';
-
-  @override
-  String get tidalAppKeyRejected =>
-      'Tidal rechazó la clave de inicio de sesión de la app. Estas claves cambian, así que la integrada podría estar desactualizada (una limitación conocida de la integración no oficial).';
-
-  @override
-  String tidalCouldNotReach(int status) {
-    return 'No se pudo acceder a Tidal (HTTP $status). Comprueba tu conexión.';
-  }
-
-  @override
-  String tidalEncryptedTrack(String trackId) {
-    return 'La pista $trackId está cifrada (HiRes/MQA). Solo se admite audio HiFi sin pérdida que no esté cifrado.';
-  }
-
-  @override
-  String get tidalForTestingOnly =>
-      'Solo para pruebas. TIDAL aún no está disponible en Filipinas, así que esta integración no está verificada. Es posible que el inicio de sesión, la sincronización de la biblioteca y la reproducción no funcionen como se espera.';
-
-  @override
-  String tidalManifestDecodeFailed(String trackId, String error) {
-    return 'No se pudo decodificar el manifiesto de Tidal para la pista $trackId: $error';
-  }
-
-  @override
-  String tidalManifestNoStream(String trackId) {
-    return 'La pista $trackId no tiene una URL de transmisión en su manifiesto.';
-  }
-
-  @override
-  String get tidalNoPlayableStream =>
-      'No hay una transmisión reproducible para esta pista.';
-
-  @override
-  String get tidalNoSignInCode =>
-      'Tidal no devolvió un código de inicio de sesión.';
-
-  @override
-  String get tidalNotSignedIn =>
-      'No iniciaste sesión en Tidal. Toca Iniciar sesión con Tidal.';
-
-  @override
-  String tidalOpenLinkManually(String uri) {
-    return 'No se pudo abrir el navegador automáticamente. Abre este enlace en cualquier dispositivo para terminar de iniciar sesión y luego toca Iniciar sesión otra vez:\n\n$uri';
-  }
-
-  @override
-  String get tidalSessionExpired =>
-      'La sesión de Tidal venció. Vuelve a iniciar sesión.';
-
-  @override
-  String get tidalSignInDenied => 'Se rechazó el inicio de sesión en Tidal.';
-
-  @override
-  String get tidalSignInExpired =>
-      'El código de inicio de sesión de Tidal venció. Inténtalo de nuevo.';
-
-  @override
-  String get tidalSignInRefused =>
-      'Tidal rechazó el inicio de sesión. Inténtalo de nuevo.';
-
-  @override
-  String get tidalSignInTimedOut =>
-      'Se agotó el tiempo de espera para iniciar sesión en Tidal.';
-
-  @override
-  String get tidalTokenRefreshFailed =>
-      'No se pudo actualizar el token de Tidal.';
-
-  @override
-  String get tidalTooManyRequests =>
-      'Demasiadas solicitudes a Tidal. Espera un momento e inténtalo de nuevo.';
-
-  @override
-  String get tidalUnavailable =>
-      'Tidal no está disponible ahora. Inténtalo de nuevo en un momento.';
-
-  @override
-  String tidalUnsupportedFormat(String trackId) {
-    return 'La pista $trackId usa un formato de Tidal no compatible (HiRes/MQA/Atmos). Solo se admite audio HiFi sin pérdida que no esté cifrado.';
-  }
 
   @override
   String get time => 'Hora';
@@ -10283,7 +10171,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get castOpenBody =>
-      'Las pistas de UPnP y Tidal se cargan directamente desde esa fuente. No se usa el acceso a tu servidor.';
+      'Las pistas de UPnP se cargan directamente desde esa fuente. No se usa el acceso a tu servidor.';
 
   @override
   String get castDownloadHeading => 'Antes de reproducir';
@@ -10364,7 +10252,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get networkIntegrationsBody =>
-      'Las integraciones opcionales envían datos directamente a los servicios que actives: Last.fm, ListenBrainz, Tidal, tus servidores Subsonic/Jellyfin/Emby/WebDAV/UPnP/DLNA/SMB, letras de LRCLib, Discord Rich Presence y receptores de transmisión. Estos servicios reciben los datos necesarios para la función, además de datos técnicos estándar como tu dirección IP y la hora de la solicitud. Flick no opera un servidor que reciba tu biblioteca o historial de reproducción.';
+      'Las integraciones opcionales envían datos directamente a los servicios que actives: Last.fm, ListenBrainz, tus servidores Subsonic/Jellyfin/Emby/WebDAV/UPnP/DLNA/SMB, letras de LRCLib, Discord Rich Presence y receptores de transmisión. Estos servicios reciben los datos necesarios para la función, además de datos técnicos estándar como tu dirección IP y la hora de la solicitud. Flick no opera un servidor que reciba tu biblioteca o historial de reproducción.';
 
   @override
   String get otherDevicePermissions => 'Otros permisos del dispositivo';
