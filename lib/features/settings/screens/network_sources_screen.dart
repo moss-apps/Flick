@@ -19,7 +19,7 @@ import 'network_server_edit_screen.dart';
 import 'package:flick/l10n/settings_l10n.dart';
 
 /// Manage configured network music servers (Subsonic, Jellyfin, WebDAV,
-/// UPnP/DLNA, SMB, Tidal).
+/// UPnP/DLNA, SMB).
 class NetworkSourcesScreen extends StatefulWidget {
   const NetworkSourcesScreen({super.key});
 
@@ -64,21 +64,7 @@ class _NetworkSourcesScreenState extends State<NetworkSourcesScreen> {
     );
     if (changed == true) {
       await _loadServers();
-      await _autoSyncFreshTidal();
     }
-  }
-
-  /// A just-connected Tidal server has favorites waiting — kick the first
-  /// sync automatically so signing in visibly leads to a library (bug report:
-  /// "signed in but nothing happens"). Only fires for servers that have
-  /// never synced.
-  Future<void> _autoSyncFreshTidal() async {
-    if (_syncingId != null) return;
-    final fresh = _servers.where(
-      (s) => s.protocol == NetworkProtocol.tidal && s.lastSyncedAt == null,
-    );
-    if (fresh.isEmpty) return;
-    await _syncServer(fresh.first);
   }
 
   // ponytail: string sniffing across the per-protocol exception types; a
@@ -271,7 +257,6 @@ class _NetworkSourcesScreenState extends State<NetworkSourcesScreen> {
     NetworkProtocol.subsonic => BrandAssets.subsonic,
     NetworkProtocol.jellyfin => BrandAssets.jellyfin,
     NetworkProtocol.upnp => BrandAssets.dlna,
-    NetworkProtocol.tidal => BrandAssets.tidal,
     _ => null,
   };
 
@@ -293,9 +278,6 @@ class _NetworkSourcesScreenState extends State<NetworkSourcesScreen> {
                   ColoredSettingsIcon(
                     icon: LucideIcons.server,
                     asset: _logoAssetFor(server.protocol),
-                    assetColor: server.protocol == NetworkProtocol.tidal
-                        ? context.adaptiveTextPrimary
-                        : null,
                     backgroundColor: AppColors.glassBackgroundStrong,
                     iconColor: context.adaptiveTextSecondary,
                   ),
@@ -321,10 +303,6 @@ class _NetworkSourcesScreenState extends State<NetworkSourcesScreen> {
                             ),
                             const SizedBox(width: 6),
                             _ProtocolChip(server.protocol),
-                            if (server.protocol == NetworkProtocol.tidal) ...[
-                              const SizedBox(width: 6),
-                              SettingsTag(l10n.experimental),
-                            ],
                           ],
                         ),
                         const SizedBox(height: 3),

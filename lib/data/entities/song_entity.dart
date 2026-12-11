@@ -137,7 +137,7 @@ class SongEntity {
   bool hasLocalEdits = false;
 
   /// Where this song came from: null = local file, otherwise one of
-  /// 'subsonic' | 'webdav' | 'jellyfin' | 'tidal' | 'upnp'.
+  /// 'subsonic' | 'webdav' | 'jellyfin' | 'upnp' | 'smb'.
   @Index()
   String? sourceType;
 

@@ -11,7 +11,6 @@ abstract final class BrandAssets {
   static const lastfm = 'assets/icons/brands/lastfm.svg';
   static const listenbrainz = 'assets/icons/brands/listenbrainz.svg';
   static const subsonic = 'assets/icons/brands/subsonic.png';
-  static const tidal = 'assets/icons/brands/tidal.svg';
 }
 
 /// Renders a bundled service logo from `assets/icons/brands/`.

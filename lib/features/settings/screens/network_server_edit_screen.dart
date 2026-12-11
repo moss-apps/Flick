@@ -2,11 +2,9 @@
 import 'package:flick/widgets/common/flick_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flick/core/theme/flick_outline.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:isar_community/isar.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 // App constants and other app UI libraries
 import '../../../core/constants/app_constants.dart';
@@ -27,7 +25,6 @@ import '../../../services/sources/network_endpoint_policy.dart';
 import '../../../services/sources/network_source_service.dart';
 import '../../../services/sources/smb_failure.dart';
 import '../../../services/sources/smb_service.dart';
-import '../../../services/sources/tidal_service.dart';
 import '../../../widgets/common/brand_icon.dart';
 import '../widgets/settings_widgets.dart';
 import 'package:flick/l10n/settings_l10n.dart';
@@ -53,7 +50,6 @@ class _ProtocolMeta {
     required this.urlHint,
     required this.passwordHelper,
     this.logoAsset,
-    this.logoTinted = false,
   });
   final String id;
   final String label;
@@ -65,10 +61,6 @@ class _ProtocolMeta {
   /// Official service mark, when the protocol has one. Protocols without a
   /// brand (WebDAV, SMB) fall back to [icon].
   final String? logoAsset;
-
-  /// Tint [logoAsset] with the current foreground color (used for marks whose
-  /// official form is black/white on transparent).
-  final bool logoTinted;
 }
 
 List<_ProtocolMeta> _protocolsFor(AppLocalizations l10n) => [
@@ -115,16 +107,6 @@ List<_ProtocolMeta> _protocolsFor(AppLocalizations l10n) => [
     urlHint: 'smb://nas/music',
     passwordHelper: l10n.storedEncodedPlaybackUnavailableInThis,
   ),
-  _ProtocolMeta(
-    id: NetworkProtocol.tidal,
-    label: l10n.englishForFilipino.tidal,
-    subtitle: l10n.signInWithYourAccountHifi,
-    icon: LucideIcons.waves,
-    logoAsset: BrandAssets.tidal,
-    logoTinted: true,
-    urlHint: TidalService.tidalBaseUrl,
-    passwordHelper: l10n.oauthSignInNoPasswordStored,
-  ),
 ];
 
 class _NetworkServerEditScreenState extends ConsumerState<NetworkServerEditScreen> {
@@ -136,9 +118,6 @@ class _NetworkServerEditScreenState extends ConsumerState<NetworkServerEditScree
   bool _testing = false;
   bool? _testPassed;
   String? _testError;
-  /// Set when Tidal sign-in can't auto-open the browser; the live banner shows
-  /// it for manual copy/open while polling continues.
-  String? _testVerificationUri;
   bool _saving = false;
   bool _isValid = false;
   String? _insecureHttpEndpoint;
@@ -146,17 +125,12 @@ class _NetworkServerEditScreenState extends ConsumerState<NetworkServerEditScree
   bool get _isNew => widget.server == null;
   bool get _busy => _testing || _saving;
 
-  bool get _isTidal => _selectedProtocol == NetworkProtocol.tidal;
-
   bool get _showInsecureHttpOption =>
       NetworkProtocol.usesAuthenticatedHttp(_selectedProtocol) &&
       NetworkEndpointPolicy.isInsecureHttp(_urlController.text);
 
   String get _enteredEndpoint =>
       NetworkCredentialStore.normalizeEndpoint(_urlController.text);
-
-  /// Kept in memory if Tidal sign-in succeeds but saving it needs a retry.
-  NetworkCredential? _tidalSignIn;
 
   _ProtocolMeta get _meta =>
       _protocolsFor(l10n).firstWhere((p) => p.id == _selectedProtocol);
@@ -191,7 +165,7 @@ class _NetworkServerEditScreenState extends ConsumerState<NetworkServerEditScree
 
   bool get _hasRequiredFields =>
       _labelController.text.trim().isNotEmpty &&
-      (_isTidal || _urlController.text.trim().isNotEmpty);
+      _urlController.text.trim().isNotEmpty;
 
   void _updateValidity() {
     final valid = _hasRequiredFields;
@@ -218,13 +192,9 @@ class _NetworkServerEditScreenState extends ConsumerState<NetworkServerEditScree
     return NetworkServerEntity()
       ..id = old?.id ?? Isar.autoIncrement
       ..lastSyncedAt = old?.lastSyncedAt
-      ..label = _labelController.text.trim().isEmpty
-          ? (_isTidal ? l10n.tidal : '')
-          : _labelController.text.trim()
+      ..label = _labelController.text.trim()
       ..protocol = _selectedProtocol
-      ..baseUrl = _isTidal
-          ? TidalService.tidalBaseUrl
-          : _enteredEndpoint
+      ..baseUrl = _enteredEndpoint
       ..username = _usernameController.text.trim().isEmpty
           ? null
           : _usernameController.text.trim()
@@ -249,9 +219,6 @@ class _NetworkServerEditScreenState extends ConsumerState<NetworkServerEditScree
     String password,
   ) async {
     _validateEndpoint(draft);
-    if (draft.protocol == NetworkProtocol.tidal && _tidalSignIn != null) {
-      return _tidalSignIn;
-    }
     if (password.isNotEmpty && draft.protocol != NetworkProtocol.upnp) {
       final secret = await networkSourceServiceFor(draft.protocol)
           .resolveToken(draft, password);
@@ -272,14 +239,12 @@ class _NetworkServerEditScreenState extends ConsumerState<NetworkServerEditScree
       draft.credentialRef = old.credentialRef;
     } else if (old != null &&
         (old.credentialRef != null ||
-            (old.token?.isNotEmpty ?? false)) &&
-        draft.protocol != NetworkProtocol.tidal) {
+            (old.token?.isNotEmpty ?? false))) {
       throw NetworkCredentialException(l10n.serverPasswordReentryRequired);
     }
     if (draft.credentialRef == null &&
         (draft.protocol == NetworkProtocol.jellyfin ||
-            draft.protocol == NetworkProtocol.subsonic ||
-            draft.protocol == NetworkProtocol.tidal)) {
+            draft.protocol == NetworkProtocol.subsonic)) {
       throw NetworkCredentialException(l10n.credentialMissing(draft.label));
     }
     return null;
@@ -293,14 +258,9 @@ class _NetworkServerEditScreenState extends ConsumerState<NetworkServerEditScree
       _testing = true;
       _testPassed = null;
       _testError = null;
-      _testVerificationUri = null;
     });
     AppHaptics.tap();
     try {
-      if (draft.protocol == NetworkProtocol.tidal) {
-        await _testTidal(draft);
-        return;
-      }
       final credential = await _prepareCredential(draft, password);
       if (credential != null) _credentials.setDraft(draft, credential);
       final service = networkSourceServiceFor(draft.protocol);
@@ -318,48 +278,6 @@ class _NetworkServerEditScreenState extends ConsumerState<NetworkServerEditScree
         _testPassed = false;
         _testError = _humanError(e);
       });
-    }
-  }
-
-  /// Tidal's test button means "sign in and connect": ping any stored session,
-  /// and when it's missing OR dead (expired/revoked refresh token — the old
-  /// flow could never recover from that), run the device-code login. Ping a
-  /// saved session through its real ref so a refresh updates the saved token.
-  Future<void> _testTidal(NetworkServerEntity draft) async {
-    final tidal = TidalService.instance;
-    final old = widget.server;
-    final pending = _tidalSignIn;
-    if (pending != null) {
-      _credentials.setDraft(draft, pending);
-    } else if (old != null &&
-        NetworkCredentialStore.sameDestination(old, draft)) {
-      draft.credentialRef = old.credentialRef;
-    }
-    var ok = await tidal.ping(draft);
-    if (!mounted) return;
-    if (!ok) {
-      final token = await tidal.signIn(
-        onVerificationLink: (uri) {
-          if (mounted) setState(() => _testVerificationUri = uri);
-        },
-      );
-      if (!mounted) return;
-      draft.credentialRef = null;
-      _credentials.setDraft(draft, NetworkCredential.forServer(draft, token));
-      setState(() => _testVerificationUri = null);
-      ok = await tidal.ping(draft);
-    }
-    if (!mounted) return;
-    if (ok && draft.credentialRef == null) {
-      _tidalSignIn = await _credentials.read(draft);
-      if (!mounted) return;
-    }
-    setState(() {
-      _testing = false;
-      _testPassed = ok;
-    });
-    if (ok && _tidalSignIn != null) {
-      await _saveDraft(draft, '');
     }
   }
 
@@ -415,7 +333,6 @@ class _NetworkServerEditScreenState extends ConsumerState<NetworkServerEditScree
     return switch (e) {
       NetworkCredentialException() => e.message,
       JellyfinNetworkException() => e.message,
-      TidalException() => e.message,
       SmbFailure() => e.message,
       _ => l10n.couldNotReachTheServer,
     };
@@ -471,14 +388,8 @@ class _NetworkServerEditScreenState extends ConsumerState<NetworkServerEditScree
       : LucideIcons.xCircle;
 
   String get _testLabel {
-    if (_testPassed == true) return _isTidal ? l10n.signedIn : l10n.connectionOk;
-    if (_testPassed == false) {
-      return _isTidal ? l10n.signInFailedRetry : l10n.connectionFailedRetry;
-    }
-    if (_isTidal) {
-      final hasToken = _tidalSignIn != null || widget.server?.credentialRef != null;
-      return hasToken ? l10n.testConnection : l10n.signInWithTidal;
-    }
+    if (_testPassed == true) return l10n.connectionOk;
+    if (_testPassed == false) return l10n.connectionFailedRetry;
     return l10n.testConnection;
   }
 
@@ -498,26 +409,18 @@ class _NetworkServerEditScreenState extends ConsumerState<NetworkServerEditScree
                 SelectionSetting(
                   icon: protocols[i].icon,
                   iconAsset: protocols[i].logoAsset,
-                  iconAssetColor: protocols[i].logoTinted
-                      ? context.adaptiveTextPrimary
-                      : null,
                   title: protocols[i].label,
                   subtitle: protocols[i].subtitle,
-                  tag: protocols[i].id == NetworkProtocol.tidal
-                      ? l10n.experimental
-                      : null,
                   selected: _selectedProtocol == protocols[i].id,
-                   onTap: _isNew && !_busy
+                  onTap: _isNew && !_busy
                       ? () {
                           AppHaptics.tap();
                           setState(() {
                             _selectedProtocol = protocols[i].id;
                             _testPassed = null;
                             _testError = null;
-                            _testVerificationUri = null;
-                             _tidalSignIn = null;
-                             _insecureHttpEndpoint = null;
-                              _isValid = _hasRequiredFields;
+                            _insecureHttpEndpoint = null;
+                            _isValid = _hasRequiredFields;
                           });
                         }
                       : null,
@@ -538,27 +441,6 @@ class _NetworkServerEditScreenState extends ConsumerState<NetworkServerEditScree
                     ),
               ),
             ),
-          if (_isTidal) ...[
-            Padding(
-              padding: const EdgeInsets.only(
-                left: AppConstants.spacingXs,
-                top: AppConstants.spacingSm,
-              ),
-              child: _buildTidalTestingNotice(context),
-            ),
-            Padding(
-              padding: const EdgeInsets.only(
-                left: AppConstants.spacingXs,
-                top: AppConstants.spacingSm,
-              ),
-              child: Text(
-                l10n.signInWithYourOwnTidal,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: context.adaptiveTextTertiary,
-                    ),
-              ),
-            ),
-          ],
           const SizedBox(height: AppConstants.spacingLg),
           SettingsSectionHeader(l10n.englishForFilipino.connection),
           SettingsCard(
@@ -570,52 +452,50 @@ class _NetworkServerEditScreenState extends ConsumerState<NetworkServerEditScree
                 label: l10n.englishForFilipino.label,
                 hint: l10n.my(_meta.label),
               ),
-              if (!_isTidal) ...[
+              const SettingsDivider(),
+              _TextFieldSetting(
+                enabled: !_busy,
+                controller: _urlController,
+                icon: LucideIcons.link,
+                label: l10n.englishForFilipino.serverUrl,
+                hint: _meta.urlHint,
+                keyboardType: TextInputType.url,
+              ),
+              if (_showInsecureHttpOption) ...[
                 const SettingsDivider(),
-                _TextFieldSetting(
-                  enabled: !_busy,
-                  controller: _urlController,
-                  icon: LucideIcons.link,
-                  label: l10n.englishForFilipino.serverUrl,
-                  hint: _meta.urlHint,
-                  keyboardType: TextInputType.url,
-                ),
-                if (_showInsecureHttpOption) ...[
-                  const SettingsDivider(),
-                  ToggleSetting(
-                    icon: LucideIcons.triangleAlert,
-                    title: l10n.allowInsecureHttp,
-                    subtitle: l10n.allowInsecureHttpDescription,
-                     value: _insecureHttpEndpoint == _enteredEndpoint,
-                     onChanged: (value) {
-                       if (_busy) return;
-                       setState(() {
-                         _insecureHttpEndpoint = value ? _enteredEndpoint : null;
-                        _testPassed = null;
-                        _testError = null;
-                      });
-                    },
-                  ),
-                ],
-                const SettingsDivider(),
-                _TextFieldSetting(
-                  enabled: !_busy,
-                  controller: _usernameController,
-                  icon: LucideIcons.user,
-                  label: l10n.englishForFilipino.username,
-                ),
-                const SettingsDivider(),
-                _TextFieldSetting(
-                  enabled: !_busy,
-                  controller: _passwordController,
-                  icon: LucideIcons.lock,
-                  label: l10n.englishForFilipino.password,
-                  obscureText: true,
-                  helperText: _isNew
-                      ? _meta.passwordHelper
-                      : l10n.leaveEmptyToKeepTheCurrent,
+                ToggleSetting(
+                  icon: LucideIcons.triangleAlert,
+                  title: l10n.allowInsecureHttp,
+                  subtitle: l10n.allowInsecureHttpDescription,
+                  value: _insecureHttpEndpoint == _enteredEndpoint,
+                  onChanged: (value) {
+                    if (_busy) return;
+                    setState(() {
+                      _insecureHttpEndpoint = value ? _enteredEndpoint : null;
+                      _testPassed = null;
+                      _testError = null;
+                    });
+                  },
                 ),
               ],
+              const SettingsDivider(),
+              _TextFieldSetting(
+                enabled: !_busy,
+                controller: _usernameController,
+                icon: LucideIcons.user,
+                label: l10n.englishForFilipino.username,
+              ),
+              const SettingsDivider(),
+              _TextFieldSetting(
+                enabled: !_busy,
+                controller: _passwordController,
+                icon: LucideIcons.lock,
+                label: l10n.englishForFilipino.password,
+                obscureText: true,
+                helperText: _isNew
+                    ? _meta.passwordHelper
+                    : l10n.leaveEmptyToKeepTheCurrent,
+              ),
             ],
           ),
           const SizedBox(height: AppConstants.spacingLg),
@@ -639,10 +519,6 @@ class _NetworkServerEditScreenState extends ConsumerState<NetworkServerEditScree
               ),
             ),
           ),
-          if (_testing && _testVerificationUri != null) ...[
-            const SizedBox(height: AppConstants.spacingSm),
-            _buildSignInLinkBanner(context),
-          ],
           if (_testPassed == false) ...[
             const SizedBox(height: AppConstants.spacingSm),
             _buildFailureBanner(context),
@@ -685,34 +561,6 @@ class _NetworkServerEditScreenState extends ConsumerState<NetworkServerEditScree
     );
   }
 
-  Widget _buildTidalTestingNotice(BuildContext context) {
-    const warnColor = Colors.amber;
-    return Container(
-      padding: const EdgeInsets.all(AppConstants.spacingSm),
-      decoration: BoxDecoration(
-        color: warnColor.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(AppConstants.radiusMd),
-        border: Border.all(color: warnColor.withValues(alpha: 0.35)),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Icon(Icons.warning_amber_rounded, size: 16, color: warnColor),
-          const SizedBox(width: AppConstants.spacingSm),
-          Expanded(
-            child: Text(
-              l10n.tidalForTestingOnly,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: warnColor.withValues(alpha: 0.9),
-                height: 1.4,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildFailureBanner(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(AppConstants.spacingSm),
@@ -743,135 +591,6 @@ class _NetworkServerEditScreenState extends ConsumerState<NetworkServerEditScree
         ],
       ),
     );
-  }
-
-  /// Shown live while Tidal device-code polling runs after the browser failed
-  /// to auto-open. Offers manual copy/open of the verification link.
-  Widget _buildSignInLinkBanner(BuildContext context) {
-    final uri = _testVerificationUri!;
-    return Container(
-      padding: const EdgeInsets.all(AppConstants.spacingSm),
-      decoration: BoxDecoration(
-        color: AppColors.glassBackground,
-        borderRadius: BorderRadius.circular(AppConstants.radiusSm),
-        border: Border.all(
-          color: context.flickOutlineColor(AppColors.glassBorder),
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(
-                LucideIcons.link,
-                size: 16,
-                color: context.adaptiveTextSecondary,
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  l10n.couldnTOpenTheBrowserAutomatically,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: context.adaptiveTextSecondary,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-            decoration: BoxDecoration(
-              color: AppColors.glassBackgroundStrong,
-              borderRadius: BorderRadius.circular(AppConstants.radiusSm),
-              border: Border.all(
-                color: context.flickOutlineColor(AppColors.glassBorder),
-              ),
-            ),
-            child: SelectableText(
-              uri,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: context.adaptiveTextSecondary,
-                fontFamily: 'monospace',
-                letterSpacing: 0.2,
-              ),
-            ),
-          ),
-          const SizedBox(height: AppConstants.spacingSm),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              _linkAction(
-                icon: LucideIcons.externalLink,
-                label: l10n.englishForFilipino.openInBrowser,
-                onTap: () => _openLink(uri),
-              ),
-              _linkAction(
-                icon: LucideIcons.copy,
-                label: l10n.englishForFilipino.copyLink,
-                onTap: () {
-                  Clipboard.setData(ClipboardData(text: uri));
-                  AppHaptics.tap();
-                },
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// Glass-styled action button matching the app design language (used for the
-  /// Tidal sign-in link actions).
-  Widget _linkAction({
-    required IconData icon,
-    required String label,
-    required VoidCallback onTap,
-  }) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(AppConstants.radiusMd),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          decoration: BoxDecoration(
-            color: AppColors.glassBackgroundStrong,
-            borderRadius: BorderRadius.circular(AppConstants.radiusMd),
-            border: Border.all(
-              color: context.flickOutlineColor(AppColors.glassBorderStrong),
-            ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 15, color: context.adaptiveTextSecondary),
-              const SizedBox(width: 6),
-              Text(
-                label,
-                style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                  color: context.adaptiveTextPrimary,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  /// Open [uri] for the Tidal device flow in the default browser. If no
-  /// default browser is set, the system shows its own chooser.
-  Future<void> _openLink(String uri) async {
-    AppHaptics.tap();
-    try {
-      await launchUrl(Uri.parse(uri), mode: LaunchMode.externalApplication);
-    } catch (_) {/* nothing to do — the banner still shows the link */}
   }
 }
 
