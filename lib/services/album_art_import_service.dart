@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -58,11 +59,11 @@ class AlbumArtUpdateResult {
 }
 
 class AlbumArtImportService {
-  AlbumArtImportService._({SongRepository? songRepository, http.Client? client})
+  AlbumArtImportService({SongRepository? songRepository, http.Client? client})
     : _songRepository = songRepository ?? SongRepository(),
       _client = client ?? http.Client();
 
-  static final AlbumArtImportService instance = AlbumArtImportService._();
+  static final AlbumArtImportService instance = AlbumArtImportService();
   static const String _customArtworkDirectoryName = 'album_art_overrides';
   static const Duration _requestTimeout = Duration(seconds: 12);
   static const String _musicBrainzHost = 'musicbrainz.org';
@@ -70,6 +71,9 @@ class AlbumArtImportService {
 
   final SongRepository _songRepository;
   final http.Client _client;
+  final _cache = <(String, String), List<AlbumArtCandidate>>{};
+  final _cooldowns = <String, DateTime>{};
+  DateTime? _nextMusicBrainzRequest;
 
   bool isCustomArtworkPath(String? path) {
     if (path == null || path.isEmpty) {
@@ -80,70 +84,117 @@ class AlbumArtImportService {
     return normalized.contains('/$_customArtworkDirectoryName/');
   }
 
-  Future<List<AlbumArtCandidate>> searchOnlineCandidates(Song song) async {
-    final album = _searchAlbumName(song);
-    if (album == null) {
-      return const [];
+  /// Emit a warm snapshot synchronously, then publish each successful lookup.
+  /// A failed refresh must never replace known results with a negative entry.
+  Future<void> searchOnlineCandidates({
+    required String album,
+    required String artist,
+    required void Function(List<AlbumArtCandidate>) onResults,
+    required bool Function() isCurrent,
+  }) async {
+    if (album.isEmpty) return;
+    final key = (album.toLowerCase(), artist.toLowerCase());
+    final cached = _cache[key] ?? const <AlbumArtCandidate>[];
+    if (cached.isNotEmpty) onResults(cached);
+    final fresh = <String, AlbumArtCandidate>{};
+    Object? failure;
+
+    int score(AlbumArtCandidate c) => _matchScore(
+      title: c.title,
+      artist: c.artist,
+      album: album,
+      expectedArtist: artist,
+    );
+
+    void publish({bool includeCache = true}) {
+      if (!isCurrent()) return;
+      final merged = {
+        if (includeCache)
+          for (final c in cached) c.imageUrl: c,
+        ...fresh,
+      };
+      final ranked = merged.values.toList()
+        ..sort((a, b) {
+          final byScore = score(b).compareTo(score(a));
+          return byScore != 0 ? byScore : a.imageUrl.compareTo(b.imageUrl);
+        });
+      final snapshot = List<AlbumArtCandidate>.unmodifiable(ranked.take(12));
+      if (snapshot.isNotEmpty) {
+        _cache.remove(key);
+        _cache[key] = snapshot;
+        if (_cache.length > 32) _cache.remove(_cache.keys.first);
+      }
+      onResults(snapshot);
     }
 
-    final artist = _searchArtistName(song);
-    final candidates = <AlbumArtCandidate>[];
-    Object? lastError;
-
-    try {
-      candidates.addAll(
-        await _searchCoverArtArchive(
-          entityType: 'release-group',
-          titleField: 'releasegroup',
-          album: album,
-          artist: artist,
-        ),
-      );
-    } catch (error) {
-      lastError = error;
-    }
-
-    if (candidates.length < 8) {
+    Future<void> collect(Future<List<AlbumArtCandidate>> request) async {
       try {
-        candidates.addAll(
-          await _searchCoverArtArchive(
-            entityType: 'release',
-            titleField: 'release',
+        final items = await request;
+        if (!isCurrent() || items.isEmpty) return;
+        for (final item in items) {
+          final previous = fresh[item.imageUrl];
+          if (previous == null || score(item) > score(previous)) {
+            fresh[item.imageUrl] = item;
+          }
+        }
+        publish();
+      } catch (error) {
+        failure ??= error;
+      }
+    }
+
+    Future<void> archive() async {
+      for (final group in [true, false]) {
+        if (!isCurrent() ||
+            fresh.values.where((c) => score(c) >= 120).length >= 12) {
+          return;
+        }
+        try {
+          final matches = await _searchMusicBrainz(
+            entityType: group ? 'release-group' : 'release',
+            titleField: group ? 'releasegroup' : 'release',
             album: album,
             artist: artist,
-          ),
-        );
-      } catch (error) {
-        lastError ??= error;
+            isCurrent: isCurrent,
+          );
+          if (!isCurrent()) return;
+          await Future.wait(
+            matches
+                .take(4)
+                .map(
+                  (match) => collect(_loadCoverArtCandidatesForMatch(match)),
+                ),
+          );
+        } catch (error) {
+          failure ??= error;
+          if (error is TimeoutException ||
+              _cooldowns.containsKey(_musicBrainzHost)) {
+            return;
+          }
+        }
       }
     }
 
-    if (candidates.length < 12) {
-      try {
-        candidates.addAll(
-          await _searchITunes(album: album, artist: artist),
-        );
-      } catch (error) {
-        lastError ??= error;
+    Future<void> stores() async {
+      await Future.wait([
+        collect(_searchITunes(album: album, artist: artist)),
+        collect(_searchDeezer(album: album, artist: artist)),
+      ]);
+      // A compilation or incorrect artist tag can exclude the right album.
+      if (isCurrent() &&
+          artist.isNotEmpty &&
+          !fresh.values.any((c) => score(c) >= 70)) {
+        await collect(_searchITunes(album: album, artist: ''));
       }
     }
 
-    if (candidates.length < 12) {
-      try {
-        candidates.addAll(
-          await _searchDeezer(album: album, artist: artist),
-        );
-      } catch (error) {
-        lastError ??= error;
-      }
+    await Future.wait([archive(), stores()]);
+    if (!isCurrent()) return;
+    if (fresh.isEmpty && failure != null) throw _asImportException(failure!);
+    if (cached.isNotEmpty && failure == null) {
+      if (fresh.isEmpty) _cache.remove(key);
+      publish(includeCache: false);
     }
-
-    final deduped = _dedupeCandidates(candidates);
-    if (deduped.isEmpty && lastError != null) {
-      throw _asImportException(lastError);
-    }
-
-    return deduped;
   }
 
   Future<AlbumArtUpdateResult> applyOnlineCandidate({
@@ -188,9 +239,7 @@ class AlbumArtImportService {
 
     final group = await _resolveAlbumGroup(song);
     final filePaths = _albumFilePaths(group);
-    final file = await _writeCustomArtwork(group.key, bytes);
-
-    await _songRepository.updateAlbumArtPaths(filePaths, file.path);
+    final file = await _writeCustomArtwork(group.key, bytes, filePaths);
 
     return AlbumArtUpdateResult(
       albumName: group.albumName,
@@ -215,16 +264,7 @@ class AlbumArtImportService {
 
     await _songRepository.updateAlbumArtPaths(filePaths, null);
 
-    for (final path in customPaths) {
-      try {
-        final file = File(path);
-        if (await file.exists()) {
-          await file.delete();
-        }
-      } catch (_) {
-        // Best effort cleanup.
-      }
-    }
+    await _cleanOverrides(customPaths);
 
     return AlbumArtUpdateResult(
       albumName: group.albumName,
@@ -247,8 +287,7 @@ class AlbumArtImportService {
       throw AlbumArtImportException(l10n.songHasNoFilePath);
     }
 
-    final file = await _writeCustomArtwork(filePath, bytes);
-    await _songRepository.updateAlbumArtPath(filePath, file.path);
+    final file = await _writeCustomArtwork(filePath, bytes, [filePath]);
 
     return AlbumArtUpdateResult(
       albumName: song.album ?? song.title,
@@ -271,14 +310,7 @@ class AlbumArtImportService {
 
     await _songRepository.updateAlbumArtPath(filePath, null);
 
-    try {
-      final file = File(currentPath);
-      if (await file.exists()) {
-        await file.delete();
-      }
-    } catch (_) {
-      // Best effort cleanup.
-    }
+    await _cleanOverrides({currentPath});
 
     return AlbumArtUpdateResult(
       albumName: song.album ?? song.title,
@@ -354,35 +386,21 @@ class AlbumArtImportService {
     );
   }
 
-  Future<List<AlbumArtCandidate>> _searchCoverArtArchive({
-    required String entityType,
-    required String titleField,
-    required String album,
-    required String artist,
-  }) async {
-    final matches = await _searchMusicBrainz(
-      entityType: entityType,
-      titleField: titleField,
-      album: album,
-      artist: artist,
-    );
-    if (matches.isEmpty) {
-      return const [];
-    }
-
-    final results = await Future.wait(
-      matches.take(4).map(_loadCoverArtCandidatesForMatch),
-    );
-
-    return results.expand((items) => items).toList();
-  }
-
   Future<List<_MusicBrainzMatch>> _searchMusicBrainz({
     required String entityType,
     required String titleField,
     required String album,
     required String artist,
+    required bool Function() isCurrent,
   }) async {
+    // Serialize MusicBrainz starts, including searches from reopened sheets.
+    while (_nextMusicBrainzRequest?.isAfter(DateTime.now()) ?? false) {
+      await Future<void>.delayed(
+        _nextMusicBrainzRequest!.difference(DateTime.now()),
+      );
+      if (!isCurrent()) return const [];
+    }
+    _nextMusicBrainzRequest = DateTime.now().add(const Duration(seconds: 1));
     final query = _buildMusicBrainzQuery(
       titleField: titleField,
       album: album,
@@ -455,7 +473,7 @@ class AlbumArtImportService {
     required String album,
     required String artist,
   }) async {
-    final query = '$album $artist';
+    final query = '$album $artist'.trim();
     final response = await _getJson(
       Uri.https('itunes.apple.com', '/search', {
         'term': query,
@@ -481,8 +499,7 @@ class AlbumArtImportService {
         continue;
       }
 
-      final itunesArtist =
-          (result['artistName'] as String?)?.trim() ?? '';
+      final itunesArtist = (result['artistName'] as String?)?.trim() ?? '';
       final releaseDate = (result['releaseDate'] as String?)?.trim();
       final artworkUrl = (result['artworkUrl100'] as String?)?.trim();
       if (artworkUrl == null || artworkUrl.isEmpty) {
@@ -511,14 +528,17 @@ class AlbumArtImportService {
     required String album,
     required String artist,
   }) async {
-    final query = 'album:"$album" artist:"$artist"';
+    final query = [
+      'album:"${_escapeQueryValue(album)}"',
+      if (artist.isNotEmpty) 'artist:"${_escapeQueryValue(artist)}"',
+    ].join(' ');
     final response = await _getJson(
-      Uri.https('api.deezer.com', '/search/album', {
-        'q': query,
-        'limit': '10',
-      }),
+      Uri.https('api.deezer.com', '/search/album', {'q': query, 'limit': '10'}),
     );
 
+    if (response['error'] != null) {
+      throw AlbumArtImportException(l10n.failedToSearchAlbumArtOnline);
+    }
     final data = response['data'];
     if (data is! List || data.isEmpty) {
       return const [];
@@ -537,8 +557,8 @@ class AlbumArtImportService {
 
       final deezerArtist = item['artist'] is Map<String, dynamic>
           ? ((item['artist'] as Map<String, dynamic>)['name'] as String?)
-                  ?.trim() ??
-              ''
+                    ?.trim() ??
+                ''
           : '';
       final releaseDate = (item['release_date'] as String?)?.trim();
       final coverUrl = (item['cover_big'] as String?)?.trim();
@@ -619,17 +639,27 @@ class AlbumArtImportService {
   }
 
   Future<Map<String, dynamic>> _getJson(Uri uri) async {
+    if (_cooldowns[uri.host]?.isAfter(DateTime.now()) ?? false) {
+      throw AlbumArtImportException(l10n.artworkLookupTemporarilyUnavailable);
+    }
+    _cooldowns.remove(uri.host);
     final response = await _client
         .get(uri, headers: _jsonHeaders())
         .timeout(_requestTimeout);
     if (response.statusCode < 200 || response.statusCode >= 300) {
+      if (response.statusCode == 429 || response.statusCode == 503) {
+        final retry = response.headers['retry-after'] ?? '';
+        _cooldowns[uri.host] = DateTime.now().add(
+          Duration(seconds: int.tryParse(retry) ?? 30),
+        );
+      }
       throw _AlbumArtHttpException(
         statusCode: response.statusCode,
         message: 'HTTP ${response.statusCode}',
       );
     }
 
-    final decoded = jsonDecode(response.body);
+    final decoded = jsonDecode(utf8.decode(response.bodyBytes));
     if (decoded is! Map<String, dynamic>) {
       throw AlbumArtImportException(l10n.artworkLookupInvalidData);
     }
@@ -669,7 +699,24 @@ class AlbumArtImportService {
     return filePaths;
   }
 
-  Future<File> _writeCustomArtwork(String albumKey, Uint8List bytes) async {
+  Future<void> _cleanOverrides(Set<String> paths) async {
+    final overrides = paths.where(isCustomArtworkPath).toSet();
+    if (overrides.isEmpty) return;
+    try {
+      overrides.removeAll(await _songRepository.getReferencedAlbumArtPaths());
+      for (final path in overrides) {
+        await File(path).delete();
+      }
+    } catch (_) {
+      // Cleanup is best effort after a successful commit.
+    }
+  }
+
+  Future<File> _writeCustomArtwork(
+    String albumKey,
+    Uint8List bytes,
+    List<String> paths,
+  ) async {
     final documentsDirectory = await getApplicationDocumentsDirectory();
     final artworkDirectory = Directory(
       '${documentsDirectory.path}${Platform.pathSeparator}$_customArtworkDirectoryName',
@@ -678,22 +725,30 @@ class AlbumArtImportService {
       await artworkDirectory.create(recursive: true);
     }
 
-    final digest = md5.convert(utf8.encode(albumKey)).toString();
+    // A new path keeps the previous file intact until Isar commits and gives
+    // the player and Flutter image cache a fresh identity for replacements.
+    final digest = md5
+        .convert(
+          utf8.encode('$albumKey:${DateTime.now().microsecondsSinceEpoch}'),
+        )
+        .toString();
     final file = File(
       '${artworkDirectory.path}${Platform.pathSeparator}$digest.cover',
     );
-    await file.writeAsBytes(bytes, flush: true);
-    return file;
-  }
-
-  List<AlbumArtCandidate> _dedupeCandidates(
-    List<AlbumArtCandidate> candidates,
-  ) {
-    final deduped = <String, AlbumArtCandidate>{};
-    for (final candidate in candidates) {
-      deduped.putIfAbsent(candidate.imageUrl, () => candidate);
+    await file.create(exclusive: true);
+    try {
+      await file.writeAsBytes(bytes, flush: true);
+      final previous = await _songRepository.replaceArtwork(paths, file.path);
+      await _cleanOverrides(previous);
+    } catch (_) {
+      try {
+        await file.delete();
+      } on FileSystemException {
+        // Preserve the original failure.
+      }
+      rethrow;
     }
-    return deduped.values.take(12).toList(growable: false);
+    return file;
   }
 
   String _buildMusicBrainzQuery({
@@ -750,6 +805,7 @@ class AlbumArtImportService {
     final normalizedExpectedArtist = _normalize(expectedArtist);
 
     var score = 0;
+    if (normalizedAlbum.isEmpty || normalizedTitle.isEmpty) return 0;
     if (normalizedTitle == normalizedAlbum) {
       score += 120;
     } else if (normalizedTitle.contains(normalizedAlbum) ||
@@ -757,7 +813,7 @@ class AlbumArtImportService {
       score += 70;
     }
 
-    if (normalizedExpectedArtist.isNotEmpty) {
+    if (normalizedExpectedArtist.isNotEmpty && normalizedArtist.isNotEmpty) {
       if (normalizedArtist == normalizedExpectedArtist) {
         score += 60;
       } else if (normalizedArtist.contains(normalizedExpectedArtist) ||
@@ -774,24 +830,10 @@ class AlbumArtImportService {
   }
 
   String _normalize(String value) {
-    return value.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), ' ').trim();
+    return value.toLowerCase().replaceAll(_punctuation, ' ').trim();
   }
 
-  String? _searchAlbumName(Song song) {
-    final album = song.album?.trim();
-    if (album == null || album.isEmpty) {
-      return null;
-    }
-    return album;
-  }
-
-  String _searchArtistName(Song song) {
-    final albumArtist = song.albumArtist?.trim();
-    if (albumArtist != null && albumArtist.isNotEmpty) {
-      return albumArtist;
-    }
-    return song.artist.trim();
-  }
+  static final _punctuation = RegExp(r'[^\p{L}\p{M}\p{N}]+', unicode: true);
 
   bool _looksLikeImage(Uint8List bytes) {
     if (bytes.isEmpty) {
@@ -844,7 +886,7 @@ class AlbumArtImportService {
       return error;
     }
     if (error is _AlbumArtHttpException) {
-      if (error.statusCode == 503) {
+      if (error.statusCode == 503 || error.statusCode == 429) {
         return AlbumArtImportException(
           l10n.artworkLookupTemporarilyUnavailable,
         );
