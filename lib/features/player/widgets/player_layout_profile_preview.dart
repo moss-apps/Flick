@@ -218,6 +218,7 @@ class _PreviewLivePlayerState extends State<_PreviewLivePlayer> {
       onNavigateToAlbumDetail: (_) {},
       buildFileInfoRow: (s, _, _) => const SizedBox.shrink(),
       fileInfoRowVisible: false,
+      showWaveform: false,
       layoutProfile: widget.profile,
       onToggleLyrics: () {},
       motionArtEnabled: false,
@@ -265,12 +266,12 @@ class _PreviewLivePlayerState extends State<_PreviewLivePlayer> {
     );
   }
 
-  Widget _timeLabels(Song song) {
+  Widget _timeLabels(Song song, {double horizontalPadding = 0}) {
     return PlaybackTimeLabels(
       position: Duration.zero,
       duration: song.duration,
       formatDuration: formatDuration,
-      horizontalPadding: 0,
+      horizontalPadding: horizontalPadding,
       textScale: widget.profile.timeTextScale,
       timeMode: widget.profile.timeMode,
       durationFormatMode: widget.profile.durationFormat,
@@ -289,7 +290,8 @@ class _PreviewLivePlayerState extends State<_PreviewLivePlayer> {
       timelineHorizontalPadding: 0,
       albumColorMode: AlbumColorMode.off,
       albumColor: null,
-      showTimeLabels: !spread,
+      // The preview owns the timeline so spacing and sample times stay stable.
+      showTimeLabels: false,
       compact: compact,
       spreadButtons: spread,
       layoutProfile: widget.profile,
@@ -311,7 +313,7 @@ class _PreviewLivePlayerState extends State<_PreviewLivePlayer> {
           SizedBox(height: 10 + widget.profile.progressTopSpacing * 0.5),
           _waveform(song, horizontalPadding: 18),
           SizedBox(height: 10 + widget.profile.timeTopSpacing * 0.5),
-          _timeLabels(song),
+          _timeLabels(song, horizontalPadding: 18),
           SizedBox(height: 10 + widget.profile.controlsTopSpacing * 0.5),
           _controls(song, compact: false, spread: false),
           SizedBox(height: 12 + widget.profile.bottomSpacing * 0.5),
@@ -365,7 +367,7 @@ class _PreviewLivePlayerState extends State<_PreviewLivePlayer> {
                     SizedBox(height: 2 + profile.timeTopSpacing * 0.5),
                   ] else
                     SizedBox(height: 6 + profile.timeTopSpacing * 0.5),
-                  _timeLabels(song),
+                  _timeLabels(song, horizontalPadding: 2),
                   SizedBox(height: 4 + profile.controlsTopSpacing * 0.5),
                   _controls(song, compact: true, spread: true),
                 ],
@@ -621,18 +623,7 @@ class _PreviewLivePlayerState extends State<_PreviewLivePlayer> {
             ),
           ),
         SizedBox(height: 6 + profile.timeTopSpacing * 0.5),
-        FractionallySizedBox(
-          widthFactor: profile.progressWidthScale,
-          child: PlaybackTimeLabels(
-            position: Duration.zero,
-            duration: song.duration,
-            formatDuration: formatDuration,
-            horizontalPadding: 0,
-            textScale: profile.timeTextScale,
-            timeMode: profile.timeMode,
-            durationFormatMode: profile.durationFormat,
-          ),
-        ),
+        _timeLabels(song),
         SizedBox(height: 8 + profile.controlsTopSpacing * 0.5),
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -760,7 +751,7 @@ class _PlayerLayoutPreviewTileState extends State<PlayerLayoutPreviewTile> {
       mainAxisSize: MainAxisSize.min,
       children: [
         SizedBox(
-          height: landscape ? 48 : 36,
+          height: 48,
           child: Row(
             children: [
               Icon(
@@ -788,7 +779,7 @@ class _PlayerLayoutPreviewTileState extends State<PlayerLayoutPreviewTile> {
                   landscape
                       ? Icons.crop_landscape_rounded
                       : Icons.crop_portrait_rounded,
-                  size: 16,
+                  size: 18,
                   color: Colors.white.withValues(alpha: 0.5),
                 ),
               ),
@@ -798,6 +789,11 @@ class _PlayerLayoutPreviewTileState extends State<PlayerLayoutPreviewTile> {
                   tooltip: l10n.lyricsPreview,
                   onPressed: () => setState(() => _lyricsMode = !_lyricsMode),
                   isSelected: _lyricsMode,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints.tightFor(
+                    width: 36,
+                    height: 36,
+                  ),
                   iconSize: 18,
                   icon: const Icon(Icons.lyrics_outlined),
                   selectedIcon: const Icon(Icons.lyrics_rounded),
@@ -813,7 +809,7 @@ class _PlayerLayoutPreviewTileState extends State<PlayerLayoutPreviewTile> {
                 ),
                 icon: Icon(
                   Icons.open_in_full_rounded,
-                  size: 16,
+                  size: 18,
                   color: Colors.white.withValues(alpha: 0.76),
                 ),
               ),
@@ -849,6 +845,7 @@ class _PlayerLayoutPreviewTileState extends State<PlayerLayoutPreviewTile> {
             mainAxisSize: MainAxisSize.min,
             children: [
               GestureDetector(
+                behavior: HitTestBehavior.opaque,
                 onTap: open,
                 child: Center(
                   child: PlayerLayoutProfilePreview(
@@ -864,42 +861,15 @@ class _PlayerLayoutPreviewTileState extends State<PlayerLayoutPreviewTile> {
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.only(top: 2, bottom: 4),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        '${l10n.samplePreview} · ${landscape ? l10n.landscape : l10n.portrait}',
-                        style: TextStyle(
-                          fontFamily: 'GoogleSansFlex',
-                          fontSize: 11,
-                          color: Colors.white.withValues(alpha: 0.6),
-                        ),
-                      ),
-                    ),
-                    Flexible(
-                      child: TextButton.icon(
-                        onPressed: open,
-                        icon: const Icon(Icons.open_in_full_rounded, size: 14),
-                        label: Text(
-                          l10n.fullscreen,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        style: TextButton.styleFrom(
-                          foregroundColor: Colors.white.withValues(alpha: 0.86),
-                          padding: const EdgeInsets.symmetric(horizontal: 8),
-                          minimumSize: const Size(0, 32),
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          textStyle: const TextStyle(
-                            fontFamily: 'GoogleSansFlex',
-                            fontSize: 11,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Text(
+                  '${l10n.samplePreview} · ${landscape ? l10n.landscape : l10n.portrait}',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontFamily: 'GoogleSansFlex',
+                    fontSize: 11,
+                    color: Colors.white.withValues(alpha: 0.6),
+                  ),
                 ),
               ),
             ],

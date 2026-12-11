@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:flick/core/theme/app_theme.dart';
+import 'package:flick/features/player/widgets/player_controls.dart';
 import 'package:flick/features/player/widgets/player_layout_profile_preview.dart';
 import 'package:flick/features/player/widgets/player_layout_sheet.dart';
 import 'package:flick/features/player/widgets/song_metadata_sheet.dart';
@@ -11,6 +12,7 @@ import 'package:flick/features/player/widgets/speed_bottom_sheet.dart';
 import 'package:flick/features/player/widgets/pitch_bottom_sheet.dart';
 import 'package:flick/features/player/widgets/sleep_timer_bottom_sheet.dart';
 import 'package:flick/l10n/l10n.dart';
+import 'package:flick/models/player_layout_profile.dart';
 import 'package:flick/models/player_screen_mode.dart';
 import 'package:flick/models/song.dart';
 import 'package:flick/providers/player_provider.dart';
@@ -90,10 +92,52 @@ void main() {
           locale == kFilipinoLocale ? kFallbackLocale : locale,
         );
         final artwork = tester.getRect(find.text(text.artworkCard).first);
-        final fullscreen = tester.getRect(find.text(text.fullscreen).first);
+        expect(find.text(text.fullscreen), findsNothing);
+        final fullscreen = tester.getRect(find.byTooltip(text.fullscreen));
         expect(artwork.left, greaterThan(fullscreen.right));
       });
     }
+  }
+
+  for (final mode in [
+    PlayerScreenMode.immersive,
+    PlayerScreenMode.artworkCard,
+  ]) {
+    testWidgets('$mode portrait preview has one fullscreen action', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        host(
+          Scaffold(
+            body: SizedBox(
+              width: 320,
+              child: PlayerLayoutPreviewTile(
+                mode: mode,
+                orientation: PlayerLayoutOrientation.portrait,
+                profile: const PlayerLayoutProfile(),
+              ),
+            ),
+          ),
+          kFallbackLocale,
+          1,
+        ),
+      );
+      await tester.pumpAndSettle();
+      final preview = find.byType(PlayerLayoutProfilePreview);
+      final caption = find.text('${l10n.samplePreview} · ${l10n.portrait}');
+      expect(tester.getCenter(caption).dx, tester.getCenter(preview).dx);
+      expect(find.byIcon(Icons.open_in_full_rounded), findsOneWidget);
+      expect(find.byType(PlaybackTimeLabels), findsOneWidget);
+      for (final target in [find.byTooltip(l10n.fullscreen), preview]) {
+        // The preview body ignores pointers so the tile's tap target handles it.
+        await tester.tap(target, warnIfMissed: false);
+        await tester.pumpAndSettle();
+        expect(find.byType(AppBar), findsOneWidget);
+        expect(find.byType(PlaybackTimeLabels), findsOneWidget);
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+      }
+    });
   }
 
   testWidgets('landscape preview follows artwork side and lyrics target', (

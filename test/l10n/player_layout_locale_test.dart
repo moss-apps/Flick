@@ -83,7 +83,6 @@ void main() {
 
       for (final copy in [
         en.playerLayout,
-        en.fullscreen,
         en.immersive,
         en.fullBleedAlbumArtWithThe,
         en.artworkCard,
@@ -97,6 +96,7 @@ void main() {
       ]) {
         expect(find.text(copy), findsWidgets);
       }
+      expect(find.byTooltip(en.fullscreen), findsOneWidget);
       for (final copy in [en.off, en.subtle, en.moderate, en.vibrant]) {
         expect(find.text(copy), findsOneWidget);
       }
@@ -211,7 +211,6 @@ void main() {
 
     for (final copy in [
       zh.playerLayout,
-      zh.fullscreen,
       zh.immersive,
       zh.fullBleedAlbumArtWithThe,
       zh.artworkCard,
@@ -229,6 +228,7 @@ void main() {
     ]) {
       expect(find.text(copy), findsWidgets);
     }
+    expect(find.byTooltip(zh.fullscreen), findsOneWidget);
     for (final key in _quickActionLabels) {
       expect(find.text(_localized(zh, key)), findsWidgets);
     }
