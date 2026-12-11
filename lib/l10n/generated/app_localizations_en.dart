@@ -6338,6 +6338,24 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get artworkSide => 'Artwork side';
+
+  @override
+  String get lyricsPlacement => 'Lyrics replace';
+
+  @override
+  String get lyricsOnAlbumArt => 'Album art';
+
+  @override
+  String get lyricsOnSongInfo => 'Song info';
+
+  @override
+  String get playerPaneLeft => 'Left';
+
+  @override
+  String get playerPaneRight => 'Right';
+
+  @override
   String get playerLayout => 'Player Layout';
 
   @override

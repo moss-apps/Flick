@@ -6411,6 +6411,24 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String get artworkSide => 'Lado de la portada';
+
+  @override
+  String get lyricsPlacement => 'La letra reemplaza';
+
+  @override
+  String get lyricsOnAlbumArt => 'La portada';
+
+  @override
+  String get lyricsOnSongInfo => 'La información';
+
+  @override
+  String get playerPaneLeft => 'Izquierda';
+
+  @override
+  String get playerPaneRight => 'Derecha';
+
+  @override
   String get playerLayout => 'Diseño del reproductor';
 
   @override

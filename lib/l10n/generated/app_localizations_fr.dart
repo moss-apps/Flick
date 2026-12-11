@@ -6413,6 +6413,24 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String get artworkSide => 'Côté de la pochette';
+
+  @override
+  String get lyricsPlacement => 'Les paroles remplacent';
+
+  @override
+  String get lyricsOnAlbumArt => 'La pochette';
+
+  @override
+  String get lyricsOnSongInfo => 'Les informations';
+
+  @override
+  String get playerPaneLeft => 'Gauche';
+
+  @override
+  String get playerPaneRight => 'Droite';
+
+  @override
   String get playerLayout => 'Disposition du lecteur';
 
   @override

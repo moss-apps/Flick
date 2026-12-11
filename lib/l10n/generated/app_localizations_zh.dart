@@ -5896,6 +5896,24 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get artworkSide => '封面所在一侧';
+
+  @override
+  String get lyricsPlacement => '歌词替换';
+
+  @override
+  String get lyricsOnAlbumArt => '封面';
+
+  @override
+  String get lyricsOnSongInfo => '歌曲信息';
+
+  @override
+  String get playerPaneLeft => '左侧';
+
+  @override
+  String get playerPaneRight => '右侧';
+
+  @override
   String get playerLayout => '播放器布局';
 
   @override

@@ -10824,6 +10824,42 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{{count} song} other{{count} songs}} played'**
   String played(int count);
 
+  /// Selects which side of the landscape Now Playing screen displays the album artwork.
+  ///
+  /// In en, this message translates to:
+  /// **'Artwork side'**
+  String get artworkSide;
+
+  /// Selects whether open lyrics replace the album artwork or the song information in landscape.
+  ///
+  /// In en, this message translates to:
+  /// **'Lyrics replace'**
+  String get lyricsPlacement;
+
+  /// Lyrics replace the album artwork, leaving the song information and controls visible.
+  ///
+  /// In en, this message translates to:
+  /// **'Album art'**
+  String get lyricsOnAlbumArt;
+
+  /// Lyrics replace the title, artist, album and badges while the album artwork stays visible.
+  ///
+  /// In en, this message translates to:
+  /// **'Song info'**
+  String get lyricsOnSongInfo;
+
+  /// Physical left side of the screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Left'**
+  String get playerPaneLeft;
+
+  /// Physical right side of the screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Right'**
+  String get playerPaneRight;
+
   /// lib/features/player/widgets/player_layout_sheet.dart:92
   ///
   /// In en, this message translates to:

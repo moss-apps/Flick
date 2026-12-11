@@ -7785,6 +7785,30 @@
       }
     }
   },
+  "artworkSide": "Côté de la pochette",
+  "@artworkSide": {
+    "description": "Selects which side of the landscape Now Playing screen displays the album artwork."
+  },
+  "lyricsPlacement": "Les paroles remplacent",
+  "@lyricsPlacement": {
+    "description": "Selects whether open lyrics replace the album artwork or the song information in landscape."
+  },
+  "lyricsOnAlbumArt": "La pochette",
+  "@lyricsOnAlbumArt": {
+    "description": "Lyrics replace the album artwork, leaving the song information and controls visible."
+  },
+  "lyricsOnSongInfo": "Les informations",
+  "@lyricsOnSongInfo": {
+    "description": "Lyrics replace the title, artist, album and badges while the album artwork stays visible."
+  },
+  "playerPaneLeft": "Gauche",
+  "@playerPaneLeft": {
+    "description": "Physical left side of the screen."
+  },
+  "playerPaneRight": "Droite",
+  "@playerPaneRight": {
+    "description": "Physical right side of the screen."
+  },
   "playerLayout": "Disposition du lecteur",
   "@playerLayout": {
     "description": "lib/features/player/widgets/player_layout_sheet.dart:92"

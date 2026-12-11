@@ -6403,6 +6403,24 @@ class AppLocalizationsTl extends AppLocalizations {
   }
 
   @override
+  String get artworkSide => 'Puwesto ng larawan';
+
+  @override
+  String get lyricsPlacement => 'Papalitan ng liriko';
+
+  @override
+  String get lyricsOnAlbumArt => 'Ang larawan';
+
+  @override
+  String get lyricsOnSongInfo => 'Ang impormasyon';
+
+  @override
+  String get playerPaneLeft => 'Kaliwa';
+
+  @override
+  String get playerPaneRight => 'Kanan';
+
+  @override
   String get playerLayout => 'Ayos ng player';
 
   @override
