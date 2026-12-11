@@ -384,6 +384,25 @@ class SongRepository {
     });
   }
 
+  /// A user-initiated replacement must commit for every target or none.
+  Future<Set<String>> replaceArtwork(List<String> paths, String artwork) {
+    return _isar.writeTxn(() async {
+      final previous = <String>{};
+      for (final path in paths) {
+        final entry = await _isar.songEntitys
+            .filter()
+            .filePathEqualTo(path)
+            .findFirst();
+        if (entry == null) throw StateError(l10n.noLibraryFilesForThisAlbum);
+        final old = entry.albumArtPath;
+        if (old != null) previous.add(old);
+        entry.albumArtPath = artwork;
+        await _isar.songEntitys.put(entry);
+      }
+      return previous;
+    });
+  }
+
   Future<Set<String>> getReferencedAlbumArtPaths() async {
     final paths =
         await _isar.songEntitys.where().albumArtPathProperty().findAll();
