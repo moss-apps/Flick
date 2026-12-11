@@ -692,23 +692,23 @@ class SongStage extends ConsumerWidget {
     final paneCompact = landscape && density != LandscapeDetailsDensity.roomy;
     final titleSize = landscape
         ? switch (density) {
-            LandscapeDetailsDensity.roomy => 24.0,
-            LandscapeDetailsDensity.compact => 22.0,
-            LandscapeDetailsDensity.tight => 20.0,
+            LandscapeDetailsDensity.roomy => 34.0,
+            LandscapeDetailsDensity.compact => 30.0,
+            LandscapeDetailsDensity.tight => 24.0,
           }
         : context.responsive(22.0, 24.0, 28.0);
     final artistSize = landscape
         ? switch (density) {
-            LandscapeDetailsDensity.roomy => 14.0,
-            LandscapeDetailsDensity.compact => 13.0,
-            LandscapeDetailsDensity.tight => 12.0,
+            LandscapeDetailsDensity.roomy => 18.0,
+            LandscapeDetailsDensity.compact => 16.0,
+            LandscapeDetailsDensity.tight => 14.0,
           }
         : context.responsive(13.0, 14.0, 16.0);
     final titleGap = landscape
         ? switch (density) {
             LandscapeDetailsDensity.roomy => 8.0,
             LandscapeDetailsDensity.compact => 6.0,
-            LandscapeDetailsDensity.tight => 4.0,
+            LandscapeDetailsDensity.tight => 3.0,
           }
         : context.responsive(10.0, 12.0, 14.0);
     // The compact side pane scales from its own width and height, not the
@@ -820,7 +820,8 @@ class SongStage extends ConsumerWidget {
                       : titleGap * 0.6,
                   maxWidth: landscape ? 220 : 260,
                 ),
-              if (showTitle || showArtist)
+              if ((showTitle || showArtist) &&
+                  !(landscape && density == LandscapeDetailsDensity.tight))
                 SizedBox(
                   height: landscape ? (paneCompact ? 4.0 : 8.0) : titleGap,
                 ),

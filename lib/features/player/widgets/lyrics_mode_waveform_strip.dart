@@ -65,6 +65,10 @@ class LyricsModeWaveformStrip extends StatefulWidget {
   final VoidCallback onSwipeUp;
   final bool showTimeLabels;
   final bool showArrow;
+
+  /// Uses a single small chevron without the surrounding padding so the
+  /// swipe hint fits short landscape panes.
+  final bool compactArrow;
   final double progressWidthScale;
   final double timeTextScale;
   final PlayerTimeMode timeMode;
@@ -80,6 +84,7 @@ class LyricsModeWaveformStrip extends StatefulWidget {
     required this.onSwipeUp,
     this.showTimeLabels = true,
     this.showArrow = true,
+    this.compactArrow = false,
     this.progressWidthScale = 1.0,
     this.timeTextScale = 1.0,
     this.timeMode = PlayerTimeMode.elapsedTotal,
@@ -102,7 +107,27 @@ class _LyricsModeWaveformStripState extends State<LyricsModeWaveformStrip>
   late final AnimationController _arrowAnimController = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 1000),
-  )..repeat(reverse: true);
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _updateArrowAnimation();
+  }
+
+  @override
+  void didUpdateWidget(LyricsModeWaveformStrip oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.showArrow != widget.showArrow) _updateArrowAnimation();
+  }
+
+  void _updateArrowAnimation() {
+    if (widget.showArrow) {
+      _arrowAnimController.repeat(reverse: true);
+    } else {
+      _arrowAnimController.stop();
+    }
+  }
 
   @override
   void dispose() {
@@ -160,7 +185,9 @@ class _LyricsModeWaveformStripState extends State<LyricsModeWaveformStrip>
                       animation: _arrowAnimController,
                       builder: (context, child) {
                         final t = _arrowAnimController.value;
-                        final bounce = -4.0 * math.sin(t * math.pi);
+                        final bounce =
+                            -(widget.compactArrow ? 2.0 : 4.0) *
+                            math.sin(t * math.pi);
                         final opacity = 0.72 + 0.28 * math.sin(t * math.pi);
                         return Transform.translate(
                           offset: Offset(0, bounce),
@@ -168,9 +195,13 @@ class _LyricsModeWaveformStripState extends State<LyricsModeWaveformStrip>
                         );
                       },
                       child: Icon(
-                        Icons.keyboard_double_arrow_up_rounded,
+                        widget.compactArrow
+                            ? Icons.keyboard_arrow_up_rounded
+                            : Icons.keyboard_double_arrow_up_rounded,
                         color: Colors.white,
-                        size: context.responsive(18.0, 20.0, 22.0),
+                        size: widget.compactArrow
+                            ? 16
+                            : context.responsive(18.0, 20.0, 22.0),
                       ),
                     )
                   : const SizedBox.shrink(),
@@ -180,7 +211,11 @@ class _LyricsModeWaveformStripState extends State<LyricsModeWaveformStrip>
             duration: _toggleDuration,
             curve: _toggleCurve,
             child: widget.showArrow
-                ? SizedBox(height: context.responsive(2.0, 4.0, 6.0))
+                ? SizedBox(
+                    height: widget.compactArrow
+                        ? 0
+                        : context.responsive(2.0, 4.0, 6.0),
+                  )
                 : const SizedBox.shrink(),
           ),
           Padding(
@@ -213,7 +248,7 @@ class _LyricsModeWaveformStripState extends State<LyricsModeWaveformStrip>
           AnimatedSize(
             duration: _toggleDuration,
             curve: _toggleCurve,
-            child: widget.showArrow
+            child: widget.showArrow && !widget.compactArrow
                 ? SizedBox(height: context.responsive(14.0, 18.0, 22.0))
                 : const SizedBox.shrink(),
           ),

@@ -140,6 +140,9 @@ class _PlayerLayoutSheetState extends ConsumerState<PlayerLayoutSheet> {
               useFluid: _mode == PlayerScreenMode.artworkCard
                   ? appPrefs.artworkCardFluidEnabled
                   : immersiveBackgroundStyle == ImmersiveBackgroundStyle.fluid,
+              blurArtwork:
+                  immersiveBackgroundStyle ==
+                  ImmersiveBackgroundStyle.blurGradient,
             ),
           );
           final settings = SingleChildScrollView(
@@ -193,6 +196,7 @@ class _PlayerLayoutSheetState extends ConsumerState<PlayerLayoutSheet> {
                 PlayerLayoutProfileEditor(
                   profile: activeProfile,
                   mode: _mode,
+                  orientation: orientation,
                   inlineActionChips: true,
                   onChanged: (next) => unawaited(
                     prefsNotifier.setPlayerLayoutProfile(

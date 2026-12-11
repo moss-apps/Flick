@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flick/services/player_service.dart';
 import 'package:flick/models/song.dart';
 import 'package:flick/models/progress_bar_style.dart';
+import 'package:flick/features/player/widgets/landscape_player_layout.dart';
 import 'package:flick/features/player/widgets/line_seek_bar.dart';
 import 'package:flick/features/player/widgets/waveform_seek_bar.dart';
 import 'package:flick/providers/providers.dart';
@@ -84,6 +85,7 @@ class _WaveformLayerState extends State<WaveformLayer>
 
   @override
   Widget build(BuildContext context) {
+    final tightImmersive = LandscapeDetailsScope.isTightImmersive(context);
     return Consumer(
       builder: (context, ref, _) {
         final style = ref.watch(progressBarStyleProvider);
@@ -131,7 +133,11 @@ class _WaveformLayerState extends State<WaveformLayer>
                       ),
                     };
                     return Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      // Leave room for the title; the seek bar already owns a
+                      // full-height touch target.
+                      padding: tightImmersive
+                          ? EdgeInsets.zero
+                          : const EdgeInsets.symmetric(vertical: 4),
                       child: RepaintBoundary(child: seekBar),
                     );
                   },

@@ -15,6 +15,7 @@ class PlayerLayoutProfileEditor extends StatelessWidget {
     super.key,
     required this.profile,
     required this.mode,
+    required this.orientation,
     required this.onChanged,
     required this.onReset,
     this.inlineActionChips = false,
@@ -22,6 +23,7 @@ class PlayerLayoutProfileEditor extends StatelessWidget {
 
   final PlayerLayoutProfile profile;
   final PlayerScreenMode mode;
+  final PlayerLayoutOrientation orientation;
   final ValueChanged<PlayerLayoutProfile> onChanged;
   final VoidCallback onReset;
 
@@ -35,10 +37,27 @@ class PlayerLayoutProfileEditor extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final sideChoices = [
+      (PlayerPaneSide.left, l10n.playerPaneLeft),
+      (PlayerPaneSide.right, l10n.playerPaneRight),
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
+        if (orientation == PlayerLayoutOrientation.landscape) ...[
+          _choiceRow(
+            l10n.artworkSide,
+            profile.artworkSide,
+            sideChoices,
+            (value) => _update(profile.copyWith(artworkSide: value)),
+          ),
+          _choiceRow(l10n.lyricsPlacement, profile.lyricsPlacement, [
+            (PlayerLyricsPlacement.albumArt, l10n.lyricsOnAlbumArt),
+            (PlayerLyricsPlacement.songInfo, l10n.lyricsOnSongInfo),
+          ], (value) => _update(profile.copyWith(lyricsPlacement: value))),
+          const SizedBox(height: 14),
+        ],
         _sectionTitle(l10n.metadata),
         _buildMetadataSection(),
         const SizedBox(height: 14),

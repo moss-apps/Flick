@@ -30,6 +30,11 @@ class InlineLyricsPanel extends ConsumerStatefulWidget {
   final ValueNotifier<Duration>? positionNotifier;
   final bool active;
 
+  /// Hides the source chip and tightens empty-state spacing when the panel is
+  /// sharing the controls pane with playback instead of owning the stage.
+  final bool compact;
+  final VoidCallback? onClose;
+
   const InlineLyricsPanel({
     super.key,
     required this.playerService,
@@ -38,6 +43,8 @@ class InlineLyricsPanel extends ConsumerStatefulWidget {
     this.albumColor,
     this.positionNotifier,
     this.active = true,
+    this.compact = false,
+    this.onClose,
   });
 
   @override
@@ -364,7 +371,7 @@ class _InlineLyricsPanelState extends ConsumerState<InlineLyricsPanel> {
           onTap: () => setState(() => _isMetaCollapsed = !_isMetaCollapsed),
           behavior: HitTestBehavior.opaque,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+            padding: EdgeInsets.fromLTRB(12, widget.compact ? 2 : 0, 12, 8),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -376,7 +383,7 @@ class _InlineLyricsPanelState extends ConsumerState<InlineLyricsPanel> {
                   accent: lyrics.isSynchronized,
                 ),
                 const SizedBox(width: 8),
-                if (sourceLabel != null) ...[
+                if (sourceLabel != null && !widget.compact) ...[
                   chip(LucideIcons.badgeInfo, sourceLabel, marqueeLabel: true),
                   const SizedBox(width: 8),
                 ],
@@ -525,7 +532,29 @@ class _InlineLyricsPanelState extends ConsumerState<InlineLyricsPanel> {
 
   @override
   Widget build(BuildContext context) {
-    return _buildBody(context);
+    final body = _buildBody(context);
+    final onClose = widget.onClose;
+    if (onClose == null) return body;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        body,
+        Positioned(
+          top: 0,
+          right: 0,
+          child: IconButton(
+            tooltip: AppLocalizations.of(context).hideLyrics,
+            onPressed: onClose,
+            icon: const Icon(Icons.close_rounded, size: 20),
+            color: Colors.white.withValues(alpha: 0.72),
+            style: IconButton.styleFrom(
+              backgroundColor: Colors.black.withValues(alpha: 0.24),
+              minimumSize: const Size.square(48),
+            ),
+          ),
+        ),
+      ],
+    );
   }
 
   Widget _buildBody(BuildContext context) {
@@ -538,14 +567,15 @@ class _InlineLyricsPanelState extends ConsumerState<InlineLyricsPanel> {
     final lyrics = _lyricsData;
     if (lyrics == null || lyrics.lines.isEmpty) {
       return Center(
-        child: Padding(
+        child: SingleChildScrollView(
+          primary: false,
           padding: const EdgeInsets.symmetric(horizontal: 32),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Container(
-                width: 56,
-                height: 56,
+                width: widget.compact ? 42 : 56,
+                height: widget.compact ? 42 : 56,
                 decoration: BoxDecoration(
                   color: Colors.white.withValues(alpha: 0.06),
                   shape: BoxShape.circle,
@@ -557,17 +587,17 @@ class _InlineLyricsPanelState extends ConsumerState<InlineLyricsPanel> {
                 ),
                 child: Icon(
                   LucideIcons.fileText,
-                  size: 24,
+                  size: widget.compact ? 20 : 24,
                   color: Colors.white.withValues(alpha: 0.5),
                 ),
               ),
-              const SizedBox(height: 18),
+              SizedBox(height: widget.compact ? 10 : 18),
               Text(
                 l10n.noLyricsYet,
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontFamily: 'GoogleSansFlex',
-                  fontSize: 18,
+                  fontSize: widget.compact ? 16 : 18,
                   fontWeight: FontWeight.w700,
                   color: Colors.white.withValues(alpha: 0.9),
                 ),
@@ -578,21 +608,22 @@ class _InlineLyricsPanelState extends ConsumerState<InlineLyricsPanel> {
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontFamily: 'GoogleSansFlex',
-                  fontSize: 13,
+                  fontSize: widget.compact ? 12 : 13,
                   height: 1.5,
                   color: Colors.white.withValues(alpha: 0.56),
                 ),
               ),
-              _buildActionButtons(),
+              if (!widget.compact) _buildActionButtons(),
             ],
           ),
         ),
       );
     }
 
+    final hideMeta = widget.onClose != null;
     return Column(
       children: [
-        _buildLyricsMeta(lyrics),
+        if (!hideMeta) _buildLyricsMeta(lyrics),
         if (lyrics.isSynchronized)
           _buildSynchronizedLyricsView(lyrics)
         else

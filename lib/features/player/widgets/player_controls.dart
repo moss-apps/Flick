@@ -32,7 +32,7 @@ class PlayerControls extends StatelessWidget {
   final Color? albumColor;
   final bool showTimeLabels;
 
-  /// Tighter metrics for the right pane of the landscape player.
+  /// Tighter metrics for the controls pane of the landscape player.
   final bool compact;
 
   /// Spreads compact artwork-card controls across the available pane width.
