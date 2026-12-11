@@ -14,6 +14,11 @@ enum PlayerLayoutOrientation {
 
 enum PlayerTextAlignment { left, center, right }
 
+enum PlayerPaneSide { left, right }
+
+/// Which part of the landscape player the lyrics replace.
+enum PlayerLyricsPlacement { albumArt, songInfo }
+
 enum PlayerTimeMode { elapsedTotal, elapsedRemaining }
 
 enum PlayerDurationFormatMode { auto, compact, alwaysHours }
@@ -42,6 +47,8 @@ class PlayerLayoutProfile {
   final double textVerticalOffset;
   final bool showFrame;
   final bool showFileInfo;
+  final PlayerPaneSide artworkSide;
+  final PlayerLyricsPlacement lyricsPlacement;
 
   final PlayerActionButton leftAction;
   final PlayerActionButton rightAction;
@@ -90,6 +97,8 @@ class PlayerLayoutProfile {
     this.textVerticalOffset = 0.0,
     this.showFrame = true,
     this.showFileInfo = true,
+    this.artworkSide = PlayerPaneSide.left,
+    this.lyricsPlacement = PlayerLyricsPlacement.albumArt,
     this.leftAction = PlayerActionButton.lyrics,
     this.rightAction = PlayerActionButton.favorites,
     this.leftTopAction = PlayerActionButton.none,
@@ -196,6 +205,8 @@ class PlayerLayoutProfile {
     double? textVerticalOffset,
     bool? showFrame,
     bool? showFileInfo,
+    PlayerPaneSide? artworkSide,
+    PlayerLyricsPlacement? lyricsPlacement,
     PlayerActionButton? leftAction,
     PlayerActionButton? rightAction,
     PlayerActionButton? leftTopAction,
@@ -241,6 +252,8 @@ class PlayerLayoutProfile {
       'textVerticalOffset': ?textVerticalOffset,
       'showFrame': ?showFrame,
       'showFileInfo': ?showFileInfo,
+      'artworkSide': ?artworkSide?.name,
+      'lyricsPlacement': ?lyricsPlacement?.name,
       'leftAction': ?leftAction?.storageValue,
       'rightAction': ?rightAction?.storageValue,
       'leftTopAction': ?leftTopAction?.storageValue,
@@ -287,6 +300,8 @@ class PlayerLayoutProfile {
     'textVerticalOffset': textVerticalOffset,
     'showFrame': showFrame,
     'showFileInfo': showFileInfo,
+    'artworkSide': artworkSide.name,
+    'lyricsPlacement': lyricsPlacement.name,
     'leftAction': leftAction.storageValue,
     'rightAction': rightAction.storageValue,
     'leftTopAction': leftTopAction.storageValue,
@@ -380,6 +395,16 @@ class PlayerLayoutProfile {
       textVerticalOffset: number('textVerticalOffset', 0.0, -80.0, 80.0),
       showFrame: flag('showFrame', true),
       showFileInfo: flag('showFileInfo', true),
+      artworkSide: choice(
+        'artworkSide',
+        PlayerPaneSide.values,
+        PlayerPaneSide.left,
+      ),
+      lyricsPlacement: choice(
+        'lyricsPlacement',
+        PlayerLyricsPlacement.values,
+        PlayerLyricsPlacement.albumArt,
+      ),
       leftAction: storedAction('leftAction', PlayerActionButton.lyrics),
       rightAction: storedAction('rightAction', PlayerActionButton.favorites),
       leftTopAction: storedAction('leftTopAction', PlayerActionButton.none),
