@@ -78,6 +78,8 @@ class _PlayerLayoutSettingsScreenState
             useFluid: isArtworkCard
                 ? appPrefs.artworkCardFluidEnabled
                 : backgroundStyle == ImmersiveBackgroundStyle.fluid,
+            blurArtwork:
+                backgroundStyle == ImmersiveBackgroundStyle.blurGradient,
           ),
           const SizedBox(height: AppConstants.spacingLg),
           SettingsSectionHeader(l10n.layoutMode, sectionId: 'layoutMode'),
@@ -196,6 +198,7 @@ class _PlayerLayoutSettingsScreenState
             child: PlayerLayoutProfileEditor(
               profile: editProfile,
               mode: editMode,
+              orientation: editOrientation,
               onChanged: (next) => unawaited(
                 prefsNotifier.setPlayerLayoutProfile(
                   editMode,
