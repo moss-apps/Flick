@@ -82,10 +82,12 @@ Small deviations from the text below, all benign:
 | SMB/CIFS share | LAN only | NAS boxes, Samba | SMB2/3 (new dep — deferred) |
 | UPnP/DLNA media server | LAN only | ReadyMedia/minidlna, Gerbera, vendor NAS | UPnP MediaServer + ContentDirectory (new dep — deferred) |
 
-**Out of scope:** commercial cloud streaming (Tidal/Spotify/Qobuz/Apple Music).
-DRM and licensing are a different product. Tidal already has its own
-`FEATURE_REQUESTS.md` line; it stays there until someone wants to pay for the
-SDK. Self-hosted = you control the server, you own the files.
+**Out of scope:** commercial cloud streaming (Spotify, Qobuz, Apple Music,
+YouTube Music, and Tidal). Tidal support was removed because its unofficial web
+API and full-track caching are not permitted by TIDAL's developer terms. YouTube
+Music has no public streaming API, and YouTube's terms prohibit extracting or
+downloading its audio. Both are DRM and licensing products rather than
+self-hosted sources: self-hosted means you control the server and own the files.
 
 ---
 
@@ -338,8 +340,11 @@ fallback and the offline/replay path.
   server (Phase 6). The `FEATURE_REQUESTS.md` DLNA/Chromecast/UPnP items are
   Flick *pushing to* a renderer. Different directions, different code, don't
   merge them in one PR.
-- **Tidal / commercial cloud.** Explicitly out. DRM, licensing, dev keys,
-  NDAs. Separate effort, separate plan if ever.
+- **Tidal / YouTube Music / commercial cloud.** Explicitly out. DRM,
+  licensing, dev keys, NDAs. Tidal was removed because the unofficial web API
+  violates its developer terms; YouTube Music has no public streaming API and
+  YouTube's terms prohibit audio extraction. Separate effort, separate plan if
+  ever.
 - **just_audio's HTTP capability.** The project already has `just_audio`,
   which can stream HTTP URLs out of the box. Using it would be the "one line"
   rung of the ladder — but it bypasses the Rust engine and loses bit-perfect,
