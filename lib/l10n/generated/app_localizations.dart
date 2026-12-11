@@ -8676,12 +8676,6 @@ abstract class AppLocalizations {
   /// **'Look'**
   String get look;
 
-  /// lib/features/songs/widgets/album_art_picker_bottom_sheet.dart:471
-  ///
-  /// In en, this message translates to:
-  /// **'Looking for cover art from MusicBrainz and Cover Art Archive.'**
-  String get lookingForCoverArtFromMusicbrainz;
-
   /// lib/features/settings/screens/app_info_settings_screen.dart:136
   ///
   /// In en, this message translates to:

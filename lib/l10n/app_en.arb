@@ -6145,10 +6145,6 @@
   "@look": {
     "description": "lib/features/recap/screens/replay_studio_screen.dart:520"
   },
-  "lookingForCoverArtFromMusicbrainz": "Looking for cover art from MusicBrainz and Cover Art Archive.",
-  "@lookingForCoverArtFromMusicbrainz": {
-    "description": "lib/features/songs/widgets/album_art_picker_bottom_sheet.dart:471"
-  },
   "lookingForTheLatestFlickRelease": "Looking for the latest Flick release right now",
   "@lookingForTheLatestFlickRelease": {
     "description": "lib/features/settings/screens/app_info_settings_screen.dart:136"

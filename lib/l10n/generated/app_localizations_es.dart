@@ -5149,10 +5149,6 @@ class AppLocalizationsEs extends AppLocalizations {
   String get look => 'Apariencia';
 
   @override
-  String get lookingForCoverArtFromMusicbrainz =>
-      'Buscando portadas en MusicBrainz y Cover Art Archive.';
-
-  @override
   String get lookingForTheLatestFlickRelease =>
       'Buscando la versión más reciente de Flick';
 

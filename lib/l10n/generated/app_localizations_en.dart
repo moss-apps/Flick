@@ -5088,10 +5088,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get look => 'Look';
 
   @override
-  String get lookingForCoverArtFromMusicbrainz =>
-      'Looking for cover art from MusicBrainz and Cover Art Archive.';
-
-  @override
   String get lookingForTheLatestFlickRelease =>
       'Looking for the latest Flick release right now';
 

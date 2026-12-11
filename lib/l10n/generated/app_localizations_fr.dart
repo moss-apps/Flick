@@ -5150,10 +5150,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get look => 'Regardez';
 
   @override
-  String get lookingForCoverArtFromMusicbrainz =>
-      'Recherche de pochettes de MusicBrainz et Cover Art Archive.';
-
-  @override
   String get lookingForTheLatestFlickRelease =>
       'Vous recherchez dès maintenant la dernière version du Flick';
 

@@ -4727,10 +4727,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get look => '外观';
 
   @override
-  String get lookingForCoverArtFromMusicbrainz =>
-      '正在从 MusicBrainz 和 Cover Art Archive 查找封面。';
-
-  @override
   String get lookingForTheLatestFlickRelease => '正在检查最新的 Flick 版本';
 
   @override

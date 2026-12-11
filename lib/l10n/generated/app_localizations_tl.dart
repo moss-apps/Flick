@@ -5143,10 +5143,6 @@ class AppLocalizationsTl extends AppLocalizations {
   String get look => 'Hitsura';
 
   @override
-  String get lookingForCoverArtFromMusicbrainz =>
-      'Naghahanap ng pabalat sa MusicBrainz at Cover Art Archive.';
-
-  @override
   String get lookingForTheLatestFlickRelease =>
       'Kasalukuyang hinahanap ang pinakabagong release ng Flick';
 
