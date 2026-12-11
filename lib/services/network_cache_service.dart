@@ -72,6 +72,19 @@ class NetworkCacheService {
     return file.path;
   }
 
+  /// Delete every cached download for [remoteServerId].
+  ///
+  /// Used when a network source is removed so its audio does not linger in the
+  /// cache. Missing directories are a no-op.
+  Future<void> purgeServer(int remoteServerId) async {
+    final serverDir = Directory(
+      p.join((await _root()).path, '$remoteServerId'),
+    );
+    if (await serverDir.exists()) {
+      await serverDir.delete(recursive: true);
+    }
+  }
+
   /// Write [bytes] to the cache and evict oldest entries if over the cap.
   /// Returns the cached file path.
   Future<String> stash(

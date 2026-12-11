@@ -1,10 +1,11 @@
 import 'dart:math' as math;
 
+import 'package:flick/models/player_layout_profile.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart'
     show BoxHitTestResult, PaintingContext, RenderBox, RenderProxyBox;
 
-/// Vertical room available to the artwork-card details beside the stage.
+/// Vertical room available to the player details beside the stage.
 ///
 /// The identity pane uses this to tighten its own typography and spacing
 /// before scaling the details to fit.
@@ -13,10 +14,12 @@ enum LandscapeDetailsDensity { roomy, compact, tight }
 /// Shares the landscape pane's space decision with the widgets built for it.
 class LandscapeDetailsScope extends InheritedWidget {
   final LandscapeDetailsDensity density;
+  final bool tightImmersive;
 
   const LandscapeDetailsScope({
     super.key,
     required this.density,
+    this.tightImmersive = false,
     required super.child,
   });
 
@@ -30,13 +33,20 @@ class LandscapeDetailsScope extends InheritedWidget {
         ?.density;
   }
 
+  static bool isTightImmersive(BuildContext context) =>
+      context
+          .dependOnInheritedWidgetOfExactType<LandscapeDetailsScope>()
+          ?.tightImmersive ??
+      false;
+
   @override
   bool updateShouldNotify(LandscapeDetailsScope oldWidget) =>
-      oldWidget.density != density;
+      oldWidget.density != density ||
+      oldWidget.tightImmersive != tightImmersive;
 }
 
 /// A bounded listening composition, not two columns stretched to the window.
-/// The right pane owns the identity, quick actions and playback.
+/// The pane opposite the artwork or lyrics owns the identity and playback.
 ///
 /// Short side panes never scroll: they tighten their own spacing and
 /// typography to fit the measured height, keep the identity where it is and
@@ -44,6 +54,7 @@ class LandscapeDetailsScope extends InheritedWidget {
 /// last resort. Taller immersive panes keep their scroll fallback because
 /// their identity can legitimately be taller than a short window.
 class LandscapePlayerLayout extends StatelessWidget {
+  static const contentPadding = EdgeInsets.fromLTRB(24, 0, 24, 8);
   static const _headerHeight = 48.0;
   static const _headerGap = 4.0;
 
@@ -52,10 +63,15 @@ class LandscapePlayerLayout extends StatelessWidget {
   final Widget? actions;
   final Widget playback;
 
-  /// In short landscape windows, the right pane owns the header and footer.
+  /// Bounded lyrics that replace the identity and badges inside the controls
+  /// pane while the stage keeps showing the artwork.
+  final Widget? paneLyrics;
+
+  /// In short landscape windows the controls pane also owns the header.
   final Widget? compactHeader;
   final bool artworkCard;
   final bool lyricsMode;
+  final PlayerPaneSide stageSide;
 
   /// Content-placement offset in logical pixels. Positive moves the identity
   /// down within its measured region in a short-window artwork-card pane.
@@ -70,20 +86,19 @@ class LandscapePlayerLayout extends StatelessWidget {
     required this.identity,
     required this.playback,
     this.actions,
+    this.paneLyrics,
     this.compactHeader,
     this.artworkCard = false,
     this.lyricsMode = false,
+    this.stageSide = PlayerPaneSide.left,
     this.contentOffset = 0.0,
     this.actionsTopSpacing = 0.0,
     this.playbackTopSpacing = 0.0,
     this.bottomSpacing = 0.0,
   });
 
-  /// The shared horizontal geometry for the panes and the immersive scrim.
-  static ({double width, double stage, double gap, double controls}) paneWidths(
-    double availableWidth, {
-    required bool lyricsMode,
-  }) {
+  static ({double width, double stage, double gap, double controls})
+  _paneWidths(double availableWidth, {required bool lyricsMode}) {
     final width = math.min(1080.0, availableWidth);
     final gap = width >= 800 ? 40.0 : 20.0;
     final controls = math.min(
@@ -98,12 +113,29 @@ class LandscapePlayerLayout extends StatelessWidget {
     );
   }
 
+  /// Distance from the artwork or lyrics edge of the full window to the
+  /// controls pane, including the system insets and the gap between panes.
+  static double controlsStartFromStageEdge(
+    double windowWidth, {
+    required EdgeInsets padding,
+    required PlayerPaneSide stageSide,
+    required bool lyricsMode,
+  }) {
+    final available = math.max(0.0, windowWidth - padding.horizontal);
+    final panes = _paneWidths(available, lyricsMode: lyricsMode);
+    final inset = stageSide == PlayerPaneSide.left
+        ? padding.left
+        : padding.right;
+    return (inset + (available - panes.width) / 2 + panes.stage + panes.gap)
+        .clamp(0.0, windowWidth);
+  }
+
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final (:width, stage: stageWidth, :gap, controls: controlsWidth) =
-            paneWidths(constraints.maxWidth, lyricsMode: lyricsMode);
+            _paneWidths(constraints.maxWidth, lyricsMode: lyricsMode);
         final height = constraints.maxHeight;
         final artExtent = math.min(400.0, stageWidth);
         final header = compactHeader;
@@ -198,6 +230,11 @@ class LandscapePlayerLayout extends StatelessWidget {
           child: SizedBox(
             width: width,
             child: Row(
+              // The choices name physical sides. Only the pane order changes;
+              // text and the order of buttons inside each pane keep their direction.
+              textDirection: stageSide == PlayerPaneSide.left
+                  ? TextDirection.ltr
+                  : TextDirection.rtl,
               children: [
                 SizedBox(
                   width: stageWidth,
@@ -216,10 +253,27 @@ class LandscapePlayerLayout extends StatelessWidget {
                   width: controlsWidth,
                   child: LandscapeDetailsScope(
                     density: density,
+                    tightImmersive:
+                        !artworkCard &&
+                        density == LandscapeDetailsDensity.tight,
                     child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
+                      mainAxisAlignment: paneLyrics != null
+                          ? MainAxisAlignment.start
+                          : MainAxisAlignment.center,
                       children: [
-                        if (splitCompact) ...[
+                        if (paneLyrics != null) ...[
+                          if (compact) ...[
+                            SizedBox(height: _headerHeight, child: header),
+                            const SizedBox(height: _headerGap),
+                          ],
+                          Expanded(child: paneLyrics!),
+                          if (actions != null) ...[
+                            SizedBox(height: identityToActionsGap),
+                            actions!,
+                          ],
+                          SizedBox(height: detailsToPlaybackGap),
+                          playback,
+                        ] else if (splitCompact) ...[
                           SizedBox(height: _headerHeight, child: header),
                           const SizedBox(height: _headerGap),
                           Expanded(

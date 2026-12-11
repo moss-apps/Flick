@@ -160,8 +160,9 @@ bool _isEnglishProse(String literal) {
 
 /// Exception classes carrying a message, and where those messages are printed.
 ///
-/// This is the second blind spot this guard closes. A `TidalException` is built
-/// in the service layer, but the text is printed by a widget:
+/// This is the second blind spot this guard closes. A
+/// `NetworkCredentialException` is built in the service layer, but the text is
+/// printed by a widget:
 /// `Text(_testError ?? …)` after `_humanError(e)`. No `Text('<literal>')` exists
 /// anywhere near the literal, so every earlier scan -- and both older guards --
 /// missed 60+ strings this way.

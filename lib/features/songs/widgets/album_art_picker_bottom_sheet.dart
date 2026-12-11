@@ -17,9 +17,14 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flick/l10n/english_l10n.dart';
 
 class AlbumArtPickerBottomSheet extends StatefulWidget {
-  const AlbumArtPickerBottomSheet({super.key, required this.song});
+  const AlbumArtPickerBottomSheet({
+    super.key,
+    required this.song,
+    this.service,
+  });
 
   final Song song;
+  final AlbumArtImportService? service;
 
   static Future<bool> show(BuildContext context, Song song) async {
     final messenger = ScaffoldMessenger.maybeOf(context);
@@ -39,13 +44,12 @@ class AlbumArtPickerBottomSheet extends StatefulWidget {
       return changed;
     }
 
-    messenger
-      .showFlickSnackBar(
-        SnackBar(
-          content: Text(result.message),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+    messenger.showFlickSnackBar(
+      SnackBar(
+        content: Text(result.message),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
     return changed;
   }
 
@@ -55,12 +59,16 @@ class AlbumArtPickerBottomSheet extends StatefulWidget {
 }
 
 class _AlbumArtPickerBottomSheetState extends State<AlbumArtPickerBottomSheet> {
-  final AlbumArtImportService _service = AlbumArtImportService.instance;
-  final PlayerService _playerService = PlayerService();
+  late final _service = widget.service ?? AlbumArtImportService.instance;
 
   List<AlbumArtCandidate> _candidates = const [];
   String? _searchError;
-  int _selectedCandidateIndex = 0;
+  AlbumArtCandidate? _choice;
+  late String _album;
+  late String _artist;
+  int _searchId = 0;
+  bool _savingCover = false;
+  String? _saveError;
   bool _isSearching = false;
   bool _isWorking = false;
   late bool _hasCustomArtwork;
@@ -69,51 +77,112 @@ class _AlbumArtPickerBottomSheetState extends State<AlbumArtPickerBottomSheet> {
   @override
   void initState() {
     super.initState();
+    _album = widget.song.album?.trim() ?? '';
+    final artist = widget.song.albumArtist?.trim() ?? '';
+    _artist = artist.isEmpty ? widget.song.artist.trim() : artist;
     _hasCustomArtwork = _service.isCustomArtworkPath(widget.song.albumArt);
     _searchOnlineCandidates();
   }
 
-  AlbumArtCandidate? get _selectedCandidate {
-    if (_selectedCandidateIndex < 0 ||
-        _selectedCandidateIndex >= _candidates.length) {
-      return null;
+  AlbumArtCandidate? get _selectedCandidate =>
+      _choice ?? _candidates.firstOrNull;
+
+  Future<void> _editSearch() async {
+    var album = _album;
+    var artist = _artist;
+    final submitted = await showDialog<bool>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, update) => AlertDialog(
+          title: Text(l10n.searchOnline),
+          scrollable: true,
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextFormField(
+                initialValue: album,
+                autofocus: true,
+                decoration: InputDecoration(labelText: l10n.album),
+                textInputAction: TextInputAction.next,
+                onChanged: (value) => update(() => album = value.trim()),
+              ),
+              TextFormField(
+                initialValue: artist,
+                decoration: InputDecoration(labelText: l10n.artist),
+                textInputAction: TextInputAction.search,
+                onChanged: (value) => artist = value.trim(),
+                onFieldSubmitted: (_) {
+                  if (album.isNotEmpty) Navigator.pop(context, true);
+                },
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(l10n.cancel),
+            ),
+            FilledButton(
+              onPressed: album.isEmpty
+                  ? null
+                  : () => Navigator.pop(context, true),
+              child: Text(l10n.search),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || submitted != true) return;
+    if (_album != album || _artist != artist) {
+      _album = album;
+      _artist = artist;
+      _choice = null;
+      _saveError = null;
+      _candidates = const [];
     }
-    return _candidates[_selectedCandidateIndex];
+    await _searchOnlineCandidates();
   }
 
   Future<void> _searchOnlineCandidates() async {
-    if (_isWorking) {
+    if (_isWorking || _album.isEmpty) {
       return;
     }
 
+    final id = ++_searchId;
+    bool current() => mounted && id == _searchId;
     setState(() {
       _isSearching = true;
       _searchError = null;
     });
 
     try {
-      final candidates = await _service.searchOnlineCandidates(widget.song);
-      if (!mounted) {
-        return;
-      }
-
-      setState(() {
-        _candidates = candidates;
-        _selectedCandidateIndex = 0;
-        _searchError = null;
-      });
+      await _service.searchOnlineCandidates(
+        album: _album,
+        artist: _artist,
+        isCurrent: current,
+        onResults: (results) {
+          if (!current()) return;
+          setState(() {
+            final choice = _choice;
+            if (choice == null) {
+              _candidates = results;
+              return;
+            }
+            // Keep the tapped cover in place as later providers finish.
+            final index = _candidates.indexOf(choice);
+            final others = results
+                .where((c) => c.imageUrl != choice.imageUrl)
+                .take(11)
+                .toList();
+            others.insert(index.clamp(0, others.length), choice);
+            _candidates = others;
+          });
+        },
+      );
     } catch (error) {
-      if (!mounted) {
-        return;
-      }
-
-      setState(() {
-        _candidates = const [];
-        _selectedCandidateIndex = 0;
-        _searchError = error.toString();
-      });
+      if (current()) setState(() => _searchError = error.toString());
     } finally {
-      if (mounted) {
+      if (current()) {
         setState(() {
           _isSearching = false;
         });
@@ -166,7 +235,9 @@ class _AlbumArtPickerBottomSheetState extends State<AlbumArtPickerBottomSheet> {
       return;
     }
 
+    _choice = candidate;
     await _runMutation(
+      savingCover: true,
       action: () => _scope == AlbumArtScope.wholeAlbum
           ? _service.applyOnlineCandidate(
               song: widget.song,
@@ -240,15 +311,18 @@ class _AlbumArtPickerBottomSheetState extends State<AlbumArtPickerBottomSheet> {
     required Future<AlbumArtUpdateResult> Function() action,
     required String Function(AlbumArtUpdateResult result) successMessage,
     bool syncPlayer = true,
+    bool savingCover = false,
   }) async {
     setState(() {
       _isWorking = true;
+      _savingCover = savingCover;
+      _saveError = null;
     });
 
     try {
       final result = await action();
       if (syncPlayer) {
-        _playerService.syncAlbumArtPaths(
+        PlayerService().syncAlbumArtPaths(
           filePaths: result.filePaths,
           albumArtPath: result.albumArtPath,
         );
@@ -264,11 +338,20 @@ class _AlbumArtPickerBottomSheetState extends State<AlbumArtPickerBottomSheet> {
       if (!mounted) {
         return;
       }
-      _showInlineMessage(error.toString());
+      if (savingCover) {
+        setState(
+          () => _saveError = error is AlbumArtImportException
+              ? error.message
+              : l10n.failedToSave,
+        );
+      } else {
+        _showInlineMessage(error.toString());
+      }
     } finally {
       if (mounted) {
         setState(() {
           _isWorking = false;
+          _savingCover = false;
         });
       }
     }
@@ -288,10 +371,9 @@ class _AlbumArtPickerBottomSheetState extends State<AlbumArtPickerBottomSheet> {
   }
 
   void _showInlineMessage(String message) {
-    ScaffoldMessenger.of(context)
-      .showFlickSnackBar(
-        SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
-      );
+    ScaffoldMessenger.of(context).showFlickSnackBar(
+      SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
+    );
   }
 
   @override
@@ -348,7 +430,12 @@ class _AlbumArtPickerBottomSheetState extends State<AlbumArtPickerBottomSheet> {
                     ),
                   ),
                   IconButton(
-                    onPressed: _isSearching || _isWorking
+                    onPressed: _isWorking ? null : _editSearch,
+                    icon: const Icon(LucideIcons.search, size: 20),
+                    tooltip: l10n.searchOnline,
+                  ),
+                  IconButton(
+                    onPressed: _isSearching || _isWorking || _album.isEmpty
                         ? null
                         : _searchOnlineCandidates,
                     icon: const Icon(LucideIcons.refreshCw, size: 18),
@@ -391,7 +478,9 @@ class _AlbumArtPickerBottomSheetState extends State<AlbumArtPickerBottomSheet> {
                     OutlinedButton.icon(
                       onPressed: _isWorking ? null : _applySelectedCandidate,
                       icon: const Icon(LucideIcons.check, size: 18),
-                      label: Text(l10n.applySelected),
+                      label: Text(
+                        _savingCover ? l10n.saving : l10n.applySelected,
+                      ),
                     ),
                   if (_hasCustomArtwork)
                     OutlinedButton.icon(
@@ -407,8 +496,14 @@ class _AlbumArtPickerBottomSheetState extends State<AlbumArtPickerBottomSheet> {
                     ),
                 ],
               ),
+              if (_saveError != null)
+                Text(
+                  _saveError!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
               const SizedBox(height: AppConstants.spacingLg),
-              Row(
+              Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   Text(
                     l10n.onlineResults,
@@ -429,12 +524,14 @@ class _AlbumArtPickerBottomSheetState extends State<AlbumArtPickerBottomSheet> {
                   ],
                 ],
               ),
+              if (_searchError != null && _candidates.isNotEmpty)
+                Text(_searchError!),
               const SizedBox(height: AppConstants.spacingSm),
               _buildOnlineResults(context),
             ],
           ),
         ),
-        if (_isWorking)
+        if (_isWorking && !_savingCover)
           Positioned.fill(
             child: ColoredBox(
               color: Colors.black.withValues(alpha: 0.18),
@@ -446,7 +543,8 @@ class _AlbumArtPickerBottomSheetState extends State<AlbumArtPickerBottomSheet> {
   }
 
   Widget _buildScopeToggle(BuildContext context) {
-    return Row(
+    return Wrap(
+      runSpacing: AppConstants.spacingSm,
       children: [
         _buildScopeChip(
           context,
@@ -496,7 +594,9 @@ class _AlbumArtPickerBottomSheetState extends State<AlbumArtPickerBottomSheet> {
             Icon(
               icon,
               size: 14,
-              color: selected ? AppColors.accent : context.adaptiveTextSecondary,
+              color: selected
+                  ? AppColors.accent
+                  : context.adaptiveTextSecondary,
             ),
             const SizedBox(width: 6),
             Text(
@@ -505,7 +605,9 @@ class _AlbumArtPickerBottomSheetState extends State<AlbumArtPickerBottomSheet> {
                 fontFamily: 'GoogleSansFlex',
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
-                color: selected ? AppColors.accent : context.adaptiveTextSecondary,
+                color: selected
+                    ? AppColors.accent
+                    : context.adaptiveTextSecondary,
               ),
             ),
           ],
@@ -520,12 +622,11 @@ class _AlbumArtPickerBottomSheetState extends State<AlbumArtPickerBottomSheet> {
         context,
         icon: LucideIcons.search,
         title: l10n.searchingOnline,
-        subtitle:
-            l10n.lookingForCoverArtFromMusicbrainz,
+        subtitle: [_album, if (_artist.isNotEmpty) _artist].join(' • '),
       );
     }
 
-    if (_searchError != null) {
+    if (_searchError != null && _candidates.isEmpty) {
       return _buildInfoCard(
         context,
         icon: LucideIcons.wifiOff,
@@ -535,115 +636,135 @@ class _AlbumArtPickerBottomSheetState extends State<AlbumArtPickerBottomSheet> {
     }
 
     if (_candidates.isEmpty) {
-      final albumName = widget.song.album?.trim();
       return _buildInfoCard(
         context,
         icon: LucideIcons.imageOff,
         title: l10n.noOnlineArtworkFound,
-        subtitle: albumName == null || albumName.isEmpty
+        subtitle: _album.isEmpty
             ? l10n.thisSongIsMissingAlbumMetadata
             : l10n.tryPickingALocalImageIf,
       );
     }
 
-    return Container(
-      constraints: const BoxConstraints(minHeight: 400),
-      child: GridView.builder(
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        itemCount: _candidates.length,
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 3,
-          crossAxisSpacing: AppConstants.spacingSm,
-          mainAxisSpacing: AppConstants.spacingSm,
-          childAspectRatio: 0.62,
-        ),
-        itemBuilder: (context, index) {
-          final candidate = _candidates[index];
-          final isSelected = index == _selectedCandidateIndex;
-          return GestureDetector(
-            onTap: _isWorking
-                ? null
-                : () {
-                    setState(() {
-                      _selectedCandidateIndex = index;
-                    });
-                  },
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 180),
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: AppColors.surfaceLight,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: isSelected
-                      ? AppColors.accent
-                      : context.flickOutlineColor(AppColors.glassBorder),
-                  width: isSelected ? 1.6 : 1,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final side = (constraints.maxWidth - 2 * AppConstants.spacingSm) / 3;
+        final labelSize = MediaQuery.textScalerOf(context).scale(11);
+        return GridView.builder(
+          padding: EdgeInsets.zero,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: _candidates.length,
+          findChildIndexCallback: (key) {
+            final index = _candidates.indexWhere(
+              (c) => ValueKey(c.imageUrl) == key,
+            );
+            return index < 0 ? null : index;
+          },
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 3,
+            crossAxisSpacing: AppConstants.spacingSm,
+            mainAxisSpacing: AppConstants.spacingSm,
+            mainAxisExtent: side + 16 + 4.5 * labelSize,
+          ),
+          itemBuilder: (context, index) {
+            final candidate = _candidates[index];
+            final isSelected =
+                candidate.imageUrl == _selectedCandidate?.imageUrl;
+            return GestureDetector(
+              key: ValueKey(candidate.imageUrl),
+              onTap: _isWorking
+                  ? null
+                  : () {
+                      setState(() {
+                        _choice = candidate;
+                        _saveError = null;
+                      });
+                    },
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: AppColors.surfaceLight,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: isSelected
+                        ? AppColors.accent
+                        : context.flickOutlineColor(AppColors.glassBorder),
+                    width: 1.6,
+                  ),
                 ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(12),
-                    child: AspectRatio(
-                      aspectRatio: 1,
-                      child: CachedImageWidget(
-                        imagePath: candidate.previewUrl,
-                        fit: BoxFit.cover,
-                        placeholder: const ColoredBox(
-                          color: AppColors.surface,
-                          child: Icon(
-                            LucideIcons.image,
-                            color: AppColors.textTertiary,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: AspectRatio(
+                        aspectRatio: 1,
+                        child: CachedImageWidget(
+                          imagePath: candidate.previewUrl,
+                          useThumbnail: true,
+                          thumbnailWidth: _previewPixels,
+                          thumbnailHeight: _previewPixels,
+                          fit: BoxFit.cover,
+                          placeholder: const ColoredBox(
+                            color: AppColors.surface,
+                            child: Icon(
+                              LucideIcons.image,
+                              color: AppColors.textTertiary,
+                            ),
                           ),
-                        ),
-                        errorWidget: const ColoredBox(
-                          color: AppColors.surface,
-                          child: Icon(
-                            LucideIcons.imageOff,
-                            color: AppColors.textTertiary,
+                          errorWidget: const ColoredBox(
+                            color: AppColors.surface,
+                            child: Icon(
+                              LucideIcons.imageOff,
+                              color: AppColors.textTertiary,
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    candidate.sourceLabel,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontFamily: 'GoogleSansFlex',
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: isSelected
-                          ? AppColors.accent
-                          : context.adaptiveTextSecondary,
+                    const SizedBox(height: 8),
+                    Text(
+                      candidate.sourceLabel,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontFamily: 'GoogleSansFlex',
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: isSelected
+                            ? AppColors.accent
+                            : context.adaptiveTextSecondary,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    candidate.releaseDate?.isNotEmpty == true
-                        ? candidate.releaseDate!
-                        : candidate.artist,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontFamily: 'GoogleSansFlex',
-                      fontSize: 11,
-                      color: context.adaptiveTextTertiary,
+                    const SizedBox(height: 4),
+                    Text(
+                      candidate.releaseDate?.isNotEmpty == true
+                          ? candidate.releaseDate!
+                          : candidate.artist,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontFamily: 'GoogleSansFlex',
+                        fontSize: 11,
+                        color: context.adaptiveTextTertiary,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          );
-        },
-      ),
+            );
+          },
+        );
+      },
     );
   }
+
+  // Share the decoded thumbnail with the preview, including its exact cache
+  // key. Selection only changes paint, never the requested image dimensions.
+  int get _previewPixels =>
+      (112 * MediaQuery.devicePixelRatioOf(context)).ceil();
 
   Widget _buildPreviewCard(
     BuildContext context, {
@@ -672,6 +793,9 @@ class _AlbumArtPickerBottomSheetState extends State<AlbumArtPickerBottomSheet> {
               height: 112,
               child: CachedImageWidget(
                 imagePath: imagePath,
+                useThumbnail: _selectedCandidate != null,
+                thumbnailWidth: _previewPixels,
+                thumbnailHeight: _previewPixels,
                 audioSourcePath: audioSourcePath,
                 fit: BoxFit.cover,
                 placeholder: const ColoredBox(

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flick/core/utils/duration_format.dart';
 import 'package:flick/features/player/widgets/ambient_background.dart';
 import 'package:flick/features/player/widgets/fluid_background.dart';
+import 'package:flick/features/player/widgets/landscape_immersive_background.dart';
 import 'package:flick/features/player/widgets/landscape_player_layout.dart';
 import 'package:flick/features/player/widgets/lyrics_mode_waveform_strip.dart';
 import 'package:flick/features/player/widgets/player_action_button_row.dart';
@@ -33,6 +34,8 @@ class PlayerLayoutProfilePreview extends StatelessWidget {
     required this.profile,
     this.song,
     this.useFluid = false,
+    this.blurArtwork = false,
+    this.lyricsMode = false,
     this.height = 320,
   });
 
@@ -41,6 +44,8 @@ class PlayerLayoutProfilePreview extends StatelessWidget {
   final PlayerLayoutProfile profile;
   final Song? song;
   final bool useFluid;
+  final bool blurArtwork;
+  final bool lyricsMode;
   final double height;
 
   @override
@@ -73,6 +78,10 @@ class PlayerLayoutProfilePreview extends StatelessWidget {
                 profile: profile,
                 song: song,
                 useFluid: useFluid,
+                blurArtwork: blurArtwork,
+                lyricsMode:
+                    lyricsMode &&
+                    orientation == PlayerLayoutOrientation.landscape,
               ),
             ),
           ),
@@ -89,6 +98,8 @@ class _PreviewLivePlayer extends StatefulWidget {
     required this.profile,
     required this.song,
     required this.useFluid,
+    required this.blurArtwork,
+    required this.lyricsMode,
   });
 
   final PlayerScreenMode mode;
@@ -96,6 +107,8 @@ class _PreviewLivePlayer extends StatefulWidget {
   final PlayerLayoutProfile profile;
   final Song? song;
   final bool useFluid;
+  final bool blurArtwork;
+  final bool lyricsMode;
 
   @override
   State<_PreviewLivePlayer> createState() => _PreviewLivePlayerState();
@@ -106,6 +119,15 @@ class _PreviewLivePlayerState extends State<_PreviewLivePlayer> {
   FavoritesService? _favoritesService;
   LyricsService? _lyricsService;
   bool _servicesReady = false;
+
+  bool get _artworkCard => widget.mode == PlayerScreenMode.artworkCard;
+  PlayerPaneSide get _stageSide => widget.profile.artworkSide;
+  bool get _lyricsOnStage =>
+      widget.lyricsMode &&
+      widget.profile.lyricsPlacement == PlayerLyricsPlacement.albumArt;
+  bool get _lyricsInControls =>
+      widget.lyricsMode &&
+      widget.profile.lyricsPlacement == PlayerLyricsPlacement.songInfo;
 
   @override
   void initState() {
@@ -146,6 +168,17 @@ class _PreviewLivePlayerState extends State<_PreviewLivePlayer> {
   }
 
   Widget _background(Song song) {
+    if (!_artworkCard &&
+        widget.orientation == PlayerLayoutOrientation.landscape) {
+      return LandscapeImmersiveBackground(
+        song: song,
+        stageSide: _stageSide,
+        contentPadding: LandscapePlayerLayout.contentPadding,
+        lyricsMode: _lyricsOnStage,
+        blurArtwork: widget.blurArtwork,
+        ambient: widget.useFluid ? const FluidPreviewBackground() : null,
+      );
+    }
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -167,11 +200,11 @@ class _PreviewLivePlayerState extends State<_PreviewLivePlayer> {
     );
   }
 
-  Widget _stage(Song song, SongStagePane pane) {
+  Widget _stage(Song song, SongStagePane pane, {bool? lyricsMode}) {
     return SongStage(
       song: song,
       pane: pane,
-      lyricsMode: false,
+      lyricsMode: lyricsMode ?? widget.lyricsMode,
       visualizationMode: false,
       immersiveFullView: false,
       playerScreenMode: widget.mode,
@@ -185,6 +218,7 @@ class _PreviewLivePlayerState extends State<_PreviewLivePlayer> {
       onNavigateToAlbumDetail: (_) {},
       buildFileInfoRow: (s, _, _) => const SizedBox.shrink(),
       fileInfoRowVisible: false,
+      showWaveform: false,
       layoutProfile: widget.profile,
       onToggleLyrics: () {},
       motionArtEnabled: false,
@@ -195,7 +229,7 @@ class _PreviewLivePlayerState extends State<_PreviewLivePlayer> {
   Widget _actionRow(Song song, {required bool compact}) {
     return PlayerActionButtonRow(
       song: song,
-      lyricsMode: false,
+      lyricsMode: widget.lyricsMode,
       isVisualizationMode: false,
       playerScreenMode: widget.mode,
       albumColor: null,
@@ -232,12 +266,12 @@ class _PreviewLivePlayerState extends State<_PreviewLivePlayer> {
     );
   }
 
-  Widget _timeLabels(Song song) {
+  Widget _timeLabels(Song song, {double horizontalPadding = 0}) {
     return PlaybackTimeLabels(
       position: Duration.zero,
       duration: song.duration,
       formatDuration: formatDuration,
-      horizontalPadding: 0,
+      horizontalPadding: horizontalPadding,
       textScale: widget.profile.timeTextScale,
       timeMode: widget.profile.timeMode,
       durationFormatMode: widget.profile.durationFormat,
@@ -256,7 +290,8 @@ class _PreviewLivePlayerState extends State<_PreviewLivePlayer> {
       timelineHorizontalPadding: 0,
       albumColorMode: AlbumColorMode.off,
       albumColor: null,
-      showTimeLabels: !spread,
+      // The preview owns the timeline so spacing and sample times stay stable.
+      showTimeLabels: false,
       compact: compact,
       spreadButtons: spread,
       layoutProfile: widget.profile,
@@ -278,7 +313,7 @@ class _PreviewLivePlayerState extends State<_PreviewLivePlayer> {
           SizedBox(height: 10 + widget.profile.progressTopSpacing * 0.5),
           _waveform(song, horizontalPadding: 18),
           SizedBox(height: 10 + widget.profile.timeTopSpacing * 0.5),
-          _timeLabels(song),
+          _timeLabels(song, horizontalPadding: 18),
           SizedBox(height: 10 + widget.profile.controlsTopSpacing * 0.5),
           _controls(song, compact: false, spread: false),
           SizedBox(height: 12 + widget.profile.bottomSpacing * 0.5),
@@ -288,48 +323,119 @@ class _PreviewLivePlayerState extends State<_PreviewLivePlayer> {
   }
 
   Widget _landscape(Song song) {
-    final artwork = widget.mode == PlayerScreenMode.artworkCard;
-    return SafeArea(
-      minimum: const EdgeInsets.all(6),
+    final profile = widget.profile;
+    return Padding(
+      padding: LandscapePlayerLayout.contentPadding,
       child: LandscapePlayerLayout(
-        artworkCard: artwork,
-        contentOffset: artwork ? widget.profile.textVerticalOffset : 0.0,
-        actionsTopSpacing: widget.profile.actionsTopSpacing * 0.5,
-        playbackTopSpacing: widget.profile.progressTopSpacing * 0.5,
-        bottomSpacing: widget.profile.bottomSpacing * 0.5,
-        stage: _stage(
-          song,
-          artwork ? SongStagePane.artworkOnly : SongStagePane.backdropOnly,
-        ),
-        identity: _stage(
-          song,
-          artwork
-              ? SongStagePane.artworkCardDetails
-              : SongStagePane.immersiveIdentity,
-        ),
-        actions: widget.profile.showFileInfo
-            ? _actionRow(song, compact: true)
+        artworkCard: _artworkCard,
+        lyricsMode: _lyricsOnStage,
+        stageSide: _stageSide,
+        contentOffset: _artworkCard ? profile.textVerticalOffset : 0.0,
+        actionsTopSpacing: profile.actionsTopSpacing * 0.5,
+        playbackTopSpacing: profile.progressTopSpacing * 0.5,
+        bottomSpacing: profile.bottomSpacing * 0.5,
+        stage: _lyricsOnStage
+            ? _sampleLyrics()
+            : !_artworkCard
+            ? const SizedBox.expand()
+            : _servicesReady
+            ? _stage(song, SongStagePane.artworkOnly)
+            : Center(child: _fallbackArtwork(210)),
+        identity: _lyricsInControls
+            ? const SizedBox.shrink()
+            : _servicesReady
+            ? _stage(
+                song,
+                _artworkCard
+                    ? SongStagePane.artworkCardDetails
+                    : SongStagePane.immersiveIdentity,
+                lyricsMode: _lyricsOnStage,
+              )
+            : _fallbackMetadata(song, includeArtwork: false),
+        paneLyrics: _lyricsInControls ? _sampleLyrics(compact: true) : null,
+        actions: profile.showFileInfo && !_lyricsInControls
+            ? (_servicesReady
+                  ? _actionRow(song, compact: true)
+                  : _fallbackActions(song))
             : null,
-        playback: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _waveform(song, horizontalPadding: 2),
-            SizedBox(height: 2 + widget.profile.timeTopSpacing * 0.5),
-            _timeLabels(song),
-            SizedBox(
-              height:
-                  4 +
-                  widget.profile.controlsTopSpacing * 0.5 +
-                  widget.profile.timeTopSpacing * 0.5,
-            ),
-            _controls(song, compact: true, spread: true),
-          ],
-        ),
+        playback: _servicesReady
+            ? Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (!_lyricsInControls) ...[
+                    _waveform(song, horizontalPadding: 2),
+                    SizedBox(height: 2 + profile.timeTopSpacing * 0.5),
+                  ] else
+                    SizedBox(height: 6 + profile.timeTopSpacing * 0.5),
+                  _timeLabels(song, horizontalPadding: 2),
+                  SizedBox(height: 4 + profile.controlsTopSpacing * 0.5),
+                  _controls(song, compact: true, spread: true),
+                ],
+              )
+            : _fallbackFooter(song),
       ),
     );
   }
 
-  Widget _fallbackMetadata(Song song) {
+  Widget _sampleLyrics({bool compact = false}) {
+    return FractionallySizedBox(
+      widthFactor: compact ? 0.9 : 0.84,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            l10n.lyrics,
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: compact ? 16 : 20,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          SizedBox(height: compact ? 10 : 16),
+          for (final width in const [0.58, 0.86, 0.72, 0.49])
+            Padding(
+              padding: EdgeInsets.only(bottom: compact ? 9 : 14),
+              child: FractionallySizedBox(
+                alignment: Alignment.centerLeft,
+                widthFactor: width,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(
+                      alpha: width == 0.86 ? 0.78 : 0.25,
+                    ),
+                    borderRadius: BorderRadius.circular(5),
+                  ),
+                  child: const SizedBox(height: 7),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _fallbackArtwork(double size) {
+    final profile = widget.profile;
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(10),
+        border: profile.showFrame
+            ? Border.all(color: Colors.white.withValues(alpha: 0.35))
+            : null,
+      ),
+      child: Icon(
+        Icons.music_note_rounded,
+        size: 26,
+        color: Colors.white.withValues(alpha: 0.45),
+      ),
+    );
+  }
+
+  Widget _fallbackMetadata(Song song, {bool includeArtwork = true}) {
     final profile = widget.profile;
     TextAlign align(PlayerTextAlignment value) => switch (value) {
       PlayerTextAlignment.left => TextAlign.left,
@@ -366,33 +472,19 @@ class _PreviewLivePlayerState extends State<_PreviewLivePlayer> {
       );
     }
 
-    final artwork = widget.mode == PlayerScreenMode.artworkCard;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (artwork)
+        if (_artworkCard && includeArtwork)
           Padding(
             padding: EdgeInsets.only(
               top: profile.artworkTopSpacing.clamp(0.0, 24.0) * 0.5,
               bottom: 8,
             ),
             child: Center(
-              child: Container(
-                width: (72 * profile.artworkScale).clamp(36.0, 120.0),
-                height: (72 * profile.artworkScale).clamp(36.0, 120.0),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(10),
-                  border: profile.showFrame
-                      ? Border.all(color: Colors.white.withValues(alpha: 0.35))
-                      : null,
-                ),
-                child: Icon(
-                  Icons.music_note_rounded,
-                  size: 26,
-                  color: Colors.white.withValues(alpha: 0.45),
-                ),
+              child: _fallbackArtwork(
+                (72 * profile.artworkScale).clamp(36.0, 120.0),
               ),
             ),
           ),
@@ -509,39 +601,29 @@ class _PreviewLivePlayerState extends State<_PreviewLivePlayer> {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        FractionallySizedBox(
-          widthFactor: profile.progressWidthScale,
-          child: Container(
-            height: 3,
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.18),
-              borderRadius: BorderRadius.circular(999),
-            ),
-            child: FractionallySizedBox(
-              alignment: AlignmentDirectional.centerStart,
-              widthFactor: 0.42,
-              child: Container(
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.85),
-                  borderRadius: BorderRadius.circular(999),
+        if (!_lyricsInControls)
+          FractionallySizedBox(
+            widthFactor: profile.progressWidthScale,
+            child: Container(
+              height: 3,
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.18),
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: FractionallySizedBox(
+                alignment: AlignmentDirectional.centerStart,
+                widthFactor: 0.42,
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.85),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
                 ),
               ),
             ),
           ),
-        ),
         SizedBox(height: 6 + profile.timeTopSpacing * 0.5),
-        FractionallySizedBox(
-          widthFactor: profile.progressWidthScale,
-          child: PlaybackTimeLabels(
-            position: Duration.zero,
-            duration: song.duration,
-            formatDuration: formatDuration,
-            horizontalPadding: 0,
-            textScale: profile.timeTextScale,
-            timeMode: profile.timeMode,
-            durationFormatMode: profile.durationFormat,
-          ),
-        ),
+        _timeLabels(song),
         SizedBox(height: 8 + profile.controlsTopSpacing * 0.5),
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -572,42 +654,9 @@ class _PreviewLivePlayerState extends State<_PreviewLivePlayer> {
     );
   }
 
-  Widget _fallbackLandscape(Song song) {
-    return SafeArea(
-      minimum: const EdgeInsets.all(10),
-      child: Row(
-        children: [
-          Expanded(
-            flex: 2,
-            child: Container(
-              margin: const EdgeInsets.only(right: 16),
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.06),
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Center(child: _fallbackMetadata(song)),
-            ),
-          ),
-          Expanded(
-            flex: 3,
-            child: Column(
-              children: [
-                Expanded(child: Center(child: _fallbackMetadata(song))),
-                if (widget.profile.showFileInfo) _fallbackActions(song),
-                const SizedBox(height: 10),
-                _fallbackFooter(song),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final song = _song;
-    final fallback = !_servicesReady;
     return IgnorePointer(
       child: ColoredBox(
         color: Colors.black,
@@ -615,14 +664,11 @@ class _PreviewLivePlayerState extends State<_PreviewLivePlayer> {
           fit: StackFit.expand,
           children: [
             _background(song),
-            if (fallback)
-              widget.orientation == PlayerLayoutOrientation.landscape
-                  ? _fallbackLandscape(song)
-                  : _fallbackPortrait(song)
+            if (_lyricsOnStage) const ColoredBox(color: Color(0x73000000)),
+            if (widget.orientation == PlayerLayoutOrientation.landscape)
+              _landscape(song)
             else
-              widget.orientation == PlayerLayoutOrientation.landscape
-                  ? _landscape(song)
-                  : _portrait(song),
+              _servicesReady ? _portrait(song) : _fallbackPortrait(song),
           ],
         ),
       ),
@@ -640,6 +686,7 @@ class PlayerLayoutPreviewTile extends StatefulWidget {
     this.onTap,
     this.song,
     this.useFluid = false,
+    this.blurArtwork = false,
   });
 
   final PlayerScreenMode mode;
@@ -647,6 +694,7 @@ class PlayerLayoutPreviewTile extends StatefulWidget {
   final PlayerLayoutProfile profile;
   final Song? song;
   final bool useFluid;
+  final bool blurArtwork;
 
   /// Optional override; by default the tile opens its own fullscreen view.
   final VoidCallback? onTap;
@@ -658,6 +706,7 @@ class PlayerLayoutPreviewTile extends StatefulWidget {
 
 class _PlayerLayoutPreviewTileState extends State<PlayerLayoutPreviewTile> {
   bool _minimized = false;
+  bool _lyricsMode = false;
 
   void _openFullscreen(BuildContext context) {
     final orientation = widget.orientation;
@@ -683,6 +732,8 @@ class _PlayerLayoutPreviewTileState extends State<PlayerLayoutPreviewTile> {
                 profile: widget.profile,
                 song: widget.song,
                 useFluid: widget.useFluid,
+                blurArtwork: widget.blurArtwork,
+                lyricsMode: _lyricsMode,
                 height: MediaQuery.sizeOf(routeContext).height * 0.82,
               ),
             ),
@@ -700,7 +751,7 @@ class _PlayerLayoutPreviewTileState extends State<PlayerLayoutPreviewTile> {
       mainAxisSize: MainAxisSize.min,
       children: [
         SizedBox(
-          height: 36,
+          height: 48,
           child: Row(
             children: [
               Icon(
@@ -728,11 +779,25 @@ class _PlayerLayoutPreviewTileState extends State<PlayerLayoutPreviewTile> {
                   landscape
                       ? Icons.crop_landscape_rounded
                       : Icons.crop_portrait_rounded,
-                  size: 16,
+                  size: 18,
                   color: Colors.white.withValues(alpha: 0.5),
                 ),
               ),
               const SizedBox(width: 2),
+              if (landscape && !_minimized)
+                IconButton(
+                  tooltip: l10n.lyricsPreview,
+                  onPressed: () => setState(() => _lyricsMode = !_lyricsMode),
+                  isSelected: _lyricsMode,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints.tightFor(
+                    width: 36,
+                    height: 36,
+                  ),
+                  iconSize: 18,
+                  icon: const Icon(Icons.lyrics_outlined),
+                  selectedIcon: const Icon(Icons.lyrics_rounded),
+                ),
               IconButton(
                 key: const Key('player_layout_preview_fullscreen_button'),
                 tooltip: l10n.fullscreen,
@@ -744,7 +809,7 @@ class _PlayerLayoutPreviewTileState extends State<PlayerLayoutPreviewTile> {
                 ),
                 icon: Icon(
                   Icons.open_in_full_rounded,
-                  size: 16,
+                  size: 18,
                   color: Colors.white.withValues(alpha: 0.76),
                 ),
               ),
@@ -780,6 +845,7 @@ class _PlayerLayoutPreviewTileState extends State<PlayerLayoutPreviewTile> {
             mainAxisSize: MainAxisSize.min,
             children: [
               GestureDetector(
+                behavior: HitTestBehavior.opaque,
                 onTap: open,
                 child: Center(
                   child: PlayerLayoutProfilePreview(
@@ -788,47 +854,22 @@ class _PlayerLayoutPreviewTileState extends State<PlayerLayoutPreviewTile> {
                     profile: widget.profile,
                     song: widget.song,
                     useFluid: widget.useFluid,
+                    blurArtwork: widget.blurArtwork,
+                    lyricsMode: _lyricsMode,
                     height: landscape ? 220 : 320,
                   ),
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.only(top: 2, bottom: 4),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        '${l10n.samplePreview} · ${landscape ? l10n.landscape : l10n.portrait}',
-                        style: TextStyle(
-                          fontFamily: 'GoogleSansFlex',
-                          fontSize: 11,
-                          color: Colors.white.withValues(alpha: 0.6),
-                        ),
-                      ),
-                    ),
-                    Flexible(
-                      child: TextButton.icon(
-                        onPressed: open,
-                        icon: const Icon(Icons.open_in_full_rounded, size: 14),
-                        label: Text(
-                          l10n.fullscreen,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        style: TextButton.styleFrom(
-                          foregroundColor: Colors.white.withValues(alpha: 0.86),
-                          padding: const EdgeInsets.symmetric(horizontal: 8),
-                          minimumSize: const Size(0, 32),
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          textStyle: const TextStyle(
-                            fontFamily: 'GoogleSansFlex',
-                            fontSize: 11,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Text(
+                  '${l10n.samplePreview} · ${landscape ? l10n.landscape : l10n.portrait}',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontFamily: 'GoogleSansFlex',
+                    fontSize: 11,
+                    color: Colors.white.withValues(alpha: 0.6),
+                  ),
                 ),
               ),
             ],

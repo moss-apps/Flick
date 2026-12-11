@@ -10,13 +10,19 @@ import 'package:flick/data/database.dart';
 import 'package:flick/features/player/screens/full_player_screen.dart';
 import 'package:flick/features/player/widgets/album_art_box.dart';
 import 'package:flick/features/player/widgets/ambient_background.dart';
+import 'package:flick/features/player/widgets/diffuse_wallpaper_background.dart';
+import 'package:flick/features/player/widgets/inline_lyrics_panel.dart';
+import 'package:flick/features/player/widgets/landscape_immersive_background.dart';
 import 'package:flick/features/player/widgets/line_seek_bar.dart';
+import 'package:flick/features/player/widgets/lyrics_mode_waveform_strip.dart';
 import 'package:flick/features/player/widgets/player_action_button_row.dart';
 import 'package:flick/features/player/widgets/player_controls.dart';
 import 'package:flick/features/player/widgets/song_stage_carousel.dart';
 import 'package:flick/features/player/widgets/waveform_seek_bar.dart';
 import 'package:flick/l10n/l10n.dart';
 import 'package:flick/models/immersive_background_style.dart';
+import 'package:flick/models/player_layout_profile.dart';
+import 'package:flick/models/player_screen_mode.dart';
 import 'package:flick/models/progress_bar_style.dart';
 import 'package:flick/models/song.dart';
 import 'package:flick/providers/app_preferences_provider.dart';
@@ -26,7 +32,6 @@ import 'package:flick/providers/onboarding_provider.dart';
 import 'package:flick/providers/progress_bar_style_provider.dart';
 import 'package:flick/services/player_service.dart';
 import 'package:flick/services/widget_sync_service.dart';
-import 'package:flick/widgets/common/artwork_image_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter/services.dart';
@@ -54,9 +59,19 @@ class _OfflineConnectivity extends ConnectivityNotifier {
 void main() {
   final binding = TestWidgetsFlutterBinding.ensureInitialized();
   const pathProvider = MethodChannel('plugins.flutter.io/path_provider');
+  const outputEventChannels = [
+    MethodChannel('com.mossapps.flick/cast_events'),
+    MethodChannel('com.mossapps.flick/bluetooth_events'),
+  ];
   Directory? databaseDirectory;
 
   setUpAll(() async {
+    for (final channel in outputEventChannels) {
+      binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        channel,
+        (_) async => null,
+      );
+    }
     await Isar.initializeIsarCore(libraries: {Abi.current(): _isarCorePath()});
     final directory = await Directory.systemTemp.createTemp('flick_player_ui');
     databaseDirectory = directory;
@@ -73,6 +88,9 @@ void main() {
     await WidgetSyncService.instance.waitForPendingWrites();
     await Database.close();
     binding.defaultBinaryMessenger.setMockMethodCallHandler(pathProvider, null);
+    for (final channel in outputEventChannels) {
+      binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, null);
+    }
     await databaseDirectory?.delete(recursive: true);
   });
 
@@ -323,6 +341,53 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.getRect(title).top, closeTo(centeredTitle.top, 0.5));
 
+        const mode = PlayerScreenMode.artworkCard;
+        const orientation = PlayerLayoutOrientation.landscape;
+        final profile = providers
+            .read(appPreferencesProvider)
+            .playerLayoutProfileFor(mode, orientation);
+        final prefs = providers.read(appPreferencesProvider.notifier);
+        final controlsElement = tester.element(controls);
+        await prefs.setPlayerLayoutProfile(
+          mode,
+          orientation,
+          profile.copyWith(artworkSide: PlayerPaneSide.right),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          tester.getRect(controls).right,
+          lessThan(tester.getRect(artwork).left),
+        );
+        expect(
+          tester.getRect(close).right,
+          lessThan(tester.getRect(artwork).left),
+        );
+
+        await tester.tap(find.byTooltip(l10n.showLyrics));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        final lyrics = find.byType(InlineLyricsPanel);
+        expect(
+          tester.getRect(lyrics).left,
+          greaterThan(tester.getRect(controls).right),
+        );
+        expect(artwork, findsNothing);
+        expect(title, findsOneWidget);
+        expect(tester.element(controls), same(controlsElement));
+        expect(
+          player.positionNotifier.value,
+          const Duration(minutes: 1, seconds: 49),
+        );
+
+        await tester.tap(find.byTooltip(l10n.hideLyrics));
+        await tester.pumpAndSettle();
+        expect(lyrics, findsNothing);
+        expect(
+          tester.getRect(controls).right,
+          lessThan(tester.getRect(artwork).left),
+        );
+        await prefs.setPlayerLayoutProfile(mode, orientation, profile);
+
         tester.view.physicalSize = const Size(544, 280);
         tester.platformDispatcher.textScaleFactorTestValue = 2;
         await providers
@@ -367,24 +432,16 @@ void main() {
     });
   });
 
-  testWidgets('short landscape immersive fits the right-pane composition', (
+  testWidgets('landscape immersive centers the curved artwork on either side', (
     tester,
   ) async {
-    final messenger = tester.binding.defaultBinaryMessenger;
-    for (final channel in [
-      const MethodChannel('com.mossapps.flick/cast_events'),
-      const MethodChannel('com.mossapps.flick/bluetooth_events'),
-    ]) {
-      messenger.setMockMethodCallHandler(channel, (_) async => null);
-      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
-    }
     SharedPreferences.setMockInitialValues({
       'player_screen_mode': 'immersive',
       'progress_bar_style': 'line',
       'album_animated_art': false,
     });
     const pixelRatio = 1.6;
-    const insets = EdgeInsets.fromLTRB(8, 24, 8, 16);
+    const insets = EdgeInsets.fromLTRB(24, 24, 8, 16);
     tester.view.devicePixelRatio = pixelRatio;
     tester.view.physicalSize = const Size(1280, 720);
     tester.view.padding = FakeViewPadding(
@@ -429,10 +486,6 @@ void main() {
             ),
           ),
         );
-        await precacheImage(
-          BoundedArtworkImage(path: cover, maxWidth: 1280, maxHeight: 720),
-          home.currentContext!,
-        );
         unawaited(
           NavigationHelper.navigateToFullPlayer(
             home.currentContext!,
@@ -445,32 +498,48 @@ void main() {
         final controls = find.byType(PlayerControls);
         final stageFinder = find.byType(SongStageCarousel);
         final close = find.widgetWithIcon(IconButton, LucideIcons.chevronDown);
+        final overflow = find.widgetWithIcon(IconButton, Icons.more_vert);
 
         final providers = ProviderScope.containerOf(home.currentContext!);
         final prefs = providers.read(appPreferencesProvider.notifier);
         final boundary = tester.renderObject<RenderRepaintBoundary>(
           find.byKey(capture),
         );
-        final paneStart = tester.getRect(close).left;
-        await _expectSmoothImmersiveFade(boundary, paneStart, pixelRatio);
-        // Warm the same blurred artwork the player will blend into the cover.
+        final artwork = find.descendant(
+          of: find.byType(LandscapeImmersiveBackground),
+          matching: find.byType(Image),
+        );
+        Future<Rect> loadAndMeasureArtwork() async {
+          await precacheImage(
+            tester.widget<Image>(artwork).image,
+            tester.element(artwork),
+          );
+          await tester.pump();
+          return tester.getRect(artwork);
+        }
+
+        final leftArt = await loadAndMeasureArtwork();
+        expect(leftArt.left, 0);
+        expect(leftArt.height, 450);
+        expect(leftArt.right, lessThan(tester.getRect(close).left));
+        await _expectImmersiveArtwork(boundary, leftArt, fromLeft: true);
+
+        // The blurred option still has a sharp cover and readable controls.
         expect(await loadSharedBlurredArtwork(song), isNotNull);
         await prefs.setImmersiveBackgroundStyle(
           ImmersiveBackgroundStyle.blurGradient.storageValue,
         );
         await tester.pumpAndSettle();
-        await _expectSmoothImmersiveFade(
-          boundary,
-          paneStart,
-          pixelRatio,
-          expectBlur: true,
-        );
+        expect(find.byType(AmbientBackground), findsOneWidget);
 
         final stage = tester.getRect(stageFinder);
-        final overflow = find.widgetWithIcon(IconButton, Icons.more_vert);
         final nowPlaying = find.text('Now Playing');
         final title = find.text(song.title);
         final artist = find.text(song.artist);
+        expect(
+          tester.getRect(controls).left - leftArt.right,
+          closeTo(LandscapeImmersiveBackground.artworkToControlsGap, 0.01),
+        );
         final elapsed = find.text('00:00');
         final total = find.text('09:04');
 
@@ -529,10 +598,100 @@ void main() {
         final next = tester.getRect(
           find.widgetWithIcon(IconButton, LucideIcons.skipForward),
         );
-        expect(previous.size, const Size(48, 48));
+        expect(previous.width, closeTo(48, 0.01));
+        expect(previous.height, closeTo(48, 0.01));
         expect(play.left - previous.right, greaterThan(8));
         expect(next.left - play.right, greaterThan(8));
 
+        const mode = PlayerScreenMode.immersive;
+        const orientation = PlayerLayoutOrientation.landscape;
+        final profile = providers
+            .read(appPreferencesProvider)
+            .playerLayoutProfileFor(mode, orientation);
+        await prefs.setPlayerLayoutProfile(
+          mode,
+          orientation,
+          profile.copyWith(artworkSide: PlayerPaneSide.right),
+        );
+        await tester.pumpAndSettle();
+        final rightArt = await loadAndMeasureArtwork();
+        expect(rightArt.right, 800);
+        expect(rightArt.left, greaterThan(tester.getRect(overflow).right));
+        expect(
+          rightArt.left - tester.getRect(controls).right,
+          closeTo(LandscapeImmersiveBackground.artworkToControlsGap, 0.01),
+        );
+        await _expectImmersiveArtwork(boundary, rightArt, fromLeft: false);
+
+        await prefs.setPlayerLayoutProfile(
+          mode,
+          orientation,
+          profile.copyWith(
+            artworkSide: PlayerPaneSide.right,
+            lyricsPlacement: PlayerLyricsPlacement.albumArt,
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip(l10n.showLyrics));
+        // The timeline's lyrics indicator keeps animating while lyrics are open.
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(tester.takeException(), isNull);
+        expect(artwork, findsNothing);
+        expect(
+          tester.getRect(find.byType(InlineLyricsPanel)).left,
+          greaterThan(tester.getRect(controls).right),
+        );
+        // Landscape uses the compact single-chevron swipe hint.
+        expect(find.byIcon(Icons.keyboard_arrow_up_rounded), findsOneWidget);
+        expect(
+          find.byIcon(Icons.keyboard_double_arrow_up_rounded),
+          findsNothing,
+        );
+        await tester.tap(find.byTooltip(l10n.hideLyrics));
+        await tester.pumpAndSettle();
+        expect(tester.getRect(artwork).right, 800);
+
+        // Lyrics can instead replace the song information, leaving the cover
+        // visible. They fill the details pane down to the transport, so the
+        // quick actions and waveform give way while time labels stay.
+        await prefs.setPlayerLayoutProfile(
+          mode,
+          orientation,
+          profile.copyWith(
+            artworkSide: PlayerPaneSide.left,
+            lyricsPlacement: PlayerLyricsPlacement.songInfo,
+          ),
+        );
+        await tester.pumpAndSettle();
+        final infoArt = await loadAndMeasureArtwork();
+        expect(infoArt.left, 0);
+        await tester.tap(find.byTooltip(l10n.showLyrics));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(tester.takeException(), isNull);
+        expect(artwork, findsOneWidget);
+        expect(find.text(song.title), findsNothing);
+        expect(find.text(song.artist), findsNothing);
+        final paneLyrics = tester.getRect(find.byType(InlineLyricsPanel));
+        expect(paneLyrics.left, greaterThan(infoArt.right));
+        expect(paneLyrics.right, lessThanOrEqualTo(800 - insets.right));
+        expect(find.byType(LyricsModeWaveformStrip), findsNothing);
+        expect(find.byTooltip(l10n.hideLyrics), findsOneWidget);
+        await tester.tap(find.byTooltip(l10n.hideLyrics));
+        await tester.pumpAndSettle();
+        expect(find.byType(LyricsModeWaveformStrip), findsOneWidget);
+        expect(find.text(song.title), findsOneWidget);
+        expect(find.text(song.artist), findsOneWidget);
+
+        tester.view.physicalSize = const Size(640, 320) * pixelRatio;
+        await tester.pumpAndSettle();
+        expect(tester.getRect(title).height, greaterThanOrEqualTo(20));
+        expect(tester.getRect(line).height, greaterThanOrEqualTo(48));
+        expect(tester.takeException(), isNull);
+
+        tester.view.physicalSize = const Size(800, 450) * pixelRatio;
+        await tester.pumpAndSettle();
         final immersiveTitleTop = tester.getRect(title).top;
         await providers
             .read(appPreferencesProvider.notifier)
@@ -564,6 +723,19 @@ void main() {
         );
         expect(tester.takeException(), isNull);
 
+        // Song-info lyrics keep the full details pane even at the tightest
+        // short-phone layout.
+        await tester.tap(find.byTooltip(l10n.showLyrics));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(tester.takeException(), isNull);
+        expect(find.byType(InlineLyricsPanel), findsOneWidget);
+        expect(find.byType(LyricsModeWaveformStrip), findsNothing);
+        expect(find.byTooltip(l10n.hideLyrics), findsOneWidget);
+        await tester.tap(find.byTooltip(l10n.hideLyrics));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+
         tester.platformDispatcher.clearTextScaleFactorTestValue();
         tester.view.physicalSize = const Size(1280, 650) * pixelRatio;
         await tester.pumpAndSettle();
@@ -587,21 +759,146 @@ void main() {
       }
     });
   });
+
+  testWidgets(
+    'landscape immersive artwork expands while fluid background taps do not',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'player_screen_mode': 'immersive',
+        'progress_bar_style': 'line',
+        'album_animated_art': false,
+      });
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(800, 450);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+
+      await tester.runAsync(() async {
+        final cover = await _writeContrastCover(databaseDirectory!);
+        final song = Song(
+          id: 'immersive-artwork-flight-track',
+          title: 'Giorgio By Moroder',
+          artist: 'Daft Punk',
+          duration: const Duration(minutes: 9, seconds: 4),
+          fileType: 'DSF',
+          sampleRate: 5644800,
+          albumArt: cover,
+        );
+        final player = PlayerService();
+        final oldPosition = player.positionNotifier.value;
+        player.currentSongNotifier.value = song;
+        player.positionNotifier.value = Duration.zero;
+        final home = GlobalKey();
+        try {
+          await tester.pumpWidget(
+            ProviderScope(
+              child: MaterialApp(
+                debugShowCheckedModeBanner: false,
+                locale: kFallbackLocale,
+                localizationsDelegates: kAppLocalizationsDelegates,
+                home: SizedBox.shrink(key: home),
+              ),
+            ),
+          );
+          unawaited(
+            NavigationHelper.navigateToFullPlayer(
+              home.currentContext!,
+              heroTag: 'widget_now_playing_flight_test',
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+
+          final providers = ProviderScope.containerOf(home.currentContext!);
+          await providers
+              .read(appPreferencesProvider.notifier)
+              .setImmersiveBackgroundStyle(
+                ImmersiveBackgroundStyle.fluid.storageValue,
+              );
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 300));
+
+          final controls = find.byType(PlayerControls);
+          final sideBackground = find.byType(LandscapeImmersiveBackground);
+          final artworkTap = find.byKey(
+            LandscapeImmersiveBackground.artworkTapKey,
+          );
+          expect(controls, findsOneWidget);
+          expect(sideBackground, findsOneWidget);
+          expect(artworkTap, findsOneWidget);
+
+          // The fluid field between the curved cover and the controls is not
+          // an expansion target.
+          final cover = find
+              .descendant(of: sideBackground, matching: find.byType(Image))
+              .first;
+          final coverRect = tester.getRect(cover);
+          await tester.tapAt(
+            Offset(
+              coverRect.right +
+                  LandscapeImmersiveBackground.artworkToControlsGap / 2,
+              coverRect.center.dy,
+            ),
+          );
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 350));
+          expect(controls, findsOneWidget);
+          expect(sideBackground, findsOneWidget);
+
+          await tester.tap(artworkTap);
+          // Let the window-sized artwork decode complete before the overlay is
+          // inserted (or hit the 120ms preload cap).
+          await Future<void>.delayed(const Duration(milliseconds: 250));
+          await tester.pump();
+          expect(find.byType(LandscapeArtworkFlight), findsOneWidget);
+          await tester.pump(const Duration(milliseconds: 400));
+          // Commit the full view, then let the flight leave the tree.
+          await tester.pump();
+          await tester.pump();
+          expect(controls, findsNothing);
+          expect(sideBackground, findsNothing);
+          expect(find.byType(LandscapeArtworkFlight), findsNothing);
+          // Landscape full view keeps the sharp cover instead of replacing it
+          // with the fluid rendering.
+          expect(find.byType(DiffuseWallpaperBackground), findsNothing);
+
+          await tester.tapAt(const Offset(400, 225));
+          await tester.pump();
+          expect(find.byType(LandscapeArtworkFlight), findsOneWidget);
+          await tester.pump(const Duration(milliseconds: 400));
+          await tester.pump();
+          await tester.pump();
+          expect(controls, findsOneWidget);
+          expect(sideBackground, findsOneWidget);
+          expect(find.byType(LandscapeArtworkFlight), findsNothing);
+          expect(tester.takeException(), isNull);
+        } finally {
+          final navigator = Navigator.of(home.currentContext!);
+          if (navigator.canPop()) {
+            navigator.pop();
+            await tester.pump();
+          }
+          await tester.pumpWidget(const SizedBox.shrink());
+          player.currentSongNotifier.value = null;
+          player.positionNotifier.value = oldPosition;
+        }
+      });
+    },
+  );
 }
 
 Future<String> _writeContrastCover(Directory directory) async {
   final recorder = ui.PictureRecorder();
-  // A stripe with its own center seam makes any remaining sharp artwork
-  // visible through the blur. The lower scanline samples outside the stripe.
+  // Two asymmetric details mark the source center and expose a flipped crop.
   Canvas(recorder)
     ..drawColor(Colors.white, BlendMode.src)
     ..drawRect(
-      const Rect.fromLTWH(0, 32, 80, 5),
-      Paint()..color = const Color(0xFF555555),
+      const Rect.fromLTWH(64, 69, 16, 22),
+      Paint()..color = const Color(0xFFE53423),
     )
     ..drawRect(
-      const Rect.fromLTWH(80, 32, 80, 5),
-      Paint()..color = const Color(0xFFDDDDDD),
+      const Rect.fromLTWH(80, 69, 16, 22),
+      Paint()..color = const Color(0xFF158FE6),
     );
   final picture = recorder.endRecording();
   final image = await picture.toImage(160, 160);
@@ -616,44 +913,35 @@ Future<String> _writeContrastCover(Directory directory) async {
   }
 }
 
-Future<void> _expectSmoothImmersiveFade(
+Future<void> _expectImmersiveArtwork(
   RenderRepaintBoundary boundary,
-  double paneStart,
-  double pixelRatio, {
-  bool expectBlur = false,
+  Rect artwork, {
+  required bool fromLeft,
 }) async {
-  final image = await boundary.toImage(pixelRatio: pixelRatio);
+  final image = await boundary.toImage();
   try {
     final data = (await image.toByteData(format: ui.ImageByteFormat.rawRgba))!;
-    // Sample above the chrome, where only the cover and scrim are painted.
-    int redAt(int x, {int y = 18}) =>
-        data.getUint8(4 * ((y * pixelRatio).round() * image.width + x));
-
-    final pane = (paneStart * pixelRatio).round();
-    final left = redAt(8);
-    expect(left, greaterThan(225));
-    expect(left - redAt(pane - 8), greaterThan(20));
-    expect(redAt(image.width - 8), lessThan(left - 100));
-    for (final y in expectBlur ? const [18, 4] : const [18]) {
-      for (var x = image.width ~/ 4; x < image.width * 3 ~/ 4; x++) {
-        expect(
-          (redAt(x, y: y) - redAt(x - 1, y: y)).abs(),
-          lessThanOrEqualTo(6),
-          reason: 'Unexpected brightness jump at x=$x, y=$y',
-        );
-      }
-    }
-    if (expectBlur) {
-      int detailAt(int x) => (redAt(x) - redAt(x, y: 4)).abs();
-
-      final leftDetail = detailAt(8);
-      expect(leftDetail, greaterThan(100));
-      expect(
-        detailAt(pane - (image.width * 0.12).round()),
-        inInclusiveRange(25, leftDetail * 0.75),
+    (int, int, int) rgbAt(double x, double y) {
+      final offset = 4 * (y.round() * image.width + x.round());
+      return (
+        data.getUint8(offset),
+        data.getUint8(offset + 1),
+        data.getUint8(offset + 2),
       );
-      expect(detailAt(pane), lessThan(20));
     }
+
+    final center = artwork.center;
+    final (red, _, lowBlue) = rgbAt(center.dx - 16, center.dy);
+    final (lowRed, _, blue) = rgbAt(center.dx + 16, center.dy);
+    expect(red - lowBlue, greaterThan(125));
+    expect(blue - lowRed, greaterThan(125));
+
+    // At the same horizontal point the cover reaches into the middle but
+    // sweeps away below, leaving the controls on a dark background.
+    final nearRim = artwork.left + artwork.width * (fromLeft ? 0.85 : 0.15);
+    expect(rgbAt(nearRim, center.dy).$1, greaterThan(230));
+    expect(rgbAt(nearRim, artwork.height * 0.84).$1, lessThan(120));
+    expect(rgbAt(fromLeft ? image.width - 8 : 8, center.dy).$1, lessThan(100));
   } finally {
     image.dispose();
   }

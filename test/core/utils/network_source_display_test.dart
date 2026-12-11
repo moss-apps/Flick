@@ -88,7 +88,6 @@ void main() {
       expect(networkProtocolDisplayName('webdav'), 'WebDAV');
       expect(networkProtocolDisplayName('upnp'), 'UPnP');
       expect(networkProtocolDisplayName('smb'), 'SMB');
-      expect(networkProtocolDisplayName('tidal'), 'Tidal');
       expect(networkProtocolDisplayName(null), isNull);
     });
   });

@@ -16,6 +16,7 @@ import 'package:flick/services/player_service.dart';
 import 'package:flick/services/playback_cache_maintenance.dart';
 import 'package:flick/services/process_exit_diagnostics_service.dart';
 import 'package:flick/services/sources/network_credential_migration.dart';
+import 'package:flick/services/sources/tidal_removal_migration.dart';
 import 'package:flick/services/uac2_preferences_service.dart';
 import 'package:flick/services/uac2_service.dart';
 import 'package:flick/core/utils/app_log.dart';
@@ -69,6 +70,8 @@ Future<void> main() async {
   // any startup network work reads them. A server's migration failure leaves
   // that row unchanged and does not prevent local playback.
   await NetworkCredentialMigration.run();
+  // Remove rows left by the discontinued TIDAL integration.
+  await TidalRemovalMigration.run();
 
   final externalPlaybackHandled = await ExternalPlaybackService().initialize();
   if (!externalPlaybackHandled) {

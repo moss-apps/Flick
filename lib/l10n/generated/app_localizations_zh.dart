@@ -818,7 +818,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get allDataIsStoredLocallyOn =>
-      '音乐库元数据、播放历史、播放列表、均衡器预设和应用偏好设置均存储在设备本地。Last.fm、ListenBrainz、Tidal 和网络音乐源的凭据保存在由 Android Keystore 支持的安全存储中。Last.fm 密码绝不会被存储。只有你启用集成时，数据才会离开设备。';
+      '音乐库元数据、播放历史、播放列表、均衡器预设和应用偏好设置均存储在设备本地。Last.fm、ListenBrainz 和网络音乐源的凭据保存在由 Android Keystore 支持的安全存储中。Last.fm 密码绝不会被存储。只有你启用集成时，数据才会离开设备。';
 
   @override
   String get allFavoritedTracksInOne => '所有收藏曲目集中在这里。可播放、随机播放或在此管理。';
@@ -1896,7 +1896,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get connectASubsonicJellyfinWebdavUpnp =>
-      '连接 Subsonic、Jellyfin、WebDAV、UPnP 或 Tidal 服务器，串流你的远程音乐库。';
+      '连接 Subsonic、Jellyfin、WebDAV 或 UPnP 服务器，串流你的远程音乐库。';
 
   @override
   String get connectAUsbDacOrAudio => '连接 USB DAC 或音频接口';
@@ -2128,10 +2128,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get couldNotUseTheSelectedLyrics => '无法使用所选歌词文件。';
-
-  @override
-  String get couldnTOpenTheBrowserAutomatically =>
-      '无法自动打开浏览器。请用下面的链接在任意设备上授权——授权后我们会自动完成登录：';
 
   @override
   String get countingFiles => '正在统计文件…';
@@ -4731,10 +4727,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get look => '外观';
 
   @override
-  String get lookingForCoverArtFromMusicbrainz =>
-      '正在从 MusicBrainz 和 Cover Art Archive 查找封面。';
-
-  @override
   String get lookingForTheLatestFlickRelease => '正在检查最新的 Flick 版本';
 
   @override
@@ -5489,9 +5481,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get numberOnArt => '封面编号';
 
   @override
-  String get oauthSignInNoPasswordStored => 'OAuth 登录；此处不保存密码';
-
-  @override
   String get oceanWaves => '海浪';
 
   @override
@@ -5572,9 +5561,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get openInAppleMusic => '在 Apple Music 中打开';
-
-  @override
-  String get openInBrowser => '在浏览器中打开';
 
   @override
   String get openInPlayStore => '在 Play 商店中打开';
@@ -5904,6 +5890,24 @@ class AppLocalizationsZh extends AppLocalizations {
   String played(int count) {
     return '已播放 $count 首歌曲';
   }
+
+  @override
+  String get artworkSide => '封面所在一侧';
+
+  @override
+  String get lyricsPlacement => '歌词替换';
+
+  @override
+  String get lyricsOnAlbumArt => '封面';
+
+  @override
+  String get lyricsOnSongInfo => '歌曲信息';
+
+  @override
+  String get playerPaneLeft => '左侧';
+
+  @override
+  String get playerPaneRight => '右侧';
 
   @override
   String get playerLayout => '播放器布局';
@@ -7170,19 +7174,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get shuffleSongsInCurrentList => '随机播放当前列表中的歌曲';
 
   @override
-  String get signInFailedRetry => '登录失败 —— 重试';
-
-  @override
-  String get signInWithTidal => '使用 Tidal 登录';
-
-  @override
-  String get signInWithYourAccountHifi => '使用你的账号登录 · HiFi 无损';
-
-  @override
-  String get signInWithYourOwnTidal =>
-      '用你自己的 Tidal 账号登录。HiFi 无损（FLAC/ALAC）走位完美引擎播放；HiRes/MQA 与 Atmos 由 Tidal 限制，会提示错误而无法播放。';
-
-  @override
   String get signal => '信号';
 
   @override
@@ -7313,9 +7304,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get signalVerifiedInLog => '在日志中已验证';
-
-  @override
-  String get signedIn => '已登录';
 
   @override
   String get silkySmoothBZierCurvesFluid => '丝滑的贝塞尔曲线——流畅自然';
@@ -8031,80 +8019,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get thunderRoad => '雷霆之路';
-
-  @override
-  String get tidal => 'Tidal';
-
-  @override
-  String get tidalAppKeyRejected =>
-      'Tidal 拒绝了这个应用的登录密钥。这些密钥会轮换，内置密钥可能已过期（这是非官方接入方式的已知限制）。';
-
-  @override
-  String tidalCouldNotReach(int status) {
-    return '无法连接 Tidal（HTTP $status），请检查网络连接。';
-  }
-
-  @override
-  String tidalEncryptedTrack(String trackId) {
-    return '曲目 $trackId 已加密（HiRes/MQA）。仅支持未加密的 HiFi 无损。';
-  }
-
-  @override
-  String get tidalForTestingOnly =>
-      '仅供测试。TIDAL 尚未在菲律宾推出，因此此集成尚未验证。登录、资料库同步和播放可能无法按预期工作。';
-
-  @override
-  String tidalManifestDecodeFailed(String trackId, String error) {
-    return '无法解析曲目 $trackId 的 Tidal 清单：$error';
-  }
-
-  @override
-  String tidalManifestNoStream(String trackId) {
-    return '曲目 $trackId 的清单中没有串流地址。';
-  }
-
-  @override
-  String get tidalNoPlayableStream => '该曲目没有可播放的串流。';
-
-  @override
-  String get tidalNoSignInCode => 'Tidal 没有返回登录码。';
-
-  @override
-  String get tidalNotSignedIn => '尚未登录 Tidal。请点「使用 Tidal 登录」。';
-
-  @override
-  String tidalOpenLinkManually(String uri) {
-    return '无法自动打开浏览器。请在任意设备上打开此链接完成登录，然后点「重新登录」：\n\n$uri';
-  }
-
-  @override
-  String get tidalSessionExpired => 'Tidal 登录已过期，请重新登录。';
-
-  @override
-  String get tidalSignInDenied => 'Tidal 登录被拒绝。';
-
-  @override
-  String get tidalSignInExpired => 'Tidal 登录码已过期，请重试。';
-
-  @override
-  String get tidalSignInRefused => 'Tidal 拒绝了本次登录，请重试。';
-
-  @override
-  String get tidalSignInTimedOut => '等待 Tidal 登录超时。';
-
-  @override
-  String get tidalTokenRefreshFailed => 'Tidal 令牌刷新失败。';
-
-  @override
-  String get tidalTooManyRequests => 'Tidal 请求过于频繁，请稍候再试。';
-
-  @override
-  String get tidalUnavailable => 'Tidal 当前不可用，请稍后重试。';
-
-  @override
-  String tidalUnsupportedFormat(String trackId) {
-    return '曲目 $trackId 使用了不支持的 Tidal 格式（HiRes/MQA/Atmos）。仅支持未加密的 HiFi 无损。';
-  }
 
   @override
   String get time => '耗时';
@@ -9401,7 +9315,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get castOpenHeading => '开放来源';
 
   @override
-  String get castOpenBody => 'UPnP 和 Tidal 曲目会直接从对应来源加载。不会使用你的服务器登录信息。';
+  String get castOpenBody => 'UPnP 曲目会直接从对应来源加载。不会使用你的服务器登录信息。';
 
   @override
   String get castDownloadHeading => '开始播放前';
@@ -9476,7 +9390,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get networkIntegrationsBody =>
-      '可选集成会将数据直接发送到你启用的服务：Last.fm、ListenBrainz、Tidal、你的 Subsonic/Jellyfin/Emby/WebDAV/UPnP/DLNA/SMB 服务器、LRCLib 歌词、Discord Rich Presence 和投屏接收端。这些服务会收到功能所需的数据，以及 IP 地址和请求时间等标准技术数据。Flick 不运营接收你的音乐库或收听历史的服务器。';
+      '可选集成会将数据直接发送到你启用的服务：Last.fm、ListenBrainz、你的 Subsonic/Jellyfin/Emby/WebDAV/UPnP/DLNA/SMB 服务器、LRCLib 歌词、Discord Rich Presence 和投屏接收端。这些服务会收到功能所需的数据，以及 IP 地址和请求时间等标准技术数据。Flick 不运营接收你的音乐库或收听历史的服务器。';
 
   @override
   String get otherDevicePermissions => '其他设备权限';

@@ -24,6 +24,12 @@ class SongStageCarousel extends StatefulWidget {
   final Future<void> Function() onPrevious;
   final bool enabled;
 
+  /// Optional tap on the stage; horizontal swipes still take precedence.
+  final VoidCallback? onTap;
+
+  /// Optional key for the stage gesture surface (used by artwork tests).
+  final Key? gestureKey;
+
   /// Called when drag starts/ends to let outer screen know swipe is active
   /// (e.g. to suppress vertical dismiss).
   final ValueChanged<bool>? onDragStateChanged;
@@ -37,6 +43,8 @@ class SongStageCarousel extends StatefulWidget {
     required this.onNext,
     required this.onPrevious,
     this.enabled = true,
+    this.onTap,
+    this.gestureKey,
     this.onDragStateChanged,
   });
 
@@ -326,7 +334,9 @@ class SongStageCarouselState extends State<SongStageCarousel>
         // We keep opacity 1 for now to stay blunt.
         return ClipRect(
           child: GestureDetector(
+            key: widget.gestureKey,
             behavior: HitTestBehavior.translucent,
+            onTap: widget.onTap,
             onHorizontalDragStart: _handleDragStart,
             onHorizontalDragUpdate: _handleDragUpdate,
             onHorizontalDragEnd: _handleDragEnd,

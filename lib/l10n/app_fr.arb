@@ -744,7 +744,7 @@
   "@allClearNoDuplicates": {
     "description": "lib/features/settings/screens/duplicate_cleaner_screen.dart:264"
   },
-  "allDataIsStoredLocallyOn": "Les métadonnées de la bibliothèque, l’historique de lecture, les listes de lecture, les préréglages de l’égaliseur et les préférences de l’application sont stockés localement sur votre appareil. Les identifiants d’intégration pour Last.fm, ListenBrainz, Tidal et les sources musicales réseau sont conservés dans le stockage sécurisé adossé au Keystore Android. Les mots de passe Last.fm ne sont jamais stockés. Les données ne quittent votre appareil que lorsque vous activez une intégration.",
+  "allDataIsStoredLocallyOn": "Les métadonnées de la bibliothèque, l’historique de lecture, les listes de lecture, les préréglages de l’égaliseur et les préférences de l’application sont stockés localement sur votre appareil. Les identifiants d’intégration pour Last.fm, ListenBrainz et les sources musicales réseau sont conservés dans le stockage sécurisé adossé au Keystore Android. Les mots de passe Last.fm ne sont jamais stockés. Les données ne quittent votre appareil que lorsque vous activez une intégration.",
   "@allDataIsStoredLocallyOn": {
     "description": "lib/features/settings/screens/privacy_policy_screen.dart:41"
   },
@@ -2169,7 +2169,7 @@
   "@connectAMusicServer": {
     "description": "lib/features/settings/screens/network_sources_screen.dart:155"
   },
-  "connectASubsonicJellyfinWebdavUpnp": "Connectez un serveur Subsonic, Jellyfin, WebDAV, UPnP ou Tidal pour diffuser votre bibliothèque distante.",
+  "connectASubsonicJellyfinWebdavUpnp": "Connectez un serveur Subsonic, Jellyfin, WebDAV ou UPnP pour diffuser votre bibliothèque distante.",
   "@connectASubsonicJellyfinWebdavUpnp": {
     "description": "lib/features/settings/screens/network_sources_screen.dart:199"
   },
@@ -2506,10 +2506,6 @@
   "couldNotUseTheSelectedLyrics": "Impossible d’utiliser le fichier de paroles sélectionné.",
   "@couldNotUseTheSelectedLyrics": {
     "description": "lib/features/player/widgets/inline_lyrics_panel.dart:142"
-  },
-  "couldnTOpenTheBrowserAutomatically": "Impossible d’ouvrir le navigateur automatiquement. Autorisez sur n’importe quel appareil avec ce lien. Nous terminerons la connexion une fois que vous l’aurez fait :",
-  "@couldnTOpenTheBrowserAutomatically": {
-    "description": "lib/features/settings/screens/network_server_edit_screen.dart:589"
   },
   "countingFiles": "Comptage des fichiers…",
   "@countingFiles": {
@@ -6155,10 +6151,6 @@
   "@look": {
     "description": "lib/features/recap/screens/replay_studio_screen.dart:520"
   },
-  "lookingForCoverArtFromMusicbrainz": "Recherche de pochettes de MusicBrainz et Cover Art Archive.",
-  "@lookingForCoverArtFromMusicbrainz": {
-    "description": "lib/features/songs/widgets/album_art_picker_bottom_sheet.dart:471"
-  },
   "lookingForTheLatestFlickRelease": "Vous recherchez dès maintenant la dernière version du Flick",
   "@lookingForTheLatestFlickRelease": {
     "description": "lib/features/settings/screens/app_info_settings_screen.dart:136"
@@ -7245,10 +7237,6 @@
   "@numberOnArt": {
     "description": "lib/models/song_tile_thumbnail_mode.dart:22"
   },
-  "oauthSignInNoPasswordStored": "Connexion OAuth ; aucun mot de passe n’est stocké ici",
-  "@oauthSignInNoPasswordStored": {
-    "description": "lib/features/settings/screens/network_server_edit_screen.dart:101"
-  },
   "oceanWaves": "Vagues océaniques",
   "@oceanWaves": {
     "description": "lib/models/song.dart:312"
@@ -7352,10 +7340,6 @@
   "openInAppleMusic": "Ouvrir dans Apple Music",
   "@openInAppleMusic": {
     "description": "lib/features/albums/screens/album_detail_screen.dart:360"
-  },
-  "openInBrowser": "Ouvrir dans le navigateur",
-  "@openInBrowser": {
-    "description": "lib/features/settings/screens/network_server_edit_screen.dart:623"
   },
   "openInPlayStore": "Ouvrir dans le Play Store",
   "@openInPlayStore": {
@@ -7796,6 +7780,30 @@
         "type": "int"
       }
     }
+  },
+  "artworkSide": "Côté de la pochette",
+  "@artworkSide": {
+    "description": "Selects which side of the landscape Now Playing screen displays the album artwork."
+  },
+  "lyricsPlacement": "Les paroles remplacent",
+  "@lyricsPlacement": {
+    "description": "Selects whether open lyrics replace the album artwork or the song information in landscape."
+  },
+  "lyricsOnAlbumArt": "La pochette",
+  "@lyricsOnAlbumArt": {
+    "description": "Lyrics replace the album artwork, leaving the song information and controls visible."
+  },
+  "lyricsOnSongInfo": "Les informations",
+  "@lyricsOnSongInfo": {
+    "description": "Lyrics replace the title, artist, album and badges while the album artwork stays visible."
+  },
+  "playerPaneLeft": "Gauche",
+  "@playerPaneLeft": {
+    "description": "Physical left side of the screen."
+  },
+  "playerPaneRight": "Droite",
+  "@playerPaneRight": {
+    "description": "Physical right side of the screen."
   },
   "playerLayout": "Disposition du lecteur",
   "@playerLayout": {
@@ -9611,22 +9619,6 @@
   "@shuffleSongsInCurrentList": {
     "description": "lib/models/shuffle_mode.dart:20"
   },
-  "signInFailedRetry": "Échec de la connexion – Réessayez",
-  "@signInFailedRetry": {
-    "description": "lib/features/settings/screens/network_server_edit_screen.dart:355"
-  },
-  "signInWithTidal": "Connectez-vous avec Tidal",
-  "@signInWithTidal": {
-    "description": "lib/features/settings/screens/network_server_edit_screen.dart:360"
-  },
-  "signInWithYourAccountHifi": "Connectez-vous avec votre compte · HiFi sans perte",
-  "@signInWithYourAccountHifi": {
-    "description": "lib/features/settings/screens/network_server_edit_screen.dart:98"
-  },
-  "signInWithYourOwnTidal": "Connectez-vous avec votre propre compte Tidal. La HiFi sans perte (FLAC/ALAC) est lue via le moteur bit-perfect ; HiRes/MQA et Atmos sont contrôlés par Tidal et afficheront une erreur si la lecture est impossible.",
-  "@signInWithYourOwnTidal": {
-    "description": "lib/features/settings/screens/network_server_edit_screen.dart:419"
-  },
   "signal": "Signal",
   "@signal": {
     "description": "lib/features/recap/widgets/replay_card_options.dart:10"
@@ -9802,10 +9794,6 @@
   "signalVerifiedInLog": "Vérifié dans le journal",
   "@signalVerifiedInLog": {
     "description": "lib/features/player/widgets/audio_signal_report.dart"
-  },
-  "signedIn": "Connecté",
-  "@signedIn": {
-    "description": "lib/features/settings/screens/network_server_edit_screen.dart:353"
   },
   "silkySmoothBZierCurvesFluid": "Courbes de Bézier douces et soyeuses — fluides et organiques",
   "@silkySmoothBZierCurvesFluid": {
@@ -10793,119 +10781,6 @@
   "thunderRoad": "Route du Tonnerre",
   "@thunderRoad": {
     "description": "lib/models/song.dart:375"
-  },
-  "tidal": "Marée",
-  "@tidal": {
-    "description": "lib/features/settings/screens/network_server_edit_screen.dart:97"
-  },
-  "tidalAppKeyRejected": "Tidal a rejeté la clé de connexion à l’application. Il les fait pivoter — la clé intégrée peut être obsolète (une limitation connue du chemin non officiel).",
-  "@tidalAppKeyRejected": {
-    "description": "l10n pass: user-visible service error"
-  },
-  "tidalCouldNotReach": "Impossible d’atteindre Tidal (HTTP {status}). Vérifiez votre connexion.",
-  "@tidalCouldNotReach": {
-    "description": "l10n pass: user-visible service error",
-    "placeholders": {
-      "status": {
-        "type": "int"
-      }
-    }
-  },
-  "tidalEncryptedTrack": "La piste {trackId} est cryptée (HiRes/MQA). Seule la HiFi sans perte non cryptée est prise en charge.",
-  "@tidalEncryptedTrack": {
-    "description": "l10n pass: user-visible service error",
-    "placeholders": {
-      "trackId": {
-        "type": "String"
-      }
-    }
-  },
-  "tidalForTestingOnly": "À des fins de test uniquement. TIDAL n’est pas encore disponible aux Philippines ; cette intégration n’a donc pas été vérifiée. La connexion, la synchronisation de la bibliothèque et la lecture peuvent ne pas fonctionner comme prévu.",
-  "@tidalForTestingOnly": {
-    "description": "lib/features/settings/screens/network_server_edit_screen.dart"
-  },
-  "tidalManifestDecodeFailed": "Impossible de décoder le manifeste Tidal pour la piste {trackId} : {error}",
-  "@tidalManifestDecodeFailed": {
-    "description": "l10n pass: user-visible service error",
-    "placeholders": {
-      "trackId": {
-        "type": "String"
-      },
-      "error": {
-        "type": "String"
-      }
-    }
-  },
-  "tidalManifestNoStream": "La piste {trackId} n’a pas d’URL de flux dans son manifeste.",
-  "@tidalManifestNoStream": {
-    "description": "l10n pass: user-visible service error",
-    "placeholders": {
-      "trackId": {
-        "type": "String"
-      }
-    }
-  },
-  "tidalNoPlayableStream": "Aucun flux jouable pour cette piste.",
-  "@tidalNoPlayableStream": {
-    "description": "l10n pass: user-visible service error"
-  },
-  "tidalNoSignInCode": "Tidal n’a pas renvoyé de code de connexion.",
-  "@tidalNoSignInCode": {
-    "description": "l10n pass: user-visible service error"
-  },
-  "tidalNotSignedIn": "Aucune connexion à Tidal. Appuyez sur « Se connecter avec Tidal ».",
-  "@tidalNotSignedIn": {
-    "description": "l10n pass: user-visible service error"
-  },
-  "tidalOpenLinkManually": "Impossible d’ouvrir le navigateur automatiquement. Ouvrez ce lien sur n’importe quel appareil pour terminer la connexion, puis appuyez à nouveau sur Se connecter :\n\n{uri}",
-  "@tidalOpenLinkManually": {
-    "description": "l10n pass: user-visible service error",
-    "placeholders": {
-      "uri": {
-        "type": "String"
-      }
-    }
-  },
-  "tidalSessionExpired": "La session Tidal a expiré. Veuillez vous reconnecter.",
-  "@tidalSessionExpired": {
-    "description": "l10n pass: user-visible service error"
-  },
-  "tidalSignInDenied": "La connexion à Tidal a été refusée.",
-  "@tidalSignInDenied": {
-    "description": "l10n pass: user-visible service error"
-  },
-  "tidalSignInExpired": "Le code de connexion Tidal a expiré. Essayer à nouveau.",
-  "@tidalSignInExpired": {
-    "description": "l10n pass: user-visible service error"
-  },
-  "tidalSignInRefused": "Tidal a refusé la connexion. Essayer à nouveau.",
-  "@tidalSignInRefused": {
-    "description": "l10n pass: user-visible service error"
-  },
-  "tidalSignInTimedOut": "Le délai d’attente pour la connexion à Tidal a expiré.",
-  "@tidalSignInTimedOut": {
-    "description": "l10n pass: user-visible service error"
-  },
-  "tidalTokenRefreshFailed": "L’actualisation du jeton Tidal a échoué.",
-  "@tidalTokenRefreshFailed": {
-    "description": "l10n pass: user-visible service error"
-  },
-  "tidalTooManyRequests": "Trop de requêtes Tidal. Attendez un moment et réessayez.",
-  "@tidalTooManyRequests": {
-    "description": "l10n pass: user-visible service error"
-  },
-  "tidalUnavailable": "Tidal n’est pas disponible pour le moment. Réessayez sous peu.",
-  "@tidalUnavailable": {
-    "description": "l10n pass: user-visible service error"
-  },
-  "tidalUnsupportedFormat": "La piste {trackId} utilise un format Tidal non pris en charge (HiRes/MQA/Atmos). Seule la HiFi sans perte non cryptée est prise en charge.",
-  "@tidalUnsupportedFormat": {
-    "description": "l10n pass: user-visible service error",
-    "placeholders": {
-      "trackId": {
-        "type": "String"
-      }
-    }
   },
   "time": "Heure",
   "@time": {
@@ -12640,7 +12515,7 @@
   "@castOpenHeading": {
     "description": "lib/features/settings/screens/casting_settings_screen.dart"
   },
-  "castOpenBody": "Les pistes UPnP et Tidal se chargent directement depuis cette source. Les identifiants de votre serveur ne sont pas utilisés.",
+  "castOpenBody": "Les pistes UPnP se chargent directement depuis cette source. Les identifiants de votre serveur ne sont pas utilisés.",
   "@castOpenBody": {
     "description": "lib/features/settings/screens/casting_settings_screen.dart"
   },
@@ -12732,7 +12607,7 @@
   "@networkIntegrations": {
     "description": "lib/features/settings/screens/privacy_policy_screen.dart"
   },
-  "networkIntegrationsBody": "Les intégrations facultatives envoient des données directement aux services que vous activez : Last.fm, ListenBrainz, Tidal, vos serveurs Subsonic/Jellyfin/Emby/WebDAV/UPnP/DLNA/SMB, les paroles LRCLib, Discord Rich Presence et les récepteurs de diffusion. Ces services reçoivent les données de requête nécessaires à la fonctionnalité, ainsi que des données techniques standard comme votre adresse IP et l’heure de la requête. Flick n’exploite aucun serveur qui reçoit votre bibliothèque ou vos données d’écoute.",
+  "networkIntegrationsBody": "Les intégrations facultatives envoient des données directement aux services que vous activez : Last.fm, ListenBrainz, vos serveurs Subsonic/Jellyfin/Emby/WebDAV/UPnP/DLNA/SMB, les paroles LRCLib, Discord Rich Presence et les récepteurs de diffusion. Ces services reçoivent les données de requête nécessaires à la fonctionnalité, ainsi que des données techniques standard comme votre adresse IP et l’heure de la requête. Flick n’exploite aucun serveur qui reçoit votre bibliothèque ou vos données d’écoute.",
   "@networkIntegrationsBody": {
     "description": "lib/features/settings/screens/privacy_policy_screen.dart"
   },

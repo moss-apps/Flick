@@ -1,6 +1,6 @@
 # Privacy Policy
 
-**Last updated:** December 4, 2026
+**Last updated:** December 11, 2026
 
 **Flick Player** ("the App") is developed by **Ultra Electronica** ("we", "us", or "our"). This Privacy Policy explains how the App handles data and user privacy.
 
@@ -12,7 +12,7 @@ By using the App, you agree to the terms described in this Privacy Policy.
 
 Flick Player does not require an account. We do not collect personal information, usage analytics, crash reports, or advertising identifiers, and we do not sell your data. We do not operate a server that receives your music library or listening history.
 
-Some optional features send data directly to third-party services that you enable, such as Last.fm, ListenBrainz, Tidal, your own network music server, lyrics and artwork providers, Discord, or a casting receiver. Those services receive only the data needed for the feature, along with standard technical information that accompanies any internet request, such as your IP address, request time, and app/user-agent details. We do not receive or store that data.
+Some optional features send data directly to third-party services that you enable, such as Last.fm, ListenBrainz, your own network music server, lyrics and artwork providers, Discord, or a casting receiver. Those services receive only the data needed for the feature, along with standard technical information that accompanies any internet request, such as your IP address, request time, and app/user-agent details. We do not receive or store that data.
 
 Specifically:
 
@@ -34,9 +34,9 @@ Data generated or used by the App is stored **locally on your device**:
 - **User-created playlists**
 - **Equalizer presets and settings**
 - **App preferences** (theme, playback settings)
-- **Integration credentials** for Last.fm, ListenBrainz, Tidal, and network music sources
+- **Integration credentials** for Last.fm, ListenBrainz, and network music sources
 
-Credentials are stored using Android Keystore-backed secure storage (Flutter Secure Storage). This includes Last.fm API credentials and a session key, a ListenBrainz user token, Tidal OAuth tokens, and usernames/passwords or tokens for network music sources. **Your Last.fm password is never stored.** This data never leaves your device unless you explicitly use an integration described below.
+Credentials are stored using Android Keystore-backed secure storage (Flutter Secure Storage). This includes Last.fm API credentials and a session key, a ListenBrainz user token, and usernames/passwords or tokens for network music sources. **Your Last.fm password is never stored.** This data never leaves your device unless you explicitly use an integration described below.
 
 ---
 
@@ -113,15 +113,7 @@ If you enable ListenBrainz:
 - Now-playing and listen submissions are sent to **ListenBrainz** (`api.listenbrainz.org`)
 - We do not receive, store, or process this data
 
-### 7.3 Tidal
-
-If you enable Tidal:
-
-- The App uses Tidal's OAuth device authorization flow and stores access and refresh tokens securely on-device
-- Account, session, and playback metadata are sent to **Tidal** to authorize and stream music
-- Tidal's own privacy policy governs its handling of that data
-
-### 7.4 Network Music Sources
+### 7.3 Network Music Sources
 
 You can connect the App directly to music servers you control, including **Subsonic, Jellyfin/Emby, WebDAV, UPnP/DLNA, and SMB**:
 
@@ -129,7 +121,7 @@ You can connect the App directly to music servers you control, including **Subso
 - Library metadata and artwork are synced from your server, and audio is streamed directly from it
 - The App does not operate a relay server. Your server operator may log requests in accordance with their own policies
 
-### 7.5 Album Art, Metadata, and Lyrics
+### 7.4 Album Art, Metadata, and Lyrics
 
 When you use album art, metadata, or lyrics features:
 
@@ -140,7 +132,7 @@ When you use album art, metadata, or lyrics features:
 - Optional motion-art requests may be sent through the public `artwork.boidu.dev` proxy
 - No account credentials are sent to these services
 
-### 7.6 Discord Rich Presence
+### 7.5 Discord Rich Presence
 
 If you enable Discord Rich Presence:
 
@@ -148,7 +140,7 @@ If you enable Discord Rich Presence:
 - If artwork is missing, the App may query iTunes for a matching image
 - Discord's own privacy policy governs its handling of that data
 
-### 7.7 Casting
+### 7.6 Casting
 
 If you cast playback:
 
@@ -156,7 +148,7 @@ If you cast playback:
 - The receiver is given track metadata and a temporary stream URL
 - The receiver may fetch audio directly from your network music source
 
-### 7.8 Moss Ecosystem (Latch Integration)
+### 7.7 Moss Ecosystem (Latch Integration)
 
 Flick Player is part of the **Moss ecosystem**. It can receive playback handoffs from **Latch** (another Moss app):
 
@@ -164,7 +156,7 @@ Flick Player is part of the **Moss ecosystem**. It can receive playback handoffs
 - No personal data is exchanged between apps
 - The integration is entirely local on your device
 
-### 7.9 In-App Updates
+### 7.8 In-App Updates
 
 - **Play Store updates**: The App uses Google Play In-App Update API, which is governed by Google's privacy policies
 - **Patch notes and GitHub updates**: Release notes and GitHub-build update checks use the **GitHub Releases API**. GitHub may receive standard request data such as your IP address
@@ -179,7 +171,6 @@ The App uses internet access for the following features. Update checks may run a
 - Fetching album art, metadata, and lyrics from online sources (MusicBrainz, Cover Art Archive, iTunes/Apple Music, Deezer, LRCLIB, lyrics.ovh, Better Lyrics, KuGou, QQ Music)
 - Last.fm scrobbling, if enabled
 - ListenBrainz submissions, if enabled
-- Tidal authentication and streaming, if enabled
 - Streaming from network music sources you configure
 - Discord Rich Presence, if enabled
 - Casting to a receiver

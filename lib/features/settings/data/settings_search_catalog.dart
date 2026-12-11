@@ -114,7 +114,7 @@ List<SettingsSearchPage> buildSettingsSearchCatalog() {
       LucideIcons.cloud,
       (_) => const NetworkSourcesScreen(),
       keywords:
-          'subsonic jellyfin webdav upnp dlna smb tidal server sync streaming network add source',
+          'subsonic jellyfin webdav upnp dlna smb server sync streaming network add source',
     ),
     page(
       'playback_display_settings',

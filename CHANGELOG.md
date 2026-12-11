@@ -10,6 +10,10 @@
 - **Release-year sorting** — Albums and the Songs album view can sort newest first by release year, with unknown years last.
 - **More lyrics sources** — the online lyrics sheet adds Better Lyrics, KuGou, and QQ Music as explicit sources. Better Lyrics TTML and QQ Music QRC word timings are normalized into Flick’s synced lyrics, and KuGou LRC is preserved line-for-line. Auto remains LRCLIB → lyrics.ovh.
 
+### Removed
+
+- **TIDAL source** — removed the unofficial TIDAL integration. Existing server entries, synced tracks, cached audio, and stored credentials are cleaned up on first launch. TIDAL and YouTube Music are out of scope for commercial streaming.
+
 ## 0.24.0-beta.1 (2026-12-06)
 
 App Router for another app's playback through Flick's USB output, Android Auto, Discord Rich Presence, Diffuse fluid backgrounds, a resizable Now Playing home widget, in-app USB exclusive routing with reconnect recovery and hardware volume, French localization with a searchable language picker, a guided onboarding tour with inline music import, new lyrics sources with on-device romanization and tag embedding, plus scanning, privacy, stability, and interface refinements.

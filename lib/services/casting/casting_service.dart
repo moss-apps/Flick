@@ -194,9 +194,8 @@ class CastingService {
     if (!isCurrent()) return true;
     String? url;
     // Only ask for a renderer URL from sources that don't attach account
-    // credentials. Tidal's CDN URL is scoped to the current track.
-    if (song.sourceType == NetworkProtocol.upnp ||
-        song.sourceType == NetworkProtocol.tidal) {
+    // credentials.
+    if (song.sourceType == NetworkProtocol.upnp) {
       final resolved = await RemoteSourceService.instance.resolveHttpPlayback(song);
       if (!isCurrent()) return true;
       if (resolved != null && resolved.headers.isEmpty) {

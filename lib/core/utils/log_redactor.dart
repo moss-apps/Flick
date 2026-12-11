@@ -26,21 +26,11 @@ final _legacyLastFmAuthError = RegExp(
   r'(\[LastFm\] (?:(?:_startAuth|_completeAuth|exchangeTokenForSession): ERROR - |'
   r'getTokenAndLaunchAuth: ERROR during (?:launch|token request) - ))[\s\S]+',
 );
-final _tidalLink = RegExp(
-  r'\b(https?://)?link\.tidal\.com/[^\s"<>]+',
-  caseSensitive: false,
-);
-final _legacyTidalResponse = RegExp(
-  r'(\[Tidal\] POST [^\s]+ -> HTTP \d{3}):[\s\S]*',
-);
-
 String redactSensitiveLogText(String input) {
   if (input.isEmpty) return input;
   return input
-      .replaceAllMapped(_legacyTidalResponse, (m) => '${m[1]}: <redacted>')
       .replaceAllMapped(_legacyLastFmAuthError, (m) => '${m[1]}<redacted>')
       .replaceAllMapped(_lastFmToken, (m) => '${m[1]}<redacted>')
-      .replaceAll(_tidalLink, 'link.tidal.com/<redacted>')
       .replaceAllMapped(_urlCredentials, (m) => '${m[1]}<redacted>')
       .replaceAllMapped(_authHeader, (m) => '${m[1]} <redacted>')
       .replaceAllMapped(_quotedCredential, (m) => '${m[1]}<redacted>${m[2]}')

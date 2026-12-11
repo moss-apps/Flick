@@ -60,9 +60,6 @@ void main() {
       '[LastFm] getTokenAndLaunchAuth: Auth URL: '
           'https://www.last.fm/api/auth/?api_key=testKey&token=testAuth',
       '[LastFm] _completeAuth: ERROR - provider response with testBody',
-      '[Tidal] browser launch failed: https://link.tidal.com/TESTCODE',
-      '[Tidal] POST https://auth.tidal.com/v1/oauth2/token -> '
-          'HTTP 400: response with testBody',
       r'{"password":"example\"quoted","status":"ok"}',
     ];
 
@@ -72,9 +69,6 @@ void main() {
       '[LastFm] getTokenAndLaunchAuth: Auth URL: '
           'https://www.last.fm/api/auth/?api_key=<redacted>&token=<redacted>',
       '[LastFm] _completeAuth: ERROR - <redacted>',
-      '[Tidal] browser launch failed: link.tidal.com/<redacted>',
-      '[Tidal] POST https://auth.tidal.com/v1/oauth2/token -> '
-          'HTTP 400: <redacted>',
       '{"password":"<redacted>","status":"ok"}',
     ]);
     expect(sanitized.map(redactSensitiveLogText), sanitized);

@@ -19,8 +19,6 @@ String? networkProtocolDisplayName(String? protocol) {
       return 'UPnP';
     case NetworkProtocol.smb:
       return 'SMB';
-    case NetworkProtocol.tidal:
-      return 'Tidal';
     default:
       return null;
   }
