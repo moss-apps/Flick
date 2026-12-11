@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:flick/core/theme/app_theme.dart';
+import 'package:flick/features/player/widgets/player_layout_profile_preview.dart';
 import 'package:flick/features/player/widgets/player_layout_sheet.dart';
 import 'package:flick/features/player/widgets/song_metadata_sheet.dart';
 import 'package:flick/features/player/widgets/speed_bottom_sheet.dart';
@@ -95,6 +96,98 @@ void main() {
     }
   }
 
+  testWidgets('landscape preview follows artwork side and lyrics target', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1280, 800);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      host(
+        PlayerLayoutSheet(
+          playerService: _Player(),
+          initialMode: PlayerScreenMode.immersive,
+          onModeChanged: (_) async {},
+          song: null,
+        ),
+        kFallbackLocale,
+        1,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final preview = find.byType(PlayerLayoutProfilePreview);
+    final title = find.descendant(
+      of: preview,
+      matching: find.text(l10n.layoutPreviewSongTitle),
+    );
+    final lyrics = find.descendant(
+      of: preview,
+      matching: find.text(l10n.lyrics),
+    );
+    final artworkLeft = find
+        .widgetWithText(ChoiceChip, l10n.playerPaneLeft)
+        .first;
+    final artworkRight = find
+        .widgetWithText(ChoiceChip, l10n.playerPaneRight)
+        .first;
+    final lyricsOnArt = find.widgetWithText(ChoiceChip, l10n.lyricsOnAlbumArt);
+    final lyricsOnInfo = find.widgetWithText(ChoiceChip, l10n.lyricsOnSongInfo);
+    final toggle = find.byTooltip(l10n.lyricsPreview);
+
+    Future<void> choose(Finder chip) async {
+      await tester.ensureVisible(chip);
+      await tester.pumpAndSettle();
+      await tester.tap(chip);
+      await tester.pumpAndSettle();
+    }
+
+    expect(
+      tester.getCenter(title).dx,
+      greaterThan(tester.getCenter(preview).dx),
+    );
+    expect(lyrics, findsNothing);
+    await choose(artworkRight);
+    expect(tester.getCenter(title).dx, lessThan(tester.getCenter(preview).dx));
+
+    await choose(lyricsOnArt);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(title, findsOneWidget);
+    expect(
+      tester.getCenter(lyrics).dx,
+      greaterThan(tester.getCenter(preview).dx),
+    );
+    expect(tester.getCenter(title).dx, lessThan(tester.getCenter(preview).dx));
+
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(lyrics, findsNothing);
+    expect(tester.getCenter(title).dx, lessThan(tester.getCenter(preview).dx));
+
+    // Replacing song info keeps the artwork on its side and puts the lyrics
+    // in the controls pane opposite it.
+    await choose(artworkLeft);
+    await choose(lyricsOnInfo);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(title, findsNothing);
+    expect(
+      tester.getCenter(lyrics).dx,
+      greaterThan(tester.getCenter(preview).dx),
+    );
+
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(lyrics, findsNothing);
+    expect(
+      tester.getCenter(title).dx,
+      greaterThan(tester.getCenter(preview).dx),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('short landscape utility sheets remain scrollable at 2x text', (
     tester,
   ) async {
@@ -123,7 +216,9 @@ void main() {
       expect(tester.takeException(), isNull, reason: '${child.runtimeType}');
       // Do not drag across a slider: its end callback deliberately closes the
       // modal in production, while this fixture hosts each surface directly.
-      final scroll = tester.state<ScrollableState>(find.byType(Scrollable).first);
+      final scroll = tester.state<ScrollableState>(
+        find.byType(Scrollable).first,
+      );
       scroll.position.jumpTo(scroll.position.maxScrollExtent);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);

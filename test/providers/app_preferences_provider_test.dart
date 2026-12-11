@@ -46,15 +46,27 @@ void main() {
       expect(artworkPortrait.titleAlignment, PlayerTextAlignment.center);
       expect(artworkLandscape.titleAlignment, PlayerTextAlignment.left);
       expect(immersiveLandscape.leftAction, PlayerActionButton.queue);
+      expect(artworkLandscape.artworkSide, PlayerPaneSide.left);
+      expect(artworkLandscape.lyricsPlacement, PlayerLyricsPlacement.albumArt);
+      final olderProfile = PlayerLayoutProfile.fromJson(
+        artworkLandscape.toJson()
+          ..remove('artworkSide')
+          ..remove('lyricsPlacement'),
+      );
+      expect(olderProfile, artworkLandscape);
 
       final customLandscape = artworkLandscape.copyWith(
         titleScale: 0.5,
         artistAlignment: PlayerTextAlignment.right,
         progressWidthScale: 0.45,
+        artworkSide: PlayerPaneSide.right,
       );
       final customImmersive = immersivePortrait.copyWith(
         showAlbum: true,
         timeMode: PlayerTimeMode.elapsedRemaining,
+      );
+      final customImmersiveLandscape = immersiveLandscape.copyWith(
+        lyricsPlacement: PlayerLyricsPlacement.songInfo,
       );
       await notifier.setPlayerLayoutProfile(
         artwork,
@@ -65,6 +77,11 @@ void main() {
         immersive,
         portrait,
         customImmersive,
+      );
+      await notifier.setPlayerLayoutProfile(
+        immersive,
+        landscape,
+        customImmersiveLandscape,
       );
 
       final restored = ProviderContainer();
@@ -86,7 +103,7 @@ void main() {
       );
       expect(
         preferences.playerLayoutProfileFor(immersive, landscape),
-        immersiveLandscape,
+        customImmersiveLandscape,
       );
 
       await restoredNotifier.resetPlayerLayoutProfile(artwork, landscape);
@@ -100,6 +117,10 @@ void main() {
       expect(
         afterReset.playerLayoutProfileFor(immersive, portrait),
         customImmersive,
+      );
+      expect(
+        afterReset.playerLayoutProfileFor(immersive, landscape),
+        customImmersiveLandscape,
       );
     },
   );
