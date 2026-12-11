@@ -218,6 +218,60 @@ void main() {
     expect(find.text('roomy'), findsOneWidget);
   });
 
+  testWidgets('compact landscape pins actions above playback', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(914, 411);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    for (final artwork in [false, true]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: LandscapePlayerLayout(
+              artworkCard: artwork,
+              compactHeader: const SizedBox(
+                key: ValueKey('header'),
+                height: 48,
+                child: Text('Header'),
+              ),
+              stage: const ColoredBox(color: Colors.blue),
+              identity: const SizedBox(
+                key: ValueKey('identity'),
+                height: 56,
+                child: Text('Title and artist'),
+              ),
+              actions: const SizedBox(
+                key: ValueKey('actions'),
+                height: 48,
+                child: Text('Actions'),
+              ),
+              playback: const SizedBox(
+                key: ValueKey('playback'),
+                height: 100,
+                child: Text('Playback'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      final header = tester.getRect(find.byKey(const ValueKey('header')));
+      final identity = tester.getRect(find.byKey(const ValueKey('identity')));
+      final actions = tester.getRect(find.byKey(const ValueKey('actions')));
+      final playback = tester.getRect(find.byKey(const ValueKey('playback')));
+
+      // The quick actions should hug the playback block while the identity
+      // keeps its position above them.
+      expect(playback.top - actions.bottom, closeTo(10, 0.01));
+      expect(actions.top, greaterThan(411 / 2));
+      expect(header.bottom, lessThanOrEqualTo(identity.top));
+      expect(identity.bottom, lessThanOrEqualTo(actions.top));
+      expect(playback.bottom, lessThanOrEqualTo(411));
+      expect(tester.takeException(), isNull);
+    }
+  });
+
   testWidgets('compact artwork card moves details with content placement', (
     tester,
   ) async {
@@ -257,28 +311,28 @@ void main() {
     }
 
     await pump(0);
-    final centeredIdentity = tester.getRect(
+    final restingIdentity = tester.getRect(
       find.byKey(const ValueKey('identity')),
     );
-    final centeredActions = tester.getRect(find.text('Actions'));
+    final restingActions = tester.getRect(find.text('Actions'));
     final playback = tester.getRect(find.byKey(const ValueKey('playback')));
 
-    await pump(24);
+    await pump(12);
     final loweredIdentity = tester.getRect(
       find.byKey(const ValueKey('identity')),
     );
     final loweredActions = tester.getRect(find.text('Actions'));
-    expect(loweredIdentity.top - centeredIdentity.top, closeTo(24, 0.01));
-    expect(loweredActions.top - centeredActions.top, closeTo(24, 0.01));
+    expect(loweredIdentity.top - restingIdentity.top, closeTo(12, 0.01));
+    expect(loweredActions.top, restingActions.top);
     expect(tester.getRect(find.byKey(const ValueKey('playback'))), playback);
     await tester.tap(find.byKey(const ValueKey('identity')));
     expect(taps, 1);
 
-    await pump(-24);
+    await pump(-12);
     final raisedIdentity = tester.getRect(
       find.byKey(const ValueKey('identity')),
     );
-    expect(raisedIdentity.top - centeredIdentity.top, closeTo(-24, 0.01));
+    expect(raisedIdentity.top - restingIdentity.top, closeTo(-12, 0.01));
     expect(tester.takeException(), isNull);
   });
 
