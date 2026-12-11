@@ -1,4 +1,4 @@
-import 'package:flick/widgets/common/flick_dialog.dart';
+  import 'package:flick/widgets/common/flick_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flick/core/theme/flick_outline.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
