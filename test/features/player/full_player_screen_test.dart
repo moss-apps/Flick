@@ -313,13 +313,10 @@ void main() {
         final providers = ProviderScope.containerOf(home.currentContext!);
         await providers
             .read(appPreferencesProvider.notifier)
-            .setArtworkCardVerticalOffset(24);
+            .setArtworkCardVerticalOffset(12);
         await tester.pumpAndSettle();
-        expect(tester.getRect(title).top, closeTo(centeredTitle.top + 24, 0.5));
-        expect(
-          tester.getRect(actionRow).top,
-          closeTo(centeredActions.top + 24, 0.5),
-        );
+        expect(tester.getRect(title).top, closeTo(centeredTitle.top + 12, 0.5));
+        expect(tester.getRect(actionRow).top, centeredActions.top);
         await providers
             .read(appPreferencesProvider.notifier)
             .setArtworkCardVerticalOffset(0);

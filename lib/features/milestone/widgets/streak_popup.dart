@@ -78,11 +78,11 @@ class _StreakPopupState extends State<StreakPopup>
   /// Tier accent (bronze/silver/gold) once a streak tier is met, else the
   /// neutral app accent — keeps short streaks monochrome.
   Color get _tierColor =>
-      MilestoneCategory.dayStreak.tierColorFor(widget.streak) ?? AppColors.accent;
+      MilestoneCategory.dayStreak.tierColorFor(widget.streak) ??
+      AppColors.accent;
 
   /// How many streak tiers are met (0–3). Scales highlight intensity.
-  int get _tierCount =>
-      MilestoneCategory.dayStreak.tierCountFor(widget.streak);
+  int get _tierCount => MilestoneCategory.dayStreak.tierCountFor(widget.streak);
 
   /// Index in the 7-day window of the cell representing today (rightmost).
   int get _todayIndex => _window - 1;
@@ -103,37 +103,132 @@ class _StreakPopupState extends State<StreakPopup>
     return l10n.incredibleOverAMonthOfDaily;
   }
 
+  /// The surface can only use the screen minus the dialog's 40/24 inset.
+  static const _dialogHorizontalInset = 40.0;
+  static const _dialogVerticalInset = 24.0;
+
+  /// Below these heights the full celebration stack stops fitting a single
+  /// screen, so the popup condenses (and, in landscape, splits in two columns).
+  static const _compactHeight = 560.0;
+  static const _tightHeight = 320.0;
+
   @override
   Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    final landscape = media.size.width > media.size.height;
+    final availableWidth = media.size.width - _dialogHorizontalInset * 2;
+    final availableHeight = media.size.height - _dialogVerticalInset * 2;
+    final compact = availableHeight < _compactHeight;
+    final tight = availableHeight < _tightHeight;
+
+    final surfaceWidth = availableWidth < (landscape ? 520.0 : 340.0)
+        ? availableWidth
+        : (landscape ? 520.0 : 340.0);
+
+    final EdgeInsets padding;
+    if (tight) {
+      padding = const EdgeInsets.all(AppConstants.spacingSm);
+    } else if (compact) {
+      padding = const EdgeInsets.all(AppConstants.spacingMd);
+    } else {
+      padding = const EdgeInsets.fromLTRB(
+        AppConstants.spacingLg,
+        AppConstants.spacingXl,
+        AppConstants.spacingLg,
+        AppConstants.spacingLg,
+      );
+    }
+
     return Dialog(
       backgroundColor: Colors.transparent,
       elevation: 0,
-      child: FlickDialogSurface(
-        width: 340,
-        padding: const EdgeInsets.fromLTRB(
-          AppConstants.spacingLg,
-          AppConstants.spacingXl,
-          AppConstants.spacingLg,
-          AppConstants.spacingLg,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            _buildFlameIcon(),
-            const SizedBox(height: AppConstants.spacingLg),
-            _buildHeader(context),
-            const SizedBox(height: AppConstants.spacingXl),
-            _buildDayRow(),
-            const SizedBox(height: AppConstants.spacingLg),
-            _buildMessage(context),
-            const SizedBox(height: AppConstants.spacingLg),
-            _buildContinueButton(context),
-            const SizedBox(height: AppConstants.spacingXs),
-            _buildSnoozeButton(context),
-          ],
+      insetPadding: const EdgeInsets.symmetric(
+        horizontal: _dialogHorizontalInset,
+        vertical: _dialogVerticalInset,
+      ),
+      // The celebration card is not scrollable, so cap runaway text scaling
+      // to keep the day grid, message and actions on one screen.
+      child: MediaQuery.withClampedTextScaling(
+        maxScaleFactor: compact ? 1.2 : 1.3,
+        child: FlickDialogSurface(
+          width: surfaceWidth,
+          padding: padding,
+          child: landscape
+              ? _buildWideLayout(context, compact: compact, tight: tight)
+              : _buildTallLayout(context, compact: compact),
         ),
       ),
+    );
+  }
+
+  Widget _buildTallLayout(BuildContext context, {required bool compact}) {
+    final gap = compact ? AppConstants.spacingSm : AppConstants.spacingLg;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (!compact) ...[
+          Center(child: _buildFlameIcon()),
+          const SizedBox(height: AppConstants.spacingLg),
+        ],
+        _buildHeader(context, compact: compact),
+        SizedBox(
+          height: compact ? AppConstants.spacingSm : AppConstants.spacingXl,
+        ),
+        _buildDayRow(compact: compact),
+        SizedBox(height: gap),
+        _buildMessage(context, compact: compact),
+        SizedBox(height: gap),
+        _buildContinueButton(context, compact: compact),
+        const SizedBox(height: AppConstants.spacingXs),
+        _buildSnoozeButton(context, compact: compact),
+      ],
+    );
+  }
+
+  /// Landscape phones are too short for the stacked card: put the streak
+  /// identity and day grid on the left, the message and actions on the right.
+  Widget _buildWideLayout(
+    BuildContext context, {
+    required bool compact,
+    required bool tight,
+  }) {
+    final gap = tight ? AppConstants.spacingXs : AppConstants.spacingMd;
+    // Keep the split as a Flex so the header stays the only Row grouping the
+    // streak count and its label.
+    return Flex(
+      direction: Axis.horizontal,
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        SizedBox(
+          width: 210,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (!compact) ...[
+                Center(child: _buildFlameIcon()),
+                const SizedBox(height: AppConstants.spacingMd),
+              ],
+              _buildHeader(context, compact: compact),
+              SizedBox(height: gap),
+              _buildDayRow(compact: compact),
+            ],
+          ),
+        ),
+        SizedBox(width: gap),
+        Expanded(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _buildMessage(context, compact: compact),
+              SizedBox(height: gap),
+              _buildActionRow(context, compact: compact, tight: tight),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
@@ -165,50 +260,48 @@ class _StreakPopupState extends State<StreakPopup>
                 ),
               ],
             ),
-            child: Icon(
-              LucideIcons.flame,
-              size: 30,
-              color: _tierColor,
-            ),
+            child: Icon(LucideIcons.flame, size: 30, color: _tierColor),
           ),
         );
       },
     );
   }
 
-  Widget _buildHeader(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
+  Widget _buildHeader(BuildContext context, {required bool compact}) {
+    final textTheme = Theme.of(context).textTheme;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.baseline,
+      textBaseline: TextBaseline.alphabetic,
+      mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.baseline,
-          textBaseline: TextBaseline.alphabetic,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              '${widget.streak}',
-              style: Theme.of(context).textTheme.displayLarge?.copyWith(
+        Text(
+          '${widget.streak}',
+          style: (compact ? textTheme.headlineLarge : textTheme.displayLarge)
+              ?.copyWith(
+                fontSize: compact ? 30 : null,
                 fontWeight: FontWeight.w700,
                 // Highlight the count in the tier color once a streak tier
                 // is met; plain white below that.
                 color: _tierCount > 0 ? _tierColor : AppColors.textPrimary,
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),
-            ),
-            const SizedBox(width: AppConstants.spacingSm),
-            Text(
-              l10n.englishForFilipino.dayStreak,
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                color: AppColors.textSecondary,
-              ),
-            ),
-          ],
+        ),
+        const SizedBox(width: AppConstants.spacingSm),
+        Flexible(
+          child: Text(
+            l10n.englishForFilipino.dayStreak,
+            style: (compact ? textTheme.titleSmall : textTheme.titleMedium)
+                ?.copyWith(
+                  fontSize: compact ? 11.5 : null,
+                  color: AppColors.textSecondary,
+                ),
+          ),
         ),
       ],
     );
   }
 
-  Widget _buildDayRow() {
+  Widget _buildDayRow({required bool compact}) {
     final now = DateTime.now();
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -228,6 +321,7 @@ class _StreakPopupState extends State<StreakPopup>
           reveal: _reveal,
           revealStart: _revealStartFor(i),
           pulse: isToday ? _pulse : null,
+          compact: compact,
         );
       }),
     );
@@ -243,18 +337,41 @@ class _StreakPopupState extends State<StreakPopup>
     return start.clamp(0.0, 0.85);
   }
 
-  Widget _buildMessage(BuildContext context) {
+  Widget _buildMessage(BuildContext context, {required bool compact}) {
     return Text(
       _motivationalMessage,
       textAlign: TextAlign.center,
-      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-        color: AppColors.textSecondary,
-        height: 1.4,
-      ),
+      style:
+          (compact
+                  ? Theme.of(context).textTheme.bodySmall
+                  : Theme.of(context).textTheme.bodyMedium)
+              ?.copyWith(
+                color: AppColors.textSecondary,
+                height: compact ? 1.3 : 1.4,
+              ),
     );
   }
 
-  Widget _buildContinueButton(BuildContext context) {
+  Widget _buildActionRow(
+    BuildContext context, {
+    required bool compact,
+    required bool tight,
+  }) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Expanded(
+          child: _buildSnoozeButton(context, compact: compact, tight: tight),
+        ),
+        SizedBox(
+          width: tight ? AppConstants.spacingXs : AppConstants.spacingSm,
+        ),
+        Expanded(child: _buildContinueButton(context, compact: compact)),
+      ],
+    );
+  }
+
+  Widget _buildContinueButton(BuildContext context, {required bool compact}) {
     return SizedBox(
       width: double.infinity,
       child: FilledButton(
@@ -265,38 +382,48 @@ class _StreakPopupState extends State<StreakPopup>
         style: FilledButton.styleFrom(
           backgroundColor: _tierColor,
           foregroundColor: AppColors.background,
-          padding: const EdgeInsets.symmetric(vertical: AppConstants.spacingMd),
+          minimumSize: const Size(0, 48),
+          padding: EdgeInsets.symmetric(
+            horizontal: AppConstants.spacingSm,
+            vertical: compact ? AppConstants.spacingXs : AppConstants.spacingMd,
+          ),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppConstants.radiusMd),
           ),
         ),
         child: Text(
           l10n.englishForFilipino.continueLabel,
+          textAlign: TextAlign.center,
           style: TextStyle(fontWeight: FontWeight.w600),
         ),
       ),
     );
   }
 
-  Widget _buildSnoozeButton(BuildContext context) {
+  Widget _buildSnoozeButton(
+    BuildContext context, {
+    required bool compact,
+    bool tight = false,
+  }) {
     return TextButton(
       onPressed: () {
         Navigator.of(context).pop();
         widget.onSnooze?.call();
       },
       style: TextButton.styleFrom(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppConstants.spacingSm,
-          vertical: AppConstants.spacingXs,
+        padding: EdgeInsets.symmetric(
+          horizontal: tight ? 4 : AppConstants.spacingXs,
+          vertical: tight ? 2 : AppConstants.spacingXs,
         ),
-        minimumSize: const Size(0, 0),
+        minimumSize: const Size(0, 48),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       ),
       child: Text(
         l10n.englishForFilipino.donTShowAgainToday,
+        textAlign: TextAlign.center,
         style: TextStyle(
           color: AppColors.textTertiary,
-          fontSize: 12,
+          fontSize: tight ? 10.5 : (compact ? 11.5 : 12),
         ),
       ),
     );
@@ -313,6 +440,7 @@ class _DayCell extends StatelessWidget {
     required this.glowTier,
     required this.reveal,
     required this.revealStart,
+    required this.compact,
     this.pulse,
   });
 
@@ -324,32 +452,37 @@ class _DayCell extends StatelessWidget {
   final int glowTier;
   final AnimationController reveal;
   final double revealStart;
+  final bool compact;
   final AnimationController? pulse;
 
   @override
   Widget build(BuildContext context) {
+    final boxSize = compact ? 28.0 : 34.0;
+    final labelFontSize = compact ? 9.0 : 11.0;
+    final labelGap = compact ? 2.0 : AppConstants.spacingXs;
+    final iconSize = compact ? 16.0 : 18.0;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(
           letter,
           style: TextStyle(
-            fontSize: 11,
+            fontSize: labelFontSize,
             fontWeight: FontWeight.w600,
             color: isToday ? AppColors.textPrimary : AppColors.textTertiary,
           ),
         ),
-        const SizedBox(height: AppConstants.spacingXs),
+        SizedBox(height: labelGap),
         SizedBox(
-          width: 34,
-          height: 34,
-          child: _buildBox(context),
+          width: boxSize,
+          height: boxSize,
+          child: _buildBox(context, iconSize),
         ),
-        const SizedBox(height: AppConstants.spacingXs),
+        SizedBox(height: labelGap),
         Text(
           '$dayNumber',
           style: TextStyle(
-            fontSize: 11,
+            fontSize: labelFontSize,
             color: isToday ? AppColors.textSecondary : AppColors.textTertiary,
           ),
         ),
@@ -357,7 +490,7 @@ class _DayCell extends StatelessWidget {
     );
   }
 
-  Widget _buildBox(BuildContext context) {
+  Widget _buildBox(BuildContext context, double iconSize) {
     if (!checked) {
       return DecoratedBox(
         decoration: BoxDecoration(
@@ -399,7 +532,11 @@ class _DayCell extends StatelessWidget {
               color: color,
               borderRadius: BorderRadius.circular(AppConstants.radiusSm),
               border: Border.all(
-                color: Color.lerp(color, Colors.white, 0.25)!.withValues(alpha: 0.6),
+                color: Color.lerp(
+                  color,
+                  Colors.white,
+                  0.25,
+                )!.withValues(alpha: 0.6),
                 width: 1,
               ),
               boxShadow: isToday
@@ -415,9 +552,9 @@ class _DayCell extends StatelessWidget {
             child: Center(
               child: FadeTransition(
                 opacity: checkFade,
-                child: const Icon(
+                child: Icon(
                   LucideIcons.check,
-                  size: 18,
+                  size: iconSize,
                   color: AppColors.background,
                 ),
               ),
