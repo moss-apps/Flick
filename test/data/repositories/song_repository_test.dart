@@ -1,6 +1,13 @@
+import 'dart:ffi';
+import 'dart:io';
+
+import 'package:flick/data/entities/song_entity.dart';
 import 'package:flick/data/repositories/song_repository.dart';
 import 'package:flick/models/song.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:isar_community/isar.dart';
+
+import '../../services/isar_core_test_helper.dart';
 
 Song _song({required String artist, String? albumArtist, int? year}) => Song(
   id: artist,
@@ -13,6 +20,76 @@ Song _song({required String artist, String? albumArtist, int? year}) => Song(
 );
 
 void main() {
+  test('artist groups share collaborations and merge case variants', () {
+    final solo = _song(artist: 'Artist A');
+    final collab = _song(artist: 'artist a; Artist B; ARTIST B');
+    final groups = SongRepository.groupSongsByArtist([solo, collab]);
+
+    expect(groups, {
+      'Artist A': [solo, collab],
+      'Artist B': [collab],
+    });
+  });
+
+  final library = findIsarCoreLibrary();
+  test('native artist refresh preserves legacy credits and newer edits', () async {
+    Isar.initializeIsarCore(libraries: {Abi.current(): library!});
+    final dir = await Directory.systemTemp.createTemp('flick_artist_tags');
+    addTearDown(() => dir.delete(recursive: true));
+    final isar = await Isar.open([SongEntitySchema], directory: dir.path);
+    addTearDown(isar.close);
+    final repository = SongRepository(isar: isar);
+
+    SongEntity track(int id) => SongEntity()
+      ..id = id
+      ..filePath = '/music/$id.flac'
+      ..title = 'Track $id'
+      ..artist = 'Artist A'
+      ..albumArtist = 'Album Artist'
+      ..dateAdded = DateTime(2025)
+      ..metadataComplete = true;
+
+    await repository.upsertSongs([
+      track(1),
+      track(2),
+      track(3)..nativeArtists = [],
+      track(4)..hasLocalEdits = true,
+      track(5)..startOffsetMs = 0,
+      track(6)..sourceType = 'smb',
+    ]);
+    final candidates = await repository.getSongsMissingNativeArtistTags(
+      afterId: 0,
+      limit: 24,
+    );
+    expect(candidates.map((track) => track.id), [1, 2]);
+    await repository.updateSongMetadata('/music/2.flac', artist: 'Local Artist');
+
+    await repository.saveRefreshedNativeArtistTags([
+      for (final candidate in candidates)
+        (song: candidate, artists: ['Artist A', 'Artist B']),
+    ]);
+    final recovered = (await repository.getSongById('1'))!;
+    expect(recovered.artist, 'Artist A');
+    expect(recovered.albumArtist, 'Album Artist');
+    expect(recovered.resolvedArtists, ['Artist A', 'Artist B']);
+    expect(await repository.searchSongs('Artist B'), [recovered]);
+    expect((await repository.getSongById('2'))!.resolvedArtists, ['Local Artist']);
+    expect(await repository.getSongCount(), 6);
+    expect(
+      await repository.getSongsMissingNativeArtistTags(afterId: 0, limit: 24),
+      isEmpty,
+    );
+
+    await repository.updateSongMetadata(
+      '/music/1.flac',
+      title: 'Edited title',
+      artist: 'Artist A',
+    );
+    expect((await repository.getSongById('1'))!.resolvedArtists, [
+      'Artist A', 'Artist B',
+    ]);
+  }, skip: library == null ? 'Isar native test library unavailable' : false);
+
   group('SongRepository.albumArtistForSong', () {
     test('literal Various Artists tag falls back to per-track artist', () {
       expect(

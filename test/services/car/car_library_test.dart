@@ -740,6 +740,20 @@ void main() {
       expect(playable.songs, hasLength(3));
     });
 
+    test('a native collaborator is searchable and can be played', () async {
+      final track = song('1', artist: 'Artist A').copyWith(
+        nativeArtists: ['Artist A', 'Artist B'],
+      );
+      final f = Fixture(albums: [albumGroup('Album', 'Artist A', [track])]);
+
+      final result = await f.library.search('artist b');
+      expect(ids(result['tracks']), ['1']);
+      expect(ids(result['artists']), ['Artist B']);
+      final playable = await f.library.resolveVoice('artist b');
+      expect(playable!.context.source, PlaybackSource.artist);
+      expect(playable.songs, [track]);
+    });
+
     test('an exact album plays the album', () async {
       final f = Fixture();
       final playable = await f.library.resolveVoice('Kind of Blue');
