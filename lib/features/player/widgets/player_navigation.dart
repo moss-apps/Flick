@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flick/widgets/common/flick_snackbar.dart';
 import 'package:flick/core/constants/app_constants.dart';
 import 'package:flick/core/navigation/root_navigator.dart';
@@ -9,6 +10,7 @@ import 'package:flick/features/artists/screens/artist_detail_screen.dart';
 import 'package:flick/models/song.dart';
 import 'package:flick/services/player_service.dart';
 import 'package:flick/l10n/l10n.dart';
+import 'package:flick/widgets/common/glass_bottom_sheet.dart';
 
 class PlayerNavigation {
   final PlayerService playerService;
@@ -41,28 +43,60 @@ class PlayerNavigation {
   }
 
   Future<void> openArtistFromSong(BuildContext context, Song song) async {
-    final artistName = song.artist.trim();
-    if (artistName.isEmpty) {
+    final savedSong = await songRepository.getSongById(song.id);
+    if (!context.mounted) return;
+    final artistNames = (savedSong ?? song).resolvedArtists;
+    if (artistNames.isEmpty) {
       ScaffoldMessenger.of(context).showFlickSnackBar(
-        SnackBar(content: Text(l10n.englishForFilipino.artistIsNotAvailableForThis)),
+        SnackBar(
+          content: Text(l10n.englishForFilipino.artistIsNotAvailableForThis),
+        ),
       );
       return;
     }
 
+    var artistName = artistNames.first;
+    if (artistNames.length > 1) {
+      final selected = await GlassBottomSheet.show<String>(
+        context: context,
+        title: l10n.englishForFilipino.goToArtist,
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final name in artistNames)
+              ListTile(
+                leading: const Icon(LucideIcons.userRound),
+                title: Text(name),
+                trailing: const Icon(LucideIcons.chevronRight),
+                onTap: () => Navigator.of(context, rootNavigator: true).pop(name),
+              ),
+          ],
+        ),
+      );
+      if (selected == null || !context.mounted) return;
+      artistName = selected;
+    }
+
     final artistMap = await songRepository.getSongsByArtist();
-    final artistSongs = artistMap[artistName];
+    final artistKey = artistName.toLowerCase();
+    final groupName = artistMap.keys
+        .where((name) => name.toLowerCase() == artistKey)
+        .firstOrNull;
+    final artistSongs = artistMap[groupName];
     if (!context.mounted) return;
 
-    if (artistSongs == null || artistSongs.isEmpty) {
+    if (groupName == null || artistSongs == null || artistSongs.isEmpty) {
       ScaffoldMessenger.of(context).showFlickSnackBar(
-        SnackBar(content: Text(l10n.englishForFilipino.couldNotLoadArtistSongs)),
+        SnackBar(
+          content: Text(l10n.englishForFilipino.couldNotLoadArtistSongs),
+        ),
       );
       return;
     }
 
     final route = MaterialPageRoute<void>(
       builder: (_) => ArtistDetailScreen(
-        artistName: artistName,
+        artistName: groupName,
         songs: artistSongs,
         artistArt: _firstArt(artistSongs),
         artistArtSourcePath: _firstSourcePath(artistSongs),

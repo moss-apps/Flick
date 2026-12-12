@@ -3,6 +3,7 @@ import 'package:flick/core/utils/string_sort_utils.dart';
 import 'package:flick/data/repositories/song_repository.dart';
 import 'package:flick/models/playlist.dart';
 import 'package:flick/models/song.dart';
+import 'package:flick/providers/artist_separation_provider.dart';
 import 'package:flick/providers/playlist_provider.dart';
 import 'package:flick/providers/songs_provider.dart';
 import '../models/global_search_results.dart';
@@ -15,6 +16,8 @@ final globalSearchResultsProvider =
 
   final lower = query.toLowerCase();
 
+  ref.watch(artistSeparationSettingsProvider);
+  ref.watch(libraryChangeRevisionProvider);
   final repo = ref.watch(songRepositoryProvider);
   final allSongs = await repo.getAllSongs();
 
@@ -36,17 +39,9 @@ final globalSearchResultsProvider =
     ..sort((a, b) => compareCaseInsensitive(a.title, b.title));
 
   // --- Artists: distinct artist names where artist contains ---
-  final artistMap = <String, List<Song>>{};
-  for (final s in allSongs) {
-    final artist = s.artist.trim();
-    if (artist.isEmpty) continue;
-    if (!artist.toLowerCase().contains(lower)) continue;
-    artistMap.putIfAbsent(artist, () => []).add(s);
-  }
-  for (final list in artistMap.values) {
-    list.sort((a, b) => compareCaseInsensitive(a.title, b.title));
-  }
-  final artists = artistMap.entries.toList()
+  final artists = SongRepository.groupSongsByArtist(allSongs).entries
+    .where((entry) => entry.key.toLowerCase().contains(lower))
+    .toList()
     ..sort((a, b) => compareCaseInsensitive(a.key, b.key));
 
   // --- Album Artists: distinct resolved albumArtist ---

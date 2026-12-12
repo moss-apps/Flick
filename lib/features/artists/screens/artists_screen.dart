@@ -13,6 +13,7 @@ import 'package:flick/models/song.dart';
 import 'package:flick/data/repositories/song_repository.dart';
 import 'package:flick/features/artists/screens/artist_detail_screen.dart';
 import 'package:flick/features/player/widgets/ambient_background.dart';
+import 'package:flick/providers/artist_separation_provider.dart';
 import 'package:flick/providers/providers.dart';
 import 'package:flick/services/artist_artwork_service.dart';
 import 'package:flick/services/player_service.dart';
@@ -201,6 +202,11 @@ class _ArtistsScreenState extends ConsumerState<ArtistsScreen> {
     // covers appear without needing a scroll to rebuild each tile.
     ref.listen(libraryChangeRevisionProvider, (previous, next) {
       if (next.hasValue) _loadArtists();
+    });
+    // Separator, custom-separator, and exception changes take effect from the
+    // stored credits without a rescan; rebuild the grouped list in place.
+    ref.listen(artistSeparationSettingsProvider, (previous, next) {
+      if (previous != next) _loadArtists();
     });
 
     return Scaffold(
