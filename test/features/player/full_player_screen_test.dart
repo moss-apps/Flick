@@ -845,7 +845,11 @@ void main() {
         });
 
         await tester.tapAt(const Offset(250, 200));
+        await Future<void>.delayed(const Duration(milliseconds: 150));
+        await tester.pump();
+        expect(find.byType(PortraitArtworkFlight), findsOneWidget);
         await tester.pumpAndSettle();
+        expect(find.byType(PortraitArtworkFlight), findsNothing);
         expect(find.byType(PlayerControls), findsNothing);
         expect(aperture, findsNothing);
         expect(fluid, findsNothing);
@@ -853,12 +857,26 @@ void main() {
         expect(calls.last.arguments, {'request': request});
 
         await tester.tapAt(const Offset(250, 200));
+        await tester.pump();
+        expect(find.byType(PortraitArtworkFlight), findsOneWidget);
         await tester.pumpAndSettle();
+        expect(find.byType(PortraitArtworkFlight), findsNothing);
         expect(find.byType(PlayerControls), findsOneWidget);
         expect(aperture, findsOneWidget);
         expect(fluid, findsOneWidget);
         expect(calls.last.method, 'start');
         expect(calls.last.arguments['request'], isNot(request));
+
+        // A tap on the Fluid field outside the curved artwork toggles the
+        // full view immediately instead of flying the cover.
+        await tester.tapAt(const Offset(20, 660));
+        await tester.pump();
+        expect(find.byType(PortraitArtworkFlight), findsNothing);
+        expect(find.byType(PlayerControls), findsNothing);
+
+        await tester.tapAt(const Offset(250, 200));
+        await tester.pumpAndSettle();
+        expect(find.byType(PlayerControls), findsOneWidget);
 
         final preferences = ProviderScope.containerOf(
           tester.element(find.byType(FullPlayerScreen)),

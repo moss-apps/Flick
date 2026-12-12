@@ -63,6 +63,34 @@ void main() {
     }
   });
 
+  test('artwork taps follow the curved aperture', () {
+    const size = Size(500, 1100);
+    expect(
+      PortraitApertureBackground.isArtworkTap(size, const Offset(250, 600)),
+      isTrue,
+    );
+    expect(
+      PortraitApertureBackground.isArtworkTap(size, const Offset(250, 700)),
+      isFalse,
+    );
+    expect(
+      PortraitApertureBackground.isArtworkTap(size, const Offset(2, 540)),
+      isTrue,
+    );
+    expect(
+      PortraitApertureBackground.isArtworkTap(size, const Offset(2, 560)),
+      isFalse,
+    );
+    expect(
+      PortraitApertureBackground.isArtworkTap(size, const Offset(250, -1)),
+      isFalse,
+    );
+    expect(
+      PortraitApertureBackground.isArtworkTap(size, const Offset(501, 300)),
+      isFalse,
+    );
+  });
+
   testWidgets('zoomed covers fill the aperture without distortion', (
     tester,
   ) async {
