@@ -5318,6 +5318,91 @@ class AppLocalizationsEn extends AppLocalizations {
   String get metadata => 'Metadata';
 
   @override
+  String get multiArtistSupport => 'Multi-Artist Support';
+
+  @override
+  String get artistGrouping => 'Artist Grouping';
+
+  @override
+  String get recognizeMultipleArtists => 'Recognize Multiple Artists';
+
+  @override
+  String get recognizeMultipleArtistsSubtitle =>
+      'Group collaborations under each credited artist. Your files and tags stay unchanged.';
+
+  @override
+  String get artistSeparators => 'Artist Separators';
+
+  @override
+  String get artistSeparatorsSubtitle =>
+      'Choose which separators split one credit into several artists.';
+
+  @override
+  String get separatorSemicolon => 'Semicolon (;)';
+
+  @override
+  String get separatorComma => 'Comma (,)';
+
+  @override
+  String get separatorFeaturing => 'Featuring (feat. / ft.)';
+
+  @override
+  String get separatorAmpersand => 'Ampersand (&)';
+
+  @override
+  String get separatorSlash => 'Slash (/)';
+
+  @override
+  String get separatorPlus => 'Plus (+)';
+
+  @override
+  String get customSeparators => 'Custom Separators';
+
+  @override
+  String get customSeparatorsSubtitle =>
+      'Additional separators, one per entry.';
+
+  @override
+  String get addCustomSeparator => 'Add Custom Separator';
+
+  @override
+  String get customSeparatorHint => 'Enter a separator';
+
+  @override
+  String get noCustomSeparators => 'No custom separators';
+
+  @override
+  String get artistNameExceptions => 'Artist Name Exceptions';
+
+  @override
+  String get artistNameExceptionsSubtitle =>
+      'Names containing a separator that must stay whole.';
+
+  @override
+  String get addArtistNameException => 'Add Artist Name';
+
+  @override
+  String get artistNameExceptionHint => 'e.g. Tyler, The Creator';
+
+  @override
+  String get noArtistNameExceptions => 'No exceptions';
+
+  @override
+  String get multiArtistLibraryOnly =>
+      'These settings only change how Flick groups your library. Audio files are not modified.';
+
+  @override
+  String get resetMultiArtistSettings => 'Reset to Defaults';
+
+  @override
+  String get resetMultiArtistSettingsSubtitle =>
+      'Restore semicolon grouping and clear custom separators and exceptions.';
+
+  @override
+  String get resetMultiArtistSettingsMessage =>
+      'This only resets artist grouping preferences. Your library and audio files are not changed.';
+
+  @override
   String get metropolitan => 'Metropolitan';
 
   @override

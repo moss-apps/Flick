@@ -4941,6 +4941,84 @@ class AppLocalizationsZh extends AppLocalizations {
   String get metadata => '元数据';
 
   @override
+  String get multiArtistSupport => '多位艺术家支持';
+
+  @override
+  String get artistGrouping => '艺术家分组';
+
+  @override
+  String get recognizeMultipleArtists => '识别多位艺术家';
+
+  @override
+  String get recognizeMultipleArtistsSubtitle => '将合作曲目归入每位参与艺术家。你的文件和标签保持不变。';
+
+  @override
+  String get artistSeparators => '艺术家分隔符';
+
+  @override
+  String get artistSeparatorsSubtitle => '选择用于将一条署名拆分为多位艺术家的分隔符。';
+
+  @override
+  String get separatorSemicolon => '分号 (;)';
+
+  @override
+  String get separatorComma => '逗号 (,)';
+
+  @override
+  String get separatorFeaturing => '合作 (feat. / ft.)';
+
+  @override
+  String get separatorAmpersand => '& 符号 (&)';
+
+  @override
+  String get separatorSlash => '斜杠 (/)';
+
+  @override
+  String get separatorPlus => '加号 (+)';
+
+  @override
+  String get customSeparators => '自定义分隔符';
+
+  @override
+  String get customSeparatorsSubtitle => '其他分隔符，每项一个。';
+
+  @override
+  String get addCustomSeparator => '添加自定义分隔符';
+
+  @override
+  String get customSeparatorHint => '输入分隔符';
+
+  @override
+  String get noCustomSeparators => '没有自定义分隔符';
+
+  @override
+  String get artistNameExceptions => '艺术家名称例外';
+
+  @override
+  String get artistNameExceptionsSubtitle => '含有分隔符但必须保持完整的名称。';
+
+  @override
+  String get addArtistNameException => '添加艺术家名称';
+
+  @override
+  String get artistNameExceptionHint => '例如 Tyler, The Creator';
+
+  @override
+  String get noArtistNameExceptions => '没有例外';
+
+  @override
+  String get multiArtistLibraryOnly => '这些设置只会改变 Flick 对音乐库的分组方式。不会修改音频文件。';
+
+  @override
+  String get resetMultiArtistSettings => '恢复默认';
+
+  @override
+  String get resetMultiArtistSettingsSubtitle => '恢复分号分组并清除自定义分隔符和例外。';
+
+  @override
+  String get resetMultiArtistSettingsMessage => '这只会重置艺术家分组偏好。你的音乐库和音频文件不会改变。';
+
+  @override
   String get metropolitan => '大都会';
 
   @override

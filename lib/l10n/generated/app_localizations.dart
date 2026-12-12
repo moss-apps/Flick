@@ -9066,6 +9066,162 @@ abstract class AppLocalizations {
   /// **'Metadata'**
   String get metadata;
 
+  /// No description provided for @multiArtistSupport.
+  ///
+  /// In en, this message translates to:
+  /// **'Multi-Artist Support'**
+  String get multiArtistSupport;
+
+  /// No description provided for @artistGrouping.
+  ///
+  /// In en, this message translates to:
+  /// **'Artist Grouping'**
+  String get artistGrouping;
+
+  /// No description provided for @recognizeMultipleArtists.
+  ///
+  /// In en, this message translates to:
+  /// **'Recognize Multiple Artists'**
+  String get recognizeMultipleArtists;
+
+  /// No description provided for @recognizeMultipleArtistsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Group collaborations under each credited artist. Your files and tags stay unchanged.'**
+  String get recognizeMultipleArtistsSubtitle;
+
+  /// No description provided for @artistSeparators.
+  ///
+  /// In en, this message translates to:
+  /// **'Artist Separators'**
+  String get artistSeparators;
+
+  /// No description provided for @artistSeparatorsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose which separators split one credit into several artists.'**
+  String get artistSeparatorsSubtitle;
+
+  /// No description provided for @separatorSemicolon.
+  ///
+  /// In en, this message translates to:
+  /// **'Semicolon (;)'**
+  String get separatorSemicolon;
+
+  /// No description provided for @separatorComma.
+  ///
+  /// In en, this message translates to:
+  /// **'Comma (,)'**
+  String get separatorComma;
+
+  /// No description provided for @separatorFeaturing.
+  ///
+  /// In en, this message translates to:
+  /// **'Featuring (feat. / ft.)'**
+  String get separatorFeaturing;
+
+  /// No description provided for @separatorAmpersand.
+  ///
+  /// In en, this message translates to:
+  /// **'Ampersand (&)'**
+  String get separatorAmpersand;
+
+  /// No description provided for @separatorSlash.
+  ///
+  /// In en, this message translates to:
+  /// **'Slash (/)'**
+  String get separatorSlash;
+
+  /// No description provided for @separatorPlus.
+  ///
+  /// In en, this message translates to:
+  /// **'Plus (+)'**
+  String get separatorPlus;
+
+  /// No description provided for @customSeparators.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom Separators'**
+  String get customSeparators;
+
+  /// No description provided for @customSeparatorsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Additional separators, one per entry.'**
+  String get customSeparatorsSubtitle;
+
+  /// No description provided for @addCustomSeparator.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Custom Separator'**
+  String get addCustomSeparator;
+
+  /// No description provided for @customSeparatorHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a separator'**
+  String get customSeparatorHint;
+
+  /// No description provided for @noCustomSeparators.
+  ///
+  /// In en, this message translates to:
+  /// **'No custom separators'**
+  String get noCustomSeparators;
+
+  /// No description provided for @artistNameExceptions.
+  ///
+  /// In en, this message translates to:
+  /// **'Artist Name Exceptions'**
+  String get artistNameExceptions;
+
+  /// No description provided for @artistNameExceptionsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Names containing a separator that must stay whole.'**
+  String get artistNameExceptionsSubtitle;
+
+  /// No description provided for @addArtistNameException.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Artist Name'**
+  String get addArtistNameException;
+
+  /// No description provided for @artistNameExceptionHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. Tyler, The Creator'**
+  String get artistNameExceptionHint;
+
+  /// No description provided for @noArtistNameExceptions.
+  ///
+  /// In en, this message translates to:
+  /// **'No exceptions'**
+  String get noArtistNameExceptions;
+
+  /// No description provided for @multiArtistLibraryOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'These settings only change how Flick groups your library. Audio files are not modified.'**
+  String get multiArtistLibraryOnly;
+
+  /// No description provided for @resetMultiArtistSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset to Defaults'**
+  String get resetMultiArtistSettings;
+
+  /// No description provided for @resetMultiArtistSettingsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore semicolon grouping and clear custom separators and exceptions.'**
+  String get resetMultiArtistSettingsSubtitle;
+
+  /// No description provided for @resetMultiArtistSettingsMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'This only resets artist grouping preferences. Your library and audio files are not changed.'**
+  String get resetMultiArtistSettingsMessage;
+
   /// lib/models/song.dart:335
   ///
   /// In en, this message translates to:
