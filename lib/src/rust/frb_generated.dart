@@ -5034,30 +5034,31 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   AudioFileMetadata dco_decode_audio_file_metadata(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 21)
-      throw Exception('unexpected arr length: expect 21 but see ${arr.length}');
+    if (arr.length != 22)
+      throw Exception('unexpected arr length: expect 22 but see ${arr.length}');
     return AudioFileMetadata(
       path: dco_decode_String(arr[0]),
       title: dco_decode_opt_String(arr[1]),
       artist: dco_decode_opt_String(arr[2]),
-      album: dco_decode_opt_String(arr[3]),
-      durationMs: dco_decode_opt_box_autoadd_u_64(arr[4]),
-      format: dco_decode_String(arr[5]),
-      lastModified: dco_decode_i_64(arr[6]),
-      bitDepth: dco_decode_opt_box_autoadd_u_8(arr[7]),
-      sampleRate: dco_decode_opt_box_autoadd_u_32(arr[8]),
-      bitrate: dco_decode_opt_box_autoadd_u_32(arr[9]),
-      trackNumber: dco_decode_opt_box_autoadd_u_32(arr[10]),
-      trackTotal: dco_decode_opt_box_autoadd_u_32(arr[11]),
-      discNumber: dco_decode_opt_box_autoadd_u_32(arr[12]),
-      discTotal: dco_decode_opt_box_autoadd_u_32(arr[13]),
-      genre: dco_decode_opt_String(arr[14]),
-      year: dco_decode_opt_box_autoadd_u_32(arr[15]),
-      fileSize: dco_decode_u_64(arr[16]),
-      replaygainTrackGain: dco_decode_opt_box_autoadd_f_64(arr[17]),
-      replaygainTrackPeak: dco_decode_opt_box_autoadd_f_64(arr[18]),
-      replaygainAlbumGain: dco_decode_opt_box_autoadd_f_64(arr[19]),
-      replaygainAlbumPeak: dco_decode_opt_box_autoadd_f_64(arr[20]),
+      artists: dco_decode_list_String(arr[3]),
+      album: dco_decode_opt_String(arr[4]),
+      durationMs: dco_decode_opt_box_autoadd_u_64(arr[5]),
+      format: dco_decode_String(arr[6]),
+      lastModified: dco_decode_i_64(arr[7]),
+      bitDepth: dco_decode_opt_box_autoadd_u_8(arr[8]),
+      sampleRate: dco_decode_opt_box_autoadd_u_32(arr[9]),
+      bitrate: dco_decode_opt_box_autoadd_u_32(arr[10]),
+      trackNumber: dco_decode_opt_box_autoadd_u_32(arr[11]),
+      trackTotal: dco_decode_opt_box_autoadd_u_32(arr[12]),
+      discNumber: dco_decode_opt_box_autoadd_u_32(arr[13]),
+      discTotal: dco_decode_opt_box_autoadd_u_32(arr[14]),
+      genre: dco_decode_opt_String(arr[15]),
+      year: dco_decode_opt_box_autoadd_u_32(arr[16]),
+      fileSize: dco_decode_u_64(arr[17]),
+      replaygainTrackGain: dco_decode_opt_box_autoadd_f_64(arr[18]),
+      replaygainTrackPeak: dco_decode_opt_box_autoadd_f_64(arr[19]),
+      replaygainAlbumGain: dco_decode_opt_box_autoadd_f_64(arr[20]),
+      replaygainAlbumPeak: dco_decode_opt_box_autoadd_f_64(arr[21]),
     );
   }
 
@@ -6209,6 +6210,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_path = sse_decode_String(deserializer);
     var var_title = sse_decode_opt_String(deserializer);
     var var_artist = sse_decode_opt_String(deserializer);
+    var var_artists = sse_decode_list_String(deserializer);
     var var_album = sse_decode_opt_String(deserializer);
     var var_durationMs = sse_decode_opt_box_autoadd_u_64(deserializer);
     var var_format = sse_decode_String(deserializer);
@@ -6231,6 +6233,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       path: var_path,
       title: var_title,
       artist: var_artist,
+      artists: var_artists,
       album: var_album,
       durationMs: var_durationMs,
       format: var_format,
@@ -7692,6 +7695,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_String(self.path, serializer);
     sse_encode_opt_String(self.title, serializer);
     sse_encode_opt_String(self.artist, serializer);
+    sse_encode_list_String(self.artists, serializer);
     sse_encode_opt_String(self.album, serializer);
     sse_encode_opt_box_autoadd_u_64(self.durationMs, serializer);
     sse_encode_String(self.format, serializer);
