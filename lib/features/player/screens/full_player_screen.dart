@@ -18,6 +18,7 @@ import 'package:flick/features/player/widgets/player_action_button_row.dart';
 import 'package:flick/features/player/widgets/player_controls.dart';
 import 'package:flick/features/player/widgets/player_layout_sheet.dart';
 import 'package:flick/features/player/widgets/player_navigation.dart';
+import 'package:flick/features/player/widgets/portrait_aperture_background.dart';
 import 'package:flick/features/player/widgets/song_actions_sheet.dart';
 import 'package:flick/features/player/widgets/song_stage.dart';
 import 'package:flick/features/player/widgets/song_stage_carousel.dart';
@@ -782,6 +783,46 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
           );
   }
 
+  Widget _buildImmersiveArtLayer(
+    Song song,
+    Color? albumColor, {
+    required bool animatedArtwork,
+  }) {
+    final placeholder = Container(
+      color: AppColors.background,
+      child: const Center(
+        child: FlickArtworkPlaceholder(size: 96, opacity: 0.35),
+      ),
+    );
+    final hasArtwork = song.albumArt != null || song.filePath != null;
+    return animatedArtwork && hasArtwork
+        ? AnimatedAlbumArt(
+            imagePath: song.albumArt,
+            audioSourcePath: song.filePath,
+            dominantColor: albumColor,
+            placeholder: placeholder,
+            errorWidget: placeholder,
+            albumName: song.album,
+            artistName:
+                (song.albumArtist != null &&
+                    song.albumArtist!.trim().isNotEmpty)
+                ? song.albumArtist
+                : song.artist,
+            representativeSongTitle: song.title,
+            preferVertical: true,
+            // In the standard layout the art card carries Motion Art; only the
+            // immersive full-bleed view needs a second video layer.
+            motionEnabled: _isImmersiveFullView,
+          )
+        : CachedImageWidget(
+            imagePath: song.albumArt,
+            audioSourcePath: song.filePath,
+            fit: BoxFit.cover,
+            placeholder: placeholder,
+            errorWidget: placeholder,
+          );
+  }
+
   Widget _buildImmersiveArtBackground(
     Song song,
     Color? albumColor,
@@ -824,39 +865,11 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
       imageOpacity: 1.0,
       scrimOpacity: 0.0,
     );
-    final placeholder = Container(
-      color: AppColors.background,
-      child: const Center(
-        child: FlickArtworkPlaceholder(size: 96, opacity: 0.35),
-      ),
+    final artLayer = _buildImmersiveArtLayer(
+      song,
+      albumColor,
+      animatedArtwork: animatedArtwork,
     );
-    final hasArtwork = song.albumArt != null || song.filePath != null;
-    final artLayer = animatedArtwork && hasArtwork
-        ? AnimatedAlbumArt(
-            imagePath: song.albumArt,
-            audioSourcePath: song.filePath,
-            dominantColor: albumColor,
-            placeholder: placeholder,
-            errorWidget: placeholder,
-            albumName: song.album,
-            artistName:
-                (song.albumArtist != null &&
-                    song.albumArtist!.trim().isNotEmpty)
-                ? song.albumArtist
-                : song.artist,
-            representativeSongTitle: song.title,
-            preferVertical: true,
-            // In the standard layout the art card carries Motion Art; only the
-            // immersive full-bleed view needs a second video layer.
-            motionEnabled: _isImmersiveFullView,
-          )
-        : CachedImageWidget(
-            imagePath: song.albumArt,
-            audioSourcePath: song.filePath,
-            fit: BoxFit.cover,
-            placeholder: placeholder,
-            errorWidget: placeholder,
-          );
     return Stack(
       children: [
         Positioned.fill(child: artLayer),
@@ -1006,54 +1019,18 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
       );
     }
 
-    final artBackground = _buildImmersiveArtBackground(
-      song,
-      albumColor,
-      bgBlend,
-      animatedArtwork: animatedArtwork,
-      useBlurGradient: useBlurGradient,
-    );
     final windowSize = MediaQuery.sizeOf(context);
-    final landscapeFullView =
-        _playerScreenMode == PlayerScreenMode.immersive &&
-        _isImmersiveFullView &&
-        windowSize.width > windowSize.height;
-
-    // Fluid belongs to the split landscape composition. Expanding the artwork
-    // must keep the sharp cover full-bleed rather than swapping it for fluid.
+    // Fluid uses the curved portrait cut; Color and Blur fall through to
+    // their original full-bleed artwork and gradient.
     if (_playerScreenMode == PlayerScreenMode.immersive &&
         backgroundStyle == ImmersiveBackgroundStyle.fluid &&
-        !landscapeFullView) {
-      final scrimBase = hasAlbumTint
-          ? albumSurface(albumColor, bgBlend * 0.5)
-          : const Color(0xFF07080A);
-      return Stack(
-        children: [
-          Positioned.fill(
-            child: DiffuseWallpaperBackground(fallback: artBackground),
-          ),
-          Positioned.fill(
-            child: IgnorePointer(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      scrimBase.withValues(alpha: 0.58),
-                      scrimBase.withValues(alpha: 0.22),
-                      Colors.transparent,
-                      Colors.transparent,
-                      scrimBase.withValues(alpha: 0.3),
-                      scrimBase.withValues(alpha: 0.82),
-                    ],
-                    stops: const [0.0, 0.14, 0.3, 0.6, 0.8, 1.0],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
+        !_isImmersiveFullView &&
+        !_isLyricsMode &&
+        windowSize.width <= windowSize.height) {
+      return PortraitApertureBackground(
+        song: song,
+        albumColor: albumColor,
+        backgroundBlend: bgBlend,
       );
     }
 
@@ -1095,7 +1072,13 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
       );
     }
 
-    return artBackground;
+    return _buildImmersiveArtBackground(
+      song,
+      albumColor,
+      bgBlend,
+      animatedArtwork: animatedArtwork,
+      useBlurGradient: useBlurGradient,
+    );
   }
 
   // ---------------------------------------------------------------------------
