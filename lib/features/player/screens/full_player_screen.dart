@@ -452,11 +452,14 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
     );
   }
 
-  void _handleImmersiveSceneTap() {
+  void _handleImmersiveSceneTap(
+    Offset globalPosition, {
+    required ImmersiveBackgroundStyle backgroundStyle,
+    required Color? albumColor,
+  }) {
     if (_playerScreenMode != PlayerScreenMode.immersive) return;
-    final isSideLayout = AdaptiveLayout.usePlayerSideLayout(
-      MediaQuery.sizeOf(context),
-    );
+    final size = MediaQuery.sizeOf(context);
+    final isSideLayout = AdaptiveLayout.usePlayerSideLayout(size);
     if (isSideLayout) {
       // Landscape background taps must not replace the cover. Only the
       // artwork itself expands (see _handleLandscapeArtworkTap); while in the
@@ -468,7 +471,37 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
       return;
     }
     if (_isLyricsMode) return;
-    setState(() => _isImmersiveFullView = !_isImmersiveFullView);
+
+    final canFlyAperture =
+        backgroundStyle == ImmersiveBackgroundStyle.fluid &&
+        !_isVisualizationMode &&
+        size.width <= size.height;
+
+    if (_isImmersiveFullView) {
+      if (canFlyAperture) {
+        _startPortraitArtworkFlight(
+          expanding: false,
+          backgroundStyle: backgroundStyle,
+          albumColor: albumColor,
+        );
+      } else {
+        setState(() => _isImmersiveFullView = false);
+        _refreshImmersiveFullViewTimer();
+      }
+      return;
+    }
+
+    if (canFlyAperture &&
+        PortraitApertureBackground.isArtworkTap(size, globalPosition)) {
+      _startPortraitArtworkFlight(
+        expanding: true,
+        backgroundStyle: backgroundStyle,
+        albumColor: albumColor,
+      );
+      return;
+    }
+
+    setState(() => _isImmersiveFullView = true);
     _refreshImmersiveFullViewTimer();
   }
 
@@ -490,6 +523,116 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
       song: song,
       albumColor: albumColor,
     );
+  }
+
+  Future<void> _startPortraitArtworkFlight({
+    required bool expanding,
+    required ImmersiveBackgroundStyle backgroundStyle,
+    Color? albumColor,
+  }) async {
+    if (_artworkFlightEntry != null || _artworkFlightStarting) return;
+    if (_playerScreenMode != PlayerScreenMode.immersive ||
+        backgroundStyle != ImmersiveBackgroundStyle.fluid ||
+        _isLyricsMode ||
+        AdaptiveLayout.usePlayerSideLayout(MediaQuery.sizeOf(context))) {
+      return;
+    }
+    final currentSong = _playerService.currentSongNotifier.value;
+    if (currentSong == null) return;
+
+    final initialSize = MediaQuery.sizeOf(context);
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final decodeWidth = math.max(1, (initialSize.width * dpr).round());
+    final decodeHeight = math.max(1, (initialSize.height * dpr).round());
+
+    if (expanding) {
+      final artPath = currentSong.albumArt;
+      if (artPath != null &&
+          artPath.isNotEmpty &&
+          !artPath.startsWith('http')) {
+        _artworkFlightStarting = true;
+        try {
+          await Future.any<void>([
+            precacheImage(
+              BoundedArtworkImage(
+                path: artPath,
+                maxWidth: decodeWidth,
+                maxHeight: decodeHeight,
+              ),
+              context,
+              onError: (_, __) {},
+            ),
+            Future<void>.delayed(const Duration(milliseconds: 120)),
+          ]);
+        } finally {
+          _artworkFlightStarting = false;
+        }
+        if (!mounted ||
+            _artworkFlightEntry != null ||
+            _isImmersiveFullView ||
+            _playerScreenMode != PlayerScreenMode.immersive ||
+            _isLyricsMode ||
+            AdaptiveLayout.usePlayerSideLayout(MediaQuery.sizeOf(context)) ||
+            ImmersiveBackgroundStyleX.fromStorageValue(
+                  ref.read(appPreferencesProvider).immersiveBackgroundStyle,
+                ) !=
+                ImmersiveBackgroundStyle.fluid ||
+            _playerService.currentSongNotifier.value?.id != currentSong.id) {
+          return;
+        }
+      }
+    }
+
+    final size = MediaQuery.sizeOf(context);
+    if (size.width > size.height) return;
+    final apertureRect = PortraitApertureBackground.artworkRectFor(size);
+    final fullRect = Offset.zero & size;
+    final curveDepth = PortraitApertureBackground.artworkCurveDepthFor(size);
+    final backgroundBlend = ref.read(albumColorModeProvider).backgroundBlend;
+
+    if (!expanding) {
+      setState(() => _isImmersiveFullView = false);
+      _refreshImmersiveFullViewTimer();
+    }
+
+    late final OverlayEntry entry;
+    entry = OverlayEntry(
+      builder: (_) {
+        return PortraitArtworkFlight(
+          song: currentSong,
+          from: expanding ? apertureRect : fullRect,
+          to: expanding ? fullRect : apertureRect,
+          curveDepth: curveDepth,
+          expanding: expanding,
+          albumColor: albumColor,
+          backgroundBlend: backgroundBlend,
+          decodeWidth: decodeWidth,
+          decodeHeight: decodeHeight,
+          onCompleted: () {
+            if (!mounted) {
+              _removeArtworkFlight();
+              return;
+            }
+            if (expanding) {
+              setState(() => _isImmersiveFullView = true);
+              _refreshImmersiveFullViewTimer();
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted && _artworkFlightEntry == entry) {
+                  _removeArtworkFlight();
+                }
+              });
+            } else if (_artworkFlightEntry == entry) {
+              _removeArtworkFlight();
+            }
+          },
+        );
+      },
+    );
+    _artworkFlightEntry = entry;
+    Overlay.of(context, rootOverlay: true).insert(entry);
+    if (expanding) {
+      _immersiveFullViewTimer?.cancel();
+    }
   }
 
   Rect _landscapeArtworkRect(PlayerPaneSide side) {
@@ -1516,7 +1659,11 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
             // Outer vertical-dismiss gesture (kept). Horizontal is now inside carousel.
             return GestureDetector(
               behavior: HitTestBehavior.translucent,
-              onTap: _handleImmersiveSceneTap,
+              onTapUp: (details) => _handleImmersiveSceneTap(
+                details.globalPosition,
+                backgroundStyle: immersiveBackgroundStyle,
+                albumColor: albumColor,
+              ),
               onVerticalDragStart: (details) {
                 if (_isVinylRotationActive || _isCarouselDragging) return;
                 final screenHeight = MediaQuery.sizeOf(context).height;
