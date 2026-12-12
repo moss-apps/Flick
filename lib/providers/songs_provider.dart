@@ -8,6 +8,7 @@ import '../core/utils/uri_display_utils.dart';
 import '../models/song.dart';
 import '../data/repositories/song_repository.dart';
 import 'package:flick/l10n/l10n.dart';
+import 'artist_separation_provider.dart';
 
 /// Provider for the SongRepository.
 final songRepositoryProvider = Provider<SongRepository>((ref) {
@@ -736,6 +737,8 @@ final songsByAlbumProvider = FutureProvider.autoDispose<List<AlbumGroup>>((
 /// Songs grouped by artist.
 final songsByArtistProvider =
     FutureProvider.autoDispose<Map<String, List<Song>>>((ref) async {
+      ref.watch(artistSeparationSettingsProvider);
+      ref.watch(libraryChangeRevisionProvider);
       final repository = ref.watch(songRepositoryProvider);
       return repository.getSongsByArtist();
     });

@@ -70,6 +70,11 @@ class AudioFileInfo {
   final String extension;
   final String? title;
   final String? artist;
+
+  /// Artist tag values in tag order. Null when the source only exposes a
+  /// display credit or hasn't read tags, empty after a read found no values.
+  final List<String>? nativeArtists;
+
   final String? album;
   final String? albumArtist;
   final int? trackNumber;
@@ -105,6 +110,7 @@ class AudioFileInfo {
     required this.extension,
     this.title,
     this.artist,
+    this.nativeArtists,
     this.album,
     this.albumArtist,
     this.trackNumber,
@@ -136,6 +142,8 @@ class AudioFileInfo {
       extension: map['extension'] as String? ?? '',
       title: map['title'] as String?,
       artist: map['artist'] as String?,
+      nativeArtists:
+          (map['nativeArtists'] as List?)?.whereType<String>().toList(),
       album: map['album'] as String?,
       albumArtist: map['albumArtist'] as String?,
       trackNumber: (map['trackNumber'] as num?)?.toInt(),

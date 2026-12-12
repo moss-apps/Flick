@@ -936,6 +936,7 @@ class LibraryScannerService {
             ? file.title!.trim()
             : _extractTitleFromFilename(file.name)
         ..artist = artist
+        ..nativeArtists = file.nativeArtists
         ..album = (file.album?.trim().isNotEmpty ?? false)
             ? file.album!.trim()
             : l10n.unknownAlbum
@@ -984,7 +985,7 @@ class LibraryScannerService {
 
       if (existing != null) {
         song.id = existing.id;
-        _preserveLocalEdits(song, existing);
+        _preserveArtistTagsAndLocalEdits(song, existing);
         modifiedSongs++;
       } else {
         newSongs++;
@@ -1026,10 +1027,9 @@ class LibraryScannerService {
       isComplete: false,
     );
 
-    final detachedTasks = <Future<void>>[];
-    if (urisNeedingSparseMetadata.isNotEmpty) {
-      detachedTasks.add(
-        _runDetachedScanTask(
+    final sparseMetadata = urisNeedingSparseMetadata.isEmpty
+        ? Future<void>.value()
+        : _runDetachedScanTask(
           displayName,
           'sparse metadata',
           () => _extractSparseMetadataInBackground(
@@ -1037,36 +1037,31 @@ class LibraryScannerService {
             folderUri,
             displayName,
           ),
-        ),
-      );
-    }
+        );
 
     final finalCount = await _songRepository.countSongsInFolder(folderUri);
     await _folderRepository.updateFolderScanInfo(folderUri, finalCount);
 
-    detachedTasks.add(
-      _runDetachedScanTask(
-        displayName,
-        'sidecar metadata',
-        () => _enrichMediaStoreSidecarsInBackground(
-          folderPath: folderPath,
-          folderUri: folderUri,
-          displayName: displayName,
-          mediaStoreFiles: mediaStoreFiles,
-          scanPreferences: scanPreferences,
-          volumeName: volumeName,
-        ),
+    _runDetachedScanTask(
+      displayName,
+      'sidecar metadata',
+      () => _enrichMediaStoreSidecarsInBackground(
+        folderPath: folderPath,
+        folderUri: folderUri,
+        displayName: displayName,
+        mediaStoreFiles: mediaStoreFiles,
+        scanPreferences: scanPreferences,
+        sparseMetadata: sparseMetadata,
+        volumeName: volumeName,
       ),
     );
-    detachedTasks.add(
-      _runDetachedScanTask(
-        displayName,
-        'playlist sync',
-        () => _syncPlaylistSourcesForFolder(
-          folderUri,
-          scanPreferences,
-          scanRootPath: folderPath,
-        ),
+    _runDetachedScanTask(
+      displayName,
+      'playlist sync',
+      () => _syncPlaylistSourcesForFolder(
+        folderUri,
+        scanPreferences,
+        scanRootPath: folderPath,
       ),
     );
 
@@ -1206,7 +1201,9 @@ class LibraryScannerService {
               (meta.title?.trim().isNotEmpty ?? false)) {
             existing.title = meta.title!.trim();
           }
-          if (existing.artist.trim().isEmpty &&
+          final nativeArtists = meta.nativeArtists;
+          final hasRepeatedArtistTags = (nativeArtists?.length ?? 0) > 1;
+          if ((existing.artist.trim().isEmpty || hasRepeatedArtistTags) &&
               (meta.artist?.trim().isNotEmpty ?? false)) {
             existing.artist = meta.artist!.trim();
           }
@@ -1219,6 +1216,7 @@ class LibraryScannerService {
               ? meta.genre!.trim()
               : existing.genre;
           existing.year = meta.year ?? existing.year;
+          existing.nativeArtists = nativeArtists ?? existing.nativeArtists;
         }
         existing.metadataComplete = true;
         updateBatch.add(existing);
@@ -1236,6 +1234,7 @@ class LibraryScannerService {
     required String displayName,
     required List<AudioFileInfo> mediaStoreFiles,
     required LibraryScanPreferences scanPreferences,
+    required Future<void> sparseMetadata,
     String? volumeName,
   }) async {
     if (_isCancelled || mediaStoreFiles.isEmpty) return;
@@ -1286,7 +1285,12 @@ class LibraryScannerService {
         : <String, RipLog>{};
     _logScanTiming(displayName, 'CUE/log parse', sidecarStopwatch.elapsed);
 
-    if (_isCancelled || (cueMap.isEmpty && logMap.isEmpty)) return;
+    if (cueMap.isEmpty && logMap.isEmpty) return;
+
+    // Use the tags from the sparse metadata pass, and finish its writes before
+    // replacing the raw song with CUE tracks.
+    await sparseMetadata;
+    if (_isCancelled) return;
 
     final existingSongs = await _songRepository.getSongEntitiesByFolder(
       folderUri,
@@ -1323,6 +1327,7 @@ class LibraryScannerService {
         audioUri: audioPath,
         cueSheet: entry.value,
         meta: file,
+        rawTrack: rawExisting,
         folderUri: folderUri,
         existingMap: cueExistingMap,
         ripLog: logMap[audioPath],
@@ -1565,6 +1570,7 @@ class LibraryScannerService {
               ? meta.genre!.trim()
               : existing.genre;
           existing.year = meta.year ?? existing.year;
+          existing.nativeArtists = meta.nativeArtists ?? existing.nativeArtists;
         }
 
         updateBatch.add(existing);
@@ -1986,6 +1992,7 @@ class LibraryScannerService {
               ? meta!.title!.trim()
               : _extractTitleFromFilename(basic.name)
           ..artist = artist
+          ..nativeArtists = meta?.nativeArtists
           ..album = (meta?.album?.trim().isNotEmpty ?? false)
               ? meta!.album!.trim()
               : l10n.unknownAlbum
@@ -2038,7 +2045,7 @@ class LibraryScannerService {
 
         if (existing != null) {
           song.id = existing.id;
-          _preserveLocalEdits(song, existing);
+          _preserveArtistTagsAndLocalEdits(song, existing);
           modifiedSongs++;
         } else {
           newSongs++;
@@ -2333,6 +2340,7 @@ class LibraryScannerService {
                 ? metadata.title!.trim()
                 : _extractTitleFromFilename(metadata.path.split('/').last)
             ..artist = artist
+            ..nativeArtists = metadata.artists
             ..album = (metadata.album?.trim().isNotEmpty ?? false)
                 ? metadata.album!.trim()
                 : l10n.unknownAlbum
@@ -2376,7 +2384,7 @@ class LibraryScannerService {
 
           if (existing != null) {
             song.id = existing.id;
-            _preserveLocalEdits(song, existing);
+            _preserveArtistTagsAndLocalEdits(song, existing);
             modifiedSongs++;
           } else {
             newSongs++;
@@ -2586,6 +2594,7 @@ class LibraryScannerService {
                 audioUri: audioPath,
                 cueSheet: cueSheet,
                 meta: fallbackMeta,
+                rawTrack: rawEntity,
                 folderUri: folderUri,
                 existingMap: cueExistingMap,
                 ripLog: ripLog,
@@ -3091,13 +3100,8 @@ class LibraryScannerService {
     }
   }
 
-  /// For URIs whose retriever metadata came back unsolved, retry with the
-  /// Rust parser (lofty / dsf-meta / dff-meta). WavPack and DSD always go
-  /// through Rust; other formats escalate when the retriever failed to
-  /// establish the stream layout (missing sample rate or duration). Raw-path
-  /// URIs are read directly; content URIs stage through the shared cache
-  /// with a size cap (or use a caller-supplied raw path when the DB row has
-  /// one). Degrades silently — retriever results stand when Rust also fails.
+  /// Read tags that Android's retriever omits, or retry incomplete stream
+  /// metadata. Keep retriever results when the Rust read fails.
   Future<List<AudioFileInfo>> _fillRustMetadataFallback(
     List<AudioFileInfo> metadataList,
     List<String> chunkUris, {
@@ -3112,6 +3116,12 @@ class LibraryScannerService {
       if (_isCancelled) break;
 
       final meta = byUri[uri];
+      final rawPath = rawPathByUri?[uri];
+      final extension = meta?.extension.isNotEmpty == true
+          ? meta!.extension
+          : _extensionOfUri(rawPath ?? uri);
+      final needsArtists =
+          meta?.nativeArtists == null && supportsNativeArtistTags(extension);
       final retrieverSolved =
           meta != null &&
           meta.duration != null &&
@@ -3122,20 +3132,25 @@ class LibraryScannerService {
       // can read the stream. Check them with Rust during this metadata pass;
       // the version marker prevents repeating the backfill on unchanged rows.
       final needsTotals = meta?.trackTotal == null || meta?.discTotal == null;
-      if (retrieverSolved && !needsTotals) continue;
+      if (retrieverSolved && !needsTotals && !needsArtists) continue;
 
-      if (!needsTotals && !shouldRustRetryMetadata(
-        extension: _extensionOfUri(rawPathByUri?[uri] ?? uri),
-        hasMetadata: meta != null,
-        hasSampleRate: meta?.sampleRate != null,
-        hasDuration: meta?.duration != null,
-      )) {
+      if (!needsTotals &&
+          !needsArtists &&
+          !shouldRustRetryMetadata(
+            extension: extension,
+            hasMetadata: meta != null,
+            hasSampleRate: meta?.sampleRate != null,
+            hasDuration: meta?.duration != null,
+          )) {
         continue;
       }
 
       final rustMeta = await extractRustMetadataForUri(
         uri,
-        rawPath: rawPathByUri?[uri],
+        folderService: _musicFolderService,
+        rawPath: rawPath,
+        extensionHint: extension,
+        allowStaging: () => !_isCancelled,
       );
       if (rustMeta == null) continue;
 
@@ -3161,17 +3176,19 @@ class LibraryScannerService {
     return result;
   }
 
-  String _extensionOfUri(String uri) {
+  static String _extensionOfUri(String uri) {
     final path = rawPathFromFileUri(uri) ?? rawPathFromSafUri(uri) ?? uri;
     final dot = path.lastIndexOf('.');
     if (dot < 0 || dot == path.length - 1) return '';
     return path.substring(dot + 1).toLowerCase();
   }
 
-  @visibleForTesting
-  Future<AudioFileMetadata?> extractRustMetadataForUri(
+  static Future<AudioFileMetadata?> extractRustMetadataForUri(
     String uri, {
+    required MusicFolderService folderService,
     String? rawPath,
+    String? extensionHint,
+    bool Function()? allowStaging,
   }) async {
     Future<AudioFileMetadata?> readMetadata(String path) async {
       try {
@@ -3188,12 +3205,14 @@ class LibraryScannerService {
       final metadata = await readMetadata(directPath);
       if (metadata != null) return metadata;
     }
-    if (!uri.startsWith('content://') || _isCancelled) return null;
+    if (!uri.startsWith('content://') || allowStaging?.call() == false) {
+      return null;
+    }
     // A derived path can be valid but unreadable under scoped storage. The
     // document grant still lets Android copy the original bytes to the cache.
-    final stagedPath = await _musicFolderService.cacheUriForPlayback(
+    final stagedPath = await folderService.cacheUriForPlayback(
       uri,
-      extensionHint: _extensionOfUri(uri),
+      extensionHint: extensionHint ?? _extensionOfUri(uri),
       maxSizeBytes: _metadataStagingMaxBytes,
     );
     return stagedPath == null ? null : await readMetadata(stagedPath);
@@ -3212,7 +3231,8 @@ class LibraryScannerService {
       mimeType: base?.mimeType,
       extension: base?.extension ?? rust.format,
       title: base?.title ?? rust.title,
-      artist: base?.artist ?? rust.artist,
+      artist: rust.artists.length > 1 ? rust.artist : base?.artist ?? rust.artist,
+      nativeArtists: rust.artists,
       album: base?.album ?? rust.album,
       albumArtist: base?.albumArtist,
       trackNumber: base?.trackNumber ?? rust.trackNumber,
@@ -3272,8 +3292,10 @@ class LibraryScannerService {
   }
 
   AudioFileInfo _audioInfoFromNonAudioMap(Map<String, dynamic> map) {
+    final path = map['filePath'] as String?;
     return AudioFileInfo(
-      uri: map['filePath'] as String? ?? '',
+      uri: path ?? '',
+      filePath: path,
       name: map['name'] as String? ?? '',
       size: (map['size'] as num?)?.toInt() ?? 0,
       lastModified: (map['lastModified'] as num?)?.toInt() ?? 0,
@@ -3343,28 +3365,34 @@ class LibraryScannerService {
     return false;
   }
 
-  bool _looksLikeSupportedAudioExtension(String extension) {
-    const supportedExtensions = {
-      'mp3',
-      'flac',
-      'ogg',
-      'oga',
-      'ogx',
-      'opus',
-      'm4a',
-      'wav',
-      'aif',
-      'aiff',
-      'alac',
-      'aac',
-      'wma',
-      'dsf',
-      'dff',
-      'wv',
-    };
+  static const _audioExtensions = {
+    'mp3',
+    'flac',
+    'ogg',
+    'oga',
+    'ogx',
+    'opus',
+    'm4a',
+    'wav',
+    'aif',
+    'aiff',
+    'alac',
+    'aac',
+    'wma',
+    'dsf',
+    'dff',
+    'wv',
+  };
 
-    return supportedExtensions.contains(extension.trim().toLowerCase());
+  static bool supportsNativeArtistTags(String extension) {
+    final type = extension.trim().toLowerCase();
+    return type == 'wv-dsd' ||
+        type == 'mp4' ||
+        (type != 'wma' && _audioExtensions.contains(type));
   }
+
+  bool _looksLikeSupportedAudioExtension(String extension) =>
+      _audioExtensions.contains(extension.trim().toLowerCase());
 
   Future<void> _syncPlaylistSourcesForFolder(
     String folderUri,
@@ -3663,12 +3691,20 @@ class LibraryScannerService {
     song.metadataVersion = kCurrentTrackMetadataVersion;
   }
 
-  /// When an existing song has `hasLocalEdits == true`, preserve its text
-  /// metadata fields instead of overwriting them with scanned file tags.
-  void _preserveLocalEdits(SongEntity song, SongEntity? existing) {
-    if (existing == null || !existing.hasLocalEdits) return;
+  /// Keep local edits, and don't discard tag values on an unchanged file
+  /// when a discovery-only pass didn't read them again.
+  void _preserveArtistTagsAndLocalEdits(SongEntity song, SongEntity existing) {
+    if (!existing.hasLocalEdits) {
+      if (song.nativeArtists == null &&
+          song.lastModified == existing.lastModified &&
+          song.fileSize == existing.fileSize) {
+        song.nativeArtists = existing.nativeArtists;
+      }
+      return;
+    }
     song.title = existing.title;
     song.artist = existing.artist;
+    song.nativeArtists = existing.nativeArtists;
     song.album = existing.album;
     song.albumArtist = existing.albumArtist;
     song.genre = existing.genre;
@@ -3730,21 +3766,26 @@ class LibraryScannerService {
     required Map<String, SongEntity> existingMap,
     required RipLog? ripLog,
     required DateTime lastModified,
+    SongEntity? rawTrack,
     String? relativeFolderPath,
   }) {
     final entities = <SongEntity>[];
     final seenStartOffsets = <int>{};
+    final fileArtist = (rawTrack?.artist ?? meta?.artist)?.trim();
+    final fileArtistTags = rawTrack?.nativeArtists ?? meta?.nativeArtists;
     for (final track in cueSheet.tracks) {
       // SongEntity is unique on (filePath, startOffsetMs). Malformed sheets can
       // repeat an INDEX time; keep the first track instead of aborting the
       // whole bulk upsert with a unique-index violation.
       if (!seenStartOffsets.add(track.startOffsetMs)) continue;
-      final artist = track.performer.trim().isNotEmpty
-          ? track.performer.trim()
-          : (cueSheet.performer?.trim().isNotEmpty ?? false)
-          ? cueSheet.performer!.trim()
-          : (meta?.artist?.trim().isNotEmpty ?? false)
-          ? meta!.artist!.trim()
+      final trackPerformer = track.performer.trim();
+      final sheetPerformer = cueSheet.performer?.trim() ?? '';
+      final cuePerformer =
+          trackPerformer.isNotEmpty ? trackPerformer : sheetPerformer;
+      final artist = cuePerformer.isNotEmpty
+          ? cuePerformer
+          : fileArtist?.isNotEmpty == true
+          ? fileArtist!
           : l10n.unknownArtist;
       final existing = existingMap['$audioUri#${track.startOffsetMs}'];
       final trackLog = ripLog?.tracks.firstWhere(
@@ -3764,6 +3805,7 @@ class LibraryScannerService {
                 meta?.name ?? 'Track ${track.trackNumber}',
               )
         ..artist = artist
+        ..nativeArtists = cuePerformer.isEmpty ? fileArtistTags : const []
         ..album = cueSheet.title?.trim().isNotEmpty ?? false
             ? cueSheet.title!.trim()
             : (meta?.album?.trim().isNotEmpty ?? false)
@@ -3817,7 +3859,7 @@ class LibraryScannerService {
 
       if (existing != null) {
         entity.id = existing.id;
-        _preserveLocalEdits(entity, existing);
+        _preserveArtistTagsAndLocalEdits(entity, existing);
       }
       entities.add(entity);
     }
