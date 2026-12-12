@@ -17,6 +17,7 @@ import 'package:flick/features/player/widgets/line_seek_bar.dart';
 import 'package:flick/features/player/widgets/lyrics_mode_waveform_strip.dart';
 import 'package:flick/features/player/widgets/player_action_button_row.dart';
 import 'package:flick/features/player/widgets/player_controls.dart';
+import 'package:flick/features/player/widgets/portrait_aperture_background.dart';
 import 'package:flick/features/player/widgets/song_stage_carousel.dart';
 import 'package:flick/features/player/widgets/waveform_seek_bar.dart';
 import 'package:flick/l10n/l10n.dart';
@@ -30,6 +31,7 @@ import 'package:flick/providers/connectivity_provider.dart';
 import 'package:flick/providers/equalizer_provider.dart';
 import 'package:flick/providers/onboarding_provider.dart';
 import 'package:flick/providers/progress_bar_style_provider.dart';
+import 'package:flick/services/diffuse_wallpaper_service.dart';
 import 'package:flick/services/player_service.dart';
 import 'package:flick/services/widget_sync_service.dart';
 import 'package:flutter/material.dart';
@@ -756,6 +758,138 @@ void main() {
         await tester.pumpWidget(const SizedBox.shrink());
         player.currentSongNotifier.value = null;
         player.positionNotifier.value = oldPosition;
+      }
+    });
+  });
+
+  testWidgets('portrait aperture fits the cover and is exclusive to Fluid', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      'player_screen_mode': 'immersive',
+      'progress_bar_style': 'line',
+      'album_animated_art': false,
+      'immersive_background_style': 'fluid',
+    });
+    tester.view.devicePixelRatio = 3;
+    tester.view.physicalSize = const Size(1500, 3300);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+
+    final messenger = tester.binding.defaultBinaryMessenger;
+    const channel = DiffuseWallpaperService.channel;
+    final calls = <MethodCall>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+      return call.method == 'start' ? true : null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+    await tester.runAsync(() async {
+      final cover = await _writeContrastCover(databaseDirectory!);
+      final player = PlayerService();
+      player.currentSongNotifier.value = Song(
+        id: 'portrait-aperture-track',
+        title: 'Portrait Aperture',
+        artist: 'Test artist',
+        duration: const Duration(minutes: 3),
+        fileType: 'FLAC',
+        albumArt: cover,
+      );
+      try {
+        await tester.pumpWidget(
+          const ProviderScope(
+            child: MaterialApp(
+              locale: kFallbackLocale,
+              localizationsDelegates: kAppLocalizationsDelegates,
+              home: FullPlayerScreen(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final aperture = find.byType(PortraitApertureBackground);
+        final artworkPanel = find.byKey(
+          PortraitApertureBackground.artworkPanelKey,
+        );
+        final lowerPanel = find.byKey(PortraitApertureBackground.lowerPanelKey);
+        final fluid = find.byType(DiffuseWallpaperBackground);
+        expect(aperture, findsOneWidget);
+        expect(artworkPanel, findsOneWidget);
+        expect(lowerPanel, findsOneWidget);
+        expect(fluid, findsOneWidget);
+        expect(
+          tester.getRect(artworkPanel),
+          const Rect.fromLTWH(0, 0, 500, 638),
+        );
+        expect(
+          tester.getRect(lowerPanel),
+          const Rect.fromLTWH(0, 550, 500, 550),
+        );
+
+        final artwork = find.descendant(
+          of: artworkPanel,
+          matching: find.byType(Image),
+        );
+        expect(artwork, findsOneWidget);
+        expect(tester.widget<Image>(artwork).fit, BoxFit.cover);
+        expect(tester.getRect(artwork), tester.getRect(artworkPanel));
+
+        final start = calls.single;
+        final request = start.arguments['request'];
+        expect(start.method, 'start');
+        expect(start.arguments, {
+          'request': request,
+          'width': 382,
+          'height': 420,
+        });
+
+        await tester.tapAt(const Offset(250, 200));
+        await tester.pumpAndSettle();
+        expect(find.byType(PlayerControls), findsNothing);
+        expect(aperture, findsNothing);
+        expect(fluid, findsNothing);
+        expect(calls.last.method, 'stop');
+        expect(calls.last.arguments, {'request': request});
+
+        await tester.tapAt(const Offset(250, 200));
+        await tester.pumpAndSettle();
+        expect(find.byType(PlayerControls), findsOneWidget);
+        expect(aperture, findsOneWidget);
+        expect(fluid, findsOneWidget);
+        expect(calls.last.method, 'start');
+        expect(calls.last.arguments['request'], isNot(request));
+
+        final preferences = ProviderScope.containerOf(
+          tester.element(find.byType(FullPlayerScreen)),
+        ).read(appPreferencesProvider.notifier);
+        for (final style in [
+          ImmersiveBackgroundStyle.colorGradient,
+          ImmersiveBackgroundStyle.blurGradient,
+        ]) {
+          await preferences.setImmersiveBackgroundStyle(style.storageValue);
+          await tester.pumpAndSettle();
+
+          expect(aperture, findsNothing);
+          expect(fluid, findsNothing);
+          final fullBleedCover = find.byWidgetPredicate(
+            (widget) => widget is Image && widget.fit == BoxFit.cover,
+          );
+          expect(tester.getSize(fullBleedCover), const Size(500, 1100));
+          final maskedBlur = find.ancestor(
+            of: find.byType(AmbientBackground),
+            matching: find.byType(ShaderMask),
+          );
+          expect(
+            maskedBlur,
+            style == ImmersiveBackgroundStyle.blurGradient
+                ? findsOneWidget
+                : findsNothing,
+          );
+        }
+      } finally {
+        await tester.pumpWidget(const SizedBox.shrink());
+        player.currentSongNotifier.value = null;
       }
     });
   });
