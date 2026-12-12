@@ -105,75 +105,80 @@ const SongEntitySchema = CollectionSchema(
       name: r'metadataVersion',
       type: IsarType.long,
     ),
-    r'readMode': PropertySchema(
+    r'nativeArtists': PropertySchema(
       id: 24,
+      name: r'nativeArtists',
+      type: IsarType.stringList,
+    ),
+    r'readMode': PropertySchema(
+      id: 25,
       name: r'readMode',
       type: IsarType.string,
     ),
     r'relativeFolderPath': PropertySchema(
-      id: 25,
+      id: 26,
       name: r'relativeFolderPath',
       type: IsarType.string,
     ),
     r'remoteId': PropertySchema(
-      id: 26,
+      id: 27,
       name: r'remoteId',
       type: IsarType.string,
     ),
     r'remoteServerId': PropertySchema(
-      id: 27,
+      id: 28,
       name: r'remoteServerId',
       type: IsarType.long,
     ),
     r'replaygainAlbumGain': PropertySchema(
-      id: 28,
+      id: 29,
       name: r'replaygainAlbumGain',
       type: IsarType.double,
     ),
     r'replaygainAlbumPeak': PropertySchema(
-      id: 29,
+      id: 30,
       name: r'replaygainAlbumPeak',
       type: IsarType.double,
     ),
     r'replaygainTrackGain': PropertySchema(
-      id: 30,
+      id: 31,
       name: r'replaygainTrackGain',
       type: IsarType.double,
     ),
     r'replaygainTrackPeak': PropertySchema(
-      id: 31,
+      id: 32,
       name: r'replaygainTrackPeak',
       type: IsarType.double,
     ),
-    r'ripper': PropertySchema(id: 32, name: r'ripper', type: IsarType.string),
+    r'ripper': PropertySchema(id: 33, name: r'ripper', type: IsarType.string),
     r'sampleRate': PropertySchema(
-      id: 33,
+      id: 34,
       name: r'sampleRate',
       type: IsarType.long,
     ),
     r'sourceType': PropertySchema(
-      id: 34,
+      id: 35,
       name: r'sourceType',
       type: IsarType.string,
     ),
     r'startOffsetMs': PropertySchema(
-      id: 35,
+      id: 36,
       name: r'startOffsetMs',
       type: IsarType.long,
     ),
-    r'testCrc': PropertySchema(id: 36, name: r'testCrc', type: IsarType.string),
-    r'title': PropertySchema(id: 37, name: r'title', type: IsarType.string),
+    r'testCrc': PropertySchema(id: 37, name: r'testCrc', type: IsarType.string),
+    r'title': PropertySchema(id: 38, name: r'title', type: IsarType.string),
     r'trackNumber': PropertySchema(
-      id: 38,
+      id: 39,
       name: r'trackNumber',
       type: IsarType.long,
     ),
     r'trackTotal': PropertySchema(
-      id: 39,
+      id: 40,
       name: r'trackTotal',
       type: IsarType.long,
     ),
-    r'year': PropertySchema(id: 40, name: r'year', type: IsarType.long),
+    r'year': PropertySchema(id: 41, name: r'year', type: IsarType.long),
   },
 
   estimateSize: _songEntityEstimateSize,
@@ -397,6 +402,18 @@ int _songEntityEstimateSize(
     }
   }
   {
+    final list = object.nativeArtists;
+    if (list != null) {
+      bytesCount += 3 + list.length * 3;
+      {
+        for (var i = 0; i < list.length; i++) {
+          final value = list[i];
+          bytesCount += value.length * 3;
+        }
+      }
+    }
+  }
+  {
     final value = object.readMode;
     if (value != null) {
       bytesCount += 3 + value.length * 3;
@@ -466,23 +483,24 @@ void _songEntitySerialize(
   writer.writeString(offsets[21], object.mediaStoreUri);
   writer.writeBool(offsets[22], object.metadataComplete);
   writer.writeLong(offsets[23], object.metadataVersion);
-  writer.writeString(offsets[24], object.readMode);
-  writer.writeString(offsets[25], object.relativeFolderPath);
-  writer.writeString(offsets[26], object.remoteId);
-  writer.writeLong(offsets[27], object.remoteServerId);
-  writer.writeDouble(offsets[28], object.replaygainAlbumGain);
-  writer.writeDouble(offsets[29], object.replaygainAlbumPeak);
-  writer.writeDouble(offsets[30], object.replaygainTrackGain);
-  writer.writeDouble(offsets[31], object.replaygainTrackPeak);
-  writer.writeString(offsets[32], object.ripper);
-  writer.writeLong(offsets[33], object.sampleRate);
-  writer.writeString(offsets[34], object.sourceType);
-  writer.writeLong(offsets[35], object.startOffsetMs);
-  writer.writeString(offsets[36], object.testCrc);
-  writer.writeString(offsets[37], object.title);
-  writer.writeLong(offsets[38], object.trackNumber);
-  writer.writeLong(offsets[39], object.trackTotal);
-  writer.writeLong(offsets[40], object.year);
+  writer.writeStringList(offsets[24], object.nativeArtists);
+  writer.writeString(offsets[25], object.readMode);
+  writer.writeString(offsets[26], object.relativeFolderPath);
+  writer.writeString(offsets[27], object.remoteId);
+  writer.writeLong(offsets[28], object.remoteServerId);
+  writer.writeDouble(offsets[29], object.replaygainAlbumGain);
+  writer.writeDouble(offsets[30], object.replaygainAlbumPeak);
+  writer.writeDouble(offsets[31], object.replaygainTrackGain);
+  writer.writeDouble(offsets[32], object.replaygainTrackPeak);
+  writer.writeString(offsets[33], object.ripper);
+  writer.writeLong(offsets[34], object.sampleRate);
+  writer.writeString(offsets[35], object.sourceType);
+  writer.writeLong(offsets[36], object.startOffsetMs);
+  writer.writeString(offsets[37], object.testCrc);
+  writer.writeString(offsets[38], object.title);
+  writer.writeLong(offsets[39], object.trackNumber);
+  writer.writeLong(offsets[40], object.trackTotal);
+  writer.writeLong(offsets[41], object.year);
 }
 
 SongEntity _songEntityDeserialize(
@@ -517,23 +535,24 @@ SongEntity _songEntityDeserialize(
   object.mediaStoreUri = reader.readStringOrNull(offsets[21]);
   object.metadataComplete = reader.readBool(offsets[22]);
   object.metadataVersion = reader.readLong(offsets[23]);
-  object.readMode = reader.readStringOrNull(offsets[24]);
-  object.relativeFolderPath = reader.readStringOrNull(offsets[25]);
-  object.remoteId = reader.readStringOrNull(offsets[26]);
-  object.remoteServerId = reader.readLongOrNull(offsets[27]);
-  object.replaygainAlbumGain = reader.readDoubleOrNull(offsets[28]);
-  object.replaygainAlbumPeak = reader.readDoubleOrNull(offsets[29]);
-  object.replaygainTrackGain = reader.readDoubleOrNull(offsets[30]);
-  object.replaygainTrackPeak = reader.readDoubleOrNull(offsets[31]);
-  object.ripper = reader.readStringOrNull(offsets[32]);
-  object.sampleRate = reader.readLongOrNull(offsets[33]);
-  object.sourceType = reader.readStringOrNull(offsets[34]);
-  object.startOffsetMs = reader.readLongOrNull(offsets[35]);
-  object.testCrc = reader.readStringOrNull(offsets[36]);
-  object.title = reader.readString(offsets[37]);
-  object.trackNumber = reader.readLongOrNull(offsets[38]);
-  object.trackTotal = reader.readLongOrNull(offsets[39]);
-  object.year = reader.readLongOrNull(offsets[40]);
+  object.nativeArtists = reader.readStringList(offsets[24]);
+  object.readMode = reader.readStringOrNull(offsets[25]);
+  object.relativeFolderPath = reader.readStringOrNull(offsets[26]);
+  object.remoteId = reader.readStringOrNull(offsets[27]);
+  object.remoteServerId = reader.readLongOrNull(offsets[28]);
+  object.replaygainAlbumGain = reader.readDoubleOrNull(offsets[29]);
+  object.replaygainAlbumPeak = reader.readDoubleOrNull(offsets[30]);
+  object.replaygainTrackGain = reader.readDoubleOrNull(offsets[31]);
+  object.replaygainTrackPeak = reader.readDoubleOrNull(offsets[32]);
+  object.ripper = reader.readStringOrNull(offsets[33]);
+  object.sampleRate = reader.readLongOrNull(offsets[34]);
+  object.sourceType = reader.readStringOrNull(offsets[35]);
+  object.startOffsetMs = reader.readLongOrNull(offsets[36]);
+  object.testCrc = reader.readStringOrNull(offsets[37]);
+  object.title = reader.readString(offsets[38]);
+  object.trackNumber = reader.readLongOrNull(offsets[39]);
+  object.trackTotal = reader.readLongOrNull(offsets[40]);
+  object.year = reader.readLongOrNull(offsets[41]);
   return object;
 }
 
@@ -593,15 +612,15 @@ P _songEntityDeserializeProp<P>(
     case 23:
       return (reader.readLong(offset)) as P;
     case 24:
-      return (reader.readStringOrNull(offset)) as P;
+      return (reader.readStringList(offset)) as P;
     case 25:
       return (reader.readStringOrNull(offset)) as P;
     case 26:
       return (reader.readStringOrNull(offset)) as P;
     case 27:
-      return (reader.readLongOrNull(offset)) as P;
+      return (reader.readStringOrNull(offset)) as P;
     case 28:
-      return (reader.readDoubleOrNull(offset)) as P;
+      return (reader.readLongOrNull(offset)) as P;
     case 29:
       return (reader.readDoubleOrNull(offset)) as P;
     case 30:
@@ -609,22 +628,24 @@ P _songEntityDeserializeProp<P>(
     case 31:
       return (reader.readDoubleOrNull(offset)) as P;
     case 32:
-      return (reader.readStringOrNull(offset)) as P;
+      return (reader.readDoubleOrNull(offset)) as P;
     case 33:
-      return (reader.readLongOrNull(offset)) as P;
+      return (reader.readStringOrNull(offset)) as P;
     case 34:
-      return (reader.readStringOrNull(offset)) as P;
+      return (reader.readLongOrNull(offset)) as P;
     case 35:
-      return (reader.readLongOrNull(offset)) as P;
-    case 36:
       return (reader.readStringOrNull(offset)) as P;
-    case 37:
-      return (reader.readString(offset)) as P;
-    case 38:
+    case 36:
       return (reader.readLongOrNull(offset)) as P;
+    case 37:
+      return (reader.readStringOrNull(offset)) as P;
+    case 38:
+      return (reader.readString(offset)) as P;
     case 39:
       return (reader.readLongOrNull(offset)) as P;
     case 40:
+      return (reader.readLongOrNull(offset)) as P;
+    case 41:
       return (reader.readLongOrNull(offset)) as P;
     default:
       throw IsarError('Unknown property with id $propertyId');
@@ -4384,6 +4405,218 @@ extension SongEntityQueryFilter
     });
   }
 
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  nativeArtistsIsNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        const FilterCondition.isNull(property: r'nativeArtists'),
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  nativeArtistsIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        const FilterCondition.isNotNull(property: r'nativeArtists'),
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  nativeArtistsElementEqualTo(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(
+          property: r'nativeArtists',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  nativeArtistsElementGreaterThan(
+    String value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'nativeArtists',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  nativeArtistsElementLessThan(
+    String value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'nativeArtists',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  nativeArtistsElementBetween(
+    String lower,
+    String upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'nativeArtists',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  nativeArtistsElementStartsWith(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.startsWith(
+          property: r'nativeArtists',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  nativeArtistsElementEndsWith(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.endsWith(
+          property: r'nativeArtists',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  nativeArtistsElementContains(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.contains(
+          property: r'nativeArtists',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  nativeArtistsElementMatches(String pattern, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.matches(
+          property: r'nativeArtists',
+          wildcard: pattern,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  nativeArtistsElementIsEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'nativeArtists', value: ''),
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  nativeArtistsElementIsNotEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(property: r'nativeArtists', value: ''),
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  nativeArtistsLengthEqualTo(int length) {
+    return QueryBuilder.apply(this, (query) {
+      return query.listLength(r'nativeArtists', length, true, length, true);
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  nativeArtistsIsEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.listLength(r'nativeArtists', 0, true, 0, true);
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  nativeArtistsIsNotEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.listLength(r'nativeArtists', 0, false, 999999, true);
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  nativeArtistsLengthLessThan(int length, {bool include = false}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.listLength(r'nativeArtists', 0, true, length, include);
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  nativeArtistsLengthGreaterThan(int length, {bool include = false}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.listLength(r'nativeArtists', length, include, 999999, true);
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  nativeArtistsLengthBetween(
+    int lower,
+    int upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.listLength(
+        r'nativeArtists',
+        lower,
+        includeLower,
+        upper,
+        includeUpper,
+      );
+    });
+  }
+
   QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition> readModeIsNull() {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(
@@ -7525,6 +7758,12 @@ extension SongEntityQueryWhereDistinct
     });
   }
 
+  QueryBuilder<SongEntity, SongEntity, QDistinct> distinctByNativeArtists() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'nativeArtists');
+    });
+  }
+
   QueryBuilder<SongEntity, SongEntity, QDistinct> distinctByReadMode({
     bool caseSensitive = true,
   }) {
@@ -7798,6 +8037,13 @@ extension SongEntityQueryProperty
   QueryBuilder<SongEntity, int, QQueryOperations> metadataVersionProperty() {
     return QueryBuilder.apply(this, (query) {
       return query.addPropertyName(r'metadataVersion');
+    });
+  }
+
+  QueryBuilder<SongEntity, List<String>?, QQueryOperations>
+  nativeArtistsProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'nativeArtists');
     });
   }
 
