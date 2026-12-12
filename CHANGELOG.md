@@ -10,6 +10,10 @@
 - **Release-year sorting** — Albums and the Songs album view can sort newest first by release year, with unknown years last.
 - **More lyrics sources** — the online lyrics sheet adds Better Lyrics, KuGou, and QQ Music as explicit sources. Better Lyrics TTML and QQ Music QRC word timings are normalized into Flick’s synced lyrics, and KuGou LRC is preserved line-for-line. Auto remains LRCLIB → lyrics.ovh.
 
+### Audio
+
+- **EQ off by default** — fresh installs start with the equalizer and DSP chain bypassed. Presets and AutoEq still enable processing when applied, and saved user settings are preserved across updates.
+
 ### Removed
 
 - **TIDAL source** — removed the unofficial TIDAL integration. Existing server entries, synced tracks, cached audio, and stored credentials are cleaned up on first launch. TIDAL and YouTube Music are out of scope for commercial streaming.
