@@ -20,6 +20,7 @@ import 'package:flick/providers/rating_provider.dart';
 import 'package:flick/providers/providers.dart';
 import 'package:flick/features/player/widgets/album_color_helpers.dart';
 import 'package:flick/features/player/widgets/bit_perfect_indicator.dart';
+import 'package:flick/features/player/widgets/experimental_dsd.dart';
 import 'package:flick/features/player/widgets/rating_button.dart';
 import 'package:flick/features/player/widgets/sleep_timer_bottom_sheet.dart';
 import 'package:flick/features/player/widgets/volume_bottom_sheet.dart';
@@ -139,6 +140,19 @@ class _PlayerActionButtonRowState extends ConsumerState<PlayerActionButtonRow> {
                 badgeScale,
             color: Colors.white.withValues(alpha: 0.7),
           ),
+        ),
+      if (song.isExperimentalDsd)
+        ExperimentalDsdBadge(
+          fontSize:
+              (widget.compact ? 9.0 : context.responsive(9.0, 10.0, 11.0)) *
+              badgeScale,
+          onTap: () {
+            showExperimentalDsdDialog(
+              context,
+              rateLabel: song.dsdRateLabel,
+              confirmPlayback: false,
+            );
+          },
         ),
       if (profile?.showQualityBadge ?? true)
         BitPerfectIndicator(

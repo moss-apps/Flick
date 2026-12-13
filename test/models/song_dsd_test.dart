@@ -57,6 +57,44 @@ void main() {
       expect(_song(fileType: 'WV-DSD').isDsd, isTrue);
     });
 
+    test('only DSD1024 and DSD2048 are experimental', () {
+      expect(
+        _song(fileType: 'DSF', sampleRate: 2822400).isExperimentalDsd,
+        isFalse,
+      );
+      expect(
+        _song(fileType: 'DSF', sampleRate: 22579200).isExperimentalDsd,
+        isFalse,
+      );
+      expect(
+        _song(fileType: 'DSF', sampleRate: 45158400).isExperimentalDsd,
+        isTrue,
+      );
+      expect(
+        _song(fileType: 'DFF', sampleRate: 90316800).isExperimentalDsd,
+        isTrue,
+      );
+      expect(
+        _song(fileType: 'FLAC', sampleRate: 45158400).isExperimentalDsd,
+        isFalse,
+      );
+    });
+
+    test('experimental tier keys are stable and rate-specific', () {
+      expect(
+        _song(fileType: 'DSF', sampleRate: 45158400).experimentalDsdTier,
+        'DSD1024',
+      );
+      expect(
+        _song(fileType: 'DFF', sampleRate: 90316800).experimentalDsdTier,
+        'DSD2048',
+      );
+      expect(
+        _song(fileType: 'DSF', sampleRate: 22579200).experimentalDsdTier,
+        isNull,
+      );
+    });
+
     test('high-rate PCM is never classified as DSD', () {
       final pcm = _song(fileType: 'FLAC', sampleRate: 45158400);
       expect(pcm.isDsd, isFalse);

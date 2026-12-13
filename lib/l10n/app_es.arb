@@ -12693,5 +12693,39 @@
   "usbDacCompatibilityMyDacWorks": "Mi DAC funciona",
   "usbDacCompatibilityMyDacDoesNotWork": "Mi DAC no funciona",
   "usbDacCompatibilityGitHubDiscussions": "Debates de GitHub",
-  "usbDacCompatibilityGitHubIssues": "Incidencias de GitHub"
+  "usbDacCompatibilityGitHubIssues": "Incidencias de GitHub",
+  "experimentalDsdTitle": "Reproducción experimental en {rate}",
+  "@experimentalDsdTitle": {
+    "description": "Title of the first-play warning and signal-path notice for an unverified DSD resolution.",
+    "placeholders": {
+      "rate": { "type": "String", "example": "DSD2048" }
+    }
+  },
+  "experimentalDsdBody": "Flick puede decodificar fuentes {rate}, pero la reproducción a esta resolución aún no se ha verificado en hardware compatible.",
+  "@experimentalDsdBody": {
+    "description": "Explains that the source decodes but hardware playback is unverified.",
+    "placeholders": {
+      "rate": { "type": "String", "example": "DSD1024" }
+    }
+  },
+  "experimentalDsdSymptoms": "Puede oír cortes, distorsión o ningún sonido. Empiece con un volumen bajo antes de continuar.",
+  "experimentalDsdOncePerResolution": "Este aviso aparece una vez para {rate}. Si cancela, Flick volverá a preguntar la próxima vez que reproduzca una pista {rate}.",
+  "@experimentalDsdOncePerResolution": {
+    "description": "Explains the persistence scope of the experimental DSD acknowledgment.",
+    "placeholders": {
+      "rate": { "type": "String", "example": "DSD1024" }
+    }
+  },
+  "experimentalDsdCancel": "Cancelar",
+  "experimentalDsdContinue": "Reproducir igualmente",
+  "experimentalDsdBadge": "Experimental",
+  "experimentalDsdSignalPathHint": "La reproducción a esta resolución aún no se ha verificado en hardware. Toca para ver detalles.",
+  "experimentalDsdAutoPlayNotice": "{rate} es experimental y no se ha verificado en hardware.",
+  "@experimentalDsdAutoPlayNotice": {
+    "description": "Non-blocking notice when an experimental DSD track starts from autoplay or a queue advance.",
+    "placeholders": {
+      "rate": { "type": "String", "example": "DSD2048" }
+    }
+  },
+  "experimentalDsdDetails": "Detalles"
 }

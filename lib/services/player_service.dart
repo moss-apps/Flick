@@ -572,6 +572,22 @@ class PlayerService {
     return _instance;
   }
 
+  /// Optional app-shell hook that confirms playback of an experimental DSD
+  /// resolution (DSD1024/DSD2048). Returns false to cancel. Null when no UI is
+  /// attached, so tests, Android Auto, and headless paths keep playing.
+  static Future<bool> Function(Song song)? experimentalDsdPlaybackGuard;
+
+  /// Optional app-shell hook invoked when an experimental DSD track starts
+  /// without a confirmation prompt (autoplay, queue advance). Must not block
+  /// playback; the shell shows a non-modal notice instead.
+  static void Function(Song song)? experimentalDsdAutoPlayNotice;
+
+  @visibleForTesting
+  static void resetExperimentalDsdHooks() {
+    experimentalDsdPlaybackGuard = null;
+    experimentalDsdAutoPlayNotice = null;
+  }
+
   PlayerService._internal()
     : _uac2Service = Uac2Service.instance,
       _appRouterService = AppRouterService.instance,
@@ -6753,17 +6769,40 @@ class PlayerService {
     Song song, {
     List<Song>? playlist,
     PlaybackContext? context,
-  }) {
+  }) async {
     _debugLog('[UI] tap(${song.id})');
     _cancelUsbReconnect();
+    if (_needsExperimentalDsdConfirmation(song) &&
+        !await _confirmExperimentalDsdPlayback(song)) {
+      return;
+    }
     if (context != null) setPlaybackContext(context);
     // Immediate UI feedback: surface the loading state synchronously so the
     // mini-player shows a spinner before the (possibly queued) playback
     // request even starts running. Cleared by _playInternal's finally.
     if (song.isNetworkSource) isNetworkLoadingNotifier.value = true;
-    return _enqueuePlaybackRequest(
+    await _enqueuePlaybackRequest(
       () => _playInternal(song, playlist: playlist),
     );
+  }
+
+  /// Whether [song] needs a dialog before playback is enqueued. Checked
+  /// synchronously so non-experimental tracks keep the historical
+  /// enqueue-within-the-call behavior.
+  bool _needsExperimentalDsdConfirmation(Song song) =>
+      song.isExperimentalDsd && experimentalDsdPlaybackGuard != null;
+
+  /// Asks the app shell to confirm an experimental DSD resolution before a
+  /// user-initiated playback request starts. No shell attached means yes.
+  Future<bool> _confirmExperimentalDsdPlayback(Song song) async {
+    if (!song.isExperimentalDsd) return true;
+    final guard = experimentalDsdPlaybackGuard;
+    if (guard == null) return true;
+    final confirmed = await guard(song);
+    if (!confirmed) {
+      _debugLog('[Playback] experimental DSD playback declined for ${song.id}');
+    }
+    return confirmed;
   }
 
   Future<void> _enqueuePlaybackRequest(
@@ -6892,6 +6931,10 @@ class PlayerService {
     bool propagateErrors = false,
   }) async {
     await _requireLocalPlayback();
+    // Non-blocking heads-up for experimental resolutions that start without a
+    // foreground tap (autoplay, queue advance). Manual playback was already
+    // confirmed by the play() guard.
+    experimentalDsdAutoPlayNotice?.call(song);
     final playbackIntent = _usbPlaybackIntentRevision;
     await initAudio();
     await _ensurePhysicalOutputVolumeBeforePlayback();
@@ -8931,9 +8974,16 @@ class PlayerService {
     return index;
   }
 
-  Future<void> playFromQueueIndex(int index) {
+  Future<void> playFromQueueIndex(int index) async {
     _cancelUsbReconnect();
-    return _enqueuePlaybackRequest(() => _playFromQueueIndexInternal(index));
+    if (index >= 0 && index < _queuedEntries.length) {
+      final song = _queuedEntries[index].song;
+      if (_needsExperimentalDsdConfirmation(song) &&
+          !await _confirmExperimentalDsdPlayback(song)) {
+        return;
+      }
+    }
+    await _enqueuePlaybackRequest(() => _playFromQueueIndexInternal(index));
   }
 
   Future<void> _playFromQueueIndexInternal(
@@ -9049,9 +9099,17 @@ class PlayerService {
     _debounceQueueChanged();
   }
 
-  Future<void> playFromUpNextIndex(int index) {
+  Future<void> playFromUpNextIndex(int index) async {
     _cancelUsbReconnect();
-    return _enqueuePlaybackRequest(() => _playFromUpNextIndexInternal(index));
+    final playlistIndex = _currentIndex + 1 + index;
+    if (playlistIndex >= 0 && playlistIndex < _playlist.length) {
+      final song = _playlist[playlistIndex];
+      if (_needsExperimentalDsdConfirmation(song) &&
+          !await _confirmExperimentalDsdPlayback(song)) {
+        return;
+      }
+    }
+    await _enqueuePlaybackRequest(() => _playFromUpNextIndexInternal(index));
   }
 
   Future<void> _playFromUpNextIndexInternal(

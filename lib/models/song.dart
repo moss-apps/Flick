@@ -224,6 +224,16 @@ class Song {
     return 'DSD';
   }
 
+  /// DSD1024 and DSD2048 are decoded by the Rust engine, but neither rate has
+  /// been verified on real DAC hardware. They are surfaced as experimental
+  /// until a device test is on record.
+  bool get isExperimentalDsd =>
+      dsdRateLabel == 'DSD1024' || dsdRateLabel == 'DSD2048';
+
+  /// Acknowledgment key for the experimental-DSD warning, or null when the
+  /// track is not an experimental resolution.
+  String? get experimentalDsdTier => isExperimentalDsd ? dsdRateLabel : null;
+
   /// Highest PCM rate the Rust decimator targets for a managed output.
   /// This mirrors `DsdRate::MAX_PCM_TARGET`; the engine may choose a lower
   /// family rate and resample. It is a prewarm hint, not a wire claim.

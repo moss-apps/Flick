@@ -179,6 +179,13 @@ rate mapping, packing, packet arithmetic, and chunk invariance only; a DAC that
 advertises the rate still needs a user-run device test before that combination
 is described as working.
 
+The Now Playing badges, Audio Signal Path, and first-play warning label these
+two rates as experimental. Manual playback asks for confirmation before the
+first DSD1024 or DSD2048 track of each resolution; autoplay and queue advance
+show a non-modal notice instead of blocking playback. Acknowledgment is stored
+per resolution on the device and does not change any negotiation or capability
+check.
+
 No other device or firmware is certified by this document.
 
 ## 5. What would justify a stronger claim
