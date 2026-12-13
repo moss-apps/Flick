@@ -49,6 +49,13 @@ class SongRepository {
 
   Isar get isar => _isar;
 
+  Future<Song?> getSongById(String id) async {
+    final entityId = int.tryParse(id);
+    if (entityId == null) return null;
+    final entity = await _isar.songEntitys.get(entityId);
+    return entity == null ? null : _entityToSong(entity);
+  }
+
   /// Get all songs ordered by title.
   Future<List<Song>> getAllSongs() async {
     final entities = await _isar.songEntitys.where().sortByTitle().findAll();
@@ -85,6 +92,8 @@ class SongRepository {
         .titleContains(lowerQuery, caseSensitive: false)
         .or()
         .artistContains(lowerQuery, caseSensitive: false)
+        .or()
+        .nativeArtistsElementContains(lowerQuery, caseSensitive: false)
         .or()
         .albumContains(lowerQuery, caseSensitive: false)
         .or()
@@ -202,6 +211,7 @@ class SongRepository {
     if (!existing.hasLocalEdits) {
       existing.title = listing.title;
       existing.artist = listing.artist;
+      existing.nativeArtists = listing.nativeArtists;
       existing.album = listing.album;
     }
     return existing
@@ -404,8 +414,10 @@ class SongRepository {
   }
 
   Future<Set<String>> getReferencedAlbumArtPaths() async {
-    final paths =
-        await _isar.songEntitys.where().albumArtPathProperty().findAll();
+    final paths = await _isar.songEntitys
+        .where()
+        .albumArtPathProperty()
+        .findAll();
     return paths.whereType<String>().where((p) => p.isNotEmpty).toSet();
   }
 
@@ -428,7 +440,12 @@ class SongRepository {
       if (existing == null) return;
 
       if (title != null) existing.title = title;
-      if (artist != null) existing.artist = artist;
+      if (artist != null && artist != existing.artist) {
+        existing.artist = artist;
+        // The display credit is now the source of truth; stale native values
+        // would otherwise win during parsing.
+        existing.nativeArtists = const [];
+      }
       if (album != null) existing.album = album;
       if (albumArtist != null) existing.albumArtist = albumArtist;
       if (trackNumber != null) existing.trackNumber = trackNumber;
@@ -497,6 +514,52 @@ class SongRepository {
         .where()
         .metadataCompleteEqualTo(false)
         .findAll();
+  }
+
+  /// Existing local tracks whose individual artist tags weren't imported.
+  Future<List<SongEntity>> getSongsMissingNativeArtistTags({
+    required int afterId,
+    required int limit,
+  }) {
+    return _isar.songEntitys
+        .where()
+        .idGreaterThan(afterId)
+        .filter()
+        .nativeArtistsIsNull()
+        .metadataCompleteEqualTo(true)
+        .sourceTypeIsNull()
+        .startOffsetMsIsNull()
+        .hasLocalEditsEqualTo(false)
+        .limit(limit)
+        .findAll();
+  }
+
+  /// Apply a read-only tag refresh without overwriting newer scans or edits.
+  Future<void> saveRefreshedNativeArtistTags(
+    List<({SongEntity song, List<String> artists})> results,
+  ) async {
+    if (results.isEmpty) return;
+    await _isar.writeTxn(() async {
+      final updates = <SongEntity>[];
+      for (final result in results) {
+        final old = result.song;
+        final current = await _isar.songEntitys.get(old.id);
+        if (current == null ||
+            current.nativeArtists != null ||
+            !current.metadataComplete ||
+            current.hasLocalEdits ||
+            current.sourceType != null ||
+            current.startOffsetMs != null ||
+            current.filePath != old.filePath ||
+            current.lastModified != old.lastModified ||
+            current.fileSize != old.fileSize) {
+          continue;
+        }
+        current.nativeArtists = result.artists;
+        updates.add(current);
+      }
+      if (updates.isNotEmpty) await _isar.songEntitys.putAll(updates);
+    });
   }
 
   /// Count songs still awaiting background metadata extraction.
@@ -592,26 +655,42 @@ class SongRepository {
   }) {
     final name = albumName.trim().toLowerCase();
     final artist = albumArtist.trim().toLowerCase();
-    final matches = libraryAlbums.where(
-      (album) => album.albumName.trim().toLowerCase() == name &&
-          album.albumArtist.trim().toLowerCase() == artist,
-    ).toList();
+    final matches = libraryAlbums
+        .where(
+          (album) =>
+              album.albumName.trim().toLowerCase() == name &&
+              album.albumArtist.trim().toLowerCase() == artist,
+        )
+        .toList();
     return matches.length == 1
         ? AlbumCompleteness.resolve(matches.single.songs)
         : AlbumCompleteness.unknown;
   }
 
   /// Get all unique artists with their songs.
+  ///
+  /// A collaboration is listed under every credited artist. The display
+  /// credit on each song is left untouched.
   Future<Map<String, List<Song>>> getSongsByArtist() async {
-    final songs = await getAllSongs();
-    final artistMap = <String, List<Song>>{};
-    for (final song in songs) {
-      artistMap.putIfAbsent(song.artist, () => []).add(song);
-    }
+    final artistMap = groupSongsByArtist(await getAllSongs());
     for (final entry in artistMap.entries) {
       artistMap[entry.key] = SongRepository.sortSongsByAlbum(entry.value);
     }
     return artistMap;
+  }
+
+  /// Groups spelling variants that differ only in case under the first
+  /// credited spelling. The original spelling on every track is preserved.
+  static Map<String, List<Song>> groupSongsByArtist(Iterable<Song> songs) {
+    final namesByKey = <String, String>{};
+    final groups = <String, List<Song>>{};
+    for (final song in songs) {
+      for (final artist in song.resolvedArtists) {
+        final name = namesByKey.putIfAbsent(artist.toLowerCase(), () => artist);
+        groups.putIfAbsent(name, () => []).add(song);
+      }
+    }
+    return groups;
   }
 
   /// Get unique folder URIs from songs.
@@ -632,6 +711,7 @@ class SongRepository {
       id: entity.id.toString(),
       title: entity.title,
       artist: entity.artist,
+      nativeArtists: entity.nativeArtists ?? const [],
       albumArt: entity.albumArtPath,
       duration: Duration(milliseconds: entity.durationMs ?? 0),
       fileType: entity.fileType ?? 'unknown',
@@ -677,8 +757,7 @@ class SongRepository {
       albumMap.putIfAbsent(albumName, () => []).add(song);
     }
     final sorted = <Song>[];
-    final albumNames = albumMap.keys.toList()
-      ..sort(compareCaseInsensitive);
+    final albumNames = albumMap.keys.toList()..sort(compareCaseInsensitive);
     for (final albumName in albumNames) {
       final albumSongs = albumMap[albumName]!;
       albumSongs.sort(SongRepository._compareAlbumSongs);

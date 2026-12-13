@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flick/core/constants/metadata_constants.dart';
@@ -7,6 +8,7 @@ import 'package:flick/data/repositories/folder_repository.dart';
 import 'package:flick/data/repositories/song_repository.dart';
 import 'package:flick/l10n/l10n.dart';
 import 'package:flick/services/library_scanner_service.dart';
+import 'package:flick/services/music_folder_service.dart';
 import 'package:flick/services/playlist_service.dart';
 import 'package:flick/src/rust/api/scanner.dart';
 import 'package:flick/src/rust/frb_generated.dart';
@@ -84,10 +86,11 @@ SongEntity _song(int id, String path, {int? offset}) => SongEntity()
   ..metadataVersion = kCurrentTrackMetadataVersion;
 
 class _Songs implements SongRepository {
-  _Songs(List<SongEntity> songs)
+  _Songs(List<SongEntity> songs, {this.onUpsert})
     : rows = {for (final song in songs) song.id: song};
 
   final Map<int, SongEntity> rows;
+  final void Function(List<SongEntity>)? onUpsert;
   final deleted = <int>[];
   var _nextId = 100;
 
@@ -115,6 +118,7 @@ class _Songs implements SongRepository {
       if (entity.id == SongEntity().id) entity.id = _nextId++;
       rows[entity.id] = entity;
     }
+    onUpsert?.call(entities);
   }
 
   @override
@@ -207,6 +211,7 @@ void main() {
     String? Function()? resolvePath,
     int sdkInt = 34,
     Object? Function(MethodCall)? mediaStore,
+    List<Map<String, Object?>> nonAudio = const [],
     Object? Function(MethodCall)? extra,
   }) {
     messenger.setMockMethodCallHandler(_storage, (call) async {
@@ -232,7 +237,7 @@ void main() {
         return mediaStore?.call(call) ?? const <Map<String, Object?>>[];
       }
       if (call.method == 'queryMediaStoreNonAudio') {
-        return const <Map<String, Object?>>[];
+        return nonAudio;
       }
       if (extra != null) return extra(call);
       throw UnimplementedError(call.method);
@@ -336,6 +341,77 @@ FILE "album.flac" WAVE
     },
   );
 
+  test(
+    'MediaStore CUE tracks inherit file artists only without a performer',
+    () async {
+      final folder = await Directory.systemTemp.createTemp('flick-cue-test-');
+      addTearDown(() => folder.delete(recursive: true));
+      final cuePath = '${folder.path}/album.cue';
+      await File(cuePath).writeAsString('''
+FILE "album.flac" WAVE
+  TRACK 01 AUDIO
+    PERFORMER "CUE Artist"
+    INDEX 01 00:00:00
+  TRACK 02 AUDIO
+    INDEX 01 01:00:00
+''');
+
+      final cueTracksSaved = Completer<void>();
+      final indexed = {
+        ..._indexedTrack('${folder.path}/album.flac'),
+        'duration': 120000,
+      };
+      useStorage(
+        list: (_) => throw StateError('Unexpected SAF listing'),
+        fsPath: folder.path,
+        mediaStore: (_) => [indexed],
+        nonAudio: [
+          {'filePath': cuePath, 'name': 'album.cue', 'extension': 'cue'},
+        ],
+        extra: (call) {
+          if (call.method == 'fetchAudioMetadata') return [indexed];
+          throw UnimplementedError(call.method);
+        },
+      );
+      RustLib.initMock(
+        api: _ScannerApi(
+          extract: (path) async {
+            return AudioFileMetadata(
+              path: path,
+              artist: 'First Artist, Second Artist',
+              artists: const ['First Artist', 'Second Artist'],
+              format: 'flac',
+              lastModified: _timestamp,
+              fileSize: BigInt.from(_size),
+            );
+          },
+        ),
+      );
+      addTearDown(RustLib.dispose);
+      final songs = _Songs(
+        [],
+        onUpsert: (entities) {
+          if (entities.any((song) => song.startOffsetMs != null)) {
+            cueTracksSaved.complete();
+          }
+        },
+      );
+      final service = scanner(songs);
+
+      final progress = await service.scanFolder(_root, 'Music').last;
+      expect(progress.scanEngine, 'MediaStore');
+      await cueTracksSaved.future.timeout(const Duration(seconds: 3));
+
+      expect(songs.rows.values.map((song) => song.startOffsetMs), [0, 60000]);
+      expect(songs.rows.values.first.artist, 'CUE Artist');
+      expect(songs.rows.values.first.nativeArtists, isEmpty);
+      expect(songs.rows.values.last.nativeArtists, [
+        'First Artist',
+        'Second Artist',
+      ]);
+    },
+  );
+
   test('an unreadable CUE sheet does not replace either track', () async {
     var triedToReadCue = false;
     useStorage(
@@ -386,6 +462,7 @@ FILE "album.flac" WAVE
                   AudioFileMetadata(
                     path: path,
                     title: 'Original tag',
+                    artists: const [],
                     format: 'flac',
                     lastModified: _timestamp,
                     fileSize: BigInt.from(_size),
@@ -667,6 +744,67 @@ FILE "album.flac" WAVE
     },
   );
 
+  test(
+    'SAF reads native artists even when Android has complete metadata',
+    () async {
+      useStorage(
+        list: (_) => _listing(files: [_file(_songUri, 'track.flac')]),
+        extra: (call) => switch (call.method) {
+          'fetchAudioMetadata' => [
+            {
+              ..._file(_songUri, 'track.flac'),
+              'artist': 'First Artist',
+              'duration': 60000,
+              'sampleRate': 96000,
+              'bitDepth': 24,
+              'bitrate': '900000',
+              'trackTotal': 1,
+              'discTotal': 1,
+              'metadataRead': true,
+            },
+          ],
+          _ => throw UnimplementedError(call.method),
+        },
+      );
+      var nativeArtists = ['First Artist', 'Second Artist'];
+      final reads = <String>[];
+      RustLib.initMock(
+        api: _ScannerApi(
+          extract: (path) async {
+            reads.add(path);
+            return AudioFileMetadata(
+              path: path,
+              artist: nativeArtists.isEmpty ? null : nativeArtists.join(', '),
+              artists: nativeArtists,
+              format: 'flac',
+              lastModified: _timestamp,
+              fileSize: BigInt.from(_size),
+            );
+          },
+        ),
+      );
+      addTearDown(RustLib.dispose);
+      final songs = _Songs([]);
+      final service = scanner(songs);
+
+      await service.scanFolder(_root, 'Music', mode: ScanMode.full).last;
+      await service.awaitArtworkBackfill(_root);
+      final original = songs.rows.values.single;
+      expect(reads, [_rawSong]);
+      expect(original.artist, 'First Artist, Second Artist');
+      expect(original.nativeArtists, nativeArtists);
+
+      nativeArtists = [];
+      await service.scanFolder(_root, 'Music', mode: ScanMode.full).last;
+      await service.awaitArtworkBackfill(_root);
+      final refreshed = songs.rows.values.single;
+      expect(reads, [_rawSong, _rawSong]);
+      expect(refreshed.id, original.id);
+      expect(refreshed.artist, 'First Artist');
+      expect(refreshed.nativeArtists, isEmpty);
+    },
+  );
+
   for (final throws in [false, true]) {
     test(
       'DSD metadata stages the document after a raw ${throws ? 'error' : 'miss'}',
@@ -695,6 +833,7 @@ FILE "album.flac" WAVE
               return AudioFileMetadata(
                 path: path,
                 format: 'dsf',
+                artists: const [],
                 lastModified: _timestamp,
                 fileSize: BigInt.from(_size),
               );
@@ -703,7 +842,10 @@ FILE "album.flac" WAVE
         );
         addTearDown(RustLib.dispose);
 
-        final result = await scanner(_Songs([])).extractRustMetadataForUri(uri);
+        final result = await LibraryScannerService.extractRustMetadataForUri(
+          uri,
+          folderService: MusicFolderService(),
+        );
         expect(attempts, [raw, staged]);
         expect(stagingArgs, containsPair('uri', uri));
         expect(stagingArgs, containsPair('extensionHint', 'dsf'));

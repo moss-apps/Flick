@@ -17,6 +17,7 @@ import 'package:flick/core/utils/responsive.dart';
 import 'package:flick/data/entities/folder_entity.dart';
 import 'package:flick/data/repositories/folder_repository.dart';
 import 'package:flick/data/repositories/song_repository.dart';
+import 'package:flick/features/settings/screens/artist_separation_settings_screen.dart';
 import 'package:flick/features/settings/screens/duplicate_cleaner_screen.dart';
 import 'package:flick/features/settings/screens/missing_metadata_screen.dart';
 import 'package:flick/features/settings/widgets/settings_widgets.dart';
@@ -2261,6 +2262,18 @@ class _LibrarySettingsScreenState extends ConsumerState<LibrarySettingsScreen>
           SettingsSectionHeader(l10n.englishForFilipino.metadata, sectionId: 'metadata'),
           SettingsCard(
             children: [
+              NavigationSetting(
+                icon: LucideIcons.users,
+                title: l10n.englishForFilipino.multiArtistSupport,
+                subtitle: l10n.englishForFilipino.recognizeMultipleArtistsSubtitle,
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (context) =>
+                        const ArtistSeparationSettingsScreen(),
+                  ),
+                ),
+              ),
+              const SettingsDivider(),
               NavigationSetting(
                 icon: LucideIcons.sparkles,
                 title: l10n.englishForFilipino.fixMissingMetadata,

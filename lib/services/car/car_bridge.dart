@@ -91,13 +91,20 @@ class CarBridge {
     watch(player.favoriteNotificationToggleNotifier, 'library');
 
     try {
-      SongRepository().watchSongs().listen((_) {
-        _library.invalidate();
-        _changes.notify('library');
-      }, onError: (Object e) => devLog('Car: library watch failed: $e'));
+      SongRepository().watchSongs().listen(
+        (_) => notifyLibraryChanged(),
+        onError: (Object e) => devLog('Car: library watch failed: $e'),
+      );
     } catch (e) {
       devLog('Car: library watch unavailable: $e');
     }
+  }
+
+  /// Artist grouping can change without a database write.
+  void notifyLibraryChanged() {
+    if (!_attached) return;
+    _library.invalidate();
+    _changes.notify('library');
   }
 
   Future<void> _sendChanged(String what) async {

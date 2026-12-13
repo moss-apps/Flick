@@ -115,9 +115,16 @@ class _ArtistDetailScreenState extends ConsumerState<ArtistDetailScreen>
         .getMostPlayedSongsByArtist(widget.artistName, limit: 5);
 
     final allAlbums = await _songRepository.getAlbumGroups();
+    final normalizedArtist = widget.artistName.toLowerCase();
     final artistAlbums = allAlbums
         .where(
-          (a) => a.albumArtist.toLowerCase() == widget.artistName.toLowerCase(),
+          (a) =>
+              a.albumArtist.toLowerCase() == normalizedArtist ||
+              a.songs.any(
+                (song) => song.resolvedArtists.any(
+                  (name) => name.toLowerCase() == normalizedArtist,
+                ),
+              ),
         )
         .toList();
 

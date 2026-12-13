@@ -140,12 +140,13 @@ class _MetadataEditorScreenState extends ConsumerState<MetadataEditorScreen> {
       _error = null;
     });
 
+    final artist = _artistController.text.trim();
     final fields = rust_metadata.TagEditFields(
       title: _titleController.text.trim().isNotEmpty
           ? _titleController.text.trim()
           : null,
-      artist: _artistController.text.trim().isNotEmpty
-          ? _artistController.text.trim()
+      artist: artist.isNotEmpty && artist != widget.song.artist.trim()
+          ? artist
           : null,
       album: _albumController.text.trim().isNotEmpty
           ? _albumController.text.trim()

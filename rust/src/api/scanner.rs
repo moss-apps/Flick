@@ -30,6 +30,9 @@ pub struct AudioFileMetadata {
     pub path: String,
     pub title: Option<String>,
     pub artist: Option<String>,
+    /// Every artist value present in native multi-value tags, in tag order.
+    /// Empty when the container stores a single artist or no tags were read.
+    pub artists: Vec<String>,
     pub album: Option<String>,
     pub duration_ms: Option<u64>,
     pub format: String,
@@ -784,13 +787,15 @@ fn extract_lofty_metadata(
         .or_else(|| tagged_file.first_tag());
     let properties = tagged_file.properties();
     let duration_ms = properties.duration().as_millis().min(u128::from(u64::MAX)) as u64;
-    let (rg_track_gain, rg_track_peak, rg_album_gain, rg_album_peak) =
-        lofty_replaygains(tag);
+    let (rg_track_gain, rg_track_peak, rg_album_gain, rg_album_peak) = lofty_replaygains(tag);
+    let artists = artist_values(tag.into_iter().flat_map(|t| t.get_strings(ItemKey::TrackArtist)));
+    let artist = artist_credit(&artists, || tag.and_then(|t| t.artist().map(|s| s.to_string())));
 
     Some(AudioFileMetadata {
         path: entry.path.clone(),
         title: tag.and_then(|t| t.title().map(|s| s.to_string())),
-        artist: tag.and_then(|t| t.artist().map(|s| s.to_string())),
+        artist,
+        artists,
         album: tag.and_then(|t| t.album().map(|s| s.to_string())),
         duration_ms: Some(duration_ms),
         format,
@@ -813,6 +818,26 @@ fn extract_lofty_metadata(
         replaygain_album_gain: rg_album_gain,
         replaygain_album_peak: rg_album_peak,
     })
+}
+
+fn artist_values<'a>(values: impl IntoIterator<Item = &'a str>) -> Vec<String> {
+    values
+        .into_iter()
+        .filter(|value| !value.trim().is_empty())
+        .map(str::to_owned)
+        .collect()
+}
+
+fn artist_credit(
+    artists: &[String],
+    single_credit: impl FnOnce() -> Option<String>,
+) -> Option<String> {
+    // Multi-value tags have no single display credit. Render the names in tag order.
+    if artists.len() > 1 {
+        Some(artists.join(", "))
+    } else {
+        artists.first().cloned().or_else(single_credit)
+    }
 }
 
 fn extract_wavpack_metadata(
@@ -838,6 +863,7 @@ fn extract_wavpack_metadata(
                 path: entry.path.clone(),
                 title: None,
                 artist: None,
+                artists: Vec::new(),
                 album: None,
                 duration_ms: None,
                 format: String::new(),
@@ -939,12 +965,15 @@ fn extract_dsf_metadata(
     });
 
     let tag = dsf.id3_tag().as_ref();
+    let artists = artist_values(tag.and_then(|t| t.artists()).into_iter().flatten());
+    let artist = artist_credit(&artists, || tag.and_then(|t| t.artist().map(str::to_owned)));
     let (rg_track_gain, rg_track_peak, rg_album_gain, rg_album_peak) =
         id3_replaygains(tag);
     Some(AudioFileMetadata {
         path: entry.path.clone(),
         title: tag.and_then(|t| t.title().map(|s| s.to_string())),
-        artist: tag.and_then(|t| t.artist().map(|s| s.to_string())),
+        artist,
+        artists,
         album: tag.and_then(|t| t.album().map(|s| s.to_string())),
         duration_ms,
         format,
@@ -1021,12 +1050,15 @@ fn extract_dff_metadata(
             recovered_tag.as_ref()
         }
     };
+    let artists = artist_values(tag.and_then(|t| t.artists()).into_iter().flatten());
+    let artist = artist_credit(&artists, || tag.and_then(|t| t.artist().map(str::to_owned)));
     let (rg_track_gain, rg_track_peak, rg_album_gain, rg_album_peak) =
         id3_replaygains(tag);
     Some(AudioFileMetadata {
         path: entry.path.clone(),
         title: tag.and_then(|t| t.title().map(|s| s.to_string())),
-        artist: tag.and_then(|t| t.artist().map(|s| s.to_string())),
+        artist,
+        artists,
         album: tag.and_then(|t| t.album().map(|s| s.to_string())),
         duration_ms,
         format,
@@ -1128,19 +1160,22 @@ mod tests {
         assert_eq!(meta.bit_depth, Some(16));
         assert_eq!(meta.track_total, None);
         assert_eq!(meta.disc_total, None);
+        assert!(meta.artists.is_empty());
 
-        let mut tag = lofty::tag::Tag::new(lofty::tag::TagType::Id3v2);
+        let mut tag = id3::Tag::new();
         tag.set_track(4);
-        tag.set_track_total(12);
-        tag.set_disk(2);
-        tag.set_disk_total(3);
-        tag.save_to_path(&path, lofty::config::WriteOptions::default())
-            .unwrap();
+        tag.set_total_tracks(12);
+        tag.set_disc(2);
+        tag.set_total_discs(3);
+        tag.set_text_values("TPE1", ["Tyler, The Creator", "Kali Uchis"]);
+        tag.write_to_path(&path, id3::Version::Id3v24).unwrap();
         let tagged = extract_file_metadata(path.to_string_lossy().to_string()).unwrap();
         assert_eq!(tagged.track_number, Some(4));
         assert_eq!(tagged.track_total, Some(12));
         assert_eq!(tagged.disc_number, Some(2));
         assert_eq!(tagged.disc_total, Some(3));
+        assert_eq!(tagged.artists, ["Tyler, The Creator", "Kali Uchis"]);
+        assert_eq!(tagged.artist.as_deref(), Some("Tyler, The Creator, Kali Uchis"));
     }
 
     #[test]
@@ -1327,6 +1362,7 @@ mod tests {
         let artist_data = b"\x89PNG\r\n\x1a\nfake-artist-bytes".to_vec();
         let mut tag = id3::Tag::new();
         tag.set_title("Dff Title");
+        tag.set_text_values("TPE1", ["Artist One", "Artist Two"]);
         tag.set_track(4);
         tag.set_total_tracks(12);
         tag.set_disc(2);
@@ -1360,6 +1396,8 @@ mod tests {
         assert!(meta.is_some());
         let meta = meta.unwrap();
         assert_eq!(meta.title.as_deref(), Some("Dff Title"));
+        assert_eq!(meta.artists, ["Artist One", "Artist Two"]);
+        assert_eq!(meta.artist.as_deref(), Some("Artist One, Artist Two"));
         assert_eq!(meta.track_number, Some(4));
         assert_eq!(meta.track_total, Some(12));
         assert_eq!(meta.disc_number, Some(2));

@@ -4,6 +4,7 @@ import '../../core/utils/audio_metadata_utils.dart';
 import '../../core/utils/string_sort_utils.dart';
 import '../database.dart';
 import '../../models/song.dart';
+import '../../services/artist_name_parser.dart';
 import 'song_repository.dart';
 import 'package:flick/l10n/l10n.dart';
 
@@ -417,8 +418,12 @@ class RecentlyPlayedRepository {
     for (final entry in entries) {
       final entity = songMap[entry.songId];
       if (entity == null) continue;
-      final name = entity.artist.trim();
-      if (name.isNotEmpty) artists.add(name);
+      artists.addAll(
+        ArtistNameParser.resolve(
+          artist: entity.artist,
+          nativeArtists: entity.nativeArtists ?? const [],
+        ).map((name) => name.toLowerCase()),
+      );
     }
     return artists.length;
   }
@@ -450,7 +455,15 @@ class RecentlyPlayedRepository {
     for (final entry in entries) {
       final songEntity = songMap[entry.songId];
       if (songEntity == null) continue;
-      if (songEntity.artist != artistName) continue;
+      final artists = ArtistNameParser.resolve(
+        artist: songEntity.artist,
+        nativeArtists: songEntity.nativeArtists ?? const [],
+      );
+      if (!artists.any(
+        (name) => name.toLowerCase() == artistName.trim().toLowerCase(),
+      )) {
+        continue;
+      }
 
       final id = songEntity.id.toString();
       songEntities[id] = songEntity;
@@ -579,21 +592,24 @@ class RecentlyPlayedRepository {
       );
       songAccumulator.addPlay(entry.playedAt);
 
-      final artistKey = song.artist.trim().isEmpty
+      final displayArtist = song.artist.trim().isEmpty
           ? l10n.unknownArtist
           : song.artist.trim();
-      final artistAccumulator = artistStats.putIfAbsent(
-        artistKey,
-        () => _ArtistRecapAccumulator(artistKey),
-      );
-      artistAccumulator.addPlay(song, entry.playedAt);
+      final artists = song.resolvedArtists;
+      for (final artist in artists.isEmpty ? [displayArtist] : artists) {
+        final artistAccumulator = artistStats.putIfAbsent(
+          artist.toLowerCase(),
+          () => _ArtistRecapAccumulator(artist),
+        );
+        artistAccumulator.addPlay(song, entry.playedAt);
+      }
 
       final albumName = (song.album?.trim().isNotEmpty ?? false)
           ? song.album!.trim()
           : l10n.unknownAlbum;
       final albumArtist = (song.albumArtist?.trim().isNotEmpty ?? false)
           ? song.albumArtist!.trim()
-          : artistKey;
+          : displayArtist;
       final albumKey = '$albumArtist::$albumName';
       final albumAccumulator = albumStats.putIfAbsent(
         albumKey,
@@ -708,6 +724,7 @@ class RecentlyPlayedRepository {
       id: entity.id.toString(),
       title: entity.title,
       artist: entity.artist,
+      nativeArtists: entity.nativeArtists ?? const [],
       albumArt: entity.albumArtPath,
       duration: Duration(milliseconds: entity.durationMs ?? 0),
       fileType: entity.fileType ?? 'unknown',

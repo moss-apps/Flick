@@ -148,4 +148,8 @@ class SongEntity {
   /// [NetworkServerEntity.id] of the server this song was synced from.
   @Index()
   int? remoteServerId;
+
+  /// Artist tag values read from the file. Null means they have not been read;
+  /// an empty list means there are no values or the artist was edited locally.
+  List<String>? nativeArtists;
 }

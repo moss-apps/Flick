@@ -99,12 +99,9 @@ class CarSnapshot {
       for (final song in group.songs) song.id: group.key,
   };
 
-  /// Songs by `Song.artist`, each list by album then disc and track.
+  /// Songs by each credited artist, each list by album then disc and track.
   late final Map<String, List<Song>> artists = () {
-    final grouped = <String, List<Song>>{};
-    for (final song in songs) {
-      grouped.putIfAbsent(song.artist, () => []).add(song);
-    }
+    final grouped = SongRepository.groupSongsByArtist(songs);
     return {
       for (final entry in grouped.entries)
         entry.key: List<Song>.unmodifiable(
@@ -158,6 +155,7 @@ class CarSnapshot {
     for (final song in songs)
       [
         song.artist,
+        ...song.resolvedArtists,
         song.album ?? '',
         song.albumArtist ?? '',
         song.genre ?? '',
@@ -562,7 +560,11 @@ class CarLibrary {
         final trackTitle = _normalize(title!);
         tracks = snap.songs.where((song) {
           return _normalize(song.title) == trackTitle &&
-              (artistName.isEmpty || _normalize(song.artist) == artistName) &&
+              (artistName.isEmpty ||
+                  _normalize(song.artist) == artistName ||
+                  song.resolvedArtists.any(
+                    (name) => _normalize(name) == artistName,
+                  )) &&
               (albumName.isEmpty || _normalize(song.album ?? '') == albumName);
         }).toList();
       case 'vnd.android.cursor.item/artist' when artistName.isNotEmpty:

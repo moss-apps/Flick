@@ -414,7 +414,7 @@ class EqualizerState {
   final ConvolverSettings convolver;
 
   const EqualizerState({
-    this.enabled = true,
+    this.enabled = false,
     this.mode = EqMode.graphic,
     this.preampDb = 0.0,
     required this.graphicGainsDb,
@@ -487,7 +487,7 @@ class EqualizerState {
   static EqualizerState initial() {
     const defaultBands = 10;
     return EqualizerState(
-      enabled: true,
+      enabled: false,
       mode: EqMode.graphic,
       preampDb: 0.0,
       graphicGainsDb: List<double>.filled(10, 0.0, growable: false),
@@ -541,7 +541,7 @@ class EqualizerState {
     final convolverJson = (json['convolver'] as Map<String, dynamic>?);
 
     return EqualizerState(
-      enabled: (json['enabled'] as bool?) ?? true,
+      enabled: (json['enabled'] as bool?) ?? false,
       mode: mode,
       preampDb: (json['preampDb'] as num?)?.toDouble() ?? 0.0,
       graphicGainsDb: gains.isEmpty

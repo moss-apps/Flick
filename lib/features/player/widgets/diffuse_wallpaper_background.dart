@@ -8,12 +8,19 @@ import 'package:flick/services/diffuse_wallpaper_service.dart';
 
 /// Shows Diffuse's rendered frames once its optional Android service is ready.
 class DiffuseWallpaperBackground extends StatelessWidget {
-  const DiffuseWallpaperBackground({super.key, required this.fallback});
+  const DiffuseWallpaperBackground({
+    super.key,
+    required this.fallback,
+    this.maxTextureDimension = _surfaceLimit,
+  }) : assert(maxTextureDimension > 0 && maxTextureDimension <= _surfaceLimit);
 
   // Matches the Android surface size limit.
-  static const _maxDimension = 1080;
+  static const _surfaceLimit = 1080;
 
   final Widget fallback;
+
+  /// Longest edge of the native texture in pixels, before Flutter scales it up.
+  final int maxTextureDimension;
 
   @override
   Widget build(BuildContext context) {
@@ -27,7 +34,7 @@ class DiffuseWallpaperBackground extends StatelessWidget {
         final size = constraints.biggest * pixelRatio;
         final scale = math.min(
           1.0,
-          _maxDimension / math.max(size.width, size.height),
+          maxTextureDimension / math.max(size.width, size.height),
         );
         final width = math.max(1, (size.width * scale).round());
         final height = math.max(1, (size.height * scale).round());

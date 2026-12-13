@@ -66,6 +66,10 @@ class AudioFileMetadata {
   final String path;
   final String? title;
   final String? artist;
+
+  /// Every artist value present in native multi-value tags, in tag order.
+  /// Empty when the container stores a single artist or no tags were read.
+  final List<String> artists;
   final String? album;
   final BigInt? durationMs;
   final String format;
@@ -97,6 +101,7 @@ class AudioFileMetadata {
     required this.path,
     this.title,
     this.artist,
+    required this.artists,
     this.album,
     this.durationMs,
     required this.format,
@@ -122,6 +127,7 @@ class AudioFileMetadata {
       path.hashCode ^
       title.hashCode ^
       artist.hashCode ^
+      artists.hashCode ^
       album.hashCode ^
       durationMs.hashCode ^
       format.hashCode ^
@@ -149,6 +155,7 @@ class AudioFileMetadata {
           path == other.path &&
           title == other.title &&
           artist == other.artist &&
+          artists == other.artists &&
           album == other.album &&
           durationMs == other.durationMs &&
           format == other.format &&

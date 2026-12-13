@@ -5374,6 +5374,91 @@ class AppLocalizationsTl extends AppLocalizations {
   String get metadata => 'Metadata';
 
   @override
+  String get multiArtistSupport => 'Suporta sa Maraming Artist';
+
+  @override
+  String get artistGrouping => 'Pagpapangkat ng Artist';
+
+  @override
+  String get recognizeMultipleArtists => 'Kilalanin ang Maraming Artist';
+
+  @override
+  String get recognizeMultipleArtistsSubtitle =>
+      'Pagsama-samahin ang mga kolaborasyon sa ilalim ng bawat artist. Hindi mababago ang iyong mga file at tag.';
+
+  @override
+  String get artistSeparators => 'Mga Separator ng Artist';
+
+  @override
+  String get artistSeparatorsSubtitle =>
+      'Piliin kung aling separator ang gagamitin para hatiin ang isang credit sa maraming artist.';
+
+  @override
+  String get separatorSemicolon => 'Semicolon (;)';
+
+  @override
+  String get separatorComma => 'Comma (,)';
+
+  @override
+  String get separatorFeaturing => 'Featuring (feat. / ft.)';
+
+  @override
+  String get separatorAmpersand => 'Ampersand (&)';
+
+  @override
+  String get separatorSlash => 'Slash (/)';
+
+  @override
+  String get separatorPlus => 'Plus (+)';
+
+  @override
+  String get customSeparators => 'Mga Custom na Separator';
+
+  @override
+  String get customSeparatorsSubtitle =>
+      'Mga karagdagang separator, isa bawat entry.';
+
+  @override
+  String get addCustomSeparator => 'Magdagdag ng Custom na Separator';
+
+  @override
+  String get customSeparatorHint => 'Ilagay ang separator';
+
+  @override
+  String get noCustomSeparators => 'Walang custom na separator';
+
+  @override
+  String get artistNameExceptions => 'Mga Exception sa Pangalan ng Artist';
+
+  @override
+  String get artistNameExceptionsSubtitle =>
+      'Mga pangalang may separator na dapat manatiling buo.';
+
+  @override
+  String get addArtistNameException => 'Magdagdag ng Pangalan ng Artist';
+
+  @override
+  String get artistNameExceptionHint => 'hal. Tyler, The Creator';
+
+  @override
+  String get noArtistNameExceptions => 'Walang exception';
+
+  @override
+  String get multiArtistLibraryOnly =>
+      'Binabago lamang ng mga setting na ito kung paano ipinapangkat ng Flick ang iyong library. Hindi binabago ang mga audio file.';
+
+  @override
+  String get resetMultiArtistSettings => 'I-reset sa Default';
+
+  @override
+  String get resetMultiArtistSettingsSubtitle =>
+      'Ibalik ang semicolon grouping at alisin ang mga custom separator at exception.';
+
+  @override
+  String get resetMultiArtistSettingsMessage =>
+      'Mga kagustuhan lamang sa pagpapangkat ng artist ang ni-reset. Hindi nababago ang iyong library at mga audio file.';
+
+  @override
   String get metropolitan => 'Kalungsuran';
 
   @override

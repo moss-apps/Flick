@@ -7,6 +7,8 @@ import 'package:flick/src/rust/frb_generated.dart';
 import 'package:flick/app/app.dart';
 import 'package:flick/data/database.dart';
 import 'package:flick/services/album_color_mode_preference_service.dart';
+import 'package:flick/services/artist_name_parser.dart';
+import 'package:flick/services/artist_separation_preferences_service.dart';
 import 'package:flick/services/car/car_bridge.dart';
 import 'package:flick/services/app_preferences_service.dart';
 import 'package:flick/services/display_mode_service.dart';
@@ -34,6 +36,11 @@ Future<void> main() async {
   // Runs after the freshness snapshot so the migration's writes cannot make an
   // existing install look new.
   await AlbumColorModePreferenceService().migrateToVibrantDefault();
+
+  // Configure artist grouping before the first database read so library
+  // queries use the same separators the settings screen will show. This is a
+  // preference read only; no audio files are touched.
+  ArtistNameParser.configure(await ArtistSeparationPreferencesService().load());
 
   await AppLog.instance.initializePersistence();
   await Uac2PreferencesService().initializeDeveloperModeCache();

@@ -5383,6 +5383,91 @@ class AppLocalizationsFr extends AppLocalizations {
   String get metadata => 'Métadonnées';
 
   @override
+  String get multiArtistSupport => 'Prise en charge de plusieurs artistes';
+
+  @override
+  String get artistGrouping => 'Regroupement des artistes';
+
+  @override
+  String get recognizeMultipleArtists => 'Reconnaître plusieurs artistes';
+
+  @override
+  String get recognizeMultipleArtistsSubtitle =>
+      'Regrouper les collaborations sous chaque artiste crédité. Vos fichiers et tags restent inchangés.';
+
+  @override
+  String get artistSeparators => 'Séparateurs d’artistes';
+
+  @override
+  String get artistSeparatorsSubtitle =>
+      'Choisissez les séparateurs qui divisent une mention en plusieurs artistes.';
+
+  @override
+  String get separatorSemicolon => 'Point-virgule (;)';
+
+  @override
+  String get separatorComma => 'Virgule (,)';
+
+  @override
+  String get separatorFeaturing => 'Featuring (feat. / ft.)';
+
+  @override
+  String get separatorAmpersand => 'Esperluette (&)';
+
+  @override
+  String get separatorSlash => 'Barre oblique (/)';
+
+  @override
+  String get separatorPlus => 'Plus (+)';
+
+  @override
+  String get customSeparators => 'Séparateurs personnalisés';
+
+  @override
+  String get customSeparatorsSubtitle =>
+      'Séparateurs supplémentaires, un par entrée.';
+
+  @override
+  String get addCustomSeparator => 'Ajouter un séparateur personnalisé';
+
+  @override
+  String get customSeparatorHint => 'Saisir un séparateur';
+
+  @override
+  String get noCustomSeparators => 'Aucun séparateur personnalisé';
+
+  @override
+  String get artistNameExceptions => 'Exceptions de noms d’artistes';
+
+  @override
+  String get artistNameExceptionsSubtitle =>
+      'Noms contenant un séparateur qui doivent rester entiers.';
+
+  @override
+  String get addArtistNameException => 'Ajouter un nom d’artiste';
+
+  @override
+  String get artistNameExceptionHint => 'ex. Tyler, The Creator';
+
+  @override
+  String get noArtistNameExceptions => 'Aucune exception';
+
+  @override
+  String get multiArtistLibraryOnly =>
+      'Ces réglages changent uniquement le regroupement de votre bibliothèque. Les fichiers audio ne sont pas modifiés.';
+
+  @override
+  String get resetMultiArtistSettings => 'Réinitialiser par défaut';
+
+  @override
+  String get resetMultiArtistSettingsSubtitle =>
+      'Rétablir le regroupement par point-virgule et effacer les séparateurs et exceptions personnalisés.';
+
+  @override
+  String get resetMultiArtistSettingsMessage =>
+      'Cela réinitialise uniquement les préférences de regroupement. Votre bibliothèque et vos fichiers audio ne sont pas modifiés.';
+
+  @override
   String get metropolitan => 'Métropolitain';
 
   @override

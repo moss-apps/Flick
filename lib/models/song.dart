@@ -1,4 +1,5 @@
 import 'package:flick/l10n/l10n.dart';
+import 'package:flick/services/artist_name_parser.dart';
 
 /// Song data model for Flick Player.
 class Song {
@@ -8,8 +9,11 @@ class Song {
   /// Song title
   final String title;
 
-  /// Artist name
+  /// Artist name as credited in the file (the display string, unchanged).
   final String artist;
+
+  /// Individual artists supplied explicitly by the file's tags.
+  final List<String> nativeArtists;
 
   /// Path or URL to album art (nullable if no art available)
   final String? albumArt;
@@ -121,6 +125,7 @@ class Song {
     required this.id,
     required this.title,
     required this.artist,
+    this.nativeArtists = const [],
     this.albumArt,
     required this.duration,
     required this.fileType,
@@ -158,6 +163,10 @@ class Song {
   });
 
   bool get isFromLocker => sourcePackage == 'com.mossapps.locker';
+
+  /// Artists this track belongs to under the current library preferences.
+  List<String> get resolvedArtists =>
+      ArtistNameParser.resolve(artist: artist, nativeArtists: nativeArtists);
 
   bool get isNetworkSource => sourceType != null;
 
@@ -247,6 +256,7 @@ class Song {
     String? id,
     String? title,
     String? artist,
+    List<String>? nativeArtists,
     String? albumArt,
     Duration? duration,
     String? fileType,
@@ -286,6 +296,10 @@ class Song {
       id: id ?? this.id,
       title: title ?? this.title,
       artist: artist ?? this.artist,
+      nativeArtists:
+          nativeArtists ?? (artist == null || artist == this.artist
+              ? this.nativeArtists
+              : const []),
       albumArt: albumArt ?? this.albumArt,
       duration: duration ?? this.duration,
       fileType: fileType ?? this.fileType,

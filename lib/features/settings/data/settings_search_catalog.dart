@@ -5,6 +5,7 @@ import 'package:flick/features/milestone/screens/milestones_screen.dart';
 import 'package:flick/l10n/settings_l10n.dart';
 import '../screens/app_info_settings_screen.dart';
 import '../screens/app_router_screen.dart';
+import '../screens/artist_separation_settings_screen.dart';
 import '../screens/audio_settings_screen.dart';
 import '../screens/bluetooth_settings_screen.dart';
 import '../screens/bottom_bar_settings_screen.dart';
@@ -104,7 +105,41 @@ List<SettingsSearchPage> buildSettingsSearchCatalog() {
         _section('albumArtwork', l10n.albumArtwork, [
           ('stretchNonSquareArt', l10n.stretchNonSquareArt),
         ]),
-        _section('metadata', l10n.metadata, []),
+        _section('metadata', l10n.metadata, [
+          ('multiArtistSupport', l10n.multiArtistSupport),
+          ('fixMissingMetadata', l10n.fixMissingMetadata),
+        ]),
+      ],
+    ),
+    page(
+      'artist_separation_settings',
+      l10n.multiArtistSupport,
+      media,
+      LucideIcons.users,
+      (id) => ArtistSeparationSettingsScreen(initialSection: id),
+      keywords:
+          'artist artists collaboration multiple split separator semicolon comma featuring exception',
+      sections: [
+        _section('artistGrouping', l10n.artistGrouping, [
+          ('recognizeMultipleArtists', l10n.recognizeMultipleArtists),
+        ]),
+        _section('artistSeparators', l10n.artistSeparators, [
+          ('separatorSemicolon', l10n.separatorSemicolon),
+          ('separatorComma', l10n.separatorComma),
+          ('separatorFeaturing', l10n.separatorFeaturing),
+          ('separatorAmpersand', l10n.separatorAmpersand),
+          ('separatorSlash', l10n.separatorSlash),
+          ('separatorPlus', l10n.separatorPlus),
+        ]),
+        _section('customSeparators', l10n.customSeparators, [
+          ('addCustomSeparator', l10n.addCustomSeparator),
+        ]),
+        _section('artistNameExceptions', l10n.artistNameExceptions, [
+          ('addArtistNameException', l10n.addArtistNameException),
+        ]),
+        _section('reset', l10n.reset, [
+          ('resetMultiArtistSettings', l10n.resetMultiArtistSettings),
+        ]),
       ],
     ),
     page(

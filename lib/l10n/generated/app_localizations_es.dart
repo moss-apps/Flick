@@ -5382,6 +5382,91 @@ class AppLocalizationsEs extends AppLocalizations {
   String get metadata => 'Metadatos';
 
   @override
+  String get multiArtistSupport => 'Compatibilidad con varios artistas';
+
+  @override
+  String get artistGrouping => 'Agrupación de artistas';
+
+  @override
+  String get recognizeMultipleArtists => 'Reconocer varios artistas';
+
+  @override
+  String get recognizeMultipleArtistsSubtitle =>
+      'Agrupa las colaboraciones bajo cada artista acreditado. Tus archivos y etiquetas no cambian.';
+
+  @override
+  String get artistSeparators => 'Separadores de artistas';
+
+  @override
+  String get artistSeparatorsSubtitle =>
+      'Elige qué separadores dividen un crédito en varios artistas.';
+
+  @override
+  String get separatorSemicolon => 'Punto y coma (;)';
+
+  @override
+  String get separatorComma => 'Coma (,)';
+
+  @override
+  String get separatorFeaturing => 'Colaboración (feat. / ft.)';
+
+  @override
+  String get separatorAmpersand => 'Ampersand (&)';
+
+  @override
+  String get separatorSlash => 'Barra (/)';
+
+  @override
+  String get separatorPlus => 'Más (+)';
+
+  @override
+  String get customSeparators => 'Separadores personalizados';
+
+  @override
+  String get customSeparatorsSubtitle =>
+      'Separadores adicionales, uno por entrada.';
+
+  @override
+  String get addCustomSeparator => 'Añadir separador personalizado';
+
+  @override
+  String get customSeparatorHint => 'Introduce un separador';
+
+  @override
+  String get noCustomSeparators => 'Sin separadores personalizados';
+
+  @override
+  String get artistNameExceptions => 'Excepciones de nombres de artistas';
+
+  @override
+  String get artistNameExceptionsSubtitle =>
+      'Nombres que contienen un separador y deben permanecer completos.';
+
+  @override
+  String get addArtistNameException => 'Añadir nombre de artista';
+
+  @override
+  String get artistNameExceptionHint => 'p. ej., Tyler, The Creator';
+
+  @override
+  String get noArtistNameExceptions => 'Sin excepciones';
+
+  @override
+  String get multiArtistLibraryOnly =>
+      'Estos ajustes solo cambian cómo agrupa Flick tu biblioteca. Los archivos de audio no se modifican.';
+
+  @override
+  String get resetMultiArtistSettings => 'Restablecer valores';
+
+  @override
+  String get resetMultiArtistSettingsSubtitle =>
+      'Restaura la agrupación por punto y coma y borra los separadores y excepciones personalizados.';
+
+  @override
+  String get resetMultiArtistSettingsMessage =>
+      'Solo restablece las preferencias de agrupación de artistas. Tu biblioteca y archivos de audio no cambian.';
+
+  @override
   String get metropolitan => 'Metropolitano';
 
   @override

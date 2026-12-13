@@ -18,6 +18,7 @@ import 'package:flick/features/player/widgets/player_action_button_row.dart';
 import 'package:flick/features/player/widgets/player_controls.dart';
 import 'package:flick/features/player/widgets/player_layout_sheet.dart';
 import 'package:flick/features/player/widgets/player_navigation.dart';
+import 'package:flick/features/player/widgets/portrait_aperture_background.dart';
 import 'package:flick/features/player/widgets/song_actions_sheet.dart';
 import 'package:flick/features/player/widgets/song_stage.dart';
 import 'package:flick/features/player/widgets/song_stage_carousel.dart';
@@ -451,11 +452,14 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
     );
   }
 
-  void _handleImmersiveSceneTap() {
+  void _handleImmersiveSceneTap(
+    Offset globalPosition, {
+    required ImmersiveBackgroundStyle backgroundStyle,
+    required Color? albumColor,
+  }) {
     if (_playerScreenMode != PlayerScreenMode.immersive) return;
-    final isSideLayout = AdaptiveLayout.usePlayerSideLayout(
-      MediaQuery.sizeOf(context),
-    );
+    final size = MediaQuery.sizeOf(context);
+    final isSideLayout = AdaptiveLayout.usePlayerSideLayout(size);
     if (isSideLayout) {
       // Landscape background taps must not replace the cover. Only the
       // artwork itself expands (see _handleLandscapeArtworkTap); while in the
@@ -467,7 +471,37 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
       return;
     }
     if (_isLyricsMode) return;
-    setState(() => _isImmersiveFullView = !_isImmersiveFullView);
+
+    final canFlyAperture =
+        backgroundStyle == ImmersiveBackgroundStyle.fluid &&
+        !_isVisualizationMode &&
+        size.width <= size.height;
+
+    if (_isImmersiveFullView) {
+      if (canFlyAperture) {
+        _startPortraitArtworkFlight(
+          expanding: false,
+          backgroundStyle: backgroundStyle,
+          albumColor: albumColor,
+        );
+      } else {
+        setState(() => _isImmersiveFullView = false);
+        _refreshImmersiveFullViewTimer();
+      }
+      return;
+    }
+
+    if (canFlyAperture &&
+        PortraitApertureBackground.isArtworkTap(size, globalPosition)) {
+      _startPortraitArtworkFlight(
+        expanding: true,
+        backgroundStyle: backgroundStyle,
+        albumColor: albumColor,
+      );
+      return;
+    }
+
+    setState(() => _isImmersiveFullView = true);
     _refreshImmersiveFullViewTimer();
   }
 
@@ -489,6 +523,116 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
       song: song,
       albumColor: albumColor,
     );
+  }
+
+  Future<void> _startPortraitArtworkFlight({
+    required bool expanding,
+    required ImmersiveBackgroundStyle backgroundStyle,
+    Color? albumColor,
+  }) async {
+    if (_artworkFlightEntry != null || _artworkFlightStarting) return;
+    if (_playerScreenMode != PlayerScreenMode.immersive ||
+        backgroundStyle != ImmersiveBackgroundStyle.fluid ||
+        _isLyricsMode ||
+        AdaptiveLayout.usePlayerSideLayout(MediaQuery.sizeOf(context))) {
+      return;
+    }
+    final currentSong = _playerService.currentSongNotifier.value;
+    if (currentSong == null) return;
+
+    final initialSize = MediaQuery.sizeOf(context);
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final decodeWidth = math.max(1, (initialSize.width * dpr).round());
+    final decodeHeight = math.max(1, (initialSize.height * dpr).round());
+
+    if (expanding) {
+      final artPath = currentSong.albumArt;
+      if (artPath != null &&
+          artPath.isNotEmpty &&
+          !artPath.startsWith('http')) {
+        _artworkFlightStarting = true;
+        try {
+          await Future.any<void>([
+            precacheImage(
+              BoundedArtworkImage(
+                path: artPath,
+                maxWidth: decodeWidth,
+                maxHeight: decodeHeight,
+              ),
+              context,
+              onError: (_, __) {},
+            ),
+            Future<void>.delayed(const Duration(milliseconds: 120)),
+          ]);
+        } finally {
+          _artworkFlightStarting = false;
+        }
+        if (!mounted ||
+            _artworkFlightEntry != null ||
+            _isImmersiveFullView ||
+            _playerScreenMode != PlayerScreenMode.immersive ||
+            _isLyricsMode ||
+            AdaptiveLayout.usePlayerSideLayout(MediaQuery.sizeOf(context)) ||
+            ImmersiveBackgroundStyleX.fromStorageValue(
+                  ref.read(appPreferencesProvider).immersiveBackgroundStyle,
+                ) !=
+                ImmersiveBackgroundStyle.fluid ||
+            _playerService.currentSongNotifier.value?.id != currentSong.id) {
+          return;
+        }
+      }
+    }
+
+    final size = MediaQuery.sizeOf(context);
+    if (size.width > size.height) return;
+    final apertureRect = PortraitApertureBackground.artworkRectFor(size);
+    final fullRect = Offset.zero & size;
+    final curveDepth = PortraitApertureBackground.artworkCurveDepthFor(size);
+    final backgroundBlend = ref.read(albumColorModeProvider).backgroundBlend;
+
+    if (!expanding) {
+      setState(() => _isImmersiveFullView = false);
+      _refreshImmersiveFullViewTimer();
+    }
+
+    late final OverlayEntry entry;
+    entry = OverlayEntry(
+      builder: (_) {
+        return PortraitArtworkFlight(
+          song: currentSong,
+          from: expanding ? apertureRect : fullRect,
+          to: expanding ? fullRect : apertureRect,
+          curveDepth: curveDepth,
+          expanding: expanding,
+          albumColor: albumColor,
+          backgroundBlend: backgroundBlend,
+          decodeWidth: decodeWidth,
+          decodeHeight: decodeHeight,
+          onCompleted: () {
+            if (!mounted) {
+              _removeArtworkFlight();
+              return;
+            }
+            if (expanding) {
+              setState(() => _isImmersiveFullView = true);
+              _refreshImmersiveFullViewTimer();
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted && _artworkFlightEntry == entry) {
+                  _removeArtworkFlight();
+                }
+              });
+            } else if (_artworkFlightEntry == entry) {
+              _removeArtworkFlight();
+            }
+          },
+        );
+      },
+    );
+    _artworkFlightEntry = entry;
+    Overlay.of(context, rootOverlay: true).insert(entry);
+    if (expanding) {
+      _immersiveFullViewTimer?.cancel();
+    }
   }
 
   Rect _landscapeArtworkRect(PlayerPaneSide side) {
@@ -782,6 +926,46 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
           );
   }
 
+  Widget _buildImmersiveArtLayer(
+    Song song,
+    Color? albumColor, {
+    required bool animatedArtwork,
+  }) {
+    final placeholder = Container(
+      color: AppColors.background,
+      child: const Center(
+        child: FlickArtworkPlaceholder(size: 96, opacity: 0.35),
+      ),
+    );
+    final hasArtwork = song.albumArt != null || song.filePath != null;
+    return animatedArtwork && hasArtwork
+        ? AnimatedAlbumArt(
+            imagePath: song.albumArt,
+            audioSourcePath: song.filePath,
+            dominantColor: albumColor,
+            placeholder: placeholder,
+            errorWidget: placeholder,
+            albumName: song.album,
+            artistName:
+                (song.albumArtist != null &&
+                    song.albumArtist!.trim().isNotEmpty)
+                ? song.albumArtist
+                : song.artist,
+            representativeSongTitle: song.title,
+            preferVertical: true,
+            // In the standard layout the art card carries Motion Art; only the
+            // immersive full-bleed view needs a second video layer.
+            motionEnabled: _isImmersiveFullView,
+          )
+        : CachedImageWidget(
+            imagePath: song.albumArt,
+            audioSourcePath: song.filePath,
+            fit: BoxFit.cover,
+            placeholder: placeholder,
+            errorWidget: placeholder,
+          );
+  }
+
   Widget _buildImmersiveArtBackground(
     Song song,
     Color? albumColor,
@@ -824,39 +1008,11 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
       imageOpacity: 1.0,
       scrimOpacity: 0.0,
     );
-    final placeholder = Container(
-      color: AppColors.background,
-      child: const Center(
-        child: FlickArtworkPlaceholder(size: 96, opacity: 0.35),
-      ),
+    final artLayer = _buildImmersiveArtLayer(
+      song,
+      albumColor,
+      animatedArtwork: animatedArtwork,
     );
-    final hasArtwork = song.albumArt != null || song.filePath != null;
-    final artLayer = animatedArtwork && hasArtwork
-        ? AnimatedAlbumArt(
-            imagePath: song.albumArt,
-            audioSourcePath: song.filePath,
-            dominantColor: albumColor,
-            placeholder: placeholder,
-            errorWidget: placeholder,
-            albumName: song.album,
-            artistName:
-                (song.albumArtist != null &&
-                    song.albumArtist!.trim().isNotEmpty)
-                ? song.albumArtist
-                : song.artist,
-            representativeSongTitle: song.title,
-            preferVertical: true,
-            // In the standard layout the art card carries Motion Art; only the
-            // immersive full-bleed view needs a second video layer.
-            motionEnabled: _isImmersiveFullView,
-          )
-        : CachedImageWidget(
-            imagePath: song.albumArt,
-            audioSourcePath: song.filePath,
-            fit: BoxFit.cover,
-            placeholder: placeholder,
-            errorWidget: placeholder,
-          );
     return Stack(
       children: [
         Positioned.fill(child: artLayer),
@@ -1006,54 +1162,18 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
       );
     }
 
-    final artBackground = _buildImmersiveArtBackground(
-      song,
-      albumColor,
-      bgBlend,
-      animatedArtwork: animatedArtwork,
-      useBlurGradient: useBlurGradient,
-    );
     final windowSize = MediaQuery.sizeOf(context);
-    final landscapeFullView =
-        _playerScreenMode == PlayerScreenMode.immersive &&
-        _isImmersiveFullView &&
-        windowSize.width > windowSize.height;
-
-    // Fluid belongs to the split landscape composition. Expanding the artwork
-    // must keep the sharp cover full-bleed rather than swapping it for fluid.
+    // Fluid uses the curved portrait cut; Color and Blur fall through to
+    // their original full-bleed artwork and gradient.
     if (_playerScreenMode == PlayerScreenMode.immersive &&
         backgroundStyle == ImmersiveBackgroundStyle.fluid &&
-        !landscapeFullView) {
-      final scrimBase = hasAlbumTint
-          ? albumSurface(albumColor, bgBlend * 0.5)
-          : const Color(0xFF07080A);
-      return Stack(
-        children: [
-          Positioned.fill(
-            child: DiffuseWallpaperBackground(fallback: artBackground),
-          ),
-          Positioned.fill(
-            child: IgnorePointer(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      scrimBase.withValues(alpha: 0.58),
-                      scrimBase.withValues(alpha: 0.22),
-                      Colors.transparent,
-                      Colors.transparent,
-                      scrimBase.withValues(alpha: 0.3),
-                      scrimBase.withValues(alpha: 0.82),
-                    ],
-                    stops: const [0.0, 0.14, 0.3, 0.6, 0.8, 1.0],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
+        !_isImmersiveFullView &&
+        !_isLyricsMode &&
+        windowSize.width <= windowSize.height) {
+      return PortraitApertureBackground(
+        song: song,
+        albumColor: albumColor,
+        backgroundBlend: bgBlend,
       );
     }
 
@@ -1095,7 +1215,13 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
       );
     }
 
-    return artBackground;
+    return _buildImmersiveArtBackground(
+      song,
+      albumColor,
+      bgBlend,
+      animatedArtwork: animatedArtwork,
+      useBlurGradient: useBlurGradient,
+    );
   }
 
   // ---------------------------------------------------------------------------
@@ -1533,7 +1659,11 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
             // Outer vertical-dismiss gesture (kept). Horizontal is now inside carousel.
             return GestureDetector(
               behavior: HitTestBehavior.translucent,
-              onTap: _handleImmersiveSceneTap,
+              onTapUp: (details) => _handleImmersiveSceneTap(
+                details.globalPosition,
+                backgroundStyle: immersiveBackgroundStyle,
+                albumColor: albumColor,
+              ),
               onVerticalDragStart: (details) {
                 if (_isVinylRotationActive || _isCarouselDragging) return;
                 final screenHeight = MediaQuery.sizeOf(context).height;

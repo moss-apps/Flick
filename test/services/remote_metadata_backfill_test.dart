@@ -54,6 +54,7 @@ void main() {
         AudioFileMetadata(
           path: '/cache/original.flac',
           format: 'flac',
+          artists: const [],
           lastModified: 0,
           fileSize: BigInt.from(100),
           durationMs: BigInt.from(123456),

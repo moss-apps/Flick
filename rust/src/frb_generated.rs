@@ -5115,6 +5115,7 @@ impl SseDecode for crate::api::scanner::AudioFileMetadata {
         let mut var_path = <String>::sse_decode(deserializer);
         let mut var_title = <Option<String>>::sse_decode(deserializer);
         let mut var_artist = <Option<String>>::sse_decode(deserializer);
+        let mut var_artists = <Vec<String>>::sse_decode(deserializer);
         let mut var_album = <Option<String>>::sse_decode(deserializer);
         let mut var_durationMs = <Option<u64>>::sse_decode(deserializer);
         let mut var_format = <String>::sse_decode(deserializer);
@@ -5137,6 +5138,7 @@ impl SseDecode for crate::api::scanner::AudioFileMetadata {
             path: var_path,
             title: var_title,
             artist: var_artist,
+            artists: var_artists,
             album: var_album,
             duration_ms: var_durationMs,
             format: var_format,
@@ -6998,6 +7000,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::scanner::AudioFileMetadata {
             self.path.into_into_dart().into_dart(),
             self.title.into_into_dart().into_dart(),
             self.artist.into_into_dart().into_dart(),
+            self.artists.into_into_dart().into_dart(),
             self.album.into_into_dart().into_dart(),
             self.duration_ms.into_into_dart().into_dart(),
             self.format.into_into_dart().into_dart(),
@@ -7998,6 +8001,7 @@ impl SseEncode for crate::api::scanner::AudioFileMetadata {
         <String>::sse_encode(self.path, serializer);
         <Option<String>>::sse_encode(self.title, serializer);
         <Option<String>>::sse_encode(self.artist, serializer);
+        <Vec<String>>::sse_encode(self.artists, serializer);
         <Option<String>>::sse_encode(self.album, serializer);
         <Option<u64>>::sse_encode(self.duration_ms, serializer);
         <String>::sse_encode(self.format, serializer);

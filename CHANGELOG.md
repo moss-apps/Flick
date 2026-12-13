@@ -10,6 +10,14 @@
 - **Release-year sorting** — Albums and the Songs album view can sort newest first by release year, with unknown years last.
 - **More lyrics sources** — the online lyrics sheet adds Better Lyrics, KuGou, and QQ Music as explicit sources. Better Lyrics TTML and QQ Music QRC word timings are normalized into Flick’s synced lyrics, and KuGou LRC is preserved line-for-line. Auto remains LRCLIB → lyrics.ovh.
 
+### Library
+
+- **Multi-artist support** — collaborations appear under each credited artist in the Artists tab, Search, and Android Auto. Flick recognises repeated artist tags and splits single credits on semicolons by default. Enable commas, `feat.`/`ft.`, `&`, `/`, `+`, or custom separators under Settings → Library → Metadata → Multi-artist support, where you can also protect names such as `Tyler, The Creator`. Existing credits regroup without a rescan or changes to your music files.
+
+### Audio
+
+- **EQ off by default** — fresh installs start with the equalizer and DSP chain bypassed. Presets and AutoEq still enable processing when applied, and saved user settings are preserved across updates.
+
 ### Removed
 
 - **TIDAL source** — removed the unofficial TIDAL integration. Existing server entries, synced tracks, cached audio, and stored credentials are cleaned up on first launch. TIDAL and YouTube Music are out of scope for commercial streaming.
