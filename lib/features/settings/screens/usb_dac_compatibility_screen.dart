@@ -18,7 +18,8 @@ class UsbDacCompatibilityScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // Keep reports alphabetical by model. Sources: user reports from the
-    // Discord compatibility board and docs/audio/playback-fidelity.md.
+    // Discord compatibility board, confirmed fixes in GitHub issues, and
+    // docs/audio/playback-fidelity.md.
     final reports = [
       const _CompatibilityReport('FiiO E10K-TC'),
       const _CompatibilityReport('FiiO JadeAudio JA11'),
@@ -28,6 +29,10 @@ class UsbDacCompatibilityScreen extends StatelessWidget {
       const _CompatibilityReport('JCALLY JM45'),
       const _CompatibilityReport('JCALLY JM6'),
       const _CompatibilityReport('JCALLY JM7'),
+      _CompatibilityReport(
+        'KT-Micro KT-384/32 HI-FI',
+        l10n.usbDacCompatibilityReportedOn('Redmi 12C · Android 14'),
+      ),
       const _CompatibilityReport(
         'MoKo KM-HIFI-384KHZ',
         'CX31993 DAC + MAX97220 amp',
@@ -47,6 +52,14 @@ class UsbDacCompatibilityScreen extends StatelessWidget {
         l10n.usbDacCompatibilityReportedOn(
           'Samsung Galaxy A52s · Huawei P40 Pro',
         ),
+      ),
+      _CompatibilityReport(
+        'UGREEN CM720',
+        l10n.usbDacCompatibilityReportedOn('Honor 70 · Android 14'),
+      ),
+      _CompatibilityReport(
+        'UGREEN CM721',
+        l10n.usbDacCompatibilityReportedOn('OnePlus 15 · Android 17'),
       ),
       const _CompatibilityReport('Yunji CS43198PRO'),
     ];
