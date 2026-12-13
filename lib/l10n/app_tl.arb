@@ -2981,5 +2981,15 @@
   "usbDacCompatibilityMyDacWorks": "My DAC works",
   "usbDacCompatibilityMyDacDoesNotWork": "My DAC doesn’t work",
   "usbDacCompatibilityGitHubDiscussions": "GitHub Discussions",
-  "usbDacCompatibilityGitHubIssues": "GitHub Issues"
+  "usbDacCompatibilityGitHubIssues": "GitHub Issues",
+  "experimentalDsdTitle": "Experimental {rate} playback",
+  "experimentalDsdBody": "Flick can decode {rate} sources, but playback at this resolution has not been verified on compatible hardware yet.",
+  "experimentalDsdSymptoms": "You may hear dropouts, distortion, or no sound at all. Start at a low volume before continuing.",
+  "experimentalDsdOncePerResolution": "This warning appears once for {rate}. If you cancel, Flick will ask again the next time you play a {rate} track.",
+  "experimentalDsdCancel": "Cancel",
+  "experimentalDsdContinue": "Play anyway",
+  "experimentalDsdBadge": "Experimental",
+  "experimentalDsdSignalPathHint": "Playback at this resolution has not been verified on hardware yet. Tap for details.",
+  "experimentalDsdAutoPlayNotice": "{rate} is experimental and has not been verified on hardware.",
+  "experimentalDsdDetails": "Details"
 }

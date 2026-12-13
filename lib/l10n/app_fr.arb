@@ -12729,5 +12729,39 @@
   "usbDacCompatibilityMyDacWorks": "Mon DAC fonctionne",
   "usbDacCompatibilityMyDacDoesNotWork": "Mon DAC ne fonctionne pas",
   "usbDacCompatibilityGitHubDiscussions": "Discussions GitHub",
-  "usbDacCompatibilityGitHubIssues": "Tickets GitHub"
+  "usbDacCompatibilityGitHubIssues": "Tickets GitHub",
+  "experimentalDsdTitle": "Lecture expérimentale en {rate}",
+  "@experimentalDsdTitle": {
+    "description": "Title of the first-play warning and signal-path notice for an unverified DSD resolution.",
+    "placeholders": {
+      "rate": { "type": "String", "example": "DSD2048" }
+    }
+  },
+  "experimentalDsdBody": "Flick peut décoder les sources {rate}, mais la lecture à cette résolution n’a pas encore été vérifiée sur un matériel compatible.",
+  "@experimentalDsdBody": {
+    "description": "Explains that the source decodes but hardware playback is unverified.",
+    "placeholders": {
+      "rate": { "type": "String", "example": "DSD1024" }
+    }
+  },
+  "experimentalDsdSymptoms": "Vous pouvez entendre des coupures, de la distorsion ou aucun son. Commencez à faible volume avant de continuer.",
+  "experimentalDsdOncePerResolution": "Cet avertissement apparaît une fois pour {rate}. Si vous annulez, Flick vous le redemandera la prochaine fois que vous lirez une piste {rate}.",
+  "@experimentalDsdOncePerResolution": {
+    "description": "Explains the persistence scope of the experimental DSD acknowledgment.",
+    "placeholders": {
+      "rate": { "type": "String", "example": "DSD1024" }
+    }
+  },
+  "experimentalDsdCancel": "Annuler",
+  "experimentalDsdContinue": "Lire quand même",
+  "experimentalDsdBadge": "Expérimental",
+  "experimentalDsdSignalPathHint": "La lecture à cette résolution n’a pas encore été vérifiée sur un matériel. Touchez pour plus de détails.",
+  "experimentalDsdAutoPlayNotice": "{rate} est expérimental et n’a pas été vérifié sur un matériel.",
+  "@experimentalDsdAutoPlayNotice": {
+    "description": "Non-blocking notice when an experimental DSD track starts from autoplay or a queue advance.",
+    "placeholders": {
+      "rate": { "type": "String", "example": "DSD2048" }
+    }
+  },
+  "experimentalDsdDetails": "Détails"
 }

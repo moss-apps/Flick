@@ -17433,6 +17433,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'GitHub Issues'**
   String get usbDacCompatibilityGitHubIssues;
+
+  /// Title of the first-play warning and signal-path notice for an unverified DSD resolution.
+  ///
+  /// In en, this message translates to:
+  /// **'Experimental {rate} playback'**
+  String experimentalDsdTitle(String rate);
+
+  /// Explains that the source decodes but hardware playback is unverified.
+  ///
+  /// In en, this message translates to:
+  /// **'Flick can decode {rate} sources, but playback at this resolution has not been verified on compatible hardware yet.'**
+  String experimentalDsdBody(String rate);
+
+  /// No description provided for @experimentalDsdSymptoms.
+  ///
+  /// In en, this message translates to:
+  /// **'You may hear dropouts, distortion, or no sound at all. Start at a low volume before continuing.'**
+  String get experimentalDsdSymptoms;
+
+  /// Explains the persistence scope of the experimental DSD acknowledgment.
+  ///
+  /// In en, this message translates to:
+  /// **'This warning appears once for {rate}. If you cancel, Flick will ask again the next time you play a {rate} track.'**
+  String experimentalDsdOncePerResolution(String rate);
+
+  /// No description provided for @experimentalDsdCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get experimentalDsdCancel;
+
+  /// No description provided for @experimentalDsdContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'Play anyway'**
+  String get experimentalDsdContinue;
+
+  /// No description provided for @experimentalDsdBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Experimental'**
+  String get experimentalDsdBadge;
+
+  /// No description provided for @experimentalDsdSignalPathHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Playback at this resolution has not been verified on hardware yet. Tap for details.'**
+  String get experimentalDsdSignalPathHint;
+
+  /// Non-blocking notice when an experimental DSD track starts from autoplay or a queue advance.
+  ///
+  /// In en, this message translates to:
+  /// **'{rate} is experimental and has not been verified on hardware.'**
+  String experimentalDsdAutoPlayNotice(String rate);
+
+  /// No description provided for @experimentalDsdDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Details'**
+  String get experimentalDsdDetails;
 }
 
 class _AppLocalizationsDelegate

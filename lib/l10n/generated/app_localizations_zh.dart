@@ -9541,4 +9541,42 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get usbDacCompatibilityGitHubIssues => 'GitHub 问题追踪';
+
+  @override
+  String experimentalDsdTitle(String rate) {
+    return '实验性 $rate 播放';
+  }
+
+  @override
+  String experimentalDsdBody(String rate) {
+    return 'Flick 可以解码 $rate 音源，但此分辨率的播放尚未在兼容硬件上验证。';
+  }
+
+  @override
+  String get experimentalDsdSymptoms => '您可能会听到断音、失真，或完全没有声音。继续前请从低音量开始。';
+
+  @override
+  String experimentalDsdOncePerResolution(String rate) {
+    return '此警告对 $rate 只显示一次。如果取消，下次播放 $rate 曲目时 Flick 会再次询问。';
+  }
+
+  @override
+  String get experimentalDsdCancel => '取消';
+
+  @override
+  String get experimentalDsdContinue => '仍然播放';
+
+  @override
+  String get experimentalDsdBadge => '实验性';
+
+  @override
+  String get experimentalDsdSignalPathHint => '此分辨率的播放尚未在硬件上验证。点按查看详情。';
+
+  @override
+  String experimentalDsdAutoPlayNotice(String rate) {
+    return '$rate 属于实验性功能，尚未在硬件上验证。';
+  }
+
+  @override
+  String get experimentalDsdDetails => '详情';
 }

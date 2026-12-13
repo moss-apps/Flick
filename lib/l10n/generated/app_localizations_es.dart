@@ -10425,4 +10425,44 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get usbDacCompatibilityGitHubIssues => 'Incidencias de GitHub';
+
+  @override
+  String experimentalDsdTitle(String rate) {
+    return 'Reproducción experimental en $rate';
+  }
+
+  @override
+  String experimentalDsdBody(String rate) {
+    return 'Flick puede decodificar fuentes $rate, pero la reproducción a esta resolución aún no se ha verificado en hardware compatible.';
+  }
+
+  @override
+  String get experimentalDsdSymptoms =>
+      'Puede oír cortes, distorsión o ningún sonido. Empiece con un volumen bajo antes de continuar.';
+
+  @override
+  String experimentalDsdOncePerResolution(String rate) {
+    return 'Este aviso aparece una vez para $rate. Si cancela, Flick volverá a preguntar la próxima vez que reproduzca una pista $rate.';
+  }
+
+  @override
+  String get experimentalDsdCancel => 'Cancelar';
+
+  @override
+  String get experimentalDsdContinue => 'Reproducir igualmente';
+
+  @override
+  String get experimentalDsdBadge => 'Experimental';
+
+  @override
+  String get experimentalDsdSignalPathHint =>
+      'La reproducción a esta resolución aún no se ha verificado en hardware. Toca para ver detalles.';
+
+  @override
+  String experimentalDsdAutoPlayNotice(String rate) {
+    return '$rate es experimental y no se ha verificado en hardware.';
+  }
+
+  @override
+  String get experimentalDsdDetails => 'Detalles';
 }

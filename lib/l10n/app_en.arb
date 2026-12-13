@@ -12689,5 +12689,39 @@
   "usbDacCompatibilityMyDacWorks": "My DAC works",
   "usbDacCompatibilityMyDacDoesNotWork": "My DAC doesn’t work",
   "usbDacCompatibilityGitHubDiscussions": "GitHub Discussions",
-  "usbDacCompatibilityGitHubIssues": "GitHub Issues"
+  "usbDacCompatibilityGitHubIssues": "GitHub Issues",
+  "experimentalDsdTitle": "Experimental {rate} playback",
+  "@experimentalDsdTitle": {
+    "description": "Title of the first-play warning and signal-path notice for an unverified DSD resolution.",
+    "placeholders": {
+      "rate": { "type": "String", "example": "DSD2048" }
+    }
+  },
+  "experimentalDsdBody": "Flick can decode {rate} sources, but playback at this resolution has not been verified on compatible hardware yet.",
+  "@experimentalDsdBody": {
+    "description": "Explains that the source decodes but hardware playback is unverified.",
+    "placeholders": {
+      "rate": { "type": "String", "example": "DSD1024" }
+    }
+  },
+  "experimentalDsdSymptoms": "You may hear dropouts, distortion, or no sound at all. Start at a low volume before continuing.",
+  "experimentalDsdOncePerResolution": "This warning appears once for {rate}. If you cancel, Flick will ask again the next time you play a {rate} track.",
+  "@experimentalDsdOncePerResolution": {
+    "description": "Explains the persistence scope of the experimental DSD acknowledgment.",
+    "placeholders": {
+      "rate": { "type": "String", "example": "DSD1024" }
+    }
+  },
+  "experimentalDsdCancel": "Cancel",
+  "experimentalDsdContinue": "Play anyway",
+  "experimentalDsdBadge": "Experimental",
+  "experimentalDsdSignalPathHint": "Playback at this resolution has not been verified on hardware yet. Tap for details.",
+  "experimentalDsdAutoPlayNotice": "{rate} is experimental and has not been verified on hardware.",
+  "@experimentalDsdAutoPlayNotice": {
+    "description": "Non-blocking notice when an experimental DSD track starts from autoplay or a queue advance.",
+    "placeholders": {
+      "rate": { "type": "String", "example": "DSD2048" }
+    }
+  },
+  "experimentalDsdDetails": "Details"
 }
