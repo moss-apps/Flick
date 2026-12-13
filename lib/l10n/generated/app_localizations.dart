@@ -17361,6 +17361,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Got it'**
   String get hearingSafetyGotIt;
+
+  /// App Info row and title of the USB DAC compatibility page.
+  ///
+  /// In en, this message translates to:
+  /// **'USB DAC compatibility'**
+  String get usbDacCompatibility;
+
+  /// No description provided for @usbDacCompatibilitySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'See which DACs users have tested with Flick'**
+  String get usbDacCompatibilitySubtitle;
+
+  /// No description provided for @usbDacCompatibilityScope.
+  ///
+  /// In en, this message translates to:
+  /// **'Community reports from Discord and GitHub. Results can vary by device, firmware, and playback mode. DACs that aren’t listed may still work.'**
+  String get usbDacCompatibilityScope;
+
+  /// No description provided for @usbDacCompatibilityReportedWorking.
+  ///
+  /// In en, this message translates to:
+  /// **'Reported working'**
+  String get usbDacCompatibilityReportedWorking;
+
+  /// Android devices where users reported a working DAC setup.
+  ///
+  /// In en, this message translates to:
+  /// **'Reported on {devices}'**
+  String usbDacCompatibilityReportedOn(String devices);
+
+  /// Playback mode and Android device for a report limited to stereo playback.
+  ///
+  /// In en, this message translates to:
+  /// **'Stereo {mode} on {device}'**
+  String usbDacCompatibilityStereoReport(String mode, String device);
+
+  /// No description provided for @usbDacCompatibilityReportDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'When reporting a result, include the DAC model, your device and Android version, your Flick version, the playback mode (PCM, DoP, or native DSD), and what happened.'**
+  String get usbDacCompatibilityReportDetails;
+
+  /// No description provided for @usbDacCompatibilityShareResult.
+  ///
+  /// In en, this message translates to:
+  /// **'Share your result'**
+  String get usbDacCompatibilityShareResult;
+
+  /// No description provided for @usbDacCompatibilityMyDacWorks.
+  ///
+  /// In en, this message translates to:
+  /// **'My DAC works'**
+  String get usbDacCompatibilityMyDacWorks;
+
+  /// No description provided for @usbDacCompatibilityMyDacDoesNotWork.
+  ///
+  /// In en, this message translates to:
+  /// **'My DAC doesn’t work'**
+  String get usbDacCompatibilityMyDacDoesNotWork;
+
+  /// No description provided for @usbDacCompatibilityGitHubDiscussions.
+  ///
+  /// In en, this message translates to:
+  /// **'GitHub Discussions'**
+  String get usbDacCompatibilityGitHubDiscussions;
+
+  /// No description provided for @usbDacCompatibilityGitHubIssues.
+  ///
+  /// In en, this message translates to:
+  /// **'GitHub Issues'**
+  String get usbDacCompatibilityGitHubIssues;
 }
 
 class _AppLocalizationsDelegate
