@@ -10377,6 +10377,49 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get hearingSafetyGotIt => 'Nakuha ko';
+
+  @override
+  String get usbDacCompatibility => 'USB DAC compatibility';
+
+  @override
+  String get usbDacCompatibilitySubtitle =>
+      'See which DACs users have tested with Flick';
+
+  @override
+  String get usbDacCompatibilityScope =>
+      'Community reports from Discord and GitHub. Results can vary by device, firmware, and playback mode. DACs that aren’t listed may still work.';
+
+  @override
+  String get usbDacCompatibilityReportedWorking => 'Reported working';
+
+  @override
+  String usbDacCompatibilityReportedOn(String devices) {
+    return 'Reported on $devices';
+  }
+
+  @override
+  String usbDacCompatibilityStereoReport(String mode, String device) {
+    return 'Stereo $mode on $device';
+  }
+
+  @override
+  String get usbDacCompatibilityReportDetails =>
+      'When reporting a result, include the DAC model, your device and Android version, your Flick version, the playback mode (PCM, DoP, or native DSD), and what happened.';
+
+  @override
+  String get usbDacCompatibilityShareResult => 'Share your result';
+
+  @override
+  String get usbDacCompatibilityMyDacWorks => 'My DAC works';
+
+  @override
+  String get usbDacCompatibilityMyDacDoesNotWork => 'My DAC doesn’t work';
+
+  @override
+  String get usbDacCompatibilityGitHubDiscussions => 'GitHub Discussions';
+
+  @override
+  String get usbDacCompatibilityGitHubIssues => 'GitHub Issues';
 }
 
 /// The translations for Tagalog, using the Tagalog Baybayin Alibata script (`tl_Tglg`).

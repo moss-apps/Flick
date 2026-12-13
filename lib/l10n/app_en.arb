@@ -12661,5 +12661,33 @@
   "hearingSafetyGotIt": "Got it",
   "@hearingSafetyGotIt": {
     "description": "lib/widgets/uac2/hearing_safety_sheet.dart"
-  }
+  },
+  "usbDacCompatibility": "USB DAC compatibility",
+  "@usbDacCompatibility": {
+    "description": "App Info row and title of the USB DAC compatibility page."
+  },
+  "usbDacCompatibilitySubtitle": "See which DACs users have tested with Flick",
+  "usbDacCompatibilityScope": "Community reports from Discord and GitHub. Results can vary by device, firmware, and playback mode. DACs that aren’t listed may still work.",
+  "usbDacCompatibilityReportedWorking": "Reported working",
+  "usbDacCompatibilityReportedOn": "Reported on {devices}",
+  "@usbDacCompatibilityReportedOn": {
+    "description": "Android devices where users reported a working DAC setup.",
+    "placeholders": {
+      "devices": { "type": "String", "example": "Samsung Galaxy A52s · Huawei P40 Pro" }
+    }
+  },
+  "usbDacCompatibilityStereoReport": "Stereo {mode} on {device}",
+  "@usbDacCompatibilityStereoReport": {
+    "description": "Playback mode and Android device for a report limited to stereo playback.",
+    "placeholders": {
+      "mode": { "type": "String", "example": "DoP (DSD64)" },
+      "device": { "type": "String", "example": "Nothing Phone (1)" }
+    }
+  },
+  "usbDacCompatibilityReportDetails": "When reporting a result, include the DAC model, your device and Android version, your Flick version, the playback mode (PCM, DoP, or native DSD), and what happened.",
+  "usbDacCompatibilityShareResult": "Share your result",
+  "usbDacCompatibilityMyDacWorks": "My DAC works",
+  "usbDacCompatibilityMyDacDoesNotWork": "My DAC doesn’t work",
+  "usbDacCompatibilityGitHubDiscussions": "GitHub Discussions",
+  "usbDacCompatibilityGitHubIssues": "GitHub Issues"
 }

@@ -9499,4 +9499,46 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get hearingSafetyGotIt => '知道了';
+
+  @override
+  String get usbDacCompatibility => 'USB DAC 兼容性';
+
+  @override
+  String get usbDacCompatibilitySubtitle => '查看用户用 Flick 测试过的 DAC';
+
+  @override
+  String get usbDacCompatibilityScope =>
+      '来自 Discord 和 GitHub 的用户报告。实际结果可能因设备、固件和播放模式而异。未列出的 DAC 也可能正常工作。';
+
+  @override
+  String get usbDacCompatibilityReportedWorking => '用户报告可用';
+
+  @override
+  String usbDacCompatibilityReportedOn(String devices) {
+    return '报告设备：$devices';
+  }
+
+  @override
+  String usbDacCompatibilityStereoReport(String mode, String device) {
+    return '在 $device 上以 $mode 播放立体声';
+  }
+
+  @override
+  String get usbDacCompatibilityReportDetails =>
+      '提交报告时，请注明 DAC 型号、设备型号和 Android 版本、Flick 版本、播放模式（PCM、DoP 或原生 DSD）以及实际结果。';
+
+  @override
+  String get usbDacCompatibilityShareResult => '分享你的使用结果';
+
+  @override
+  String get usbDacCompatibilityMyDacWorks => '我的 DAC 可以正常工作';
+
+  @override
+  String get usbDacCompatibilityMyDacDoesNotWork => '我的 DAC 无法正常工作';
+
+  @override
+  String get usbDacCompatibilityGitHubDiscussions => 'GitHub 讨论区';
+
+  @override
+  String get usbDacCompatibilityGitHubIssues => 'GitHub 问题追踪';
 }

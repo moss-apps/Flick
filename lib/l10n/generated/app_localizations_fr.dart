@@ -10392,4 +10392,47 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get hearingSafetyGotIt => 'J’ai compris';
+
+  @override
+  String get usbDacCompatibility => 'Compatibilité des DAC USB';
+
+  @override
+  String get usbDacCompatibilitySubtitle =>
+      'Voir quels DAC ont été testés avec Flick par la communauté';
+
+  @override
+  String get usbDacCompatibilityScope =>
+      'Retours de la communauté sur Discord et GitHub. Les résultats peuvent varier selon l’appareil, le firmware et le mode de lecture. Les DAC absents de cette liste peuvent tout de même fonctionner.';
+
+  @override
+  String get usbDacCompatibilityReportedWorking => 'Fonctionnement signalé';
+
+  @override
+  String usbDacCompatibilityReportedOn(String devices) {
+    return 'Signalé sur $devices';
+  }
+
+  @override
+  String usbDacCompatibilityStereoReport(String mode, String device) {
+    return '$mode en stéréo avec $device';
+  }
+
+  @override
+  String get usbDacCompatibilityReportDetails =>
+      'Dans votre retour, indiquez le modèle du DAC, votre appareil et sa version d’Android, la version de Flick, le mode de lecture (PCM, DoP ou DSD natif) et le résultat observé.';
+
+  @override
+  String get usbDacCompatibilityShareResult => 'Partagez votre retour';
+
+  @override
+  String get usbDacCompatibilityMyDacWorks => 'Mon DAC fonctionne';
+
+  @override
+  String get usbDacCompatibilityMyDacDoesNotWork => 'Mon DAC ne fonctionne pas';
+
+  @override
+  String get usbDacCompatibilityGitHubDiscussions => 'Discussions GitHub';
+
+  @override
+  String get usbDacCompatibilityGitHubIssues => 'Tickets GitHub';
 }
