@@ -18,7 +18,9 @@ import 'package:flick/core/utils/responsive.dart';
 import 'package:flick/features/onboarding/screens/onboarding_screen.dart';
 import 'package:flick/features/settings/screens/privacy_policy_screen.dart';
 import 'package:flick/features/settings/screens/support_flick_screen.dart';
+import 'package:flick/features/settings/screens/usb_dac_compatibility_screen.dart';
 import 'package:flick/features/settings/widgets/contributors_card.dart';
+import 'package:flick/features/settings/widgets/settings_external_link.dart';
 import 'package:flick/features/settings/widgets/settings_widgets.dart';
 import 'package:flick/models/update_channel.dart';
 import 'package:flick/providers/providers.dart';
@@ -346,7 +348,10 @@ class _AppInfoSettingsScreenState extends ConsumerState<AppInfoSettingsScreen>
                 SizedBox(
                   width: double.infinity,
                   child: TextButton.icon(
-                    onPressed: () => _launchUrl(_releaseNotesUrl),
+                    onPressed: () => openSettingsExternalLink(
+                      this.context,
+                      _releaseNotesUrl,
+                    ),
                     icon: const Icon(LucideIcons.externalLink),
                     label: Text(l10n.openReleaseNotes),
                     style: TextButton.styleFrom(
@@ -439,7 +444,10 @@ class _AppInfoSettingsScreenState extends ConsumerState<AppInfoSettingsScreen>
                 SizedBox(
                   width: double.infinity,
                   child: TextButton.icon(
-                    onPressed: () => _launchUrl(notes.url),
+                    onPressed: () => openSettingsExternalLink(
+                      this.context,
+                      notes.url,
+                    ),
                     icon: const Icon(LucideIcons.externalLink),
                     label: Text(l10n.openFullNotes),
                     style: TextButton.styleFrom(
@@ -541,7 +549,7 @@ class _AppInfoSettingsScreenState extends ConsumerState<AppInfoSettingsScreen>
             children: [
               TextButton.icon(
                 onPressed: () =>
-                    _launchUrl('https://github.com/moss-apps/Flick'),
+                    openSettingsExternalLink(context, flickGitHubUrl),
                 icon: _brandIcon(BrandAssets.github),
                 label: Text(
                   l10n.github,
@@ -553,7 +561,8 @@ class _AppInfoSettingsScreenState extends ConsumerState<AppInfoSettingsScreen>
               ),
               const SizedBox(width: AppConstants.spacingSm),
               TextButton.icon(
-                onPressed: () => _launchUrl('https://discord.gg/5hgcrdnKY6'),
+                onPressed: () =>
+                    openSettingsExternalLink(context, flickDiscordUrl),
                 icon: _brandIcon(BrandAssets.discord),
                 label: Text(
                   l10n.discord,
@@ -627,26 +636,6 @@ class _AppInfoSettingsScreenState extends ConsumerState<AppInfoSettingsScreen>
     );
   }
 
-  Future<void> _launchUrl(String url) async {
-    final uri = Uri.parse(url);
-    try {
-      bool launched = await launchUrl(
-        uri,
-        mode: LaunchMode.externalApplication,
-      );
-      if (!launched) {
-        launched = await launchUrl(uri, mode: LaunchMode.platformDefault);
-      }
-      if (!launched && mounted) {
-        _showToast(l10n.couldNotOpenTheLink);
-      }
-    } catch (e) {
-      if (mounted) {
-        _showToast(l10n.couldNotOpenTheLink2(e));
-      }
-    }
-  }
-
   List<Widget> _buildGitHubReleaseActions(AppRelease release) {
     return [
       const SettingsDivider(),
@@ -673,7 +662,7 @@ class _AppInfoSettingsScreenState extends ConsumerState<AppInfoSettingsScreen>
         subtitle: release.isPrerelease
             ? l10n.getBetaUpdate
             : l10n.getTheLatestApkFromFlick,
-        onTap: () => _launchUrl(release.downloadUrl),
+        onTap: () => openSettingsExternalLink(context, release.downloadUrl),
       ),
     ];
   }
@@ -796,6 +785,19 @@ class _AppInfoSettingsScreenState extends ConsumerState<AppInfoSettingsScreen>
                   subtitle: _buildFlavorSubtitle(_buildFlavor!),
                 ),
               ],
+              const SettingsDivider(),
+              NavigationSetting(
+                icon: LucideIcons.usb,
+                title: l10n.usbDacCompatibility,
+                subtitle: l10n.usbDacCompatibilitySubtitle,
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const UsbDacCompatibilityScreen(),
+                    ),
+                  );
+                },
+              ),
               const SettingsDivider(),
               NavigationSetting(
                 icon: LucideIcons.fileText,

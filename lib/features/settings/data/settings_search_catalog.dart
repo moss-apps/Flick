@@ -28,6 +28,7 @@ import '../screens/support_flick_screen.dart';
 import '../screens/uac2_preferences_screen.dart';
 import '../screens/uac2_settings_screen.dart';
 import '../screens/ui_customization_settings_screen.dart';
+import '../screens/usb_dac_compatibility_screen.dart';
 import '../screens/visualizer_settings_screen.dart';
 import '../screens/widget_settings_screen.dart';
 import 'settings_search.dart';
@@ -855,6 +856,14 @@ List<SettingsSearchPage> buildSettingsSearchCatalog() {
         _section('contributors', l10n.contributors, []),
         _section('support', l10n.support, []),
       ],
+    ),
+    page(
+      'usb_dac_compatibility',
+      l10n.usbDacCompatibility,
+      about,
+      LucideIcons.usb,
+      (_) => const UsbDacCompatibilityScreen(),
+      keywords: 'compatible dacs supported devices usb audio uac2',
     ),
     page(
       'privacy_policy',
