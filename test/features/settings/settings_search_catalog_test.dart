@@ -5,6 +5,7 @@ import 'package:flick/features/settings/data/settings_search.dart';
 import 'package:flick/features/settings/data/settings_search_catalog.dart';
 import 'package:flick/features/settings/screens/app_router_screen.dart';
 import 'package:flick/features/settings/screens/equalizer_screen.dart';
+import 'package:flick/features/settings/screens/usb_dac_compatibility_screen.dart';
 import 'package:flick/features/settings/screens/visualizer_settings_screen.dart';
 import 'package:flick/features/settings/screens/widget_settings_screen.dart';
 import 'package:flick/l10n/l10n.dart';
@@ -89,6 +90,7 @@ void main() {
       'customizeOrbital',
       'removeDuplicates',
       'fixMissingMetadata',
+      'usbDacCompatibility',
       'privacyPolicy',
       'supportFlick',
       'logs',
@@ -167,6 +169,21 @@ void main() {
       }
     },
   );
+
+  test('USB DAC compatibility is searchable in every supported locale', () {
+    for (final locale in kSupportedLocales) {
+      LocaleController.instance.bindLocale(locale);
+      final results = searchSettings(
+        l10n.usbDacCompatibility,
+        buildSettingsSearchCatalog(),
+      );
+      expect(results.first.page.id, 'usb_dac_compatibility');
+      expect(
+        results.first.page.buildPage(null),
+        isA<UsbDacCompatibilityScreen>(),
+      );
+    }
+  });
 
   test(
     'tab destinations select the requested tab without mounting or applying settings',
