@@ -13,6 +13,7 @@ import 'package:flick/services/player_service.dart';
 import 'package:flick/services/uac2_service.dart';
 import 'package:flick/features/player/widgets/audio_visualizer.dart';
 import 'package:flick/features/player/widgets/audio_signal_report.dart';
+import 'package:flick/features/player/widgets/experimental_dsd.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flick/widgets/common/glass_bottom_sheet.dart';
 import 'package:flick/l10n/english_l10n.dart';
@@ -319,6 +320,8 @@ class _AudioInfoBottomSheetState extends ConsumerState<_AudioInfoBottomSheet> {
               ),
             ),
             // Info rows: collapse to 0 height when expanded.
+            if (widget.song.isExperimentalDsd)
+              _buildExperimentalDsdNotice(context),
             AnimatedSize(
               duration: const Duration(milliseconds: 350),
               curve: Curves.easeInOutCubic,
@@ -597,6 +600,67 @@ class _AudioInfoBottomSheetState extends ConsumerState<_AudioInfoBottomSheet> {
             ),
           ),
       ],
+    );
+  }
+
+  Widget _buildExperimentalDsdNotice(BuildContext context) {
+    final tier = widget.song.experimentalDsdTier;
+    if (tier == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+      child: GestureDetector(
+        onTap: () => showExperimentalDsdDialog(
+          context,
+          rateLabel: tier,
+          confirmPlayback: false,
+        ),
+        behavior: HitTestBehavior.opaque,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+          decoration: BoxDecoration(
+            color: Colors.amber.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: Colors.amber.withValues(alpha: 0.3)),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                Icons.science_rounded,
+                size: 16,
+                color: Colors.amber.shade300,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      l10n.experimentalDsdTitle(tier),
+                      style: TextStyle(
+                        fontFamily: 'GoogleSansFlex',
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.amber.shade300,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      l10n.experimentalDsdSignalPathHint,
+                      style: TextStyle(
+                        fontFamily: 'GoogleSansFlex',
+                        fontSize: 11,
+                        height: 1.35,
+                        color: context.adaptiveTextSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 

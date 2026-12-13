@@ -32,6 +32,7 @@ import 'package:flick/core/utils/app_haptics.dart';
 import 'package:flick/core/utils/app_log.dart';
 import 'package:flick/core/constants/app_constants.dart';
 import 'package:flick/features/player/widgets/ambient_background.dart';
+import 'package:flick/features/player/widgets/experimental_dsd.dart';
 import 'package:flick/widgets/navigation/flick_nav_bar.dart';
 import 'package:flick/providers/equalizer_provider.dart';
 import 'package:flick/providers/lock_screen_visualizer_provider.dart';
@@ -1175,6 +1176,9 @@ class _MainShellState extends ConsumerState<MainShell>
 
                     // USB DAC attach → auto bit-perfect switch (decline-aware)
                     const UsbBitPerfectPrompt(),
+
+                    // DSD1024/DSD2048 first-play warning + autoplay notice
+                    const ExperimentalDsdPrompt(),
 
                     // Wired output attach → one-time hearing-safety notice
                     const VolumeSafetyNoticeHost(),
