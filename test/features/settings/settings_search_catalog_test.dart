@@ -5,6 +5,7 @@ import 'package:flick/features/settings/data/settings_search.dart';
 import 'package:flick/features/settings/data/settings_search_catalog.dart';
 import 'package:flick/features/settings/screens/app_router_screen.dart';
 import 'package:flick/features/settings/screens/equalizer_screen.dart';
+import 'package:flick/features/settings/screens/tv_listening_screen.dart';
 import 'package:flick/features/settings/screens/usb_dac_compatibility_screen.dart';
 import 'package:flick/features/settings/screens/visualizer_settings_screen.dart';
 import 'package:flick/features/settings/screens/widget_settings_screen.dart';
@@ -18,7 +19,7 @@ void main() {
   test(
     'catalog IDs are unique and every section has a real destination anchor',
     () {
-      final pages = buildSettingsSearchCatalog();
+      final pages = buildSettingsSearchCatalog(includeDeveloperTools: true);
       expect(pages.map((p) => p.id).toSet().length, pages.length);
       final pageStems = pages
           .map((p) => p.id.replaceFirst(RegExp(r'_\d$'), ''))
@@ -78,12 +79,13 @@ void main() {
   );
 
   test('standard section headers and setting rows cannot silently leave the index', () {
-    final pages = buildSettingsSearchCatalog();
+    final pages = buildSettingsSearchCatalog(includeDeveloperTools: true);
     // Navigation rows are indexed by their destination instead of duplicated
     // in the parent. Every other row must be covered by its own page's index.
     const destinationKeys = {
       'usbAudioUac2',
       'appRouterTitle',
+      'tvListeningTitle',
       'equalizer',
       'bottomBar',
       'visualizer',
@@ -147,6 +149,31 @@ void main() {
             '$stem has unindexed setting titles; index it or document why it is not a setting',
       );
     }
+  });
+
+  test('TV Listening is hidden unless developer tools are enabled', () {
+    final pages = buildSettingsSearchCatalog();
+    expect(pages.any((p) => p.id == 'tv_listening'), isFalse);
+    expect(
+      searchSettings(
+        l10n.tvListeningTitle,
+        pages,
+      ).any((result) => result.page.id == 'tv_listening'),
+      isFalse,
+    );
+
+    final developerPages = buildSettingsSearchCatalog(
+      includeDeveloperTools: true,
+    );
+    final page = developerPages.singleWhere((p) => p.id == 'tv_listening');
+    expect(page.buildPage(null), isA<TvListeningScreen>());
+    expect(
+      searchSettings(
+        l10n.tvListeningTitle,
+        developerPages,
+      ).any((result) => result.page.id == 'tv_listening'),
+      isTrue,
+    );
   });
 
   test(

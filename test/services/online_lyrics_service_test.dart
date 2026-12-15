@@ -277,4 +277,92 @@ void main() {
     expect(results, hasLength(1));
     expect(results.single.provider, OnlineLyricsProvider.kugou);
   });
+
+  test('LyricsPlus sends metadata and parses TTML', () async {
+    final service = OnlineLyricsService(
+      client: MockClient((request) async {
+        expect(request.url.host, 'lyricsplus.prjktla.my.id');
+        expect(request.url.path, '/v1/ttml/get');
+        expect(request.url.queryParameters, {
+          'title': 'LyricsPlus Test Song',
+          'artist': 'Test Artist LP',
+          'album': 'Test Album',
+          'duration': '258.500',
+        });
+        return http.Response(
+          jsonEncode({
+            'ttml':
+                '<tt><body><div><p begin="1s">'
+                '<span begin="1s">Optimistic</span> '
+                '<span begin="2s">loading</span> '
+                '<span begin="3s">works</span>'
+                '</p></div></body></tt>',
+          }),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }),
+    );
+
+    final result = await service.fetchExact(
+      artist: 'Test Artist LP',
+      title: 'LyricsPlus Test Song',
+      album: 'Test Album',
+      duration: const Duration(milliseconds: 258500),
+      provider: OnlineLyricsProvider.lyricsPlus,
+    );
+
+    expect(result, isNotNull);
+    expect(result!.provider, OnlineLyricsProvider.lyricsPlus);
+    expect(result.hasSyncedLyrics, isTrue);
+    expect(result.syncedLyrics, contains('<00:02.00>loading'));
+    expect(result.plainLyrics, contains('Optimistic loading works'));
+
+    final cached = service.exactCacheEntry(
+      artist: 'Test Artist LP',
+      title: 'LyricsPlus Test Song',
+      album: 'Test Album',
+      duration: const Duration(milliseconds: 258500),
+      provider: OnlineLyricsProvider.lyricsPlus,
+    );
+    expect(cached.cached, isTrue);
+    expect(cached.value, isNotNull);
+  });
+
+  test('LyricsPlus 404 is cached as an optimistic miss', () async {
+    var requests = 0;
+    final service = OnlineLyricsService(
+      client: MockClient((request) async {
+        requests++;
+        expect(request.url.path, '/v1/ttml/get');
+        return http.Response('', 404);
+      }),
+    );
+
+    expect(
+      await service.fetchExact(
+        artist: 'Nobody LP',
+        title: 'Not In Catalog',
+        provider: OnlineLyricsProvider.lyricsPlus,
+      ),
+      isNull,
+    );
+    final miss = service.exactCacheEntry(
+      artist: 'Nobody LP',
+      title: 'Not In Catalog',
+      provider: OnlineLyricsProvider.lyricsPlus,
+    );
+    expect(miss.cached, isTrue);
+    expect(miss.value, isNull);
+
+    expect(
+      await service.fetchExact(
+        artist: 'Nobody LP',
+        title: 'Not In Catalog',
+        provider: OnlineLyricsProvider.lyricsPlus,
+      ),
+      isNull,
+    );
+    expect(requests, 1);
+  });
 }
