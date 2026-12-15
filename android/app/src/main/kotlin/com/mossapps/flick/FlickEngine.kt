@@ -46,6 +46,7 @@ object FlickEngine {
             registerNetworkCredentialChannel(appContext, engine)
             PlaybackStaging(appContext).attach(engine.dartExecutor.binaryMessenger)
             registerPlayerChannel(appContext, engine)
+            registerTvListeningChannel(appContext, engine)
             if (BuildConfig.FLAVOR == "full") CarChannel.attach(engine)
             engine.dartExecutor.executeDartEntrypoint(
                 DartExecutor.DartEntrypoint.createDefault()
@@ -92,6 +93,28 @@ object FlickEngine {
                 result.success(false)
             }
         }
+    }
+
+    private fun registerTvListeningChannel(context: Context, engine: FlutterEngine) {
+        MethodChannel(engine.dartExecutor.binaryMessenger, "com.mossapps.flick/tv_listening")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "getTvListeningState" -> result.success(TvListeningRuntime.status(context))
+                    "startTvListening" -> {
+                        try {
+                            result.success(TvListeningRuntime.start(context))
+                        } catch (error: Exception) {
+                            result.error(
+                                "tv_listening_unavailable",
+                                error.message ?: "Could not start TV Listening.",
+                                null,
+                            )
+                        }
+                    }
+                    "stopTvListening" -> result.success(TvListeningRuntime.stop(context))
+                    else -> result.notImplemented()
+                }
+            }
     }
 
     private fun registerPlayerChannel(context: Context, engine: FlutterEngine) {

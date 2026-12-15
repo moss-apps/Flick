@@ -106,6 +106,10 @@
             android:name=".AppRouterService"
             android:exported="false"
             android:foregroundServiceType="mediaProjection" />
+        <service
+            android:name=".TvListeningService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
 
         <!-- Publishes DLNA renderers as MediaRouter routes for system UI -->
         <service
