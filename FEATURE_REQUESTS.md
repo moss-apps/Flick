@@ -68,7 +68,7 @@ Still deferred:
 - [X] **Visualizer color modes & fading blocks** — follow album-cover colors, rainbow spectrum, or monochrome; new Fading Blocks style with softly decaying trails.
 - [ ] **Offline animated album covers** ([#282](https://github.com/moss-apps/Flick/issues/282)) — manually select a local animated cover and apply it across an album; discover named motion files beside music (for example `motion.mp4` or `cover.mp4`). Resolve manual overrides before folder artwork, online motion art, and static fallback. Preserve imported animations, use durable app storage, and support granted SAF/removable-storage folders. Keep video muted and respect reduced-motion and exclusive-output suppression. The reported inconsistent online artwork across album tracks still needs an affected album's tags/logs to reproduce.
 - [ ] **Library screen grid 3×X** — configurable grid column count
-- [ ] **Landscape mode** — proper landscape layouts for library and player screens (e.g. side-by-side player with artwork/queue, wider list/grid columns)
+- [X] **Landscape mode** — proper landscape layouts for library and player screens (e.g. side-by-side player with artwork/queue, wider list/grid columns)
 - [ ] **Drag-and-resize player layout editor** — HUD-style direct manipulation for the player layout currently edited through numeric sliders (`PlayerLayoutProfile` and `player_layout_profile_editor.dart`). Drag components (artwork, metadata, progress, media controls, quick actions) within safe bounds, resize them with per-component min/max limits, and snap to a grid and center/edge guides with overlap prevention where needed. Provide separate portrait and landscape layouts, undo/redo, reset to default, and copy between orientations or profiles; optional import/export of layout presets can follow. Apply changes live and preview edge cases such as long titles/artists or missing artwork. Keep the existing profile schema backward compatible and retain the numeric editor for precise adjustments.
 
 ---
@@ -99,6 +99,19 @@ Still deferred:
 - [ ] **AudioTrack Output** — partially covered; the `normalAndroid` path already drives `AudioTrack` under the hood, and `DsdNativeBackend` uses it for ENCODING_DSD.
 - [x] **Hi-Res Output** — covered by existing hi-res machinery (Bit-perfect, Hi-Res Direct Bluetooth).
 - [x] **AAudio Output** — exposed as a selectable option in the "Android Audio API" settings dialog.
+
+---
+
+## TV Listening — developer preview
+
+- [ ] **No-code TV listening** — send TV audio through an external relay over
+  the local Wi-Fi/LAN to Flick, played through wired earphones or a USB DAC.
+  Stock Android cannot act as a Bluetooth A2DP sink, so a TV-side relay is
+  required. The Android receiver, settings screen, pairing protocol, and
+  reference Python relay are implemented in-tree, but the entry is hidden
+  behind Developer mode until a packaged relay app exists for users who do not
+  code. Playback uses Android-managed `AudioTrack` (not bit-perfect), with no
+  cloud or recording. See `docs/TV_LISTENING.md`.
 
 ---
 

@@ -8748,6 +8748,18 @@ abstract class AppLocalizations {
   /// **'LRCLib'**
   String get lrclib;
 
+  /// lib/features/player/widgets/online_lyrics_search_sheet.dart
+  ///
+  /// In en, this message translates to:
+  /// **'LyricsPlus'**
+  String get lyricsPlus;
+
+  /// Inline progress row shown while additional lyric providers are still loading.
+  ///
+  /// In en, this message translates to:
+  /// **'Searching other sources…'**
+  String get searchingOtherLyricsSources;
+
   /// lib/features/player/widgets/share/share_template.dart:5
   ///
   /// In en, this message translates to:
@@ -17493,6 +17505,222 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Details'**
   String get experimentalDsdDetails;
+
+  /// No description provided for @tvListeningTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'TV Listening'**
+  String get tvListeningTitle;
+
+  /// No description provided for @tvListeningSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Experimental · Receive TV audio over your local network and play it through wired earphones.'**
+  String get tvListeningSubtitle;
+
+  /// No description provided for @tvListeningReceiverSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Receiver'**
+  String get tvListeningReceiverSection;
+
+  /// No description provided for @tvListeningStatusSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Status'**
+  String get tvListeningStatusSection;
+
+  /// No description provided for @tvListeningSession.
+  ///
+  /// In en, this message translates to:
+  /// **'Session'**
+  String get tvListeningSession;
+
+  /// No description provided for @tvListeningHelpSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Good to know'**
+  String get tvListeningHelpSection;
+
+  /// No description provided for @tvListeningStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Start listening'**
+  String get tvListeningStart;
+
+  /// No description provided for @tvListeningStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop listening'**
+  String get tvListeningStop;
+
+  /// No description provided for @tvListeningStarting.
+  ///
+  /// In en, this message translates to:
+  /// **'Starting receiver…'**
+  String get tvListeningStarting;
+
+  /// No description provided for @tvListeningWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for the TV relay'**
+  String get tvListeningWaiting;
+
+  /// No description provided for @tvListeningReceiving.
+  ///
+  /// In en, this message translates to:
+  /// **'Receiving TV audio'**
+  String get tvListeningReceiving;
+
+  /// No description provided for @tvListeningStopping.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopping…'**
+  String get tvListeningStopping;
+
+  /// No description provided for @tvListeningStopped.
+  ///
+  /// In en, this message translates to:
+  /// **'Not listening'**
+  String get tvListeningStopped;
+
+  /// No description provided for @tvListeningError.
+  ///
+  /// In en, this message translates to:
+  /// **'TV Listening stopped with an error'**
+  String get tvListeningError;
+
+  /// No description provided for @tvListeningWiredOutput.
+  ///
+  /// In en, this message translates to:
+  /// **'Wired output'**
+  String get tvListeningWiredOutput;
+
+  /// No description provided for @tvListeningWiredRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect wired earphones or a USB DAC before starting.'**
+  String get tvListeningWiredRequired;
+
+  /// No description provided for @tvListeningNoWiredOutput.
+  ///
+  /// In en, this message translates to:
+  /// **'No wired output detected'**
+  String get tvListeningNoWiredOutput;
+
+  /// No description provided for @tvListeningRelayAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Relay address'**
+  String get tvListeningRelayAddress;
+
+  /// No description provided for @tvListeningPairingCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Pairing code'**
+  String get tvListeningPairingCode;
+
+  /// No description provided for @tvListeningNoAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect to Wi‑Fi first'**
+  String get tvListeningNoAddress;
+
+  /// No description provided for @tvListeningSecurityTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Local and private'**
+  String get tvListeningSecurityTitle;
+
+  /// No description provided for @tvListeningSecurityHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Only devices on your local network can pair. Audio is not recorded or sent to the internet. The code changes every time you start.'**
+  String get tvListeningSecurityHint;
+
+  /// No description provided for @tvListeningLatencyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Lip sync and fidelity'**
+  String get tvListeningLatencyTitle;
+
+  /// No description provided for @tvListeningLatencyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio is buffered for smooth playback, so video lip sync is approximate. Android may resample the output; this is not bit-perfect music playback.'**
+  String get tvListeningLatencyHint;
+
+  /// No description provided for @tvListeningHowItWorks.
+  ///
+  /// In en, this message translates to:
+  /// **'How to connect'**
+  String get tvListeningHowItWorks;
+
+  /// No description provided for @tvListeningHowItWorksBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Run the TV relay on a computer or small Linux box connected to the TV\'s audio output. Enter the address and pairing code in the relay, then you can lock the screen or switch apps while listening.'**
+  String get tvListeningHowItWorksBody;
+
+  /// No description provided for @tvListeningStats.
+  ///
+  /// In en, this message translates to:
+  /// **'{seconds} s · Buffer: {buffer} ms · Underruns: {underruns}'**
+  String tvListeningStats(int seconds, int buffer, int underruns);
+
+  /// No description provided for @tvListeningPeer.
+  ///
+  /// In en, this message translates to:
+  /// **'Relay: {peer}'**
+  String tvListeningPeer(String peer);
+
+  /// No description provided for @tvListeningRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh'**
+  String get tvListeningRefresh;
+
+  /// No description provided for @tvListeningCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy'**
+  String get tvListeningCopy;
+
+  /// No description provided for @tvListeningCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Copied'**
+  String get tvListeningCopied;
+
+  /// No description provided for @tvListeningStartHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Flick playback pauses when the receiver starts.'**
+  String get tvListeningStartHint;
+
+  /// No description provided for @tvListeningUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'TV Listening needs a recent Flick build on Android.'**
+  String get tvListeningUnsupported;
+
+  /// No description provided for @tvListeningStartFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not start TV Listening. Check the wired output and try again.'**
+  String get tvListeningStartFailed;
+
+  /// No description provided for @tvListeningStopAppRouter.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop App Router before starting TV Listening.'**
+  String get tvListeningStopAppRouter;
+
+  /// No description provided for @appRouterStopTvListening.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop TV Listening before starting App Router.'**
+  String get appRouterStopTvListening;
 }
 
 class _AppLocalizationsDelegate

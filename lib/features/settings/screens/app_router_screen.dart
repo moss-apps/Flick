@@ -16,6 +16,7 @@ import 'package:flick/models/app_router_diagnostics.dart';
 import 'package:flick/providers/app_router_provider.dart';
 import 'package:flick/providers/player_provider.dart';
 import 'package:flick/services/app_router_service.dart';
+import 'package:flick/services/tv_listening_service.dart';
 import 'package:flick/services/uac2_preferences_service.dart';
 import 'package:flick/services/uac2_service.dart';
 import 'package:flick/widgets/common/flick_snackbar.dart';
@@ -158,6 +159,9 @@ class _AppRouterScreenState extends ConsumerState<AppRouterScreen> {
       _error = null;
     });
     try {
+      if (TvListeningService.instance.blocksLocalPlayback) {
+        throw StateError(l10n.appRouterStopTvListening);
+      }
       // Android calls this "microphone" permission, but this path only creates
       // an AudioPlaybackCapture AudioRecord, never a microphone source.
       if (!await Permission.microphone.request().isGranted) {

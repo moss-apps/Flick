@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flick/l10n/l10n.dart';
 import 'package:flick/models/app_router_diagnostics.dart';
+import 'package:flick/services/tv_listening_service.dart';
 import 'package:flick/services/uac2_preferences_service.dart';
 
 class AppRouterSource {
@@ -219,6 +220,9 @@ class AppRouterService {
     }
     if (blocksLocalPlayback) {
       throw StateError(l10n.appRouterAlreadyRunning);
+    }
+    if (TvListeningService.instance.blocksLocalPlayback) {
+      throw StateError(l10n.appRouterStopTvListening);
     }
     if (!hardwareVolume.isFinite || hardwareVolume < 0 || hardwareVolume > 1) {
       throw ArgumentError.value(hardwareVolume, 'hardwareVolume');

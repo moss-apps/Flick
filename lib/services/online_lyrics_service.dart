@@ -7,6 +7,7 @@ import 'online_lyrics_parser.dart';
 
 enum OnlineLyricsProvider {
   lrclib,
+  lyricsPlus,
   lyricsOvh,
   betterLyrics,
   kugou,
@@ -14,6 +15,7 @@ enum OnlineLyricsProvider {
 
   String get displayName => switch (this) {
     OnlineLyricsProvider.lrclib => 'LRCLIB',
+    OnlineLyricsProvider.lyricsPlus => 'LyricsPlus',
     OnlineLyricsProvider.lyricsOvh => 'lyrics.ovh',
     OnlineLyricsProvider.betterLyrics => 'Better Lyrics',
     OnlineLyricsProvider.kugou => 'KuGou',
@@ -146,7 +148,17 @@ class OnlineLyricsService {
   static const String _lrclibBaseUrl = 'https://lrclib.net/api';
   static const String _lyricsOvhBaseUrl = 'https://api.lyrics.ovh/v1';
   static const String _betterLyricsBaseUrl = 'https://api.betterlyrics.org';
+  // Canonical public backend. Override for a self-hosted instance with
+  // --dart-define=FLICK_LYRICSPLUS_URL=https://your-host
+  static const String _lyricsPlusBaseUrl = String.fromEnvironment(
+    'FLICK_LYRICSPLUS_URL',
+    defaultValue: 'https://lyricsplus.prjktla.my.id',
+  );
   static const Duration _requestTimeout = Duration(seconds: 8);
+  // LyricsPlus aggregates several upstream catalogs and scrapes cold misses,
+  // so it gets a little more room. Loading is progressive, so this only bounds
+  // the final "search finished" state.
+  static const Duration _lyricsPlusTimeout = Duration(seconds: 10);
   static const int _maxCacheEntries = 50;
 
   // Static so state survives per-sheet instance recreation — same singleton
@@ -154,6 +166,9 @@ class OnlineLyricsService {
   static final http.Client _sharedClient = http.Client();
   static final Map<String, OnlineLyricsResult?> _exactCache = {};
   static final Map<String, List<OnlineLyricsResult>> _searchCache = {};
+  static final Map<String, Future<OnlineLyricsResult?>> _inflightExact = {};
+  static final Map<String, Future<List<OnlineLyricsResult>>> _inflightSearch =
+      {};
 
   final http.Client _client;
 
@@ -197,13 +212,17 @@ class OnlineLyricsService {
     }
   }
 
-  Future<OnlineLyricsResult?> fetchExact({
+  /// Returns a previously cached exact lookup, including cached misses.
+  ///
+  /// [cached] distinguishes "we already know the answer" from "never asked",
+  /// so callers can render optimistic results and skip a redundant request.
+  ({bool cached, OnlineLyricsResult? value}) exactCacheEntry({
     required String artist,
     required String title,
     String? album,
     Duration? duration,
     OnlineLyricsProvider provider = OnlineLyricsProvider.lrclib,
-  }) async {
+  }) {
     final cacheKey = _exactCacheKey(
       provider: provider,
       artist: artist,
@@ -211,10 +230,81 @@ class OnlineLyricsService {
       album: album,
       duration: duration,
     );
-    if (_exactCache.containsKey(cacheKey)) return _exactCache[cacheKey];
+    if (!_exactCache.containsKey(cacheKey)) {
+      return (cached: false, value: null);
+    }
+    return (cached: true, value: _exactCache[cacheKey]);
+  }
 
-    final result = switch (provider) {
+  /// Returns a previously cached catalog search, if any.
+  List<OnlineLyricsResult>? cachedSearch({
+    String? query,
+    String? artist,
+    String? title,
+    String? album,
+    OnlineLyricsProvider provider = OnlineLyricsProvider.lrclib,
+  }) {
+    final cacheKey = _searchCacheKey(
+      provider: provider,
+      query: query,
+      artist: artist,
+      title: title,
+      album: album,
+    );
+    return _searchCache[cacheKey];
+  }
+
+  Future<OnlineLyricsResult?> fetchExact({
+    required String artist,
+    required String title,
+    String? album,
+    Duration? duration,
+    OnlineLyricsProvider provider = OnlineLyricsProvider.lrclib,
+  }) {
+    final cacheKey = _exactCacheKey(
+      provider: provider,
+      artist: artist,
+      title: title,
+      album: album,
+      duration: duration,
+    );
+    if (_exactCache.containsKey(cacheKey)) {
+      return Future.value(_exactCache[cacheKey]);
+    }
+    final inflight = _inflightExact[cacheKey];
+    if (inflight != null) return inflight;
+
+    final request =
+        _fetchExactUncached(
+          artist: artist,
+          title: title,
+          album: album,
+          duration: duration,
+          provider: provider,
+        ).then((value) {
+          // A definitive miss is safe to cache. Thrown provider errors are not.
+          _put(_exactCache, cacheKey, value);
+          return value;
+        });
+    _inflightExact[cacheKey] = request;
+    return request.whenComplete(() => _inflightExact.remove(cacheKey));
+  }
+
+  Future<OnlineLyricsResult?> _fetchExactUncached({
+    required String artist,
+    required String title,
+    String? album,
+    Duration? duration,
+    required OnlineLyricsProvider provider,
+  }) {
+    return switch (provider) {
       OnlineLyricsProvider.lrclib => _fetchLrclibExact(
+        artist: artist,
+        title: title,
+        album: album,
+        duration: duration,
+      ),
+      OnlineLyricsProvider.lyricsPlus => _fetchLyricsPlus(
         artist: artist,
         title: title,
         album: album,
@@ -234,11 +324,6 @@ class OnlineLyricsService {
         duration: duration,
       ),
     };
-
-    final value = await result;
-    // A definitive miss is safe to cache. Thrown provider errors are not.
-    _put(_exactCache, cacheKey, value);
-    return value;
   }
 
   Future<OnlineLyricsResult?> _fetchLrclibExact({
@@ -269,6 +354,77 @@ class OnlineLyricsService {
     }
     if (response.statusCode == 404) return null;
     throw _statusException(OnlineLyricsProvider.lrclib, response.statusCode);
+  }
+
+  Future<OnlineLyricsResult?> _fetchLyricsPlus({
+    required String artist,
+    required String title,
+    String? album,
+    Duration? duration,
+  }) async {
+    final cleanArtist = artist.trim();
+    final cleanTitle = title.trim();
+    if (cleanArtist.isEmpty && cleanTitle.isEmpty) return null;
+
+    final queryParams = <String, String>{};
+    if (cleanTitle.isNotEmpty) queryParams['title'] = cleanTitle;
+    if (cleanArtist.isNotEmpty) queryParams['artist'] = cleanArtist;
+    if (album != null && album.trim().isNotEmpty) {
+      queryParams['album'] = album.trim();
+    }
+    if (duration != null && duration.inSeconds > 0) {
+      final seconds = duration.inMilliseconds / 1000.0;
+      queryParams['duration'] = seconds == seconds.roundToDouble()
+          ? seconds.toInt().toString()
+          : seconds.toStringAsFixed(3);
+    }
+
+    final uri = Uri.parse(
+      '$_lyricsPlusBaseUrl/v1/ttml/get',
+    ).replace(queryParameters: queryParams);
+    final response = await _get(
+      uri,
+      OnlineLyricsProvider.lyricsPlus,
+      timeout: _lyricsPlusTimeout,
+    );
+    if (response.statusCode == 404) return null;
+    if (response.statusCode != 200) {
+      throw _statusException(
+        OnlineLyricsProvider.lyricsPlus,
+        response.statusCode,
+      );
+    }
+
+    final body = utf8.decode(response.bodyBytes).trim();
+    if (body.isEmpty) return null;
+
+    // The documented response is {"ttml": "..."} but a proxy may hand back
+    // the raw TTML body; accept both.
+    final ParsedOnlineLyrics parsed;
+    if (body.startsWith('{')) {
+      final json = jsonDecode(body) as Map<String, dynamic>;
+      final ttml = json['ttml'] as String?;
+      if (ttml == null || ttml.trim().isEmpty) return null;
+      parsed = OnlineLyricsParser.parseTtml(ttml);
+    } else {
+      parsed = OnlineLyricsParser.parseTtml(body);
+    }
+    if (parsed.isEmpty) return null;
+
+    return OnlineLyricsResult(
+      id: _stableId(
+        '${OnlineLyricsProvider.lyricsPlus.name}|${_norm(cleanArtist)}|'
+        '${_norm(cleanTitle)}|${_norm(album)}|${duration?.inSeconds ?? 0}',
+      ),
+      provider: OnlineLyricsProvider.lyricsPlus,
+      trackName: cleanTitle.isEmpty ? null : cleanTitle,
+      artistName: cleanArtist.isEmpty ? null : cleanArtist,
+      albumName: album,
+      duration: duration?.inSeconds.toDouble(),
+      instrumental: false,
+      plainLyrics: parsed.plainLyrics,
+      syncedLyrics: parsed.syncedLyrics,
+    );
   }
 
   Future<OnlineLyricsResult?> _fetchLyricsOvh({
@@ -397,7 +553,7 @@ class OnlineLyricsService {
     String? title,
     String? album,
     OnlineLyricsProvider provider = OnlineLyricsProvider.lrclib,
-  }) async {
+  }) {
     final cacheKey = _searchCacheKey(
       provider: provider,
       query: query,
@@ -405,10 +561,41 @@ class OnlineLyricsService {
       title: title,
       album: album,
     );
-    if (_searchCache.containsKey(cacheKey)) return _searchCache[cacheKey]!;
+    final cached = _searchCache[cacheKey];
+    if (cached != null) return Future.value(cached);
+    final inflight = _inflightSearch[cacheKey];
+    if (inflight != null) return inflight;
 
-    final results = switch (provider) {
+    final request =
+        _searchUncached(
+          query: query,
+          artist: artist,
+          title: title,
+          album: album,
+          provider: provider,
+        ).then((value) {
+          _put(_searchCache, cacheKey, value);
+          return value;
+        });
+    _inflightSearch[cacheKey] = request;
+    return request.whenComplete(() => _inflightSearch.remove(cacheKey));
+  }
+
+  Future<List<OnlineLyricsResult>> _searchUncached({
+    String? query,
+    String? artist,
+    String? title,
+    String? album,
+    required OnlineLyricsProvider provider,
+  }) {
+    return switch (provider) {
       OnlineLyricsProvider.lrclib => _searchLrclib(
+        query: query,
+        artist: artist,
+        title: title,
+        album: album,
+      ),
+      OnlineLyricsProvider.lyricsPlus => _searchLyricsPlus(
         query: query,
         artist: artist,
         title: title,
@@ -429,10 +616,35 @@ class OnlineLyricsService {
         album: album,
       ),
     };
+  }
 
-    final value = await results;
-    _put(_searchCache, cacheKey, value);
-    return value;
+  Future<List<OnlineLyricsResult>> _searchLyricsPlus({
+    String? query,
+    String? artist,
+    String? title,
+    String? album,
+  }) async {
+    var lookupArtist = artist?.trim() ?? '';
+    var lookupTitle = title?.trim() ?? '';
+    final rawQuery = query?.trim() ?? '';
+    if (rawQuery.isNotEmpty) {
+      final separator = RegExp(r'\s+[-–—|]\s+').firstMatch(rawQuery);
+      if (separator != null) {
+        lookupArtist = rawQuery.substring(0, separator.start).trim();
+        lookupTitle = rawQuery.substring(separator.end).trim();
+      } else {
+        lookupTitle = rawQuery;
+      }
+    }
+    if (lookupTitle.isEmpty && lookupArtist.isEmpty) return const [];
+
+    final result = await fetchExact(
+      artist: lookupArtist,
+      title: lookupTitle,
+      album: album,
+      provider: OnlineLyricsProvider.lyricsPlus,
+    );
+    return result == null ? const [] : [result];
   }
 
   Future<List<OnlineLyricsResult>> _searchLrclib({
@@ -533,9 +745,13 @@ class OnlineLyricsService {
     return result == null ? const [] : [result];
   }
 
-  Future<http.Response> _get(Uri uri, OnlineLyricsProvider provider) async {
+  Future<http.Response> _get(
+    Uri uri,
+    OnlineLyricsProvider provider, {
+    Duration timeout = _requestTimeout,
+  }) async {
     try {
-      return await _client.get(uri).timeout(_requestTimeout);
+      return await _client.get(uri).timeout(timeout);
     } on TimeoutException {
       throw OnlineLyricsException(
         provider: provider,

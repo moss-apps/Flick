@@ -23,6 +23,7 @@ import 'package:flick/features/settings/widgets/donation_coffee_icon.dart';
 import 'package:flick/features/milestone/screens/milestones_screen.dart';
 import 'package:flick/features/manual/screens/manual_screen.dart';
 import 'package:flick/services/milestone_service.dart';
+import 'package:flick/services/uac2_preferences_service.dart';
 import 'package:flick/l10n/settings_l10n.dart';
 import 'package:flick/widgets/common/baybayin_text.dart';
 import 'package:flick/widgets/common/glass_search_bar.dart';
@@ -94,18 +95,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
             const SizedBox(height: AppConstants.spacingMd),
             if (_query.isNotEmpty)
               Expanded(
-                child: SettingsSearchResults(
-                  query: _query,
-                  results: searchSettings(
-                    _query,
-                    buildSettingsSearchCatalog(),
-                  ),
-                  onOpen: (page, sectionId, item) {
-                    FocusScope.of(context).unfocus();
-                    _navigate(
-                      context,
-                      page.buildPage(sectionId),
-                      itemTitle: item?.title,
+                child: ValueListenableBuilder<bool>(
+                  valueListenable: Uac2PreferencesService.developerModeNotifier,
+                  builder: (context, developerModeEnabled, _) {
+                    return SettingsSearchResults(
+                      query: _query,
+                      results: searchSettings(
+                        _query,
+                        buildSettingsSearchCatalog(
+                          includeDeveloperTools: developerModeEnabled,
+                        ),
+                      ),
+                      onOpen: (page, sectionId, item) {
+                        FocusScope.of(context).unfocus();
+                        _navigate(
+                          context,
+                          page.buildPage(sectionId),
+                          itemTitle: item?.title,
+                        );
+                      },
                     );
                   },
                 ),

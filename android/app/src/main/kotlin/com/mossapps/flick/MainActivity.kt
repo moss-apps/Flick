@@ -1393,6 +1393,10 @@ class MainActivity: FlutterActivity() {
         restoreVolume: Double?,
         result: MethodChannel.Result,
     ) {
+        if (TvListeningRuntime.active) {
+            result.error("TV_LISTENING_BUSY", "Stop TV Listening before starting App Router.", null)
+            return
+        }
         if (Build.VERSION.SDK_INT < 29) {
             result.error("UNSUPPORTED", "App Router requires Android 10 or newer.", null)
             return

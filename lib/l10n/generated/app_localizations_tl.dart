@@ -5183,6 +5183,12 @@ class AppLocalizationsTl extends AppLocalizations {
   String get lrclib => 'LRCLib';
 
   @override
+  String get lyricsPlus => 'LyricsPlus';
+
+  @override
+  String get searchingOtherLyricsSources => 'Naghahanap sa iba pang source…';
+
+  @override
   String get lyric => 'Lirika';
 
   @override
@@ -10460,6 +10466,128 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get experimentalDsdDetails => 'Details';
+
+  @override
+  String get tvListeningTitle => 'TV Listening';
+
+  @override
+  String get tvListeningSubtitle =>
+      'Experimental · Receive TV audio over your local network and play it through wired earphones.';
+
+  @override
+  String get tvListeningReceiverSection => 'Receiver';
+
+  @override
+  String get tvListeningStatusSection => 'Status';
+
+  @override
+  String get tvListeningSession => 'Session';
+
+  @override
+  String get tvListeningHelpSection => 'Good to know';
+
+  @override
+  String get tvListeningStart => 'Start listening';
+
+  @override
+  String get tvListeningStop => 'Stop listening';
+
+  @override
+  String get tvListeningStarting => 'Starting receiver…';
+
+  @override
+  String get tvListeningWaiting => 'Waiting for the TV relay';
+
+  @override
+  String get tvListeningReceiving => 'Receiving TV audio';
+
+  @override
+  String get tvListeningStopping => 'Stopping…';
+
+  @override
+  String get tvListeningStopped => 'Not listening';
+
+  @override
+  String get tvListeningError => 'TV Listening stopped with an error';
+
+  @override
+  String get tvListeningWiredOutput => 'Wired output';
+
+  @override
+  String get tvListeningWiredRequired =>
+      'Connect wired earphones or a USB DAC before starting.';
+
+  @override
+  String get tvListeningNoWiredOutput => 'No wired output detected';
+
+  @override
+  String get tvListeningRelayAddress => 'Relay address';
+
+  @override
+  String get tvListeningPairingCode => 'Pairing code';
+
+  @override
+  String get tvListeningNoAddress => 'Connect to Wi‑Fi first';
+
+  @override
+  String get tvListeningSecurityTitle => 'Local and private';
+
+  @override
+  String get tvListeningSecurityHint =>
+      'Only devices on your local network can pair. Audio is not recorded or sent to the internet. The code changes every time you start.';
+
+  @override
+  String get tvListeningLatencyTitle => 'Lip sync and fidelity';
+
+  @override
+  String get tvListeningLatencyHint =>
+      'Audio is buffered for smooth playback, so video lip sync is approximate. Android may resample the output; this is not bit-perfect music playback.';
+
+  @override
+  String get tvListeningHowItWorks => 'How to connect';
+
+  @override
+  String get tvListeningHowItWorksBody =>
+      'Run the TV relay on a computer or small Linux box connected to the TV\'s audio output. Enter the address and pairing code in the relay, then you can lock the screen or switch apps while listening.';
+
+  @override
+  String tvListeningStats(int seconds, int buffer, int underruns) {
+    return '$seconds s · Buffer: $buffer ms · Underruns: $underruns';
+  }
+
+  @override
+  String tvListeningPeer(String peer) {
+    return 'Relay: $peer';
+  }
+
+  @override
+  String get tvListeningRefresh => 'Refresh';
+
+  @override
+  String get tvListeningCopy => 'Copy';
+
+  @override
+  String get tvListeningCopied => 'Copied';
+
+  @override
+  String get tvListeningStartHint =>
+      'Flick playback pauses when the receiver starts.';
+
+  @override
+  String get tvListeningUnsupported =>
+      'TV Listening needs a recent Flick build on Android.';
+
+  @override
+  String get tvListeningStartFailed =>
+      'Could not start TV Listening. Check the wired output and try again.';
+
+  @override
+  String get tvListeningStopAppRouter =>
+      'Stop App Router before starting TV Listening.';
+
+  @override
+  String get appRouterStopTvListening =>
+      'Stop TV Listening before starting App Router.';
 }
 
 /// The translations for Tagalog, using the Tagalog Baybayin Alibata script (`tl_Tglg`).

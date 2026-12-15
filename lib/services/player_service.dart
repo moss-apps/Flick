@@ -18,6 +18,7 @@ import 'package:flick/services/notification_service.dart';
 import 'package:flick/services/floating_player_service.dart';
 import 'package:flick/services/android_audio_device_service.dart';
 import 'package:flick/services/app_router_service.dart';
+import 'package:flick/services/tv_listening_service.dart';
 import 'package:flick/services/bluetooth_service.dart';
 import 'package:flick/services/audio_engine_manager.dart';
 import 'package:flick/services/audio_session_manager.dart';
@@ -1726,7 +1727,7 @@ class PlayerService {
       await _deactivateFloatingPlayer();
     }
     await _appRouterService.refresh();
-    if (!_appRouterService.blocksLocalPlayback) {
+    if (_reservedAudioOutput == null) {
       unawaited(_restoreBitPerfectEngineAfterForeground());
     }
   }
@@ -2251,7 +2252,7 @@ class PlayerService {
 
   Future<void> _prepareForAppLaunchInternal() async {
     await initAudio();
-    if (_appRouterService.blocksLocalPlayback) return;
+    if (_reservedAudioOutput != null) return;
     if (Platform.isAndroid && !_sessionManager.selectedMode.usesRustBackend) {
       await _ensureAndroidPlayer();
     }
@@ -2427,7 +2428,7 @@ class PlayerService {
       _playbackManager.publishIdleState(_sessionManager.selectedMode);
       _audioInitialized = true;
       await _refreshAudioOutputDiagnostics(reason: 'audio initialized');
-      if (Platform.isAndroid && !_appRouterService.blocksLocalPlayback) {
+      if (Platform.isAndroid && _reservedAudioOutput == null) {
         final info = await AndroidAudioDeviceService.instance.refresh();
         await _maybeApplyPhysicalOutputGuard(info, force: true);
       }
@@ -3296,9 +3297,9 @@ class PlayerService {
     AudioEngineType? playbackMode,
     bool? passthroughActive,
   }) async {
-    if (_appRouterService.blocksLocalPlayback) return;
+    if (_reservedAudioOutput != null) return;
     await _waitForPhysicalOutputVolumeGuard();
-    if (_appRouterService.blocksLocalPlayback) return;
+    if (_reservedAudioOutput != null) return;
     if (_physicalOutputVolumeSafetyBlocked || _usbIdleSuspended) return;
     // Route callbacks can wait behind the output guard. Take their authority
     // from the current route, since a callback queued before the DAC was
@@ -3706,7 +3707,7 @@ class PlayerService {
     AndroidPlaybackDeviceInfo info, {
     bool force = false,
   }) async {
-    if (_appRouterService.blocksLocalPlayback) return;
+    if (_reservedAudioOutput != null) return;
     if (!info.hasPhysicalOutput) {
       // AndroidAudioDeviceService emits the [unknown] placeholder when a
       // platform refresh fails. Keep the key so that transient failure cannot
@@ -4812,7 +4813,7 @@ class PlayerService {
       _handleDirectUsbRuntimeFailure(message);
 
   Future<void> _handleDirectUsbRuntimeFailure(String message) {
-    if (_appRouterService.blocksLocalPlayback) return Future.value();
+    if (_reservedAudioOutput != null) return Future.value();
     _midStreamUsbFallbackActive = true;
     final failedEngine = _rustEngine;
     final normalized = message.toLowerCase();
@@ -4824,7 +4825,7 @@ class PlayerService {
     final generation = _usbConnectionGeneration;
     return _enqueuePlaybackRequest(() async {
       try {
-        if (_appRouterService.blocksLocalPlayback ||
+        if (_reservedAudioOutput != null ||
             generation != _usbConnectionGeneration ||
             _sessionManager.initializedMode !=
                 AudioEngineType.usbDacExperimental ||
@@ -5433,17 +5434,25 @@ class PlayerService {
     _audioInterruptionGeneration++;
   }
 
-  /// Stop and fully detach local output without changing its playlist or mode.
-  /// AppRouterService reserves playback before calling this serialized handoff.
-  Future<void> prepareForAppRouter() {
+  Future<void> prepareForAppRouter() => _prepareForExternalAudio('App Router');
+
+  Future<void> prepareForTvListening() =>
+      _prepareForExternalAudio('TV Listening');
+
+  /// The receiving service reserves playback before this serialized handoff.
+  /// Release direct USB and managed audio while keeping the playlist and mode.
+  Future<void> _prepareForExternalAudio(String feature) {
     _cancelUsbReconnect();
+    _wasPlayingBeforeAudioInterruption = false;
+    _audioInterruptionGeneration++;
     return _enqueuePlaybackRequest(() async {
       if (_castingService.isActive) {
-        throw StateError('Stop casting before starting App Router.');
+        throw StateError('Stop casting before starting $feature.');
       }
+      await _audioInitInFlight;
+      await _physicalOutputGuardInFlight;
       final song = currentSongNotifier.value;
       final position = positionNotifier.value;
-      await _audioInitInFlight;
       await _stopPlaybackInternal();
       await _playbackManager.detachEngine(disposeCurrent: false);
       await _disposeUsbEngine();
@@ -5460,10 +5469,22 @@ class PlayerService {
   Future<void> _requireLocalPlayback() async {
     await _appRouterService.initialize();
     await _appRouterService.refresh();
-    if (_appRouterService.blocksLocalPlayback) {
+    final owner = _reservedAudioOutput;
+    if (owner != null) {
       isNetworkLoadingNotifier.value = false;
-      throw StateError('Stop App Router before playing music in Flick.');
+      throw StateError('Stop $owner before playing music in Flick.');
     }
+  }
+
+  String? get _reservedAudioOutput {
+    if (_appRouterService.blocksLocalPlayback) return 'App Router';
+    if (TvListeningService.instance.blocksLocalPlayback) return 'TV Listening';
+    return null;
+  }
+
+  void _requireUnreservedAudioOutput() {
+    final owner = _reservedAudioOutput;
+    if (owner != null) throw StateError('$owner owns audio output.');
   }
 
   /// Build audio sources for the playlist (gapless playback).
@@ -6368,8 +6389,8 @@ class PlayerService {
     required bool initializeNewEngine,
     required String reason,
   }) async {
-    if (initializeNewEngine && _appRouterService.blocksLocalPlayback) {
-      throw StateError('App Router owns audio output.');
+    if (initializeNewEngine) {
+      _requireUnreservedAudioOutput();
     }
     _cancelUsbIdleReleaseTimer();
     _releasedUsbOutput = null;
@@ -6505,9 +6526,7 @@ class PlayerService {
     required String reason,
     _UsbReconnectAttempt? reconnect,
   }) async {
-    if (_appRouterService.blocksLocalPlayback) {
-      throw StateError('App Router owns audio output.');
-    }
+    _requireUnreservedAudioOutput();
     final preparedEngine = await _prepareRequestedEngineForSong(
       desiredEngine,
       song: song,
@@ -7838,7 +7857,7 @@ class PlayerService {
     required Duration initialPosition,
     bool autoResumeAfterFallback = true,
   }) async {
-    if (_appRouterService.blocksLocalPlayback) return false;
+    if (_reservedAudioOutput != null) return false;
     if (!Platform.isAndroid ||
         currentEngineType != AudioEngineType.usbDacExperimental) {
       return false;
@@ -7935,7 +7954,7 @@ class PlayerService {
     required Song? song,
     required Duration initialPosition,
   }) async {
-    if (_appRouterService.blocksLocalPlayback) return false;
+    if (_reservedAudioOutput != null) return false;
     if (!Platform.isAndroid || !_usingRustBackend) {
       return false;
     }
@@ -7973,7 +7992,7 @@ class PlayerService {
       if (!forceFallback) {
         try {
           await _rustAudioService.prepareEngine();
-          if (_appRouterService.blocksLocalPlayback) return false;
+          if (_reservedAudioOutput != null) return false;
           revived = true;
         } catch (e) {
           _debugLog('[Engine] Rust engine respawn failed: $e');
@@ -8002,7 +8021,7 @@ class PlayerService {
       }
 
       if (!revived) {
-        if (_appRouterService.blocksLocalPlayback) return false;
+        if (_reservedAudioOutput != null) return false;
         await _rustAudioService.setHighResMode(false);
         await _sessionManager.recordFallback(
           requestedMode: currentEngineType,
@@ -8021,7 +8040,7 @@ class PlayerService {
 
       if (song != null) {
         await _prepareImmediatePlaybackAsset(song);
-        if (_appRouterService.blocksLocalPlayback) return false;
+        if (_reservedAudioOutput != null) return false;
         await _runWithSuppressedSequenceStateUpdates(() async {
           await _playbackManager.playTrack(
             song,

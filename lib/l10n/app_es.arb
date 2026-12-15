@@ -6185,6 +6185,14 @@
   "@lrclib": {
     "description": "lib/features/player/widgets/online_lyrics_search_sheet.dart:381"
   },
+  "lyricsPlus": "LyricsPlus",
+  "@lyricsPlus": {
+    "description": "lib/features/player/widgets/online_lyrics_search_sheet.dart"
+  },
+  "searchingOtherLyricsSources": "Buscando en otras fuentes…",
+  "@searchingOtherLyricsSources": {
+    "description": "Inline progress row shown while additional lyric providers are still loading."
+  },
   "lyric": "Letra",
   "@lyric": {
     "description": "lib/features/player/widgets/share/share_template.dart:5"
@@ -12727,5 +12735,51 @@
       "rate": { "type": "String", "example": "DSD2048" }
     }
   },
-  "experimentalDsdDetails": "Detalles"
+  "experimentalDsdDetails": "Detalles",
+  "tvListeningTitle": "Escucha de TV",
+  "tvListeningSubtitle": "Experimental · Recibe el audio del televisor por tu red local y reprodúcelo por audífonos con cable.",
+  "tvListeningReceiverSection": "Receptor",
+  "tvListeningStatusSection": "Estado",
+  "tvListeningSession": "Sesión",
+  "tvListeningHelpSection": "Información útil",
+  "tvListeningStart": "Empezar a escuchar",
+  "tvListeningStop": "Dejar de escuchar",
+  "tvListeningStarting": "Iniciando el receptor…",
+  "tvListeningWaiting": "Esperando el relé de TV",
+  "tvListeningReceiving": "Recibiendo audio de TV",
+  "tvListeningStopping": "Deteniendo…",
+  "tvListeningStopped": "No está escuchando",
+  "tvListeningError": "La escucha de TV se detuvo con un error",
+  "tvListeningWiredOutput": "Salida con cable",
+  "tvListeningWiredRequired": "Conecta audífonos con cable o un DAC USB antes de empezar.",
+  "tvListeningNoWiredOutput": "No se detectó una salida con cable",
+  "tvListeningRelayAddress": "Dirección del relé",
+  "tvListeningPairingCode": "Código de emparejamiento",
+  "tvListeningNoAddress": "Conéctate a Wi‑Fi primero",
+  "tvListeningSecurityTitle": "Local y privado",
+  "tvListeningSecurityHint": "Solo los dispositivos de tu red local pueden emparejarse. El audio no se graba ni se envía a internet. El código cambia cada vez que empiezas.",
+  "tvListeningLatencyTitle": "Sincronización y fidelidad",
+  "tvListeningLatencyHint": "El audio se almacena en búfer para una reproducción fluida, así que la sincronización con el vídeo es aproximada. Android puede remuestrear la salida; esto no es reproducción de música sin pérdidas.",
+  "tvListeningHowItWorks": "Cómo conectar",
+  "tvListeningHowItWorksBody": "Ejecuta el relé de TV en un ordenador o una pequeña máquina Linux conectada a la salida de audio del televisor. Introduce la dirección y el código en el relé; después puedes bloquear la pantalla o cambiar de aplicación mientras escuchas.",
+  "tvListeningStats": "{seconds} s · Búfer: {buffer} ms · Fallos de búfer: {underruns}",
+  "@tvListeningStats": {
+    "placeholders": {
+      "seconds": { "type": "int" },
+      "buffer": { "type": "int" },
+      "underruns": { "type": "int" }
+    }
+  },
+  "tvListeningPeer": "Relé: {peer}",
+  "@tvListeningPeer": {
+    "placeholders": { "peer": { "type": "String" } }
+  },
+  "tvListeningRefresh": "Actualizar",
+  "tvListeningCopy": "Copiar",
+  "tvListeningCopied": "Copiado",
+  "tvListeningStartHint": "La reproducción de Flick se pausa cuando empieza el receptor.",
+  "tvListeningUnsupported": "La escucha de TV requiere una versión reciente de Flick en Android.",
+  "tvListeningStartFailed": "No se pudo iniciar la escucha de TV. Comprueba la salida con cable e inténtalo de nuevo.",
+  "tvListeningStopAppRouter": "Detén App Router antes de iniciar la escucha de TV.",
+  "appRouterStopTvListening": "Detén la escucha de TV antes de iniciar App Router."
 }

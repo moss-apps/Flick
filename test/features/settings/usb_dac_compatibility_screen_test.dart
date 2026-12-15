@@ -69,12 +69,15 @@ void main() {
       'JCALLY JM45',
       'JCALLY JM6',
       'JCALLY JM7',
+      'KT-Micro KT-384/32 HI-FI',
       'MoKo KM-HIFI-384KHZ',
       'MOONDROP Dawn Pro',
       'MOONDROP Dawn Pro 2',
       'MOONDROP ECHO-A',
       'SMSL SU-1',
       'TRN Black Pearl',
+      'UGREEN CM720',
+      'UGREEN CM721',
       'Yunji CS43198PRO',
     ];
     for (final model in reportedModels) {
@@ -91,6 +94,18 @@ void main() {
           'Samsung Galaxy A52s · Huawei P40 Pro',
         ),
       ),
+      findsOneWidget,
+    );
+    expect(
+      find.text(copy.usbDacCompatibilityReportedOn('Redmi 12C · Android 14')),
+      findsOneWidget,
+    );
+    expect(
+      find.text(copy.usbDacCompatibilityReportedOn('Honor 70 · Android 14')),
+      findsOneWidget,
+    );
+    expect(
+      find.text(copy.usbDacCompatibilityReportedOn('OnePlus 15 · Android 17')),
       findsOneWidget,
     );
     expect(launches, isEmpty);
