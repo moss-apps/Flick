@@ -21,6 +21,7 @@ import 'package:flick/l10n/english_l10n.dart';
 enum _LyricsSourceChoice {
   auto,
   lrclib,
+  lyricsPlus,
   lyricsOvh,
   betterLyrics,
   kugou,
@@ -30,10 +31,12 @@ enum _LyricsSourceChoice {
 class OnlineLyricsSearchSheet extends StatefulWidget {
   final Song song;
   final LyricsService lyricsService;
+  final OnlineLyricsService? onlineService;
 
   const OnlineLyricsSearchSheet({
     required this.song,
     required this.lyricsService,
+    this.onlineService,
     super.key,
   });
 
@@ -64,12 +67,12 @@ class OnlineLyricsSearchSheet extends StatefulWidget {
 
 class _OnlineLyricsSearchSheetState extends State<OnlineLyricsSearchSheet>
     with TickerProviderStateMixin {
-  final OnlineLyricsService _onlineService = OnlineLyricsService();
+  late final OnlineLyricsService _onlineService =
+      widget.onlineService ?? OnlineLyricsService();
   final TextEditingController _searchController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
   final ScrollController _previewScrollController = ScrollController();
 
-  bool _isInitialLoading = true;
   bool _isSearching = false;
   bool _isSaving = false;
   _LyricsSourceChoice _sourceChoice = _LyricsSourceChoice.auto;
@@ -79,6 +82,14 @@ class _OnlineLyricsSearchSheetState extends State<OnlineLyricsSearchSheet>
   String? _errorMessage;
   bool _fuzzySearchDone = false;
   int _searchGeneration = 0;
+
+  // Progressive search bookkeeping. Each provider lane reports in as soon as
+  // it resolves; the sheet never waits for the slowest source to show results.
+  int _pendingRequests = 0;
+  int _successfulRequests = 0;
+  final List<String> _searchFailures = [];
+  String _activeQuery = '';
+  bool _activeQueryIsDefault = true;
 
   // Preview state
   OnlineLyricsResult? _previewResult;
@@ -95,13 +106,16 @@ class _OnlineLyricsSearchSheetState extends State<OnlineLyricsSearchSheet>
   void initState() {
     super.initState();
     _searchController.text = '${widget.song.artist} ${widget.song.title}';
-    _doInitialSearch();
-    _searchController.addListener(() => setState(() {}));
 
     _staggerController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 400),
     );
+
+    // Start after the stagger controller exists: cached lanes can report
+    // synchronously and trigger it during the first search.
+    _doInitialSearch();
+    _searchController.addListener(() => setState(() {}));
   }
 
   @override
@@ -118,7 +132,12 @@ class _OnlineLyricsSearchSheetState extends State<OnlineLyricsSearchSheet>
   }
 
   void _applyFilters() {
-    var results = List<OnlineLyricsResult>.from(_rawResults);
+    setState(() => _filteredResults = _filterResults(_rawResults));
+    _triggerStagger();
+  }
+
+  List<OnlineLyricsResult> _filterResults(List<OnlineLyricsResult> source) {
+    var results = List<OnlineLyricsResult>.from(source);
     if (_filterSynced) {
       results = results.where((r) => r.hasSyncedLyrics).toList();
     }
@@ -130,13 +149,92 @@ class _OnlineLyricsSearchSheetState extends State<OnlineLyricsSearchSheet>
     if (_filterInstrumental) {
       results = results.where((r) => r.instrumental).toList();
     }
-    setState(() => _filteredResults = results);
-    _triggerStagger();
+    return results;
+  }
+
+  static String _normalize(String? value) =>
+      (value ?? '').trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+
+  /// Ranks a result against the song being edited. Used both for ordering and
+  /// for choosing which exact hit deserves the highlighted slot.
+  double _scoreResult(OnlineLyricsResult result) {
+    final wantedTitle = _normalize(widget.song.title);
+    final wantedArtist = _normalize(widget.song.artist);
+    final title = _normalize(result.trackName);
+    final artist = _normalize(result.artistName);
+
+    var score = 0.0;
+    if (title.isNotEmpty && title == wantedTitle) {
+      score += 40;
+    } else if (title.isNotEmpty &&
+        wantedTitle.isNotEmpty &&
+        (title.contains(wantedTitle) || wantedTitle.contains(title))) {
+      score += 25;
+    }
+    if (artist.isNotEmpty && artist == wantedArtist) {
+      score += 24;
+    } else if (artist.isNotEmpty &&
+        wantedArtist.isNotEmpty &&
+        (artist.contains(wantedArtist) || wantedArtist.contains(artist))) {
+      score += 12;
+    }
+    if (result.hasSyncedLyrics) score += 20;
+    if (result.hasPlainLyrics) score += 4;
+
+    final duration = result.duration;
+    final target = widget.song.duration.inSeconds;
+    if (duration != null && target > 0) {
+      final diff = (duration - target).abs();
+      if (diff <= 2) {
+        score += 16;
+      } else if (diff <= 5) {
+        score += 10;
+      } else if (diff <= 15) {
+        score += 3;
+      } else if (diff > 60) {
+        score -= 8;
+      }
+    }
+    return score;
+  }
+
+  /// Merges newly arrived results without disturbing what is already on
+  /// screen more than necessary. Results only move when a better-ranked hit
+  /// arrives; duplicates from the same provider collapse.
+  List<OnlineLyricsResult> _mergeResults(List<OnlineLyricsResult> incoming) {
+    final merged = <String, OnlineLyricsResult>{};
+    for (final result in incoming) {
+      final key = '${result.provider.name}|${result.id}';
+      final existing = merged[key];
+      if (existing == null ||
+          (!existing.hasSyncedLyrics && result.hasSyncedLyrics)) {
+        merged[key] = result;
+      }
+    }
+    final results = merged.values.toList();
+    results.sort((a, b) => _scoreResult(b).compareTo(_scoreResult(a)));
+    return results;
+  }
+
+  ({String artist, String title}) _lookupFor(String query) {
+    final raw = query.trim();
+    final separator = raw.indexOf(' - ');
+    if (separator > 0) {
+      return (
+        artist: raw.substring(0, separator).trim(),
+        title: raw.substring(separator + 3).trim(),
+      );
+    }
+    return (
+      artist: widget.song.artist,
+      title: raw.isEmpty ? widget.song.title : raw,
+    );
   }
 
   OnlineLyricsProvider? get _selectedProvider => switch (_sourceChoice) {
     _LyricsSourceChoice.auto => null,
     _LyricsSourceChoice.lrclib => OnlineLyricsProvider.lrclib,
+    _LyricsSourceChoice.lyricsPlus => OnlineLyricsProvider.lyricsPlus,
     _LyricsSourceChoice.lyricsOvh => OnlineLyricsProvider.lyricsOvh,
     _LyricsSourceChoice.betterLyrics => OnlineLyricsProvider.betterLyrics,
     _LyricsSourceChoice.kugou => OnlineLyricsProvider.kugou,
@@ -145,6 +243,7 @@ class _OnlineLyricsSearchSheetState extends State<OnlineLyricsSearchSheet>
 
   String _providerLabel(OnlineLyricsProvider provider) => switch (provider) {
     OnlineLyricsProvider.lrclib => l10n.lrclib,
+    OnlineLyricsProvider.lyricsPlus => l10n.lyricsPlus,
     OnlineLyricsProvider.lyricsOvh => 'lyrics.ovh',
     OnlineLyricsProvider.betterLyrics => l10n.betterLyrics,
     OnlineLyricsProvider.kugou => l10n.kugou,
@@ -161,62 +260,261 @@ class _OnlineLyricsSearchSheetState extends State<OnlineLyricsSearchSheet>
     return l10n.lyricsSourceUnavailable(exception.provider.displayName);
   }
 
-  Future<({OnlineLyricsResult? exact, List<OnlineLyricsResult> results})>
-  _searchProvider(OnlineLyricsProvider provider) async {
-    if (provider == OnlineLyricsProvider.lyricsOvh) {
-      final results = await _onlineService.search(
-        artist: widget.song.artist,
-        title: widget.song.title,
-        provider: provider,
-      );
-      return (exact: results.isEmpty ? null : results.first, results: results);
+  void _runLane(
+    int gen,
+    Future<({OnlineLyricsResult? exact, List<OnlineLyricsResult> results})>
+    Function()
+    task, {
+    VoidCallback? onDone,
+  }) {
+    _pendingRequests++;
+    task().then(
+      (value) {
+        if (!mounted || gen != _searchGeneration) return;
+        _successfulRequests++;
+        _absorbLane(gen, exact: value.exact, results: value.results);
+        onDone?.call();
+        _completeLane(gen);
+      },
+      onError: (Object error, StackTrace _) {
+        if (!mounted || gen != _searchGeneration) return;
+        _searchFailures.add(
+          error is OnlineLyricsException
+              ? _sourceError(error)
+              : l10n.lyricsSourceUnavailable(
+                  (_selectedProvider ?? OnlineLyricsProvider.lrclib)
+                      .displayName,
+                ),
+        );
+        onDone?.call();
+        _completeLane(gen);
+      },
+    );
+  }
+
+  void _absorbLane(
+    int gen, {
+    OnlineLyricsResult? exact,
+    List<OnlineLyricsResult> results = const <OnlineLyricsResult>[],
+  }) {
+    if (!mounted || gen != _searchGeneration) return;
+    final hadContent = _rawResults.isNotEmpty || _exactMatch != null;
+    final merged = _mergeResults([..._rawResults, ...results]);
+    setState(() {
+      _rawResults = merged;
+      _filteredResults = _filterResults(merged);
+      if (exact != null &&
+          (exact.hasSyncedLyrics || exact.hasPlainLyrics) &&
+          (_exactMatch == null ||
+              _scoreResult(exact) > _scoreResult(_exactMatch!))) {
+        _exactMatch = exact;
+      }
+    });
+    // Only animate the first batch. Re-running the stagger when a slower lane
+    // reports would flash every card already on screen.
+    if (!hadContent && (results.isNotEmpty || exact != null)) {
+      _triggerStagger();
+    }
+  }
+
+  String? _resolveFinalMessage() {
+    if (_rawResults.isNotEmpty || _exactMatch != null) return null;
+    if (_searchFailures.isNotEmpty && _successfulRequests == 0) {
+      return _searchFailures.first;
+    }
+    return _activeQueryIsDefault || _activeQuery.isEmpty
+        ? l10n.noLyricsFoundOnlineForThis
+        : l10n.noResultsFoundFor(_activeQuery);
+  }
+
+  void _completeLane(int gen) {
+    if (!mounted || gen != _searchGeneration) return;
+    setState(() {
+      if (_pendingRequests > 0) _pendingRequests--;
+      _isSearching = _pendingRequests > 0;
+      if (_pendingRequests == 0) {
+        _fuzzySearchDone = true;
+        _errorMessage = _resolveFinalMessage();
+      }
+    });
+  }
+
+  void _settleIfIdle(int gen) {
+    if (!mounted || gen != _searchGeneration || _pendingRequests > 0) return;
+    setState(() {
+      _isSearching = false;
+      _fuzzySearchDone = true;
+      _errorMessage = _resolveFinalMessage();
+    });
+  }
+
+  void _startExactLane(
+    int gen,
+    OnlineLyricsProvider provider, {
+    required String artist,
+    required String title,
+    VoidCallback? onDone,
+  }) {
+    final cached = _onlineService.exactCacheEntry(
+      provider: provider,
+      artist: artist,
+      title: title,
+      album: widget.song.album,
+      duration: widget.song.duration,
+    );
+    if (cached.cached) {
+      _successfulRequests++;
+      _absorbLane(gen, exact: cached.value);
+      onDone?.call();
+      return;
     }
 
-    if (provider.isBetterLyricsBacked) {
-      final exact = await _onlineService.fetchExact(
-        artist: widget.song.artist,
-        title: widget.song.title,
+    _runLane(gen, () async {
+      final result = await _onlineService.fetchExact(
+        artist: artist,
+        title: title,
         album: widget.song.album,
         duration: widget.song.duration,
         provider: provider,
       );
       return (
-        exact: exact,
-        results: exact == null
-            ? <OnlineLyricsResult>[]
-            : <OnlineLyricsResult>[exact],
+        exact: result,
+        results: result == null
+            ? const <OnlineLyricsResult>[]
+            : <OnlineLyricsResult>[result],
       );
+    }, onDone: onDone);
+  }
+
+  void _startLrclibFuzzyLane(int gen, String query, {VoidCallback? onDone}) {
+    final cached = _onlineService.cachedSearch(
+      provider: OnlineLyricsProvider.lrclib,
+      query: query,
+      artist: widget.song.artist,
+      title: widget.song.title,
+    );
+    if (cached != null) {
+      _successfulRequests++;
+      _absorbLane(gen, results: cached);
+      onDone?.call();
+      return;
     }
 
-    // Run exact + fuzzy in parallel — both hit LRCLIB independently, so the
-    // initial wait is one round trip (the slower of the two), not two in series.
-    final exactFuture = _onlineService.fetchExact(
-      artist: widget.song.artist,
-      title: widget.song.title,
-      album: widget.song.album,
-      duration: widget.song.duration,
-      provider: provider,
+    _runLane(gen, () async {
+      final results = await _onlineService.search(
+        query: query,
+        artist: widget.song.artist,
+        title: widget.song.title,
+        provider: OnlineLyricsProvider.lrclib,
+      );
+      return (exact: null, results: results);
+    }, onDone: onDone);
+  }
+
+  void _startLyricsOvhLane(int gen, String artist, String title) {
+    if (artist.trim().isEmpty || title.trim().isEmpty) {
+      _successfulRequests++;
+      _absorbLane(gen);
+      return;
+    }
+
+    final cached = _onlineService.cachedSearch(
+      provider: OnlineLyricsProvider.lyricsOvh,
+      artist: artist,
+      title: title,
     );
-    final fuzzyFuture = _onlineService.search(
-      query: _searchController.text,
-      artist: widget.song.artist,
-      title: widget.song.title,
-      provider: provider,
+    if (cached != null) {
+      _successfulRequests++;
+      _absorbLane(gen, results: cached);
+      return;
+    }
+
+    _runLane(gen, () async {
+      final results = await _onlineService.search(
+        artist: artist,
+        title: title,
+        provider: OnlineLyricsProvider.lyricsOvh,
+      );
+      return (exact: results.isEmpty ? null : results.first, results: results);
+    });
+  }
+
+  void _startAutoLanes(
+    int gen, {
+    required String artist,
+    required String title,
+    required String query,
+  }) {
+    // LRCLIB is the primary catalog; LyricsPlus races it so word-synced hits
+    // can appear without making everyone wait for the scraper.
+    var lrclibRemaining = 2;
+    void lrclibDone() {
+      lrclibRemaining--;
+      if (lrclibRemaining != 0 || gen != _searchGeneration) return;
+      if (_rawResults.isEmpty && _exactMatch == null) {
+        _startLyricsOvhLane(gen, artist, title);
+      }
+    }
+
+    _startExactLane(
+      gen,
+      OnlineLyricsProvider.lrclib,
+      artist: artist,
+      title: title,
+      onDone: lrclibDone,
     );
-    // Future.wait attaches listeners to both immediately, so a failure from one
-    // cannot surface later as an unhandled async error.
-    final values = await Future.wait<Object?>([exactFuture, fuzzyFuture]);
-    return (
-      exact: values[0] as OnlineLyricsResult?,
-      results: values[1] as List<OnlineLyricsResult>,
+    _startLrclibFuzzyLane(gen, query, onDone: lrclibDone);
+    _startExactLane(
+      gen,
+      OnlineLyricsProvider.lyricsPlus,
+      artist: artist,
+      title: title,
     );
   }
 
+  void _startProviderLanes(
+    int gen,
+    OnlineLyricsProvider provider, {
+    required String artist,
+    required String title,
+    required String query,
+  }) {
+    if (provider == OnlineLyricsProvider.lrclib) {
+      _startExactLane(gen, provider, artist: artist, title: title);
+      _startLrclibFuzzyLane(gen, query);
+      return;
+    }
+    if (provider == OnlineLyricsProvider.lyricsOvh) {
+      _startLyricsOvhLane(gen, artist, title);
+      return;
+    }
+    _startExactLane(gen, provider, artist: artist, title: title);
+  }
+
   Future<void> _doInitialSearch() async {
+    _startSearch();
+  }
+
+  Future<void> _doCustomSearch(String query) async {
+    final trimmed = query.trim();
+    if (trimmed.isEmpty) return;
+    _startSearch(customQuery: trimmed);
+  }
+
+  void _startSearch({String? customQuery}) {
     final gen = ++_searchGeneration;
-    final selected = _selectedProvider;
+    final defaultQuery = '${widget.song.artist} ${widget.song.title}'.trim();
+    final requested = customQuery ?? _searchController.text.trim();
+    final query = requested.isEmpty ? defaultQuery : requested;
+    final isDefaultQuery = _normalize(query) == _normalize(defaultQuery);
+    final lookup = isDefaultQuery
+        ? (artist: widget.song.artist, title: widget.song.title)
+        : _lookupFor(query);
+
+    _activeQuery = query;
+    _activeQueryIsDefault = isDefaultQuery;
+
     setState(() {
-      _isInitialLoading = true;
       _isSearching = true;
       _errorMessage = null;
       _exactMatch = null;
@@ -224,129 +522,34 @@ class _OnlineLyricsSearchSheetState extends State<OnlineLyricsSearchSheet>
       _rawResults = [];
       _filteredResults = [];
       _previewResult = null;
+      _searchFailures.clear();
+      _pendingRequests = 0;
+      _successfulRequests = 0;
     });
 
-    OnlineLyricsResult? exact;
-    var results = <OnlineLyricsResult>[];
-    String? error;
-    try {
-      final primary = await _searchProvider(
-        selected ?? OnlineLyricsProvider.lrclib,
-      );
-      exact = primary.exact;
-      results = primary.results;
-
-      // "Auto" falls back only after the primary source has definitively
-      // missed. That keeps the common path to one provider while making a
-      // second, independently-licensed catalog available for gaps.
-      if (selected == null &&
-          (exact == null || !exact.hasSyncedLyrics && !exact.hasPlainLyrics) &&
-          results.isEmpty) {
-        try {
-          final fallback = await _searchProvider(
-            OnlineLyricsProvider.lyricsOvh,
-          );
-          exact = fallback.exact;
-          results = fallback.results;
-        } on OnlineLyricsException {
-          // The primary source already answered; a fallback outage should not
-          // turn a legitimate "no lyrics" result into an error.
-        }
-      }
-    } on OnlineLyricsException catch (e) {
-      if (selected == null && e.provider == OnlineLyricsProvider.lrclib) {
-        try {
-          final fallback = await _searchProvider(
-            OnlineLyricsProvider.lyricsOvh,
-          );
-          exact = fallback.exact;
-          results = fallback.results;
-        } on OnlineLyricsException {
-          error = _sourceError(e);
-        }
-      } else {
-        error = _sourceError(e);
-      }
-    } catch (_) {
-      error = l10n.lyricsSourceUnavailable(
-        (selected ?? OnlineLyricsProvider.lrclib).displayName,
-      );
-    }
-
-    if (gen != _searchGeneration || !mounted) return;
-
-    setState(() {
-      _exactMatch =
-          (exact != null && (exact.hasSyncedLyrics || exact.hasPlainLyrics))
-          ? exact
-          : null;
-      _rawResults = results;
-      _isInitialLoading = false;
-      _isSearching = false;
-      _fuzzySearchDone = true;
-      _errorMessage =
-          error ??
-          (results.isEmpty && _exactMatch == null
-              ? l10n.noLyricsFoundOnlineForThis
-              : null);
-    });
-    _applyFilters();
-  }
-
-  Future<void> _doCustomSearch(String query) async {
-    if (query.trim().isEmpty) return;
-
-    final gen = ++_searchGeneration;
     final selected = _selectedProvider;
-    setState(() {
-      _isSearching = true;
-      _errorMessage = null;
-      _previewResult = null;
-    });
-
-    var results = <OnlineLyricsResult>[];
-    String? error;
-    try {
-      final provider = selected ?? OnlineLyricsProvider.lrclib;
-      if (provider == OnlineLyricsProvider.lyricsOvh) {
-        results = await _searchLyricsOvhQuery(query);
-      } else {
-        results = await _onlineService.search(
-          query: query,
-          artist: widget.song.artist,
-          title: widget.song.title,
-          provider: provider,
-        );
-        if (selected == null && results.isEmpty) {
-          try {
-            results = await _searchLyricsOvhQuery(query);
-          } on OnlineLyricsException {
-            // Keep the primary provider's definitive empty result.
-          }
-        }
-      }
-    } on OnlineLyricsException catch (e) {
-      error = _sourceError(e);
-    } catch (_) {
-      error = l10n.lyricsSourceUnavailable(
-        (selected ?? OnlineLyricsProvider.lrclib).displayName,
+    if (selected != null) {
+      _startProviderLanes(
+        gen,
+        selected,
+        artist: lookup.artist,
+        title: lookup.title,
+        query: query,
+      );
+    } else {
+      _startAutoLanes(
+        gen,
+        artist: lookup.artist,
+        title: lookup.title,
+        query: query,
       );
     }
-
-    if (gen != _searchGeneration || !mounted) return;
-
-    setState(() {
-      _rawResults = results;
-      _isSearching = false;
-      _fuzzySearchDone = true;
-      _errorMessage =
-          error ?? (results.isEmpty ? l10n.noResultsFoundFor(query) : null);
-    });
-    _applyFilters();
+    _settleIfIdle(gen);
   }
 
   void _tryOtherSource() {
     const order = [
+      _LyricsSourceChoice.lyricsPlus,
       _LyricsSourceChoice.lyricsOvh,
       _LyricsSourceChoice.betterLyrics,
       _LyricsSourceChoice.kugou,
@@ -358,23 +561,6 @@ class _OnlineLyricsSearchSheetState extends State<OnlineLyricsSearchSheet>
         : order[(current + 1) % order.length];
     setState(() => _sourceChoice = next);
     _doInitialSearch();
-  }
-
-  Future<List<OnlineLyricsResult>> _searchLyricsOvhQuery(String query) async {
-    final raw = query.trim();
-    final separator = raw.indexOf(' - ');
-    if (separator > 0) {
-      return _onlineService.search(
-        artist: raw.substring(0, separator).trim(),
-        title: raw.substring(separator + 3).trim(),
-        provider: OnlineLyricsProvider.lyricsOvh,
-      );
-    }
-    return _onlineService.search(
-      artist: widget.song.artist,
-      title: raw,
-      provider: OnlineLyricsProvider.lyricsOvh,
-    );
   }
 
   String _injectLengthTag(String lrcContent, Duration length) {
@@ -690,6 +876,11 @@ class _OnlineLyricsSearchSheetState extends State<OnlineLyricsSearchSheet>
             ),
             const SizedBox(width: 6),
             chip(
+              _providerLabel(OnlineLyricsProvider.lyricsPlus),
+              _LyricsSourceChoice.lyricsPlus,
+            ),
+            const SizedBox(width: 6),
+            chip(
               OnlineLyricsProvider.lyricsOvh.displayName,
               _LyricsSourceChoice.lyricsOvh,
             ),
@@ -714,18 +905,80 @@ class _OnlineLyricsSearchSheetState extends State<OnlineLyricsSearchSheet>
     );
   }
 
-  Widget _buildLoadingSection() {
-    return AnimatedSwitcher(
-      duration: AppConstants.animationFast,
-      child: const Padding(
-        key: ValueKey('loading'),
-        padding: EdgeInsets.symmetric(vertical: 32),
-        child: Center(
-          child: CircularProgressIndicator(
-            color: AppColors.accent,
-            strokeWidth: 2.5,
+  Widget _buildSkeletonResults() {
+    return ListView(
+      key: const ValueKey('results-skeleton'),
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.only(bottom: 16),
+      children: [
+        _buildSearchingFooter(),
+        for (var i = 0; i < 3; i++)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Container(
+              height: 76,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+              decoration: BoxDecoration(
+                color: AppColors.glassBackground,
+                borderRadius: BorderRadius.circular(AppConstants.radiusMd),
+                border: Border.all(
+                  color: context.flickOutlineColor(AppColors.glassBorder),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Container(
+                    width: 200.0 - i * 26,
+                    height: 12,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                  ),
+                  const SizedBox(height: 9),
+                  Container(
+                    width: 130,
+                    height: 9,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.05),
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
-        ),
+      ],
+    );
+  }
+
+  Widget _buildSearchingFooter() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const SizedBox(
+            width: 13,
+            height: 13,
+            child: CircularProgressIndicator(
+              color: AppColors.accent,
+              strokeWidth: 2,
+            ),
+          ),
+          const SizedBox(width: 9),
+          Text(
+            l10n.searchingOtherLyricsSources,
+            style: TextStyle(
+              fontFamily: 'GoogleSansFlex',
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+              color: AppColors.textTertiary,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -1097,41 +1350,33 @@ class _OnlineLyricsSearchSheetState extends State<OnlineLyricsSearchSheet>
   }
 
   Widget _buildResultsList() {
-    if (_isSearching) {
-      return AnimatedSwitcher(
-        duration: AppConstants.animationFast,
-        child: const Padding(
-          key: ValueKey('results-loading'),
-          padding: EdgeInsets.only(top: 32),
-          child: Center(
-            child: CircularProgressIndicator(
-              color: AppColors.accent,
-              strokeWidth: 2.5,
-            ),
-          ),
-        ),
-      );
-    }
-
-    if (_errorMessage != null && _filteredResults.isEmpty) {
-      return AnimatedSwitcher(
-        duration: AppConstants.animationFast,
-        child: _buildEmptyState(
-          _errorMessage!,
-          key: const ValueKey('empty-error'),
-        ),
-      );
-    }
-
-    if (_filteredResults.isEmpty && _fuzzySearchDone) {
-      if (_rawResults.isNotEmpty) {
+    if (_filteredResults.isEmpty) {
+      if (_isSearching) {
+        return AnimatedSwitcher(
+          duration: AppConstants.animationFast,
+          child: _buildSkeletonResults(),
+        );
+      }
+      if (_errorMessage != null) {
         return AnimatedSwitcher(
           duration: AppConstants.animationFast,
           child: _buildEmptyState(
-            l10n.allResultsAreHiddenByActive,
-            key: const ValueKey('empty-filters'),
+            _errorMessage!,
+            key: const ValueKey('empty-error'),
           ),
         );
+      }
+      if (_fuzzySearchDone) {
+        if (_rawResults.isNotEmpty) {
+          return AnimatedSwitcher(
+            duration: AppConstants.animationFast,
+            child: _buildEmptyState(
+              l10n.allResultsAreHiddenByActive,
+              key: const ValueKey('empty-filters'),
+            ),
+          );
+        }
+        return const SizedBox.shrink();
       }
       return const SizedBox.shrink();
     }
@@ -1139,12 +1384,17 @@ class _OnlineLyricsSearchSheetState extends State<OnlineLyricsSearchSheet>
     return AnimatedSwitcher(
       duration: AppConstants.animationFast,
       child: ListView.separated(
-        key: ValueKey('results-list-${_filteredResults.length}'),
+        // A stable key keeps scroll position and avoids re-running the entry
+        // animation every time another provider appends a result.
+        key: const ValueKey('results-list'),
         controller: _scrollController,
         padding: const EdgeInsets.only(bottom: 16),
-        itemCount: _filteredResults.length,
+        itemCount: _filteredResults.length + (_isSearching ? 1 : 0),
         separatorBuilder: (_, __) => const SizedBox(height: 8),
         itemBuilder: (context, index) {
+          if (index >= _filteredResults.length) {
+            return _buildSearchingFooter();
+          }
           final result = _filteredResults[index];
           final delay = index * 0.05;
           final animation = CurvedAnimation(
@@ -1738,9 +1988,7 @@ class _OnlineLyricsSearchSheetState extends State<OnlineLyricsSearchSheet>
             _buildSourceChips(),
             AnimatedSwitcher(
               duration: AppConstants.animationFast,
-              child: _isInitialLoading
-                  ? _buildLoadingSection()
-                  : _exactMatch != null
+              child: _exactMatch != null
                   ? _buildExactMatchSection(_exactMatch!)
                   : const SizedBox.shrink(key: ValueKey('no-exact')),
             ),

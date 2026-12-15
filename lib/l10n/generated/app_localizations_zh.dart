@@ -4763,6 +4763,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get lrclib => 'LRCLib';
 
   @override
+  String get lyricsPlus => 'LyricsPlus';
+
+  @override
+  String get searchingOtherLyricsSources => '正在搜索其他来源…';
+
+  @override
   String get lyric => '歌词';
 
   @override
@@ -9579,4 +9585,119 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get experimentalDsdDetails => '详情';
+
+  @override
+  String get tvListeningTitle => '电视收听';
+
+  @override
+  String get tvListeningSubtitle => '实验性 · 通过本地网络接收电视音频，并用有线耳机播放。';
+
+  @override
+  String get tvListeningReceiverSection => '接收器';
+
+  @override
+  String get tvListeningStatusSection => '状态';
+
+  @override
+  String get tvListeningSession => '会话';
+
+  @override
+  String get tvListeningHelpSection => '须知';
+
+  @override
+  String get tvListeningStart => '开始收听';
+
+  @override
+  String get tvListeningStop => '停止收听';
+
+  @override
+  String get tvListeningStarting => '正在启动接收器…';
+
+  @override
+  String get tvListeningWaiting => '正在等待电视中继';
+
+  @override
+  String get tvListeningReceiving => '正在接收电视音频';
+
+  @override
+  String get tvListeningStopping => '正在停止…';
+
+  @override
+  String get tvListeningStopped => '未在收听';
+
+  @override
+  String get tvListeningError => '电视收听因错误而停止';
+
+  @override
+  String get tvListeningWiredOutput => '有线输出';
+
+  @override
+  String get tvListeningWiredRequired => '开始前请连接有线耳机或 USB DAC。';
+
+  @override
+  String get tvListeningNoWiredOutput => '未检测到有线输出';
+
+  @override
+  String get tvListeningRelayAddress => '中继地址';
+
+  @override
+  String get tvListeningPairingCode => '配对码';
+
+  @override
+  String get tvListeningNoAddress => '请先连接 Wi‑Fi';
+
+  @override
+  String get tvListeningSecurityTitle => '本地且私密';
+
+  @override
+  String get tvListeningSecurityHint =>
+      '只有本地网络中的设备可以配对。音频不会被录音，也不会发送到互联网。每次启动时代码都会变化。';
+
+  @override
+  String get tvListeningLatencyTitle => '口型同步与音质';
+
+  @override
+  String get tvListeningLatencyHint =>
+      '为保证播放流畅，音频会经过缓冲，因此与视频的口型同步只是近似值。Android 可能会对输出重新采样；这不是位完美的音乐播放。';
+
+  @override
+  String get tvListeningHowItWorks => '如何连接';
+
+  @override
+  String get tvListeningHowItWorksBody =>
+      '在与电视音频输出相连的电脑或小型 Linux 设备上运行电视中继。在中继中输入地址和配对码，然后即可在收听期间锁定屏幕或切换应用。';
+
+  @override
+  String tvListeningStats(int seconds, int buffer, int underruns) {
+    return '$seconds 秒 · 缓冲：$buffer 毫秒 · 欠载：$underruns';
+  }
+
+  @override
+  String tvListeningPeer(String peer) {
+    return '中继：$peer';
+  }
+
+  @override
+  String get tvListeningRefresh => '刷新';
+
+  @override
+  String get tvListeningCopy => '复制';
+
+  @override
+  String get tvListeningCopied => '已复制';
+
+  @override
+  String get tvListeningStartHint => '接收器启动时，Flick 播放会暂停。';
+
+  @override
+  String get tvListeningUnsupported => '电视收听需要较新的 Android 版 Flick。';
+
+  @override
+  String get tvListeningStartFailed => '无法启动电视收听。请检查有线输出后重试。';
+
+  @override
+  String get tvListeningStopAppRouter => '启动电视收听前，请先停止 App Router。';
+
+  @override
+  String get appRouterStopTvListening => '启动 App Router 前，请先停止电视收听。';
 }

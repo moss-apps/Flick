@@ -10,6 +10,7 @@ import 'package:flick/core/theme/adaptive_color_provider.dart';
 import 'package:flick/models/audio_engine_type.dart';
 import 'package:flick/features/settings/screens/equalizer_screen.dart';
 import 'package:flick/features/settings/screens/app_router_screen.dart';
+import 'package:flick/features/settings/screens/tv_listening_screen.dart';
 import 'package:flick/features/settings/screens/uac2_settings_screen.dart';
 import 'package:flick/features/settings/widgets/settings_widgets.dart';
 import 'package:flick/features/settings/widgets/settings_scroll_target.dart';
@@ -49,47 +50,67 @@ class _AudioSettingsScreenState extends ConsumerState<AudioSettingsScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SettingsSectionHeader(l10n.englishForFilipino.audio, sectionId: 'audio'),
-          SettingsCard(
-            children: [
-              NavigationSetting(
-                icon: LucideIcons.usb,
-                title: l10n.englishForFilipino.usbAudioUac2,
-                subtitle: l10n.configureUsbDacAmpDevices,
-                onTap: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const Uac2SettingsScreen(),
+          ValueListenableBuilder<bool>(
+            valueListenable: Uac2PreferencesService.developerModeNotifier,
+            builder: (context, developerModeEnabled, _) {
+              return SettingsCard(
+                children: [
+                  NavigationSetting(
+                    icon: LucideIcons.usb,
+                    title: l10n.englishForFilipino.usbAudioUac2,
+                    subtitle: l10n.configureUsbDacAmpDevices,
+                    onTap: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const Uac2SettingsScreen(),
+                        ),
+                      );
+                    },
+                  ),
+                  const SettingsDivider(),
+                  NavigationSetting(
+                    icon: LucideIcons.route,
+                    title: l10n.appRouterTitle,
+                    subtitle: l10n.appRouterSubtitle,
+                    onTap: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const AppRouterScreen(),
+                        ),
+                      );
+                    },
+                  ),
+                  if (developerModeEnabled) ...[
+                    const SettingsDivider(),
+                    NavigationSetting(
+                      icon: LucideIcons.tv,
+                      title: l10n.tvListeningTitle,
+                      subtitle: l10n.tvListeningSubtitle,
+                      onTap: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const TvListeningScreen(),
+                          ),
+                        );
+                      },
                     ),
-                  );
-                },
-              ),
-              const SettingsDivider(),
-              NavigationSetting(
-                icon: LucideIcons.route,
-                title: l10n.appRouterTitle,
-                subtitle: l10n.appRouterSubtitle,
-                onTap: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const AppRouterScreen(),
-                    ),
-                  );
-                },
-              ),
-              const SettingsDivider(),
-              NavigationSetting(
-                icon: LucideIcons.slidersHorizontal,
-                title: l10n.englishForFilipino.equalizer,
-                subtitle: l10n.adjustAudioFrequencies,
-                onTap: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const EqualizerScreen(),
-                    ),
-                  );
-                },
-              ),
-            ],
+                  ],
+                  const SettingsDivider(),
+                  NavigationSetting(
+                    icon: LucideIcons.slidersHorizontal,
+                    title: l10n.englishForFilipino.equalizer,
+                    subtitle: l10n.adjustAudioFrequencies,
+                    onTap: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const EqualizerScreen(),
+                        ),
+                      );
+                    },
+                  ),
+                ],
+              );
+            },
           ),
           const SizedBox(height: AppConstants.spacingLg),
           const _ExtendedVolumeSection(),

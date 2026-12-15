@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flick/l10n/l10n.dart';
+import 'package:flick/services/tv_listening_service.dart';
 import 'package:flick/services/uac2_service.dart';
 import 'package:flick/core/utils/dev_log.dart';
 import 'package:flick/src/rust/audio/engine.dart' show AudioApiPreference;
@@ -362,11 +363,22 @@ class Uac2PreferencesService {
     await getBtLowLatencyMode();
   }
 
+  Future<void> _stopHiddenTvListening() async {
+    try {
+      await TvListeningService.instance.stop();
+    } catch (e) {
+      devLog('Failed to stop TV Listening: $e');
+    }
+  }
+
   Future<void> setDeveloperModeEnabled(bool enabled) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool(_keyDeveloperModeEnabled, enabled);
       developerModeNotifier.value = enabled;
+      if (!enabled) {
+        await _stopHiddenTvListening();
+      }
       await Uac2Service.instance.syncDeveloperModeToNative();
     } catch (e) {
       devLog('Failed to save developer mode setting: $e');
@@ -971,6 +983,7 @@ class Uac2PreferencesService {
   }
 
   Future<void> clearAllPreferences() async {
+    await _stopHiddenTvListening();
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(_keySelectedDevice);

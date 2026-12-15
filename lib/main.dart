@@ -19,6 +19,7 @@ import 'package:flick/services/playback_cache_maintenance.dart';
 import 'package:flick/services/process_exit_diagnostics_service.dart';
 import 'package:flick/services/sources/network_credential_migration.dart';
 import 'package:flick/services/sources/tidal_removal_migration.dart';
+import 'package:flick/services/tv_listening_service.dart';
 import 'package:flick/services/uac2_preferences_service.dart';
 import 'package:flick/services/uac2_service.dart';
 import 'package:flick/core/utils/app_log.dart';
@@ -29,6 +30,9 @@ import 'package:flick/src/rust/api/logging.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Query through the engine, including when Android Auto starts it headlessly.
+  final tvListeningReady = TvListeningService.instance.initialize();
 
   // Snapshot install freshness before anything can write to the preference
   // store: new installations start on the adaptive refresh-rate default.
@@ -80,6 +84,15 @@ Future<void> main() async {
   // Remove rows left by the discontinued TIDAL integration.
   await TidalRemovalMigration.run();
 
+  await tvListeningReady;
+  if (!Uac2PreferencesService.isDeveloperModeEnabledSync &&
+      TvListeningService.instance.blocksLocalPlayback) {
+    try {
+      await TvListeningService.instance.stop();
+    } catch (e) {
+      devLog('Failed to stop hidden TV Listening receiver: $e');
+    }
+  }
   final externalPlaybackHandled = await ExternalPlaybackService().initialize();
   if (!externalPlaybackHandled) {
     await _restoreLastPlayedSong();

@@ -5189,6 +5189,12 @@ class AppLocalizationsEs extends AppLocalizations {
   String get lrclib => 'LRCLib';
 
   @override
+  String get lyricsPlus => 'LyricsPlus';
+
+  @override
+  String get searchingOtherLyricsSources => 'Buscando en otras fuentes…';
+
+  @override
   String get lyric => 'Letra';
 
   @override
@@ -10465,4 +10471,126 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get experimentalDsdDetails => 'Detalles';
+
+  @override
+  String get tvListeningTitle => 'Escucha de TV';
+
+  @override
+  String get tvListeningSubtitle =>
+      'Experimental · Recibe el audio del televisor por tu red local y reprodúcelo por audífonos con cable.';
+
+  @override
+  String get tvListeningReceiverSection => 'Receptor';
+
+  @override
+  String get tvListeningStatusSection => 'Estado';
+
+  @override
+  String get tvListeningSession => 'Sesión';
+
+  @override
+  String get tvListeningHelpSection => 'Información útil';
+
+  @override
+  String get tvListeningStart => 'Empezar a escuchar';
+
+  @override
+  String get tvListeningStop => 'Dejar de escuchar';
+
+  @override
+  String get tvListeningStarting => 'Iniciando el receptor…';
+
+  @override
+  String get tvListeningWaiting => 'Esperando el relé de TV';
+
+  @override
+  String get tvListeningReceiving => 'Recibiendo audio de TV';
+
+  @override
+  String get tvListeningStopping => 'Deteniendo…';
+
+  @override
+  String get tvListeningStopped => 'No está escuchando';
+
+  @override
+  String get tvListeningError => 'La escucha de TV se detuvo con un error';
+
+  @override
+  String get tvListeningWiredOutput => 'Salida con cable';
+
+  @override
+  String get tvListeningWiredRequired =>
+      'Conecta audífonos con cable o un DAC USB antes de empezar.';
+
+  @override
+  String get tvListeningNoWiredOutput => 'No se detectó una salida con cable';
+
+  @override
+  String get tvListeningRelayAddress => 'Dirección del relé';
+
+  @override
+  String get tvListeningPairingCode => 'Código de emparejamiento';
+
+  @override
+  String get tvListeningNoAddress => 'Conéctate a Wi‑Fi primero';
+
+  @override
+  String get tvListeningSecurityTitle => 'Local y privado';
+
+  @override
+  String get tvListeningSecurityHint =>
+      'Solo los dispositivos de tu red local pueden emparejarse. El audio no se graba ni se envía a internet. El código cambia cada vez que empiezas.';
+
+  @override
+  String get tvListeningLatencyTitle => 'Sincronización y fidelidad';
+
+  @override
+  String get tvListeningLatencyHint =>
+      'El audio se almacena en búfer para una reproducción fluida, así que la sincronización con el vídeo es aproximada. Android puede remuestrear la salida; esto no es reproducción de música sin pérdidas.';
+
+  @override
+  String get tvListeningHowItWorks => 'Cómo conectar';
+
+  @override
+  String get tvListeningHowItWorksBody =>
+      'Ejecuta el relé de TV en un ordenador o una pequeña máquina Linux conectada a la salida de audio del televisor. Introduce la dirección y el código en el relé; después puedes bloquear la pantalla o cambiar de aplicación mientras escuchas.';
+
+  @override
+  String tvListeningStats(int seconds, int buffer, int underruns) {
+    return '$seconds s · Búfer: $buffer ms · Fallos de búfer: $underruns';
+  }
+
+  @override
+  String tvListeningPeer(String peer) {
+    return 'Relé: $peer';
+  }
+
+  @override
+  String get tvListeningRefresh => 'Actualizar';
+
+  @override
+  String get tvListeningCopy => 'Copiar';
+
+  @override
+  String get tvListeningCopied => 'Copiado';
+
+  @override
+  String get tvListeningStartHint =>
+      'La reproducción de Flick se pausa cuando empieza el receptor.';
+
+  @override
+  String get tvListeningUnsupported =>
+      'La escucha de TV requiere una versión reciente de Flick en Android.';
+
+  @override
+  String get tvListeningStartFailed =>
+      'No se pudo iniciar la escucha de TV. Comprueba la salida con cable e inténtalo de nuevo.';
+
+  @override
+  String get tvListeningStopAppRouter =>
+      'Detén App Router antes de iniciar la escucha de TV.';
+
+  @override
+  String get appRouterStopTvListening =>
+      'Detén la escucha de TV antes de iniciar App Router.';
 }

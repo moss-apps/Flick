@@ -25,6 +25,7 @@ import '../screens/player_layout_settings_screen.dart';
 import '../screens/privacy_policy_screen.dart';
 import '../screens/queue_settings_screen.dart';
 import '../screens/support_flick_screen.dart';
+import '../screens/tv_listening_screen.dart';
 import '../screens/uac2_preferences_screen.dart';
 import '../screens/uac2_settings_screen.dart';
 import '../screens/ui_customization_settings_screen.dart';
@@ -45,7 +46,9 @@ SettingsSearchSection _section(
 /// Rebuilt for the current settings locale. IDs must match section anchors;
 /// translated text is display/search data only, never a navigation address.
 /// Dynamic devices, servers, presets and utility content use page-level links.
-List<SettingsSearchPage> buildSettingsSearchCatalog() {
+List<SettingsSearchPage> buildSettingsSearchCatalog({
+  bool includeDeveloperTools = false,
+}) {
   final media = l10n.media;
   final system = l10n.system;
   final about = l10n.about;
@@ -723,6 +726,17 @@ List<SettingsSearchPage> buildSettingsSearchCatalog() {
           'router capture other apps usb dac silence phone speaker media volume '
           '${l10n.appRouterEnable} ${l10n.appRouterSilencePhoneOutput}',
     ),
+    if (includeDeveloperTools)
+      page(
+        'tv_listening',
+        l10n.tvListeningTitle,
+        media,
+        LucideIcons.tv,
+        (_) => const TvListeningScreen(),
+        keywords:
+            'tv television private listening wireless local network lan relay '
+            'wired earphones headphones usb dac receiver ${l10n.tvListeningStart}',
+      ),
     page(
       'uac2_preferences',
       l10n.uac2Preferences,
