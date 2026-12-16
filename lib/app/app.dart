@@ -55,7 +55,9 @@ import 'package:flick/widgets/uac2/volume_safety_notice_host.dart';
 import 'package:flick/widgets/uac2/volume_key_hud.dart';
 import 'package:flick/models/song.dart';
 import 'package:flick/services/library_scanner_service.dart';
+import 'package:flick/services/music_folder_service.dart';
 import 'package:flick/services/player_service.dart';
+import 'package:flick/services/scanner/extraction_scheduler.dart';
 import 'package:flick/services/app_preferences_service.dart';
 import 'package:flick/services/milestone_service.dart';
 import 'package:flick/services/widget_sync_service.dart';
@@ -160,6 +162,7 @@ class _MainShellState extends ConsumerState<MainShell>
   late final NavBarVisibilityObserver _navBarVisibilityObserver;
   late final ProviderSubscription<PlayerState> _widgetSyncSubscription;
   late final ProviderSubscription<AppPreferences>? _appPreferencesSubscription;
+  late final ProviderSubscription<bool> _extractionPlaybackSubscription;
   late final WidgetIntentHandler _widgetIntentHandler;
 
   // Track previous song to detect changes
@@ -188,6 +191,17 @@ class _MainShellState extends ConsumerState<MainShell>
     // listener doesn't treat the restored song as "new" on cold start.
     _previousSong = ref.read(currentSongProvider);
     _playerService = ref.read(playerServiceProvider);
+    final scheduler = ExtractionScheduler.instance;
+    unawaited(
+      MusicFolderService().fetchScanDeviceProfile().then(
+        scheduler.updateProfile,
+      ),
+    );
+    _extractionPlaybackSubscription = ref.listenManual<bool>(
+      isPlayingProvider,
+      (previous, playing) => scheduler.setPlaybackActive(playing),
+      fireImmediately: true,
+    );
     ref.read(equalizerProvider);
     ref.read(updateCheckProvider.notifier);
     // Keeps Discord Rich Presence in sync for the app's lifetime. The
@@ -581,6 +595,7 @@ class _MainShellState extends ConsumerState<MainShell>
     _currentSongSubscription.close();
     _navigationIndexSubscription.close();
     _widgetSyncSubscription.close();
+    _extractionPlaybackSubscription.close();
     WidgetSyncService.instance.stopReplaySync();
     _appPreferencesSubscription?.close();
     unawaited(_widgetIntentHandler.detach());
@@ -631,6 +646,11 @@ class _MainShellState extends ConsumerState<MainShell>
       });
     }
     _startIdleTimer();
+  }
+
+  @override
+  void didHaveMemoryPressure() {
+    ExtractionScheduler.instance.reportMemoryPressure();
   }
 
   @override
