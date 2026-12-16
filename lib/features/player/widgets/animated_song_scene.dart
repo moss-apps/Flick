@@ -82,8 +82,8 @@ class AnimatedSongScene extends ConsumerWidget {
   final bool immersiveShowFileInfo;
   final bool hideQueueBadge;
   final void Function(bool enabled)? onRotationEnabledChanged;
-  final bool vinylMode;
-  final ValueChanged<bool>? onVinylChanged;
+  final bool cdMode;
+  final ValueChanged<bool>? onCdChanged;
   final VoidCallback? onArtworkDoubleTapPrevious;
   final VoidCallback? onArtworkDoubleTapNext;
 
@@ -134,8 +134,8 @@ class AnimatedSongScene extends ConsumerWidget {
     this.immersiveShowFileInfo = true,
     this.hideQueueBadge = false,
     this.onRotationEnabledChanged,
-    this.vinylMode = false,
-    this.onVinylChanged,
+    this.cdMode = false,
+    this.onCdChanged,
     this.onArtworkDoubleTapPrevious,
     this.onArtworkDoubleTapNext,
   });
@@ -1171,9 +1171,8 @@ class AnimatedSongScene extends ConsumerWidget {
                                                         playerService,
                                                     onRotationEnabledChanged:
                                                         onRotationEnabledChanged,
-                                                    vinylMode: vinylMode,
-                                                    onVinylChanged:
-                                                        onVinylChanged,
+                                                    cdMode: cdMode,
+                                                    onCdChanged: onCdChanged,
                                                     onDoubleTapPrevious:
                                                         onArtworkDoubleTapPrevious,
                                                     onDoubleTapNext:

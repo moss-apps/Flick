@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flick/core/utils/responsive.dart';
 import 'package:flick/models/audio_output_diagnostics.dart';
 import 'package:flick/l10n/english_l10n.dart';
 
@@ -147,7 +146,7 @@ class _BitPerfectCapsuleState extends State<BitPerfectCapsule>
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontFamily: 'GoogleSansFlex',
-                  fontSize: context.responsiveText(widget.fontSize),
+                  fontSize: widget.fontSize,
                   fontWeight: FontWeight.w600,
                   color: textColor,
                 ),

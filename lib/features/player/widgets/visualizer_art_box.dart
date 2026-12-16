@@ -13,6 +13,7 @@ class VisualizerArtBox extends StatelessWidget {
   final String movementMode;
   final Color? albumColor;
   final bool showFrame;
+  final double? cornerRadius;
 
   const VisualizerArtBox({
     super.key,
@@ -23,14 +24,18 @@ class VisualizerArtBox extends StatelessWidget {
     this.movementMode = 'bouncy',
     this.albumColor,
     this.showFrame = true,
+    this.cornerRadius,
   });
 
   @override
   Widget build(BuildContext context) {
     final double resolvedSize = size ?? context.responsive(280.0, 320.0, 360.0);
     final framePadding = resolvedSize < 220 ? 5.0 : 7.0;
-    final outerRadius = resolvedSize < 220 ? 28.0 : 34.0;
-    final innerRadius = math.max(outerRadius - 7.0, 20.0);
+    final hasGalleryRadius = cornerRadius != null;
+    final outerRadius = cornerRadius ?? (resolvedSize < 220 ? 28.0 : 34.0);
+    final innerRadius = hasGalleryRadius
+        ? math.max(outerRadius - framePadding, 0.0)
+        : math.max(outerRadius - 7.0, 20.0);
     final shadowBlur = resolvedSize < 220 ? 28.0 : 36.0;
     final shadowOffsetY = resolvedSize < 220 ? 14.0 : 20.0;
 

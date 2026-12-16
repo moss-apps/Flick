@@ -53,10 +53,7 @@ class _LineSeekBarState extends State<LineSeekBar>
       duration: const Duration(milliseconds: 1400),
     );
     _pulseAnimation = Tween<double>(begin: 0.5, end: 1.0).animate(
-      CurvedAnimation(
-        parent: _pulseController,
-        curve: Curves.easeInOutSine,
-      ),
+      CurvedAnimation(parent: _pulseController, curve: Curves.easeInOutSine),
     );
   }
 
@@ -133,11 +130,11 @@ class _LineSeekBarState extends State<LineSeekBar>
     final anchorProgress = widget.duration.inMilliseconds == 0
         ? 0.0
         : _fineScrubAnchorPosition.inMilliseconds /
-            widget.duration.inMilliseconds;
+              widget.duration.inMilliseconds;
     final deltaProgress =
         (details.localPosition.dx - _fineScrubAnchorDx) /
-            width /
-            _fineScrubZoom;
+        width /
+        _fineScrubZoom;
     final progress = (anchorProgress + deltaProgress).clamp(0.0, 1.0);
     final nextPosition = Duration(
       milliseconds: (progress * widget.duration.inMilliseconds).round(),
@@ -240,14 +237,9 @@ class _LineSeekBarState extends State<LineSeekBar>
                       ? AppColors.glassBackgroundStrong
                       : Colors.transparent,
                 ),
-                padding: _isFineScrubbing
-                    ? EdgeInsets.symmetric(
-                        vertical: (height - _finePaintHeight) / 2,
-                      )
-                    : EdgeInsets.only(
-                        top: 26,
-                        bottom: _baseHeight - 26 - _finePaintHeight,
-                      ),
+                padding: EdgeInsets.symmetric(
+                  vertical: (height - _finePaintHeight) / 2,
+                ),
                 child: RepaintBoundary(
                   child: AnimatedBuilder(
                     animation: _pulseAnimation,
@@ -257,10 +249,12 @@ class _LineSeekBarState extends State<LineSeekBar>
                           progress: progress,
                           lineHeight: _effectiveLineHeight,
                           dotRadius: _effectiveDotRadius,
-                          glowIntensity:
-                              _isFineScrubbing ? _pulseAnimation.value : 0.0,
-                          trackColor:
-                              AppColors.textTertiary.withValues(alpha: 0.2),
+                          glowIntensity: _isFineScrubbing
+                              ? _pulseAnimation.value
+                              : 0.0,
+                          trackColor: AppColors.textTertiary.withValues(
+                            alpha: 0.2,
+                          ),
                           activeColor: AppColors.accent,
                           appearProgress: widget.appearProgress,
                         ),
