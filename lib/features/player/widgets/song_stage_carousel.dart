@@ -16,6 +16,12 @@ import 'package:flick/models/song.dart';
 /// - Peek is natural: adjacent stage at ±width + dragOffset, so ~15% peek
 ///   appears at ~15% drag.
 class SongStageCarousel extends StatefulWidget {
+  /// A committed swipe already showed the new artwork in the peek stage.
+  /// Avoid following that slide with a second disc exchange.
+  static bool arrivedBySlide(BuildContext context) =>
+      context.findAncestorStateOfType<SongStageCarouselState>()?._slidIn ??
+      false;
+
   final Song currentSong;
   final Song? nextSong;
   final Song? prevSong;
@@ -72,6 +78,7 @@ class SongStageCarouselState extends State<SongStageCarousel>
   double _animTargetOffset = 0.0;
   bool _isDragging = false;
   bool _isAnimating = false;
+  bool _slidIn = false;
   double _dragStartX = double.infinity;
   bool _dragStartedNearSystemBottom = false;
   Size? _lastWindowSize;
@@ -103,6 +110,7 @@ class SongStageCarouselState extends State<SongStageCarousel>
     super.didUpdateWidget(oldWidget);
     if (oldWidget.currentSong.id != widget.currentSong.id) {
       // Song changed (our commit or external). Snap offset and sync frozen.
+      _slidIn = _dragOffset.abs() > 0.5;
       _controller.stop();
       _isAnimating = false;
       _dragOffset = 0.0;
@@ -150,6 +158,9 @@ class SongStageCarouselState extends State<SongStageCarousel>
     super.dispose();
   }
 
+  /// True while a drag or programmatic slide is still settling.
+  bool get isBusy => _isDragging || _isAnimating || _dragOffset != 0.0;
+
   /// Programmatic next (control button). Slides out to left, then fires service.
   Future<void> animateToNext() async {
     if (!widget.enabled || _stableNext == null || _isAnimating) {
@@ -176,13 +187,17 @@ class SongStageCarouselState extends State<SongStageCarousel>
     );
     // Service changes song; our didUpdateWidget will snap offset.
     HapticFeedback.lightImpact();
-    if (isNext) {
-      await widget.onNext();
-    } else {
-      await widget.onPrevious();
-    }
-    if (mounted) {
-      setState(() => _dragOffset = 0.0);
+    await _commitSlide(isNext);
+  }
+
+  Future<void> _commitSlide(bool next) async {
+    await (next ? widget.onNext() : widget.onPrevious());
+    if (!mounted || _dragOffset == 0) return;
+    // The service may finish before the parent rebuilds. Let didUpdateWidget
+    // consume the slide first; only snap back ourselves if the song didn't change.
+    await WidgetsBinding.instance.endOfFrame;
+    if (mounted && !_isDragging && !_isAnimating && _dragOffset != 0) {
+      setState(() => _dragOffset = 0);
     }
   }
 
@@ -283,16 +298,14 @@ class SongStageCarouselState extends State<SongStageCarousel>
         -width,
         commitDuration: const Duration(milliseconds: 320),
       );
-      await widget.onNext();
-      if (mounted) setState(() => _dragOffset = 0.0);
+      await _commitSlide(true);
     } else if (shouldPrev) {
       HapticFeedback.mediumImpact();
       await _animateOffsetTo(
         width,
         commitDuration: const Duration(milliseconds: 320),
       );
-      await widget.onPrevious();
-      if (mounted) setState(() => _dragOffset = 0.0);
+      await _commitSlide(false);
     } else {
       if (_dragOffset.abs() > 8) AppHaptics.tap();
       await _animateOffsetTo(

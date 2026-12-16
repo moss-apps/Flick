@@ -216,7 +216,7 @@ final List<ManualSection> kManualSections = [
         body: (l10n) => l10n.dragAnywhereOnTheWaveform,
       ),
       ManualEntry(
-        title: (l10n) => l10n.vinylMorph,
+        title: (l10n) => l10n.cdPlayer,
         body: (l10n) => l10n.tapTheAlbumArtTo,
       ),
       ManualEntry(

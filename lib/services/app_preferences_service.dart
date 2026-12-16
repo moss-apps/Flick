@@ -25,6 +25,7 @@ class AppPreferences {
   final int crossfadeCurveIndex;
   final int crossfeedLevel;
   final bool swipeActionsEnabled;
+  final String artworkDoubleTapMode; // legacy 'toggle_vinyl' or 'navigate_tracks'
   final String favoriteRemovalMode; // 'swipe' or 'longpress'
   final bool fastIndexEnabled;
   final int fastIndexTimeoutSeconds;
@@ -169,6 +170,7 @@ class AppPreferences {
     this.crossfadeCurveIndex = 0,
     this.crossfeedLevel = 0,
     this.swipeActionsEnabled = false,
+    this.artworkDoubleTapMode = 'toggle_vinyl',
     this.favoriteRemovalMode = 'longpress',
     this.fastIndexEnabled = true,
     this.fastIndexTimeoutSeconds = 3,
@@ -361,6 +363,7 @@ class AppPreferences {
     int? crossfadeCurveIndex,
     int? crossfeedLevel,
     bool? swipeActionsEnabled,
+    String? artworkDoubleTapMode,
     String? favoriteRemovalMode,
     bool? fastIndexEnabled,
     int? fastIndexTimeoutSeconds,
@@ -504,6 +507,7 @@ class AppPreferences {
       crossfadeCurveIndex: crossfadeCurveIndex ?? this.crossfadeCurveIndex,
       crossfeedLevel: crossfeedLevel ?? this.crossfeedLevel,
       swipeActionsEnabled: swipeActionsEnabled ?? this.swipeActionsEnabled,
+      artworkDoubleTapMode: artworkDoubleTapMode ?? this.artworkDoubleTapMode,
       favoriteRemovalMode: favoriteRemovalMode ?? this.favoriteRemovalMode,
       fastIndexEnabled: fastIndexEnabled ?? this.fastIndexEnabled,
       fastIndexTimeoutSeconds:
@@ -705,6 +709,7 @@ class AppPreferencesService {
   static const _crossfadeCurveKey = 'audio_crossfade_curve_index';
   static const _crossfeedLevelKey = 'audio_crossfeed_level';
   static const _swipeActionsEnabledKey = 'swipe_actions_enabled';
+  static const _artworkDoubleTapModeKey = 'artwork_double_tap_mode';
   static const _favoriteRemovalModeKey = 'favorite_removal_mode';
   static const _fastIndexEnabledKey = 'fast_index_enabled';
   static const _fastIndexTimeoutKey = 'fast_index_timeout_seconds';
@@ -891,6 +896,8 @@ class AppPreferencesService {
       crossfadeCurveIndex: prefs.getInt(_crossfadeCurveKey) ?? 0,
       crossfeedLevel: prefs.getInt(_crossfeedLevelKey) ?? 0,
       swipeActionsEnabled: prefs.getBool(_swipeActionsEnabledKey) ?? false,
+      artworkDoubleTapMode:
+          prefs.getString(_artworkDoubleTapModeKey) ?? 'toggle_vinyl',
       favoriteRemovalMode:
           prefs.getString(_favoriteRemovalModeKey) ?? 'longpress',
       fastIndexEnabled: prefs.getBool(_fastIndexEnabledKey) ?? true,
@@ -1311,6 +1318,16 @@ class AppPreferencesService {
   Future<void> setSwipeActionsEnabled(bool value) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_swipeActionsEnabledKey, value);
+  }
+
+  Future<String> getArtworkDoubleTapMode() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString(_artworkDoubleTapModeKey) ?? 'toggle_vinyl';
+  }
+
+  Future<void> setArtworkDoubleTapMode(String value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_artworkDoubleTapModeKey, value);
   }
 
   Future<String> getFavoriteRemovalMode() async {

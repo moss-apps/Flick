@@ -269,6 +269,14 @@ class AppPreferencesNotifier extends Notifier<AppPreferences> {
     await ref.read(appPreferencesServiceProvider).setSwipeActionsEnabled(value);
   }
 
+  Future<void> setArtworkDoubleTapMode(String value) async {
+    if (state.artworkDoubleTapMode == value) return;
+    state = state.copyWith(artworkDoubleTapMode: value);
+    await ref
+        .read(appPreferencesServiceProvider)
+        .setArtworkDoubleTapMode(value);
+  }
+
   Future<void> setFavoriteRemovalMode(String value) async {
     if (state.favoriteRemovalMode == value) return;
     state = state.copyWith(favoriteRemovalMode: value);

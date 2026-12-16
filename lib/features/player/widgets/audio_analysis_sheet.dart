@@ -8,6 +8,8 @@ import 'package:flick/core/theme/app_colors.dart';
 import 'package:flick/core/utils/duration_format.dart';
 import 'package:flick/l10n/english_l10n.dart';
 import 'package:flick/models/song.dart';
+import 'package:flick/features/player/widgets/spectrogram_image.dart';
+import 'package:flick/features/player/widgets/spectrogram_inspector_screen.dart';
 import 'package:flick/src/rust/api/audio_analysis.dart';
 import 'package:flick/widgets/common/glass_bottom_sheet.dart';
 import 'package:flutter/material.dart';
@@ -77,10 +79,10 @@ class _AudioAnalysisSheetState extends State<_AudioAnalysisSheet> {
   double _progress = 0;
   int _runId = 0;
   Timer? _progressTimer;
-  _SpectrogramView _spectrogramView = _SpectrogramView.all;
-  final Map<_SpectrogramView, ui.Image> _spectrogramImages = {};
-  final Set<_SpectrogramView> _buildingSpectrograms = {};
-  final Set<_SpectrogramView> _failedSpectrograms = {};
+  SpectrogramChannelView _spectrogramView = SpectrogramChannelView.all;
+  final Map<SpectrogramChannelView, ui.Image> _spectrogramImages = {};
+  final Set<SpectrogramChannelView> _buildingSpectrograms = {};
+  final Set<SpectrogramChannelView> _failedSpectrograms = {};
   AudioSourceAnalysisJob? _job;
   Future<AudioSourceAnalysis>? _activeDecode;
 
@@ -119,7 +121,7 @@ class _AudioAnalysisSheetState extends State<_AudioAnalysisSheet> {
       _status = null;
       _loading = true;
       _progress = 0;
-      _spectrogramView = _SpectrogramView.all;
+      _spectrogramView = SpectrogramChannelView.all;
     });
 
     // A cancelled decode may still be unwinding. Reuse its slot only after
@@ -626,19 +628,21 @@ class _AudioAnalysisSheetState extends State<_AudioAnalysisSheet> {
           children: [
             _ViewChip(
               label: l10n.all,
-              selected: _spectrogramView == _SpectrogramView.all,
-              onTap: () => _selectSpectrogramView(_SpectrogramView.all),
+              selected: _spectrogramView == SpectrogramChannelView.all,
+              onTap: () => _selectSpectrogramView(SpectrogramChannelView.all),
             ),
             if (data.rightDb.isNotEmpty) ...[
               _ViewChip(
                 label: l10n.left,
-                selected: _spectrogramView == _SpectrogramView.left,
-                onTap: () => _selectSpectrogramView(_SpectrogramView.left),
+                selected: _spectrogramView == SpectrogramChannelView.left,
+                onTap: () =>
+                    _selectSpectrogramView(SpectrogramChannelView.left),
               ),
               _ViewChip(
                 label: l10n.right,
-                selected: _spectrogramView == _SpectrogramView.right,
-                onTap: () => _selectSpectrogramView(_SpectrogramView.right),
+                selected: _spectrogramView == SpectrogramChannelView.right,
+                onTap: () =>
+                    _selectSpectrogramView(SpectrogramChannelView.right),
               ),
             ],
           ],
@@ -669,6 +673,27 @@ class _AudioAnalysisSheetState extends State<_AudioAnalysisSheet> {
             fontFamily: 'GoogleSansFlex',
             fontSize: 10,
             color: context.adaptiveTextSecondary,
+          ),
+        ),
+        const SizedBox(height: 12),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: OutlinedButton.icon(
+            onPressed: () {
+              Navigator.of(context, rootNavigator: true).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => SpectrogramInspectorScreen(
+                    song: widget.song,
+                    data: data,
+                    durationSeconds: _analysis?.durationSeconds,
+                    initialView: _spectrogramView,
+                  ),
+                ),
+              );
+            },
+            icon: const Icon(Icons.fullscreen_rounded, size: 18),
+            label: Text(l10n.audioAnalysisOpenInspector),
+            style: _actionButtonStyle(context),
           ),
         ),
       ],
@@ -750,13 +775,13 @@ class _AudioAnalysisSheetState extends State<_AudioAnalysisSheet> {
     );
   }
 
-  void _selectSpectrogramView(_SpectrogramView view) {
+  void _selectSpectrogramView(SpectrogramChannelView view) {
     if (_spectrogramView == view) return;
     setState(() => _spectrogramView = view);
   }
 
   Future<void> _ensureSpectrogramImage(
-    _SpectrogramView view,
+    SpectrogramChannelView view,
     AudioSourceSpectrogram data,
   ) async {
     final runId = _runId;
@@ -766,7 +791,7 @@ class _AudioAnalysisSheetState extends State<_AudioAnalysisSheet> {
     }
     _buildingSpectrograms.add(view);
     try {
-      final image = await _renderSpectrogram(data, view);
+      final image = await renderSpectrogramImage(data, view);
       if (!mounted || runId != _runId) {
         image.dispose();
         return;
@@ -936,8 +961,6 @@ class _ViewChip extends StatelessWidget {
   }
 }
 
-enum _SpectrogramView { all, left, right }
-
 ButtonStyle _actionButtonStyle(BuildContext context) {
   return OutlinedButton.styleFrom(
     foregroundColor: context.adaptiveTextPrimary,
@@ -1098,86 +1121,4 @@ double _logPosition(
 String _frequencyLabel(int frequency) {
   if (frequency >= 1000) return '${frequency ~/ 1000}k';
   return '$frequency';
-}
-
-Future<ui.Image> _renderSpectrogram(
-  AudioSourceSpectrogram data,
-  _SpectrogramView view,
-) {
-  final columns = data.columns;
-  final bins = data.bins;
-  final pixels = Uint8List(columns * bins * 4);
-  final left = data.leftDb;
-  final right = data.rightDb;
-  final all = view == _SpectrogramView.all;
-  final useRight = view == _SpectrogramView.right && right.isNotEmpty;
-  final lut = _spectrogramLut;
-
-  for (var column = 0; column < columns; column++) {
-    final base = column * bins;
-    for (var bin = 0; bin < bins; bin++) {
-      final l = left[base + bin];
-      double db;
-      if (all) {
-        final r = right.isEmpty ? l : right[base + bin];
-        final maxDb = math.max(l, r);
-        final minDb = math.min(l, r);
-        db =
-            maxDb +
-            10 * math.log(1 + math.pow(10, (minDb - maxDb) / 10)) / math.ln10 -
-            3.010299956639812;
-      } else if (useRight) {
-        db = right[base + bin];
-      } else {
-        db = l;
-      }
-      final level = ((db + 120) / 120).clamp(0.0, 1.0);
-      final lutIndex = (level * 255).round() * 3;
-      final row = bins - 1 - bin;
-      final pixel = (row * columns + column) * 4;
-      pixels[pixel] = lut[lutIndex];
-      pixels[pixel + 1] = lut[lutIndex + 1];
-      pixels[pixel + 2] = lut[lutIndex + 2];
-      pixels[pixel + 3] = 255;
-    }
-  }
-
-  final completer = Completer<ui.Image>();
-  ui.decodeImageFromPixels(
-    pixels,
-    columns,
-    bins,
-    ui.PixelFormat.rgba8888,
-    completer.complete,
-  );
-  return completer.future;
-}
-
-final Uint8List _spectrogramLut = _buildSpectrogramLut();
-
-Uint8List _buildSpectrogramLut() {
-  const stops = <(double, int, int, int)>[
-    (0.0, 5, 5, 13),
-    (0.16, 26, 11, 61),
-    (0.34, 85, 15, 121),
-    (0.52, 176, 26, 122),
-    (0.68, 232, 75, 47),
-    (0.84, 247, 176, 43),
-    (1.0, 255, 255, 242),
-  ];
-  final lut = Uint8List(256 * 3);
-  var stop = 0;
-  for (var i = 0; i < 256; i++) {
-    final t = i / 255;
-    while (stop < stops.length - 2 && t > stops[stop + 1].$1) {
-      stop++;
-    }
-    final start = stops[stop];
-    final end = stops[stop + 1];
-    final fraction = ((t - start.$1) / (end.$1 - start.$1)).clamp(0.0, 1.0);
-    lut[i * 3] = (start.$2 + (end.$2 - start.$2) * fraction).round();
-    lut[i * 3 + 1] = (start.$3 + (end.$3 - start.$3) * fraction).round();
-    lut[i * 3 + 2] = (start.$4 + (end.$4 - start.$4) * fraction).round();
-  }
-  return lut;
 }

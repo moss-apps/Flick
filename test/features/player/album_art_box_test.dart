@@ -1,23 +1,62 @@
+import 'dart:async';
+
 import 'package:flick/features/player/widgets/album_art_box.dart';
+import 'package:flick/features/player/widgets/cd_player_view.dart';
+import 'package:flick/features/player/widgets/song_stage_carousel.dart';
 import 'package:flick/l10n/l10n.dart';
 import 'package:flick/models/song.dart';
+import 'package:flick/services/player_service.dart';
+import 'package:flick/widgets/common/cached_image_widget.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-Song _song(String id) => Song(
+class _Player extends Fake implements PlayerService {
+  @override
+  final isPlayingNotifier = ValueNotifier(false);
+  @override
+  final positionNotifier = ValueNotifier(Duration.zero);
+  @override
+  final durationNotifier = ValueNotifier(const Duration(minutes: 3));
+
+  bool seeking = false;
+  int seekCalls = 0;
+  Duration? lastSeek;
+  Completer<void>? seekGate;
+
+  @override
+  void beginInteractiveSeek() => seeking = true;
+  @override
+  void endInteractiveSeek() => seeking = false;
+  @override
+  Future<void> seek(Duration position) {
+    seekCalls++;
+    lastSeek = position;
+    return seekGate?.future ?? Future<void>.value();
+  }
+}
+
+Song _song(String id, {String? album, String? art}) => Song(
   id: id,
   title: 'Track $id',
   artist: 'Artist',
+  album: album,
+  albumArt: art,
   duration: const Duration(minutes: 3),
   fileType: 'FLAC',
 );
 
 Widget _harness({
   required Song song,
-  required bool vinylMode,
-  ValueChanged<bool>? onVinylChanged,
+  required bool cdMode,
+  ValueChanged<bool>? onCdChanged,
+  PlayerService? player,
+  ValueChanged<bool>? onRotationEnabledChanged,
+  bool active = true,
+  bool disableAnimations = false,
+  VoidCallback? onDoubleTapPrevious,
+  VoidCallback? onDoubleTapNext,
 }) {
   return ProviderScope(
     child: MaterialApp(
@@ -25,14 +64,20 @@ Widget _harness({
       supportedLocales: kSupportedLocales,
       localizationsDelegates: kAppLocalizationsDelegates,
       home: Scaffold(
-        body: Center(
+        body: MediaQuery(
+          data: MediaQueryData(disableAnimations: disableAnimations),
           child: AlbumArtBox(
             song: song,
             size: 240,
             showFrame: false,
             motionArtEnabled: false,
-            vinylMode: vinylMode,
-            onVinylChanged: onVinylChanged,
+            active: active,
+            cdMode: cdMode,
+            onCdChanged: onCdChanged,
+            playerService: player,
+            onRotationEnabledChanged: onRotationEnabledChanged,
+            onDoubleTapPrevious: onDoubleTapPrevious,
+            onDoubleTapNext: onDoubleTapNext,
           ),
         ),
       ),
@@ -40,14 +85,17 @@ Widget _harness({
   );
 }
 
-/// The vinyl disc is only painted while the morph value is above ~0, so its
-/// presence is an observable proxy for the internal vinyl state.
-bool _hasVinylDisc(WidgetTester tester) {
-  return tester
-      .widgetList(find.byType(CustomPaint))
-      .whereType<CustomPaint>()
-      .any((w) => w.painter?.runtimeType.toString() == '_VinylDiscPainter');
-}
+double _rotation(WidgetTester tester) => tester
+    .widget<Transform>(
+      find
+          .descendant(
+            of: find.byType(CompactDisc),
+            matching: find.byType(Transform),
+          )
+          .first,
+    )
+    .transform
+    .storage[1];
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -93,7 +141,7 @@ void main() {
   });
 
   testWidgets(
-    'vinylMode is controlled: double-tap requests, prop drives morph',
+    'double-tap requests CD mode, parent drives load, clamp and release',
     (tester) async {
       SharedPreferences.setMockInitialValues({});
       bool? requested;
@@ -101,12 +149,12 @@ void main() {
       await tester.pumpWidget(
         _harness(
           song: _song('song-1'),
-          vinylMode: false,
-          onVinylChanged: (value) => requested = value,
+          cdMode: false,
+          onCdChanged: (value) => requested = value,
         ),
       );
       await tester.pump(const Duration(milliseconds: 100));
-      expect(_hasVinylDisc(tester), isFalse);
+      expect(find.byType(CdPlayerView), findsNothing);
 
       final center = tester.getCenter(find.byType(AlbumArtBox));
       await tester.tapAt(center);
@@ -117,31 +165,87 @@ void main() {
       expect(requested, isTrue);
       // Controlled contract: no morph until the parent rebuilds with the prop.
       await tester.pump(const Duration(milliseconds: 800));
-      expect(_hasVinylDisc(tester), isFalse);
+      expect(find.byType(CdPlayerView), findsNothing);
 
       await tester.pumpWidget(
         _harness(
           song: _song('song-1'),
-          vinylMode: true,
-          onVinylChanged: (value) => requested = value,
+          cdMode: true,
+          onCdChanged: (value) => requested = value,
         ),
       );
       await tester.pump(const Duration(milliseconds: 800));
-      expect(_hasVinylDisc(tester), isTrue);
+      expect(find.byType(CdPlayerView), findsOneWidget);
+      expect(tester.widget<CompactDisc>(find.byType(CompactDisc)).clamp, 0);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(tester.widget<CompactDisc>(find.byType(CompactDisc)).clamp, 1);
 
       await tester.pumpWidget(
         _harness(
           song: _song('song-1'),
-          vinylMode: false,
-          onVinylChanged: (value) => requested = value,
+          cdMode: false,
+          onCdChanged: (value) => requested = value,
         ),
       );
       await tester.pump(const Duration(milliseconds: 800));
-      expect(_hasVinylDisc(tester), isFalse);
+      expect(find.byType(CdPlayerView), findsNothing);
+      expect(find.byType(CompactDisc), findsNothing);
     },
   );
 
-  testWidgets('vinyl morph does not re-decode artwork every frame', (
+  testWidgets(
+    'navigate mode maps double-tap thirds to previous/next and center to CD',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'artwork_double_tap_mode': 'navigate_tracks',
+      });
+      var previous = 0;
+      var next = 0;
+      var cdRequests = 0;
+
+      await tester.pumpWidget(
+        _harness(
+          song: _song('song-1'),
+          cdMode: true,
+          onCdChanged: (_) => cdRequests++,
+          onDoubleTapPrevious: () => previous++,
+          onDoubleTapNext: () => next++,
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+
+      final rect = tester.getRect(
+        find.descendant(
+          of: find.byType(AlbumArtBox),
+          matching: find.byType(RawGestureDetector),
+        ),
+      );
+      Future<void> doubleTapAt(double fraction) async {
+        final point = Offset(rect.left + rect.width * fraction, rect.center.dy);
+        await tester.tapAt(point);
+        await tester.pump(const Duration(milliseconds: 80));
+        await tester.tapAt(point);
+        await tester.pump(const Duration(milliseconds: 400));
+      }
+
+      await doubleTapAt(0.15);
+      expect(previous, 1);
+      expect(next, 0);
+      expect(cdRequests, 0);
+
+      await doubleTapAt(0.85);
+      expect(previous, 1);
+      expect(next, 1);
+      expect(cdRequests, 0);
+
+      await doubleTapAt(0.5);
+      expect(previous, 1);
+      expect(next, 1);
+      expect(cdRequests, 1);
+    },
+  );
+
+  testWidgets('one bounded cover decode target through loading and ejection', (
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({});
@@ -160,53 +264,312 @@ void main() {
     Set<Object> providers() => tester
         .widgetList<Image>(find.byType(Image))
         .map((widget) => widget.image)
+        .where((image) => image is! AssetImage)
         .toSet();
 
-    await tester.pumpWidget(_harness(song: song, vinylMode: false));
+    await tester.pumpWidget(_harness(song: song, cdMode: false));
     await tester.pump(const Duration(milliseconds: 100));
 
-    // Morph to vinyl: the art box shrinks every frame, but the decode target
+    // Morph to CD: the art box shrinks every frame, but the decode target
     // must stay constant or the cover flickers placeholder -> image.
-    await tester.pumpWidget(_harness(song: song, vinylMode: true));
-    final toVinyl = <Object>{};
-    for (var i = 0; i < 20; i++) {
+    final keys = providers();
+    await tester.pumpWidget(_harness(song: song, cdMode: true));
+    for (var i = 0; i < 70; i++) {
       await tester.pump(const Duration(milliseconds: 16));
-      toVinyl.addAll(providers());
+      keys.addAll(providers());
     }
-    await tester.pump(const Duration(milliseconds: 800));
-    toVinyl.addAll(providers());
-    expect(toVinyl.length, 1);
+    expect(keys.length, 1);
 
     // Morph back to album art.
-    await tester.pumpWidget(_harness(song: song, vinylMode: false));
-    final toArt = <Object>{};
-    for (var i = 0; i < 20; i++) {
+    await tester.pumpWidget(_harness(song: song, cdMode: false));
+    for (var i = 0; i < 50; i++) {
       await tester.pump(const Duration(milliseconds: 16));
-      toArt.addAll(providers());
+      keys.addAll(providers());
     }
-    await tester.pump(const Duration(milliseconds: 800));
-    toArt.addAll(providers());
-    expect(toArt.length, 1);
+    expect(keys.length, 1);
   });
 
-  testWidgets('vinyl syncs across song change on a reused element', (
+  testWidgets('CD mode syncs across song changes on a reused element', (
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({});
 
-    // Starts in vinyl (initState path).
-    await tester.pumpWidget(_harness(song: _song('song-1'), vinylMode: true));
+    await tester.pumpWidget(_harness(song: _song('song-1'), cdMode: true));
     await tester.pump(const Duration(milliseconds: 100));
-    expect(_hasVinylDisc(tester), isTrue);
+    expect(find.byType(CompactDisc), findsOneWidget);
 
-    // Same slot, new song, vinyl off: the reused State must not keep
-    // showing the previous song's vinyl disc.
-    await tester.pumpWidget(_harness(song: _song('song-2'), vinylMode: false));
+    await tester.pumpWidget(_harness(song: _song('song-2'), cdMode: false));
     await tester.pump(const Duration(milliseconds: 800));
-    expect(_hasVinylDisc(tester), isFalse);
+    expect(find.byType(CompactDisc), findsNothing);
 
-    await tester.pumpWidget(_harness(song: _song('song-2'), vinylMode: true));
+    await tester.pumpWidget(_harness(song: _song('song-2'), cdMode: true));
     await tester.pump(const Duration(milliseconds: 800));
-    expect(_hasVinylDisc(tester), isTrue);
+    expect(find.byType(CompactDisc), findsOneWidget);
+  });
+
+  testWidgets('disc coasts on pause and resumes from its last angle', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final player = _Player()..isPlayingNotifier.value = true;
+    await tester.pumpWidget(
+      _harness(song: _song('a'), cdMode: true, player: player),
+    );
+    await tester.pump(const Duration(milliseconds: 750));
+    final playing = _rotation(tester);
+    expect(playing, greaterThan(0));
+    player.isPlayingNotifier.value = false;
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    final paused = _rotation(tester);
+    expect(paused, greaterThan(playing));
+    await tester.pump(const Duration(seconds: 2));
+    expect(_rotation(tester), paused);
+    player.isPlayingNotifier.value = true;
+    await tester.pump();
+    expect(_rotation(tester), closeTo(paused, 1e-6));
+    await tester.pump(const Duration(milliseconds: 450));
+    expect(_rotation(tester), greaterThan(paused));
+  });
+
+  testWidgets('peeks and reduced motion show a stationary loaded CD', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final player = _Player()..isPlayingNotifier.value = true;
+    for (final active in [false, true]) {
+      await tester.pumpWidget(
+        _harness(
+          song: _song('a'),
+          cdMode: true,
+          player: player,
+          active: active,
+          disableAnimations: active,
+        ),
+      );
+      await tester.pump(const Duration(seconds: 1));
+      expect(tester.widget<CompactDisc>(find.byType(CompactDisc)).clamp, 1);
+      expect(_rotation(tester), 0);
+      expect(find.byType(BlankDiscPrint), findsOneWidget);
+    }
+  });
+
+  testWidgets(
+    'same album keeps turning; rapid album changes load only the last cover',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final player = _Player()
+        ..isPlayingNotifier.value = true
+        ..positionNotifier.value = const Duration(minutes: 2);
+      Future<void> change(String id, String album) => tester.pumpWidget(
+        _harness(
+          song: _song(id, album: album, art: 'https://example.test/$album.jpg'),
+          cdMode: true,
+          player: player,
+        ),
+      );
+      String? printPath() => tester
+          .widget<CachedImageWidget>(find.byType(CachedImageWidget))
+          .imagePath;
+      await change('1', 'first');
+      await tester.pump(const Duration(milliseconds: 700));
+      final before = _rotation(tester);
+      await change('2', 'first');
+      expect(_rotation(tester), before);
+      player.positionNotifier.value = const Duration(milliseconds: 25);
+      await tester.pump(const Duration(milliseconds: 180));
+      expect(_rotation(tester), greaterThan(before));
+      expect(tester.widget<CompactDisc>(find.byType(CompactDisc)).clamp, 1);
+      final outgoingAngle = _rotation(tester);
+      await change('3', 'second');
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(_rotation(tester), outgoingAngle);
+      expect(printPath(), endsWith('first.jpg'));
+      expect(tester.widget<CompactDisc>(find.byType(CompactDisc)).clamp, 0);
+      await change('4', 'third');
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(printPath(), endsWith('third.jpg'));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(tester.widget<CompactDisc>(find.byType(CompactDisc)).clamp, 1);
+    },
+  );
+
+  testWidgets(
+    'a swipe lands on the seated CD without replaying the album exchange',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final first = _song('1', album: 'First');
+      final second = _song('2', album: 'Second');
+      var current = first;
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            home: Center(
+              child: SizedBox.square(
+                dimension: 300,
+                child: StatefulBuilder(
+                  builder: (_, update) => SongStageCarousel(
+                    currentSong: current,
+                    nextSong: current == first ? second : null,
+                    prevSong: current == second ? first : null,
+                    onNext: () async => update(() => current = second),
+                    onPrevious: () async => update(() => current = first),
+                    stageBuilder: (song) => AlbumArtBox(
+                      song: song,
+                      size: 240,
+                      cdMode: true,
+                      active: song == current,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.drag(find.byType(SongStageCarousel), const Offset(-175, 0));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(current, second);
+      final active = find.byWidgetPredicate(
+        (w) => w is AlbumArtBox && w.active,
+      );
+      final disc = find.descendant(
+        of: active,
+        matching: find.byType(CompactDisc),
+      );
+      expect(tester.widget<CompactDisc>(disc).clamp, 1);
+    },
+  );
+
+  testWidgets(
+    'rotation drag tracks a quarter turn and commits one seek on release',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final player = _Player();
+      final changes = <bool>[];
+      await tester.pumpWidget(
+        _harness(
+          song: _song('a'),
+          cdMode: true,
+          player: player,
+          onRotationEnabledChanged: changes.add,
+        ),
+      );
+      final center = tester.getCenter(find.byType(CompactDisc));
+      await tester.tapAt(center);
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(changes, [true]);
+      final gesture = await tester.startGesture(center + const Offset(80, 0));
+      await gesture.moveTo(center + const Offset(76, 20));
+      await gesture.moveTo(center + const Offset(0, 80));
+      expect(player.seeking, isTrue);
+      expect(player.seekCalls, 0);
+      expect(player.lastSeek, isNull);
+      expect(player.positionNotifier.value.inMilliseconds, closeTo(7500, 1));
+      await tester.pump();
+      final held = _rotation(tester);
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(_rotation(tester), closeTo(held, 1e-6));
+      expect(player.seekCalls, 0);
+
+      await gesture.up();
+      await tester.pump();
+      expect(player.seekCalls, 1);
+      expect(player.lastSeek?.inMilliseconds, closeTo(7500, 1));
+      expect(player.seeking, isFalse);
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(_rotation(tester), closeTo(held, 1e-6));
+    },
+  );
+
+  testWidgets(
+    'disc holds still under the finger and resumes spin after release',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final player = _Player()..isPlayingNotifier.value = true;
+      await tester.pumpWidget(
+        _harness(song: _song('a'), cdMode: true, player: player),
+      );
+      await tester.pump(const Duration(milliseconds: 1200));
+      final center = tester.getCenter(find.byType(CompactDisc));
+      await tester.tapAt(center);
+      await tester.pump(const Duration(milliseconds: 400));
+      final gesture = await tester.startGesture(center + const Offset(80, 0));
+      await gesture.moveTo(center + const Offset(76, 20));
+      await gesture.moveTo(center + const Offset(0, 80));
+      await tester.pump();
+      final held = _rotation(tester);
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(_rotation(tester), closeTo(held, 1e-6));
+      expect(player.seekCalls, 0);
+
+      await gesture.up();
+      await tester.pump();
+      expect(player.seekCalls, 1);
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(_rotation(tester), isNot(closeTo(held, 1e-6)));
+    },
+  );
+
+  testWidgets('rotation keeps scrubbed position until seek commit completes', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final player = _Player()..seekGate = Completer<void>();
+    await tester.pumpWidget(
+      _harness(song: _song('a'), cdMode: true, player: player),
+    );
+    final center = tester.getCenter(find.byType(CompactDisc));
+    await tester.tapAt(center);
+    await tester.pump(const Duration(milliseconds: 400));
+    final gesture = await tester.startGesture(center + const Offset(80, 0));
+    await gesture.moveTo(center + const Offset(76, 20));
+    await gesture.moveTo(center + const Offset(0, 80));
+    await gesture.up();
+    await tester.pump();
+    expect(player.seekCalls, 1);
+    expect(player.seeking, isTrue);
+
+    // A late engine tick must not trigger the playback-jump spin effect.
+    player.positionNotifier.value = Duration.zero;
+    await tester.pump();
+    final held = _rotation(tester);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(_rotation(tester), closeTo(held, 1e-6));
+
+    player.seekGate!.complete();
+    await tester.pump();
+    expect(player.seeking, isFalse);
+    expect(player.positionNotifier.value.inMilliseconds, closeTo(7500, 1));
+    expect(_rotation(tester), closeTo(held, 1e-6));
+  });
+
+  testWidgets('leaving CD mode releases active rotation gesture', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final player = _Player();
+    final changes = <bool>[];
+    Widget harness(bool cd) => _harness(
+      song: _song('a'),
+      cdMode: cd,
+      player: player,
+      onRotationEnabledChanged: changes.add,
+    );
+    await tester.pumpWidget(harness(true));
+    final center = tester.getCenter(find.byType(CompactDisc));
+    await tester.tapAt(center);
+    await tester.pump(const Duration(milliseconds: 400));
+    final gesture = await tester.startGesture(center + const Offset(80, 0));
+    await gesture.moveTo(center + const Offset(76, 20));
+    expect(player.seeking, isTrue);
+    await tester.pumpWidget(harness(false));
+    expect(player.seeking, isFalse);
+    expect(changes, [true, false]);
+    await gesture.up();
+    await tester.pump(const Duration(milliseconds: 400));
   });
 }

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flick/core/constants/app_constants.dart';
+import 'package:flick/models/artwork_double_tap_mode.dart';
 import 'package:flick/models/song_view_mode.dart';
 import 'package:flick/providers/providers.dart';
 import 'package:flick/services/player_service.dart';
@@ -22,6 +23,11 @@ class PlaybackDisplaySettingsScreen extends ConsumerWidget {
     final songsViewMode = ref.watch(songsViewModeProvider);
     final navBarAlwaysVisible = ref.watch(navBarAlwaysVisibleProvider);
     final appPrefs = ref.watch(appPreferencesProvider);
+    final artworkDoubleTapMode = ArtworkDoubleTapMode.fromStorage(
+      appPrefs.artworkDoubleTapMode,
+    );
+    final toggleCdDescription =
+        l10n.englishForFilipino.artworkDoubleTapToggleCdDescription;
     final playerService = ref.read(playerServiceProvider);
 
     return SettingsScaffold(
@@ -96,6 +102,44 @@ class PlaybackDisplaySettingsScreen extends ConsumerWidget {
                   playerService,
                   value,
                 ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppConstants.spacingLg),
+          SettingsSectionHeader(
+            l10n.englishForFilipino.gestures,
+            sectionId: 'gestures',
+          ),
+          SettingsCard(
+            children: [
+              SelectionSetting(
+                icon: LucideIcons.disc,
+                title: l10n.englishForFilipino.artworkDoubleTapToggleCd,
+                subtitle: toggleCdDescription,
+                selected: artworkDoubleTapMode == ArtworkDoubleTapMode.toggleCd,
+                onTap: () {
+                  ref
+                      .read(appPreferencesProvider.notifier)
+                      .setArtworkDoubleTapMode(
+                        ArtworkDoubleTapMode.toggleCd.storageValue,
+                      );
+                },
+              ),
+              const SettingsDivider(),
+              SelectionSetting(
+                icon: LucideIcons.arrowLeftRight,
+                title: l10n.englishForFilipino.artworkDoubleTapNavigate,
+                subtitle:
+                    l10n.englishForFilipino.artworkDoubleTapNavigateDescription,
+                selected:
+                    artworkDoubleTapMode == ArtworkDoubleTapMode.navigateTracks,
+                onTap: () {
+                  ref
+                      .read(appPreferencesProvider.notifier)
+                      .setArtworkDoubleTapMode(
+                        ArtworkDoubleTapMode.navigateTracks.storageValue,
+                      );
+                },
               ),
             ],
           ),

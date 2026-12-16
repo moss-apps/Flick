@@ -2689,7 +2689,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get tapTheAlbumArtTo =>
-      'Appuyez sur la pochette de l’album pour passer de la vue de la pochette à la vue d’un disque vinyle en rotation.';
+      'En vue carte, touchez deux fois le centre de la pochette pour charger un CD. Répétez le geste pour revenir à la pochette. Touchez le CD une fois, puis faites-le tourner pour avancer ou reculer dans le morceau. Touchez-le à nouveau pour terminer.';
 
   @override
   String get tapTheButtonToCreate =>
@@ -2781,7 +2781,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get viewingTheQueue => 'Affichage de la file d’attente';
 
   @override
-  String get vinylMorph => 'Transformation du vinyle';
+  String get cdPlayer => 'Lecteur CD';
 
   @override
   String get visualizerToggle => 'Bascule du visualiseur';
@@ -10658,4 +10658,63 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get appRouterStopTvListening =>
       'Arrêtez l’écoute TV avant de lancer App Router.';
+
+  @override
+  String get audioAnalysisOpenInspector =>
+      'Ouvrir le spectrogramme en plein écran';
+
+  @override
+  String get spectrogramInspectorTitle => 'Inspecteur de spectrogramme';
+
+  @override
+  String get spectrogramInspectorSubtitle =>
+      'Fichier source décodé · faites glisser pour examiner';
+
+  @override
+  String get spectrogramInspectorTime => 'Temps';
+
+  @override
+  String get spectrogramInspectorFrequency => 'Fréquence';
+
+  @override
+  String get spectrogramInspectorLevel => 'Niveau';
+
+  @override
+  String get spectrogramInspectorCursorHint =>
+      'Faites glisser sur le graphique pour lire le temps, la fréquence et le niveau.';
+
+  @override
+  String get spectrogramInspectorWhatShowsTitle => 'Ce que ce graphique montre';
+
+  @override
+  String get spectrogramInspectorWhatShowsBody =>
+      'Énergie par fréquence mesurée à partir d’un décodage séparé du fichier source. Les zones plus claires sont plus fortes à cette fréquence et à cet instant.';
+
+  @override
+  String get spectrogramInspectorLimitsTitle => 'Ce qu’il ne peut pas prouver';
+
+  @override
+  String get spectrogramInspectorLimitsBody =>
+      'Une chute ou une coupure peut être un indice, pas une preuve. L’encodage avec perte, le rééchantillonnage, le mastering avec filtre passe-bas et l’enregistrement d’origine peuvent tous limiter les hautes fréquences. L’historique du fichier est inconnu : ceci ne certifie donc ni une qualité sans perte ni un suréchantillonnage.';
+
+  @override
+  String get spectrogramInspectorMethodTitle => 'Méthode de mesure';
+
+  @override
+  String get spectrogramInspectorMethodBody =>
+      'FFT de 2048 échantillons avec fenêtre de Hann et 50 % de recouvrement, regroupée en 192 bandes logarithmiques de 20 Hz à Nyquist et jusqu’à 1024 colonnes temporelles. Chaque cellule conserve le niveau le plus élevé de sa plage, représenté de 0 à −120 dBFS. Les canaux gauche et droit sont mesurés séparément.';
+
+  @override
+  String get artworkDoubleTapToggleCd => 'Afficher ou masquer le lecteur CD';
+
+  @override
+  String get artworkDoubleTapToggleCdDescription =>
+      'Appuyez deux fois n’importe où sur la pochette.';
+
+  @override
+  String get artworkDoubleTapNavigate => 'Piste précédente / suivante';
+
+  @override
+  String get artworkDoubleTapNavigateDescription =>
+      'Touchez deux fois le tiers gauche ou droit pour changer de morceau, ou le centre pour afficher ou masquer le lecteur CD.';
 }

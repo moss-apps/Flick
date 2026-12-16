@@ -182,6 +182,16 @@ List<SettingsSearchPage> buildSettingsSearchCatalog({
           SettingsSearchItem('floatingMiniPlayer', l10n.floatingMiniPlayer),
         ]),
         _section(
+          'gestures',
+          l10n.gestures,
+          [
+            ('artworkDoubleTapToggleCd', l10n.artworkDoubleTapToggleCd),
+            ('artworkDoubleTapNavigate', l10n.artworkDoubleTapNavigate),
+          ],
+          keywords:
+              'album art artwork double tap CD player disc previous next track gesture',
+        ),
+        _section(
           'display',
           l10n.display,
           [

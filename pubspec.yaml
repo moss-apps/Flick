@@ -108,6 +108,7 @@ flutter:
   generate: true
 
   assets:
+    - assets/images/cd_player/chassis_silver.webp
     - assets/icons/flicklogo.png
     - assets/icons/flicklogo_svg.svg
     - assets/icons/flicklogo_transparent.png

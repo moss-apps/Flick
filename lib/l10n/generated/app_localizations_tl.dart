@@ -2685,7 +2685,7 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get tapTheAlbumArtTo =>
-      'I-tap ang album art para magpalit sa cover view o spinning vinyl view. I-tap ulit kung gusto mong ibalik.';
+      'Sa Artwork Card, i-double tap ang gitna ng album art para maglagay ng CD. I-double tap ulit para bumalik sa album art. I-tap ang CD nang isang beses at paikutin ito para sumulong o umatras sa kanta. I-tap ulit kapag tapos na.';
 
   @override
   String get tapTheButtonToCreate =>
@@ -2777,7 +2777,7 @@ class AppLocalizationsTl extends AppLocalizations {
   String get viewingTheQueue => 'Pagtingin sa pila';
 
   @override
-  String get vinylMorph => 'Vinyl morph';
+  String get cdPlayer => 'CD player';
 
   @override
   String get visualizerToggle => 'Toggle ng visualizer';
@@ -10643,6 +10643,65 @@ class AppLocalizationsTl extends AppLocalizations {
   @override
   String get appRouterStopTvListening =>
       'Stop TV Listening before starting App Router.';
+
+  @override
+  String get audioAnalysisOpenInspector => 'Buksan ang full-screen spectrogram';
+
+  @override
+  String get spectrogramInspectorTitle => 'Spectrogram inspector';
+
+  @override
+  String get spectrogramInspectorSubtitle =>
+      'Na-decode na source file · i-drag para tingnan';
+
+  @override
+  String get spectrogramInspectorTime => 'Oras';
+
+  @override
+  String get spectrogramInspectorFrequency => 'Frequency';
+
+  @override
+  String get spectrogramInspectorLevel => 'Level';
+
+  @override
+  String get spectrogramInspectorCursorHint =>
+      'I-drag sa graph para mabasa ang oras, frequency, at level.';
+
+  @override
+  String get spectrogramInspectorWhatShowsTitle => 'Ano ang ipinapakita nito';
+
+  @override
+  String get spectrogramInspectorWhatShowsBody =>
+      'Energy ng frequency na sinukat mula sa hiwalay na decode ng source file. Mas maliwanag na bahagi = mas malakas sa frequency at moment na iyon.';
+
+  @override
+  String get spectrogramInspectorLimitsTitle =>
+      'Ano ang hindi nito mapapatunayan';
+
+  @override
+  String get spectrogramInspectorLimitsBody =>
+      'Ang roll-off o cutoff ay maaaring clue, hindi proof. Ang lossy encoding, resampling, low-pass mastering, at orihinal na recording ay maaaring maglimit sa high frequencies. Hindi alam ang history ng source, kaya hindi nito pinapatunayan ang lossless quality o kung na-upsample ang file.';
+
+  @override
+  String get spectrogramInspectorMethodTitle => 'Paano ito sinusukat';
+
+  @override
+  String get spectrogramInspectorMethodBody =>
+      'Hann-windowed na 2048-sample FFT na may 50% overlap, pinagsama sa 192 logarithmic bands mula 20 Hz hanggang Nyquist at hanggang 1024 time columns. Ang bawat cell ay nagtatago ng pinakamalakas na level sa range nito, naka-map mula 0 hanggang −120 dBFS. Hiwalay na sinusukat ang left at right channels.';
+
+  @override
+  String get artworkDoubleTapToggleCd => 'Ipakita o itago ang CD player';
+
+  @override
+  String get artworkDoubleTapToggleCdDescription =>
+      'I-double tap kahit saan sa album art.';
+
+  @override
+  String get artworkDoubleTapNavigate => 'Nakaraang / susunod na track';
+
+  @override
+  String get artworkDoubleTapNavigateDescription =>
+      'I-double tap ang kaliwa o kanang ikatlong bahagi para magpalit ng kanta, o ang gitna para ipakita o itago ang CD player.';
 }
 
 /// The translations for Tagalog, using the Tagalog Baybayin Alibata script (`tl_Tglg`).

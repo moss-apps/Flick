@@ -2453,7 +2453,8 @@ class AppLocalizationsZh extends AppLocalizations {
       '点击随机播放开关切换随机顺序。点击循环依次切换：关闭 → 全部 → 单曲。长按任一按钮可打开高级选项。';
 
   @override
-  String get tapTheAlbumArtTo => '点击专辑封面，可在封面视图与旋转黑胶视图之间切换。';
+  String get tapTheAlbumArtTo =>
+      '在封面卡片视图中，双击封面中央即可装入 CD。再次双击可返回封面。单击 CD 后，旋转光盘即可快进或快退。再次单击即可结束操作。';
 
   @override
   String get tapTheButtonToCreate => '点击 + 按钮新建播放列表，命名后长按任意歌曲 →「加入播放列表」即可添加。';
@@ -2529,7 +2530,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get viewingTheQueue => '查看队列';
 
   @override
-  String get vinylMorph => '黑胶切换';
+  String get cdPlayer => 'CD 播放器';
 
   @override
   String get visualizerToggle => '可视化开关';
@@ -9747,4 +9748,59 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get appRouterStopTvListening => '启动 App Router 前，请先停止电视收听。';
+
+  @override
+  String get audioAnalysisOpenInspector => '打开全屏频谱图';
+
+  @override
+  String get spectrogramInspectorTitle => '频谱图检查器';
+
+  @override
+  String get spectrogramInspectorSubtitle => '解码后的源文件 · 拖动以查看';
+
+  @override
+  String get spectrogramInspectorTime => '时间';
+
+  @override
+  String get spectrogramInspectorFrequency => '频率';
+
+  @override
+  String get spectrogramInspectorLevel => '电平';
+
+  @override
+  String get spectrogramInspectorCursorHint => '在图上拖动以读取时间、频率和电平。';
+
+  @override
+  String get spectrogramInspectorWhatShowsTitle => '此图显示的内容';
+
+  @override
+  String get spectrogramInspectorWhatShowsBody =>
+      '从源文件的独立解码中测得的频率能量。越亮的区域表示该频率和时刻的音量越大。';
+
+  @override
+  String get spectrogramInspectorLimitsTitle => '此图无法证明的内容';
+
+  @override
+  String get spectrogramInspectorLimitsBody =>
+      '高频衰减或截止只能作为线索，不能作为证据。有损编码、重采样、低通母带处理和原始录音本身都可能限制高频。源文件的历史未知，因此这不能证明无损质量，也不能判断文件是否经过升频。';
+
+  @override
+  String get spectrogramInspectorMethodTitle => '测量方式';
+
+  @override
+  String get spectrogramInspectorMethodBody =>
+      'Hann 窗 2048 点 FFT，50% 重叠，划分为 20 Hz 到奈奎斯特频率的 192 个对数频带，最多 1024 个时间列。每个单元格保留该范围内的最强电平，映射为 0 到 −120 dBFS。左右声道分别测量。';
+
+  @override
+  String get artworkDoubleTapToggleCd => '切换 CD 播放器';
+
+  @override
+  String get artworkDoubleTapToggleCdDescription => '双击专辑封面任意位置。';
+
+  @override
+  String get artworkDoubleTapNavigate => '上一首 / 下一首';
+
+  @override
+  String get artworkDoubleTapNavigateDescription =>
+      '双击左侧或右侧三分之一区域可切换曲目，双击中央可切换 CD 播放器。';
 }
