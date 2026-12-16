@@ -1,12 +1,15 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import '../core/constants/metadata_constants.dart';
+import '../core/constants/metadata_inspection.dart';
 import '../core/utils/audio_metadata_utils.dart';
 import '../data/database.dart';
 import '../data/repositories/song_repository.dart';
 import '../data/repositories/folder_repository.dart';
+import '../data/repositories/scan_index_repository.dart';
 import '../services/music_folder_service.dart';
 import '../services/permission_service.dart';
 import '../services/library_scan_preferences_service.dart';
@@ -21,6 +24,13 @@ import '../services/album_art_import_service.dart';
 import '../services/apple_music/apple_music_settings.dart';
 import '../services/apple_music/auto_metadata_enricher.dart';
 import '../services/artwork_backfill_tracker.dart';
+import '../services/scan_baseline_trace.dart';
+import '../services/scan_discovery_record.dart';
+import 'scanner/metadata_merge_policy.dart';
+import 'scanner/metadata_planner.dart';
+import 'scanner/extraction_scheduler.dart';
+import 'scanner/scheduled_metadata_probe.dart';
+import 'scanner/scan_authority.dart';
 import '../src/rust/api/scanner.dart'; // Rust bridge
 import 'package:flick/core/utils/dev_log.dart';
 import 'package:flick/l10n/l10n.dart';
@@ -33,6 +43,84 @@ enum ScanMode {
 
   /// Re-read metadata for every file found on disk.
   full,
+}
+
+/// High-level stage of a scan, independent of the engine (MediaStore, SAF, Rust).
+enum ScanStage { preparing, discovering, readingMetadata, finalizing, enriching, completed }
+
+/// Terminal state of a scan. A scan that finishes with skipped folders is
+/// [completedWithErrors], not a clean completion.
+enum ScanOutcome { running, completed, completedWithErrors, cancelled, unavailable, failed }
+
+/// Actionable category for a scan problem.
+enum ScanIssueKind { permission, storage, incomplete, unknown }
+
+/// One user-actionable problem encountered while scanning a folder.
+class ScanIssue {
+  final ScanIssueKind kind;
+  final String message;
+  final String? folderName;
+
+  const ScanIssue({
+    required this.kind,
+    required this.message,
+    this.folderName,
+  });
+}
+
+/// Classifies a scanner failure into a recovery-oriented issue. The message is
+/// localized for the current UI locale; callers without a thrown error can
+/// construct a [ScanIssue] directly.
+ScanIssue classifyScanIssue(Object error, {String? folderName}) {
+  final text = error.toString().toLowerCase();
+  final permission =
+      text.contains('permission') ||
+      text.contains('denied') ||
+      text.contains('security') ||
+      text.contains('eacces') ||
+      text.contains('not authorized');
+  final storage =
+      text.contains('no space') ||
+      text.contains('enospc') ||
+      text.contains('disk full') ||
+      text.contains('storage') ||
+      text.contains('not mounted') ||
+      text.contains('disconnected') ||
+      text.contains('unavailable') ||
+      text.contains('enoent') ||
+      text.contains('filesystem') ||
+      text.contains('file system') ||
+      text.contains('i/o');
+  final incomplete =
+      text.contains('incomplete') ||
+      text.contains('partial') ||
+      text.contains('interrupted');
+  if (permission) {
+    return ScanIssue(
+      kind: ScanIssueKind.permission,
+      message: l10n.scanIssuePermission,
+      folderName: folderName,
+    );
+  }
+  if (storage) {
+    return ScanIssue(
+      kind: ScanIssueKind.storage,
+      message: l10n.scanIssueStorage,
+      folderName: folderName,
+    );
+  }
+  if (incomplete) {
+    return ScanIssue(
+      kind: ScanIssueKind.incomplete,
+      message: l10n.scanIssueIncomplete,
+      folderName: folderName,
+    );
+  }
+  return ScanIssue(
+    kind: ScanIssueKind.unknown,
+    message: l10n.scanFailedPleaseTryAgain,
+    folderName: folderName,
+  );
 }
 
 /// Live snapshot of a single folder while several folders scan concurrently.
@@ -49,6 +137,11 @@ class FolderScanProgress {
   final bool isComplete;
   final bool unavailable;
   final String? unavailableMessage;
+  final ScanStage? stage;
+  final ScanOutcome? outcome;
+  final ScanIssue? issue;
+  final int? availableTracks;
+  final bool enrichmentRunning;
 
   const FolderScanProgress({
     required this.displayName,
@@ -63,6 +156,11 @@ class FolderScanProgress {
     this.isComplete = false,
     this.unavailable = false,
     this.unavailableMessage,
+    this.stage,
+    this.outcome,
+    this.issue,
+    this.availableTracks,
+    this.enrichmentRunning = false,
   });
 
   double get progressFraction =>
@@ -94,6 +192,20 @@ class ScanProgress {
   /// storage message in the UI.
   final String? unavailableMessage;
 
+  /// Tracks known usable in the library right now. Unlike [songsFound] this is
+  /// meaningful before foreground enumeration has finished and never counts
+  /// optional enrichment work.
+  final int? availableTracks;
+
+  /// Optional enrichment work that continues after tracks are browsable.
+  final bool enrichmentRunning;
+  final int? enrichmentCompleted;
+  final int? enrichmentTotal;
+
+  final ScanStage? stage;
+  final ScanOutcome? outcome;
+  final List<ScanIssue> issues;
+
   ScanProgress({
     required this.songsFound,
     required this.totalFiles,
@@ -112,10 +224,50 @@ class ScanProgress {
     this.isComplete = false,
     this.unavailable = false,
     this.unavailableMessage,
+    this.availableTracks,
+    this.enrichmentRunning = false,
+    this.enrichmentCompleted,
+    this.enrichmentTotal,
+    this.stage,
+    this.outcome,
+    this.issues = const [],
   });
 
+  /// Kept for compatibility with existing progress consumers.
   double get progressFraction =>
       totalFiles > 0 ? (filesProcessed / totalFiles).clamp(0.0, 1.0) : 0.0;
+
+  int get tracksAvailable => availableTracks ?? songsFound;
+
+  bool get isEnrichmentRunning =>
+      enrichmentRunning || phase == 'Loading artwork';
+
+  double? get enrichmentFraction {
+    final total = enrichmentTotal;
+    if (total == null || total <= 0) return null;
+    return ((enrichmentCompleted ?? 0) / total).clamp(0.0, 1.0);
+  }
+
+  ScanStage get resolvedStage {
+    if (stage != null) return stage!;
+    if (isEnrichmentRunning || phase == 'Loading artwork') {
+      return ScanStage.enriching;
+    }
+    if (isComplete) return ScanStage.completed;
+    if (availableTracks != null && availableTracks! > 0) {
+      return ScanStage.discovering;
+    }
+    return ScanStage.preparing;
+  }
+
+  ScanOutcome get resolvedOutcome {
+    if (outcome != null) return outcome!;
+    if (unavailable) return ScanOutcome.unavailable;
+    if (!isComplete) return ScanOutcome.running;
+    return issues.isEmpty ? ScanOutcome.completed : ScanOutcome.completedWithErrors;
+  }
+
+  ScanIssue? get primaryIssue => issues.isEmpty ? null : issues.first;
 
   ScanProgress copyWith({
     int? songsFound,
@@ -135,6 +287,13 @@ class ScanProgress {
     bool? isComplete,
     bool? unavailable,
     String? unavailableMessage,
+    int? availableTracks,
+    bool? enrichmentRunning,
+    int? enrichmentCompleted,
+    int? enrichmentTotal,
+    ScanStage? stage,
+    ScanOutcome? outcome,
+    List<ScanIssue>? issues,
   }) {
     return ScanProgress(
       songsFound: songsFound ?? this.songsFound,
@@ -155,6 +314,13 @@ class ScanProgress {
       isComplete: isComplete ?? this.isComplete,
       unavailable: unavailable ?? this.unavailable,
       unavailableMessage: unavailableMessage ?? this.unavailableMessage,
+      availableTracks: availableTracks ?? this.availableTracks,
+      enrichmentRunning: enrichmentRunning ?? this.enrichmentRunning,
+      enrichmentCompleted: enrichmentCompleted ?? this.enrichmentCompleted,
+      enrichmentTotal: enrichmentTotal ?? this.enrichmentTotal,
+      stage: stage ?? this.stage,
+      outcome: outcome ?? this.outcome,
+      issues: issues ?? this.issues,
     );
   }
 }
@@ -168,12 +334,31 @@ class LibraryScannerService {
   final LibraryScanPreferencesService _scanPreferencesService;
   final PlaylistService _playlistService;
   final bool _isAndroid;
+  final int _discoveryPageSize;
+  final ExtractionScheduler _scheduler;
+  final ScanAuthority _scanAuthority;
+  final ScanIndexRepository _scanIndexRepository;
   final FileFingerprintCache _fingerprintCache = FileFingerprintCache();
+  late final ScheduledMetadataProbe _metadataProbe = ScheduledMetadataProbe(
+    folderService: _musicFolderService,
+    scheduler: _scheduler,
+  );
 
   bool _isCancelled = false;
-  final Set<String> _currentlyScanning = {};
+  ExtractionCancellationToken _scanCancellation = ExtractionCancellationToken();
+  bool _profileLoadAttempted = false;
+  final Set<ScanToken> _activeAuthorityTokens = {};
+  final Set<ScanBaselineTrace> _activeBaselineTraces = {};
   final Map<String, Future<void>> _folderFinalization = {};
   final ArtworkBackfillTracker _artworkBackfill = ArtworkBackfillTracker();
+  int _pendingDetachedScanTasks = 0;
+
+  /// Number of detached post-scan tasks (finalization, metadata, sidecars,
+  /// playlists, preload) still running. Read by progress snapshots so the UI
+  /// can show optional enrichment continuing after tracks are browsable.
+  int get pendingBackgroundTaskCount => _pendingDetachedScanTasks;
+
+  bool get hasPendingBackgroundTasks => _pendingDetachedScanTasks > 0;
 
   /// Aggregate progress of post-scan artwork backfill; null when idle.
   ValueListenable<ArtworkBackfillProgress?> get artworkBackfillProgress =>
@@ -210,20 +395,168 @@ class LibraryScannerService {
     LibraryScanPreferencesService? scanPreferencesService,
     PlaylistService? playlistService,
     @visibleForTesting bool? isAndroid,
-  }) : _songRepository = songRepository ?? SongRepository(),
+    int discoveryPageSize = 500,
+    ExtractionScheduler? scheduler,
+    ScanAuthority? scanAuthority,
+    ScanIndexRepository? scanIndexRepository,
+  }) : assert(discoveryPageSize > 0),
+       _scanAuthority = scanAuthority ?? ScanAuthority.instance,
+       _scanIndexRepository = scanIndexRepository ?? ScanIndexRepository(),
+       _songRepository = songRepository ?? SongRepository(),
        _folderRepository = folderRepository ?? FolderRepository(),
        _musicFolderService = musicFolderService ?? MusicFolderService(),
        _permissionService = permissionService ?? PermissionService(),
        _scanPreferencesService =
            scanPreferencesService ?? LibraryScanPreferencesService(),
        _playlistService = playlistService ?? PlaylistService(),
-       _isAndroid = isAndroid ?? Platform.isAndroid;
+       _isAndroid = isAndroid ?? Platform.isAndroid,
+       _discoveryPageSize = discoveryPageSize,
+       _scheduler = scheduler ?? ExtractionScheduler.instance;
 
   void cancelScan() {
     _isCancelled = true;
+    for (final token in _activeAuthorityTokens.toList(growable: false)) {
+      _scanAuthority.cancel(token, reason: 'cancelled');
+    }
+    final cancelled = _scanCancellation;
+    _scanCancellation = ExtractionCancellationToken();
+    cancelled.cancel();
+    for (final trace in _activeBaselineTraces) {
+      trace.markCancelRequested();
+    }
     // A detached preload pass outlives the scan stream; stop it too or it
     // keeps decoding (and holding the artwork gate) against the next scan.
     AudioPreloadService.instance.cancel();
+  }
+
+  void _beginScanGeneration() {
+    if (_scanCancellation.isCancelled || _isCancelled) {
+      _scanCancellation = ExtractionCancellationToken();
+    }
+    _isCancelled = false;
+  }
+
+  bool _isAuthoritativeCurrent(ScanToken? token) {
+    if (_isCancelled) return false;
+    if (token == null) return true;
+    return token.isCurrent;
+  }
+
+  Future<void> _invalidateScanIndexRoot(
+    String scanKey, {
+    required String reason,
+    int? generation,
+    ScanBaselineTrace? baseline,
+  }) async {
+    try {
+      await _scanIndexRepository.invalidateRoot(
+        scanKey,
+        reason: reason,
+        generation: generation,
+      );
+      baseline?.addCounter('scanIndexInvalidated', 1);
+    } catch (e) {
+      devLog('Could not invalidate scan index for $scanKey: $e');
+      baseline?.addCounter('scanIndexWriteFailed', 1);
+    }
+  }
+
+  Future<void> _persistSafDirectorySnapshot({
+    required ScanToken? authority,
+    required String folderUri,
+    required LibraryScanPreferences scanPreferences,
+    required List<SafDirectoryInfo> directories,
+    required bool complete,
+    ScanBaselineTrace? baseline,
+  }) async {
+    final rootKey = normalizeFolderIdentifier(folderUri);
+    if (!complete || !_isAuthoritativeCurrent(authority)) {
+      await _invalidateScanIndexRoot(
+        rootKey,
+        reason: !complete ? 'incomplete_walk' : 'invalidated_during_scan',
+        generation: authority?.generation,
+        baseline: baseline,
+      );
+      return;
+    }
+    if (authority == null) return;
+    try {
+      final now = DateTime.now();
+      final providerAuthority = Uri.tryParse(folderUri)?.authority;
+      StorageVolumeInfo? storageInfo;
+      try {
+        storageInfo = await _musicFolderService.resolveStorageInfo(folderUri);
+      } catch (_) {}
+      final root = ScanRootEntity()
+        ..rootKey = rootKey
+        ..sourceType = 'saf'
+        ..location = folderUri
+        ..treeUri = folderUri
+        ..providerAuthority = providerAuthority
+        ..volumeId =
+            storageInfo?.volumeId ??
+            storageInfo?.mediaStoreVolume ??
+            storageInfo?.fsPath
+        ..permissionGrant = storageInfo?.permissionGrant
+        ..filterSignature =
+            'nomedia=${scanPreferences.filterNonMusicFilesAndFolders}'
+        ..providerVersion = 1
+        ..providerVerified = false
+        ..complete = true
+        ..lastCompletedGeneration = authority.generation
+        ..lastCompletedAt = now
+        ..invalidatedAt = null
+        ..invalidationReason = null;
+      final rows = <ScanDirectoryEntity>[];
+      for (final directory in directories) {
+        // Only complete directory boundaries belong in a reusable snapshot.
+        if (!directory.complete) continue;
+        rows.add(
+          ScanDirectoryEntity()
+            ..rootKey = rootKey
+            ..relativePath = directory.relativePath
+            ..parentPath = () {
+              if (directory.relativePath.isEmpty) return null;
+              final slash = directory.relativePath.lastIndexOf('/');
+              return slash < 0
+                  ? ''
+                  : directory.relativePath.substring(0, slash);
+            }()
+            ..documentId = directory.documentId
+            ..location = directory.location
+            ..lastModifiedMs = directory.lastModifiedMs
+            ..entryCount = directory.entryCount
+            ..scanGeneration = authority.generation
+            ..complete = directory.complete
+            ..providerReportsStableTimestamp =
+                directory.providerReportsStableTimestamp
+            ..observedAt = now,
+        );
+      }
+      await _scanIndexRepository.saveSnapshot(root: root, directories: rows);
+      baseline
+        ?..addCounter('scanIndexSnapshotsSaved', 1)
+        ..addCounter('scanIndexDirectoriesSaved', rows.length);
+      // Observe-only rollout: snapshots are recorded for invalidation audits,
+      // but no provider is verified for subtree skipping yet.
+      baseline?.addCounter('directoryCacheReuseSkipped', 0);
+    } catch (e) {
+      devLog('Could not persist scan index for $folderUri: $e');
+      baseline?.addCounter('scanIndexWriteFailed', 1);
+    }
+  }
+
+  Future<void> _ensureDeviceProfile() async {
+    if (_profileLoadAttempted) return;
+    _profileLoadAttempted = true;
+    try {
+      final profile = await _musicFolderService
+          .fetchScanDeviceProfile()
+          .timeout(const Duration(seconds: 2));
+      _scheduler.updateProfile(profile);
+    } catch (_) {
+      // Keep deterministic defaults when the platform profile is unavailable.
+    }
   }
 
   /// Backfill volume metadata onto a folder entity resolved before this
@@ -458,7 +791,7 @@ class LibraryScannerService {
   }) async* {
     // Cancellation is sticky for the whole operation; only entry points may
     // clear it, so a Stop can't be wiped by a folder scan that starts late.
-    _isCancelled = false;
+    _beginScanGeneration();
     yield* _scanFolderInternal(
       folderUri,
       displayName,
@@ -486,18 +819,43 @@ class LibraryScannerService {
     final scanKey = normalizeFolderIdentifier(folderUri);
     final scanPreferences = await _scanPreferencesService.getPreferences();
 
-    if (_currentlyScanning.contains(scanKey)) {
+    final authorityToken = _scanAuthority.tryBegin(
+      scanKey,
+      owner: 'scanner:${identityHashCode(this)}',
+    );
+    if (authorityToken == null) {
       devLog('Folder $displayName is already being scanned, skipping...');
       return;
     }
-
-    _currentlyScanning.add(scanKey);
+    _activeAuthorityTokens.add(authorityToken);
+    void Function() releaseStorageContext = () {};
+    final scanBaseline = ScanBaselineTrace(
+      folderUri: folderUri,
+      displayName: displayName,
+      mode: mode.name,
+      onComplete: (trace) {
+        trace.recordSchedulerMetrics(_scheduler.metricsSnapshot().toJson());
+        _activeBaselineTraces.remove(trace);
+        _logScanBaseline(trace);
+      },
+    );
+    _activeBaselineTraces.add(scanBaseline);
     final artworkBackfillToken = _artworkBackfill.begin(scanKey);
     try {
+      await _ensureDeviceProfile();
       if (_isAndroid) {
         var storageInfo = await _musicFolderService.resolveStorageInfo(
           folderUri,
         );
+        final storageClass = storageInfo.isRemovable
+            ? ScanStorageClass.removable
+            : (folderUri.startsWith('content://') &&
+                      storageInfo.requiresSafTreeWalk)
+                  ? ScanStorageClass.saf
+                  : (storageInfo.fsPath == null
+                        ? ScanStorageClass.unknown
+                        : ScanStorageClass.internal);
+        releaseStorageContext = _scheduler.beginStorageContext(storageClass);
 
         final folderEntity = await _folderRepository.getFolderByUri(folderUri);
         final useDeepScan =
@@ -538,6 +896,7 @@ class LibraryScannerService {
 
         // Unplugged removable storage: retain songs, mark unavailable, skip scan.
         if (storageInfo.isRemovable && !storageInfo.isMounted) {
+          scanBaseline.setOutcome('unavailable');
           devLog(
             'Skipping scan for $displayName: removable storage not mounted '
             '("${storageInfo.state}"), songs retained',
@@ -547,12 +906,21 @@ class LibraryScannerService {
             'scan folder (unavailable: ${storageInfo.state})',
             scanStopwatch.elapsed,
           );
+          final issue = ScanIssue(
+            kind: ScanIssueKind.storage,
+            message: l10n.scanIssueStorage,
+            folderName: displayName,
+          );
           yield ScanProgress(
             songsFound: 0,
             totalFiles: 0,
             currentFolder: displayName,
+            stage: ScanStage.completed,
+            outcome: ScanOutcome.unavailable,
+            issues: [issue],
             isComplete: true,
             unavailable: true,
+            unavailableMessage: issue.message,
           );
           return;
         }
@@ -580,6 +948,8 @@ class LibraryScannerService {
                 displayName,
                 scanPreferences,
                 mode: mode,
+                baseline: scanBaseline,
+                authority: authorityToken,
               );
               _logScanTiming(
                 displayName,
@@ -607,6 +977,8 @@ class LibraryScannerService {
                 volumeName: storageInfo.mediaStoreVolume,
                 deepScan: useDeepScan,
                 mode: mode,
+                baseline: scanBaseline,
+                authority: authorityToken,
               );
               _logScanTiming(
                 displayName,
@@ -630,6 +1002,8 @@ class LibraryScannerService {
           scanPreferences,
           deferMetadata: !useDeepScan,
           mode: mode,
+          baseline: scanBaseline,
+          authority: authorityToken,
         );
         _logScanTiming(displayName, 'scan folder (SAF)', scanStopwatch.elapsed);
       } else {
@@ -639,6 +1013,8 @@ class LibraryScannerService {
           displayName,
           scanPreferences,
           mode: mode,
+          baseline: scanBaseline,
+          authority: authorityToken,
         );
         _logScanTiming(
           displayName,
@@ -647,8 +1023,26 @@ class LibraryScannerService {
         );
       }
     } finally {
-      _currentlyScanning.remove(scanKey);
+      releaseStorageContext();
+      final authoritative =
+          !_isCancelled &&
+          !authorityToken.isCancelled &&
+          authorityToken.markedAuthoritative &&
+          authorityToken.isCurrent;
+      if (!authoritative) {
+        await _invalidateScanIndexRoot(
+          scanKey,
+          reason: _isCancelled
+              ? 'cancelled'
+              : (authorityToken.invalidatedReason ?? 'incomplete_scan'),
+          generation: authorityToken.generation,
+          baseline: scanBaseline,
+        );
+      }
+      _scanAuthority.finish(authorityToken, authoritative: authoritative);
+      _activeAuthorityTokens.remove(authorityToken);
       if (_isCancelled) {
+        scanBaseline.markCancelledObserved();
         // Cancelled: no backfill will run, so release anyone awaiting covers.
         _artworkBackfill.finish(scanKey, artworkBackfillToken);
       } else {
@@ -657,41 +1051,56 @@ class LibraryScannerService {
         // only when tiles are tapped. Runs unpaused — tiles may resolve
         // concurrently; _inFlightResolutions dedupes. The tracker lets the
         // manual scan session wait for covers before reporting "done".
-        final task = _runDetachedScanTask(displayName, 'artwork resolve', () async {
-          // CUE/log finalization upserts entities it loaded before artwork
-          // existed; wait for it so it cannot clobber freshly resolved art
-          // and so CUE-created tracks get resolved too.
-          final pending = _folderFinalization[folderUri];
-          if (pending != null) {
-            await pending;
-          }
-          final songs = await _songRepository.getSongEntitiesByFolder(
-            folderUri,
-          );
-          await AlbumArtService.instance.resolveMissingArtwork(
-            songs,
-            onProgress: (completed, total) => _artworkBackfill.setProgress(
-              scanKey,
-              artworkBackfillToken,
-              completed,
-              total,
-            ),
-          );
-          try {
-            if (await AppleMusicSettings().autoEnrichEnabled()) {
-              final models = await _songRepository.getSongsByFolder(folderUri);
-              await AutoMetadataEnricher.instance.enrichMissing(models);
+        final task = _runDetachedScanTask(
+          displayName,
+          'artwork resolve',
+          () async {
+            // Capture the generation token before any await: a later scan or
+            // cancellation replaces the field but must still stop this task.
+            final backgroundToken = _scanCancellation;
+            // CUE/log finalization upserts entities it loaded before artwork
+            // existed; wait for it so it cannot clobber freshly resolved art
+            // and so CUE-created tracks get resolved too.
+            final pending = _folderFinalization[folderUri];
+            if (pending != null) {
+              await pending;
             }
-          } catch (error) {
-            devLog('Auto metadata enrichment failed for $folderUri: $error');
-          }
-        });
+            if (backgroundToken.isCancelled) return;
+            final songs = await _songRepository.getSongEntitiesByFolder(
+              folderUri,
+            );
+            await AlbumArtService.instance.resolveMissingArtwork(
+              songs,
+              priority: ExtractionPriority.maintenance,
+              token: backgroundToken,
+              onProgress: (completed, total) => _artworkBackfill.setProgress(
+                scanKey,
+                artworkBackfillToken,
+                completed,
+                total,
+              ),
+            );
+            try {
+              if (await AppleMusicSettings().autoEnrichEnabled()) {
+                final models = await _songRepository.getSongsByFolder(
+                  folderUri,
+                );
+                await AutoMetadataEnricher.instance.enrichMissing(models);
+              }
+            } catch (error) {
+              devLog('Auto metadata enrichment failed for $folderUri: $error');
+            }
+          },
+          trace: scanBaseline,
+        );
         unawaited(
           task.whenComplete(
             () => _artworkBackfill.finish(scanKey, artworkBackfillToken),
           ),
         );
       }
+      scanBaseline.recordSchedulerMetrics(_scheduler.metricsSnapshot().toJson());
+      scanBaseline.completeForeground();
     }
   }
 
@@ -703,10 +1112,13 @@ class LibraryScannerService {
     String? volumeName,
     bool deepScan = false,
     ScanMode mode = ScanMode.quick,
+    ScanBaselineTrace? baseline,
+    ScanToken? authority,
   }) async* {
-    if (_isCancelled) return;
+    if (!_isAuthoritativeCurrent(authority)) return;
     final totalStopwatch = Stopwatch()..start();
     const scanEngine = 'MediaStore';
+    baseline?.markEngine(scanEngine);
     var newSongs = 0;
     var modifiedSongs = 0;
     var deletedSongs = 0;
@@ -719,377 +1131,748 @@ class LibraryScannerService {
       isComplete: false,
     );
 
-    final List<AudioFileInfo> mediaStoreFiles;
+    MediaStoreAudioScanSession? session;
+    var processedAnyPage = false;
+    var discoveryComplete = false;
+    var discoveryObservedComplete = true;
+    var discoveryRootAccessible = true;
+    var processedFiles = 0;
+
+    Future<void> closeSession() async {
+      final active = session;
+      session = null;
+      if (active == null) return;
+      try {
+        await active.close();
+      } catch (e) {
+        devLog('Failed to close MediaStore scan session: $e');
+      }
+    }
+
     try {
-      final stopwatch = Stopwatch()..start();
-      mediaStoreFiles = await _musicFolderService.queryMediaStoreAudio([
+      final startStopwatch = Stopwatch()..start();
+      session = await _musicFolderService.startMediaStoreAudioScan([
         folderPath,
       ], volumeName: volumeName);
-      _logScanTiming(displayName, 'MediaStore audio query', stopwatch.elapsed);
-    } catch (e) {
-      devLog(
-        'MediaStore audio query failed for $displayName: $e; '
-        'falling back to SAF',
-      );
-      yield* _scanFolderAndroid(
-        folderUri,
+      _logScanTiming(
         displayName,
-        scanPreferences,
-        deferMetadata: !deepScan,
-        mode: mode,
+        'MediaStore scan start',
+        startStopwatch.elapsed,
       );
-      return;
-    }
+      baseline?.recordStage('platformTransfer', startStopwatch.elapsed);
 
-    if (_isCancelled) return;
+      MediaStoreAudioScanPage? firstPage;
+      while (true) {
+        if (!_isAuthoritativeCurrent(authority)) return;
+        final fetchStopwatch = Stopwatch()..start();
+        final page = await session!.nextPage(limit: _discoveryPageSize);
+        discoveryObservedComplete =
+            discoveryObservedComplete && page.complete;
+        discoveryRootAccessible = discoveryRootAccessible && page.rootAccessible;
+        _logScanTiming(
+          displayName,
+          'MediaStore audio page (${page.files.length})',
+          fetchStopwatch.elapsed,
+        );
+        baseline?.recordStage(
+          'platformTransfer',
+          fetchStopwatch.elapsed,
+          items: page.files.length,
+        );
+        if (page.files.isNotEmpty) {
+          firstPage = page;
+          break;
+        }
+        if (page.done) break;
+      }
 
-    // ponytail: MediaStore returns an empty-but-successful list when the
-    // folder isn't indexed yet (Android 15 scoped storage; no MediaScan is
-    // ever triggered). Fall back to SAF before the diff logic wipes
-    // existing songs and silently reports an empty library.
-    if (mediaStoreFiles.isEmpty) {
-      devLog(
-        'MediaStore returned 0 files for $displayName at $folderPath; '
-        'falling back to SAF',
-      );
-      yield* _scanFolderAndroid(
+      if (!_isAuthoritativeCurrent(authority)) return;
+      if (firstPage == null) {
+        await closeSession();
+        devLog(
+          'MediaStore returned 0 files for $displayName at $folderPath; '
+          'falling back to SAF',
+        );
+        yield* _scanFolderAndroid(
+          folderUri,
+          displayName,
+          scanPreferences,
+          deferMetadata: !deepScan,
+          mode: mode,
+          baseline: baseline,
+          authority: authority,
+        );
+        return;
+      }
+
+      final dbLoadStopwatch = Stopwatch()..start();
+      final existingSongs = await _songRepository.getSongEntitiesByFolder(
         folderUri,
-        displayName,
-        scanPreferences,
-        deferMetadata: !deepScan,
-        mode: mode,
       );
-      return;
-    }
+      _logScanTiming(displayName, 'existing DB load', dbLoadStopwatch.elapsed);
+      baseline?.recordStage(
+        'dbLookup',
+        dbLoadStopwatch.elapsed,
+        items: existingSongs.length,
+      );
 
-    final dbLoadStopwatch = Stopwatch()..start();
-    final existingSongs = await _songRepository.getSongEntitiesByFolder(
-      folderUri,
-    );
-    _logScanTiming(displayName, 'existing DB load', dbLoadStopwatch.elapsed);
+      final filteredExistingSongs = await _purgeExistingSongsFilteredByRules(
+        existingSongs,
+        scanPreferences,
+      );
+      final filteredSongIds = filteredExistingSongs.map((s) => s.id).toSet();
+      final activeExisting = existingSongs
+          .where((song) => !filteredSongIds.contains(song.id))
+          .toList(growable: false);
 
-    final filteredExistingSongs = await _purgeExistingSongsFilteredByRules(
-      existingSongs,
-      scanPreferences,
-    );
-    final filteredSongIds = filteredExistingSongs.map((song) => song.id).toSet();
-    final mediaStoreByPath = {
-      for (final file in mediaStoreFiles) ?file.filePath: file,
-    };
-    final targetBySafUri = <String, String>{};
-    final relativeByRawPath = <String, String>{};
-    for (final song in existingSongs) {
-      final path = rawPathFromSafUri(song.filePath);
-      if (path == null || !mediaStoreByPath.containsKey(path)) continue;
-      targetBySafUri[song.filePath] = path;
-      final relative = relativeFolderPathFor(folderPath, path);
-      if (relative != null) relativeByRawPath[path] = relative;
-    }
-    final migratedRows = migrateSongPaths(
-      songs: existingSongs,
-      targetBySource: targetBySafUri,
-      relativeFolderPathByTarget: relativeByRawPath,
-      excludedIds: filteredSongIds,
-    );
-    if (migratedRows.isNotEmpty) {
-      for (final song in migratedRows) {
-        song.mediaStoreUri = mediaStoreByPath[song.filePath]?.uri;
-      }
-      await _songRepository.upsertSongs(migratedRows);
-    }
+      final rawExistingMap = <String, SongEntity>{};
+      final existingByContentUri = <String, SongEntity>{};
+      final existingCuePaths = <String>{};
+      final rowsByPath = <String, List<SongEntity>>{};
+      final occupiedKeys = <(String, int?)>{};
+      final legacyRowsByRawPath = <String, List<SongEntity>>{};
+      final migratedSongIds = <int>{};
 
-    final rawExistingMap = <String, SongEntity>{};
-    final existingByContentUri = <String, SongEntity>{};
-    final existingCuePaths = <String>{};
-    for (var s in existingSongs) {
-      if (filteredSongIds.contains(s.id)) continue;
-      if (s.startOffsetMs != null) {
-        existingCuePaths.add(s.filePath);
-        continue;
-      }
-      rawExistingMap[s.filePath] = s;
-      if (s.filePath.startsWith('content://')) {
-        existingByContentUri[s.filePath] = s;
-      }
-      final mediaStoreUri = s.mediaStoreUri;
-      if (mediaStoreUri != null && mediaStoreUri.isNotEmpty) {
-        existingByContentUri[mediaStoreUri] = s;
-      }
-    }
-
-    // Same legacy repair as the SAF path: unchanged rows are skipped below,
-    // so record the path from the actual scan root before that skip. Keep the
-    // discovered MediaStore URI as an alias for legacy content/file-URI rows.
-    final expectedRelativeByPath = <String, String>{};
-    for (final file in mediaStoreFiles) {
-      final filePath = file.filePath;
-      if (filePath == null) continue;
-      final expected = relativeFolderPathFor(folderPath, filePath);
-      if (expected != null) {
-        expectedRelativeByPath[filePath] = expected;
-        expectedRelativeByPath[file.uri] = expected;
-      }
-    }
-    final folderPathBackfill = folderPathBackfillFor(
-      songs: existingSongs,
-      expectedByFilePath: expectedRelativeByPath,
-      excludedIds: filteredSongIds,
-    );
-    if (folderPathBackfill.isNotEmpty) {
-      await _songRepository.upsertSongs(folderPathBackfill);
-    }
-
-    final scannedByPath = <String, AudioFileInfo>{};
-    final scannedByUri = <String, AudioFileInfo>{};
-    for (final f in mediaStoreFiles) {
-      if (f.filePath != null) scannedByPath[f.filePath!] = f;
-      scannedByUri[f.uri] = f;
-    }
-
-    final allScannedPaths = scannedByPath.keys.toSet();
-    final allScannedUris = scannedByUri.keys.toSet();
-    final allKnownPaths = allScannedPaths.union(allScannedUris);
-
-    final unresolvedRows = <SongEntity>[];
-    for (final song in existingSongs) {
-      if (filteredSongIds.contains(song.id)) continue;
-
-      // MediaStore can't vouch for SAF rows that couldn't be migrated.
-      if (_isSafUri(song.filePath)) continue;
-
-      final mediaStoreUri = song.mediaStoreUri;
-      final isKnown =
-          allKnownPaths.contains(song.filePath) ||
-          (mediaStoreUri != null && allKnownPaths.contains(mediaStoreUri));
-      if (!isKnown) unresolvedRows.add(song);
-    }
-
-    final idsToDelete = await _confirmMediaStoreDeletions(
-      folderUri,
-      folderPath,
-      unresolvedRows,
-    );
-    if (_isCancelled) return;
-
-    if (idsToDelete.isNotEmpty) {
-      await _songRepository.deleteSongsByIds(idsToDelete);
-    }
-    deletedSongs += idsToDelete.length;
-
-    final urisNeedingSparseMetadata = <String>[];
-    final batch = <SongEntity>[];
-    final idsToDeleteInline = <int>[];
-    final diffStopwatch = Stopwatch()..start();
-
-    for (final file in mediaStoreFiles) {
-      final lookupKey = file.filePath ?? file.uri;
-      final existing =
-          rawExistingMap[lookupKey] ?? existingByContentUri[file.uri];
-      // The audio index can't tell whether a CUE sheet is absent or unindexed.
-      if (existing == null && existingCuePaths.contains(lookupKey)) continue;
-
-      if (existing != null) {
-        final existingTime = existing.lastModified?.millisecondsSinceEpoch ?? 0;
-        // Rows without a sample rate are re-extracted: the sparse pass marks
-        // them complete after one attempt, but the Rust fallback may only
-        // succeed on a later scan (retriever failures on hi-res files).
-        if (mode == ScanMode.quick &&
-            file.lastModified == existingTime &&
-            existing.metadataComplete &&
-            existing.sampleRate != null &&
-            existing.metadataVersion >= kCurrentTrackMetadataVersion) {
-          continue;
+      void addRowToIndexes(SongEntity song) {
+        rowsByPath.putIfAbsent(song.filePath, () => []).add(song);
+        occupiedKeys.add((song.filePath, song.startOffsetMs));
+        if (song.startOffsetMs != null) {
+          existingCuePaths.add(song.filePath);
+          return;
+        }
+        rawExistingMap[song.filePath] = song;
+        if (song.filePath.startsWith('content://')) {
+          existingByContentUri[song.filePath] = song;
+        }
+        final mediaStoreUri = song.mediaStoreUri;
+        if (mediaStoreUri != null && mediaStoreUri.isNotEmpty) {
+          existingByContentUri[mediaStoreUri] = song;
         }
       }
 
-      final looksLikeAudio =
-          _looksLikeSupportedAudioExtension(file.extension) ||
-          (file.mimeType?.toLowerCase().startsWith('audio/') ?? false) ||
-          (file.duration ?? 0) > 0;
-      if (!looksLikeAudio) continue;
-
-      if (_shouldIgnoreDiscoveredTrack(
-        fileSizeBytes: file.size,
-        durationMs: file.duration,
-        scanPreferences: scanPreferences,
-      )) {
-        if (existing != null) idsToDeleteInline.add(existing.id);
-        continue;
+      void removeRowFromIndexes(SongEntity song) {
+        rowsByPath[song.filePath]?.remove(song);
+        occupiedKeys.remove((song.filePath, song.startOffsetMs));
+        if (rawExistingMap[song.filePath] == song) {
+          rawExistingMap.remove(song.filePath);
+        }
+        if (existingByContentUri[song.filePath] == song) {
+          existingByContentUri.remove(song.filePath);
+        }
+        final mediaStoreUri = song.mediaStoreUri;
+        if (mediaStoreUri != null &&
+            existingByContentUri[mediaStoreUri] == song) {
+          existingByContentUri.remove(mediaStoreUri);
+        }
+        if (song.startOffsetMs != null) {
+          final remainingCue = rowsByPath[song.filePath]?.any(
+            (row) => row.startOffsetMs != null,
+          );
+          if (remainingCue != true) {
+            existingCuePaths.remove(song.filePath);
+          }
+        }
       }
 
-      final needsSparseMetadata =
-          mode == ScanMode.full ||
-          existing == null ||
-          file.lastModified != existing.lastModified?.millisecondsSinceEpoch ||
-          existing.sampleRate == null ||
-          existing.bitDepth == null ||
-          existing.discNumber == null ||
-          existing.metadataVersion < kCurrentTrackMetadataVersion;
-
-      final artist = (file.artist?.trim().isNotEmpty ?? false)
-          ? file.artist!.trim()
-          : l10n.unknownArtist;
-      final song = SongEntity()
-        ..filePath = file.filePath ?? file.uri
-        ..mediaStoreUri = file.uri
-        ..title = (file.title?.trim().isNotEmpty ?? false)
-            ? file.title!.trim()
-            : _extractTitleFromFilename(file.name)
-        ..artist = artist
-        ..nativeArtists = file.nativeArtists
-        ..album = (file.album?.trim().isNotEmpty ?? false)
-            ? file.album!.trim()
-            : l10n.unknownAlbum
-        ..albumArtist = (file.albumArtist?.trim().isNotEmpty ?? false)
-            ? file.albumArtist!.trim()
-            : artist
-        ..trackNumber = file.trackNumber ?? 0
-        ..trackTotal = file.trackTotal ?? existing?.trackTotal
-        ..discNumber = file.discNumber ?? 1
-        ..discTotal = file.discTotal ?? existing?.discTotal
-        ..durationMs = file.duration ?? 0
-        ..fileType = file.extension.toUpperCase()
-        ..dateAdded =
-            existing?.dateAdded ??
-            (file.dateAdded != null
-                ? DateTime.fromMillisecondsSinceEpoch(file.dateAdded!)
-                : DateTime.now())
-        ..lastModified = DateTime.fromMillisecondsSinceEpoch(file.lastModified)
-        ..folderUri = folderUri
-        ..relativeFolderPath = relativeFolderPathFor(folderPath, file.filePath)
-        ..fileSize = file.size
-        ..albumArtPath = _carriedArtworkPath(
-          existing,
-          lastModified: DateTime.fromMillisecondsSinceEpoch(file.lastModified),
-          fileSize: file.size,
-        )
-        ..bitrate = file.bitrate != null
-            ? AudioMetadataUtils.bitrateFromBitsPerSecond(
-                int.tryParse(file.bitrate!),
-              )
-            : null
-        ..bitDepth = file.bitDepth ?? existing?.bitDepth
-        ..sampleRate = file.sampleRate ?? existing?.sampleRate
-        ..genre = (file.genre?.trim().isNotEmpty ?? false)
-            ? file.genre!.trim()
-            : existing?.genre
-        ..year = file.year ?? existing?.year
-        ..ripper = existing?.ripper
-        ..readMode = existing?.readMode
-        ..accurateRip = existing?.accurateRip
-        ..metadataComplete =
-            (existing?.metadataComplete ?? false) || !needsSparseMetadata
-        ..metadataVersion = needsSparseMetadata
-            ? 0
-            : existing.metadataVersion;
-
-      if (existing != null) {
-        song.id = existing.id;
-        _preserveArtistTagsAndLocalEdits(song, existing);
-        modifiedSongs++;
-      } else {
-        newSongs++;
+      for (final song in activeExisting) {
+        addRowToIndexes(song);
+        final rawPath = rawPathFromSafUri(song.filePath);
+        if (rawPath != null) {
+          legacyRowsByRawPath.putIfAbsent(rawPath, () => []).add(song);
+        }
       }
 
-      batch.add(song);
-
-      if (needsSparseMetadata) {
-        urisNeedingSparseMetadata.add(file.uri);
-      }
-    }
-    _logScanTiming(displayName, 'diff/build entities', diffStopwatch.elapsed);
-
-    if (idsToDeleteInline.isNotEmpty) {
-      await _songRepository.deleteSongsByIds(idsToDeleteInline);
-    }
-    deletedSongs += idsToDeleteInline.length;
-
-    if (batch.isNotEmpty) {
-      final stopwatch = Stopwatch()..start();
-      await _songRepository.upsertSongs(batch);
-      _logScanTiming(
-        displayName,
-        'upsert ${batch.length} songs',
-        stopwatch.elapsed,
-      );
-    }
-
-    yield ScanProgress(
-      songsFound: mediaStoreFiles.length,
-      totalFiles: mediaStoreFiles.length,
-      filesProcessed: mediaStoreFiles.length,
-      currentFolder: displayName,
-      scanEngine: scanEngine,
-      phase: 'Finishing up',
-      newSongs: newSongs,
-      modifiedSongs: modifiedSongs,
-      deletedSongs: deletedSongs,
-      isComplete: false,
-    );
-
-    final sparseMetadata = urisNeedingSparseMetadata.isEmpty
-        ? Future<void>.value()
-        : _runDetachedScanTask(
+      // Query non-audio sidecars once and retain only audio rows referenced by
+      // CUE sheets or rip logs; the rest of the audio rows are not needed once
+      // their page has been committed.
+      var nonAudioMaps = <Map<String, dynamic>>[];
+      try {
+        final nonAudioStopwatch = Stopwatch()..start();
+        nonAudioMaps = await _musicFolderService.queryMediaStoreNonAudio([
+          folderPath,
+        ], volumeName: volumeName);
+        _logScanTiming(
           displayName,
-          'sparse metadata',
-          () => _extractSparseMetadataInBackground(
-            urisNeedingSparseMetadata,
-            folderUri,
-            displayName,
-          ),
+          'MediaStore non-audio query',
+          nonAudioStopwatch.elapsed,
+        );
+        baseline?.recordStage(
+          'platformTransfer',
+          nonAudioStopwatch.elapsed,
+          items: nonAudioMaps.length,
+        );
+      } catch (e) {
+        devLog('MediaStore non-audio query failed for $folderPath: $e');
+      }
+
+      final nonAudioFiles = nonAudioMaps
+          .map(_audioInfoFromNonAudioMap)
+          .toList(growable: false);
+      final cueDirectories = <String>{};
+      final neededStems = <String>{};
+      for (final file in nonAudioFiles) {
+        final extension = file.extension.toLowerCase();
+        if (extension == 'cue') {
+          final lookupPath = _sidecarLookupPath(file);
+          final slash = lookupPath.lastIndexOf('/');
+          cueDirectories.add(slash >= 0 ? lookupPath.substring(0, slash) : '');
+        } else if (extension == 'log' || extension == 'txt') {
+          neededStems.add(_fileStem(file.name).toLowerCase());
+        }
+      }
+
+      final sidecarScannedByPath = <String, AudioFileInfo>{};
+      final sidecarScannedByUri = <String, AudioFileInfo>{};
+
+      bool isSidecarRelevant(AudioFileInfo file) {
+        if (cueDirectories.isEmpty && neededStems.isEmpty) return false;
+        final lookupPath = _sidecarLookupPath(file);
+        if (cueDirectories.isNotEmpty) {
+          final slash = lookupPath.lastIndexOf('/');
+          final directory = slash >= 0 ? lookupPath.substring(0, slash) : '';
+          if (cueDirectories.contains(directory)) return true;
+        }
+        if (neededStems.isNotEmpty) {
+          if (neededStems.contains(_fileStem(file.name).toLowerCase())) {
+            return true;
+          }
+        }
+        return false;
+      }
+
+      final urisNeedingSparseMetadata = <String>[];
+      final metadataPathsByUri = <String, String>{};
+      final pendingMetadataPlans = <String, MetadataPlan>{};
+      final knownLocations = <String>{};
+
+      var page = firstPage;
+      while (true) {
+        if (!_isAuthoritativeCurrent(authority)) return;
+        processedAnyPage = true;
+        final pageStopwatch = Stopwatch()..start();
+        final pageFiles = page.files;
+        processedFiles += pageFiles.length;
+
+        for (final file in pageFiles) {
+          knownLocations.add(file.uri);
+          final filePath = file.filePath;
+          if (filePath != null) knownLocations.add(filePath);
+          if (isSidecarRelevant(file)) {
+            final lookupPath = _sidecarLookupPath(file);
+            sidecarScannedByPath[lookupPath] = file;
+            sidecarScannedByUri[file.uri] = file;
+          }
+        }
+
+        final expectedRelativeByPath = <String, String>{};
+        final pageRows = <SongEntity>{};
+        for (final file in pageFiles) {
+          final filePath = file.filePath;
+          if (filePath != null) {
+            final relative = relativeFolderPathFor(folderPath, filePath);
+            if (relative != null) {
+              expectedRelativeByPath[filePath] = relative;
+              expectedRelativeByPath[file.uri] = relative;
+            }
+          }
+          pageRows.addAll(rowsByPath[filePath] ?? const []);
+          pageRows.addAll(rowsByPath[file.uri] ?? const []);
+        }
+
+        // Migrate legacy SAF rows to the MediaStore path only for files that
+        // are present in this page, without materializing the rest of the
+        // discovery list.
+        final migratedRows = <SongEntity>[];
+        for (final file in pageFiles) {
+          final targetPath = file.filePath;
+          if (targetPath == null) continue;
+          final legacyRows = legacyRowsByRawPath[targetPath];
+          if (legacyRows == null) continue;
+          for (final song in legacyRows) {
+            if (migratedSongIds.contains(song.id)) continue;
+            final oldKey = (song.filePath, song.startOffsetMs);
+            final newKey = (targetPath, song.startOffsetMs);
+            if (occupiedKeys.contains(newKey) && oldKey != newKey) continue;
+            occupiedKeys.remove(oldKey);
+            removeRowFromIndexes(song);
+            song.filePath = targetPath;
+            song.mediaStoreUri = file.uri;
+            final relative = relativeFolderPathFor(folderPath, targetPath);
+            if (relative != null) song.relativeFolderPath = relative;
+            addRowToIndexes(song);
+            migratedSongIds.add(song.id);
+            migratedRows.add(song);
+          }
+        }
+        if (migratedRows.isNotEmpty) {
+          final migrateStopwatch = Stopwatch()..start();
+          await _songRepository.upsertSongs(migratedRows);
+          baseline?.recordStage(
+            'dbWrite',
+            migrateStopwatch.elapsed,
+            items: migratedRows.length,
+          );
+          devLog(
+            'Migrated ${migratedRows.length} rows to MediaStore paths in $displayName',
+          );
+        }
+
+        final folderPathBackfill = folderPathBackfillFor(
+          songs: pageRows,
+          expectedByFilePath: expectedRelativeByPath,
+        );
+        if (folderPathBackfill.isNotEmpty) {
+          final backfillStopwatch = Stopwatch()..start();
+          await _songRepository.upsertSongs(folderPathBackfill);
+          baseline?.recordStage(
+            'dbWrite',
+            backfillStopwatch.elapsed,
+            items: folderPathBackfill.length,
+          );
+        }
+
+        final pageBatch = <SongEntity>[];
+        final inlineDeletes = <int>[];
+        for (final file in pageFiles) {
+          final discovery = ScanDiscoveryRecord.fromAudioFileInfo(
+            file,
+            sourceType: 'mediastore',
+            volumeId: volumeName,
+          );
+          final lookupKey = discovery.location;
+          final existing =
+              rawExistingMap[lookupKey] ?? existingByContentUri[file.uri];
+          if (existing == null && existingCuePaths.contains(lookupKey)) {
+            continue;
+          }
+          final fingerprintMatches =
+              existing != null &&
+              discovery.matchesStoredFingerprint(
+                storedFileSize: existing.fileSize ?? discovery.fileSize,
+                storedLastModified:
+                    existing.lastModified?.millisecondsSinceEpoch,
+              );
+          final metadataPlan = MetadataPlanner.planForDiscovered(
+            file: file,
+            existing: existing,
+            fingerprintMatches: fingerprintMatches,
+            forceFull: mode == ScanMode.full,
+          );
+          if (metadataPlan.action == MetadataAction.skip) {
+            baseline?.addCounter('metadataSkipped', 1);
+            continue;
+          }
+          final looksLikeAudio =
+              _looksLikeSupportedAudioExtension(file.extension) ||
+              (file.mimeType?.toLowerCase().startsWith('audio/') ?? false) ||
+              (file.duration ?? 0) > 0;
+          if (!looksLikeAudio) continue;
+          if (_shouldIgnoreDiscoveredTrack(
+            fileSizeBytes: discovery.fileSize,
+            durationMs: file.duration,
+            scanPreferences: scanPreferences,
+          )) {
+            if (existing != null) inlineDeletes.add(existing.id);
+            continue;
+          }
+
+          final needsSparseMetadata = metadataPlan.needsExtraction;
+          if (metadataPlan.action == MetadataAction.useIndexed) {
+            baseline?.addCounter('metadataIndexedOnly', 1);
+          } else if (metadataPlan.technicalOnly) {
+            baseline?.addCounter('metadataTechnicalProbe', 1);
+          } else {
+            baseline?.addCounter('metadataFullExtraction', 1);
+            if (metadataPlan.engine == MetadataEngine.rust) {
+              baseline?.addCounter('metadataRustExtraction', 1);
+            }
+          }
+          final preserveExisting = existing != null && fingerprintMatches;
+          final prior = preserveExisting ? existing : null;
+          final fileTitle = file.title?.trim();
+          final fileArtist = file.artist?.trim();
+          final fileAlbum = file.album?.trim();
+          final fileAlbumArtist = file.albumArtist?.trim();
+          final priorArtist = prior == null ? null : prior.artist.trim();
+          final priorAlbum = prior == null ? null : prior.album?.trim();
+          final priorAlbumArtist = prior == null
+              ? null
+              : prior.albumArtist?.trim();
+          final artist = fileArtist != null && fileArtist.isNotEmpty
+              ? fileArtist
+              : priorArtist != null && priorArtist.isNotEmpty
+              ? priorArtist
+              : l10n.unknownArtist;
+          final song = SongEntity()
+            ..filePath = file.filePath ?? file.uri
+            ..mediaStoreUri = file.uri
+            ..title = fileTitle != null && fileTitle.isNotEmpty
+                ? fileTitle
+                : prior != null && prior.title.trim().isNotEmpty
+                ? prior.title
+                : _extractTitleFromFilename(file.name)
+            ..artist = artist
+            ..nativeArtists = file.nativeArtists ?? prior?.nativeArtists
+            ..album = fileAlbum != null && fileAlbum.isNotEmpty
+                ? fileAlbum
+                : priorAlbum != null && priorAlbum.isNotEmpty
+                ? priorAlbum
+                : l10n.unknownAlbum
+            ..albumArtist =
+                fileAlbumArtist != null && fileAlbumArtist.isNotEmpty
+                ? fileAlbumArtist
+                : priorAlbumArtist != null && priorAlbumArtist.isNotEmpty
+                ? priorAlbumArtist
+                : artist
+            ..trackNumber = file.trackNumber ?? prior?.trackNumber ?? 0
+            ..trackTotal = file.trackTotal ?? prior?.trackTotal
+            ..discNumber = file.discNumber ?? prior?.discNumber ?? 1
+            ..discTotal = file.discTotal ?? prior?.discTotal
+            ..durationMs = (file.duration ?? 0) > 0
+                ? file.duration!
+                : (prior?.durationMs ?? 0)
+            ..fileType = file.extension.toUpperCase()
+            ..dateAdded =
+                existing?.dateAdded ??
+                (file.dateAdded != null
+                    ? DateTime.fromMillisecondsSinceEpoch(file.dateAdded!)
+                    : DateTime.now())
+            ..lastModified = DateTime.fromMillisecondsSinceEpoch(
+              discovery.lastModified,
+            )
+            ..folderUri = folderUri
+            ..relativeFolderPath = relativeFolderPathFor(
+              folderPath,
+              file.filePath,
+            )
+            ..fileSize = discovery.fileSize
+            ..albumArtPath = _carriedArtworkPath(
+              existing,
+              lastModified: DateTime.fromMillisecondsSinceEpoch(
+                discovery.lastModified,
+              ),
+              fileSize: discovery.fileSize,
+            )
+            ..bitrate = file.bitrate != null
+                ? AudioMetadataUtils.bitrateFromBitsPerSecond(
+                    int.tryParse(file.bitrate!),
+                  )
+                : prior?.bitrate
+            ..bitDepth = file.bitDepth ?? prior?.bitDepth
+            ..sampleRate = file.sampleRate ?? prior?.sampleRate
+            ..genre = file.genre?.trim().isNotEmpty == true
+                ? file.genre!.trim()
+                : prior?.genre
+            ..year = file.year ?? prior?.year
+            ..ripper = existing?.ripper
+            ..readMode = existing?.readMode
+            ..accurateRip = existing?.accurateRip
+            ..metadataComplete = prior?.metadataComplete ?? false
+            ..metadataInspection = prior != null
+                ? MetadataPlanner.effectiveInspectionMask(prior)
+                : 0
+            ..metadataFailureCount = prior?.metadataFailureCount ?? 0
+            ..metadataLastAttempt = prior?.metadataLastAttempt
+            ..metadataVersion = prior?.metadataVersion ?? 0;
+          if (existing != null) {
+            song.id = existing.id;
+            _preserveArtistTagsAndLocalEdits(song, existing);
+            modifiedSongs++;
+          } else {
+            newSongs++;
+          }
+          if (metadataPlan.action == MetadataAction.useIndexed) {
+            MetadataMergePolicy.markIndexed(song, file: file);
+            song.metadataVersion = kCurrentTrackMetadataVersion;
+          }
+          pageBatch.add(song);
+          if (needsSparseMetadata) {
+            urisNeedingSparseMetadata.add(file.uri);
+            metadataPathsByUri[file.uri] = song.filePath;
+            pendingMetadataPlans[file.uri] = metadataPlan;
+          }
+        }
+
+        _logScanTiming(
+          displayName,
+          'diff/build entities (${pageFiles.length})',
+          pageStopwatch.elapsed,
+        );
+        baseline?.recordStage(
+          'diff',
+          pageStopwatch.elapsed,
+          items: pageFiles.length,
         );
 
-    final finalCount = await _songRepository.countSongsInFolder(folderUri);
-    await _folderRepository.updateFolderScanInfo(folderUri, finalCount);
+        if (inlineDeletes.isNotEmpty) {
+          final deleteStopwatch = Stopwatch()..start();
+          await _songRepository.deleteSongsByIds(inlineDeletes);
+          baseline?.recordStage(
+            'dbWrite',
+            deleteStopwatch.elapsed,
+            items: inlineDeletes.length,
+          );
+          deletedSongs += inlineDeletes.length;
+        }
+        if (pageBatch.isNotEmpty) {
+          final writeStopwatch = Stopwatch()..start();
+          await _songRepository.upsertSongs(pageBatch);
+          _logScanTiming(
+            displayName,
+            'MediaStore page upsert (${pageBatch.length})',
+            writeStopwatch.elapsed,
+          );
+          baseline?.recordStage(
+            'dbWrite',
+            writeStopwatch.elapsed,
+            items: pageBatch.length,
+          );
+          baseline?.markBatchCommitted(
+            pageBatch.length,
+            availableTracks: processedFiles,
+          );
+        }
 
-    _runDetachedScanTask(
-      displayName,
-      'sidecar metadata',
-      () => _enrichMediaStoreSidecarsInBackground(
-        folderPath: folderPath,
-        folderUri: folderUri,
-        displayName: displayName,
-        mediaStoreFiles: mediaStoreFiles,
-        scanPreferences: scanPreferences,
-        sparseMetadata: sparseMetadata,
-        volumeName: volumeName,
-      ),
-    );
-    _runDetachedScanTask(
-      displayName,
-      'playlist sync',
-      () => _syncPlaylistSourcesForFolder(
-        folderUri,
-        scanPreferences,
-        scanRootPath: folderPath,
-      ),
-    );
+        baseline
+          ?..setCounter('discovered', processedFiles)
+          ..setCounter('existingTracks', existingSongs.length)
+          ..setCounter('inserted', newSongs)
+          ..setCounter('modified', modifiedSongs)
+          ..setCounter('deleted', deletedSongs)
+          ..setCounter('metadataRequested', urisNeedingSparseMetadata.length);
 
-    _logScanTiming(
-      displayName,
-      'foreground scan total',
-      totalStopwatch.elapsed,
-    );
+        if (!page.done) {
+          yield ScanProgress(
+            songsFound: processedFiles,
+            totalFiles: 0,
+            filesProcessed: processedFiles,
+            currentFolder: displayName,
+            scanEngine: scanEngine,
+            phase: 'Discovering and committing',
+            newSongs: newSongs,
+            modifiedSongs: modifiedSongs,
+            deletedSongs: deletedSongs,
+            availableTracks: processedFiles,
+            stage: ScanStage.discovering,
+            isComplete: false,
+          );
+          if (!_isAuthoritativeCurrent(authority)) return;
+          final fetchStopwatch = Stopwatch()..start();
+          page = await session!.nextPage(limit: _discoveryPageSize);
+          discoveryObservedComplete =
+              discoveryObservedComplete && page.complete;
+          discoveryRootAccessible =
+              discoveryRootAccessible && page.rootAccessible;
+          _logScanTiming(
+            displayName,
+            'MediaStore audio page (${page.files.length})',
+            fetchStopwatch.elapsed,
+          );
+          baseline?.recordStage(
+            'platformTransfer',
+            fetchStopwatch.elapsed,
+            items: page.files.length,
+          );
+          continue;
+        }
 
-    yield ScanProgress(
-      songsFound: finalCount,
-      totalFiles: mediaStoreFiles.length,
-      filesProcessed: mediaStoreFiles.length,
-      currentFolder: displayName,
-      scanEngine: scanEngine,
-      newSongs: newSongs,
-      modifiedSongs: modifiedSongs,
-      deletedSongs: deletedSongs,
-      isComplete: true,
-    );
+        discoveryComplete =
+            discoveryObservedComplete && discoveryRootAccessible;
+        if (!discoveryComplete) {
+          baseline?.addCounter('partialDiscovery');
+        }
+        baseline
+          ?..setCounter(
+            'discoveryComplete',
+            discoveryComplete ? 1 : 0,
+          )
+          ..setCounter(
+            'reconciliationComplete',
+            discoveryObservedComplete ? 1 : 0,
+          );
+        break;
+      }
+
+      if (!_isAuthoritativeCurrent(authority)) return;
+
+      if (discoveryComplete) {
+        final unresolvedRows = <SongEntity>[];
+        for (final song in activeExisting) {
+          if (_isSafUri(song.filePath)) continue;
+          final mediaStoreUri = song.mediaStoreUri;
+          final isKnown =
+              knownLocations.contains(song.filePath) ||
+              (mediaStoreUri != null &&
+                  mediaStoreUri.isNotEmpty &&
+                  knownLocations.contains(mediaStoreUri));
+          if (!isKnown) unresolvedRows.add(song);
+        }
+        final idsToDelete = await _confirmMediaStoreDeletions(
+          folderUri,
+          folderPath,
+          unresolvedRows,
+          authority: authority,
+        );
+        if (!_isAuthoritativeCurrent(authority)) return;
+        if (idsToDelete.isNotEmpty) {
+          final deleteStopwatch = Stopwatch()..start();
+          await _songRepository.deleteSongsByIds(idsToDelete);
+          baseline?.recordStage(
+            'dbWrite',
+            deleteStopwatch.elapsed,
+            items: idsToDelete.length,
+          );
+          deletedSongs += idsToDelete.length;
+        }
+      }
+
+      baseline
+        ?..setCounter('discovered', processedFiles)
+        ..setCounter('existingTracks', existingSongs.length)
+        ..setCounter('inserted', newSongs)
+        ..setCounter('modified', modifiedSongs)
+        ..setCounter('deleted', deletedSongs)
+        ..setCounter('metadataRequested', urisNeedingSparseMetadata.length);
+
+      yield ScanProgress(
+        songsFound: processedFiles,
+        totalFiles: processedFiles,
+        filesProcessed: processedFiles,
+        currentFolder: displayName,
+        scanEngine: scanEngine,
+        phase: 'Finishing up',
+        newSongs: newSongs,
+        modifiedSongs: modifiedSongs,
+        deletedSongs: deletedSongs,
+        availableTracks: processedFiles,
+        stage: ScanStage.finalizing,
+        isComplete: false,
+      );
+
+      final Future<void> sparseMetadata = urisNeedingSparseMetadata.isEmpty
+          ? Future<void>.value()
+          : _runDetachedScanTask(
+              displayName,
+              'sparse metadata',
+              () => _extractSparseMetadataInBackground(
+                urisNeedingSparseMetadata,
+                folderUri,
+                displayName,
+                filePathsByUri: metadataPathsByUri,
+                plansByUri: pendingMetadataPlans,
+                baseline: baseline,
+              ),
+              trace: baseline,
+            );
+
+      final finalCount = await _songRepository.countSongsInFolder(folderUri);
+      await _folderRepository.updateFolderScanInfo(folderUri, finalCount);
+
+      _runDetachedScanTask(
+        displayName,
+        'sidecar metadata',
+        () => _enrichMediaStoreSidecarsInBackground(
+          folderPath: folderPath,
+          folderUri: folderUri,
+          displayName: displayName,
+          mediaStoreFiles: const [],
+          scannedAudioByPath: sidecarScannedByPath,
+          scannedAudioByUri: sidecarScannedByUri,
+          nonAudioFiles: nonAudioMaps,
+          scanPreferences: scanPreferences,
+          sparseMetadata: sparseMetadata,
+          volumeName: volumeName,
+          baseline: baseline,
+        ),
+        trace: baseline,
+      );
+
+      _runDetachedScanTask(
+        displayName,
+        'playlist sync',
+        () => _syncPlaylistSourcesForFolder(
+          folderUri,
+          scanPreferences,
+          scanRootPath: folderPath,
+        ),
+        trace: baseline,
+      );
+
+      if (discoveryComplete && _isAuthoritativeCurrent(authority)) {
+        authority?.markAuthoritative();
+      }
+      _logScanTiming(
+        displayName,
+        'MediaStore scan total',
+        totalStopwatch.elapsed,
+      );
+      baseline?.setOutcome('completed');
+      final scannedCount = processedFiles;
+      final enriching = hasPendingBackgroundTasks;
+      yield ScanProgress(
+        songsFound: finalCount,
+        totalFiles: scannedCount,
+        filesProcessed: scannedCount,
+        currentFolder: displayName,
+        scanEngine: scanEngine,
+        newSongs: newSongs,
+        modifiedSongs: modifiedSongs,
+        deletedSongs: deletedSongs,
+        availableTracks: finalCount,
+        backgroundTasksRunning: enriching,
+        enrichmentRunning: enriching,
+        stage: enriching ? ScanStage.enriching : ScanStage.completed,
+        outcome: ScanOutcome.completed,
+        isComplete: true,
+      );
+    } catch (e, st) {
+      devLog('MediaStore paged scan failed for $displayName: $e\n$st');
+      await closeSession();
+      if (!processedAnyPage && _isAuthoritativeCurrent(authority)) {
+        yield* _scanFolderAndroid(
+          folderUri,
+          displayName,
+          scanPreferences,
+          deferMetadata: !deepScan,
+          mode: mode,
+          baseline: baseline,
+          authority: authority,
+        );
+        return;
+      }
+      baseline?.setOutcome('failed');
+      final issue = classifyScanIssue(e, folderName: displayName);
+      yield ScanProgress(
+        songsFound: processedFiles,
+        totalFiles: processedFiles,
+        filesProcessed: processedFiles,
+        currentFolder: displayName,
+        scanEngine: scanEngine,
+        phase: 'Finishing up',
+        newSongs: newSongs,
+        modifiedSongs: modifiedSongs,
+        deletedSongs: deletedSongs,
+        availableTracks: processedFiles,
+        unavailable: true,
+        unavailableMessage: issue.message,
+        issues: [issue],
+        stage: ScanStage.completed,
+        outcome: ScanOutcome.failed,
+        isComplete: true,
+      );
+    } finally {
+      await closeSession();
+    }
   }
 
   Future<List<int>> _confirmMediaStoreDeletions(
     String folderUri,
     String folderPath,
-    List<SongEntity> unmatchedRows,
-  ) async {
+    List<SongEntity> unmatchedRows, {
+    ScanToken? authority,
+  }) async {
     if (unmatchedRows.isEmpty || !_isSafUri(folderUri)) return [];
+    if (!_isAuthoritativeCurrent(authority)) return [];
     final segments = Uri.parse(folderUri).pathSegments;
     if (segments.length != 2 || segments.first != 'tree') return [];
     final treePath = _rawPathFromStorageDocId(segments[1], isTree: true);
@@ -1106,47 +1889,80 @@ class LibraryScannerService {
       (candidates[path] ??= []).add(song.id);
     }
     for (final path in candidates.keys.toList()) {
-      if (_isCancelled) return [];
+      if (!_isAuthoritativeCurrent(authority)) return [];
       if (await File(path).exists()) candidates.remove(path);
     }
     if (candidates.isEmpty) return [];
 
+    SafAudioScanSession? session;
     try {
-      final tree = await _musicFolderService.scanFolderDetailed(
+      session = await _musicFolderService.startSafAudioScan(
         folderUri,
         filterNonMusicFilesAndFolders: false,
       );
-      if (!tree.rootAccessible || !tree.complete) return [];
-      for (final file in tree.files) {
-        final path = rawPathFromSafUri(file.uri);
-        if (!_isDocumentInTree(file.uri, folderUri) ||
-            path == null ||
-            !path.startsWith(prefix)) {
-          return [];
+      var rootAccessible = true;
+      var complete = true;
+      while (true) {
+        if (!_isAuthoritativeCurrent(authority)) return [];
+        final page = await session.nextPage(limit: _discoveryPageSize);
+        rootAccessible = rootAccessible && page.rootAccessible;
+        complete = complete && page.complete;
+        for (final file in page.files) {
+          final path = rawPathFromSafUri(file.uri);
+          if (!_isDocumentInTree(file.uri, folderUri) ||
+              path == null ||
+              !path.startsWith(prefix) ||
+              !complete) {
+            return [];
+          }
+          candidates.remove(path);
         }
-        candidates.remove(path);
+        if (page.done) break;
+      }
+      if (!rootAccessible || !complete || !_isAuthoritativeCurrent(authority)) {
+        return [];
       }
       return candidates.values.expand((ids) => ids).toList();
     } catch (e) {
       devLog('Could not confirm MediaStore deletions for $folderUri: $e');
       return [];
+    } finally {
+      try {
+        await session?.close();
+      } catch (_) {}
     }
   }
 
   Future<void> _extractSparseMetadataInBackground(
     List<String> contentUris,
     String folderUri,
-    String displayName,
-  ) async {
+    String displayName, {
+    Map<String, String> filePathsByUri = const {},
+    Map<String, MetadataPlan> plansByUri = const {},
+    ScanBaselineTrace? baseline,
+  }) async {
     final metadataBatchSize = _recommendedMetadataBatchSize(contentUris.length);
-    final metadataChunks = _chunkList(contentUris, metadataBatchSize);
-    final songsByUri = await _songRepository.getSongEntitiesByFolder(folderUri);
+    final token = _scanCancellation;
+    final dbLoadStopwatch = Stopwatch()..start();
+    final rawSongs = await _songRepository.getRawSongEntitiesByFilePaths([
+      for (final uri in contentUris) filePathsByUri[uri] ?? uri,
+    ]);
+    baseline?.recordStage(
+      'dbLookup',
+      dbLoadStopwatch.elapsed,
+      items: rawSongs.length,
+    );
+    final rowsByPath = {for (final s in rawSongs) s.filePath: s};
     final pathMap = <String, SongEntity>{};
     // MediaStore content URIs carry no filesystem path the Rust fallback
     // could use; hand it the row's raw path so retries read the file
     // directly instead of staging a full copy through the cache.
     final rawPathByUri = <String, String>{};
-    for (final s in songsByUri) {
+    for (final uri in contentUris) {
+      final row = rowsByPath[filePathsByUri[uri] ?? uri];
+      if (row != null) pathMap[uri] = row;
+    }
+    for (final s in rawSongs) {
       pathMap[s.filePath] = s;
       final mediaStoreUri = s.mediaStoreUri;
       if (mediaStoreUri != null && mediaStoreUri.isNotEmpty) {
@@ -1158,72 +1974,77 @@ class LibraryScannerService {
       }
     }
 
-    for (final chunkUris in metadataChunks) {
-      if (_isCancelled) break;
+    for (var start = 0; start < contentUris.length; start += metadataBatchSize) {
+      if (_isCancelled || token.isCancelled) break;
+      final end = (start + metadataBatchSize).clamp(0, contentUris.length);
+      final chunkUris = contentUris.sublist(start, end);
 
       final stopwatch = Stopwatch()..start();
       final metadataList = await _fetchMetadataChunk(
         chunkUris,
         rawPathByUri: rawPathByUri,
+        plansByUri: plansByUri,
+        priority: ExtractionPriority.enrichment,
+        token: token,
       );
+      if (_isCancelled || token.isCancelled) break;
       _logScanTiming(
         displayName,
         'sparse metadata chunk ${chunkUris.length}',
         stopwatch.elapsed,
       );
-      if (metadataList == null) continue;
+      baseline?.recordStage(
+        'metadataExtraction',
+        stopwatch.elapsed,
+        items: chunkUris.length,
+      );
 
+      final metadataByUri = <String, AudioFileInfo>{
+        if (metadataList != null)
+          for (final meta in metadataList) meta.uri: meta,
+      };
       final updateBatch = <SongEntity>[];
+      var successCount = 0;
+      var failureCount = 0;
 
-      for (final meta in metadataList) {
-        final existing = pathMap[meta.uri];
+      for (final uri in chunkUris) {
+        if (_isCancelled || token.isCancelled) break;
+        final existing = pathMap[uri];
         if (existing == null) continue;
-
-        existing.sampleRate = meta.sampleRate ?? existing.sampleRate;
-        existing.bitDepth = meta.bitDepth ?? existing.bitDepth;
-        if ((existing.durationMs ?? 0) <= 0) {
-          existing.durationMs = meta.duration ?? existing.durationMs;
+        final plan =
+            plansByUri[uri] ??
+            MetadataPlanner.fullExtractionFor(existing.fileType);
+        final meta = metadataByUri[uri];
+        final success =
+            meta != null &&
+            MetadataMergePolicy.applyExtraction(
+              song: existing,
+              meta: meta,
+              plan: plan,
+              fingerprintUnchanged: true,
+            );
+        if (success) {
+          successCount++;
+        } else if (!_isCancelled && !token.isCancelled) {
+          MetadataMergePolicy.markFailure(song: existing, plan: plan);
+          failureCount++;
         }
-        if (existing.bitrate == null && meta.bitrate != null) {
-          existing.bitrate = AudioMetadataUtils.bitrateFromBitsPerSecond(
-            int.tryParse(meta.bitrate!),
-          );
-        }
-        applyTrackTotals(existing, meta);
-        if (!existing.hasLocalEdits) {
-          existing.discNumber = meta.discNumber ?? existing.discNumber;
-          existing.albumArtist = (meta.albumArtist?.trim().isNotEmpty ?? false)
-              ? meta.albumArtist!.trim()
-              : existing.albumArtist;
-          // Synthesized fallback rows (unindexed DSD/WavPack) start with
-          // empty text and filename-derived titles; fill from real tags.
-          if (existing.title.trim().isEmpty &&
-              (meta.title?.trim().isNotEmpty ?? false)) {
-            existing.title = meta.title!.trim();
-          }
-          final nativeArtists = meta.nativeArtists;
-          final hasRepeatedArtistTags = (nativeArtists?.length ?? 0) > 1;
-          if ((existing.artist.trim().isEmpty || hasRepeatedArtistTags) &&
-              (meta.artist?.trim().isNotEmpty ?? false)) {
-            existing.artist = meta.artist!.trim();
-          }
-          if ((existing.album ?? '').trim().isEmpty &&
-              (meta.album?.trim().isNotEmpty ?? false)) {
-            existing.album = meta.album!.trim();
-          }
-          existing.trackNumber = meta.trackNumber ?? existing.trackNumber;
-          existing.genre = (meta.genre?.trim().isNotEmpty ?? false)
-              ? meta.genre!.trim()
-              : existing.genre;
-          existing.year = meta.year ?? existing.year;
-          existing.nativeArtists = nativeArtists ?? existing.nativeArtists;
-        }
-        existing.metadataComplete = true;
         updateBatch.add(existing);
       }
 
+      if (_isCancelled || token.isCancelled) break;
       if (updateBatch.isNotEmpty) {
+        final writeStopwatch = Stopwatch()..start();
         await _songRepository.upsertSongs(updateBatch);
+        baseline?.recordStage(
+          'dbWrite',
+          writeStopwatch.elapsed,
+          items: updateBatch.length,
+        );
+        baseline?.addCounter('metadataUpdated', successCount);
+        if (failureCount > 0) {
+          baseline?.addCounter('metadataFailed', failureCount);
+        }
       }
     }
   }
@@ -1232,43 +2053,61 @@ class LibraryScannerService {
     required String folderPath,
     required String folderUri,
     required String displayName,
-    required List<AudioFileInfo> mediaStoreFiles,
+    List<AudioFileInfo> mediaStoreFiles = const [],
+    Map<String, AudioFileInfo>? scannedAudioByPath,
+    Map<String, AudioFileInfo>? scannedAudioByUri,
+    List<Map<String, dynamic>>? nonAudioFiles,
     required LibraryScanPreferences scanPreferences,
     required Future<void> sparseMetadata,
     String? volumeName,
+    ScanBaselineTrace? baseline,
   }) async {
-    if (_isCancelled || mediaStoreFiles.isEmpty) return;
-
-    List<Map<String, dynamic>> nonAudioFiles;
-    try {
-      final stopwatch = Stopwatch()..start();
-      nonAudioFiles = await _musicFolderService.queryMediaStoreNonAudio([
-        folderPath,
-      ], volumeName: volumeName);
-      _logScanTiming(
-        displayName,
-        'MediaStore non-audio query',
-        stopwatch.elapsed,
-      );
-    } catch (e) {
-      devLog('MediaStore non-audio query failed for $displayName: $e');
+    if (_isCancelled) return;
+    if (mediaStoreFiles.isEmpty &&
+        (scannedAudioByPath == null || scannedAudioByPath.isEmpty) &&
+        (scannedAudioByUri == null || scannedAudioByUri.isEmpty)) {
       return;
     }
 
-    if (_isCancelled || nonAudioFiles.isEmpty) return;
+    List<Map<String, dynamic>> resolvedNonAudio;
+    if (nonAudioFiles != null) {
+      resolvedNonAudio = nonAudioFiles;
+    } else {
+      try {
+        final stopwatch = Stopwatch()..start();
+        resolvedNonAudio = await _musicFolderService.queryMediaStoreNonAudio([
+          folderPath,
+        ], volumeName: volumeName);
+        _logScanTiming(
+          displayName,
+          'MediaStore non-audio query',
+          stopwatch.elapsed,
+        );
+        baseline?.recordStage(
+          'platformTransfer',
+          stopwatch.elapsed,
+          items: resolvedNonAudio.length,
+        );
+      } catch (e) {
+        devLog('MediaStore non-audio query failed for $displayName: $e');
+        return;
+      }
+    }
 
-    final scannedByPath = <String, AudioFileInfo>{};
-    final scannedByUri = <String, AudioFileInfo>{};
+    if (_isCancelled || resolvedNonAudio.isEmpty) return;
+
+    final scannedByPath = <String, AudioFileInfo>{...?scannedAudioByPath};
+    final scannedByUri = <String, AudioFileInfo>{...?scannedAudioByUri};
     for (final file in mediaStoreFiles) {
       if (file.filePath != null) scannedByPath[file.filePath!] = file;
       scannedByUri[file.uri] = file;
     }
 
-    final cueFilesForParsing = nonAudioFiles
+    final cueFilesForParsing = resolvedNonAudio
         .where((f) => (f['extension'] as String?)?.toLowerCase() == 'cue')
         .map(_audioInfoFromNonAudioMap)
         .toList();
-    final logFilesForParsing = nonAudioFiles
+    final logFilesForParsing = resolvedNonAudio
         .where((f) {
           final ext = (f['extension'] as String?)?.toLowerCase() ?? '';
           return ext == 'log' || ext == 'txt';
@@ -1284,6 +2123,11 @@ class LibraryScannerService {
         ? await _parseLogFilesAndroid(logFilesForParsing, scannedByPath)
         : <String, RipLog>{};
     _logScanTiming(displayName, 'CUE/log parse', sidecarStopwatch.elapsed);
+    baseline?.recordStage(
+      'sidecar',
+      sidecarStopwatch.elapsed,
+      items: cueFilesForParsing.length + logFilesForParsing.length,
+    );
 
     if (cueMap.isEmpty && logMap.isEmpty) return;
 
@@ -1292,8 +2136,15 @@ class LibraryScannerService {
     await sparseMetadata;
     if (_isCancelled) return;
 
-    final existingSongs = await _songRepository.getSongEntitiesByFolder(
-      folderUri,
+    final dbLoadStopwatch = Stopwatch()..start();
+    final sidecarPaths = <String>{...cueMap.keys, ...logMap.keys};
+    final existingSongs = await _songRepository.getSongEntitiesByFilePaths(
+      sidecarPaths,
+    );
+    baseline?.recordStage(
+      'dbLookup',
+      dbLoadStopwatch.elapsed,
+      items: existingSongs.length,
     );
     final rawExistingMap = <String, SongEntity>{};
     for (final song in existingSongs) {
@@ -1314,6 +2165,26 @@ class LibraryScannerService {
 
       final rawExisting = rawExistingMap[audioPath];
       if (rawExisting != null) idsToDelete.add(rawExisting.id);
+
+      // CUE tracks with no per-track/sheet performer inherit the audio file's
+      // individual artist tags. MediaStore's indexed row only exposes a single
+      // display artist, so resolve that detached sidecar detail with Rust
+      // while keeping the initial playable insertion free of file opens.
+      final needsFileArtists =
+          entry.value.tracks.any((track) => track.performer.trim().isEmpty) &&
+          (rawExisting?.nativeArtists ?? file.nativeArtists) == null;
+      if (needsFileArtists) {
+        final rust = await extractRustMetadataForUri(
+          audioPath,
+          folderService: _musicFolderService,
+          rawPath: rawPathFromFileUri(audioPath),
+          extensionHint: file.extension,
+          allowStaging: () => !_isCancelled,
+        );
+        if (rust != null && rawExisting != null) {
+          rawExisting.nativeArtists = rust.artists;
+        }
+      }
 
       final cueExistingMap = <String, SongEntity>{};
       final cueTracksInDb = existingSongs.where(
@@ -1361,10 +2232,22 @@ class LibraryScannerService {
     }
 
     if (idsToDelete.isNotEmpty) {
+      final deleteStopwatch = Stopwatch()..start();
       await _songRepository.deleteSongsByIds(idsToDelete);
+      baseline?.recordStage(
+        'dbWrite',
+        deleteStopwatch.elapsed,
+        items: idsToDelete.length,
+      );
     }
     if (entitiesToUpsert.isNotEmpty) {
+      final writeStopwatch = Stopwatch()..start();
       await _songRepository.upsertSongs(entitiesToUpsert);
+      baseline?.recordStage(
+        'dbWrite',
+        writeStopwatch.elapsed,
+        items: entitiesToUpsert.length,
+      );
     }
 
     final finalCount = await _songRepository.countSongsInFolder(folderUri);
@@ -1385,8 +2268,14 @@ class LibraryScannerService {
     required int deletedSongs,
     required Stopwatch totalStopwatch,
     required LibraryScanPreferences scanPreferences,
+    Map<String, MetadataPlan> metadataPlansByUri = const {},
     required String? unavailableMessage,
+    ScanBaselineTrace? baseline,
+    ScanToken? authority,
   }) async* {
+    if (!_isAuthoritativeCurrent(authority)) return;
+    const scanEngine = 'SAF (instant)';
+    baseline?.markEngine(scanEngine);
     final newBatch = <SongEntity>[];
     for (final uri in urisToProcess) {
       if (existingMap.containsKey(uri)) continue; // already visible
@@ -1426,11 +2315,24 @@ class LibraryScannerService {
     }
 
     if (newBatch.isNotEmpty) {
+      final writeStopwatch = Stopwatch()..start();
       await _songRepository.upsertSongs(newBatch);
+      baseline?.recordStage(
+        'dbWrite',
+        writeStopwatch.elapsed,
+        items: newBatch.length,
+      );
+      baseline?.markBatchCommitted(newBatch.length);
     }
 
-    const scanEngine = 'SAF (instant)';
     final newSongs = newBatch.length;
+    baseline
+      ?..setCounter('discovered', totalFiles)
+      ..setCounter('existingTracks', existingMap.length)
+      ..setCounter('inserted', newSongs)
+      ..setCounter('modified', 0)
+      ..setCounter('deleted', deletedSongs)
+      ..setCounter('metadataRequested', urisToProcess.length);
     yield ScanProgress(
       songsFound: initialSongCount + newBatch.length,
       totalFiles: totalFiles,
@@ -1440,6 +2342,9 @@ class LibraryScannerService {
       phase: 'Upserting songs',
       newSongs: newSongs,
       deletedSongs: deletedSongs,
+      availableTracks: initialSongCount + newBatch.length,
+      stage: ScanStage.discovering,
+      outcome: ScanOutcome.running,
       isComplete: false,
     );
 
@@ -1453,7 +2358,10 @@ class LibraryScannerService {
           folderUri: folderUri,
           displayName: displayName,
           scanPreferences: scanPreferences,
+          metadataPlansByUri: metadataPlansByUri,
+          baseline: baseline,
         ),
+        trace: baseline,
       ),
     );
 
@@ -1465,10 +2373,22 @@ class LibraryScannerService {
         displayName,
         'SAF playlist sync',
         () => _syncPlaylistSourcesForFolder(folderUri, scanPreferences),
+        trace: baseline,
       ),
     );
 
+    if (!_isAuthoritativeCurrent(authority)) return;
+    authority?.markAuthoritative();
     _logScanTiming(displayName, 'SAF scan total', totalStopwatch.elapsed);
+    baseline?.setOutcome('completed');
+    final enriching = hasPendingBackgroundTasks;
+    final issue = unavailableMessage == null
+        ? null
+        : ScanIssue(
+            kind: ScanIssueKind.incomplete,
+            message: unavailableMessage,
+            folderName: displayName,
+          );
 
     yield ScanProgress(
       songsFound: finalCount,
@@ -1478,6 +2398,14 @@ class LibraryScannerService {
       scanEngine: scanEngine,
       newSongs: newSongs,
       deletedSongs: deletedSongs,
+      availableTracks: finalCount,
+      backgroundTasksRunning: enriching,
+      enrichmentRunning: enriching,
+      stage: enriching ? ScanStage.enriching : ScanStage.completed,
+      outcome: issue == null
+          ? ScanOutcome.completed
+          : ScanOutcome.completedWithErrors,
+      issues: issue == null ? const [] : [issue],
       isComplete: true,
       unavailable: unavailableMessage != null,
       unavailableMessage: unavailableMessage,
@@ -1492,95 +2420,127 @@ class LibraryScannerService {
     required String folderUri,
     required String displayName,
     required LibraryScanPreferences scanPreferences,
+    Map<String, MetadataPlan> metadataPlansByUri = const {},
+    ScanBaselineTrace? baseline,
   }) async {
     if (uris.isEmpty) return;
 
     final metadataBatchSize = _recommendedMetadataBatchSize(uris.length);
-    final metadataChunks = _chunkList(uris, metadataBatchSize);
 
-    final songsByUri = await _songRepository.getSongEntitiesByFolder(folderUri);
+    final dbLoadStopwatch = Stopwatch()..start();
+    final rawSongs = await _songRepository.getRawSongEntitiesByFilePaths(uris);
+    baseline?.recordStage(
+      'dbLookup',
+      dbLoadStopwatch.elapsed,
+      items: rawSongs.length,
+    );
     final pathMap = <String, SongEntity>{};
-    for (final s in songsByUri) {
+    for (final s in rawSongs) {
       if (s.startOffsetMs == null) pathMap[s.filePath] = s;
     }
+    final plansByUri = <String, MetadataPlan>{};
+    for (final uri in uris) {
+      final song = pathMap[uri];
+      if (song == null) continue;
+      final provided = metadataPlansByUri[uri];
+      final plan = provided != null && provided.needsExtraction
+          ? provided
+          : MetadataPlanner.planForExisting(song);
+      if (plan.needsExtraction) plansByUri[uri] = plan;
+    }
+    final activeUris = uris.where(plansByUri.containsKey).toList();
+    final token = _scanCancellation;
 
-    for (final chunkUris in metadataChunks) {
-      if (_isCancelled) break;
+    for (var start = 0; start < activeUris.length; start += metadataBatchSize) {
+      if (_isCancelled || token.isCancelled) break;
+      final end = (start + metadataBatchSize).clamp(0, activeUris.length);
+      final chunkUris = activeUris.sublist(start, end);
 
       final stopwatch = Stopwatch()..start();
-      final metadataList = await _fetchMetadataChunk(chunkUris);
+      final metadataList = await _fetchMetadataChunk(
+        chunkUris,
+        plansByUri: plansByUri,
+        priority: ExtractionPriority.enrichment,
+        token: token,
+      );
+      if (_isCancelled || token.isCancelled) break;
       _logScanTiming(
         displayName,
         'deferred metadata chunk ${chunkUris.length}',
         stopwatch.elapsed,
       );
-      if (metadataList == null) continue;
+      baseline?.recordStage(
+        'metadataExtraction',
+        stopwatch.elapsed,
+        items: chunkUris.length,
+      );
 
-      final metadataByUri = {for (final m in metadataList) m.uri: m};
+      final metadataByUri = <String, AudioFileInfo>{
+        if (metadataList != null)
+          for (final m in metadataList) m.uri: m,
+      };
       final updateBatch = <SongEntity>[];
       final idsToDelete = <int>[];
+      var successCount = 0;
+      var failureCount = 0;
 
       for (final uri in chunkUris) {
-        final meta = metadataByUri[uri];
-        if (meta == null) continue;
+        if (_isCancelled || token.isCancelled) break;
         final existing = pathMap[uri];
         if (existing == null) continue;
+        final plan = plansByUri[uri]!;
+        final meta = metadataByUri[uri];
 
         // Duration is now known: apply the full ignore filter.
-        if (_shouldIgnoreDiscoveredTrack(
-          fileSizeBytes: existing.fileSize,
-          durationMs: meta.duration,
-          scanPreferences: scanPreferences,
-        )) {
+        if (meta != null &&
+            _shouldIgnoreDiscoveredTrack(
+              fileSizeBytes: existing.fileSize,
+              durationMs: meta.duration,
+              scanPreferences: scanPreferences,
+            )) {
           idsToDelete.add(existing.id);
           continue;
         }
 
-        // Technical fields are never user-edited; always refresh.
-        existing.durationMs = meta.duration ?? existing.durationMs;
-        existing.bitrate = meta.bitrate != null
-            ? AudioMetadataUtils.bitrateFromBitsPerSecond(
-                int.tryParse(meta.bitrate!),
-              )
-            : existing.bitrate;
-        existing.bitDepth = meta.bitDepth ?? existing.bitDepth;
-        existing.sampleRate = meta.sampleRate ?? existing.sampleRate;
-        applyTrackTotals(existing, meta);
-        existing.metadataComplete =
-            existing.metadataComplete ||
-            (meta.sampleRate != null && meta.bitDepth != null);
-
-        // Text fields respect manual edits.
-        if (!existing.hasLocalEdits) {
-          if (meta.title?.trim().isNotEmpty ?? false) {
-            existing.title = meta.title!.trim();
-          }
-          if (meta.artist?.trim().isNotEmpty ?? false) {
-            existing.artist = meta.artist!.trim();
-          }
-          if (meta.album?.trim().isNotEmpty ?? false) {
-            existing.album = meta.album!.trim();
-          }
-          existing.albumArtist = (meta.albumArtist?.trim().isNotEmpty ?? false)
-              ? meta.albumArtist!.trim()
-              : existing.artist;
-          existing.trackNumber = meta.trackNumber ?? existing.trackNumber;
-          existing.discNumber = meta.discNumber ?? existing.discNumber;
-          existing.genre = (meta.genre?.trim().isNotEmpty ?? false)
-              ? meta.genre!.trim()
-              : existing.genre;
-          existing.year = meta.year ?? existing.year;
-          existing.nativeArtists = meta.nativeArtists ?? existing.nativeArtists;
+        final success =
+            meta != null &&
+            MetadataMergePolicy.applyExtraction(
+              song: existing,
+              meta: meta,
+              plan: plan,
+              fingerprintUnchanged: true,
+            );
+        if (success) {
+          successCount++;
+        } else if (!_isCancelled && !token.isCancelled) {
+          MetadataMergePolicy.markFailure(song: existing, plan: plan);
+          failureCount++;
         }
-
         updateBatch.add(existing);
       }
 
+      if (_isCancelled || token.isCancelled) break;
       if (idsToDelete.isNotEmpty) {
+        final deleteStopwatch = Stopwatch()..start();
         await _songRepository.deleteSongsByIds(idsToDelete);
+        baseline?.recordStage(
+          'dbWrite',
+          deleteStopwatch.elapsed,
+          items: idsToDelete.length,
+        );
       }
       if (updateBatch.isNotEmpty) {
+        final writeStopwatch = Stopwatch()..start();
         await _songRepository.upsertSongs(updateBatch);
+        baseline?.recordStage(
+          'dbWrite',
+          writeStopwatch.elapsed,
+          items: updateBatch.length,
+        );
+        baseline?.addCounter('metadataUpdated', successCount);
+        if (failureCount > 0) {
+          baseline?.addCounter('metadataFailed', failureCount);
+        }
       }
     }
 
@@ -1594,10 +2554,13 @@ class LibraryScannerService {
     LibraryScanPreferences scanPreferences, {
     bool deferMetadata = false,
     ScanMode mode = ScanMode.quick,
+    ScanBaselineTrace? baseline,
+    ScanToken? authority,
   }) async* {
-    if (_isCancelled) return;
+    if (!_isAuthoritativeCurrent(authority)) return;
     final totalStopwatch = Stopwatch()..start();
     const scanEngine = 'SAF';
+    baseline?.markEngine(scanEngine);
     var newSongs = 0;
     var modifiedSongs = 0;
     var deletedSongs = 0;
@@ -1607,70 +2570,115 @@ class LibraryScannerService {
       currentFolder: displayName,
       scanEngine: scanEngine,
       phase: 'Querying filesystem',
+      stage: ScanStage.discovering,
       isComplete: false,
     );
 
-    // 1. Fast Scan: Get all files with basic info only
-    List<AudioFileInfo> fastScanFiles = [];
+    // 1. Fast Scan: stream SAF discovery pages and retain only lightweight rows.
+    final fastScanFiles = <AudioFileInfo>[];
+    final safDirectories = <SafDirectoryInfo>[];
     var treeWalkComplete = true;
+    final discoveryStopwatch = Stopwatch()..start();
+    SafAudioScanSession? safSession;
     try {
-      final stopwatch = Stopwatch()..start();
-      final scanResult = await _musicFolderService.scanFolderDetailed(
+      final startStopwatch = Stopwatch()..start();
+      safSession = await _musicFolderService.startSafAudioScan(
         folderUri,
         filterNonMusicFilesAndFolders:
             scanPreferences.filterNonMusicFilesAndFolders,
       );
-      if (!scanResult.rootAccessible) {
-        // Revoked permission, unplugged volume, or a provider that vanished:
-        // the walk saw nothing, but that is not an empty folder. Keep the
-        // library and tell the user how to restore access.
-        devLog(
-          'SAF tree unavailable for $displayName ($folderUri); '
-          'retaining existing songs',
+      baseline?.recordStage('discovery', startStopwatch.elapsed);
+      while (true) {
+        if (!_isAuthoritativeCurrent(authority)) return;
+        final pageStopwatch = Stopwatch()..start();
+        final page = await safSession.nextPage(limit: _discoveryPageSize);
+        baseline?.recordStage(
+          'discovery',
+          pageStopwatch.elapsed,
+          items: page.files.length,
         );
-        _logScanTiming(
-          displayName,
-          'SAF fast scan (root unavailable)',
-          stopwatch.elapsed,
-        );
-        yield ScanProgress(
-          songsFound: 0,
-          totalFiles: 0,
-          currentFolder: displayName,
-          scanEngine: scanEngine,
-          isComplete: true,
-          unavailable: true,
-          unavailableMessage: l10n.folderAccessLostReselect,
-        );
-        return;
+        safDirectories.addAll(page.directories);
+        baseline?.addCounter('safDirectoryEvents', page.directories.length);
+        if (!page.rootAccessible) {
+          // Revoked permission, unplugged volume, or a provider that vanished:
+          // the walk saw nothing, but that is not an empty folder. Keep the
+          // library and tell the user how to restore access.
+          devLog(
+            'SAF tree unavailable for $displayName ($folderUri); '
+            'retaining existing songs',
+          );
+          _logScanTiming(
+            displayName,
+            'SAF fast scan (root unavailable)',
+            discoveryStopwatch.elapsed,
+          );
+          baseline?.setOutcome('unavailable');
+          final issue = ScanIssue(
+            kind: ScanIssueKind.permission,
+            message: l10n.folderAccessLostReselect,
+            folderName: displayName,
+          );
+          yield ScanProgress(
+            songsFound: 0,
+            totalFiles: 0,
+            currentFolder: displayName,
+            scanEngine: scanEngine,
+            stage: ScanStage.completed,
+            outcome: ScanOutcome.unavailable,
+            issues: [issue],
+            isComplete: true,
+            unavailable: true,
+            unavailableMessage: issue.message,
+          );
+          return;
+        }
+        fastScanFiles.addAll(page.files);
+        treeWalkComplete = treeWalkComplete && page.complete;
+        if (page.done) break;
       }
-      fastScanFiles = scanResult.files;
-      treeWalkComplete = scanResult.complete;
       _logScanTiming(
         displayName,
         'SAF fast scan (${fastScanFiles.length} files'
-            '${treeWalkComplete ? '' : ', partial'})',
-        stopwatch.elapsed,
+        '${treeWalkComplete ? '' : ', partial'})',
+        discoveryStopwatch.elapsed,
       );
+      if (!treeWalkComplete) baseline?.addCounter('partialDiscovery');
     } catch (e) {
       devLog("Error scanning Android folder: $e");
+      baseline?.setOutcome('failed');
+      final issue = classifyScanIssue(e, folderName: displayName);
       yield ScanProgress(
         songsFound: 0,
         totalFiles: 0,
         currentFolder: displayName,
         scanEngine: scanEngine,
+        stage: ScanStage.completed,
+        outcome: ScanOutcome.failed,
+        issues: [issue],
         isComplete: true,
         unavailable: true,
-        unavailableMessage: l10n.scanFailedPleaseTryAgain,
+        unavailableMessage: issue.message,
       );
       return;
+    } finally {
+      try {
+        await safSession?.close();
+      } catch (e) {
+        devLog('Failed to close SAF scan session: $e');
+      }
     }
 
-    if (_isCancelled) return;
+    if (!_isAuthoritativeCurrent(authority)) return;
 
     // 2. Diff Logic
+    final dbLoadStopwatch = Stopwatch()..start();
     final existingSongs = await _songRepository.getSongEntitiesByFolder(
       folderUri,
+    );
+    baseline?.recordStage(
+      'dbLookup',
+      dbLoadStopwatch.elapsed,
+      items: existingSongs.length,
     );
     final filteredExistingSongs = await _purgeExistingSongsFilteredByRules(
       existingSongs,
@@ -1703,7 +2711,13 @@ class LibraryScannerService {
       excludedIds: filteredSongIds,
     );
     if (migratedRows.isNotEmpty) {
+      final writeStopwatch = Stopwatch()..start();
       await _songRepository.upsertSongs(migratedRows);
+      baseline?.recordStage(
+        'dbWrite',
+        writeStopwatch.elapsed,
+        items: migratedRows.length,
+      );
       devLog(
         'Migrated ${migratedRows.length} raw-path rows to SAF URIs '
         'for $displayName',
@@ -1732,7 +2746,13 @@ class LibraryScannerService {
       expectedByFilePath: relativeByUri,
     );
     if (folderPathBackfill.isNotEmpty) {
+      final writeStopwatch = Stopwatch()..start();
       await _songRepository.upsertSongs(folderPathBackfill);
+      baseline?.recordStage(
+        'dbWrite',
+        writeStopwatch.elapsed,
+        items: folderPathBackfill.length,
+      );
     }
 
     // 2b. Parse CUE and log files
@@ -1757,24 +2777,38 @@ class LibraryScannerService {
         ? await _parseLogFilesAndroid(logFiles, fastScanMap)
         : <String, RipLog>{};
     _logScanTiming(displayName, 'SAF CUE/log parse', sidecarStopwatch.elapsed);
+    baseline?.recordStage(
+      'sidecar',
+      sidecarStopwatch.elapsed,
+      items: cueFiles.length + logFiles.length,
+    );
     final unavailableMessage = !treeWalkComplete || cueReadFailed
         ? l10n.scanFailedPleaseTryAgain
         : null;
+    if (!_isAuthoritativeCurrent(authority)) return;
+    final canPrune = treeWalkComplete && !cueReadFailed;
 
     // Calculate variations
+    final diffStopwatch = Stopwatch()..start();
     final scannedUris = fastScanMap.keys.toSet();
 
     // Delete by id, not by a single row per URI: every CUE offset is a song.
     // Only a complete walk can prove missing documents in this tree are gone.
     final missingIds = [
-      if (treeWalkComplete)
+      if (canPrune)
         for (final song in activeSongs)
           if (_isDocumentInTree(song.filePath, folderUri) &&
               !scannedUris.contains(song.filePath))
             song.id,
     ];
     if (missingIds.isNotEmpty) {
+      final deleteStopwatch = Stopwatch()..start();
       await _songRepository.deleteSongsByIds(missingIds);
+      baseline?.recordStage(
+        'dbWrite',
+        deleteStopwatch.elapsed,
+        items: missingIds.length,
+      );
       deletedSongs += missingIds.length;
     }
 
@@ -1784,7 +2818,8 @@ class LibraryScannerService {
         .where((s) => s.startOffsetMs != null)
         .map((s) => s.filePath)
         .toSet();
-    if (treeWalkComplete && !cueReadFailed) {
+    if (!_isAuthoritativeCurrent(authority)) return;
+    if (canPrune) {
       final orphanedCueIds = [
         for (final song in activeSongs)
           if (song.startOffsetMs != null &&
@@ -1793,13 +2828,31 @@ class LibraryScannerService {
             song.id,
       ];
       if (orphanedCueIds.isNotEmpty) {
+        final deleteStopwatch = Stopwatch()..start();
         await _songRepository.deleteSongsByIds(orphanedCueIds);
+        baseline?.recordStage(
+          'dbWrite',
+          deleteStopwatch.elapsed,
+          items: orphanedCueIds.length,
+        );
         deletedSongs += orphanedCueIds.length;
       }
     }
 
+    await _persistSafDirectorySnapshot(
+      authority: authority,
+      folderUri: folderUri,
+      scanPreferences: scanPreferences,
+      directories: safDirectories,
+      complete: treeWalkComplete && !cueReadFailed && _isAuthoritativeCurrent(authority),
+      baseline: baseline,
+    );
+
     // Updates: New files or Modified files
     final urisToProcess = <String>[];
+    final metadataPlansByUri = <String, MetadataPlan>{};
+    final fingerprintMatchesByUri = <String, bool>{};
+    final indexedUpdates = <SongEntity>[];
     for (final file in fastScanFiles) {
       if (!_looksLikeSupportedAudioExtension(file.extension)) continue;
       // A sidecar may be temporarily unavailable. Don't replace its tracks
@@ -1810,45 +2863,91 @@ class LibraryScannerService {
         continue;
       }
       final existing = rawExistingMap[file.uri];
-      if (existing == null) {
-        // New file
-        urisToProcess.add(file.uri);
-      } else {
-        // Check modification time (DB stores DateTime, File has int timestamp)
-        // DateTime.millisecondsSinceEpoch == file.lastModified (if file.lastModified is ms)
-        // Wait, MusicFolderService parses lastModified as int.
-        // Android DocumentFile.lastModified() returns MS.
-        // SongEntity.lastModified is DateTime.
-
+      var fingerprintMatches = false;
+      if (existing != null) {
         final existingTime = existing.lastModified?.millisecondsSinceEpoch ?? 0;
-
-        // Check for modification OR missing text/audio properties.
         final currentFileType = file.extension.trim().toUpperCase();
         final storedFileType = existing.fileType?.trim().toUpperCase();
         final fileTypeMismatch =
             currentFileType.isNotEmpty &&
             (storedFileType == null || storedFileType != currentFileType);
-        final missingMetadata =
-            !existing.metadataComplete ||
-            existing.bitrate == null ||
-            existing.sampleRate == null ||
-            existing.metadataVersion < kCurrentTrackMetadataVersion ||
-            fileTypeMismatch;
-
-        if (mode == ScanMode.full ||
-            file.lastModified != existingTime ||
-            missingMetadata) {
-          urisToProcess.add(file.uri);
-        }
+        fingerprintMatches =
+            file.lastModified == existingTime &&
+            (existing.fileSize == null || existing.fileSize == file.size) &&
+            !fileTypeMismatch;
       }
+      final plan = MetadataPlanner.planForDiscovered(
+        file: file,
+        existing: existing,
+        fingerprintMatches: fingerprintMatches,
+        forceFull: mode == ScanMode.full,
+      );
+      if (plan.action == MetadataAction.skip) {
+        baseline?.addCounter('metadataSkipped', 1);
+        continue;
+      }
+      fingerprintMatchesByUri[file.uri] = fingerprintMatches;
+      if (plan.action == MetadataAction.useIndexed) {
+        baseline?.addCounter('metadataIndexedOnly', 1);
+        if (existing != null) {
+          MetadataMergePolicy.markIndexed(existing, file: file);
+          indexedUpdates.add(existing);
+        }
+        continue;
+      }
+      if (plan.needsExtraction) {
+        if (plan.technicalOnly) {
+          baseline?.addCounter('metadataTechnicalProbe', 1);
+        } else {
+          baseline?.addCounter('metadataFullExtraction', 1);
+          if (plan.engine == MetadataEngine.rust) {
+            baseline?.addCounter('metadataRustExtraction', 1);
+          }
+        }
+        urisToProcess.add(file.uri);
+        metadataPlansByUri[file.uri] = plan;
+      }
+    }
+    if (indexedUpdates.isNotEmpty) {
+      final writeStopwatch = Stopwatch()..start();
+      await _songRepository.upsertSongs(indexedUpdates);
+      baseline?.recordStage(
+        'dbWrite',
+        writeStopwatch.elapsed,
+        items: indexedUpdates.length,
+      );
     }
 
     // Ensure audio files referenced by CUE sheets are processed
     for (final audioUri in cueMap.keys) {
+      final file = fastScanMap[audioUri];
+      final existing = rawExistingMap[audioUri];
+      if (existing != null) {
+        final existingTime = existing.lastModified?.millisecondsSinceEpoch ?? 0;
+        fingerprintMatchesByUri[audioUri] =
+            file != null &&
+            file.lastModified == existingTime &&
+            (existing.fileSize == null || existing.fileSize == file.size);
+      } else {
+        fingerprintMatchesByUri.putIfAbsent(audioUri, () => false);
+      }
+      metadataPlansByUri[audioUri] = MetadataPlanner.fullExtractionFor(
+        file?.extension ?? existing?.fileType ?? audioUri,
+      );
       if (!urisToProcess.contains(audioUri)) {
         urisToProcess.add(audioUri);
       }
     }
+    baseline?.recordStage(
+      'diff',
+      diffStopwatch.elapsed,
+      items: fastScanFiles.length,
+    );
+    baseline
+      ?..setCounter('discovered', fastScanFiles.length)
+      ..setCounter('existingTracks', existingSongs.length)
+      ..setCounter('deleted', deletedSongs)
+      ..setCounter('metadataRequested', urisToProcess.length);
 
     // 3. Process Metadata in Chunks
     int processed = 0;
@@ -1875,6 +2974,9 @@ class LibraryScannerService {
       scanEngine: scanEngine,
       phase: 'Reading metadata',
       deletedSongs: deletedSongs,
+      availableTracks: initialSongCount,
+      stage: ScanStage.readingMetadata,
+      outcome: ScanOutcome.running,
       isComplete: false,
     );
 
@@ -1890,7 +2992,10 @@ class LibraryScannerService {
         deletedSongs: deletedSongs,
         totalStopwatch: totalStopwatch,
         scanPreferences: scanPreferences,
+        metadataPlansByUri: metadataPlansByUri,
         unavailableMessage: unavailableMessage,
+        baseline: baseline,
+        authority: authority,
       );
       return;
     }
@@ -1898,34 +3003,60 @@ class LibraryScannerService {
     final metadataBatchSize = _recommendedMetadataBatchSize(
       urisToProcess.length,
     );
-    final metadataChunks = _chunkList(urisToProcess, metadataBatchSize);
+    final token = _scanCancellation;
 
-    for (final chunkUris in metadataChunks) {
-      if (_isCancelled) break;
+    for (var start = 0; start < urisToProcess.length; start += metadataBatchSize) {
+      if (_isCancelled ||
+          token.isCancelled ||
+          !_isAuthoritativeCurrent(authority)) {
+        break;
+      }
+      final end = (start + metadataBatchSize).clamp(0, urisToProcess.length);
+      final chunkUris = urisToProcess.sublist(start, end);
 
       final chunkStopwatch = Stopwatch()..start();
-      final metadataList = await _fetchMetadataChunk(chunkUris);
+      final metadataList = await _fetchMetadataChunk(
+        chunkUris,
+        plansByUri: metadataPlansByUri,
+        priority: ExtractionPriority.foreground,
+        token: token,
+      );
+      if (_isCancelled ||
+          token.isCancelled ||
+          !_isAuthoritativeCurrent(authority)) {
+        break;
+      }
       _logScanTiming(
         displayName,
         'SAF metadata chunk ${chunkUris.length}',
         chunkStopwatch.elapsed,
       );
-      if (metadataList == null) {
-        continue;
-      }
+      baseline?.recordStage(
+        'metadataExtraction',
+        chunkStopwatch.elapsed,
+        items: chunkUris.length,
+      );
 
       final batch = <SongEntity>[];
       final idsToDelete = <int>[];
       final metadataByUri = <String, AudioFileInfo>{
-        for (final meta in metadataList) meta.uri: meta,
+        if (metadataList != null)
+          for (final meta in metadataList) meta.uri: meta,
       };
+      var chunkSuccessCount = 0;
+      var chunkFailureCount = 0;
 
       for (final uri in chunkUris) {
+        if (_isCancelled || token.isCancelled) break;
         final basic = fastScanMap[uri];
         if (basic == null) continue;
 
         final meta = metadataByUri[uri];
         final existing = rawExistingMap[basic.uri];
+        final plan =
+            metadataPlansByUri[uri] ??
+            MetadataPlanner.fullExtractionFor(basic.extension);
+        final fingerprintMatches = fingerprintMatchesByUri[uri] ?? false;
         final looksLikeAudio =
             _looksLikeSupportedAudioExtension(basic.extension) ||
             (meta?.mimeType?.toLowerCase().startsWith('audio/') ?? false) ||
@@ -1958,6 +3089,10 @@ class LibraryScannerService {
             audioUri: basic.uri,
             cueSheet: cueSheet,
             meta: meta ?? basic,
+            rawTrack: rawExisting,
+            plan: plan,
+            extractionFailed: meta == null || !meta.metadataRead,
+            fingerprintUnchanged: fingerprintMatches,
             folderUri: folderUri,
             existingMap: cueExistingMap,
             ripLog: ripLog,
@@ -1977,37 +3112,81 @@ class LibraryScannerService {
             }
             batch.add(entity);
           }
+          if (cueEntities.isNotEmpty && cueEntities.first.metadataComplete) {
+            chunkSuccessCount++;
+          } else if (cueEntities.isNotEmpty) {
+            chunkFailureCount++;
+          }
           continue;
         }
 
-        final artist = (meta?.artist?.trim().isNotEmpty ?? false)
-            ? meta!.artist!.trim()
+        final preserveExisting = existing != null && fingerprintMatches;
+        final prior = preserveExisting ? existing : null;
+        final preserveTags =
+            prior != null && !plan.requestsGroup(MetadataInspectionGroup.tags);
+        final metaTitle = meta?.title?.trim();
+        final metaArtist = meta?.artist?.trim();
+        final metaAlbum = meta?.album?.trim();
+        final metaAlbumArtist = meta?.albumArtist?.trim();
+        final priorTitle = prior == null ? null : prior.title.trim();
+        final priorArtist = prior == null ? null : prior.artist.trim();
+        final priorAlbum = prior == null ? null : prior.album?.trim();
+        final priorAlbumArtist = prior == null
+            ? null
+            : prior.albumArtist?.trim();
+        final priorTrackNumber = prior == null ? null : prior.trackNumber;
+        final priorDiscNumber = prior == null ? null : prior.discNumber;
+        final artist =
+            preserveTags && priorArtist != null && priorArtist.isNotEmpty
+            ? priorArtist
+            : metaArtist != null && metaArtist.isNotEmpty
+            ? metaArtist
+            : priorArtist != null && priorArtist.isNotEmpty
+            ? priorArtist
             : l10n.unknownArtist;
+        final parsedMetaBitrate = int.tryParse(meta?.bitrate ?? '');
         final song = SongEntity()
           ..filePath = basic.uri
           ..mediaStoreUri = basic.uri.startsWith('content://')
               ? basic.uri
               : null
-          ..title = (meta?.title?.trim().isNotEmpty ?? false)
-              ? meta!.title!.trim()
+          ..title = preserveTags && priorTitle != null && priorTitle.isNotEmpty
+              ? priorTitle
+              : metaTitle != null && metaTitle.isNotEmpty
+              ? metaTitle
+              : priorTitle != null && priorTitle.isNotEmpty
+              ? priorTitle
               : _extractTitleFromFilename(basic.name)
           ..artist = artist
-          ..nativeArtists = meta?.nativeArtists
-          ..album = (meta?.album?.trim().isNotEmpty ?? false)
-              ? meta!.album!.trim()
+          ..nativeArtists = meta?.nativeArtists ?? prior?.nativeArtists
+          ..album = preserveTags && priorAlbum != null && priorAlbum.isNotEmpty
+              ? priorAlbum
+              : metaAlbum != null && metaAlbum.isNotEmpty
+              ? metaAlbum
+              : priorAlbum != null && priorAlbum.isNotEmpty
+              ? priorAlbum
               : l10n.unknownAlbum
-          ..albumArtist = (meta?.albumArtist?.trim().isNotEmpty ?? false)
-              ? meta!.albumArtist!.trim()
+          ..albumArtist =
+              preserveTags &&
+                  priorAlbumArtist != null &&
+                  priorAlbumArtist.isNotEmpty
+              ? priorAlbumArtist
+              : metaAlbumArtist != null && metaAlbumArtist.isNotEmpty
+              ? metaAlbumArtist
+              : priorAlbumArtist != null && priorAlbumArtist.isNotEmpty
+              ? priorAlbumArtist
               : artist
-          ..trackNumber = meta?.trackNumber ?? 0
-          ..trackTotal = meta?.metadataRead == true
-              ? meta!.trackTotal
-              : existing?.trackTotal
-          ..discNumber = meta?.discNumber ?? 1
-          ..discTotal = meta?.metadataRead == true
-              ? meta!.discTotal
-              : existing?.discTotal
-          ..durationMs = meta?.duration ?? 0
+          ..trackNumber = preserveTags && priorTrackNumber != null
+              ? priorTrackNumber
+              : meta?.trackNumber ?? priorTrackNumber ?? 0
+          ..trackTotal = meta?.trackTotal ?? prior?.trackTotal
+          ..discNumber = preserveTags && priorDiscNumber != null
+              ? priorDiscNumber
+              : meta?.discNumber ?? priorDiscNumber ?? 1
+          ..discTotal = meta?.discTotal ?? prior?.discTotal
+          ..durationMs = (meta?.duration ?? 0) > 0
+              ? meta!.duration!
+              : (prior?.durationMs ?? 0)
           ..fileType = basic.extension.toUpperCase()
           ..dateAdded = existing?.dateAdded ?? DateTime.now()
           ..lastModified = DateTime.fromMillisecondsSinceEpoch(
@@ -2023,32 +3202,55 @@ class LibraryScannerService {
             ),
             fileSize: basic.size,
           )
-          ..bitrate = meta?.bitrate != null
-              ? AudioMetadataUtils.bitrateFromBitsPerSecond(
-                  int.tryParse(meta!.bitrate!),
-                )
-              : null
-          ..bitDepth = meta?.bitDepth
-          ..sampleRate = meta?.sampleRate
+          ..bitrate = parsedMetaBitrate != null && parsedMetaBitrate > 0
+              ? AudioMetadataUtils.bitrateFromBitsPerSecond(parsedMetaBitrate)
+              : prior?.bitrate
+          ..bitDepth = meta?.bitDepth ?? prior?.bitDepth
+          ..sampleRate = meta?.sampleRate ?? prior?.sampleRate
           ..genre = (meta?.genre?.trim().isNotEmpty ?? false)
               ? meta!.genre!.trim()
-              : existing?.genre
-          ..year = meta?.year ?? existing?.year
+              : prior?.genre
+          ..year = meta?.year ?? prior?.year
           ..ripper = ripLog?.ripper
           ..readMode = ripLog?.readMode
           ..accurateRip = ripLog?.accurateRipEnabled
-          // ponytail: mark complete on any successful parse. sampleRate/bitDepth
-          // are API 31+ only, so requiring them kept this false on older devices
-          // and forced a full re-extract every rescan.
-          ..metadataComplete = (meta?.duration ?? 0) > 0
-          ..metadataVersion = _metadataVersionFor(meta, existing);
+          ..metadataComplete = prior?.metadataComplete ?? false
+          ..metadataInspection = prior != null
+              ? MetadataPlanner.effectiveInspectionMask(prior)
+              : 0
+          ..metadataFailureCount = prior?.metadataFailureCount ?? 0
+          ..metadataLastAttempt = prior?.metadataLastAttempt
+          ..metadataVersion = prior?.metadataVersion ?? 0;
 
         if (existing != null) {
           song.id = existing.id;
           _preserveArtistTagsAndLocalEdits(song, existing);
-          modifiedSongs++;
+        }
+
+        final success =
+            meta != null &&
+            MetadataMergePolicy.applyExtraction(
+              song: song,
+              meta: meta,
+              plan: plan,
+              fingerprintUnchanged: fingerprintMatches,
+            );
+        if (_isCancelled || token.isCancelled) break;
+        if (success) {
+          chunkSuccessCount++;
+          if (existing != null) {
+            modifiedSongs++;
+          } else {
+            newSongs++;
+          }
         } else {
-          newSongs++;
+          MetadataMergePolicy.markFailure(song: song, plan: plan);
+          chunkFailureCount++;
+          if (existing != null) {
+            modifiedSongs++;
+          } else {
+            newSongs++;
+          }
         }
 
         if (_shouldIgnoreDiscoveredTrack(
@@ -2064,14 +3266,38 @@ class LibraryScannerService {
 
         batch.add(song);
       }
+      if (_isCancelled ||
+          token.isCancelled ||
+          !_isAuthoritativeCurrent(authority)) {
+        break;
+      }
+      if (chunkSuccessCount > 0) {
+        baseline?.addCounter('metadataUpdated', chunkSuccessCount);
+      }
+      if (chunkFailureCount > 0) {
+        baseline?.addCounter('metadataFailed', chunkFailureCount);
+      }
 
       if (idsToDelete.isNotEmpty) {
+        final deleteStopwatch = Stopwatch()..start();
         await _songRepository.deleteSongsByIds(idsToDelete);
+        baseline?.recordStage(
+          'dbWrite',
+          deleteStopwatch.elapsed,
+          items: idsToDelete.length,
+        );
       }
       deletedSongs += idsToDelete.length;
 
       if (batch.isNotEmpty) {
+        final writeStopwatch = Stopwatch()..start();
         await _songRepository.upsertSongs(batch);
+        baseline?.recordStage(
+          'dbWrite',
+          writeStopwatch.elapsed,
+          items: batch.length,
+        );
+        baseline?.markBatchCommitted(batch.length);
       }
 
       processed += chunkUris.length;
@@ -2087,14 +3313,24 @@ class LibraryScannerService {
         newSongs: newSongs,
         modifiedSongs: modifiedSongs,
         deletedSongs: deletedSongs,
+        availableTracks: initialSongCount + processed,
+        stage: ScanStage.readingMetadata,
         isComplete: false,
       );
     }
 
     if (_isCancelled) return;
 
+    if (!_isAuthoritativeCurrent(authority)) return;
     final finalCount = await _songRepository.countSongsInFolder(folderUri);
+    if (canPrune && _isAuthoritativeCurrent(authority)) {
+      authority?.markAuthoritative();
+    }
     _logScanTiming(displayName, 'SAF scan total', totalStopwatch.elapsed);
+    baseline
+      ?..setCounter('inserted', newSongs)
+      ..setCounter('modified', modifiedSongs)
+      ..setCounter('deleted', deletedSongs);
 
     // Metadata is written; report completion now so the UI can close. Folder
     // stats and playlist sync are bookkeeping and run detached so they cannot
@@ -2108,7 +3344,9 @@ class LibraryScannerService {
       newSongs: newSongs,
       modifiedSongs: modifiedSongs,
       deletedSongs: deletedSongs,
+      availableTracks: finalCount,
       phase: 'Finishing up',
+      stage: ScanStage.finalizing,
       isComplete: false,
     );
 
@@ -2120,8 +3358,18 @@ class LibraryScannerService {
         await _folderRepository.updateFolderScanInfo(folderUri, finalCount);
         await _syncPlaylistSourcesForFolder(folderUri, scanPreferences);
       },
+      trace: baseline,
     );
     _trackFinalization(folderUri, finalization);
+    baseline?.setOutcome('completed');
+    final enriching = hasPendingBackgroundTasks;
+    final issue = unavailableMessage == null
+        ? null
+        : ScanIssue(
+            kind: ScanIssueKind.incomplete,
+            message: unavailableMessage,
+            folderName: displayName,
+          );
 
     yield ScanProgress(
       songsFound: finalCount,
@@ -2132,6 +3380,14 @@ class LibraryScannerService {
       newSongs: newSongs,
       modifiedSongs: modifiedSongs,
       deletedSongs: deletedSongs,
+      availableTracks: finalCount,
+      backgroundTasksRunning: enriching,
+      enrichmentRunning: enriching,
+      stage: enriching ? ScanStage.enriching : ScanStage.completed,
+      outcome: unavailableMessage == null
+          ? ScanOutcome.completed
+          : ScanOutcome.completedWithErrors,
+      issues: issue == null ? const [] : [issue],
       isComplete: true,
       unavailable: unavailableMessage != null,
       unavailableMessage: unavailableMessage,
@@ -2144,14 +3400,17 @@ class LibraryScannerService {
     String displayName,
     LibraryScanPreferences scanPreferences, {
     ScanMode mode = ScanMode.quick,
+    ScanBaselineTrace? baseline,
+    ScanToken? authority,
   }) async* {
-    if (_isCancelled) return;
+    if (!_isAuthoritativeCurrent(authority)) return;
     final totalStopwatch = Stopwatch()..start();
     const scanEngine = 'Rust deep scan';
+    baseline?.markEngine(scanEngine);
     var newSongs = 0;
     var modifiedSongs = 0;
     var deletedSongs = 0;
-    final preloadCandidates = <SongEntity>[];
+    final preloadCandidatePaths = <String>[];
 
     yield ScanProgress(
       songsFound: 0,
@@ -2159,6 +3418,8 @@ class LibraryScannerService {
       currentFolder: displayName,
       scanEngine: scanEngine,
       phase: 'Loading existing entries',
+      stage: ScanStage.preparing,
+      outcome: ScanOutcome.running,
       isComplete: false,
     );
 
@@ -2168,6 +3429,11 @@ class LibraryScannerService {
       folderUri,
     );
     _logScanTiming(displayName, 'existing DB load', dbLoadStopwatch.elapsed);
+    baseline?.recordStage(
+      'dbLookup',
+      dbLoadStopwatch.elapsed,
+      items: existingSongs.length,
+    );
     final filteredExistingSongs = await _purgeExistingSongsFilteredByRules(
       existingSongs,
       scanPreferences,
@@ -2182,10 +3448,12 @@ class LibraryScannerService {
     // Full mode re-reads every file and skips the fingerprint shortcuts,
     // including the CUE/log unchanged checks below. A single stale metadata
     // row also forces this folder's rescan so track totals backfill once.
-    final forceFull = mode == ScanMode.full || needsMetadataBackfill(
-      existingSongs,
-      excludedSongs: filteredExistingSongs,
-    );
+    final forceFull =
+        mode == ScanMode.full ||
+        needsMetadataBackfill(
+          existingSongs,
+          excludedSongs: filteredExistingSongs,
+        );
 
     // Load fingerprint cache — supplements DB with faster lookup
     final cachedFingerprints = forceFull
@@ -2205,7 +3473,8 @@ class LibraryScannerService {
         continue;
       }
       (rawRowsByPath[song.filePath] ??= []).add(song);
-      if (song.startOffsetMs == null || !existingMap.containsKey(song.filePath)) {
+      if (song.startOffsetMs == null ||
+          !existingMap.containsKey(song.filePath)) {
         existingMap[song.filePath] = song;
       }
       if (song.lastModified != null) {
@@ -2244,29 +3513,39 @@ class LibraryScannerService {
       excludedIds: filteredExistingSongs.map((song) => song.id).toSet(),
     );
     if (folderPathBackfill.isNotEmpty) {
+      final writeStopwatch = Stopwatch()..start();
       await _songRepository.upsertSongs(folderPathBackfill);
+      baseline?.recordStage(
+        'dbWrite',
+        writeStopwatch.elapsed,
+        items: folderPathBackfill.length,
+      );
     }
 
     // 2. Stream scan batches from Rust
     int processed = 0;
+    int metadataRequested = 0;
     int filesAccounted = 0;
     int totalFiles = 0;
     int initialSongCount = existingMap.length;
     bool initialProgressSent = false;
     final rustScanStopwatch = Stopwatch()..start();
+    final rustToken = _scanCancellation;
+    var rustWalkComplete = false;
 
-    await for (final chunk in scanMusicLibrary(
+    await for (final chunk in _scanRustWithBudget(
       rootPath: scanRootPath,
       knownFiles: knownFiles,
-      scanOptions: ScanOptions(
-        filterNonMusicFilesAndFolders:
-            scanPreferences.filterNonMusicFilesAndFolders,
-        forceFullRescan: forceFull,
-      ),
+      filterNonMusicFilesAndFolders:
+          scanPreferences.filterNonMusicFilesAndFolders,
+      forceFullRescan: forceFull,
     )) {
-      if (_isCancelled) {
+      if (!_isAuthoritativeCurrent(authority) ||
+          _isCancelled ||
+          rustToken.isCancelled) {
         break;
       }
+      if (chunk.isComplete) rustWalkComplete = true;
 
       // Walk-phase heartbeat: the directory walk is still running, so there
       // is no file total yet. filesWalked drives the "checking" counter.
@@ -2279,6 +3558,9 @@ class LibraryScannerService {
           scanEngine: scanEngine,
           phase: 'Checking for changes',
           deletedSongs: deletedSongs,
+          availableTracks: initialSongCount,
+          stage: ScanStage.discovering,
+          outcome: ScanOutcome.running,
           isComplete: false,
         );
         continue;
@@ -2299,6 +3581,7 @@ class LibraryScannerService {
       }
 
       SongEntity? lastProcessed;
+      metadataRequested += chunk.newOrModified.length;
       if (chunk.newOrModified.isNotEmpty) {
         final batch = <SongEntity>[];
         final migratedRows = <SongEntity>[];
@@ -2378,10 +3661,9 @@ class LibraryScannerService {
             ..replaygainTrackGain = metadata.replaygainTrackGain
             ..replaygainTrackPeak = metadata.replaygainTrackPeak
             ..replaygainAlbumGain = metadata.replaygainAlbumGain
-            ..replaygainAlbumPeak = metadata.replaygainAlbumPeak
-            ..metadataComplete = true
-            ..metadataVersion = kCurrentTrackMetadataVersion;
+            ..replaygainAlbumPeak = metadata.replaygainAlbumPeak;
 
+          MetadataMergePolicy.markVerifiedAll(song);
           if (existing != null) {
             song.id = existing.id;
             _preserveArtistTagsAndLocalEdits(song, existing);
@@ -2406,16 +3688,35 @@ class LibraryScannerService {
         }
 
         if (migratedRows.isNotEmpty) {
+          final writeStopwatch = Stopwatch()..start();
           await _songRepository.upsertSongs(migratedRows);
+          baseline?.recordStage(
+            'dbWrite',
+            writeStopwatch.elapsed,
+            items: migratedRows.length,
+          );
         }
         if (idsToDelete.isNotEmpty) {
+          final deleteStopwatch = Stopwatch()..start();
           await _songRepository.deleteSongsByIds(idsToDelete);
+          baseline?.recordStage(
+            'dbWrite',
+            deleteStopwatch.elapsed,
+            items: idsToDelete.length,
+          );
         }
         deletedSongs += idsToDelete.length;
 
         if (batch.isNotEmpty) {
+          final writeStopwatch = Stopwatch()..start();
           await _songRepository.upsertSongs(batch);
-          preloadCandidates.addAll(batch);
+          baseline?.recordStage(
+            'dbWrite',
+            writeStopwatch.elapsed,
+            items: batch.length,
+          );
+          baseline?.markBatchCommitted(batch.length);
+          preloadCandidatePaths.addAll(batch.map((song) => song.filePath));
         }
         processed += batch.length;
         lastProcessed = batch.isNotEmpty ? batch.last : null;
@@ -2432,30 +3733,67 @@ class LibraryScannerService {
         newSongs: newSongs,
         modifiedSongs: modifiedSongs,
         deletedSongs: deletedSongs,
+        availableTracks: initialSongCount + processed,
+        stage: ScanStage.readingMetadata,
+        outcome: ScanOutcome.running,
         isComplete: false,
       );
     }
     _logScanTiming(displayName, 'Rust scan stream', rustScanStopwatch.elapsed);
+    // Rust performs discovery and metadata extraction in one pass, so this
+    // stage is their combined cost unless a future stream split exposes both.
+    baseline?.recordStage(
+      'discovery',
+      rustScanStopwatch.elapsed,
+      items: totalFiles,
+    );
 
     // Stopped mid-scan: skip deletions, sidecars, playlist/cache sync and the
     // detached preload, so a cancelled scan can't keep mutating state.
-    if (_isCancelled) return;
+    if (_isCancelled || rustToken.isCancelled) return;
 
-    // Apply deletions only now that the walk completed successfully.
-    if (!_isCancelled && deletedPaths.isNotEmpty) {
+    // Apply deletions only when the backend marked the walk authoritative as
+    // well as the stream finishing cleanly. An incomplete walk can hide files
+    // behind unreadable directories, so deleting would be unsafe.
+    if (!rustWalkComplete) {
+      baseline?.setOutcome('incomplete');
+      devLog(
+        'Rust walk for $displayName was incomplete; skipped deletions '
+        '($deletedPaths.length candidates ignored)',
+      );
+    }
+    if (rustWalkComplete &&
+        _isAuthoritativeCurrent(authority) &&
+        deletedPaths.isNotEmpty) {
       final idsToDelete = [
         for (final path in deletedPaths.toSet())
           for (final song in rawRowsByPath[path] ?? const <SongEntity>[])
             song.id,
       ];
       if (idsToDelete.isNotEmpty) {
+        final deleteStopwatch = Stopwatch()..start();
         await _songRepository.deleteSongsByIds(idsToDelete);
+        baseline?.recordStage(
+          'dbWrite',
+          deleteStopwatch.elapsed,
+          items: idsToDelete.length,
+        );
         deletedSongs += idsToDelete.length;
       }
     }
 
     final finalCount = await _songRepository.countSongsInFolder(folderUri);
     await _folderRepository.updateFolderScanInfo(folderUri, finalCount);
+    if (rustWalkComplete && _isAuthoritativeCurrent(authority)) {
+      authority?.markAuthoritative();
+    }
+    baseline
+      ?..setCounter('discovered', totalFiles)
+      ..setCounter('existingTracks', existingSongs.length)
+      ..setCounter('inserted', newSongs)
+      ..setCounter('modified', modifiedSongs)
+      ..setCounter('deleted', deletedSongs)
+      ..setCounter('metadataRequested', metadataRequested);
 
     _logScanTiming(displayName, 'Rust scan total', totalStopwatch.elapsed);
 
@@ -2472,7 +3810,9 @@ class LibraryScannerService {
       newSongs: newSongs,
       modifiedSongs: modifiedSongs,
       deletedSongs: deletedSongs,
+      availableTracks: finalCount,
       phase: 'Finishing up',
+      stage: ScanStage.finalizing,
       isComplete: false,
     );
 
@@ -2493,10 +3833,22 @@ class LibraryScannerService {
             'Rust CUE/log parse',
             sidecarStopwatch.elapsed,
           );
+          baseline?.recordStage(
+            'sidecar',
+            sidecarStopwatch.elapsed,
+            items: cueMap.length + logMap.length,
+          );
 
           if (cueMap.isNotEmpty || logMap.isNotEmpty) {
+            final dbLoadStopwatch = Stopwatch()..start();
+            final sidecarPaths = <String>{...cueMap.keys, ...logMap.keys};
             final existingSongsAfterScan = await _songRepository
-                .getSongEntitiesByFolder(folderUri);
+                .getSongEntitiesByFilePaths(sidecarPaths);
+            baseline?.recordStage(
+              'dbLookup',
+              dbLoadStopwatch.elapsed,
+              items: existingSongsAfterScan.length,
+            );
             // Separate raw entities from CUE tracks — the old collapsible map
             // (keyed only by filePath) lost raw entities when CUE tracks shared
             // the same path, causing raw entities to survive alongside CUE tracks.
@@ -2577,11 +3929,6 @@ class LibraryScannerService {
                     )
                   : null;
 
-              // Delete raw entity if present
-              if (rawEntity != null) {
-                await _songRepository.deleteSongsByIds([rawEntity.id]);
-              }
-
               final ripLog = logMap[audioPath];
               final lastModified =
                   rawEntity?.lastModified ??
@@ -2605,11 +3952,27 @@ class LibraryScannerService {
               );
 
               if (entities.isNotEmpty) {
-                await _songRepository.upsertSongs(entities);
+                final writeStopwatch = Stopwatch()..start();
+                if (rawEntity != null) {
+                  await _songRepository.replaceRawSongWithCueTracks(
+                    rawEntity.id,
+                    entities,
+                  );
+                } else {
+                  await _songRepository.upsertSongs(entities);
+                }
+                baseline?.recordStage(
+                  'dbWrite',
+                  writeStopwatch.elapsed,
+                  items: entities.length,
+                );
+              } else if (rawEntity != null) {
+                await _songRepository.deleteSongsByIds([rawEntity.id]);
               }
             }
 
             // Apply log metadata to raw audio files without CUE
+            final logUpdates = <SongEntity>[];
             for (final entry in logMap.entries) {
               final audioPath = entry.key;
               if (cueMap.containsKey(audioPath)) continue;
@@ -2634,7 +3997,16 @@ class LibraryScannerService {
               existing.ripper = entry.value.ripper;
               existing.readMode = entry.value.readMode;
               existing.accurateRip = entry.value.accurateRipEnabled;
-              await _songRepository.upsertSong(existing);
+              logUpdates.add(existing);
+            }
+            if (logUpdates.isNotEmpty) {
+              final writeStopwatch = Stopwatch()..start();
+              await _songRepository.upsertSongs(logUpdates);
+              baseline?.recordStage(
+                'dbWrite',
+                writeStopwatch.elapsed,
+                items: logUpdates.length,
+              );
             }
           }
         }
@@ -2665,6 +4037,7 @@ class LibraryScannerService {
 
         _logScanTiming(displayName, 'Rust scan total', totalStopwatch.elapsed);
       },
+      trace: baseline,
     );
     _trackFinalization(folderUri, finalization);
 
@@ -2678,11 +4051,30 @@ class LibraryScannerService {
         // instead of using the snapshot captured at scan start.
         final currentPrefs = await _scanPreferencesService.getPreferences();
         if (_isCancelled) return;
-        if (currentPrefs.preloadAudioData && preloadCandidates.isNotEmpty) {
-          await _preloadAudioData(preloadCandidates);
+        if (currentPrefs.preloadAudioData &&
+            preloadCandidatePaths.isNotEmpty &&
+            !_isCancelled) {
+          // Read candidates back in bounded DB chunks instead of retaining a
+          // full folder of SongEntity instances during the Rust walk.
+          for (
+            var start = 0;
+            start < preloadCandidatePaths.length;
+            start += 500
+          ) {
+            if (_isCancelled) break;
+            final end = (start + 500).clamp(0, preloadCandidatePaths.length);
+            final songs = await _songRepository.getSongEntitiesByFilePaths(
+              preloadCandidatePaths.sublist(start, end),
+            );
+            if (songs.isNotEmpty) {
+              await _preloadAudioData(songs);
+            }
+          }
         }
-      }),
+      }, trace: baseline),
     );
+    baseline?.setOutcome('completed');
+    final enriching = hasPendingBackgroundTasks;
 
     yield ScanProgress(
       songsFound: finalCount,
@@ -2693,6 +4085,22 @@ class LibraryScannerService {
       newSongs: newSongs,
       modifiedSongs: modifiedSongs,
       deletedSongs: deletedSongs,
+      availableTracks: finalCount,
+      backgroundTasksRunning: enriching,
+      enrichmentRunning: enriching,
+      stage: enriching ? ScanStage.enriching : ScanStage.completed,
+      outcome: rustWalkComplete
+          ? ScanOutcome.completed
+          : ScanOutcome.completedWithErrors,
+      issues: rustWalkComplete
+          ? const []
+          : [
+              ScanIssue(
+                kind: ScanIssueKind.incomplete,
+                message: l10n.scanIssueIncomplete,
+                folderName: displayName,
+              ),
+            ],
       isComplete: true,
     );
   }
@@ -2701,7 +4109,8 @@ class LibraryScannerService {
     ScanMode mode = ScanMode.quick,
     bool promptForMediaAccess = false,
   }) async* {
-    _isCancelled = false;
+    _beginScanGeneration();
+    final cancelToken = _scanCancellation;
     final totalStopwatch = Stopwatch()..start();
     final folders = await _folderRepository.getAllFolders();
     final scanPlan = _deduplicateFoldersForScan(folders);
@@ -2714,15 +4123,24 @@ class LibraryScannerService {
     // per-folder counters.
     final controller = StreamController<ScanProgress>();
     final folderStates = <String, FolderScanProgress>{};
-    var started = 0;
     var completed = 0;
     Future<bool>? mediaAccess;
     String? aggScanEngine;
     String? lastPhase;
+    ScanStage? lastStage;
     String? lastCurrentFile;
 
     int sumOf(int Function(FolderScanProgress) pick) =>
         folderStates.values.fold(0, (sum, state) => sum + pick(state));
+
+    List<ScanIssue> collectIssues() => [
+      for (final snapshot in folderStates.values)
+        if (snapshot.issue != null) snapshot.issue!,
+    ];
+
+    bool anyEnrichment() =>
+        hasPendingBackgroundTasks ||
+        folderStates.values.any((state) => state.enrichmentRunning);
 
     void emitAggregate() {
       if (controller.isClosed) return;
@@ -2730,11 +4148,14 @@ class LibraryScannerService {
       var totalFiles = 0;
       var filesProcessed = 0;
       var songsFound = 0;
+      var availableTracks = 0;
       for (final snapshot in snapshots) {
         totalFiles += snapshot.totalFiles;
         filesProcessed += snapshot.filesProcessed;
         songsFound += snapshot.songsFound;
+        availableTracks += snapshot.availableTracks ?? snapshot.songsFound;
       }
+      final enrichment = anyEnrichment();
       controller.add(
         ScanProgress(
           songsFound: songsFound,
@@ -2752,73 +4173,150 @@ class LibraryScannerService {
           foldersTotal: foldersTotal,
           foldersCompleted: completed,
           folders: snapshots,
+          availableTracks: availableTracks,
+          backgroundTasksRunning: enrichment,
+          enrichmentRunning: enrichment,
+          stage: lastStage,
+          outcome: ScanOutcome.running,
+          issues: collectIssues(),
           isComplete: false,
         ),
       );
     }
 
-    for (final folder in scanPlan) {
-      if (_isCancelled) break;
-      started++;
+    var nextFolderIndex = 0;
+    var activeWorkers = 0;
 
-      _scanFolderInternal(
-        folder.uri,
-        folder.displayName,
-        mode: mode,
-        requestMediaAccess: promptForMediaAccess
-            ? (sdkInt) => mediaAccess ??= _requestMediaAccess(sdkInt)
-            : null,
-      ).listen(
-        (progress) {
-          folderStates[folder.uri] = FolderScanProgress(
-            displayName: folder.displayName,
-            songsFound: progress.songsFound,
-            totalFiles: progress.totalFiles,
-            filesProcessed: progress.filesProcessed,
-            currentFile: progress.currentFile,
-            phase: progress.phase,
-            newSongs: progress.newSongs,
-            modifiedSongs: progress.modifiedSongs,
-            deletedSongs: progress.deletedSongs,
-            isComplete: progress.isComplete,
-            unavailable: progress.unavailable,
-            unavailableMessage: progress.unavailableMessage,
-          );
-          aggScanEngine ??= progress.scanEngine;
-          lastPhase = progress.phase;
-          lastCurrentFile = progress.currentFile;
-          emitAggregate();
-        },
-        onDone: () {
-          completed++;
-          final state = folderStates[folder.uri];
-          if (state != null && state.totalFiles > 0) {
-            folderStates[folder.uri] = FolderScanProgress(
-              displayName: state.displayName,
-              songsFound: state.songsFound,
-              totalFiles: state.totalFiles,
-              filesProcessed: state.totalFiles,
-              phase: state.phase,
-              newSongs: state.newSongs,
-              modifiedSongs: state.modifiedSongs,
-              deletedSongs: state.deletedSongs,
-              isComplete: true,
-              unavailable: state.unavailable,
-              unavailableMessage: state.unavailableMessage,
+    Future<void> runWorker() async {
+      activeWorkers++;
+      try {
+        while (true) {
+          if (_isCancelled || cancelToken.isCancelled) break;
+          if (nextFolderIndex >= scanPlan.length) break;
+          final folder = scanPlan[nextFolderIndex++];
+          try {
+            await _scheduler.runFolderProducer<void>(
+              priority: ExtractionPriority.foreground,
+              token: cancelToken,
+              task: () async {
+                final done = Completer<void>();
+                late final StreamSubscription<ScanProgress> subscription;
+                void completeOnce() {
+                  if (!done.isCompleted) done.complete();
+                }
+
+                bool counted = false;
+                void finishFolder() {
+                  if (counted) return;
+                  counted = true;
+                  completed++;
+                  final state = folderStates[folder.uri];
+                  if (state != null && state.totalFiles > 0) {
+                    folderStates[folder.uri] = FolderScanProgress(
+                      displayName: state.displayName,
+                      songsFound: state.songsFound,
+                      totalFiles: state.totalFiles,
+                      filesProcessed: state.totalFiles,
+                      phase: state.phase,
+                      newSongs: state.newSongs,
+                      modifiedSongs: state.modifiedSongs,
+                      deletedSongs: state.deletedSongs,
+                      isComplete: true,
+                      unavailable: state.unavailable,
+                      unavailableMessage: state.unavailableMessage,
+                      stage: state.stage,
+                      outcome: state.outcome,
+                      issue: state.issue,
+                      availableTracks: state.availableTracks,
+                      enrichmentRunning: state.enrichmentRunning,
+                    );
+                  }
+                  emitAggregate();
+                }
+
+                void onCancel() {
+                  unawaited(subscription.cancel());
+                  finishFolder();
+                  completeOnce();
+                }
+
+                subscription = _scanFolderInternal(
+                  folder.uri,
+                  folder.displayName,
+                  mode: mode,
+                  requestMediaAccess: promptForMediaAccess
+                      ? (sdkInt) =>
+                            mediaAccess ??= _requestMediaAccess(sdkInt)
+                      : null,
+                ).listen(
+                  (progress) {
+                    folderStates[folder.uri] = FolderScanProgress(
+                      displayName: folder.displayName,
+                      songsFound: progress.songsFound,
+                      totalFiles: progress.totalFiles,
+                      filesProcessed: progress.filesProcessed,
+                      currentFile: progress.currentFile,
+                      phase: progress.phase,
+                      newSongs: progress.newSongs,
+                      modifiedSongs: progress.modifiedSongs,
+                      deletedSongs: progress.deletedSongs,
+                      isComplete: progress.isComplete,
+                      unavailable: progress.unavailable,
+                      unavailableMessage: progress.unavailableMessage,
+                      stage: progress.resolvedStage,
+                      outcome: progress.resolvedOutcome,
+                      issue: progress.primaryIssue,
+                      availableTracks: progress.tracksAvailable,
+                      enrichmentRunning: progress.isEnrichmentRunning,
+                    );
+                    aggScanEngine ??= progress.scanEngine;
+                    lastPhase = progress.phase;
+                    lastStage = progress.resolvedStage;
+                    lastCurrentFile = progress.currentFile;
+                    emitAggregate();
+                  },
+                  onDone: () {
+                    finishFolder();
+                    completeOnce();
+                  },
+                  onError: (e) {
+                    if (!controller.isClosed) controller.addError(e);
+                    finishFolder();
+                    completeOnce();
+                  },
+                  cancelOnError: false,
+                );
+                cancelToken.addListener(onCancel);
+                try {
+                  await done.future;
+                } finally {
+                  cancelToken.removeListener(onCancel);
+                }
+              },
             );
+          } on ExtractionCancelledException {
+            break;
+          } on ExtractionQueueFullException {
+            await Future<void>.delayed(const Duration(milliseconds: 50));
+          } catch (e) {
+            devLog('Folder scan failed for ${folder.displayName}: $e');
+            completed++;
           }
+        }
+      } finally {
+        activeWorkers--;
+        if (activeWorkers == 0 && !controller.isClosed) {
           emitAggregate();
-          // Close only when every attached folder stream finished; `started`
-          // (not `running`) keeps a fast first folder from closing early.
-          if (completed == started && !controller.isClosed) {
-            controller.close();
-          }
-        },
-        onError: (e) {
-          if (!controller.isClosed) controller.addError(e);
-        },
-        cancelOnError: false,
-      );
+          await controller.close();
+        }
+      }
+    }
+
+    final workerCount = scanPlan.length < _scheduler.maxFolderProducers
+        ? scanPlan.length
+        : _scheduler.maxFolderProducers;
+    for (var i = 0; i < workerCount; i++) {
+      unawaited(runWorker());
     }
 
     yield* controller.stream;
@@ -2826,6 +4324,9 @@ class LibraryScannerService {
     if (!_isCancelled) {
       final finalCount = await _songRepository.getSongCount();
       _logScanTiming('all folders', 'scan all total', totalStopwatch.elapsed);
+      final issues = collectIssues();
+      final unavailable = folderStates.values.any((state) => state.unavailable);
+      final enrichment = anyEnrichment();
       yield ScanProgress(
         songsFound: finalCount,
         totalFiles: 0,
@@ -2836,8 +4337,16 @@ class LibraryScannerService {
         foldersTotal: foldersTotal,
         foldersCompleted: foldersTotal,
         folders: folderStates.values.toList(growable: false),
+        availableTracks: finalCount,
+        backgroundTasksRunning: enrichment,
+        enrichmentRunning: enrichment,
+        stage: enrichment ? ScanStage.enriching : ScanStage.completed,
+        outcome: issues.isEmpty && !unavailable
+            ? ScanOutcome.completed
+            : ScanOutcome.completedWithErrors,
+        issues: issues,
         isComplete: true,
-        unavailable: folderStates.values.any((state) => state.unavailable),
+        unavailable: unavailable,
       );
     }
   }
@@ -2872,110 +4381,150 @@ class LibraryScannerService {
     LibraryScanPreferences scanPreferences,
   ) async {
     final stopwatch = Stopwatch()..start();
-    final existingSongs = await _songRepository.getSongEntitiesByFolder(
-      folderUri,
+    final rootKey = normalizeFolderIdentifier(folderUri);
+    final authority = _scanAuthority.tryBegin(
+      rootKey,
+      owner: 'deletion-refresh',
     );
-    if (existingSongs.isEmpty) return 0;
-
-    final hasContentUris = existingSongs.any(
-      (s) => s.filePath.startsWith('content://'),
-    );
-
-    // Scoped storage: the SAF tree is authoritative. Raw-path rows are legacy
-    // entries awaiting migration by the next scan; keep them rather than
-    // judging them through MediaStore, which may not index their files.
-    var scopedTreeWalk = false;
-    if (_isAndroid) {
-      final storageInfo = await _musicFolderService.resolveStorageInfo(
-        folderUri,
-      );
-      scopedTreeWalk = storageInfo.requiresSafTreeWalk;
+    if (authority == null) {
+      devLog('Skipping deletion refresh for $displayName: scan in progress');
+      return 0;
     }
-
-    List<String> deletedPaths;
-
-    if (hasContentUris || scopedTreeWalk) {
-      deletedPaths = await _checkDeletedPathsSaf(
-        folderUri,
-        existingSongs,
-        scanPreferences,
-      );
-    } else if (_isAndroid) {
-      final resolvedScanRoot = await _musicFolderService.resolveFilesystemPath(
+    _activeAuthorityTokens.add(authority);
+    try {
+      final existingSongs = await _songRepository.getSongEntitiesByFolder(
         folderUri,
       );
-      if (resolvedScanRoot != null && resolvedScanRoot.isNotEmpty) {
+      if (existingSongs.isEmpty) return 0;
+
+      final hasContentUris = existingSongs.any(
+        (s) => s.filePath.startsWith('content://'),
+      );
+
+      // Scoped storage: the SAF tree is authoritative. Raw-path rows are legacy
+      // entries awaiting migration by the next scan; keep them rather than
+      // judging them through MediaStore, which may not index their files.
+      var scopedTreeWalk = false;
+      if (_isAndroid) {
+        final storageInfo = await _musicFolderService.resolveStorageInfo(
+          folderUri,
+        );
+        scopedTreeWalk = storageInfo.requiresSafTreeWalk;
+      }
+
+      List<String> deletedPaths;
+
+      if (hasContentUris || scopedTreeWalk) {
+        deletedPaths = await _checkDeletedPathsSaf(
+          folderUri,
+          existingSongs,
+          scanPreferences,
+          authority: authority,
+        );
+      } else if (_isAndroid) {
+        final resolvedScanRoot = await _musicFolderService.resolveFilesystemPath(
+          folderUri,
+        );
+        if (resolvedScanRoot != null && resolvedScanRoot.isNotEmpty) {
+          deletedPaths = await _checkDeletedPathsRust(
+            resolvedScanRoot,
+            existingSongs,
+            scanPreferences,
+          );
+        } else {
+          devLog(
+            'Skipping deletion check for $displayName: '
+            'cannot resolve filesystem path',
+          );
+          return 0;
+        }
+      } else {
         deletedPaths = await _checkDeletedPathsRust(
-          resolvedScanRoot,
+          folderUri,
           existingSongs,
           scanPreferences,
         );
-      } else {
-        devLog(
-          'Skipping deletion check for $displayName: '
-          'cannot resolve filesystem path',
-        );
-        return 0;
       }
-    } else {
-      deletedPaths = await _checkDeletedPathsRust(
-        folderUri,
-        existingSongs,
-        scanPreferences,
+
+      if (!_isAuthoritativeCurrent(authority)) return 0;
+      final missingPaths = deletedPaths.toSet();
+      final idsToDelete = [
+        for (final song in existingSongs)
+          if (missingPaths.contains(song.filePath)) song.id,
+      ];
+      if (idsToDelete.isNotEmpty) {
+        await _songRepository.deleteSongsByIds(idsToDelete);
+        devLog('Deleted ${idsToDelete.length} missing songs from $displayName');
+      }
+
+      // Update folder stats
+      final finalCount = await _songRepository.countSongsInFolder(folderUri);
+      await _folderRepository.updateFolderScanInfo(folderUri, finalCount);
+
+      _logScanTiming(
+        displayName,
+        'deletion refresh (${idsToDelete.length} removed)',
+        stopwatch.elapsed,
       );
+
+      return idsToDelete.length;
+    } finally {
+      _scanAuthority.finish(authority, authoritative: false);
+      _activeAuthorityTokens.remove(authority);
     }
-
-    final missingPaths = deletedPaths.toSet();
-    final idsToDelete = [
-      for (final song in existingSongs)
-        if (missingPaths.contains(song.filePath)) song.id,
-    ];
-    if (idsToDelete.isNotEmpty) {
-      await _songRepository.deleteSongsByIds(idsToDelete);
-      devLog('Deleted ${idsToDelete.length} missing songs from $displayName');
-    }
-
-    // Update folder stats
-    final finalCount = await _songRepository.countSongsInFolder(folderUri);
-    await _folderRepository.updateFolderScanInfo(folderUri, finalCount);
-
-    _logScanTiming(
-      displayName,
-      'deletion refresh (${idsToDelete.length} removed)',
-      stopwatch.elapsed,
-    );
-
-    return idsToDelete.length;
   }
 
   Future<List<String>> _checkDeletedPathsSaf(
     String folderUri,
     List<SongEntity> existingSongs,
-    LibraryScanPreferences scanPreferences,
-  ) async {
-    final scanResult = await _musicFolderService.scanFolderDetailed(
-      folderUri,
-      filterNonMusicFilesAndFolders:
-          scanPreferences.filterNonMusicFilesAndFolders,
-    );
-    if (!scanResult.rootAccessible || !scanResult.complete) {
-      // Never interpret an unavailable or partial walk as a mass deletion.
-      devLog(
-        'Skipping SAF deletion check for $folderUri: '
-        'rootAccessible=${scanResult.rootAccessible} '
-        'complete=${scanResult.complete}',
+    LibraryScanPreferences scanPreferences, {
+    ScanToken? authority,
+  }) async {
+    final candidates = <String>{
+      for (final song in existingSongs)
+        if (_isDocumentInTree(song.filePath, folderUri)) song.filePath,
+    };
+    if (candidates.isEmpty) return [];
+
+    SafAudioScanSession? session;
+    try {
+      session = await _musicFolderService.startSafAudioScan(
+        folderUri,
+        filterNonMusicFilesAndFolders:
+            scanPreferences.filterNonMusicFilesAndFolders,
       );
+      var rootAccessible = true;
+      var complete = true;
+      while (true) {
+        if (!_isAuthoritativeCurrent(authority)) return [];
+        final page = await session.nextPage(limit: _discoveryPageSize);
+        rootAccessible = rootAccessible && page.rootAccessible;
+        complete = complete && page.complete;
+        for (final file in page.files) {
+          if (!_isDocumentInTree(file.uri, folderUri)) {
+            return [];
+          }
+          candidates.remove(file.uri);
+        }
+        if (page.done) break;
+      }
+      if (!rootAccessible || !complete || !_isAuthoritativeCurrent(authority)) {
+        // Never interpret an unavailable or partial walk as a mass deletion.
+        devLog(
+          'Skipping SAF deletion check for $folderUri: '
+          'rootAccessible=$rootAccessible complete=$complete',
+        );
+        return [];
+      }
+      return candidates.toList();
+    } catch (e) {
+      devLog('SAF deletion check failed for $folderUri: $e');
       return [];
+    } finally {
+      try {
+        await session?.close();
+      } catch (_) {}
     }
-    final scannedUris = scanResult.files.map((f) => f.uri).toSet();
-    // The SAF walk only speaks in SAF document URIs, so it can only vouch
-    // for rows keyed the same way. Raw-path rows belong to the filesystem
-    // engines and must not be judged here.
-    return existingSongs
-        .where((s) => _isDocumentInTree(s.filePath, folderUri))
-        .where((s) => !scannedUris.contains(s.filePath))
-        .map((s) => s.filePath)
-        .toList();
   }
 
   Future<List<String>> _checkDeletedPathsRust(
@@ -2996,15 +4545,33 @@ class LibraryScannerService {
     }
 
     final stopwatch = Stopwatch()..start();
-    final result = await checkDeletedPaths(
-      rootPath: rootPath,
-      knownFiles: knownFiles,
-      scanOptions: ScanOptions(
-        filterNonMusicFilesAndFolders:
-            scanPreferences.filterNonMusicFilesAndFolders,
-        forceFullRescan: false,
-      ),
-    );
+    final result = await _scheduler.run<List<String>>(
+      type: ExtractionWorkType.rustScan,
+      priority: ExtractionPriority.maintenance,
+      token: _scanCancellation,
+      cost: 1,
+      task: (permit) async {
+        permit.throwIfCancelled();
+        final deleted = await checkDeletedPaths(
+          rootPath: rootPath,
+          knownFiles: knownFiles,
+          scanOptions: ScanOptions(
+            filterNonMusicFilesAndFolders:
+                scanPreferences.filterNonMusicFilesAndFolders,
+            forceFullRescan: false,
+            maxWorkers: 1,
+          ),
+        );
+        permit.throwIfCancelled();
+        return deleted;
+      },
+    ).catchError((Object error) {
+      if (error is ExtractionCancelledException ||
+          error is ExtractionQueueFullException) {
+        return <String>[];
+      }
+      throw error;
+    });
     if (Uac2PreferencesService.isDeveloperModeEnabledSync) {
       devLog(
         '[LibraryScanner] Rust deletion check (${knownFiles.length} known): '
@@ -3086,15 +4653,155 @@ class LibraryScannerService {
   Future<List<AudioFileInfo>?> _fetchMetadataChunk(
     List<String> chunkUris, {
     Map<String, String>? rawPathByUri,
+    Map<String, MetadataPlan>? plansByUri,
+    ExtractionPriority priority = ExtractionPriority.enrichment,
+    ExtractionCancellationToken? token,
   }) async {
-    try {
-      final metadataList = await _musicFolderService.fetchMetadata(chunkUris);
-      return await _fillRustMetadataFallback(
-        metadataList,
-        chunkUris,
-        rawPathByUri: rawPathByUri,
+    final cancellationToken = token ?? _scanCancellation;
+    if (_isCancelled || cancellationToken.isCancelled) return null;
+    Future<List<AudioFileInfo>> fetchProbe(
+      List<String> uris, {
+      bool technicalOnly = false,
+    }) {
+      return _metadataProbe.fetch(
+        uris,
+        technicalOnly: technicalOnly,
+        priority: priority,
+        token: cancellationToken,
       );
+    }
+
+    if (plansByUri == null) {
+      try {
+        final metadataList = await fetchProbe(chunkUris);
+        if (_isCancelled || cancellationToken.isCancelled) return null;
+        return await _fillRustMetadataFallback(
+          metadataList,
+          chunkUris,
+          rawPathByUri: rawPathByUri,
+          plansByUri: {
+            for (final uri in chunkUris)
+              uri: MetadataPlanner.fullExtractionFor(_extensionOfUri(uri)),
+          },
+          priority: priority,
+          token: cancellationToken,
+        );
+      } on ExtractionCancelledException {
+        return null;
+      } catch (e) {
+        if (_isCancelled || cancellationToken.isCancelled) return null;
+        devLog('Error fetching metadata chunk (${chunkUris.length} files): $e');
+        return null;
+      }
+    }
+
+    try {
+      final result = <AudioFileInfo>[];
+      final rustOnlyUris = <String>[];
+      final technicalUris = <String>[];
+      final fullUris = <String>[];
+      for (final uri in chunkUris) {
+        final plan = plansByUri[uri];
+        if (plan?.isRustExtraction == true) {
+          rustOnlyUris.add(uri);
+        } else if (plan?.technicalOnly == true) {
+          technicalUris.add(uri);
+        } else {
+          fullUris.add(uri);
+        }
+      }
+
+      for (final uri in rustOnlyUris) {
+        if (_isCancelled || cancellationToken.isCancelled) break;
+        final rawPath = rawPathByUri?[uri] ?? rawPathFromSafUri(uri);
+        final rust = await extractRustMetadataForUri(
+          uri,
+          folderService: _musicFolderService,
+          rawPath: rawPath,
+          extensionHint: _extensionOfUri(uri),
+          allowStaging: () =>
+              !_isCancelled && !cancellationToken.isCancelled,
+          scheduler: _scheduler,
+          token: cancellationToken,
+          priority: priority,
+        );
+        if (_isCancelled || cancellationToken.isCancelled) break;
+        if (rust != null) {
+          result.add(mergeRustMetadata(null, uri, rust));
+        } else {
+          result.add(
+            AudioFileInfo(
+              uri: uri,
+              name: '',
+              size: 0,
+              lastModified: 0,
+              extension: _extensionOfUri(uri),
+              metadataRead: false,
+            ),
+          );
+        }
+      }
+
+      if (technicalUris.isNotEmpty) {
+        try {
+          final technicalMetadata = await fetchProbe(
+            technicalUris,
+            technicalOnly: true,
+          );
+          if (!_isCancelled && !cancellationToken.isCancelled) {
+            result.addAll(
+              await _fillRustMetadataFallback(
+                technicalMetadata,
+                technicalUris,
+                rawPathByUri: rawPathByUri,
+                plansByUri: plansByUri,
+                priority: priority,
+                token: cancellationToken,
+              ),
+            );
+          }
+        } on ExtractionCancelledException {
+          // Callers suppress failure bookkeeping when the token is cancelled.
+        } catch (e) {
+          if (!_isCancelled && !cancellationToken.isCancelled) {
+            devLog(
+              'Error fetching technical metadata '
+              '(${technicalUris.length} files): $e',
+            );
+          }
+        }
+      }
+      if (fullUris.isNotEmpty) {
+        try {
+          final fullMetadata = await fetchProbe(fullUris);
+          if (!_isCancelled && !cancellationToken.isCancelled) {
+            result.addAll(
+              await _fillRustMetadataFallback(
+                fullMetadata,
+                fullUris,
+                rawPathByUri: rawPathByUri,
+                plansByUri: plansByUri,
+                priority: priority,
+                token: cancellationToken,
+              ),
+            );
+          }
+        } on ExtractionCancelledException {
+          // Cancelled work is discarded.
+        } catch (e) {
+          if (!_isCancelled && !cancellationToken.isCancelled) {
+            devLog(
+              'Error fetching full metadata (${fullUris.length} files): $e',
+            );
+          }
+        }
+      }
+      if (_isCancelled || cancellationToken.isCancelled) return null;
+      return result;
+    } on ExtractionCancelledException {
+      return null;
     } catch (e) {
+      if (_isCancelled || cancellationToken.isCancelled) return null;
       devLog('Error fetching metadata chunk (${chunkUris.length} files): $e');
       return null;
     }
@@ -3106,43 +4813,49 @@ class LibraryScannerService {
     List<AudioFileInfo> metadataList,
     List<String> chunkUris, {
     Map<String, String>? rawPathByUri,
+    Map<String, MetadataPlan>? plansByUri,
+    ExtractionPriority priority = ExtractionPriority.enrichment,
+    ExtractionCancellationToken? token,
   }) async {
     if (chunkUris.isEmpty || !_isAndroid) return metadataList;
+    final cancellationToken = token ?? _scanCancellation;
 
     final byUri = {for (final m in metadataList) m.uri: m};
     var changed = false;
 
     for (final uri in chunkUris) {
-      if (_isCancelled) break;
+      if (_isCancelled || cancellationToken.isCancelled) break;
 
       final meta = byUri[uri];
       final rawPath = rawPathByUri?[uri];
       final extension = meta?.extension.isNotEmpty == true
           ? meta!.extension
           : _extensionOfUri(rawPath ?? uri);
-      final needsArtists =
-          meta?.nativeArtists == null && supportsNativeArtistTags(extension);
+      final plan = plansByUri?[uri];
+      final technicalOnly = plan?.technicalOnly == true;
       final retrieverSolved =
           meta != null &&
-          meta.duration != null &&
-          meta.sampleRate != null &&
-          meta.bitDepth != null &&
-          meta.bitrate != null;
-      // Android commonly omits standalone Vorbis/MP4 total tags even when it
-      // can read the stream. Check them with Rust during this metadata pass;
-      // the version marker prevents repeating the backfill on unchanged rows.
-      final needsTotals = meta?.trackTotal == null || meta?.discTotal == null;
-      if (retrieverSolved && !needsTotals && !needsArtists) continue;
+          meta.metadataRead &&
+          MetadataPlanner.isTechnicalMetadataSufficient(meta);
+      final rustyFormat = _rustFallbackExtensions.contains(
+        MetadataPlanner.normalizedExtension(extension),
+      );
 
-      if (!needsTotals &&
-          !needsArtists &&
-          !shouldRustRetryMetadata(
-            extension: extension,
-            hasMetadata: meta != null,
-            hasSampleRate: meta?.sampleRate != null,
-            hasDuration: meta?.duration != null,
-          )) {
-        continue;
+      if (technicalOnly) {
+        // A targeted probe must stay targeted: only retry Rust when the
+        // stream layout itself is still unsolved, never for optional totals
+        // or multi-artist tags.
+        if (retrieverSolved && !rustyFormat) continue;
+      } else {
+        final needsArtists =
+            meta?.nativeArtists == null && supportsNativeArtistTags(extension);
+        // Android commonly omits standalone Vorbis/MP4 total tags even when it
+        // can read the stream. Check them with Rust during this metadata pass;
+        // the version marker prevents repeating the backfill on unchanged rows.
+        final needsTotals = meta?.trackTotal == null || meta?.discTotal == null;
+        if (retrieverSolved && !needsTotals && !needsArtists && !rustyFormat) {
+          continue;
+        }
       }
 
       final rustMeta = await extractRustMetadataForUri(
@@ -3150,11 +4863,16 @@ class LibraryScannerService {
         folderService: _musicFolderService,
         rawPath: rawPath,
         extensionHint: extension,
-        allowStaging: () => !_isCancelled,
+        allowStaging: () =>
+            !_isCancelled && !cancellationToken.isCancelled,
+        scheduler: _scheduler,
+        token: cancellationToken,
+        priority: priority,
       );
+      if (_isCancelled || cancellationToken.isCancelled) break;
       if (rustMeta == null) continue;
 
-      byUri[uri] = _mergeRustMetadata(meta, uri, rustMeta);
+      byUri[uri] = mergeRustMetadata(meta, uri, rustMeta);
       changed = true;
     }
 
@@ -3189,36 +4907,62 @@ class LibraryScannerService {
     String? rawPath,
     String? extensionHint,
     bool Function()? allowStaging,
+    ExtractionScheduler? scheduler,
+    ExtractionCancellationToken? token,
+    ExtractionPriority priority = ExtractionPriority.enrichment,
   }) async {
-    Future<AudioFileMetadata?> readMetadata(String path) async {
-      try {
-        return await extractFileMetadata(path: path);
-      } catch (e) {
-        devLog('Rust metadata fallback failed for $uri: $e');
-        return null;
-      }
-    }
+    final extractionScheduler = scheduler ?? ExtractionScheduler.instance;
+    try {
+      return await extractionScheduler.run<AudioFileMetadata?>(
+        type: ExtractionWorkType.rustMetadata,
+        priority: priority,
+        token: token,
+        task: (permit) async {
+          permit.throwIfCancelled();
+          Future<AudioFileMetadata?> readMetadata(String path) async {
+            permit.throwIfCancelled();
+            try {
+              final metadata = await extractFileMetadata(path: path);
+              permit.throwIfCancelled();
+              return metadata;
+            } on ExtractionCancelledException {
+              rethrow;
+            } catch (e) {
+              devLog('Rust metadata fallback failed for $uri: $e');
+              return null;
+            }
+          }
 
-    final directPath =
-        rawPathFromFileUri(uri) ?? rawPath ?? rawPathFromSafUri(uri);
-    if (directPath != null) {
-      final metadata = await readMetadata(directPath);
-      if (metadata != null) return metadata;
-    }
-    if (!uri.startsWith('content://') || allowStaging?.call() == false) {
+          final directPath =
+              rawPathFromFileUri(uri) ?? rawPath ?? rawPathFromSafUri(uri);
+          if (directPath != null) {
+            final metadata = await readMetadata(directPath);
+            if (metadata != null) return metadata;
+          }
+          if (!uri.startsWith('content://') || allowStaging?.call() == false) {
+            return null;
+          }
+          // A derived path can be valid but unreadable under scoped storage.
+          // The document grant still lets Android copy the original bytes to
+          // the cache. Staging and extraction share one permit so waiting for
+          // the staging slot cannot deadlock with the extraction permit.
+          final stagedPath = await folderService.cacheUriForPlayback(
+            uri,
+            extensionHint: extensionHint ?? _extensionOfUri(uri),
+            maxSizeBytes: _metadataStagingMaxBytes,
+          );
+          permit.throwIfCancelled();
+          return stagedPath == null ? null : await readMetadata(stagedPath);
+        },
+      );
+    } on ExtractionCancelledException {
+      return null;
+    } on ExtractionQueueFullException {
       return null;
     }
-    // A derived path can be valid but unreadable under scoped storage. The
-    // document grant still lets Android copy the original bytes to the cache.
-    final stagedPath = await folderService.cacheUriForPlayback(
-      uri,
-      extensionHint: extensionHint ?? _extensionOfUri(uri),
-      maxSizeBytes: _metadataStagingMaxBytes,
-    );
-    return stagedPath == null ? null : await readMetadata(stagedPath);
   }
 
-  AudioFileInfo _mergeRustMetadata(
+  static AudioFileInfo mergeRustMetadata(
     AudioFileInfo? base,
     String uri,
     AudioFileMetadata rust,
@@ -3231,7 +4975,9 @@ class LibraryScannerService {
       mimeType: base?.mimeType,
       extension: base?.extension ?? rust.format,
       title: base?.title ?? rust.title,
-      artist: rust.artists.length > 1 ? rust.artist : base?.artist ?? rust.artist,
+      artist: rust.artists.length > 1
+          ? rust.artist
+          : base?.artist ?? rust.artist,
       nativeArtists: rust.artists,
       album: base?.album ?? rust.album,
       albumArtist: base?.albumArtist,
@@ -3240,11 +4986,15 @@ class LibraryScannerService {
       discNumber: base?.discNumber ?? rust.discNumber,
       discTotal: base?.discTotal ?? rust.discTotal,
       genre: base?.genre ?? rust.genre,
-      duration: base?.duration ?? rust.durationMs?.toInt(),
+      duration: _positiveOrNull(base?.duration) ?? rust.durationMs?.toInt(),
       albumArtPath: base?.albumArtPath,
       // Call sites parse this as bits-per-second (retriever convention);
       // the Rust parsers report bits-per-second too.
-      bitrate: base?.bitrate ?? rust.bitrate?.toString(),
+      bitrate:
+          _positiveBitrateString(base?.bitrate) ??
+          (rust.bitrate != null && rust.bitrate! > 0
+              ? rust.bitrate.toString()
+              : null),
       // Lofty reports plain-u32 rates for MP4, where a failed ALAC cookie
       // parse yields 0 — treat that as unsolved rather than "0 kHz".
       bitDepth:
@@ -3262,19 +5012,34 @@ class LibraryScannerService {
   static int? _positiveOrNull(int? value) =>
       value != null && value > 0 ? value : null;
 
+  static String? _positiveBitrateString(String? value) {
+    final parsed = int.tryParse(value ?? '');
+    return parsed != null && parsed > 0 ? value : null;
+  }
+
   Future<void> _runDetachedScanTask(
     String displayName,
     String label,
-    Future<void> Function() task,
-  ) {
+    Future<void> Function() task, {
+    ScanBaselineTrace? trace,
+  }) {
+    trace?.backgroundStarted(label);
+    _pendingDetachedScanTasks++;
     final future = () async {
       final stopwatch = Stopwatch()..start();
+      var failed = false;
       try {
         await task();
+      } on ExtractionCancelledException {
+        // Cancellation is an expected outcome, not a background failure.
       } catch (e) {
+        failed = true;
         devLog('[LibraryScanner] $label failed for $displayName: $e');
       } finally {
+        _pendingDetachedScanTasks =
+            (_pendingDetachedScanTasks - 1).clamp(0, 1 << 30);
         _logScanTiming(displayName, label, stopwatch.elapsed);
+        trace?.backgroundFinished(label, stopwatch.elapsed, failed: failed);
       }
     }();
     unawaited(future);
@@ -3286,9 +5051,104 @@ class LibraryScannerService {
     devLog('[LibraryScanner] $displayName $label: ${elapsed.inMilliseconds}ms');
   }
 
+  void _logScanBaseline(ScanBaselineTrace trace) {
+    if (!Uac2PreferencesService.isDeveloperModeEnabledSync) return;
+    devLog('[LibraryScanner][baseline] ${jsonEncode(trace.toJson())}');
+  }
+
   /// Queues newly scanned songs onto the shared auto preload pass.
   Future<void> _preloadAudioData(List<SongEntity> songs) async {
     await AudioPreloadService.instance.enqueueAutoPreload(songs);
+  }
+
+  /// Runs the Rust scan stream under the shared extraction budget. The Rust
+  /// walk/extraction pool receives the scheduler's granted worker count, and
+  /// cancellation drops the stream (which stops the Rust sink) while keeping
+  /// the scheduler permit until the native stream settles.
+  Stream<ScanChunk> _scanRustWithBudget({
+    required String rootPath,
+    required Map<String, int> knownFiles,
+    required bool filterNonMusicFilesAndFolders,
+    required bool forceFullRescan,
+  }) {
+    final controller = StreamController<ScanChunk>();
+    final token = _scanCancellation;
+    StreamSubscription<ScanChunk>? subscription;
+    Completer<void>? streamDone;
+
+    final job = _scheduler.run<void>(
+      type: ExtractionWorkType.rustScan,
+      priority: ExtractionPriority.foreground,
+      token: token,
+      cost: 2,
+      onCancel: (permit) {
+        final sub = subscription;
+        if (sub != null) {
+          unawaited(sub.cancel());
+        }
+        final done = streamDone;
+        if (done != null && !done.isCompleted) {
+          // Complete normally; the task observes the cancelled permit after
+          // awaiting `done` so no unhandled error is created here.
+          done.complete();
+        }
+      },
+      task: (permit) async {
+        permit.throwIfCancelled();
+        final done = Completer<void>();
+        streamDone = done;
+        final sub = scanMusicLibrary(
+          rootPath: rootPath,
+          knownFiles: knownFiles,
+          scanOptions: ScanOptions(
+            filterNonMusicFilesAndFolders: filterNonMusicFilesAndFolders,
+            forceFullRescan: forceFullRescan,
+            maxWorkers: permit.workers,
+          ),
+        ).listen(
+          (chunk) {
+            if (permit.isCancelled) return;
+            if (!controller.isClosed) controller.add(chunk);
+          },
+          onError: (Object error, StackTrace stackTrace) {
+            if (!controller.isClosed) controller.addError(error, stackTrace);
+            if (!done.isCompleted) done.complete();
+          },
+          onDone: () {
+            if (!done.isCompleted) done.complete();
+          },
+          cancelOnError: false,
+        );
+        subscription = sub;
+        if (permit.isCancelled) {
+          await sub.cancel();
+          if (!done.isCompleted) {
+            done.complete();
+          }
+        }
+        await done.future;
+        permit.throwIfCancelled();
+      },
+    );
+
+    unawaited(
+      job.then(
+        (_) {
+          if (!controller.isClosed) {
+            unawaited(controller.close());
+          }
+        },
+        onError: (Object error, StackTrace stackTrace) {
+          if (!controller.isClosed) {
+            if (error is! ExtractionCancelledException) {
+              controller.addError(error, stackTrace);
+            }
+            unawaited(controller.close());
+          }
+        },
+      ),
+    );
+    return controller.stream;
   }
 
   AudioFileInfo _audioInfoFromNonAudioMap(Map<String, dynamic> map) {
@@ -3304,16 +5164,11 @@ class LibraryScannerService {
   }
 
   int _recommendedMetadataBatchSize(int pendingFiles) {
+    // Keep Isar write batches bounded on constrained devices while avoiding
+    // transport overhead on ordinary internal storage.
+    if (_scheduler.profile.lowRam) return 25;
+    if (_scheduler.baseBudget <= 2) return 50;
     return 100;
-  }
-
-  List<List<T>> _chunkList<T>(List<T> items, int chunkSize) {
-    final chunks = <List<T>>[];
-    for (var i = 0; i < items.length; i += chunkSize) {
-      final end = (i + chunkSize < items.length) ? i + chunkSize : items.length;
-      chunks.add(items.sublist(i, end));
-    }
-    return chunks;
   }
 
   Future<List<SongEntity>> _purgeExistingSongsFilteredByRules(
@@ -3456,6 +5311,7 @@ class LibraryScannerService {
         filterNonMusicFilesAndFolders:
             scanPreferences.filterNonMusicFilesAndFolders,
         forceFullRescan: false,
+        maxWorkers: 1,
       ),
     );
 
@@ -3498,8 +5354,10 @@ class LibraryScannerService {
       final path = _sidecarLookupPath(file);
       final slash = path.lastIndexOf('/');
       final directory = slash < 0 ? '' : path.substring(0, slash);
-      audioFilesByDir.putIfAbsent(directory, () => {})[file.name.toLowerCase()] =
-          file.filePath ?? file.uri;
+      audioFilesByDir.putIfAbsent(
+        directory,
+        () => {},
+      )[file.name.toLowerCase()] = file.filePath ?? file.uri;
     }
     for (final cue in cueFiles) {
       final content = await _readTextFile(cue.uri);
@@ -3662,13 +5520,6 @@ class LibraryScannerService {
     return match;
   }
 
-  /// Only a successful read can complete the versioned tag backfill.
-  static int _metadataVersionFor(AudioFileInfo? meta, SongEntity? existing) {
-    return meta?.metadataRead == true
-        ? kCurrentTrackMetadataVersion
-        : (existing?.metadataVersion ?? 0);
-  }
-
   @visibleForTesting
   static bool needsMetadataBackfill(
     Iterable<SongEntity> songs, {
@@ -3676,7 +5527,8 @@ class LibraryScannerService {
   }) {
     final excluded = excludedSongs.toSet();
     return songs.any(
-      (song) => !excluded.contains(song) &&
+      (song) =>
+          !excluded.contains(song) &&
           song.metadataVersion < kCurrentTrackMetadataVersion,
     );
   }
@@ -3767,12 +5619,30 @@ class LibraryScannerService {
     required RipLog? ripLog,
     required DateTime lastModified,
     SongEntity? rawTrack,
+    MetadataPlan? plan,
+    bool extractionFailed = false,
+    bool fingerprintUnchanged = false,
     String? relativeFolderPath,
   }) {
     final entities = <SongEntity>[];
     final seenStartOffsets = <int>{};
     final fileArtist = (rawTrack?.artist ?? meta?.artist)?.trim();
     final fileArtistTags = rawTrack?.nativeArtists ?? meta?.nativeArtists;
+    final metaRead = meta?.metadataRead == true;
+    final extension = meta?.extension.isNotEmpty == true
+        ? meta!.extension
+        : rawTrack?.fileType ?? audioUri;
+    final parsedMetaBitrate = int.tryParse(meta?.bitrate ?? '');
+    final metaBitrate = parsedMetaBitrate != null && parsedMetaBitrate > 0
+        ? AudioMetadataUtils.bitrateFromBitsPerSecond(parsedMetaBitrate)
+        : null;
+    final sourceDuration =
+        _positiveOrNull(meta?.duration) ??
+        _positiveOrNull(rawTrack?.durationMs) ??
+        _positiveOrNull(meta?.duration);
+    final rawMask = rawTrack != null
+        ? MetadataPlanner.effectiveInspectionMask(rawTrack)
+        : 0;
     for (final track in cueSheet.tracks) {
       // SongEntity is unique on (filePath, startOffsetMs). Malformed sheets can
       // repeat an INDEX time; keep the first track instead of aborting the
@@ -3780,14 +5650,18 @@ class LibraryScannerService {
       if (!seenStartOffsets.add(track.startOffsetMs)) continue;
       final trackPerformer = track.performer.trim();
       final sheetPerformer = cueSheet.performer?.trim() ?? '';
-      final cuePerformer =
-          trackPerformer.isNotEmpty ? trackPerformer : sheetPerformer;
+      final cuePerformer = trackPerformer.isNotEmpty
+          ? trackPerformer
+          : sheetPerformer;
+      final existing = existingMap['$audioUri#${track.startOffsetMs}'];
+      final existingArtist = existing == null ? null : existing.artist.trim();
       final artist = cuePerformer.isNotEmpty
           ? cuePerformer
-          : fileArtist?.isNotEmpty == true
-          ? fileArtist!
+          : fileArtist != null && fileArtist.isNotEmpty
+          ? fileArtist
+          : existingArtist != null && existingArtist.isNotEmpty
+          ? existingArtist
           : l10n.unknownArtist;
-      final existing = existingMap['$audioUri#${track.startOffsetMs}'];
       final trackLog = ripLog?.tracks.firstWhere(
         (t) => t.trackNumber == track.trackNumber,
         orElse: () => const RipLogTrack(trackNumber: -1),
@@ -3801,6 +5675,8 @@ class LibraryScannerService {
         ..endOffsetMs = track.endOffsetMs
         ..title = track.title.trim().isNotEmpty
             ? track.title.trim()
+            : existing?.title.trim().isNotEmpty == true
+            ? existing!.title
             : _extractTitleFromFilename(
                 meta?.name ?? 'Track ${track.trackNumber}',
               )
@@ -3810,39 +5686,61 @@ class LibraryScannerService {
             ? cueSheet.title!.trim()
             : (meta?.album?.trim().isNotEmpty ?? false)
             ? meta!.album!.trim()
+            : (rawTrack?.album?.trim().isNotEmpty ?? false)
+            ? rawTrack!.album!.trim()
+            : existing?.album?.trim().isNotEmpty == true
+            ? existing!.album
             : l10n.unknownAlbum
         ..albumArtist = cueSheet.performer?.trim().isNotEmpty ?? false
             ? cueSheet.performer!.trim()
+            : (meta?.albumArtist?.trim().isNotEmpty ?? false)
+            ? meta!.albumArtist!.trim()
+            : (rawTrack?.albumArtist?.trim().isNotEmpty ?? false)
+            ? rawTrack!.albumArtist!.trim()
             : artist
         ..trackNumber = track.trackNumber
-        ..trackTotal = meta?.trackTotal ?? cueSheet.tracks.length
-        ..discNumber = meta?.discNumber ?? 1
-        ..discTotal = meta?.discTotal
-        ..durationMs = track.durationMs(sourceDurationMs: meta?.duration)
-        ..fileType = meta?.extension.toUpperCase() ?? 'UNKNOWN'
-        ..dateAdded = existing?.dateAdded ?? DateTime.now()
+        ..trackTotal =
+            meta?.trackTotal ??
+            (rawTrack?.trackTotal != null && rawTrack!.trackTotal! > 0
+                ? rawTrack.trackTotal
+                : cueSheet.tracks.length)
+        ..discNumber =
+            meta?.discNumber ??
+            rawTrack?.discNumber ??
+            existing?.discNumber ??
+            1
+        ..discTotal =
+            meta?.discTotal ?? rawTrack?.discTotal ?? existing?.discTotal
+        ..durationMs = track.durationMs(sourceDurationMs: sourceDuration)
+        ..fileType = extension.toUpperCase()
+        ..dateAdded =
+            existing?.dateAdded ?? rawTrack?.dateAdded ?? DateTime.now()
         ..lastModified = lastModified
         ..folderUri = folderUri
         ..relativeFolderPath = relativeFolderPath
-        ..fileSize = meta?.size ?? 0
+        ..fileSize = meta?.size != null && meta!.size > 0
+            ? meta.size
+            : rawTrack?.fileSize ?? existing?.fileSize ?? 0
         ..albumArtPath = _carriedArtworkPath(
           existing,
           lastModified: lastModified,
           fileSize: meta?.size,
         )
-        ..bitrate = meta?.bitrate != null
-            ? AudioMetadataUtils.bitrateFromBitsPerSecond(
-                int.tryParse(meta!.bitrate!),
-              )
-            : null
-        ..bitDepth = meta?.bitDepth
-        ..sampleRate = meta?.sampleRate
+        ..bitrate = metaBitrate ?? rawTrack?.bitrate
+        ..bitDepth = meta?.bitDepth ?? rawTrack?.bitDepth
+        ..sampleRate = meta?.sampleRate ?? rawTrack?.sampleRate
         ..genre = (cueSheet.genre?.trim().isNotEmpty ?? false)
             ? cueSheet.genre!.trim()
             : (meta?.genre?.trim().isNotEmpty ?? false)
             ? meta!.genre!.trim()
-            : null
-        ..year = int.tryParse(cueSheet.date ?? '') ?? meta?.year
+            : (rawTrack?.genre?.trim().isNotEmpty ?? false)
+            ? rawTrack!.genre!.trim()
+            : existing?.genre
+        ..year =
+            int.tryParse(cueSheet.date ?? '') ??
+            meta?.year ??
+            rawTrack?.year ??
+            existing?.year
         ..ripper = ripLog?.ripper
         ..readMode = ripLog?.readMode
         ..accurateRip = trackLog?.trackNumber == track.trackNumber
@@ -3853,8 +5751,115 @@ class LibraryScannerService {
             : null
         ..copyCrc = trackLog?.trackNumber == track.trackNumber
             ? trackLog?.copyCrc
-            : null
-        ..metadataComplete = meta?.sampleRate != null && meta?.bitDepth != null
+            : null;
+
+      final technicalSufficient = MetadataPlanner.isTechnicalFieldsSufficient(
+        durationMs: entity.durationMs,
+        sampleRate: entity.sampleRate,
+        bitDepth: entity.bitDepth,
+        extension: entity.fileType,
+      );
+      final rawTechnicalState = metadataInspectionState(
+        rawMask,
+        MetadataInspectionGroup.technical,
+      );
+      final rawTechnicalComplete =
+          rawTechnicalState == MetadataInspectionState.verified ||
+          rawTechnicalState == MetadataInspectionState.indexed;
+
+      var mask = 0;
+      mask = withMetadataInspectionState(
+        mask,
+        MetadataInspectionGroup.tags,
+        MetadataInspectionState.verified,
+      );
+      mask = withMetadataInspectionState(
+        mask,
+        MetadataInspectionGroup.totals,
+        MetadataInspectionState.verified,
+      );
+      if (entity.nativeArtists != null) {
+        mask = withMetadataInspectionState(
+          mask,
+          MetadataInspectionGroup.nativeArtists,
+          MetadataInspectionState.verified,
+        );
+      }
+
+      var failureCount =
+          rawTrack?.metadataFailureCount ?? existing?.metadataFailureCount ?? 0;
+      var lastAttempt =
+          rawTrack?.metadataLastAttempt ?? existing?.metadataLastAttempt;
+
+      MetadataInspectionState technicalState;
+      if (extractionFailed) {
+        if (rawTechnicalComplete && technicalSufficient && rawMask != 0) {
+          technicalState = rawTechnicalState == MetadataInspectionState.verified
+              ? MetadataInspectionState.verified
+              : MetadataInspectionState.indexed;
+        } else {
+          technicalState = MetadataInspectionState.failed;
+          if (rawTechnicalState != MetadataInspectionState.failed) {
+            failureCount =
+                (rawTrack?.metadataFailureCount ??
+                    existing?.metadataFailureCount ??
+                    0) +
+                1;
+            lastAttempt = DateTime.now();
+          }
+        }
+      } else if (metaRead) {
+        if (technicalSufficient) {
+          technicalState = MetadataInspectionState.verified;
+          failureCount = 0;
+          lastAttempt = DateTime.now();
+        } else {
+          technicalState = MetadataInspectionState.failed;
+          failureCount += 1;
+          lastAttempt = DateTime.now();
+        }
+      } else if (rawMask != 0 && rawTechnicalComplete && technicalSufficient) {
+        technicalState = rawTechnicalState == MetadataInspectionState.verified
+            ? MetadataInspectionState.verified
+            : MetadataInspectionState.indexed;
+        if (technicalState == MetadataInspectionState.verified) {
+          failureCount = 0;
+        }
+      } else if (rawTechnicalState == MetadataInspectionState.failed) {
+        technicalState = MetadataInspectionState.failed;
+      } else if (technicalSufficient &&
+          MetadataPlanner.isTechnicalMetadataSufficient(
+            meta ??
+                AudioFileInfo(
+                  uri: audioUri,
+                  name: '',
+                  size: 0,
+                  lastModified: 0,
+                  extension: extension,
+                ),
+            requireMetadataRead: true,
+          )) {
+        technicalState = MetadataInspectionState.verified;
+      } else if (technicalSufficient) {
+        technicalState = MetadataInspectionState.indexed;
+      } else {
+        technicalState = MetadataInspectionState.failed;
+        failureCount += 1;
+        lastAttempt = DateTime.now();
+      }
+
+      mask = withMetadataInspectionState(
+        mask,
+        MetadataInspectionGroup.technical,
+        technicalState,
+      );
+      entity
+        ..metadataInspection = mask
+        ..metadataComplete =
+            technicalState == MetadataInspectionState.verified ||
+            technicalState == MetadataInspectionState.indexed
+        ..metadataFailureCount = failureCount
+        ..metadataLastAttempt = lastAttempt
         ..metadataVersion = kCurrentTrackMetadataVersion;
 
       if (existing != null) {

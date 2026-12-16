@@ -10,6 +10,7 @@ import '../data/repositories/song_repository.dart';
 import '../src/rust/api/audio_analysis.dart';
 import 'album_art_service.dart';
 import 'artwork_gate.dart';
+import 'scanner/extraction_scheduler.dart';
 
 class PreloadProgress {
   final int completed;
@@ -63,6 +64,7 @@ class AudioPreloadService {
 
   final SongRepository? _injectedSongRepository;
   final AlbumArtService? _injectedAlbumArtService;
+  final ExtractionScheduler _scheduler;
 
   // Lazy so constructing the service (e.g. in tests) does not require the
   // database or artwork singletons to be initialized.
@@ -83,6 +85,8 @@ class AudioPreloadService {
   /// immediately instead of waiting for a slow (or wedged) Rust call. Null
   /// while no pass is running.
   Completer<void>? _cancelSignal;
+  ExtractionCancellationToken? _autoCancelToken;
+  ExtractionCancellationToken? _manualCancelToken;
 
   /// Sticky after [cancel]: blocks new auto passes until the user starts a
   /// scan session or a manual preload. Prevents a post-scan straggler from
@@ -101,8 +105,12 @@ class AudioPreloadService {
   AudioPreloadService({
     SongRepository? songRepository,
     AlbumArtService? albumArtService,
-  })  : _injectedSongRepository = songRepository,
-        _injectedAlbumArtService = albumArtService;
+    ExtractionScheduler? scheduler,
+  }) : _injectedSongRepository = songRepository,
+       _injectedAlbumArtService = albumArtService,
+       _scheduler = scheduler ?? ExtractionScheduler.instance;
+
+  int get _autoQueueCapacity => _scheduler.profile.lowRam ? 8 : 32;
 
   bool get isRunning => _runnerActive || _manualPassActive;
 
@@ -119,6 +127,8 @@ class AudioPreloadService {
     _pending.clear();
     _queuedIds.clear();
     progress.value = null;
+    _autoCancelToken?.cancel();
+    _manualCancelToken?.cancel();
     final signal = _cancelSignal;
     if (signal != null && !signal.isCompleted) signal.complete();
   }
@@ -144,12 +154,26 @@ class AudioPreloadService {
     // resurrects itself right after being cancelled.
     if (_autoSuppressed || _manualPassActive) return;
 
+    final capacity = _autoQueueCapacity;
+    var dropped = 0;
     for (final song in songs) {
       if (_queuedIds.contains(song.id)) continue;
       final cache = cacheMap[song.id];
       if (cache != null && _isCacheFresh(cache, song)) continue;
+      if (_pending.length >= capacity) {
+        // Automatic preload is best-effort and must never grow an unbounded
+        // queue after a 53k-track scan. Excess candidates stay uncached and
+        // can be picked up by a later scan or a manual preload pass.
+        dropped++;
+        continue;
+      }
       _queuedIds.add(song.id);
       _pending.add(song);
+    }
+    if (dropped > 0) {
+      devLog(
+        '[AudioPreload] auto queue full ($capacity); skipped $dropped tracks',
+      );
     }
     if (_pending.isEmpty) return;
 
@@ -159,7 +183,9 @@ class AudioPreloadService {
     if (!_runnerActive) {
       _runnerActive = true;
       _cancelSignal = Completer<void>();
-      unawaited(_drainAutoQueue());
+      final token = ExtractionCancellationToken();
+      _autoCancelToken = token;
+      unawaited(_drainAutoQueue(token));
     }
   }
 
@@ -177,6 +203,9 @@ class AudioPreloadService {
 
     // Take over from any running auto pass before touching shared state.
     _cancelRequested = true;
+    _autoCancelToken?.cancel();
+    final autoSignal = _cancelSignal;
+    if (autoSignal != null && !autoSignal.isCompleted) autoSignal.complete();
     while (_runnerActive) {
       await Future<void>.delayed(const Duration(milliseconds: 25));
     }
@@ -185,6 +214,8 @@ class AudioPreloadService {
     _cancelRequested = false;
     _autoSuppressed = false;
     _cancelSignal = Completer<void>();
+    final manualToken = ExtractionCancellationToken();
+    _manualCancelToken = manualToken;
 
     // ponytail: hold the artwork gate for the whole pass so scroll-side
     // extraction steps aside. Preload owns the shared compute() isolate
@@ -224,13 +255,17 @@ class AudioPreloadService {
       // Uneven decode times leave a worker idle at chunk boundaries; upgrade
       // a shared-queue worker pool if that matters.
       for (var i = 0; i < toProcess.length; i += _concurrency) {
-        if (_cancelRequested) break;
+        if (_cancelRequested || manualToken.isCancelled) break;
 
         final end = (i + _concurrency).clamp(0, toProcess.length);
         final chunk = toProcess.sublist(i, end);
 
-        final results = await _waitForChunk(chunk);
-        if (_cancelRequested) break;
+        final results = await _waitForChunk(
+          chunk,
+          priority: ExtractionPriority.maintenance,
+          token: manualToken,
+        );
+        if (_cancelRequested || manualToken.isCancelled) break;
 
         completed += results.where((r) => r).length;
         failed += results.where((r) => !r).length;
@@ -259,26 +294,33 @@ class AudioPreloadService {
       _manualPassActive = false;
       _cancelRequested = false;
       _cancelSignal = null;
+      if (identical(_manualCancelToken, manualToken)) {
+        _manualCancelToken = null;
+      }
     }
   }
 
   /// Drains the merged auto queue. Holds the artwork gate while running so
   /// the release is guaranteed even on cancel — an orphaned pause previously
   /// froze artwork extraction for the rest of the session.
-  Future<void> _drainAutoQueue() async {
+  Future<void> _drainAutoQueue(ExtractionCancellationToken token) async {
     pauseArtworkExtraction(true);
     try {
       while (_pending.isNotEmpty) {
-        if (_cancelRequested) break;
+        if (_cancelRequested || token.isCancelled) break;
 
         final chunkSize = _concurrency.clamp(0, _pending.length);
         final chunk = _pending.sublist(0, chunkSize);
         _pending.removeRange(0, chunkSize);
 
-        final results = await _waitForChunk(chunk);
+        final results = await _waitForChunk(
+          chunk,
+          priority: ExtractionPriority.automatic,
+          token: token,
+        );
 
         // Stop landed while this chunk decoded; don't publish its counters.
-        if (_cancelRequested) break;
+        if (_cancelRequested || token.isCancelled) break;
 
         _completed += results.where((r) => r).length;
         _failed += results.where((r) => !r).length;
@@ -287,10 +329,13 @@ class AudioPreloadService {
     } finally {
       pauseArtworkExtraction(false);
       _runnerActive = false;
-      final cancelled = _cancelRequested;
+      final cancelled = _cancelRequested || token.isCancelled;
       final processed = _completed + _failed;
       _cancelRequested = false;
       _cancelSignal = null;
+      if (identical(_autoCancelToken, token)) {
+        _autoCancelToken = null;
+      }
       _pending.clear();
       _queuedIds.clear();
       _completed = 0;
@@ -308,11 +353,19 @@ class AudioPreloadService {
   /// Runs one decode chunk, returning early once [cancel] fires. A hung Rust
   /// decode otherwise keeps the pass (and its progress) alive forever; the
   /// abandoned work may still finish in the background and is ignored.
-  Future<List<bool>> _waitForChunk(List<SongEntity> chunk) {
+  Future<List<bool>> _waitForChunk(
+    List<SongEntity> chunk, {
+    required ExtractionPriority priority,
+    required ExtractionCancellationToken token,
+  }) {
     final signal = _cancelSignal;
     final work = Future.wait(
       chunk.map(
-        (s) => _processSong(s).then((_) => true).catchError((_) => false),
+        (s) => _processSong(
+          s,
+          priority: priority,
+          token: token,
+        ).then((_) => true).catchError((_) => false),
       ),
     );
     if (signal == null) return work;
@@ -338,16 +391,53 @@ class AudioPreloadService {
     return cache.computedAt >= songModified;
   }
 
-  Future<void> _processSong(SongEntity song) async {
-    if (_cancelRequested) return;
+  Future<T> _runAnalysis<T>(
+    Future<T> Function() task, {
+    required ExtractionPriority priority,
+    required ExtractionCancellationToken token,
+  }) async {
+    var attempts = 0;
+    while (true) {
+      token.throwIfCancelled();
+      try {
+        return await _scheduler.run<T>(
+          type: ExtractionWorkType.preloadAnalysis,
+          priority: priority,
+          token: token,
+          // Abandon the Dart future promptly on cancel; the scheduler still
+          // holds the permit until the native decode actually returns.
+          detachOnCancel: true,
+          task: (permit) async {
+            permit.throwIfCancelled();
+            final value = await task();
+            permit.throwIfCancelled();
+            return value;
+          },
+        );
+      } on ExtractionQueueFullException {
+        attempts++;
+        if (attempts >= 20) rethrow;
+        await Future<void>.delayed(Duration(milliseconds: 10 * attempts));
+      }
+    }
+  }
+
+  Future<void> _processSong(
+    SongEntity song, {
+    required ExtractionPriority priority,
+    required ExtractionCancellationToken token,
+  }) async {
+    if (_cancelRequested || token.isCancelled) return;
 
     final path = song.filePath;
     if (path.startsWith('content://')) return;
 
-    final result = await analyzeAudioFile(
-      path: path,
-      peakBuckets: _peakBuckets,
+    final result = await _runAnalysis(
+      () => analyzeAudioFile(path: path, peakBuckets: _peakBuckets),
+      priority: priority,
+      token: token,
     );
+    if (_cancelRequested || token.isCancelled) return;
 
     if (result == null) {
       // Known-undecodable formats get a negative cache row so later passes
@@ -376,12 +466,17 @@ class AudioPreloadService {
       ..computedAt = DateTime.now().millisecondsSinceEpoch;
 
     await _songRepository.upsertAudioCache(entity);
+    if (_cancelRequested || token.isCancelled) return;
 
     // Resolve cover art (reuses AlbumArtService's full caching pipeline).
+    // The decode permit has already been released, so this nested artwork
+    // request cannot deadlock with the shared scheduler.
     if (song.albumArtPath == null || song.albumArtPath!.isEmpty) {
       await _albumArtService.resolveArtworkPath(
         existingPath: song.albumArtPath,
         audioSourcePath: path,
+        priority: priority,
+        token: token,
       );
     }
   }
