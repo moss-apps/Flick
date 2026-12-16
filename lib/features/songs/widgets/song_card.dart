@@ -30,6 +30,11 @@ class SongCard extends StatefulWidget {
   /// Whether this song is currently selected
   final bool isSelected;
 
+  /// Continuous proximity to the orbit's focal card (0 = adjacent, 1 = center).
+  ///
+  /// When null, the card falls back to a binary 0/1 value from [isSelected].
+  final double? focusProgress;
+
   /// Callback when card is tapped
   final VoidCallback? onTap;
 
@@ -76,6 +81,7 @@ class SongCard extends StatefulWidget {
     this.scale = 1.0,
     this.opacity = 1.0,
     this.isSelected = false,
+    this.focusProgress,
     this.onTap,
     this.onSwipeLeft,
     this.onSwipeRight,
@@ -102,10 +108,12 @@ class _SongCardState extends State<SongCard> {
   bool _queuedFlash = false;
   bool _favoriteFlash = false;
 
-  /// Retained card face. Orbit motion changes only scale/opacity, so keeping
-  /// this subtree identical between animation ticks avoids rebuilding the
-  /// artwork, gradients and text on every frame.
+  /// Retained card face. Orbit scale/opacity ticks reuse this subtree, and the
+  /// portrait background (artwork, blur, gradient) is cached separately so
+  /// focus interpolation only rebuilds the lightweight text overlay.
   Widget? _cardFace;
+  double? _cardFaceFocus;
+  Widget? _portraitBackground;
 
   /// Resolves the per-card tint for [OrbitCardBackgroundStyle.albumColorGradient].
   /// The future is rebuilt only when the song or background style changes; the
@@ -123,6 +131,8 @@ class _SongCardState extends State<SongCard> {
     super.didChangeDependencies();
     // Inherited widgets may have changed (theme, media query, etc.).
     _cardFace = null;
+    _cardFaceFocus = null;
+    _portraitBackground = null;
   }
 
   @override
@@ -133,6 +143,7 @@ class _SongCardState extends State<SongCard> {
     final songChanged = !identical(oldWidget.song, widget.song);
     if (songChanged ||
         oldWidget.isSelected != widget.isSelected ||
+        oldWidget.focusProgress != widget.focusProgress ||
         oldWidget.isSelectionMode != widget.isSelectionMode ||
         oldWidget.isMultiSelected != widget.isMultiSelected ||
         oldWidget.artSizeBase != widget.artSizeBase ||
@@ -142,6 +153,14 @@ class _SongCardState extends State<SongCard> {
         oldWidget.artworkAbove != widget.artworkAbove ||
         oldWidget.backgroundStyle != widget.backgroundStyle) {
       _cardFace = null;
+      _cardFaceFocus = null;
+    }
+    if (songChanged ||
+        oldWidget.artResolutionMultiplier != widget.artResolutionMultiplier ||
+        oldWidget.maxScale != widget.maxScale ||
+        oldWidget.artworkAbove != widget.artworkAbove ||
+        oldWidget.backgroundStyle != widget.backgroundStyle) {
+      _portraitBackground = null;
     }
     if (songChanged ||
         oldWidget.artworkAbove != widget.artworkAbove ||
@@ -168,11 +187,31 @@ class _SongCardState extends State<SongCard> {
     }();
   }
 
+  double get _effectiveFocusProgress {
+    final raw = widget.focusProgress ?? (widget.isSelected ? 1.0 : 0.0);
+    if (!raw.isFinite) return 0.0;
+    return raw.clamp(0.0, 1.0);
+  }
+
+  static double _easeFocus(double value) {
+    if (value <= 0.0) return 0.0;
+    if (value >= 1.0) return 1.0;
+    return value * value * (3.0 - 2.0 * value);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final artSize =
-        widget.isSelected ? widget.artSizeLarge : widget.artSizeBase;
-    final cardFace = _cardFace ??= _buildCardFace(artSize);
+    final focusProgress = _easeFocus(_effectiveFocusProgress);
+    final Widget cardFace;
+    if (widget.artworkAbove) {
+      cardFace = _cardFace ??= _buildArtworkCard();
+    } else if (_cardFace == null || _cardFaceFocus != focusProgress) {
+      _cardFace = _buildCardFace(focusProgress);
+      _cardFaceFocus = focusProgress;
+      cardFace = _cardFace!;
+    } else {
+      cardFace = _cardFace!;
+    }
 
     final cardWidth = widget.width ??
         MediaQuery.sizeOf(context).width * widget.cardWidthRatio;
@@ -274,25 +313,24 @@ class _SongCardState extends State<SongCard> {
     );
   }
 
-  Widget _buildCardFace(double artSize) {
+  Widget _buildCardFace(double focusProgress) {
     if (widget.artworkAbove) return _buildArtworkCard();
+    final artSize =
+        widget.artSizeBase +
+        (widget.artSizeLarge - widget.artSizeBase) * focusProgress;
+    final background = _portraitBackground ??= _buildPortraitBackground();
     return ClipRRect(
       borderRadius: const BorderRadius.all(Radius.circular(AppConstants.radiusLg)),
       child: Stack(
         children: [
-          Positioned.fill(child: _buildPortraitBackground()),
+          Positioned.fill(child: background),
           Positioned.fill(
             child: Padding(
               padding: const EdgeInsets.all(AppConstants.spacingMd),
               child: Row(
                 children: [
                   SizedBox(width: artSize + AppConstants.spacingMd),
-                  Expanded(
-                    child: _buildSongInfo(
-                      context,
-                      isSelected: widget.isSelected,
-                    ),
-                  ),
+                  Expanded(child: _buildSongInfo(context, focusProgress)),
                 ],
               ),
             ),
@@ -700,44 +738,61 @@ class _SongCardState extends State<SongCard> {
     );
   }
 
-  Widget _buildSongInfo(BuildContext context, {bool isSelected = false}) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (isSelected)
-          SizedBox(
-            height: 24,
-            width: double.infinity,
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
+  /// Title that grows from 15px to 18px with focus without rasterising text
+  /// at every intermediate font size. The glyphs stay at 15px and are scaled
+  /// by a Transform; layout width is divided by that scale so the ellipsis
+  /// capacity matches the visual size. When enlarged text no longer fits the
+  /// 24px focus line, the paint scale shrinks to fit just like the old
+  /// scale-down title.
+  Widget _buildFocusTitle(BuildContext context, double focusProgress) {
+    final textScale = MediaQuery.textScalerOf(context).scale(15) / 15;
+    final baseHeight = 18.0 * textScale;
+    final titleHeight = baseHeight + (24.0 - baseHeight) * focusProgress;
+    final scale = 1.0 + 0.2 * focusProgress;
+    final fit = (titleHeight / (baseHeight * scale)).clamp(0.0, 1.0);
+    final paintScale = scale * fit;
+
+    return SizedBox(
+      height: titleHeight,
+      width: double.infinity,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final layoutWidth = constraints.maxWidth / paintScale;
+          return OverflowBox(
+            alignment: Alignment.centerLeft,
+            minWidth: 0,
+            maxWidth: layoutWidth,
+            minHeight: 0,
+            maxHeight: double.infinity,
+            child: Transform.scale(
+              scale: paintScale,
               alignment: Alignment.centerLeft,
               child: Text(
                 widget.song.title,
                 style: const TextStyle(
-                  fontSize: 18,
+                  fontSize: 15,
+                  height: 1.2,
                   fontWeight: FontWeight.w600,
                   color: Colors.white,
                   letterSpacing: 0.2,
                 ),
                 maxLines: 1,
                 softWrap: false,
-                overflow: TextOverflow.visible,
+                overflow: TextOverflow.ellipsis,
               ),
             ),
-          )
-        else
-          Text(
-            widget.song.title,
-            style: const TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w600,
-              color: Colors.white,
-              letterSpacing: 0.2,
-            ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildSongInfo(BuildContext context, double focusProgress) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _buildFocusTitle(context, focusProgress),
         const SizedBox(height: AppConstants.spacingXxs),
         Text(
           widget.song.artist,

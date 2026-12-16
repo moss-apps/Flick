@@ -811,12 +811,18 @@ class _OrbitScrollState extends State<OrbitScroll>
 
         final opacity = (1.0 - (distanceFromCenter * 0.25)).clamp(0.0, 1.0);
         final isSelected = distanceFromCenter < 0.4;
+        // Raw proximity to the focal card: 1 at the center, falling to 0 at
+        // the adjacent slot. SongCard eases and interpolates its content from
+        // this, so the title, metadata and inset follow the scroll continuously
+        // instead of switching layouts when isSelected flips.
+        final focusProgress = (1.0 - distanceFromCenter).clamp(0.0, 1.0);
 
         transform = _ItemTransform(
           position: position,
           scale: scale,
           opacity: opacity,
           isSelected: isSelected,
+          focusProgress: focusProgress,
         );
 
         _transformCache[cacheKey] = transform;
@@ -838,6 +844,7 @@ class _OrbitScrollState extends State<OrbitScroll>
               scale: transform.scale,
               opacity: transform.opacity,
               isSelected: transform.isSelected,
+              focusProgress: transform.focusProgress,
               // Horizontal drags browse songs here, never queue/favorite.
               // Those actions remain in the existing long-press song menu.
               swipeActionsEnabled:
@@ -943,12 +950,14 @@ class _ItemTransform {
   final double scale;
   final double opacity;
   final bool isSelected;
+  final double focusProgress;
 
   const _ItemTransform({
     required this.position,
     required this.scale,
     required this.opacity,
     required this.isSelected,
+    required this.focusProgress,
   });
 }
 
