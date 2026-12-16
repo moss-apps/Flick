@@ -84,6 +84,64 @@ class SongRepository {
         .findAll();
   }
 
+  static const int _compositeLookupChunkSize = 500;
+
+  /// Look up persisted rows for raw (unsplit) tracks by exact composite key.
+  ///
+  /// Queries are chunked so a metadata pass over thousands of URIs does not
+  /// issue one native lookup per track or hold an unbounded index-value list.
+  Future<List<SongEntity>> getRawSongEntitiesByFilePaths(
+    Iterable<String> filePaths,
+  ) async {
+    final uniquePaths = filePaths
+        .where((path) => path.isNotEmpty)
+        .toSet()
+        .toList(growable: false);
+    if (uniquePaths.isEmpty) return const [];
+
+    final results = <SongEntity>[];
+    for (
+      var start = 0;
+      start < uniquePaths.length;
+      start += _compositeLookupChunkSize
+    ) {
+      final end = (start + _compositeLookupChunkSize).clamp(
+        0,
+        uniquePaths.length,
+      );
+      final chunk = uniquePaths.sublist(start, end);
+      final matches = await _isar.songEntitys.getAllByFilePathStartOffsetMs(
+        chunk,
+        List<int?>.filled(chunk.length, null),
+      );
+      for (final match in matches) {
+        if (match != null) results.add(match);
+      }
+    }
+    return results;
+  }
+
+  /// Get every row (including CUE offsets) sharing one of [filePaths].
+  Future<List<SongEntity>> getSongEntitiesByFilePaths(
+    Iterable<String> filePaths,
+  ) async {
+    final uniquePaths = filePaths
+        .where((path) => path.isNotEmpty)
+        .toSet()
+        .toList(growable: false);
+    if (uniquePaths.isEmpty) return const [];
+
+    final results = <SongEntity>[];
+    for (final path in uniquePaths) {
+      final matches = await _isar.songEntitys
+          .where()
+          .filePathEqualToAnyStartOffsetMs(path)
+          .findAll();
+      results.addAll(matches);
+    }
+    return results;
+  }
+
   /// Search songs by title, artist, album, albumArtist or genre.
   Future<List<Song>> searchSongs(String query) async {
     final lowerQuery = query.toLowerCase();
@@ -157,21 +215,76 @@ class SongRepository {
     });
   }
 
+  List<SongEntity> _dedupeByCompositeKey(List<SongEntity> entities) {
+    final byKey = <(String, int?), SongEntity>{};
+    for (final entity in entities) {
+      byKey[(entity.filePath, entity.startOffsetMs)] = entity;
+    }
+    return byKey.values.toList(growable: false);
+  }
+
+  Future<Map<(String, int?), SongEntity>> _findExistingByCompositeKey(
+    List<SongEntity> entities,
+  ) async {
+    final existingByKey = <(String, int?), SongEntity>{};
+    for (
+      var start = 0;
+      start < entities.length;
+      start += _compositeLookupChunkSize
+    ) {
+      final end = (start + _compositeLookupChunkSize).clamp(0, entities.length);
+      final chunk = entities.sublist(start, end);
+      final matches = await _isar.songEntitys.getAllByFilePathStartOffsetMs(
+        [for (final entity in chunk) entity.filePath],
+        [for (final entity in chunk) entity.startOffsetMs],
+      );
+      for (var i = 0; i < chunk.length; i++) {
+        final existing = matches[i];
+        if (existing != null) {
+          existingByKey[(chunk[i].filePath, chunk[i].startOffsetMs)] = existing;
+        }
+      }
+    }
+    return existingByKey;
+  }
+
   /// Add multiple songs in a batch.
   Future<void> upsertSongs(List<SongEntity> entities) async {
     if (entities.isEmpty) return;
+    final unique = _dedupeByCompositeKey(entities);
 
     await _isar.writeTxn(() async {
-      for (final entity in entities) {
-        final existing = await _isar.songEntitys.getByFilePathStartOffsetMs(
-          entity.filePath,
-          entity.startOffsetMs,
-        );
+      final existingByKey = await _findExistingByCompositeKey(unique);
+      for (final entity in unique) {
+        final existing = existingByKey[(entity.filePath, entity.startOffsetMs)];
         if (existing != null) {
           entity.id = existing.id;
         }
       }
-      await _isar.songEntitys.putAll(entities);
+      await _isar.songEntitys.putAll(unique);
+    });
+  }
+
+  /// Atomically replaces a raw audio row with its CUE-derived track rows.
+  ///
+  /// Keeping the delete and inserts in one write transaction prevents process
+  /// death between the two operations from losing the album's tracks.
+  Future<void> replaceRawSongWithCueTracks(
+    Id rawId,
+    List<SongEntity> entities,
+  ) async {
+    final unique = _dedupeByCompositeKey(entities);
+    await _isar.writeTxn(() async {
+      await _isar.songEntitys.delete(rawId);
+      if (unique.isEmpty) return;
+      final existingByKey = await _findExistingByCompositeKey(unique);
+      for (final entity in unique) {
+        final existing = existingByKey[(entity.filePath, entity.startOffsetMs)];
+        if (existing != null) {
+          entity.id = existing.id;
+        }
+      }
+      await _isar.songEntitys.putAll(unique);
     });
   }
 
@@ -179,13 +292,12 @@ class SongRepository {
   /// local edits and stable row identity when refreshing the listing.
   Future<void> upsertSmbSongs(List<SongEntity> entities) async {
     if (entities.isEmpty) return;
+    final unique = _dedupeByCompositeKey(entities);
     await _isar.writeTxn(() async {
+      final existingByKey = await _findExistingByCompositeKey(unique);
       final merged = <SongEntity>[];
-      for (final entity in entities) {
-        final existing = await _isar.songEntitys.getByFilePathStartOffsetMs(
-          entity.filePath,
-          entity.startOffsetMs,
-        );
+      for (final entity in unique) {
+        final existing = existingByKey[(entity.filePath, entity.startOffsetMs)];
         merged.add(mergeSmbListing(entity, existing));
       }
       await _isar.songEntitys.putAll(merged);
@@ -513,6 +625,25 @@ class SongRepository {
     return await _isar.songEntitys
         .where()
         .metadataCompleteEqualTo(false)
+        .filter()
+        .metadataFailureCountLessThan(3)
+        .findAll();
+  }
+
+  /// Bounded metadata backlog page. Rows that failed three times leave the
+  /// automatic retry queue until a file change or explicit full scan resets
+  /// their state.
+  Future<List<SongEntity>> getIncompleteMetadataSongsChunk({
+    required int afterId,
+    required int limit,
+  }) {
+    return _isar.songEntitys
+        .where()
+        .idGreaterThan(afterId)
+        .filter()
+        .metadataCompleteEqualTo(false)
+        .metadataFailureCountLessThan(3)
+        .limit(limit)
         .findAll();
   }
 
@@ -569,6 +700,8 @@ class SongRepository {
     return await _isar.songEntitys
         .where()
         .metadataCompleteEqualTo(false)
+        .filter()
+        .metadataFailureCountLessThan(3)
         .count();
   }
 

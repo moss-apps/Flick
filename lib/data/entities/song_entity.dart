@@ -130,6 +130,17 @@ class SongEntity {
   /// fields (such as track/disc totals) are backfilled.
   int metadataVersion = 0;
 
+  /// Two-bit inspection state per [MetadataInspectionGroup], packed into an
+  /// int. Distinguishes indexed-only acceptance, successful extraction
+  /// (including confirmed absence), and failed extraction.
+  int metadataInspection = 0;
+
+  /// Bounded retry bookkeeping for failed metadata extraction.
+  int metadataFailureCount = 0;
+
+  /// Time of the most recent extraction attempt, used for retry backoff.
+  DateTime? metadataLastAttempt;
+
   /// Whether the user has edited metadata locally (title, artist, album, etc.).
   /// When true, text metadata fields are preserved during library rescans instead
   /// of being overwritten by file tags.
