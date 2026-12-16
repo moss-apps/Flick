@@ -82,4 +82,51 @@ class DsdReconciliationTest {
         )
         assertEquals(0, found.size)
     }
+
+    @Test
+    fun walkerPagesResultsWithoutLosingFilesOrCompleteness() {
+        val root = temp.newFolder("MusicPaged")
+        touch(File(root, "A"), "one.dsf")
+        touch(File(root, "A"), "two.dff")
+        touch(File(root, "B"), "three.wv")
+        touch(File(root, "B"), "cover.jpg")
+
+        val walker = DsdReconciliation.Walker(listOf(root.path), emptySet(), batchSize = 1)
+        val names = mutableListOf<String>()
+        var done = false
+        var complete = true
+        while (!done) {
+            val batch = walker.nextBatch()
+            names += batch.files.map { it.name }
+            done = batch.done
+            complete = complete && batch.complete
+            assertEquals(true, batch.rootAccessible)
+        }
+        assertEquals(listOf("one.dsf", "three.wv", "two.dff"), names.sorted())
+        assertEquals(true, complete)
+    }
+
+    @Test
+    fun walkerReportsIncompleteWhenRootIsMissing() {
+        val walker = DsdReconciliation.Walker(
+            listOf(File(temp.root, "does-not-exist").path),
+            emptySet(),
+        )
+        val batch = walker.nextBatch()
+        assertEquals(0, batch.files.size)
+        assertEquals(true, batch.done)
+        assertEquals(false, batch.complete)
+        assertEquals(false, batch.rootAccessible)
+    }
+
+    @Test
+    fun walkerCancellationIsIncomplete() {
+        val root = temp.newFolder("MusicCancel")
+        touch(root, "one.dsf")
+        val walker = DsdReconciliation.Walker(listOf(root.path), emptySet(), batchSize = 10)
+        walker.cancel()
+        val batch = walker.nextBatch()
+        assertEquals(false, batch.complete)
+        assertEquals(true, batch.done)
+    }
 }
