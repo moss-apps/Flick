@@ -195,6 +195,18 @@ class _OnboardingScanProgressState extends State<OnboardingScanProgress>
                       ),
                     ),
                   ],
+                  if (progress?.availableTracks != null &&
+                      progress!.availableTracks! > 0 &&
+                      !_completed) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      l10n.scanTracksAvailable(progress.availableTracks!),
+                      textAlign: TextAlign.center,
+                      style: textStyle.copyWith(
+                        color: widget.foreground.withValues(alpha: .8),
+                      ),
+                    ),
+                  ],
                   if (state.scanProgress != null && !_completed) ...[
                     const SizedBox(height: 8),
                     Text(

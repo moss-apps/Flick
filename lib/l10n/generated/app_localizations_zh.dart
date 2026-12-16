@@ -6807,10 +6807,57 @@ class AppLocalizationsZh extends AppLocalizations {
   String get scanAgain => '重新扫描';
 
   @override
+  String get scanIssuePermission => 'Flick 无法访问此文件夹。请重新授予访问权限或重新选择文件夹，然后重试。';
+
+  @override
+  String get scanIssueStorage => '存储不可用或已满。请重新连接存储、检查可用空间，然后重试。';
+
+  @override
+  String get scanIssueIncomplete => '扫描未能完全结束，已保留现有歌曲。请在存储可读取后重试。';
+
+  @override
+  String scanTracksAvailable(int count) {
+    return '可用曲目 $count 首';
+  }
+
+  @override
+  String scanTracksAvailableEnriching(int count) {
+    return '可用曲目 $count 首 · 正在完成可选信息';
+  }
+
+  @override
+  String get scanReadyDetailsContinue => '曲目已可浏览和播放。封面和元数据将在后台继续处理。';
+
+  @override
+  String get scanResumePrompt => '上次扫描被中断。恢复可安全继续；已找到的歌曲仍可使用。';
+
+  @override
+  String get scanProgressiveUpdates => '渐进式扫描结果';
+
+  @override
+  String get scanProgressiveUpdatesSubtitle =>
+      '曲目可用后立即显示，并让封面和元数据在后台继续处理。关闭后将等待封面处理完成再结束扫描。';
+
+  @override
+  String get scanResume => '恢复扫描';
+
+  @override
   String get scanComplete => '扫描完成';
 
   @override
   String get scanFailedPleaseTryAgain => '扫描失败，请重试。';
+
+  @override
+  String get safScanSessionClosed => 'SAF 扫描会话已关闭';
+
+  @override
+  String get mediaStoreScanSessionClosed => 'MediaStore 扫描会话已关闭';
+
+  @override
+  String get safScanStartNoSession => '无法启动 SAF 扫描：未返回会话';
+
+  @override
+  String get mediaStoreScanStartNoSession => '无法启动 MediaStore 扫描：未返回会话';
 
   @override
   String get scanForDevices => '扫描设备';

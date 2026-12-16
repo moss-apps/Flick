@@ -7382,10 +7382,65 @@ class AppLocalizationsTl extends AppLocalizations {
   String get scanAgain => 'Mag-scan muli';
 
   @override
+  String get scanIssuePermission =>
+      'Nawalan ang Flick ng access sa folder na ito. Muling bigyan ng access o piliin ulit ang folder, pagkatapos ay subukan ulit.';
+
+  @override
+  String get scanIssueStorage =>
+      'Hindi available o puno ang storage. Ikonekta ulit ang storage, tingnan ang libreng espasyo, pagkatapos ay subukan ulit.';
+
+  @override
+  String get scanIssueIncomplete =>
+      'Hindi natapos nang buo ang pag-scan, kaya pinanatili ang mga existing na kanta. Subukan ulit kapag nababasa ang storage.';
+
+  @override
+  String scanTracksAvailable(int count) {
+    return '$count available na track';
+  }
+
+  @override
+  String scanTracksAvailableEnriching(int count) {
+    return '$count available na track · tinatapos ang opsyonal na detalye';
+  }
+
+  @override
+  String get scanReadyDetailsContinue =>
+      'Ready nang i-browse at i-play ang mga track. Nagpapatuloy sa background ang artwork at metadata.';
+
+  @override
+  String get scanResumePrompt =>
+      'Naantala ang naunang scan. I-resume upang magpatuloy nang ligtas; available pa rin ang mga nahanap nang kanta.';
+
+  @override
+  String get scanProgressiveUpdates => 'Progressive na resulta ng scan';
+
+  @override
+  String get scanProgressiveUpdatesSubtitle =>
+      'Ipakita ang mga track kapag available na at hayaang matapos sa background ang artwork at metadata. I-off upang hintayin ang artwork bago matapos ang scan.';
+
+  @override
+  String get scanResume => 'I-resume ang scan';
+
+  @override
   String get scanComplete => 'Tapos na ang pag-scan';
 
   @override
   String get scanFailedPleaseTryAgain => 'Hindi na-scan. Subukan muli.';
+
+  @override
+  String get safScanSessionClosed => 'Sarado na ang session ng SAF scan';
+
+  @override
+  String get mediaStoreScanSessionClosed =>
+      'Sarado na ang session ng MediaStore scan';
+
+  @override
+  String get safScanStartNoSession =>
+      'Hindi masimulan ang SAF scan: walang ibinalik na session';
+
+  @override
+  String get mediaStoreScanStartNoSession =>
+      'Hindi masimulan ang MediaStore scan: walang ibinalik na session';
 
   @override
   String get scanForDevices => 'Maghanap ng mga aparato';

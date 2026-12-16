@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../core/utils/coalesced_refresh.dart';
 import '../core/utils/string_sort_utils.dart';
 import '../core/utils/uri_display_utils.dart';
 import '../models/song.dart';
@@ -623,7 +624,9 @@ class SongsState {
 class SongsNotifier extends AsyncNotifier<SongsState> {
   static const _sortOptionKey = 'songs_sort_option';
   static const _fileTypeFilterKey = 'songs_file_type_filter';
-  StreamSubscription<void>? _watchSubscription;
+  CoalescedRefresh? _refresh;
+  bool _initialLoadInProgress = false;
+  bool _refreshedQueuedDuringInitialLoad = false;
   SongSortOption _sortOption = SongSortOption.albumArtist;
   SongFileTypeFilter _fileTypeFilter = SongFileTypeFilter.all;
 
@@ -631,23 +634,56 @@ class SongsNotifier extends AsyncNotifier<SongsState> {
   Future<SongsState> build() async {
     final repository = ref.watch(songRepositoryProvider);
 
+    _refresh?.dispose();
+    _initialLoadInProgress = true;
+    _refreshedQueuedDuringInitialLoad = false;
+    final refresh = _refresh = CoalescedRefresh(run: _reloadSongs);
+    ref.onDispose(refresh.dispose);
+
+    // Preserve the persisted/selected view across provider rebuilds.
     _sortOption = await _loadSortOption();
     _fileTypeFilter = await _loadFileTypeFilter();
 
-    _watchSubscription?.cancel();
-    _watchSubscription = repository.watchSongs().listen((_) {
-      ref.invalidateSelf();
-    });
-
-    ref.onDispose(() {
-      _watchSubscription?.cancel();
+    // The revision stream is already throttled to one signal per write burst.
+    // Listening to it instead of repo.watchSongs() avoids invalidating this
+    // AsyncNotifier (and dropping its snapshot) on every batch write.
+    ref.listen(libraryChangeRevisionProvider, (previous, next) {
+      if (!next.hasValue) return;
+      if (_initialLoadInProgress) {
+        _refreshedQueuedDuringInitialLoad = true;
+        return;
+      }
+      refresh.trigger();
     });
 
     final songs = await repository.getAllSongs();
-    return SongsState(
+    final result = SongsState(
       songs: songs,
       sortOption: _sortOption,
       fileTypeFilter: _fileTypeFilter,
+    );
+    _initialLoadInProgress = false;
+    if (_refreshedQueuedDuringInitialLoad) {
+      _refreshedQueuedDuringInitialLoad = false;
+      Future.microtask(() {
+        if (ref.mounted) refresh.trigger();
+      });
+    }
+    return result;
+  }
+
+  Future<void> _reloadSongs() async {
+    final repository = ref.read(songRepositoryProvider);
+    final songs = await repository.getAllSongs();
+    if (!ref.mounted) return;
+    // Replace data in place: keeps the previous snapshot painted while the
+    // query runs and avoids an AsyncLoading flicker on every enrichment batch.
+    state = AsyncData(
+      SongsState(
+        songs: songs,
+        sortOption: _sortOption,
+        fileTypeFilter: _fileTypeFilter,
+      ),
     );
   }
 
@@ -702,7 +738,15 @@ class SongsNotifier extends AsyncNotifier<SongsState> {
   /// Force refresh the songs list.
   Future<void> refresh() async {
     state = const AsyncLoading();
-    state = await AsyncValue.guard(() => build());
+    state = await AsyncValue.guard(() async {
+      final repository = ref.read(songRepositoryProvider);
+      final songs = await repository.getAllSongs();
+      return SongsState(
+        songs: songs,
+        sortOption: _sortOption,
+        fileTypeFilter: _fileTypeFilter,
+      );
+    });
   }
 }
 
@@ -730,6 +774,7 @@ final songCountProvider = Provider.autoDispose<int>((ref) {
 final songsByAlbumProvider = FutureProvider.autoDispose<List<AlbumGroup>>((
   ref,
 ) async {
+  ref.watch(libraryChangeRevisionProvider);
   final repository = ref.watch(songRepositoryProvider);
   return repository.getAlbumGroups();
 });

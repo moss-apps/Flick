@@ -47,6 +47,11 @@ class _FakePreferencesService implements LibraryScanPreferencesService {
   Future<void> setPreloadAudioData(bool value) async {
     writes.add(('preloadAudioData', value));
   }
+
+  @override
+  Future<void> setProgressiveScanCompletion(bool value) async {
+    writes.add(('progressiveScanCompletion', value));
+  }
 }
 
 void main() {

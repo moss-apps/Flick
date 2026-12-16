@@ -8,6 +8,7 @@ import 'entities/artist_entity.dart';
 import 'entities/folder_entity.dart';
 import 'entities/network_server_entity.dart';
 import 'entities/recently_played_entity.dart';
+import 'entities/scan_index_entity.dart';
 import 'entities/song_audio_cache_entity.dart';
 import 'entities/song_entity.dart';
 
@@ -15,6 +16,7 @@ export 'entities/artist_entity.dart';
 export 'entities/folder_entity.dart';
 export 'entities/network_server_entity.dart';
 export 'entities/recently_played_entity.dart';
+export 'entities/scan_index_entity.dart';
 export 'entities/song_audio_cache_entity.dart';
 export 'entities/song_entity.dart';
 
@@ -30,6 +32,8 @@ class Database {
   /// [close] can wait until every subscription has cancelled first.
   static int _activeWatchers = 0;
   static final List<Completer<void>> _watchersIdleWaiters = <Completer<void>>[];
+
+  static bool get isOpen => _instance != null;
 
   static Isar get instance {
     if (_instance == null) {
@@ -50,6 +54,8 @@ class Database {
       ArtistEntitySchema,
       SongAudioCacheEntitySchema,
       NetworkServerEntitySchema,
+      ScanRootEntitySchema,
+      ScanDirectoryEntitySchema,
     ];
 
     try {

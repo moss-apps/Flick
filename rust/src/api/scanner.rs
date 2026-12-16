@@ -23,6 +23,9 @@ pub struct ScanOptions {
     pub filter_non_music_files_and_folders: bool,
     /// Re-read metadata for every file instead of only new/modified ones.
     pub force_full_rescan: bool,
+    /// Maximum extraction threads for this scan (admitted by Dart scheduler).
+    /// Clamped to 1..=8; never derived from CPU core count.
+    pub max_workers: u32,
 }
 
 #[derive(Debug, Clone)]
@@ -111,23 +114,53 @@ fn is_supported_audio_path(path: &Path) -> bool {
     )
 }
 
+fn extract_entries_bounded(
+    entries: &[FileScanEntry],
+    max_workers: u32,
+) -> Vec<AudioFileMetadata> {
+    let workers = max_workers.clamp(1, 8) as usize;
+    if workers <= 1 || entries.len() <= 1 {
+        return entries
+            .iter()
+            .filter_map(extract_text_metadata_only)
+            .collect();
+    }
+    match rayon::ThreadPoolBuilder::new().num_threads(workers).build() {
+        Ok(pool) => pool.install(|| {
+            entries
+                .par_iter()
+                .filter_map(extract_text_metadata_only)
+                .collect()
+        }),
+        Err(err) => {
+            log::warn!("scanner: failed to create extraction pool: {}", err);
+            entries
+                .iter()
+                .filter_map(extract_text_metadata_only)
+                .collect()
+        }
+    }
+}
+
 pub fn scan_root_dir(
     root_path: String,
     known_files: HashMap<String, i64>,
     scan_options: ScanOptions,
 ) -> ScanResult {
-    let files_on_disk = collect_scan_file_entries(&root_path, &scan_options);
+    let (files_on_disk, walk_complete) =
+        collect_scan_file_entries_with_status(&root_path, &scan_options);
     let total_files = files_on_disk.len() as u32;
-    let (to_process, deleted_paths, _) = classify_scan_work(
+    let (to_process, mut deleted_paths, _) = classify_scan_work(
         files_on_disk,
         &known_files,
         scan_options.force_full_rescan,
     );
+    if !walk_complete {
+        deleted_paths.clear();
+    }
 
-    let new_or_modified = to_process
-        .par_iter()
-        .filter_map(extract_text_metadata_only)
-        .collect();
+    let new_or_modified =
+        extract_entries_bounded(&to_process, scan_options.max_workers);
 
     ScanResult {
         new_or_modified,
@@ -143,7 +176,7 @@ pub async fn scan_music_library(
     sink: StreamSink<ScanChunk>,
 ) -> anyhow::Result<()> {
     let aborted = std::cell::Cell::new(false);
-    let files_on_disk = collect_scan_file_entries_with_progress(
+    let (files_on_disk, walk_complete) = collect_scan_file_entries_with_progress(
         &root_path,
         &scan_options,
         |walked| {
@@ -171,11 +204,16 @@ pub async fn scan_music_library(
     }
 
     let total_files = files_on_disk.len() as u32;
-    let (to_process, deleted_paths, _) = classify_scan_work(
+    let (to_process, mut deleted_paths, _) = classify_scan_work(
         files_on_disk,
         &known_files,
         scan_options.force_full_rescan,
     );
+    if !walk_complete {
+        // A partially readable tree is not authoritative: never report
+        // deletions that might just be hidden behind a walk/stat error.
+        deleted_paths.clear();
+    }
 
     // Everything that is not in to_process is already settled: unchanged files
     // plus deletions. Reporting them up front keeps the bar honest on rescans
@@ -193,10 +231,8 @@ pub async fn scan_music_library(
     .map_err(|err| anyhow::anyhow!(err.to_string()))?;
 
     for chunk in to_process.chunks(SCAN_BATCH_SIZE) {
-        let new_or_modified = chunk
-            .par_iter()
-            .filter_map(extract_text_metadata_only)
-            .collect::<Vec<_>>();
+        let new_or_modified =
+            extract_entries_bounded(chunk, scan_options.max_workers);
 
         files_processed += chunk.len() as u32;
 
@@ -221,7 +257,8 @@ pub async fn scan_music_library(
         total_files,
         files_walked: 0,
         files_processed: total_files,
-        is_complete: true,
+        // Only an authoritative walk completes a scan that may remove rows.
+        is_complete: walk_complete,
     })
     .map_err(|err| anyhow::anyhow!(err.to_string()))?;
 
@@ -240,7 +277,11 @@ pub fn check_deleted_paths(
     known_files: HashMap<String, i64>,
     scan_options: ScanOptions,
 ) -> Vec<String> {
-    let files_on_disk = collect_scan_file_entries(&root_path, &scan_options);
+    let (files_on_disk, walk_complete) =
+        collect_scan_file_entries_with_status(&root_path, &scan_options);
+    if !walk_complete {
+        return Vec::new();
+    }
     let (_, deleted_paths, _) = classify_scan_work(
         files_on_disk,
         &known_files,
@@ -534,17 +575,26 @@ fn extract_dff_artwork(path: &Path) -> Option<Vec<u8>> {
 }
 
 fn collect_scan_file_entries(root_path: &str, scan_options: &ScanOptions) -> Vec<FileScanEntry> {
+    collect_scan_file_entries_with_status(root_path, scan_options).0
+}
+
+fn collect_scan_file_entries_with_status(
+    root_path: &str,
+    scan_options: &ScanOptions,
+) -> (Vec<FileScanEntry>, bool) {
     collect_scan_file_entries_with_progress(root_path, scan_options, |_| true)
 }
 
 /// Like [collect_scan_file_entries], but calls [on_walked] every
 /// [WALK_PROGRESS_INTERVAL] included files. Returning false from the callback
-/// aborts the walk and returns the partial result.
+/// aborts the walk and returns the partial result. The bool is false when any
+/// directory entry or file metadata could not be read (or the walk aborted),
+/// marking the result non-authoritative for deletion decisions.
 fn collect_scan_file_entries_with_progress<F>(
     root_path: &str,
     scan_options: &ScanOptions,
     on_walked: F,
-) -> Vec<FileScanEntry>
+) -> (Vec<FileScanEntry>, bool)
 where
     F: FnMut(usize) -> bool,
 {
@@ -566,7 +616,13 @@ fn collect_playlist_file_entries(
     root_path: &str,
     scan_options: &ScanOptions,
 ) -> Vec<FileScanEntry> {
-    collect_file_entries(root_path, scan_options, is_supported_playlist_path, |_| true)
+    collect_file_entries(
+        root_path,
+        scan_options,
+        is_supported_playlist_path,
+        |_| true,
+    )
+    .0
 }
 
 fn collect_file_entries<F, P>(
@@ -574,7 +630,7 @@ fn collect_file_entries<F, P>(
     scan_options: &ScanOptions,
     should_include: F,
     mut on_walked: P,
-) -> Vec<FileScanEntry>
+) -> (Vec<FileScanEntry>, bool)
 where
     F: Fn(&Path) -> bool,
     P: FnMut(usize) -> bool,
@@ -583,6 +639,7 @@ where
     let respect_nomedia = scan_options.filter_non_music_files_and_folders;
     let mut entries = Vec::new();
     let mut walked = 0usize;
+    let mut complete = true;
 
     for result in WalkDir::new(root_path)
         .follow_links(false)
@@ -593,6 +650,7 @@ where
             Ok(entry) => entry,
             Err(err) => {
                 log::warn!("scanner: failed to read directory entry: {}", err);
+                complete = false;
                 continue;
             }
         };
@@ -616,6 +674,7 @@ where
                     path.display(),
                     err
                 );
+                complete = false;
                 continue;
             }
         };
@@ -634,11 +693,12 @@ where
 
         walked += 1;
         if walked % WALK_PROGRESS_INTERVAL == 0 && !on_walked(walked) {
+            complete = false;
             break;
         }
     }
 
-    entries
+    (entries, complete)
 }
 
 fn is_supported_playlist_path(path: &Path) -> bool {
@@ -1226,6 +1286,7 @@ mod tests {
             &ScanOptions {
                 filter_non_music_files_and_folders: true,
                 force_full_rescan: false,
+                max_workers: 2,
             },
         );
         let paths: HashSet<_> = entries.into_iter().map(|e| e.path).collect();
@@ -1251,6 +1312,7 @@ mod tests {
             &ScanOptions {
                 filter_non_music_files_and_folders: true,
                 force_full_rescan: false,
+                max_workers: 2,
             },
         );
         let paths: Vec<_> = entries.into_iter().map(|e| e.path).collect();
@@ -1278,6 +1340,7 @@ mod tests {
             &ScanOptions {
                 filter_non_music_files_and_folders: true,
                 force_full_rescan: false,
+                max_workers: 2,
             },
         );
 
@@ -1516,5 +1579,33 @@ mod tests {
 
         assert_eq!(artwork.as_deref(), Some(cover_data.as_slice()));
         assert_eq!(artist_art.as_deref(), Some(artist_data.as_slice()));
+    }
+
+    #[test]
+    fn incomplete_walk_never_authorizes_deletions() {
+        let root = std::env::temp_dir().join(format!(
+            "flick-player-scanner-missing-root-{}",
+            std::process::id()
+        ));
+        let root_string = root.to_string_lossy().to_string();
+        assert!(!root.exists());
+        let options = ScanOptions {
+            filter_non_music_files_and_folders: true,
+            force_full_rescan: false,
+            max_workers: 2,
+        };
+        let mut known = HashMap::new();
+        known.insert(
+            root.join("missing.mp3").to_string_lossy().to_string(),
+            123,
+        );
+
+        let (entries, complete) =
+            collect_scan_file_entries_with_status(&root_string, &options);
+        assert!(entries.is_empty());
+        assert!(!complete);
+        let result = scan_root_dir(root_string.clone(), known.clone(), options.clone());
+        assert!(result.deleted_paths.is_empty());
+        assert!(check_deleted_paths(root_string, known, options).is_empty());
     }
 }

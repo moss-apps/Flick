@@ -8,10 +8,13 @@ import 'permission_service.dart';
 import 'fingerprint_cache_service.dart';
 import 'playback_staging.dart';
 import '../data/repositories/folder_repository.dart';
+import '../data/repositories/scan_index_repository.dart';
 import '../data/repositories/song_repository.dart';
 import '../data/entities/folder_entity.dart';
 import 'package:flick/core/utils/dev_log.dart';
 import 'package:flick/l10n/l10n.dart';
+import 'scanner/extraction_scheduler.dart';
+import 'scanner/scan_authority.dart';
 
 String normalizeFolderIdentifier(String uri) {
   final parsed = Uri.tryParse(uri);
@@ -225,6 +228,151 @@ class FolderScanResult {
   }
 }
 
+/// One directory boundary reported by the SAF walker. Directory events are
+/// bounded per page and include empty directories; a missing list from a
+/// legacy platform channel simply yields no events.
+class SafDirectoryInfo {
+  final String relativePath;
+  final String? documentId;
+  final String? location;
+  final int? lastModifiedMs;
+  final int entryCount;
+  final bool complete;
+  final bool isRoot;
+  final bool providerReportsStableTimestamp;
+
+  const SafDirectoryInfo({
+    required this.relativePath,
+    this.documentId,
+    this.location,
+    this.lastModifiedMs,
+    this.entryCount = 0,
+    this.complete = true,
+    this.isRoot = false,
+    this.providerReportsStableTimestamp = false,
+  });
+
+  factory SafDirectoryInfo.fromMap(Map<String, dynamic> map) {
+    return SafDirectoryInfo(
+      relativePath: map['relativePath'] as String? ?? '',
+      documentId: map['documentId'] as String?,
+      location: map['location'] as String?,
+      lastModifiedMs: (map['lastModifiedMs'] as num?)?.toInt(),
+      entryCount: (map['entryCount'] as num?)?.toInt() ?? 0,
+      complete: map['complete'] != false,
+      isRoot: map['isRoot'] == true,
+      providerReportsStableTimestamp:
+          map['providerReportsStableTimestamp'] == true,
+    );
+  }
+}
+
+class SafAudioScanPage {
+  final List<AudioFileInfo> files;
+  final List<SafDirectoryInfo> directories;
+  final bool done;
+  final bool rootAccessible;
+  final bool complete;
+
+  const SafAudioScanPage({
+    this.files = const [],
+    this.directories = const [],
+    this.done = false,
+    this.rootAccessible = true,
+    this.complete = true,
+  });
+
+  factory SafAudioScanPage.fromMap(Map<String, dynamic> map) {
+    final rawFiles = map['files'] as List<dynamic>?;
+    final rawDirectories = map['directories'] as List<dynamic>?;
+    final rootAccessible = map['rootAccessible'] == true;
+    return SafAudioScanPage(
+      files: (rawFiles ?? const [])
+          .cast<Map<dynamic, dynamic>>()
+          .map((file) => AudioFileInfo.fromMap(file.cast<String, dynamic>()))
+          .toList(),
+      directories: (rawDirectories ?? const [])
+          .cast<Map<dynamic, dynamic>>()
+          .map(
+            (dir) => SafDirectoryInfo.fromMap(dir.cast<String, dynamic>()),
+          )
+          .toList(),
+      done: map['done'] == true,
+      rootAccessible: rootAccessible,
+      complete: rootAccessible && rawFiles != null && map['complete'] == true,
+    );
+  }
+}
+
+class MediaStoreAudioScanPage {
+  final List<AudioFileInfo> files;
+  final bool done;
+  final bool rootAccessible;
+
+  /// False when discovery or DSD reconciliation could not complete. Legacy
+  /// platform mocks omit the field and are treated as complete.
+  final bool complete;
+
+  const MediaStoreAudioScanPage({
+    this.files = const [],
+    this.done = false,
+    this.rootAccessible = true,
+    this.complete = true,
+  });
+
+  factory MediaStoreAudioScanPage.fromMap(Map<String, dynamic> map) {
+    final rawFiles = map['files'] as List<dynamic>?;
+    final rootAccessible = map['rootAccessible'] != false;
+    return MediaStoreAudioScanPage(
+      files: (rawFiles ?? const [])
+          .cast<Map<dynamic, dynamic>>()
+          .map((file) => AudioFileInfo.fromMap(file.cast<String, dynamic>()))
+          .toList(),
+      done: map['done'] == true,
+      rootAccessible: rootAccessible,
+      complete: rootAccessible && map['complete'] != false,
+    );
+  }
+}
+
+class SafAudioScanSession {
+  final MusicFolderService _service;
+  final String sessionId;
+  bool _closed = false;
+
+  SafAudioScanSession(this._service, this.sessionId);
+
+  Future<SafAudioScanPage> nextPage({int limit = 500}) {
+    if (_closed) throw StateError(l10n.safScanSessionClosed);
+    return _service.nextSafAudioPage(sessionId, limit: limit);
+  }
+
+  Future<void> close() async {
+    if (_closed) return;
+    _closed = true;
+    await _service.closeSafAudioScan(sessionId);
+  }
+}
+
+class MediaStoreAudioScanSession {
+  final MusicFolderService _service;
+  final String sessionId;
+  bool _closed = false;
+
+  MediaStoreAudioScanSession(this._service, this.sessionId);
+
+  Future<MediaStoreAudioScanPage> nextPage({int limit = 500}) {
+    if (_closed) throw StateError(l10n.mediaStoreScanSessionClosed);
+    return _service.nextMediaStoreAudioPage(sessionId, limit: limit);
+  }
+
+  Future<void> close() async {
+    if (_closed) return;
+    _closed = true;
+    await _service.closeMediaStoreAudioScan(sessionId);
+  }
+}
+
 /// Represents a watched music folder.
 /// Resolved storage-volume metadata for a folder URI.
 /// Drives scan routing: primary vs removable, MediaStore volume name, mount state.
@@ -236,6 +384,8 @@ class StorageVolumeInfo {
   final String state;
   final bool allFilesAccess;
   final int sdkInt;
+  final String? volumeId;
+  final String? permissionGrant;
 
   const StorageVolumeInfo({
     this.fsPath,
@@ -245,6 +395,8 @@ class StorageVolumeInfo {
     this.state = 'unknown',
     this.allFilesAccess = false,
     this.sdkInt = 0,
+    this.volumeId,
+    this.permissionGrant,
   });
 
   static bool canReadVolumeState(String? state) =>
@@ -266,6 +418,8 @@ class StorageVolumeInfo {
       state: map['state'] as String? ?? 'unknown',
       allFilesAccess: map['allFilesAccess'] as bool? ?? false,
       sdkInt: (map['sdkInt'] as num?)?.toInt() ?? 0,
+      volumeId: map['volumeId'] as String?,
+      permissionGrant: map['permissionGrant'] as String?,
     );
   }
 }
@@ -371,6 +525,7 @@ class MusicFolderService {
           mediaStoreVolume: storageInfo.mediaStoreVolume,
           state: storageInfo.state,
         );
+        await _invalidateScanRoot(folder.uri, reason: 'permission_refreshed');
         return refreshedFolder;
       }
       if (foldersOverlap(folder.uri, uri)) {
@@ -405,12 +560,35 @@ class MusicFolderService {
     // Save to preferences AND database
     await _saveFolderToPrefs(folder);
     await _saveFolderToDatabase(folder);
+    await _invalidateScanRoot(uri, reason: 'folder_added');
 
     return folder;
   }
 
+  Future<void> _invalidateScanRoot(
+    String uri, {
+    required String reason,
+    bool clear = false,
+  }) async {
+    final key = normalizeFolderIdentifier(uri);
+    ScanAuthority.instance.invalidateRoot(key, reason: reason);
+    try {
+      final repository = ScanIndexRepository();
+      if (clear) {
+        await repository.clearRoot(key);
+      } else {
+        await repository.invalidateRoot(key, reason: reason);
+      }
+    } catch (e) {
+      // The scan index is an optional optimization; folder management must not
+      // fail when Isar is unavailable.
+      devLog('Could not invalidate scan index for $uri: $e');
+    }
+  }
+
   /// Remove a music folder, its songs, and release its permission.
   Future<void> removeFolder(String uri) async {
+    _invalidateScanRoot(uri, reason: 'folder_removed', clear: true);
     // Release permission
     await _permissionService.releasePersistablePermission(uri);
 
@@ -529,21 +707,85 @@ class MusicFolderService {
   }
 
   /// Fetch rich metadata for a list of audio file URIs.
-  Future<List<AudioFileInfo>> fetchMetadata(List<String> uris) async {
+  ///
+  /// When [technicalOnly] is true, native extraction returns only stream
+  /// properties (duration, sample rate, bit depth, bitrate) so indexed tags
+  /// are not replaced by a second tag parse.
+  Future<List<AudioFileInfo>> fetchMetadata(
+    List<String> uris, {
+    bool technicalOnly = false,
+  }) async {
     try {
       final result = await _channel.invokeMethod<List<dynamic>>(
         'fetchAudioMetadata',
-        {'uris': uris},
+        {'uris': uris, 'technicalOnly': technicalOnly},
       );
 
-      if (result == null) return [];
-
-      return result
-          .cast<Map<dynamic, dynamic>>()
-          .map((map) => AudioFileInfo.fromMap(map.cast<String, dynamic>()))
-          .toList();
+      return _parseMetadataResult(result);
     } on PlatformException catch (e) {
       throw StorageException('Failed to fetch metadata: ${e.message}');
+    }
+  }
+
+  static List<AudioFileInfo> _parseMetadataResult(List<dynamic>? result) {
+    if (result == null) return [];
+    return result
+        .cast<Map<dynamic, dynamic>>()
+        .map((map) => AudioFileInfo.fromMap(map.cast<String, dynamic>()))
+        .toList();
+  }
+
+  /// Budgeted metadata probe used by the shared extraction scheduler.
+  ///
+  /// Fakes/tests usually override [fetchMetadata]; preserve that seam by
+  /// delegating to it for subclasses.
+  Future<List<AudioFileInfo>> fetchMetadataBounded(
+    List<String> uris, {
+    bool technicalOnly = false,
+    int maxWorkers = 1,
+    String? requestId,
+  }) async {
+    if (runtimeType != MusicFolderService) {
+      return fetchMetadata(uris, technicalOnly: technicalOnly);
+    }
+    try {
+      final result = await _channel.invokeMethod<List<dynamic>>(
+        'fetchAudioMetadata',
+        {
+          'uris': uris,
+          'technicalOnly': technicalOnly,
+          'maxWorkers': maxWorkers.clamp(1, 8),
+          if (requestId != null) 'requestId': requestId,
+        },
+      );
+      return _parseMetadataResult(result);
+    } on PlatformException catch (e) {
+      throw StorageException('Failed to fetch metadata: ${e.message}');
+    }
+  }
+
+  /// Cooperatively stops an in-flight bounded metadata request.
+  Future<void> cancelAudioMetadata(String requestId) async {
+    if (runtimeType != MusicFolderService) return;
+    try {
+      await _channel.invokeMethod<void>('cancelAudioMetadata', {
+        'requestId': requestId,
+      });
+    } catch (_) {
+      // Best effort; the native request also stops when it returns.
+    }
+  }
+
+  /// Device facts used to pick a starting extraction concurrency tier.
+  Future<ScanDeviceProfile> fetchScanDeviceProfile() async {
+    try {
+      final result = await _channel.invokeMethod<Map<dynamic, dynamic>>(
+        'getScanDeviceProfile',
+      );
+      if (result == null) return ScanDeviceProfile.unknown;
+      return ScanDeviceProfile.fromMap(result.cast<String, dynamic>());
+    } catch (_) {
+      return ScanDeviceProfile.unknown;
     }
   }
 
@@ -689,6 +931,106 @@ class MusicFolderService {
       return await _channel.invokeMethod<bool>('requestAllFilesAccess') ??
           false;
     } catch (e) {
+      return false;
+    }
+  }
+
+  Future<SafAudioScanSession> startSafAudioScan(
+    String folderUri, {
+    bool filterNonMusicFilesAndFolders = true,
+  }) async {
+    try {
+      final sessionId = await _channel.invokeMethod<String>('startSafAudioScan', {
+        'uri': folderUri,
+        'filterNonMusicFilesAndFolders': filterNonMusicFilesAndFolders,
+      });
+      if (sessionId == null) {
+        throw StorageException(l10n.safScanStartNoSession);
+      }
+      return SafAudioScanSession(this, sessionId);
+    } on PlatformException catch (e) {
+      throw StorageException('Failed to start SAF scan: ${e.message}');
+    }
+  }
+
+  Future<SafAudioScanPage> nextSafAudioPage(
+    String sessionId, {
+    int limit = 500,
+  }) async {
+    try {
+      final result = await _channel.invokeMethod<Map<dynamic, dynamic>>(
+        'nextSafAudioPage',
+        {'sessionId': sessionId, 'limit': limit},
+      );
+      if (result == null) {
+        return const SafAudioScanPage(
+          rootAccessible: false,
+          complete: false,
+          done: true,
+        );
+      }
+      return SafAudioScanPage.fromMap(result.cast<String, dynamic>());
+    } on PlatformException catch (e) {
+      throw StorageException('Failed to load SAF scan page: ${e.message}');
+    }
+  }
+
+  Future<bool> closeSafAudioScan(String sessionId) async {
+    try {
+      final closed = await _channel.invokeMethod<bool>('closeSafAudioScan', {
+        'sessionId': sessionId,
+      });
+      return closed ?? false;
+    } on PlatformException {
+      return false;
+    }
+  }
+
+  Future<MediaStoreAudioScanSession> startMediaStoreAudioScan(
+    List<String> folderPaths, {
+    String? volumeName,
+  }) async {
+    try {
+      final sessionId = await _channel
+          .invokeMethod<String>('startMediaStoreAudioScan', {
+            'folderPaths': folderPaths,
+            'volumeName': volumeName,
+          });
+      if (sessionId == null) {
+        throw StorageException(l10n.mediaStoreScanStartNoSession);
+      }
+      return MediaStoreAudioScanSession(this, sessionId);
+    } on PlatformException catch (e) {
+      throw StorageException('Failed to start MediaStore scan: ${e.message}');
+    }
+  }
+
+  Future<MediaStoreAudioScanPage> nextMediaStoreAudioPage(
+    String sessionId, {
+    int limit = 500,
+  }) async {
+    try {
+      final result = await _channel.invokeMethod<Map<dynamic, dynamic>>(
+        'nextMediaStoreAudioPage',
+        {'sessionId': sessionId, 'limit': limit},
+      );
+      if (result == null) {
+        return const MediaStoreAudioScanPage(done: true);
+      }
+      return MediaStoreAudioScanPage.fromMap(result.cast<String, dynamic>());
+    } on PlatformException catch (e) {
+      throw StorageException('Failed to load MediaStore scan page: ${e.message}');
+    }
+  }
+
+  Future<bool> closeMediaStoreAudioScan(String sessionId) async {
+    try {
+      final closed = await _channel.invokeMethod<bool>(
+        'closeMediaStoreAudioScan',
+        {'sessionId': sessionId},
+      );
+      return closed ?? false;
+    } on PlatformException {
       return false;
     }
   }

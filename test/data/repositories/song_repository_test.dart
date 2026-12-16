@@ -90,6 +90,197 @@ void main() {
     ]);
   }, skip: library == null ? 'Isar native test library unavailable' : false);
 
+  SongEntity entity(
+    String filePath, {
+    int? startOffsetMs,
+    String title = 'Track',
+  }) => SongEntity()
+    ..filePath = filePath
+    ..startOffsetMs = startOffsetMs
+    ..title = title
+    ..artist = 'Artist'
+    ..dateAdded = DateTime(2025);
+
+  Future<(Directory, Isar, SongRepository)> openRepository() async {
+    Isar.initializeIsarCore(libraries: {Abi.current(): library!});
+    final dir = await Directory.systemTemp.createTemp('flick_song_repo');
+    addTearDown(() => dir.delete(recursive: true));
+    final isar = await Isar.open([SongEntitySchema], directory: dir.path);
+    addTearDown(isar.close);
+    return (dir, isar, SongRepository(isar: isar));
+  }
+
+  test(
+    'bulk upsert preserves IDs, CUE offsets, edits and collapses duplicates',
+    () async {
+      final (_, _, repository) = await openRepository();
+      await repository.upsertSongs([
+        entity('/music/a.flac', title: 'raw'),
+        entity('/music/a.flac', startOffsetMs: 0, title: 'cue0'),
+        entity('/music/a.flac', startOffsetMs: 240000, title: 'cue1'),
+        entity('/music/b.flac', title: 'b'),
+      ]);
+      final initial = await repository.getSongEntitiesByFilePaths([
+        '/music/a.flac',
+        '/music/b.flac',
+      ]);
+      expect(initial, hasLength(4));
+      final initialIds = {
+        for (final song in initial)
+          '${song.filePath}#${song.startOffsetMs}': song.id,
+      };
+
+      final rawUpdateFirst = entity('/music/a.flac', title: 'raw-first');
+      final rawUpdateLast = entity('/music/a.flac', title: 'raw-last')
+        ..hasLocalEdits = true;
+      final cue0Update = entity(
+        '/music/a.flac',
+        startOffsetMs: 0,
+        title: 'cue0-updated',
+      );
+      final newFirst = entity('/music/c.flac', title: 'new-first');
+      final newLast = entity('/music/c.flac', title: 'new-last');
+      await repository.upsertSongs([
+        rawUpdateFirst,
+        cue0Update,
+        newFirst,
+        rawUpdateLast,
+        newLast,
+      ]);
+
+      final stored = await repository.getSongEntitiesByFilePaths([
+        '/music/a.flac',
+        '/music/b.flac',
+        '/music/c.flac',
+      ]);
+      expect(stored, hasLength(5));
+      final byKey = {
+        for (final song in stored)
+          '${song.filePath}#${song.startOffsetMs}': song,
+      };
+      expect(byKey['/music/a.flac#null']!.id, initialIds['/music/a.flac#null']);
+      expect(byKey['/music/a.flac#0']!.id, initialIds['/music/a.flac#0']);
+      expect(
+        byKey['/music/a.flac#240000']!.id,
+        initialIds['/music/a.flac#240000'],
+      );
+      expect(byKey['/music/b.flac#null']!.id, initialIds['/music/b.flac#null']);
+      expect(byKey['/music/a.flac#null']!.title, 'raw-last');
+      expect(byKey['/music/a.flac#null']!.hasLocalEdits, isTrue);
+      expect(byKey['/music/a.flac#0']!.title, 'cue0-updated');
+      expect(byKey['/music/c.flac#null']!.title, 'new-last');
+      expect(
+        stored.where((song) => song.filePath == '/music/a.flac'),
+        hasLength(3),
+      );
+
+      final rawOnly = await repository.getRawSongEntitiesByFilePaths([
+        '/music/a.flac',
+        '/music/b.flac',
+        '/music/missing.flac',
+      ]);
+      expect(
+        rawOnly.map((song) => '${song.filePath}#${song.startOffsetMs}'),
+        unorderedEquals(['/music/a.flac#null', '/music/b.flac#null']),
+      );
+    },
+    skip: library == null ? 'Isar native test library unavailable' : false,
+  );
+
+  test(
+    'bulk upsert and raw lookup span multiple lookup chunks',
+    () async {
+      final (_, _, repository) = await openRepository();
+      const count = 1003;
+      final paths = [for (var i = 0; i < count; i++) '/music/chunk_$i.flac'];
+      await repository.upsertSongs([
+        for (var i = 0; i < count; i++) entity(paths[i], title: 'v1 $i'),
+      ]);
+      expect(await repository.getSongCount(), count);
+
+      final firstLoad = await repository.getRawSongEntitiesByFilePaths(paths);
+      expect(firstLoad, hasLength(count));
+      final idsByPath = {for (final song in firstLoad) song.filePath: song.id};
+
+      await repository.upsertSongs([
+        for (var i = 0; i < count; i++) entity(paths[i], title: 'v2 $i'),
+      ]);
+      expect(await repository.getSongCount(), count);
+      final secondLoad = await repository.getRawSongEntitiesByFilePaths(paths);
+      expect(secondLoad, hasLength(count));
+      for (final song in secondLoad) {
+        expect(song.id, idsByPath[song.filePath]);
+        expect(song.title, startsWith('v2 '));
+      }
+    },
+    skip: library == null ? 'Isar native test library unavailable' : false,
+  );
+
+  test(
+    'SMB batch refresh preserves IDs and local edits',
+    () async {
+      final (_, _, repository) = await openRepository();
+      final listing = entity('/smb/a.flac', title: 'Old')
+        ..sourceType = 'smb'
+        ..remoteServerId = 1
+        ..remoteId = 'r1'
+        ..fileSize = 100
+        ..durationMs = 1000
+        ..sampleRate = 44100
+        ..bitDepth = 16
+        ..hasLocalEdits = true;
+      await repository.upsertSmbSongs([listing]);
+      final originalId = listing.id;
+
+      final refresh = entity('/smb/a.flac', title: 'New')
+        ..sourceType = 'smb'
+        ..remoteServerId = 1
+        ..remoteId = 'r1'
+        ..fileSize = 200;
+      await repository.upsertSmbSongs([refresh]);
+
+      final stored = (await repository.getSongEntitiesByFilePaths([
+        '/smb/a.flac',
+      ])).single;
+      expect(stored.id, originalId);
+      expect(stored.title, 'Old');
+      expect(stored.fileSize, 200);
+      expect(stored.durationMs, isNull);
+      expect(stored.sampleRate, isNull);
+      expect(stored.bitDepth, isNull);
+    },
+    skip: library == null ? 'Isar native test library unavailable' : false,
+  );
+
+  test(
+    'failed batch upsert leaves existing rows unchanged',
+    () async {
+      final (_, _, repository) = await openRepository();
+      final original = entity('/music/keep.flac', title: 'Original');
+      await repository.upsertSongs([original]);
+      final originalId = original.id;
+
+      final updated = entity('/music/keep.flac', title: 'Should rollback');
+      final invalid = SongEntity()
+        ..filePath = '/music/broken.flac'
+        ..startOffsetMs = 0;
+      await expectLater(
+        repository.upsertSongs([updated, invalid]),
+        throwsA(anything),
+      );
+
+      final stored = await repository.getSongEntitiesByFilePaths([
+        '/music/keep.flac',
+        '/music/broken.flac',
+      ]);
+      expect(stored, hasLength(1));
+      expect(stored.single.id, originalId);
+      expect(stored.single.title, 'Original');
+      expect(await repository.getSongCount(), 1);
+    },
+    skip: library == null ? 'Isar native test library unavailable' : false,
+  );
+
   group('SongRepository.albumArtistForSong', () {
     test('literal Various Artists tag falls back to per-track artist', () {
       expect(
@@ -210,4 +401,34 @@ void main() {
       expect(SongRepository.resolveGroupArtist(<String>{}), 'Unknown Artist');
     });
   });
+
+  test(
+    'replaceRawSongWithCueTracks swaps a raw row for CUE tracks atomically',
+    () async {
+      final (_, _, repository) = await openRepository();
+      await repository.upsertSongs([
+        entity('/music/album.flac', title: 'raw'),
+      ]);
+      final raw = (await repository.getSongEntitiesByFilePaths([
+        '/music/album.flac',
+      ])).single;
+
+      await repository.replaceRawSongWithCueTracks(raw.id, [
+        entity('/music/album.flac', startOffsetMs: 0, title: 'Track 1'),
+        entity(
+          '/music/album.flac',
+          startOffsetMs: 240000,
+          title: 'Track 2',
+        ),
+      ]);
+
+      final stored = await repository.getSongEntitiesByFilePaths([
+        '/music/album.flac',
+      ]);
+      expect(stored, hasLength(2));
+      expect(stored.every((row) => row.startOffsetMs != null), isTrue);
+      expect(stored.map((row) => row.title).toSet(), {'Track 1', 'Track 2'});
+    },
+    skip: library == null ? 'Isar native test library unavailable' : false,
+  );
 }

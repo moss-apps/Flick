@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'music_folder_service.dart';
 import 'library_scanner_service.dart';
+import 'scanner/scan_authority.dart';
 import 'package:flick/core/utils/dev_log.dart';
 
 class MediaStoreObserverService {
@@ -44,6 +45,12 @@ class MediaStoreObserverService {
   }
 
   void _onChange(Map<String, dynamic> event) {
+    // Invalidate before the debounce delay: an in-flight scan must not finish
+    // and delete rows or publish a snapshot against pre-change assumptions.
+    final type = event['type'] as String?;
+    ScanAuthority.instance.invalidateAll(
+      reason: type == 'storage' ? 'volume_changed' : 'mediastore_changed',
+    );
     _debounce?.cancel();
     if (_isProcessing) {
       _pendingRescan = true;
@@ -59,6 +66,9 @@ class MediaStoreObserverService {
   void notifyResumed() {
     final pausedAt = _pausedAt;
     _pausedAt = null;
+    // Events may not be delivered while paused/backgrounded; a catch-up scan
+    // must not inherit stale cache assumptions.
+    ScanAuthority.instance.invalidateAll(reason: 'app_resumed');
     // ponytail: skip catch-up rescan after brief app switches (jank, #210);
     // the MediaStore change stream still covers real changes while away.
     if (pausedAt != null &&

@@ -5962,9 +5962,11 @@ impl SseDecode for crate::api::scanner::ScanOptions {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut var_filterNonMusicFilesAndFolders = <bool>::sse_decode(deserializer);
         let mut var_forceFullRescan = <bool>::sse_decode(deserializer);
+        let mut var_maxWorkers = <u32>::sse_decode(deserializer);
         return crate::api::scanner::ScanOptions {
             filter_non_music_files_and_folders: var_filterNonMusicFilesAndFolders,
             force_full_rescan: var_forceFullRescan,
+            max_workers: var_maxWorkers,
         };
     }
 }
@@ -7450,6 +7452,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::scanner::ScanOptions {
                 .into_into_dart()
                 .into_dart(),
             self.force_full_rescan.into_into_dart().into_dart(),
+            self.max_workers.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -8681,6 +8684,7 @@ impl SseEncode for crate::api::scanner::ScanOptions {
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <bool>::sse_encode(self.filter_non_music_files_and_folders, serializer);
         <bool>::sse_encode(self.force_full_rescan, serializer);
+        <u32>::sse_encode(self.max_workers, serializer);
     }
 }
 

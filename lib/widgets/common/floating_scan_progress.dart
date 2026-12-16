@@ -447,6 +447,10 @@ class _FloatingScanProgressState extends State<FloatingScanProgress>
                 : null;
             final loadingArtwork =
                 session != null && scanProgress?.phase == 'Loading artwork';
+            final tracksAvailable = scanProgress?.tracksAvailable ?? 0;
+            final enrichmentRunning =
+                session != null &&
+                scanProgress?.isEnrichmentRunning == true;
             // All files counted but the stream has not finished yet: say so instead
             // of letting the card look done.
             final finishingUp =
@@ -501,6 +505,8 @@ class _FloatingScanProgressState extends State<FloatingScanProgress>
                         folderStatus: folderStatus,
                         finishingUp: finishingUp,
                         loadingArtwork: loadingArtwork,
+                        tracksAvailable: tracksAvailable,
+                        enrichmentRunning: enrichmentRunning,
                       ),
                   ],
                 ),
@@ -631,6 +637,8 @@ class _FloatingScanProgressState extends State<FloatingScanProgress>
     String? folderStatus,
     bool finishingUp = false,
     bool loadingArtwork = false,
+    int tracksAvailable = 0,
+    bool enrichmentRunning = false,
   }) {
     final cardWidth = math.min(_cardMaxWidth, size.width - _edgeMargin * 2);
     final bubbleTop = _resolvedPosition.dy;
@@ -679,6 +687,8 @@ class _FloatingScanProgressState extends State<FloatingScanProgress>
                   folderStatus: folderStatus,
                   finishingUp: finishingUp,
                   loadingArtwork: loadingArtwork,
+                  tracksAvailable: tracksAvailable,
+                  enrichmentRunning: enrichmentRunning,
                 ),
               ),
             ),
@@ -700,6 +710,8 @@ class _FloatingScanProgressState extends State<FloatingScanProgress>
     String? folderStatus,
     bool finishingUp = false,
     bool loadingArtwork = false,
+    int tracksAvailable = 0,
+    bool enrichmentRunning = false,
   }) {
     return Container(
       decoration: BoxDecoration(
@@ -772,6 +784,8 @@ class _FloatingScanProgressState extends State<FloatingScanProgress>
                   ? '$processed / $total ${loadingArtwork ? 'covers' : 'files'}${finishingUp ? ' · Finishing up…' : ''}${folderStatus != null ? ' · $folderStatus' : ''}${failed > 0 ? ' · $failed failed' : ''}'
                   : loadingArtwork
                   ? l10n.loadingArtwork2
+                  : processed > 0
+                  ? l10n.filesChecked(processed)
                   : l10n.countingFiles,
               style: const TextStyle(
                 fontFamily: 'GoogleSansFlex',
@@ -779,6 +793,20 @@ class _FloatingScanProgressState extends State<FloatingScanProgress>
                 color: AppColors.textSecondary,
               ),
             ),
+            if (tracksAvailable > 0 && !loadingArtwork) ...[
+              const SizedBox(height: 2),
+              Text(
+                enrichmentRunning
+                    ? l10n.scanTracksAvailableEnriching(tracksAvailable)
+                    : l10n.scanTracksAvailable(tracksAvailable),
+                key: const ValueKey('floating-tracks-available'),
+                style: const TextStyle(
+                  fontFamily: 'GoogleSansFlex',
+                  fontSize: 11,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ],
             if (currentFile != null && currentFile.isNotEmpty) ...[
               const SizedBox(height: 2),
               Text(

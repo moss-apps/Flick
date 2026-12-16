@@ -99,6 +99,26 @@ class _Songs implements SongRepository {
       rows.values.where((song) => song.folderUri == folderUri).toList();
 
   @override
+  Future<List<SongEntity>> getRawSongEntitiesByFilePaths(
+    Iterable<String> filePaths,
+  ) async {
+    final paths = filePaths.toSet();
+    return rows.values
+        .where(
+          (song) => song.startOffsetMs == null && paths.contains(song.filePath),
+        )
+        .toList();
+  }
+
+  @override
+  Future<List<SongEntity>> getSongEntitiesByFilePaths(
+    Iterable<String> filePaths,
+  ) async {
+    final paths = filePaths.toSet();
+    return rows.values.where((song) => paths.contains(song.filePath)).toList();
+  }
+
+  @override
   Future<int> countSongsInFolder(String folderUri) async =>
       (await getSongEntitiesByFolder(folderUri)).length;
 
@@ -196,13 +216,17 @@ void main() {
     messenger.setMockMethodCallHandler(_permissions, null);
   });
 
-  LibraryScannerService scanner(_Songs songs, {List<FolderEntity>? folders}) =>
-      LibraryScannerService(
-        songRepository: songs,
-        folderRepository: _Folders(folders ?? [_folder(_root, 'Music')]),
-        playlistService: _Playlists(),
-        isAndroid: true,
-      );
+  LibraryScannerService scanner(
+    _Songs songs, {
+    List<FolderEntity>? folders,
+    int discoveryPageSize = 500,
+  }) => LibraryScannerService(
+    songRepository: songs,
+    folderRepository: _Folders(folders ?? [_folder(_root, 'Music')]),
+    playlistService: _Playlists(),
+    isAndroid: true,
+    discoveryPageSize: discoveryPageSize,
+  );
 
   void useStorage({
     required Object Function(String) list,
@@ -211,10 +235,19 @@ void main() {
     String? Function()? resolvePath,
     int sdkInt = 34,
     Object? Function(MethodCall)? mediaStore,
+    bool mediaStoreComplete = true,
     List<Map<String, Object?>> nonAudio = const [],
     Object? Function(MethodCall)? extra,
+    void Function(String method)? onMethod,
   }) {
+    final mediaStoreSessions = <String, List<Map<String, Object?>>>{};
+    final mediaStoreOffsets = <String, int>{};
+    final safSessions = <String, Map<String, dynamic>>{};
+    final safOffsets = <String, int>{};
+    var nextSessionId = 0;
+
     messenger.setMockMethodCallHandler(_storage, (call) async {
+      onMethod?.call(call.method);
       final uri = call.arguments is Map
           ? call.arguments['uri'] as String?
           : null;
@@ -238,6 +271,70 @@ void main() {
       }
       if (call.method == 'queryMediaStoreNonAudio') {
         return nonAudio;
+      }
+      if (call.method == 'startMediaStoreAudioScan') {
+        final raw = mediaStore?.call(call);
+        final rows = raw is List
+            ? raw.cast<Map<String, Object?>>()
+            : const <Map<String, Object?>>[];
+        final sessionId = 'media-${nextSessionId++}';
+        mediaStoreSessions[sessionId] = rows;
+        mediaStoreOffsets[sessionId] = 0;
+        return sessionId;
+      }
+      if (call.method == 'nextMediaStoreAudioPage') {
+        final arguments = call.arguments as Map;
+        final sessionId = arguments['sessionId'] as String? ?? '';
+        final limit = arguments['limit'] as int? ?? 500;
+        final rows = mediaStoreSessions[sessionId] ?? const [];
+        final offset = mediaStoreOffsets[sessionId] ?? 0;
+        final end = (offset + limit).clamp(0, rows.length);
+        mediaStoreOffsets[sessionId] = end;
+        return {
+          'files': rows.sublist(offset, end),
+          'done': end >= rows.length,
+          'complete': mediaStoreComplete,
+          'rootAccessible': true,
+        };
+      }
+      if (call.method == 'closeMediaStoreAudioScan') {
+        final arguments = call.arguments as Map;
+        final sessionId = arguments['sessionId'] as String? ?? '';
+        mediaStoreSessions.remove(sessionId);
+        mediaStoreOffsets.remove(sessionId);
+        return true;
+      }
+      if (call.method == 'startSafAudioScan') {
+        final arguments = call.arguments as Map;
+        final scanUri = arguments['uri'] as String? ?? uri!;
+        final listing = Map<String, dynamic>.from(list(scanUri) as Map);
+        final sessionId = 'saf-${nextSessionId++}';
+        safSessions[sessionId] = listing;
+        safOffsets[sessionId] = 0;
+        return sessionId;
+      }
+      if (call.method == 'nextSafAudioPage') {
+        final arguments = call.arguments as Map;
+        final sessionId = arguments['sessionId'] as String? ?? '';
+        final limit = arguments['limit'] as int? ?? 500;
+        final listing = safSessions[sessionId] ?? const {};
+        final rawFiles = listing['files'] as List? ?? const [];
+        final offset = safOffsets[sessionId] ?? 0;
+        final end = (offset + limit).clamp(0, rawFiles.length);
+        safOffsets[sessionId] = end;
+        return {
+          'files': rawFiles.sublist(offset, end),
+          'done': end >= rawFiles.length,
+          'rootAccessible': listing['rootAccessible'] == true,
+          'complete': listing['complete'] == true,
+        };
+      }
+      if (call.method == 'closeSafAudioScan') {
+        final arguments = call.arguments as Map;
+        final sessionId = arguments['sessionId'] as String? ?? '';
+        safSessions.remove(sessionId);
+        safOffsets.remove(sessionId);
+        return true;
       }
       if (extra != null) return extra(call);
       throw UnimplementedError(call.method);
@@ -503,6 +600,45 @@ FILE "album.flac" WAVE
     },
   );
 
+  test('an incomplete Rust walk skips deletion candidates', () async {
+    final cache = await Directory.systemTemp.createTemp('flick-scan-test-');
+    addTearDown(() => cache.delete(recursive: true));
+    const pathProvider = MethodChannel('plugins.flutter.io/path_provider');
+    messenger.setMockMethodCallHandler(pathProvider, (_) async => cache.path);
+    addTearDown(() => messenger.setMockMethodCallHandler(pathProvider, null));
+    useStorage(
+      allFilesAccess: true,
+      list: (_) => throw StateError('Expected Rust, not SAF'),
+    );
+    RustLib.initMock(
+      api: _ScannerApi(
+        scan: (root, known) async* {
+          yield ScanChunk(
+            newOrModified: const [],
+            // Even if a backend reports candidates, a non-authoritative walk
+            // must not authorize Dart-side deletions.
+            deletedPaths: const [_rawSong],
+            totalFiles: 0,
+            filesWalked: 0,
+            filesProcessed: 0,
+            isComplete: false,
+          );
+        },
+      ),
+    );
+    addTearDown(RustLib.dispose);
+    final songs = _Songs([_song(12, _rawSong)]);
+    final service = scanner(
+      songs,
+      folders: [_folder(_root, 'Music')..useDeepScan = true],
+    );
+    await service.scanFolder(_root, 'Music').last;
+    await service.awaitArtworkBackfill(_root);
+
+    expect(songs.deleted, isEmpty);
+    expect(songs.rows.containsKey(12), isTrue);
+  });
+
   test(
     'Android 11+ scoped folder follows Deep Scan: off MediaStore, on SAF',
     () async {
@@ -692,6 +828,27 @@ FILE "album.flac" WAVE
     });
   }
 
+  test('incomplete MediaStore reconciliation skips pruning rows', () async {
+    const missing = '$_rawRoot/missing.flac';
+    useStorage(
+      mediaStore: (_) => [_indexedTrack(_rawAlbum)],
+      mediaStoreComplete: false,
+      list: (_) => _listing(),
+    );
+    final songs = _Songs([
+      _song(30, _rawAlbum),
+      _song(32, missing),
+    ]);
+    final service = scanner(songs);
+
+    final result = await service.scanFolder(_root, 'Music').last;
+    await service.awaitArtworkBackfill(_root);
+
+    expect(result.scanEngine, 'MediaStore');
+    expect(songs.rows.containsKey(32), isTrue);
+    expect(songs.deleted, isEmpty);
+  });
+
   test('MediaStore query errors fall back without pruning rows', () async {
     useStorage(
       mediaStore: (_) => throw PlatformException(code: 'MEDIASTORE_ERROR'),
@@ -854,4 +1011,110 @@ FILE "album.flac" WAVE
       },
     );
   }
+
+  test('MediaStore pages commit batches while discovery continues', () async {
+    final events = <String>[];
+    var nextPageCalls = 0;
+    final songs = _Songs(
+      [],
+      onUpsert: (batch) => events.add('upsert:${batch.length}'),
+    );
+    final files = [
+      _indexedTrack('$_rawRoot/track0.mp3', mediaId: 1),
+      _indexedTrack('$_rawRoot/track1.mp3', mediaId: 2),
+      _indexedTrack('$_rawRoot/track2.mp3', mediaId: 3),
+    ];
+    useStorage(
+      list: (_) => _listing(),
+      mediaStore: (_) => files,
+      onMethod: (method) {
+        if (method == 'nextMediaStoreAudioPage') {
+          nextPageCalls++;
+          events.add('page:$nextPageCalls');
+        }
+      },
+      extra: (call) {
+        if (call.method == 'fetchAudioMetadata') {
+          return <Map<String, Object?>>[];
+        }
+        throw UnimplementedError(call.method);
+      },
+    );
+
+    final progress = await scanner(
+      songs,
+      discoveryPageSize: 2,
+    ).scanFolder(_root, 'Music').toList();
+
+    final firstUpsertIndex = events.indexWhere((e) => e.startsWith('upsert:'));
+    final secondPageIndex = events.indexOf('page:2');
+    expect(firstUpsertIndex, greaterThanOrEqualTo(0));
+    expect(secondPageIndex, greaterThan(firstUpsertIndex));
+    expect(events[firstUpsertIndex], 'upsert:2');
+    expect(progress.last.isComplete, isTrue);
+    expect(progress.last.songsFound, 3);
+    expect(progress.last.newSongs, 3);
+    expect(songs.rows.length, 3);
+  });
+
+  test('unchanged MediaStore rescan requests no detailed metadata', () async {
+    final existing = _song(1, _rawSong)
+      ..mediaStoreUri = 'content://media/external/audio/media/7'
+      ..bitDepth = 24
+      ..discNumber = 1;
+    final songs = _Songs([existing]);
+    var metadataCalls = 0;
+    useStorage(
+      list: (_) => _listing(),
+      mediaStore: (_) => [_indexedTrack(_rawSong, mediaId: 7)],
+      extra: (call) {
+        if (call.method == 'fetchAudioMetadata') {
+          metadataCalls++;
+          return <Map<String, Object?>>[];
+        }
+        throw UnimplementedError(call.method);
+      },
+    );
+
+    final progress = await scanner(songs).scanFolder(_root, 'Music').toList();
+
+    expect(progress.last.isComplete, isTrue);
+    expect(progress.last.newSongs, 0);
+    expect(progress.last.modifiedSongs, 0);
+    expect(metadataCalls, 0);
+    expect(songs.rows[1]?.title, 'Edited 1');
+  });
+
+  test(
+    'cancelling paged MediaStore scan does not prune existing rows',
+    () async {
+      final keep = _song(1, _rawSong);
+      final missing = _song(2, '$_rawRoot/missing.flac');
+      final songs = _Songs([keep, missing]);
+      final files = [
+        _indexedTrack(_rawSong, mediaId: 1),
+        _indexedTrack('$_rawRoot/other.flac', mediaId: 2),
+      ];
+      useStorage(
+        list: (_) => _listing(),
+        mediaStore: (_) => files,
+        extra: (call) {
+          if (call.method == 'fetchAudioMetadata') {
+            return <Map<String, Object?>>[];
+          }
+          throw UnimplementedError(call.method);
+        },
+      );
+      final service = scanner(songs, discoveryPageSize: 1);
+
+      await for (final progress in service.scanFolder(_root, 'Music')) {
+        if (progress.phase == 'Discovering and committing') {
+          service.cancelScan();
+        }
+      }
+
+      expect(songs.deleted, isEmpty);
+      expect(songs.rows.containsKey(2), isTrue);
+    },
+  );
 }

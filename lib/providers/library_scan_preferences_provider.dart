@@ -101,6 +101,15 @@ class LibraryScanPreferencesNotifier extends Notifier<LibraryScanPreferences> {
       preloadService.cancel();
     }
   }
+
+  Future<void> setProgressiveScanCompletion(bool value) async {
+    await _ensureLoaded();
+    if (state.progressiveScanCompletion == value) return;
+    state = state.copyWith(progressiveScanCompletion: value);
+    await ref
+        .read(libraryScanPreferencesServiceProvider)
+        .setProgressiveScanCompletion(value);
+  }
 }
 
 final libraryScanPreferencesProvider =

@@ -6,7 +6,7 @@
 import '../frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `artist_picture_rank`, `classify_scan_work`, `collect_file_entries`, `collect_playlist_file_entries`, `collect_scan_file_entries_with_progress`, `collect_scan_file_entries`, `directory_is_nomedia_blocked`, `extract_ape_artist_artwork`, `extract_ape_artwork`, `extract_dff_artist_artwork`, `extract_dff_artwork`, `extract_dff_metadata`, `extract_dsf_artist_artwork`, `extract_dsf_artwork`, `extract_dsf_metadata`, `extract_lofty_artist_artwork`, `extract_lofty_artwork`, `extract_lofty_metadata`, `extract_text_metadata_only`, `extract_wavpack_metadata`, `find_dff_id3_tag`, `id3_replaygains`, `is_in_nomedia_subtree`, `is_supported_audio_path`, `is_supported_playlist_path`, `lofty_replaygains`, `parse_rg_db`, `parse_rg_peak`, `pick_artist_id3_picture`, `pick_artist_picture`, `wavpack_dsd_properties`
+// These functions are ignored because they are not marked as `pub`: `artist_credit`, `artist_picture_rank`, `artist_values`, `classify_scan_work`, `collect_file_entries`, `collect_playlist_file_entries`, `collect_scan_file_entries_with_progress`, `collect_scan_file_entries_with_status`, `collect_scan_file_entries`, `directory_is_nomedia_blocked`, `extract_ape_artist_artwork`, `extract_ape_artwork`, `extract_dff_artist_artwork`, `extract_dff_artwork`, `extract_dff_metadata`, `extract_dsf_artist_artwork`, `extract_dsf_artwork`, `extract_dsf_metadata`, `extract_entries_bounded`, `extract_lofty_artist_artwork`, `extract_lofty_artwork`, `extract_lofty_metadata`, `extract_text_metadata_only`, `extract_wavpack_metadata`, `find_dff_id3_tag`, `id3_replaygains`, `is_in_nomedia_subtree`, `is_supported_audio_path`, `is_supported_playlist_path`, `lofty_replaygains`, `parse_rg_db`, `parse_rg_peak`, `pick_artist_id3_picture`, `pick_artist_picture`, `wavpack_dsd_properties`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `FileScanEntry`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`
 
@@ -227,14 +227,21 @@ class ScanOptions {
   /// Re-read metadata for every file instead of only new/modified ones.
   final bool forceFullRescan;
 
+  /// Maximum extraction threads for this scan (admitted by Dart scheduler).
+  /// Clamped to 1..=8; never derived from CPU core count.
+  final int maxWorkers;
+
   const ScanOptions({
     required this.filterNonMusicFilesAndFolders,
     required this.forceFullRescan,
+    required this.maxWorkers,
   });
 
   @override
   int get hashCode =>
-      filterNonMusicFilesAndFolders.hashCode ^ forceFullRescan.hashCode;
+      filterNonMusicFilesAndFolders.hashCode ^
+      forceFullRescan.hashCode ^
+      maxWorkers.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -243,7 +250,8 @@ class ScanOptions {
           runtimeType == other.runtimeType &&
           filterNonMusicFilesAndFolders ==
               other.filterNonMusicFilesAndFolders &&
-          forceFullRescan == other.forceFullRescan;
+          forceFullRescan == other.forceFullRescan &&
+          maxWorkers == other.maxWorkers;
 }
 
 class ScanResult {

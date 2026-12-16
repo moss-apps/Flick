@@ -25,6 +25,53 @@ MediaStore query failures or an empty index fall back to SAF instead of treating
 
 The decision is pure and unit-tested (`test/services/library_scanner_routing_test.dart`).
 
+### Extraction scheduling and concurrency (`ExtractionScheduler`)
+
+All extraction work goes through one app-wide admission point,
+`lib/services/scanner/extraction_scheduler.dart`: Kotlin metadata probes, Rust
+metadata and Deep Scan, embedded/folder artwork, SAF staging, preload analysis,
+and ReplayGain. Folder scan streams are producers with a separate 2-slot cap so
+a producer waiting on extraction cannot deadlock the budget it depends on.
+
+| Storage class | Normal budget | Low-RAM budget |
+|---|---:|---:|
+| Internal | 4 | 2 |
+| Removable / SAF | 2 | 1 |
+| Unknown | 2 | 2 |
+
+- Pending queue is bounded: 32 jobs normally, 8 on low-RAM. Priority classes are
+  interactive (visible artwork, file open), foreground (scan insertion/Deep
+  Scan), enrichment (sparse/technical/artist/sidecar), maintenance (background
+  artwork, manual preload/ReplayGain), and automatic (auto preload). Aging is
+  capped at two classes so background work cannot overtake interactive work.
+- Work-specific ceilings prevent one phase from using the whole budget:
+  staging 1, artwork 2, preload/ReplayGain 1 on low-RAM else 2.
+- Active playback reduces the budget to 2 (1 on low-RAM or memory pressure) and
+  restores it only after a settle delay. `WidgetsBindingObserver` memory
+  pressure also lowers it temporarily. Playback decode never acquires a scanner
+  permit.
+- Each permit carries a request id and granted worker count. Kotlin
+  `fetchAudioMetadata` accepts `maxWorkers`/`requestId`; `cancelAudioMetadata`
+  cooperatively stops the retriever loop between files. Rust
+  `ScanOptions.maxWorkers` builds a bounded per-call Rayon pool instead of using
+  the global pool.
+- Cancellation is generation-scoped per scan. Queued jobs are removed
+  immediately; running native work keeps its capacity until it settles, and its
+  late result is discarded. Cancellation is not recorded as a metadata failure.
+- Discovery stays bounded: Isar composite lookups use 500-key chunks, paged
+  MediaStore/SAF discovery defaults to 500 rows, metadata batches adapt to
+  100/50/25, and preload candidates are capped at 32 (8 low-RAM).
+
+Rust scan results are authoritative only when the walk completed. A WalkDir or
+stat error, or an aborted stream, sets `ScanChunk.isComplete` false and clears
+deletion candidates; Dart likewise skips deletion and fingerprint pruning for a
+non-authoritative walk (`LibraryScannerService._scanFolderRust`).
+
+`ScanBaselineTrace` records a `scheduler` map with the effective budget,
+active/queued peaks, folder-producer peak, admissions/completions/failures/
+rejections, cancellations, late results, native cancel requests, queue and
+execution time, and playback/memory throttle events.
+
 ### Permission model
 
 - `MANAGE_EXTERNAL_STORAGE` (All Files Access) is **flavor-dependent** (`productFlavors { play, full }` in `android/app/build.gradle.kts`). The `full` flavor (GitHub Releases/sideload) declares it in `android/app/src/full/AndroidManifest.xml`; the `play` flavor ships without it because Play policy requires MediaStore/SAF for media apps. Both share the same applicationId.
@@ -37,7 +84,7 @@ The decision is pure and unit-tested (`test/services/library_scanner_routing_tes
 ### Tier 1 — MediaStore Scanner (`LibraryScannerService`)
 
 - `queryMediaStoreAudio()` — audio files with path, size, last-modified, MediaStore URI; also pulls `.dsf`/`.dff`/`.wv` from `MediaStore.Files` (deduped by path) since OEM MediaScanners don't classify DSD/WavPack as audio
-- DSD reconciliation walk (`DsdReconciliation.findUnindexedDsdFiles`) — stat-only raw walk per scanned folder, every scan: recovers `.dsf`/`.dff`/`.wv` on OEMs (MIUI/HyperOS, Vivo, Honor) where the MediaScanner skips DSD *entirely* (no Files rows either). Synthesizes `file://` rows with empty tags; the background sparse-metadata pass fills them. Skips dotfiles/dirs and `.nomedia` subtrees. Also fires a best-effort `MediaScannerConnection.scanFile()` heal so future scans may find the rows in MediaStore. JVM-tested (`android/app/src/test/.../DsdReconciliationTest.kt`).
+- DSD reconciliation walk (`DsdReconciliation.Walker`, wrapped by `findUnindexedDsdFiles`) — paged, stat-only raw walk over DSD-family paths per scanned folder: recovers `.dsf`/`.dff`/`.wv` on OEMs (MIUI/HyperOS, Vivo, Honor) where the MediaScanner skips DSD *entirely* (no Files rows either). Pages missing files without materializing the full list, marks unreadable roots/directories or cancellation incomplete, and only canonicalizes relevant seen paths. Synthesizes `file://` rows with empty tags; the background sparse-metadata pass fills them. Skips dotfiles/dirs and `.nomedia` subtrees. Also fires a best-effort `MediaScannerConnection.scanFile()` heal per batch so future scans may find the rows in MediaStore. JVM-tested (`android/app/src/test/.../DsdReconciliationTest.kt`). MediaStore pruning requires complete discovery + reconciliation.
 - Change observer watches both `MediaStore.Audio.Media` and `MediaStore.Files` URIs (DSD lives only in the latter on these OEMs).
 - `queryMediaStoreNonAudio()` — non-audio (CUE, log) sidecars
 - Audio, DSD and sidecar queries match literal directory prefixes ending in `/`. Failed or incomplete audio/DSD queries trigger SAF fallback rather than returning partial results.
@@ -229,7 +276,23 @@ Surfaces: `_RootFolderCard` (`folders_screen.dart`), `_buildFolderItem` (`librar
 - **Per-volume MediaStore is API 29+** — pre-29 removable falls back to SAF.
 - **Deletion detection gap** — `queryMediaStoreDeletions` doesn't thread `volumeName`; MediaStore-based deletion detection on removable returns 0 rows and falls back to SAF only on MediaStore *failure*, not empty result. Pre-existing.
 - **DSD false-deletion guard** — `.dsf`/`.dff`/`.wv` are absent from `Audio.Media` on some OEMs, so deletion detection would flag them as removed every scan. `queryMediaStoreDeletions` confirms a DSD extension via `File.exists()` before declaring it deleted.
-- **Refresh plumbing unchanged** — `songsProvider` is `autoDispose`, refreshed manually; detached enrichment follows the existing background-update pattern rather than adding new invalidation wiring.
+- **Coalesced refresh plumbing** — `libraryChangeRevisionProvider` throttles raw Isar song watch events to at most one signal per 500 ms plus a trailing signal. `SongsNotifier` listens to that revision stream, refreshes with one in-flight query plus at most one trailing run (`CoalescedRefresh`), and replaces its `AsyncData` snapshot in place instead of invalidating itself and rebuilding on every write. Album detail and Recently Added use the same coalescer, and readiness counts use lightweight repository queries.
+
+### Phase 5 scan authority, SAF events, and directory index
+
+- **Shared scan authority** — `ScanAuthority` (`lib/services/scanner/scan_authority.dart`) owns one generation token per normalized folder root across manual scans, observer rescans, and deletion refresh. Only one scan per root runs at a time. Storage/relevant change events, permission refresh, folder removal/addition, app resume, and cancellation invalidate the active token immediately, so an in-flight scan cannot delete rows or publish a snapshot after the invalidation. `ScanMode.full` and Deep Scan bypass optimization caches.
+- **Persistent directory index (observe-only)** — `ScanRootEntity` and `ScanDirectoryEntity` (`lib/data/entities/scan_index_entity.dart`) store root identity (volume, tree/provider, permission grant, filter signature), completion generation, and bounded directory records (relative path, document id, nullable provider mtime, entry count, per-directory completeness). Completed, authoritative SAF scans write snapshots in 500-row transaction chunks; partial/cancelled/invalidated scans mark the root unusable. Folder removal clears the snapshot. The current rollout is **observe-only**: no provider is marked timestamp-verified and no subtree is skipped by default. `DirectoryCacheEligibility` requires an explicit verified provider plus matching root/permission/generation, stable timestamp support, and a non-full/non-deep scan before reuse would be allowed.
+- **SAF traversal** — `PagedAudioScanManager` performs a single buffered child query when `.nomedia` filtering is enabled and the directory fits within 1,024 rows; larger directories fall back conservatively to the two-pass marker check plus full query. Pages carry bounded directory-boundary events (including empty directories) with nullable mtimes and completeness. A URI-build failure or malformed/incomplete cursor marks the walk incomplete. The Dart scanner still accumulates SAF audio rows for the existing migration/diff pipeline; deletion-refresh and MediaStore deletion-confirmation walks are now paged and compare against the candidate URI map instead of materializing a full folder listing.
+- **DSD reconciliation** — `DsdReconciliation.Walker` is an incremental, iterative walker that only canonicalizes DSD-family seen paths, pages missing files, and reports incomplete/unreadable/cancelled states. `PagedAudioScanManager` emits reconciliation batches page by page, heals MediaStore per batch, and propagates `complete`/`rootAccessible` on every page. MediaStore scans prune missing rows only after complete discovery and reconciliation, with a current authority token; incomplete reconciliation skips pruning. Raw storage volumes send a `storage` event from `MainActivity` on mount/unmount/eject/remove/bad-removal broadcasts; `resolveStorageInfo` also exposes a volume id and persisted permission fingerprint.
+- **Device validation pending** — provider timestamp behavior, directory-event correctness, revocation/unplug behavior, and DSD false-deletion safeguards still need real-device coverage on internal storage, microSD, USB, and SAF providers.
+
+### Phase 6 progressive scan state, recovery, and actionable errors
+
+- **Progressive progress model** — `ScanProgress` distinguishes tracks already available to browse/play (`availableTracks`) from optional background enrichment (`enrichmentRunning`, `enrichmentCompleted`, `enrichmentTotal`) and carries typed stage/outcome values plus structured `ScanIssue`s. MediaStore discovery reports an unknown total while pages commit instead of showing a misleading 100%.
+- **Non-blocking completion and rollback** — with the default `Progressive scan results` setting (`library_scan_progressive_completion`), a scan session ends as soon as foreground discovery/metadata commits finish and reports that artwork/metadata enrichment continues in the background. Turning the setting off restores the legacy foreground-waits-for-artwork flow.
+- **Recovery and safe writes** — all-folder scans persist a durable `ScanRecoveryCheckpoint` (mode, tracks available, folder progress, last folder) and offer explicit Resume/Dismiss in Library Settings after interruption rather than auto-starting on launch. Single-folder imports keep their interrupted-import checkpoint. CUE sidecar replacement deletes the raw row and upserts derived CUE tracks in a single Isar transaction.
+- **Actionable errors** — `classifyScanIssue` maps permission, storage, incomplete-discovery, and unknown failures to localized actionable copy shown in the settings overlay, floating card, import panel, and onboarding surfaces. Detached tasks retain cancellation/token guards and only complete scans can authorize deletion or pruning.
+- **Device validation pending** — the Phase 6 acceptance matrix (fresh 53k import, unchanged rescan, delta tracks, kill/relaunch recovery, microSD removal, permission revocation, mixed formats/CUE/artwork, metadata conflicts, playback during scan, both flavors) still requires hardware runs and comparison against Phase 0 baselines.
 
 ## Supported Formats
 

@@ -12,6 +12,7 @@ import '../data/repositories/song_repository.dart';
 import '../src/rust/api/scanner.dart' as rust_scanner;
 import 'music_folder_service.dart';
 import 'player_service.dart';
+import 'scanner/extraction_scheduler.dart';
 import 'sources/network_source_service.dart';
 
 class AlbumArtService {
@@ -47,6 +48,7 @@ class AlbumArtService {
   late final SongRepository _songRepository = SongRepository();
   late final ArtistRepository _artistRepository = ArtistRepository();
   final MusicFolderService _musicFolderService = MusicFolderService();
+  final ExtractionScheduler _scheduler = ExtractionScheduler.instance;
   final Map<String, Future<String?>> _inFlightResolutions = {};
   final Map<String, Future<String?>> _inFlightArtistResolutions = {};
   final Map<String, Future<String>> _inFlightCacheWrites = {};
@@ -92,6 +94,8 @@ class AlbumArtService {
   Future<String?> resolveArtworkPath({
     String? existingPath,
     required String audioSourcePath,
+    ExtractionPriority priority = ExtractionPriority.interactive,
+    ExtractionCancellationToken? token,
   }) async {
     if (audioSourcePath.isEmpty) {
       return null;
@@ -120,6 +124,8 @@ class AlbumArtService {
       final raw = await _loadArtworkBytes(
         audioSourcePath,
         existingPath: existingPath,
+        priority: priority,
+        token: token,
       );
       if (raw == null || raw.isEmpty) {
         if (existingUsable) {
@@ -156,13 +162,19 @@ class AlbumArtService {
   /// images are intentionally not used here.
   Future<String?> resolveArtistArtworkPath({
     required String audioSourcePath,
+    ExtractionPriority priority = ExtractionPriority.interactive,
+    ExtractionCancellationToken? token,
   }) async {
     if (audioSourcePath.isEmpty) return null;
 
     final future = _inFlightArtistResolutions.putIfAbsent(
       audioSourcePath,
       () async {
-        final raw = await _loadArtistArtworkBytes(audioSourcePath);
+        final raw = await _loadArtistArtworkBytes(
+          audioSourcePath,
+          priority: priority,
+          token: token,
+        );
         if (raw == null || raw.isEmpty) return null;
         return _cacheArtworkBytes(raw);
       },
@@ -226,11 +238,14 @@ class AlbumArtService {
   Future<void> resolveMissingArtwork(
     List<SongEntity> songs, {
     void Function(int completed, int total)? onProgress,
+    ExtractionPriority priority = ExtractionPriority.maintenance,
+    ExtractionCancellationToken? token,
   }) async {
     final total = songs.length;
     var completed = 0;
     onProgress?.call(completed, total);
     for (final song in songs) {
+      if (token?.isCancelled == true) break;
       try {
         final path = song.filePath;
         if (path.isEmpty) continue;
@@ -246,8 +261,13 @@ class AlbumArtService {
           await resolveArtworkPath(
             existingPath: song.albumArtPath,
             audioSourcePath: path,
+            priority: priority,
+            token: token,
           );
+        } on ExtractionCancelledException {
+          break;
         } catch (error) {
+          if (token?.isCancelled == true) break;
           debugPrint('Artwork resolve failed for $path: $error');
         }
       } finally {
@@ -346,9 +366,40 @@ class AlbumArtService {
   /// service's cover endpoint using the `<proto>-cover://<marker>` stored in
   /// the entity's albumArtPath. Local songs try embedded art first, then fall
   /// back to a nearby folder cover (`cover.jpg`, `folder.png`, …).
+  Future<T> _scheduledExtraction<T>({
+    required ExtractionWorkType type,
+    required ExtractionPriority priority,
+    required ExtractionCancellationToken? token,
+    required Future<T> Function() task,
+  }) async {
+    var attempts = 0;
+    while (true) {
+      token?.throwIfCancelled();
+      try {
+        return await _scheduler.run<T>(
+          type: type,
+          priority: priority,
+          token: token,
+          task: (permit) async {
+            permit.throwIfCancelled();
+            final value = await task();
+            permit.throwIfCancelled();
+            return value;
+          },
+        );
+      } on ExtractionQueueFullException {
+        attempts++;
+        if (attempts >= 20) rethrow;
+        await Future<void>.delayed(Duration(milliseconds: 10 * attempts));
+      }
+    }
+  }
+
   Future<Uint8List?> _loadArtworkBytes(
     String audioSourcePath, {
     String? existingPath,
+    required ExtractionPriority priority,
+    ExtractionCancellationToken? token,
   }) async {
     final uri = Uri.tryParse(audioSourcePath);
     if (uri != null && isSupportedNetworkProtocol(uri.scheme)) {
@@ -372,41 +423,80 @@ class AlbumArtService {
       }
     }
 
-    final embedded = await _loadEmbeddedArtworkBytes(audioSourcePath);
+    final embedded = await _loadEmbeddedArtworkBytes(
+      audioSourcePath,
+      priority: priority,
+      token: token,
+    );
     if (embedded != null && embedded.isNotEmpty) {
       return embedded;
     }
 
     // No embedded cover: many libraries ship a sibling cover/folder image.
-    return _loadFolderCoverBytes(audioSourcePath);
+    return _loadFolderCoverBytes(
+      audioSourcePath,
+      priority: priority,
+      token: token,
+    );
   }
 
-  Future<Uint8List?> _loadEmbeddedArtworkBytes(String audioSourcePath) async {
+  Future<Uint8List?> _loadEmbeddedArtworkBytes(
+    String audioSourcePath, {
+    required ExtractionPriority priority,
+    ExtractionCancellationToken? token,
+  }) async {
     if (Platform.isAndroid && audioSourcePath.startsWith('content://')) {
-      return _loadContentUriArtworkBytes(audioSourcePath);
+      return _loadContentUriArtworkBytes(
+        audioSourcePath,
+        priority: priority,
+        token: token,
+      );
     }
 
     // Synthesized scan rows are keyed `file:///storage/...`; Rust needs the
     // plain path or fs::open fails on the scheme. A corrupt/unsupported file
     // must fall through to the folder-cover attempt, not abort the caller.
     try {
-      return await rust_scanner.extractEmbeddedArtwork(
-        path: _plainPathOf(audioSourcePath),
+      return await _scheduledExtraction<Uint8List?>(
+        type: ExtractionWorkType.artwork,
+        priority: priority,
+        token: token,
+        task: () => rust_scanner.extractEmbeddedArtwork(
+          path: _plainPathOf(audioSourcePath),
+        ),
       );
+    } on ExtractionCancelledException {
+      rethrow;
     } catch (_) {
       return null;
     }
   }
 
-  Future<Uint8List?> _loadArtistArtworkBytes(String audioSourcePath) async {
+  Future<Uint8List?> _loadArtistArtworkBytes(
+    String audioSourcePath, {
+    required ExtractionPriority priority,
+    ExtractionCancellationToken? token,
+  }) async {
     if (Platform.isAndroid && audioSourcePath.startsWith('content://')) {
-      return _loadStagedRustArtworkBytes(audioSourcePath, artistOnly: true);
+      return _loadStagedRustArtworkBytes(
+        audioSourcePath,
+        artistOnly: true,
+        priority: priority,
+        token: token,
+      );
     }
 
     try {
-      return await rust_scanner.extractArtistArtwork(
-        path: _plainPathOf(audioSourcePath),
+      return await _scheduledExtraction<Uint8List?>(
+        type: ExtractionWorkType.artwork,
+        priority: priority,
+        token: token,
+        task: () => rust_scanner.extractArtistArtwork(
+          path: _plainPathOf(audioSourcePath),
+        ),
       );
+    } on ExtractionCancelledException {
+      rethrow;
     } catch (_) {
       return null;
     }
@@ -416,18 +506,33 @@ class AlbumArtService {
   /// retriever (it cannot decode their covers anywhere); everything else
   /// tries the retriever first and falls back to the Rust tag parser when it
   /// comes up empty (hi-res containers with non-standard tags, for example).
-  Future<Uint8List?> _loadContentUriArtworkBytes(String audioSourcePath) async {
+  Future<Uint8List?> _loadContentUriArtworkBytes(
+    String audioSourcePath, {
+    required ExtractionPriority priority,
+    ExtractionCancellationToken? token,
+  }) async {
+    Future<Uint8List?> fetchRetriever() => _scheduledExtraction<Uint8List?>(
+      type: ExtractionWorkType.artwork,
+      priority: priority,
+      token: token,
+      task: () => _musicFolderService.fetchEmbeddedArtwork(audioSourcePath),
+    );
+
     final rustOnly = _isRustOnlyAudioUri(audioSourcePath);
     if (!rustOnly) {
       try {
-        final direct = await _musicFolderService.fetchEmbeddedArtwork(
-          audioSourcePath,
-        );
+        final direct = await fetchRetriever();
         if (direct != null && direct.isNotEmpty) return direct;
+      } on ExtractionCancelledException {
+        rethrow;
       } catch (_) {
         // Retriever errors fall through to the Rust parser.
       }
-      final staged = await _loadStagedRustArtworkBytes(audioSourcePath);
+      final staged = await _loadStagedRustArtworkBytes(
+        audioSourcePath,
+        priority: priority,
+        token: token,
+      );
       if (staged != null && staged.isNotEmpty) return staged;
       devLog(
         '[Artwork] no embedded cover for $audioSourcePath '
@@ -436,30 +541,66 @@ class AlbumArtService {
       return null;
     }
 
-    final staged = await _loadStagedRustArtworkBytes(audioSourcePath);
+    final staged = await _loadStagedRustArtworkBytes(
+      audioSourcePath,
+      priority: priority,
+      token: token,
+    );
     if (staged != null && staged.isNotEmpty) return staged;
     // WavPack/DSD: the retriever is the only remaining option. It usually
     // yields nothing for those containers, but keep it as a last resort.
-    return _musicFolderService.fetchEmbeddedArtwork(audioSourcePath);
+    try {
+      return await fetchRetriever();
+    } on ExtractionCancelledException {
+      rethrow;
+    } catch (_) {
+      return null;
+    }
   }
 
   /// Stages [audioSourcePath] into the shared playback cache and parses its
   /// embedded art with the Rust tag reader. Null when staging is refused
   /// (size cap) or the parser finds nothing.
+  ///
+  /// Staging and extraction acquire separate permits sequentially (never one
+  /// while holding the other) so artwork cannot deadlock with the staging
+  /// cap.
   Future<Uint8List?> _loadStagedRustArtworkBytes(
     String audioSourcePath, {
     bool artistOnly = false,
+    required ExtractionPriority priority,
+    ExtractionCancellationToken? token,
   }) async {
-    final staged = await _musicFolderService.cacheUriForPlayback(
-      audioSourcePath,
-      extensionHint: _extensionOf(audioSourcePath),
-      maxSizeBytes: _artworkStagingMaxBytes,
-    );
-    if (staged == null) return null;
+    final String? staged;
     try {
-      return artistOnly
-          ? await rust_scanner.extractArtistArtwork(path: staged)
-          : await rust_scanner.extractEmbeddedArtwork(path: staged);
+      staged = await _scheduledExtraction<String?>(
+        type: ExtractionWorkType.staging,
+        priority: priority,
+        token: token,
+        task: () => _musicFolderService.cacheUriForPlayback(
+          audioSourcePath,
+          extensionHint: _extensionOf(audioSourcePath),
+          maxSizeBytes: _artworkStagingMaxBytes,
+        ),
+      );
+    } on ExtractionCancelledException {
+      rethrow;
+    } catch (_) {
+      return null;
+    }
+    if (staged == null) return null;
+    final stagedPath = staged;
+    try {
+      return await _scheduledExtraction<Uint8List?>(
+        type: ExtractionWorkType.artwork,
+        priority: priority,
+        token: token,
+        task: () => artistOnly
+            ? rust_scanner.extractArtistArtwork(path: stagedPath)
+            : rust_scanner.extractEmbeddedArtwork(path: stagedPath),
+      );
+    } on ExtractionCancelledException {
+      rethrow;
     } catch (_) {
       return null;
     }
@@ -468,11 +609,23 @@ class AlbumArtService {
   /// Bounded memory cache for per-folder cover bytes.
   static const int _folderCoverCacheMaxEntries = 64;
 
-  Future<Uint8List?> _loadFolderCoverBytes(String audioSourcePath) async {
+  Future<Uint8List?> _loadFolderCoverBytes(
+    String audioSourcePath, {
+    required ExtractionPriority priority,
+    ExtractionCancellationToken? token,
+  }) async {
     if (audioSourcePath.startsWith('content://')) {
       if (!Platform.isAndroid) return null;
       try {
-        return await _musicFolderService.fetchSiblingArtwork(audioSourcePath);
+        return await _scheduledExtraction<Uint8List?>(
+          type: ExtractionWorkType.artwork,
+          priority: priority,
+          token: token,
+          task: () =>
+              _musicFolderService.fetchSiblingArtwork(audioSourcePath),
+        );
+      } on ExtractionCancelledException {
+        rethrow;
       } catch (_) {
         return null;
       }
@@ -487,7 +640,14 @@ class AlbumArtService {
     Uint8List? bytes;
     var cacheable = true;
     try {
-      bytes = await _readFolderCoverFromFilesystem(plainPath);
+      bytes = await _scheduledExtraction<Uint8List?>(
+        type: ExtractionWorkType.artwork,
+        priority: priority,
+        token: token,
+        task: () => _readFolderCoverFromFilesystem(plainPath),
+      );
+    } on ExtractionCancelledException {
+      rethrow;
     } catch (_) {
       // Transient I/O error (e.g. SD card not ready): do not poison the
       // folder cache with a miss, so the next attempt can still find cover.

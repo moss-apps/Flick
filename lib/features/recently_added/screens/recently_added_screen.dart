@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flick/core/utils/coalesced_refresh.dart';
 import 'package:flutter/material.dart';
 import 'package:flick/core/theme/flick_outline.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -43,7 +44,7 @@ class _RecentlyAddedScreenState extends State<RecentlyAddedScreen> {
   bool _hasMore = true;
   int _totalCount = 0;
   StreamSubscription<void>? _songsSubscription;
-  Timer? _watchDebounce;
+  CoalescedRefresh? _watchRefresh;
 
   @override
   void initState() {
@@ -57,7 +58,7 @@ class _RecentlyAddedScreenState extends State<RecentlyAddedScreen> {
 
   @override
   void dispose() {
-    _watchDebounce?.cancel();
+    _watchRefresh?.dispose();
     _songsSubscription?.cancel();
     _scrollController.removeListener(_onScroll);
     _scrollController.dispose();
@@ -66,14 +67,15 @@ class _RecentlyAddedScreenState extends State<RecentlyAddedScreen> {
 
   void _watchSongs() {
     // The songs collection is noisy: background metadata extraction and
-    // album-art writes fire watchLazy repeatedly. Debounce so we don't reload
-    // on every write, and refresh silently so the ListView never unmounts and
-    // the scroll position is preserved.
+    // album-art writes fire watchLazy repeatedly. Coalesce into one in-flight
+    // refresh plus a trailing one, and refresh silently so the ListView never
+    // unmounts and the scroll position is preserved.
+    final watchRefresh = _watchRefresh = CoalescedRefresh(
+      run: () => _refresh(silent: true),
+      delay: const Duration(milliseconds: 500),
+    );
     _songsSubscription = _songRepository.watchSongs().listen((_) {
-      _watchDebounce?.cancel();
-      _watchDebounce = Timer(const Duration(milliseconds: 500), () {
-        if (mounted) _refresh(silent: true);
-      });
+      if (mounted) watchRefresh.trigger();
     });
   }
 

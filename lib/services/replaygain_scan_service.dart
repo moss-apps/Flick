@@ -6,6 +6,7 @@ import 'package:flick/data/repositories/song_repository.dart';
 import 'package:flick/src/rust/api/audio_analysis.dart' as rust_analysis;
 import 'package:flick/src/rust/api/replaygain.dart' as rust_replaygain;
 import 'package:flick/l10n/l10n.dart';
+import 'scanner/extraction_scheduler.dart';
 
 class ReplayGainScanProgress {
   final int completed;
@@ -76,16 +77,20 @@ class ReplayGainScanService {
   final SongRepository? _songRepository;
   final ReplayGainAnalyzer? _analyzerOverride;
   final ReplayGainTagPersister? _persisterOverride;
+  final ExtractionScheduler _scheduler;
 
   bool _isCancelled = false;
+  ExtractionCancellationToken _cancellationToken = ExtractionCancellationToken();
 
   ReplayGainScanService({
     SongRepository? songRepository,
     ReplayGainAnalyzer? analyzer,
     ReplayGainTagPersister? persistTags,
+    ExtractionScheduler? scheduler,
   }) : _songRepository = songRepository,
        _analyzerOverride = analyzer,
-       _persisterOverride = persistTags;
+       _persisterOverride = persistTags,
+       _scheduler = scheduler ?? ExtractionScheduler.instance;
 
   late final SongRepository _songs = _songRepository ?? SongRepository();
   late final ReplayGainAnalyzer _analyzer = _analyzerOverride ?? _analyzeFile;
@@ -126,12 +131,21 @@ class ReplayGainScanService {
     );
   }
 
-  void cancel() => _isCancelled = true;
+  void cancel() {
+    _isCancelled = true;
+    final token = _cancellationToken;
+    _cancellationToken = ExtractionCancellationToken();
+    token.cancel();
+  }
 
   /// Scan [songs]; yields progress as it goes. Only local files (no network
   /// source, PCM formats supported by the analysis bridge) are processed.
   Stream<ReplayGainScanProgress> scanLibrary(List<SongEntity> songs) async* {
+    if (_isCancelled || _cancellationToken.isCancelled) {
+      _cancellationToken = ExtractionCancellationToken();
+    }
     _isCancelled = false;
+    final token = _cancellationToken;
 
     final candidates = <SongEntity>[];
     for (final song in songs) {
@@ -165,11 +179,21 @@ class ReplayGainScanService {
 
     // Pass 1: per-track BS.1770 loudness + true peak.
     for (final song in candidates) {
-      if (_isCancelled) break;
+      if (_isCancelled || token.isCancelled) break;
       analyzed++;
 
       try {
-        final result = await _analyzer(song.filePath);
+        final result = await _scheduler.run<ReplayGainAnalysis?>(
+          type: ExtractionWorkType.replayGain,
+          priority: ExtractionPriority.maintenance,
+          token: token,
+          task: (permit) async {
+            permit.throwIfCancelled();
+            final value = await _analyzer(song.filePath);
+            permit.throwIfCancelled();
+            return value;
+          },
+        );
         final lufs = result?.lufs;
         if (result == null || lufs == null || !lufs.isFinite) {
           failed++;
@@ -195,10 +219,13 @@ class ReplayGainScanService {
             ),
           );
         }
+      } on ExtractionCancelledException {
+        break;
       } catch (e) {
         failed++;
       }
 
+      if (_isCancelled || token.isCancelled) break;
       yield ReplayGainScanProgress(
         completed: analyzed,
         total: total,
@@ -216,25 +243,38 @@ class ReplayGainScanService {
     }
 
     for (final group in albumMap.values) {
-      if (_isCancelled) break;
+      if (_isCancelled || token.isCancelled) break;
 
       final albumLufs = _powerAverageLufs(group);
       final albumPeak = group.fold<double>(0.0, (p, m) => math.max(p, m.peak));
       final albumGainDb = _clampGain(_replayGainTargetLufs - albumLufs);
 
       for (final m in group) {
+        if (_isCancelled || token.isCancelled) break;
         final trackGainDb = _clampGain(_replayGainTargetLufs - m.lufs);
         try {
-          await _persistTags(
-            m.path,
-            trackGainDb: trackGainDb,
-            trackPeak: m.peak > 0 ? m.peak : null,
-            albumGainDb: albumGainDb,
-            albumPeak: albumPeak > 0 ? albumPeak : null,
+          await _scheduler.run<void>(
+            type: ExtractionWorkType.replayGain,
+            priority: ExtractionPriority.maintenance,
+            token: token,
+            task: (permit) async {
+              permit.throwIfCancelled();
+              await _persistTags(
+                m.path,
+                trackGainDb: trackGainDb,
+                trackPeak: m.peak > 0 ? m.peak : null,
+                albumGainDb: albumGainDb,
+                albumPeak: albumPeak > 0 ? albumPeak : null,
+              );
+              permit.throwIfCancelled();
+            },
           );
+        } on ExtractionCancelledException {
+          break;
         } catch (e) {
           failed++;
         }
+        if (_isCancelled || token.isCancelled) break;
 
         yield ReplayGainScanProgress(
           completed: analyzed,

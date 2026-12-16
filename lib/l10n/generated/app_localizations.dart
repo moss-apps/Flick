@@ -12498,6 +12498,66 @@ abstract class AppLocalizations {
   /// **'Scan again'**
   String get scanAgain;
 
+  /// Actionable scan error when folder permission was lost
+  ///
+  /// In en, this message translates to:
+  /// **'Flick lost access to this folder. Grant folder access again or reselect the folder, then retry.'**
+  String get scanIssuePermission;
+
+  /// Actionable scan error when storage is disconnected or out of space
+  ///
+  /// In en, this message translates to:
+  /// **'Storage is unavailable or full. Reconnect the storage, check free space, then retry.'**
+  String get scanIssueStorage;
+
+  /// Actionable scan error when storage became unreadable mid-scan
+  ///
+  /// In en, this message translates to:
+  /// **'The scan could not finish completely, so existing songs were kept. Retry when the storage is readable.'**
+  String get scanIssueIncomplete;
+
+  /// Progressive count of playable tracks found so far
+  ///
+  /// In en, this message translates to:
+  /// **'{count} tracks available'**
+  String scanTracksAvailable(int count);
+
+  /// Progressive track count while optional artwork and metadata continue
+  ///
+  /// In en, this message translates to:
+  /// **'{count} tracks available · finishing optional details'**
+  String scanTracksAvailableEnriching(int count);
+
+  /// Shown when foreground scanning finishes and optional enrichment continues
+  ///
+  /// In en, this message translates to:
+  /// **'Tracks are ready to browse and play. Artwork and metadata continue in the background.'**
+  String get scanReadyDetailsContinue;
+
+  /// Recovery prompt shown after an interrupted library scan
+  ///
+  /// In en, this message translates to:
+  /// **'An earlier scan was interrupted. Resume to continue safely; songs already found remain available.'**
+  String get scanResumePrompt;
+
+  /// No description provided for @scanProgressiveUpdates.
+  ///
+  /// In en, this message translates to:
+  /// **'Progressive scan results'**
+  String get scanProgressiveUpdates;
+
+  /// No description provided for @scanProgressiveUpdatesSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Show tracks as soon as they are available and let artwork and metadata finish in the background. Turn off to wait for artwork before the scan finishes.'**
+  String get scanProgressiveUpdatesSubtitle;
+
+  /// Action label to resume an interrupted library scan
+  ///
+  /// In en, this message translates to:
+  /// **'Resume scan'**
+  String get scanResume;
+
   /// lib/features/settings/screens/library_settings_screen.dart:1299
   ///
   /// In en, this message translates to:
@@ -12509,6 +12569,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Scan failed. Please try again.'**
   String get scanFailedPleaseTryAgain;
+
+  /// lib/services/music_folder_service.dart:282
+  ///
+  /// In en, this message translates to:
+  /// **'SAF scan session is closed'**
+  String get safScanSessionClosed;
+
+  /// lib/services/music_folder_service.dart:301
+  ///
+  /// In en, this message translates to:
+  /// **'MediaStore scan session is closed'**
+  String get mediaStoreScanSessionClosed;
+
+  /// lib/services/music_folder_service.dart:797
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to start SAF scan: no session returned'**
+  String get safScanStartNoSession;
+
+  /// lib/services/music_folder_service.dart:850
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to start MediaStore scan: no session returned'**
+  String get mediaStoreScanStartNoSession;
 
   /// lib/features/settings/screens/casting_settings_screen.dart:75
   ///

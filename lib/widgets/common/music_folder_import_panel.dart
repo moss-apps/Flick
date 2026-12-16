@@ -58,8 +58,12 @@ class MusicFolderImportPanel extends ConsumerWidget {
       MusicFolderImportStatus.empty => l10n.musicImportEmpty,
       MusicFolderImportStatus.cancelled => l10n.musicImportCancelled,
       MusicFolderImportStatus.unavailable =>
-        state.progress?.unavailableMessage ?? l10n.musicImportUnavailable,
-      MusicFolderImportStatus.failed => l10n.musicImportFailed,
+        state.progress?.unavailableMessage ??
+            state.progress?.primaryIssue?.message ??
+            state.issue?.message ??
+            l10n.musicImportUnavailable,
+      MusicFolderImportStatus.failed =>
+        state.issue?.message ?? l10n.musicImportFailed,
       MusicFolderImportStatus.overlapping => l10n.musicImportOverlapping,
       MusicFolderImportStatus.busy => l10n.musicImportBusy,
       MusicFolderImportStatus.interrupted => l10n.musicImportInterrupted,
@@ -122,6 +126,16 @@ class MusicFolderImportPanel extends ConsumerWidget {
                     progress.filesProcessed,
                     progress.totalFiles,
                   ),
+                ),
+              if (progress.availableTracks != null &&
+                  progress.availableTracks! > 0)
+                Text(
+                  state.scanProgress != null ||
+                          progress.isEnrichmentRunning
+                      ? l10n.scanTracksAvailableEnriching(
+                          progress.availableTracks!,
+                        )
+                      : l10n.scanTracksAvailable(progress.availableTracks!),
                 ),
             ],
           ],

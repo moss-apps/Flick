@@ -10,6 +10,7 @@ class LibraryScanPreferences {
   final bool createPlaylistsFromM3uFiles;
   final bool useDeepScan;
   final bool preloadAudioData;
+  final bool progressiveScanCompletion;
 
   const LibraryScanPreferences({
     this.filterNonMusicFilesAndFolders = true,
@@ -18,6 +19,7 @@ class LibraryScanPreferences {
     this.createPlaylistsFromM3uFiles = false,
     this.useDeepScan = false,
     this.preloadAudioData = false,
+    this.progressiveScanCompletion = true,
   });
 
   LibraryScanPreferences copyWith({
@@ -27,6 +29,7 @@ class LibraryScanPreferences {
     bool? createPlaylistsFromM3uFiles,
     bool? useDeepScan,
     bool? preloadAudioData,
+    bool? progressiveScanCompletion,
   }) {
     return LibraryScanPreferences(
       filterNonMusicFilesAndFolders:
@@ -40,6 +43,8 @@ class LibraryScanPreferences {
           createPlaylistsFromM3uFiles ?? this.createPlaylistsFromM3uFiles,
       useDeepScan: useDeepScan ?? this.useDeepScan,
       preloadAudioData: preloadAudioData ?? this.preloadAudioData,
+      progressiveScanCompletion:
+          progressiveScanCompletion ?? this.progressiveScanCompletion,
     );
   }
 }
@@ -51,6 +56,8 @@ class LibraryScanPreferencesService {
   static const _createPlaylistsKey = 'library_scan_create_m3u_playlists';
   static const _useDeepScanKey = 'library_scan_use_deep_scan';
   static const _preloadAudioDataKey = 'library_scan_preload_audio_data';
+  static const _progressiveScanCompletionKey =
+      'library_scan_progressive_completion';
 
   Future<LibraryScanPreferences> getPreferences() async {
     final prefs = await SharedPreferences.getInstance();
@@ -63,6 +70,8 @@ class LibraryScanPreferencesService {
       createPlaylistsFromM3uFiles: prefs.getBool(_createPlaylistsKey) ?? false,
       useDeepScan: prefs.getBool(_useDeepScanKey) ?? false,
       preloadAudioData: prefs.getBool(_preloadAudioDataKey) ?? false,
+      progressiveScanCompletion:
+          prefs.getBool(_progressiveScanCompletionKey) ?? true,
     );
   }
 
@@ -94,5 +103,10 @@ class LibraryScanPreferencesService {
   Future<void> setPreloadAudioData(bool value) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_preloadAudioDataKey, value);
+  }
+
+  Future<void> setProgressiveScanCompletion(bool value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_progressiveScanCompletionKey, value);
   }
 }

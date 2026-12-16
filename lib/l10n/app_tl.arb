@@ -1933,8 +1933,56 @@
   "scaleOfTheCenteredFocusedSong": "Sukat ng nakagitna at nakatutok na card ng kanta",
   "scalesWithWidgetSizeAutomatically": "Awtomatikong umaayon sa laki ng widget",
   "scanAgain": "Mag-scan muli",
+  "scanIssuePermission": "Nawalan ang Flick ng access sa folder na ito. Muling bigyan ng access o piliin ulit ang folder, pagkatapos ay subukan ulit.",
+  "@scanIssuePermission": {
+    "description": "Actionable scan error when folder permission was lost"
+  },
+  "scanIssueStorage": "Hindi available o puno ang storage. Ikonekta ulit ang storage, tingnan ang libreng espasyo, pagkatapos ay subukan ulit.",
+  "@scanIssueStorage": {
+    "description": "Actionable scan error when storage is disconnected or out of space"
+  },
+  "scanIssueIncomplete": "Hindi natapos nang buo ang pag-scan, kaya pinanatili ang mga existing na kanta. Subukan ulit kapag nababasa ang storage.",
+  "@scanIssueIncomplete": {
+    "description": "Actionable scan error when storage became unreadable mid-scan"
+  },
+  "scanTracksAvailable": "{count} available na track",
+  "@scanTracksAvailable": {
+    "description": "Progressive count of playable tracks found so far",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "scanTracksAvailableEnriching": "{count} available na track · tinatapos ang opsyonal na detalye",
+  "@scanTracksAvailableEnriching": {
+    "description": "Progressive track count while optional artwork and metadata continue",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "scanReadyDetailsContinue": "Ready nang i-browse at i-play ang mga track. Nagpapatuloy sa background ang artwork at metadata.",
+  "@scanReadyDetailsContinue": {
+    "description": "Shown when foreground scanning finishes and optional enrichment continues"
+  },
+  "scanResumePrompt": "Naantala ang naunang scan. I-resume upang magpatuloy nang ligtas; available pa rin ang mga nahanap nang kanta.",
+  "@scanResumePrompt": {
+    "description": "Recovery prompt shown after an interrupted library scan"
+  },
+  "scanProgressiveUpdates": "Progressive na resulta ng scan",
+  "scanProgressiveUpdatesSubtitle": "Ipakita ang mga track kapag available na at hayaang matapos sa background ang artwork at metadata. I-off upang hintayin ang artwork bago matapos ang scan.",
+  "scanResume": "I-resume ang scan",
+  "@scanResume": {
+    "description": "Action label to resume an interrupted library scan"
+  },
   "scanComplete": "Tapos na ang pag-scan",
   "scanFailedPleaseTryAgain": "Hindi na-scan. Subukan muli.",
+  "safScanSessionClosed": "Sarado na ang session ng SAF scan",
+  "mediaStoreScanSessionClosed": "Sarado na ang session ng MediaStore scan",
+  "safScanStartNoSession": "Hindi masimulan ang SAF scan: walang ibinalik na session",
+  "mediaStoreScanStartNoSession": "Hindi masimulan ang MediaStore scan: walang ibinalik na session",
   "scanForDevices": "Maghanap ng mga aparato",
   "scanProgress": "Progreso ng pag-scan",
   "scanReplaygain": "I-scan ang ReplayGain",

@@ -31,6 +31,7 @@ import 'package:flick/services/audio_preload_service.dart';
 import 'package:flick/services/playback_cache_preferences_service.dart';
 import 'package:flick/services/replaygain_scan_service.dart';
 import 'package:flick/services/scan_session_controller.dart';
+import 'package:flick/services/scan_recovery_service.dart';
 import 'package:flick/services/library_scan_preferences_service.dart';
 import 'package:flick/services/library_scanner_service.dart';
 import 'package:flick/services/music_folder_service.dart';
@@ -56,6 +57,10 @@ class _LibrarySettingsScreenState extends ConsumerState<LibrarySettingsScreen>
   final MusicFolderService _folderService = MusicFolderService();
   final LibraryScannerService _scannerService = LibraryScannerService();
   final SongRepository _songRepository = SongRepository();
+  final ScanRecoveryService _recoveryService = ScanRecoveryService();
+  ScanRecoveryCheckpoint? _recoveryCheckpoint;
+  bool _recoveryDismissed = false;
+  DateTime? _lastRecoverySave;
 
   List<MusicFolder> _folders = [];
   final Map<String, FolderEntity> _folderEntities = {};
@@ -99,6 +104,7 @@ class _LibrarySettingsScreenState extends ConsumerState<LibrarySettingsScreen>
       vsync: this,
     );
     _loadLibraryData();
+    _loadRecoveryCheckpoint();
     _syncFoldersToDatabase();
     _loadAndroidDeviceNotices();
     _refreshCacheSize();
@@ -130,6 +136,29 @@ class _LibrarySettingsScreenState extends ConsumerState<LibrarySettingsScreen>
 
   void _sessionChanged() {
     if (mounted) setState(() {});
+  }
+
+  Future<void> _loadRecoveryCheckpoint() async {
+    final checkpoint = await _recoveryService.load();
+    if (!mounted) return;
+    setState(() => _recoveryCheckpoint = checkpoint);
+  }
+
+  Future<void> _dismissRecoveryCheckpoint() async {
+    await _recoveryService.clear();
+    if (!mounted) return;
+    setState(() {
+      _recoveryCheckpoint = null;
+      _recoveryDismissed = true;
+    });
+  }
+
+  Future<void> _resumeInterruptedScan() async {
+    final checkpoint = _recoveryCheckpoint;
+    if (checkpoint == null) return;
+    await _rescanAllFolders(
+      mode: checkpoint.isFullScan ? ScanMode.full : ScanMode.quick,
+    );
   }
 
   Future<void> _syncFoldersToDatabase() async {
@@ -481,15 +510,24 @@ class _LibrarySettingsScreenState extends ConsumerState<LibrarySettingsScreen>
     }
   }
 
-  Future<void> _runScanSession({
+  Future<_ScanRunResult> _runScanSession({
     required String title,
     required ScanSessionKind kind,
     required VoidCallback onCancel,
     required Stream<ScanProgress> Function() run,
     bool includeProgressInSummary = true,
     Future<void> Function()? artworkBackfill,
+    void Function(ScanProgress progress)? onProgress,
   }) async {
-    if (_isScanning) return;
+    if (_isScanning) {
+      return const _ScanRunResult(
+        completed: false,
+        cancelled: false,
+        failed: false,
+        unavailable: false,
+        progress: null,
+      );
+    }
     setState(() {
       _localScanInProgress = true;
       _scanProgress = null;
@@ -513,12 +551,14 @@ class _LibrarySettingsScreenState extends ConsumerState<LibrarySettingsScreen>
     // as soon as it arrives so post-scan bookkeeping can finish in the
     // background instead of holding the overlay open.
     var completed = false;
+    var failed = false;
     ScanProgress? lastProgress;
     try {
       await for (final progress in run()) {
         if (!ScanSessionController.instance.isCurrent(generation)) break;
         lastProgress = progress;
         ScanSessionController.instance.update(generation, progress);
+        onProgress?.call(progress);
         if (mounted) {
           setState(() => _scanProgress = progress);
           _scanProgressNotifier.value = progress;
@@ -529,10 +569,12 @@ class _LibrarySettingsScreenState extends ConsumerState<LibrarySettingsScreen>
         }
       }
     } catch (error, stackTrace) {
+      failed = true;
       debugPrint('Scan session "$title" failed: $error\n$stackTrace');
       if (mounted) {
+        final issue = classifyScanIssue(error);
         ScaffoldMessenger.of(context).showFlickSnackBar(
-          SnackBar(content: Text(l10n.scanFailedPleaseTryAgain)),
+          SnackBar(content: Text(issue.message)),
         );
       }
     }
@@ -572,7 +614,14 @@ class _LibrarySettingsScreenState extends ConsumerState<LibrarySettingsScreen>
       ScanSessionController.instance.markCompleted();
     }
     ScanSessionController.instance.end(generation);
-    if (!mounted) return;
+    final result = _ScanRunResult(
+      completed: completed,
+      cancelled: wasCancelled,
+      failed: failed,
+      progress: finalProgress,
+      unavailable: showUnavailable,
+    );
+    if (!mounted) return result;
     await _loadLibraryData();
     if (mounted) {
       if (_scanOverlayOpen && !showUnavailable) {
@@ -604,6 +653,7 @@ class _LibrarySettingsScreenState extends ConsumerState<LibrarySettingsScreen>
         );
       }
     }
+    return result;
   }
 
   /// Keeps the scan session alive while post-scan artwork backfill runs,
@@ -664,8 +714,20 @@ class _LibrarySettingsScreenState extends ConsumerState<LibrarySettingsScreen>
     }
   }
 
-  Future<void> _rescanAllFolders({ScanMode mode = ScanMode.quick}) {
-    return _runScanSession(
+  Future<void> _rescanAllFolders({ScanMode mode = ScanMode.quick}) async {
+    if (_isScanning) return;
+    final progressive = ref
+        .read(libraryScanPreferencesProvider)
+        .progressiveScanCompletion;
+    final checkpoint = ScanRecoveryCheckpoint(
+      mode: mode.name,
+      startedAt: DateTime.now(),
+    );
+    _lastRecoverySave = null;
+    _recoveryCheckpoint = checkpoint;
+    _recoveryDismissed = false;
+    await _recoveryService.save(checkpoint);
+    final result = await _runScanSession(
       title: l10n.englishForFilipino.allFolders,
       kind: ScanSessionKind.scan,
       onCancel: _scannerService.cancelScan,
@@ -673,8 +735,46 @@ class _LibrarySettingsScreenState extends ConsumerState<LibrarySettingsScreen>
         mode: mode,
         promptForMediaAccess: true,
       ),
-      artworkBackfill: _scannerService.awaitAllArtworkBackfill,
+      artworkBackfill: progressive
+          ? null
+          : _scannerService.awaitAllArtworkBackfill,
+      onProgress: (progress) {
+        final current = _recoveryCheckpoint;
+        if (current == null) return;
+        final now = DateTime.now();
+        if (!progress.isComplete &&
+            _lastRecoverySave != null &&
+            now.difference(_lastRecoverySave!) < const Duration(seconds: 2)) {
+          return;
+        }
+        _lastRecoverySave = now;
+        final updated = current.copyWith(
+          availableTracks: progress.tracksAvailable,
+          foldersCompleted:
+              progress.foldersCompleted ?? current.foldersCompleted,
+          foldersTotal: progress.foldersTotal ?? current.foldersTotal,
+          lastFolder: progress.currentFolder ?? current.lastFolder,
+        );
+        _recoveryCheckpoint = updated;
+        unawaited(_recoveryService.save(updated));
+      },
     );
+    final cleanCompletion =
+        result.cancelled ||
+        (result.completed &&
+            !result.unavailable &&
+            (result.progress?.issues.isEmpty ?? true));
+    if (cleanCompletion) {
+      await _recoveryService.clear();
+      if (!mounted) return;
+      setState(() {
+        _recoveryCheckpoint = null;
+        _recoveryDismissed = false;
+      });
+    } else {
+      if (!mounted) return;
+      setState(() => _recoveryCheckpoint = _recoveryCheckpoint ?? checkpoint);
+    }
   }
 
   Future<void> _showRescanModeChooser() async {
@@ -888,6 +988,9 @@ class _LibrarySettingsScreenState extends ConsumerState<LibrarySettingsScreen>
     final displayFraction = bgRunning ? 1.0 : fraction;
     final totalFiles = progress?.totalFiles ?? 0;
     final loadingArtwork = progress?.phase == 'Loading artwork';
+    final enrichmentRunning =
+        !loadingArtwork && (progress?.isEnrichmentRunning ?? false);
+    final tracksAvailable = progress?.tracksAvailable ?? 0;
     // Every file is accounted for but the stream has not sent its completion
     // event yet: keep telling the user something is still happening.
     final finishingUp =
@@ -953,6 +1056,8 @@ class _LibrarySettingsScreenState extends ConsumerState<LibrarySettingsScreen>
                       ? l10n.finishingUp
                       : loadingArtwork
                       ? l10n.loadingArtwork2
+                      : enrichmentRunning
+                      ? l10n.finishingMetadataEnrichment
                       : progress?.phase,
                   bgRunning,
                 ),
@@ -983,6 +1088,20 @@ class _LibrarySettingsScreenState extends ConsumerState<LibrarySettingsScreen>
                     color: AppColors.textTertiary,
                   ),
                 ),
+                if (tracksAvailable > 0) ...[
+                  const SizedBox(height: AppConstants.spacingXs),
+                  Text(
+                    loadingArtwork || enrichmentRunning
+                        ? l10n.scanTracksAvailableEnriching(tracksAvailable)
+                        : l10n.scanTracksAvailable(tracksAvailable),
+                    key: const ValueKey('scan-tracks-available'),
+                    style: const TextStyle(
+                      fontFamily: 'GoogleSansFlex',
+                      fontSize: 12,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ],
                 if (progress?.folders != null &&
                     progress!.folders!.length > 1) ...[
                   const SizedBox(height: AppConstants.spacingMd),
@@ -1061,7 +1180,7 @@ class _LibrarySettingsScreenState extends ConsumerState<LibrarySettingsScreen>
                     Expanded(
                       child: TextButton(
                         onPressed: () {
-                          if (loadingArtwork) {
+                          if (loadingArtwork && ScanSessionController.instance.postProcessing.value) {
                             // Covers keep resolving in the background; just
                             // stop waiting on them.
                             ScanSessionController.instance.requestSkip();
@@ -1084,7 +1203,10 @@ class _LibrarySettingsScreenState extends ConsumerState<LibrarySettingsScreen>
                           padding: const EdgeInsets.symmetric(vertical: 14),
                         ),
                         child: Text(
-                          loadingArtwork ? l10n.skip : l10n.cancel,
+                          loadingArtwork &&
+                                  ScanSessionController.instance.postProcessing.value
+                              ? l10n.skip
+                              : l10n.cancel,
                           style: const TextStyle(
                             fontFamily: 'GoogleSansFlex',
                             fontWeight: FontWeight.w500,
@@ -1233,12 +1355,20 @@ class _LibrarySettingsScreenState extends ConsumerState<LibrarySettingsScreen>
             (
               folder.displayName,
               folder.unavailableMessage ??
+                  folder.issue?.message ??
                   _disconnectedScanMessage(folder.displayName),
             ),
       ];
     }
     final name = progress.currentFolder ?? folderName;
-    return [(name, progress.unavailableMessage ?? _disconnectedScanMessage(name))];
+    return [
+      (
+        name,
+        progress.unavailableMessage ??
+            progress.primaryIssue?.message ??
+            _disconnectedScanMessage(name),
+      ),
+    ];
   }
 
   String _disconnectedScanMessage(String name) =>
@@ -1440,6 +1570,78 @@ class _LibrarySettingsScreenState extends ConsumerState<LibrarySettingsScreen>
               );
             },
           ),
+          if (progress?.isEnrichmentRunning == true) ...[
+            const SizedBox(height: AppConstants.spacingMd),
+            Container(
+              padding: const EdgeInsets.all(AppConstants.spacingSm),
+              decoration: BoxDecoration(
+                color: AppColors.glassBackground,
+                borderRadius: BorderRadius.circular(AppConstants.radiusMd),
+                border: Border.all(
+                  color: context.flickOutlineColor(AppColors.glassBorder),
+                ),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(
+                    LucideIcons.activity,
+                    color: AppColors.accent,
+                    size: 18,
+                  ),
+                  const SizedBox(width: AppConstants.spacingXs),
+                  Expanded(
+                    child: Text(
+                      l10n.scanReadyDetailsContinue,
+                      key: const ValueKey('scan-ready-details-continue'),
+                      style: const TextStyle(
+                        fontFamily: 'GoogleSansFlex',
+                        fontSize: 12,
+                        color: AppColors.textSecondary,
+                        height: 1.4,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          if (progress?.primaryIssue case final issue?) ...[
+            const SizedBox(height: AppConstants.spacingMd),
+            Container(
+              padding: const EdgeInsets.all(AppConstants.spacingSm),
+              decoration: BoxDecoration(
+                color: AppColors.glassBackground,
+                borderRadius: BorderRadius.circular(AppConstants.radiusMd),
+                border: Border.all(
+                  color: context.flickOutlineColor(AppColors.glassBorder),
+                ),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    LucideIcons.triangleAlert,
+                    color: AppColors.textSecondary,
+                    size: 18,
+                  ),
+                  const SizedBox(width: AppConstants.spacingXs),
+                  Expanded(
+                    child: Text(
+                      issue.message,
+                      key: const ValueKey('scan-complete-issue'),
+                      style: TextStyle(
+                        fontFamily: 'GoogleSansFlex',
+                        fontSize: 12,
+                        color: AppColors.textSecondary,
+                        height: 1.4,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
           if (songs == 0) ...[
             const SizedBox(height: AppConstants.spacingMd),
             Container(
@@ -1930,6 +2132,19 @@ class _LibrarySettingsScreenState extends ConsumerState<LibrarySettingsScreen>
                       ],
                       const SettingsDivider(),
                       ToggleSetting(
+                        icon: LucideIcons.gauge,
+                        title:
+                            l10n.englishForFilipino.scanProgressiveUpdates,
+                        subtitle: l10n.scanProgressiveUpdatesSubtitle,
+                        value: prefs.progressiveScanCompletion,
+                        onChanged: (value) {
+                          ref
+                              .read(libraryScanPreferencesProvider.notifier)
+                              .setProgressiveScanCompletion(value);
+                        },
+                      ),
+                      const SettingsDivider(),
+                      ToggleSetting(
                         icon: LucideIcons.audioWaveform,
                         title: l10n.englishForFilipino.preloadAudioData,
                         subtitle:
@@ -2131,6 +2346,41 @@ class _LibrarySettingsScreenState extends ConsumerState<LibrarySettingsScreen>
                 ),
               ],
               const SettingsDivider(),
+              if (_recoveryCheckpoint != null &&
+                  !_isScanning &&
+                  !_recoveryDismissed) ...[
+                Padding(
+                  padding: const EdgeInsets.all(AppConstants.spacingMd),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        l10n.scanResumePrompt,
+                        key: const ValueKey('scan-recovery-prompt'),
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: context.adaptiveTextSecondary,
+                        ),
+                      ),
+                      const SizedBox(height: AppConstants.spacingSm),
+                      Wrap(
+                        spacing: AppConstants.spacingSm,
+                        alignment: WrapAlignment.end,
+                        children: [
+                          TextButton(
+                            onPressed: _dismissRecoveryCheckpoint,
+                            child: Text(l10n.dismiss),
+                          ),
+                          FilledButton(
+                            onPressed: _resumeInterruptedScan,
+                            child: Text(l10n.scanResume),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SettingsDivider(),
+              ],
               if (_localScanInProgress) ...[
                 _buildScanningIndicator(),
                 const SettingsDivider(),
@@ -2292,6 +2542,22 @@ class _LibrarySettingsScreenState extends ConsumerState<LibrarySettingsScreen>
       ),
     );
   }
+}
+
+class _ScanRunResult {
+  const _ScanRunResult({
+    required this.completed,
+    required this.cancelled,
+    required this.failed,
+    required this.unavailable,
+    required this.progress,
+  });
+
+  final bool completed;
+  final bool cancelled;
+  final bool failed;
+  final bool unavailable;
+  final ScanProgress? progress;
 }
 
 class _ProgressRingPainter extends CustomPainter {
