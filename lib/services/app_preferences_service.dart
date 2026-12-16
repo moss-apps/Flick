@@ -25,7 +25,8 @@ class AppPreferences {
   final int crossfadeCurveIndex;
   final int crossfeedLevel;
   final bool swipeActionsEnabled;
-  final String artworkDoubleTapMode; // legacy 'toggle_vinyl' or 'navigate_tracks'
+  final String
+  artworkDoubleTapMode; // legacy 'toggle_vinyl' or 'navigate_tracks'
   final String favoriteRemovalMode; // 'swipe' or 'longpress'
   final bool fastIndexEnabled;
   final int fastIndexTimeoutSeconds;
@@ -326,11 +327,10 @@ class AppPreferences {
     PlayerScreenMode mode,
     PlayerLayoutOrientation orientation,
   ) {
-    return playerLayoutProfiles[PlayerLayoutProfile.keyFor(
-          mode,
-          orientation,
-        )] ??
+    final profile =
+        playerLayoutProfiles[PlayerLayoutProfile.keyFor(mode, orientation)] ??
         seedPlayerLayoutProfile(mode, orientation);
+    return profile.usesAdaptiveSizing ? profile : profile.resolveDefaults(mode);
   }
 
   Map<String, PlayerLayoutProfile> withPlayerLayoutProfile(
@@ -736,6 +736,7 @@ class AppPreferencesService {
   static const _immersiveShowArtistKey = 'immersive_show_artist';
   static const _immersiveShowFileInfoKey = 'immersive_show_file_info';
   static const _playerLayoutProfilePrefix = 'player_layout_profile_';
+  static const _playerLayoutProfilesKey = 'player_layout_profiles';
   static const _widgetBgOpacityKey = 'widget_bg_opacity';
   static const _widgetShowAlbumArtKey = 'widget_show_album_art';
   static const _widgetShowArtistKey = 'widget_show_artist';
@@ -858,21 +859,16 @@ class AppPreferencesService {
 
   Future<AppPreferences> getPreferences() async {
     final prefs = await SharedPreferences.getInstance();
+    final savedProfiles = _decodeMap(prefs.getString(_playerLayoutProfilesKey));
     final playerLayoutProfiles = <String, PlayerLayoutProfile>{};
     for (final mode in PlayerScreenMode.values) {
       for (final orientation in PlayerLayoutOrientation.values) {
         final key = PlayerLayoutProfile.keyFor(mode, orientation);
-        final raw = prefs.getString('$_playerLayoutProfilePrefix$key');
-        if (raw == null) continue;
-        try {
-          final decoded = jsonDecode(raw);
-          if (decoded is Map) {
-            playerLayoutProfiles[key] = PlayerLayoutProfile.fromJson(
-              Map<String, dynamic>.from(decoded),
-            );
-          }
-        } catch (_) {
-          // Corrupt profile JSON falls back to the legacy-seeded profile.
+        final decoded = savedProfiles == null
+            ? _decodeMap(prefs.getString('$_playerLayoutProfilePrefix$key'))
+            : savedProfiles[key];
+        if (decoded is Map<String, dynamic>) {
+          playerLayoutProfiles[key] = PlayerLayoutProfile.fromJson(decoded);
         }
       }
     }
@@ -1515,15 +1511,33 @@ class AppPreferencesService {
     await prefs.setDouble(_immersiveFullViewScaleKey, value);
   }
 
-  Future<void> setPlayerLayoutProfile(
-    PlayerScreenMode mode,
-    PlayerLayoutOrientation orientation,
-    PlayerLayoutProfile profile,
+  static Map<String, dynamic>? _decodeMap(String? raw) {
+    if (raw == null) return null;
+    try {
+      final decoded = jsonDecode(raw);
+      return decoded is Map<String, dynamic> ? decoded : null;
+    } on FormatException {
+      return null;
+    }
+  }
+
+  /// Store all explicit overrides in one preference, including all four
+  /// profiles when resetting over older global layout values.
+  Future<void> setPlayerLayoutProfiles(
+    Map<String, PlayerLayoutProfile> profiles,
   ) async {
     final prefs = await SharedPreferences.getInstance();
-    final key =
-        '$_playerLayoutProfilePrefix${PlayerLayoutProfile.keyFor(mode, orientation)}';
-    await prefs.setString(key, jsonEncode(profile.toJson()));
+    final encoded = jsonEncode({
+      for (final entry in profiles.entries) entry.key: entry.value.toJson(),
+    });
+    try {
+      final saved = await prefs.setString(_playerLayoutProfilesKey, encoded);
+      if (!saved) throw StateError('player_layout_profiles_write_failed');
+    } catch (_) {
+      // SharedPreferences updates its cache before attempting the disk write.
+      await prefs.reload();
+      rethrow;
+    }
   }
 
   Future<bool> getImmersiveShowTitle() async {
