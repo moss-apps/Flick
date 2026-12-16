@@ -765,7 +765,7 @@
   "tapAnySongToPlay": "点击任意歌曲立即播放，播放队列会从这首歌开始重建。",
   "tapAnywhereOnTheMini": "点击迷你播放器的任意位置即可展开完整播放器。",
   "tapShuffleToToggleRandom": "点击随机播放开关切换随机顺序。点击循环依次切换：关闭 → 全部 → 单曲。长按任一按钮可打开高级选项。",
-  "tapTheAlbumArtTo": "点击专辑封面，可在封面视图与旋转黑胶视图之间切换。",
+  "tapTheAlbumArtTo": "在封面卡片视图中，双击封面中央即可装入 CD。再次双击可返回封面。单击 CD 后，旋转光盘即可快进或快退。再次单击即可结束操作。",
   "tapTheButtonToCreate": "点击 + 按钮新建播放列表，命名后长按任意歌曲 →「加入播放列表」即可添加。",
   "tapTheCheckIconIn": "点击标题栏的对勾图标进入多选模式，可批量加入队列、加入播放列表或删除。",
   "tapTheEQIconTo": "点击均衡器图标打开均衡器，可选预设或手动调节各频段。",
@@ -789,7 +789,7 @@
   "useTheWaveformScrubberTo": "用波形进度条可跳回错过的句子。",
   "viewingLyrics": "查看歌词",
   "viewingTheQueue": "查看队列",
-  "vinylMorph": "黑胶切换",
+  "cdPlayer": "CD 播放器",
   "visualizerToggle": "可视化开关",
   "warmth": "色温",
   "vignette": "暗角",
@@ -3109,8 +3109,8 @@
   "spectrogramInspectorLimitsBody": "高频衰减或截止只能作为线索，不能作为证据。有损编码、重采样、低通母带处理和原始录音本身都可能限制高频。源文件的历史未知，因此这不能证明无损质量，也不能判断文件是否经过升频。",
   "spectrogramInspectorMethodTitle": "测量方式",
   "spectrogramInspectorMethodBody": "Hann 窗 2048 点 FFT，50% 重叠，划分为 20 Hz 到奈奎斯特频率的 192 个对数频带，最多 1024 个时间列。每个单元格保留该范围内的最强电平，映射为 0 到 −120 dBFS。左右声道分别测量。",
-  "artworkDoubleTapToggleVinyl": "切换黑胶模式",
-  "artworkDoubleTapToggleVinylDescription": "双击专辑封面任意位置。",
+  "artworkDoubleTapToggleCd": "切换 CD 播放器",
+  "artworkDoubleTapToggleCdDescription": "双击专辑封面任意位置。",
   "artworkDoubleTapNavigate": "上一首 / 下一首",
-  "artworkDoubleTapNavigateDescription": "双击左侧或右侧三分之一；中央仍切换黑胶模式。"
+  "artworkDoubleTapNavigateDescription": "双击左侧或右侧三分之一区域可切换曲目，双击中央可切换 CD 播放器。"
 }

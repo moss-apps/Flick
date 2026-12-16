@@ -4588,7 +4588,7 @@ abstract class AppLocalizations {
   /// lib/features/manual/data/manual_data.dart
   ///
   /// In en, this message translates to:
-  /// **'Tap the album art to morph between the cover view and a spinning vinyl record view.'**
+  /// **'In Artwork Card view, double-tap the center of the cover to load a CD. Double-tap again to return to the cover. Tap the CD once to enable seeking, then turn it to move through the track. Tap once more to finish.'**
   String get tapTheAlbumArtTo;
 
   /// lib/features/manual/data/manual_data.dart
@@ -4732,8 +4732,8 @@ abstract class AppLocalizations {
   /// lib/features/manual/data/manual_data.dart
   ///
   /// In en, this message translates to:
-  /// **'Vinyl morph'**
-  String get vinylMorph;
+  /// **'CD player'**
+  String get cdPlayer;
 
   /// lib/features/manual/data/manual_data.dart
   ///
@@ -17884,17 +17884,17 @@ abstract class AppLocalizations {
   /// **'Hann-windowed 2048-sample FFT with 50% overlap, grouped into 192 logarithmic bands from 20 Hz to Nyquist and up to 1024 time columns. Each cell keeps the strongest level in its range, mapped from 0 to −120 dBFS. Left and right channels are measured separately.'**
   String get spectrogramInspectorMethodBody;
 
-  /// No description provided for @artworkDoubleTapToggleVinyl.
+  /// No description provided for @artworkDoubleTapToggleCd.
   ///
   /// In en, this message translates to:
-  /// **'Toggle vinyl'**
-  String get artworkDoubleTapToggleVinyl;
+  /// **'Toggle CD player'**
+  String get artworkDoubleTapToggleCd;
 
-  /// No description provided for @artworkDoubleTapToggleVinylDescription.
+  /// No description provided for @artworkDoubleTapToggleCdDescription.
   ///
   /// In en, this message translates to:
   /// **'Double-tap anywhere on the album art.'**
-  String get artworkDoubleTapToggleVinylDescription;
+  String get artworkDoubleTapToggleCdDescription;
 
   /// No description provided for @artworkDoubleTapNavigate.
   ///
@@ -17905,7 +17905,7 @@ abstract class AppLocalizations {
   /// No description provided for @artworkDoubleTapNavigateDescription.
   ///
   /// In en, this message translates to:
-  /// **'Double-tap the left or right third; the center still toggles vinyl.'**
+  /// **'Double-tap the left or right third to change tracks, or the center to toggle the CD player.'**
   String get artworkDoubleTapNavigateDescription;
 }
 

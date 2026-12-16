@@ -153,10 +153,7 @@ class PlayerLayoutProfile {
   }) {
     final isArtwork = mode == PlayerScreenMode.artworkCard;
     final textScale = isArtwork ? artworkCardTextScale : immersiveTextScale;
-    final alignment =
-        isArtwork && orientation == PlayerLayoutOrientation.portrait
-        ? PlayerTextAlignment.center
-        : PlayerTextAlignment.left;
+    const alignment = PlayerTextAlignment.left;
     return PlayerLayoutProfile(
       showTitle: isArtwork ? artworkCardShowTitle : immersiveShowTitle,
       showArtist: isArtwork ? artworkCardShowArtist : immersiveShowArtist,

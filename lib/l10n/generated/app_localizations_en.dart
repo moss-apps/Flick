@@ -2656,7 +2656,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tapTheAlbumArtTo =>
-      'Tap the album art to morph between the cover view and a spinning vinyl record view.';
+      'In Artwork Card view, double-tap the center of the cover to load a CD. Double-tap again to return to the cover. Tap the CD once to enable seeking, then turn it to move through the track. Tap once more to finish.';
 
   @override
   String get tapTheButtonToCreate =>
@@ -2748,7 +2748,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get viewingTheQueue => 'Viewing the queue';
 
   @override
-  String get vinylMorph => 'Vinyl morph';
+  String get cdPlayer => 'CD player';
 
   @override
   String get visualizerToggle => 'Visualizer toggle';
@@ -10579,10 +10579,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Hann-windowed 2048-sample FFT with 50% overlap, grouped into 192 logarithmic bands from 20 Hz to Nyquist and up to 1024 time columns. Each cell keeps the strongest level in its range, mapped from 0 to −120 dBFS. Left and right channels are measured separately.';
 
   @override
-  String get artworkDoubleTapToggleVinyl => 'Toggle vinyl';
+  String get artworkDoubleTapToggleCd => 'Toggle CD player';
 
   @override
-  String get artworkDoubleTapToggleVinylDescription =>
+  String get artworkDoubleTapToggleCdDescription =>
       'Double-tap anywhere on the album art.';
 
   @override
@@ -10590,5 +10590,5 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get artworkDoubleTapNavigateDescription =>
-      'Double-tap the left or right third; the center still toggles vinyl.';
+      'Double-tap the left or right third to change tracks, or the center to toggle the CD player.';
 }

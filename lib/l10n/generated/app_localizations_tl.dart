@@ -2685,7 +2685,7 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get tapTheAlbumArtTo =>
-      'I-tap ang album art para magpalit sa cover view o spinning vinyl view. I-tap ulit kung gusto mong ibalik.';
+      'Sa Artwork Card, i-double tap ang gitna ng album art para maglagay ng CD. I-double tap ulit para bumalik sa album art. I-tap ang CD nang isang beses at paikutin ito para sumulong o umatras sa kanta. I-tap ulit kapag tapos na.';
 
   @override
   String get tapTheButtonToCreate =>
@@ -2777,7 +2777,7 @@ class AppLocalizationsTl extends AppLocalizations {
   String get viewingTheQueue => 'Pagtingin sa pila';
 
   @override
-  String get vinylMorph => 'Vinyl morph';
+  String get cdPlayer => 'CD player';
 
   @override
   String get visualizerToggle => 'Toggle ng visualizer';
@@ -10690,10 +10690,10 @@ class AppLocalizationsTl extends AppLocalizations {
       'Hann-windowed na 2048-sample FFT na may 50% overlap, pinagsama sa 192 logarithmic bands mula 20 Hz hanggang Nyquist at hanggang 1024 time columns. Ang bawat cell ay nagtatago ng pinakamalakas na level sa range nito, naka-map mula 0 hanggang −120 dBFS. Hiwalay na sinusukat ang left at right channels.';
 
   @override
-  String get artworkDoubleTapToggleVinyl => 'I-toggle ang vinyl';
+  String get artworkDoubleTapToggleCd => 'Ipakita o itago ang CD player';
 
   @override
-  String get artworkDoubleTapToggleVinylDescription =>
+  String get artworkDoubleTapToggleCdDescription =>
       'I-double tap kahit saan sa album art.';
 
   @override
@@ -10701,7 +10701,7 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get artworkDoubleTapNavigateDescription =>
-      'I-double tap ang kaliwa o kanang ikatlong bahagi; ang gitna ay nag-toggle pa rin ng vinyl.';
+      'I-double tap ang kaliwa o kanang ikatlong bahagi para magpalit ng kanta, o ang gitna para ipakita o itago ang CD player.';
 }
 
 /// The translations for Tagalog, using the Tagalog Baybayin Alibata script (`tl_Tglg`).

@@ -25,7 +25,7 @@ class AppPreferences {
   final int crossfadeCurveIndex;
   final int crossfeedLevel;
   final bool swipeActionsEnabled;
-  final String artworkDoubleTapMode; // 'toggle_vinyl' or 'navigate_tracks'
+  final String artworkDoubleTapMode; // legacy 'toggle_vinyl' or 'navigate_tracks'
   final String favoriteRemovalMode; // 'swipe' or 'longpress'
   final bool fastIndexEnabled;
   final int fastIndexTimeoutSeconds;

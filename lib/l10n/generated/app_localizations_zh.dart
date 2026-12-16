@@ -2453,7 +2453,8 @@ class AppLocalizationsZh extends AppLocalizations {
       '点击随机播放开关切换随机顺序。点击循环依次切换：关闭 → 全部 → 单曲。长按任一按钮可打开高级选项。';
 
   @override
-  String get tapTheAlbumArtTo => '点击专辑封面，可在封面视图与旋转黑胶视图之间切换。';
+  String get tapTheAlbumArtTo =>
+      '在封面卡片视图中，双击封面中央即可装入 CD。再次双击可返回封面。单击 CD 后，旋转光盘即可快进或快退。再次单击即可结束操作。';
 
   @override
   String get tapTheButtonToCreate => '点击 + 按钮新建播放列表，命名后长按任意歌曲 →「加入播放列表」即可添加。';
@@ -2529,7 +2530,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get viewingTheQueue => '查看队列';
 
   @override
-  String get vinylMorph => '黑胶切换';
+  String get cdPlayer => 'CD 播放器';
 
   @override
   String get visualizerToggle => '可视化开关';
@@ -9791,14 +9792,15 @@ class AppLocalizationsZh extends AppLocalizations {
       'Hann 窗 2048 点 FFT，50% 重叠，划分为 20 Hz 到奈奎斯特频率的 192 个对数频带，最多 1024 个时间列。每个单元格保留该范围内的最强电平，映射为 0 到 −120 dBFS。左右声道分别测量。';
 
   @override
-  String get artworkDoubleTapToggleVinyl => '切换黑胶模式';
+  String get artworkDoubleTapToggleCd => '切换 CD 播放器';
 
   @override
-  String get artworkDoubleTapToggleVinylDescription => '双击专辑封面任意位置。';
+  String get artworkDoubleTapToggleCdDescription => '双击专辑封面任意位置。';
 
   @override
   String get artworkDoubleTapNavigate => '上一首 / 下一首';
 
   @override
-  String get artworkDoubleTapNavigateDescription => '双击左侧或右侧三分之一；中央仍切换黑胶模式。';
+  String get artworkDoubleTapNavigateDescription =>
+      '双击左侧或右侧三分之一区域可切换曲目，双击中央可切换 CD 播放器。';
 }

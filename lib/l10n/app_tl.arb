@@ -2768,7 +2768,7 @@
   "tapAnySongToPlay": "May napili ka nang kanta? I-tap mo lang para tumugtog agad. Doon magsisimula ang bagong queue mo.",
   "tapAnywhereOnTheMini": "Gusto mo ng mas malaking player? I-tap ang mini player para buksan ang full player.",
   "tapShuffleToToggleRandom": "Shuffle ang i-tap mo para random ang sunod na kanta. Sa Repeat naman, bawat tap ay magpapalit ng mode: off → all → one. Long-press sa alinman para sa advanced options.",
-  "tapTheAlbumArtTo": "I-tap ang album art para magpalit sa cover view o spinning vinyl view. I-tap ulit kung gusto mong ibalik.",
+  "tapTheAlbumArtTo": "Sa Artwork Card, i-double tap ang gitna ng album art para maglagay ng CD. I-double tap ulit para bumalik sa album art. I-tap ang CD nang isang beses at paikutin ito para sumulong o umatras sa kanta. I-tap ulit kapag tapos na.",
   "tapTheButtonToCreate": "Gawa tayo ng playlist? Sa Playlists, buksan ang three-dot menu at piliin ang Create playlist. Bigyan mo ng pangalan, tapos long-press sa isang kanta at piliin ang Add to Playlist para magdagdag.",
   "tapTheCheckIconIn": "Maraming kanta ang aasikasuhin? I-tap ang check icon sa header para mag-selection mode. Piliin ang tracks mo, tapos sabay-sabay silang idagdag sa queue o playlist, o i-delete.",
   "tapTheEQIconTo": "I-tap ang EQ icon para buksan ang equalizer. Puwede kang pumili ng preset o ikaw mismo ang mag-adjust ng bawat band.",
@@ -2792,7 +2792,7 @@
   "useTheWaveformScrubberTo": "May na-miss kang line? Gamitin ang waveform scrubber para balikan ang part na iyon.",
   "viewingLyrics": "Pagtingin sa lirika",
   "viewingTheQueue": "Pagtingin sa pila",
-  "vinylMorph": "Vinyl morph",
+  "cdPlayer": "CD player",
   "visualizerToggle": "Toggle ng visualizer",
   "waveformSeekbar": "Waveform seekbar",
   "whatItShows": "Ano ang ipinapakita",
@@ -3101,8 +3101,8 @@
   "spectrogramInspectorLimitsBody": "Ang roll-off o cutoff ay maaaring clue, hindi proof. Ang lossy encoding, resampling, low-pass mastering, at orihinal na recording ay maaaring maglimit sa high frequencies. Hindi alam ang history ng source, kaya hindi nito pinapatunayan ang lossless quality o kung na-upsample ang file.",
   "spectrogramInspectorMethodTitle": "Paano ito sinusukat",
   "spectrogramInspectorMethodBody": "Hann-windowed na 2048-sample FFT na may 50% overlap, pinagsama sa 192 logarithmic bands mula 20 Hz hanggang Nyquist at hanggang 1024 time columns. Ang bawat cell ay nagtatago ng pinakamalakas na level sa range nito, naka-map mula 0 hanggang −120 dBFS. Hiwalay na sinusukat ang left at right channels.",
-  "artworkDoubleTapToggleVinyl": "I-toggle ang vinyl",
-  "artworkDoubleTapToggleVinylDescription": "I-double tap kahit saan sa album art.",
+  "artworkDoubleTapToggleCd": "Ipakita o itago ang CD player",
+  "artworkDoubleTapToggleCdDescription": "I-double tap kahit saan sa album art.",
   "artworkDoubleTapNavigate": "Nakaraang / susunod na track",
-  "artworkDoubleTapNavigateDescription": "I-double tap ang kaliwa o kanang ikatlong bahagi; ang gitna ay nag-toggle pa rin ng vinyl."
+  "artworkDoubleTapNavigateDescription": "I-double tap ang kaliwa o kanang ikatlong bahagi para magpalit ng kanta, o ang gitna para ipakita o itago ang CD player."
 }

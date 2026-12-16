@@ -2687,7 +2687,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get tapTheAlbumArtTo =>
-      'Toca la portada para alternar entre la vista de portada y la de un disco de vinilo giratorio.';
+      'En la vista de tarjeta, toca dos veces el centro de la portada para cargar un CD. Toca dos veces de nuevo para volver a la portada. Toca el CD una vez y gíralo para avanzar o retroceder en la pista. Tócalo otra vez para terminar.';
 
   @override
   String get tapTheButtonToCreate =>
@@ -2779,7 +2779,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get viewingTheQueue => 'Viendo la cola';
 
   @override
-  String get vinylMorph => 'Efecto de transformación en vinilo';
+  String get cdPlayer => 'Reproductor de CD';
 
   @override
   String get visualizerToggle => 'Activar o desactivar el visualizador';
@@ -10695,16 +10695,17 @@ class AppLocalizationsEs extends AppLocalizations {
       'FFT de 2048 muestras con ventana Hann y 50 % de solapamiento, agrupada en 192 bandas logarítmicas desde 20 Hz hasta Nyquist y hasta 1024 columnas de tiempo. Cada celda conserva el nivel más alto de su rango, asignado de 0 a −120 dBFS. Los canales izquierdo y derecho se miden por separado.';
 
   @override
-  String get artworkDoubleTapToggleVinyl => 'Alternar vinilo';
+  String get artworkDoubleTapToggleCd =>
+      'Mostrar u ocultar el reproductor de CD';
 
   @override
-  String get artworkDoubleTapToggleVinylDescription =>
-      'Doble toque en cualquier parte de la portada.';
+  String get artworkDoubleTapToggleCdDescription =>
+      'Toca dos veces en cualquier parte de la portada.';
 
   @override
   String get artworkDoubleTapNavigate => 'Pista anterior / siguiente';
 
   @override
   String get artworkDoubleTapNavigateDescription =>
-      'Doble toque en el tercio izquierdo o derecho; el centro sigue alternando el vinilo.';
+      'Toca dos veces el tercio izquierdo o derecho para cambiar de pista, o el centro para mostrar u ocultar el reproductor de CD.';
 }

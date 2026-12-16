@@ -2911,7 +2911,7 @@
   "@tapShuffleToToggleRandom": {
     "description": "lib/features/manual/data/manual_data.dart"
   },
-  "tapTheAlbumArtTo": "Appuyez sur la pochette de l’album pour passer de la vue de la pochette à la vue d’un disque vinyle en rotation.",
+  "tapTheAlbumArtTo": "En vue carte, touchez deux fois le centre de la pochette pour charger un CD. Répétez le geste pour revenir à la pochette. Touchez le CD une fois, puis faites-le tourner pour avancer ou reculer dans le morceau. Touchez-le à nouveau pour terminer.",
   "@tapTheAlbumArtTo": {
     "description": "lib/features/manual/data/manual_data.dart"
   },
@@ -3007,8 +3007,8 @@
   "@viewingTheQueue": {
     "description": "lib/features/manual/data/manual_data.dart"
   },
-  "vinylMorph": "Transformation du vinyle",
-  "@vinylMorph": {
+  "cdPlayer": "Lecteur CD",
+  "@cdPlayer": {
     "description": "lib/features/manual/data/manual_data.dart"
   },
   "visualizerToggle": "Bascule du visualiseur",
@@ -12891,8 +12891,8 @@
   "spectrogramInspectorLimitsBody": "Une chute ou une coupure peut être un indice, pas une preuve. L’encodage avec perte, le rééchantillonnage, le mastering avec filtre passe-bas et l’enregistrement d’origine peuvent tous limiter les hautes fréquences. L’historique du fichier est inconnu : ceci ne certifie donc ni une qualité sans perte ni un suréchantillonnage.",
   "spectrogramInspectorMethodTitle": "Méthode de mesure",
   "spectrogramInspectorMethodBody": "FFT de 2048 échantillons avec fenêtre de Hann et 50 % de recouvrement, regroupée en 192 bandes logarithmiques de 20 Hz à Nyquist et jusqu’à 1024 colonnes temporelles. Chaque cellule conserve le niveau le plus élevé de sa plage, représenté de 0 à −120 dBFS. Les canaux gauche et droit sont mesurés séparément.",
-  "artworkDoubleTapToggleVinyl": "Basculer en vinyle",
-  "artworkDoubleTapToggleVinylDescription": "Appuyez deux fois n’importe où sur la pochette.",
+  "artworkDoubleTapToggleCd": "Afficher ou masquer le lecteur CD",
+  "artworkDoubleTapToggleCdDescription": "Appuyez deux fois n’importe où sur la pochette.",
   "artworkDoubleTapNavigate": "Piste précédente / suivante",
-  "artworkDoubleTapNavigateDescription": "Appuyez deux fois sur le tiers gauche ou droit ; le centre bascule toujours en vinyle."
+  "artworkDoubleTapNavigateDescription": "Touchez deux fois le tiers gauche ou droit pour changer de morceau, ou le centre pour afficher ou masquer le lecteur CD."
 }

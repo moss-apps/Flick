@@ -2896,7 +2896,7 @@
   "@tapShuffleToToggleRandom": {
     "description": "lib/features/manual/data/manual_data.dart"
   },
-  "tapTheAlbumArtTo": "Toca la portada para alternar entre la vista de portada y la de un disco de vinilo giratorio.",
+  "tapTheAlbumArtTo": "En la vista de tarjeta, toca dos veces el centro de la portada para cargar un CD. Toca dos veces de nuevo para volver a la portada. Toca el CD una vez y gíralo para avanzar o retroceder en la pista. Tócalo otra vez para terminar.",
   "@tapTheAlbumArtTo": {
     "description": "lib/features/manual/data/manual_data.dart"
   },
@@ -2992,8 +2992,8 @@
   "@viewingTheQueue": {
     "description": "lib/features/manual/data/manual_data.dart"
   },
-  "vinylMorph": "Efecto de transformación en vinilo",
-  "@vinylMorph": {
+  "cdPlayer": "Reproductor de CD",
+  "@cdPlayer": {
     "description": "lib/features/manual/data/manual_data.dart"
   },
   "visualizerToggle": "Activar o desactivar el visualizador",
@@ -12855,8 +12855,8 @@
   "spectrogramInspectorLimitsBody": "Una caída o un corte pueden ser una pista, no una prueba. La codificación con pérdida, el remuestreo, la masterización con filtro paso bajo y la grabación original pueden limitar las frecuencias altas. Se desconoce el historial del archivo, así que esto no certifica calidad sin pérdida ni si el archivo se sobremuestreó.",
   "spectrogramInspectorMethodTitle": "Cómo se mide",
   "spectrogramInspectorMethodBody": "FFT de 2048 muestras con ventana Hann y 50 % de solapamiento, agrupada en 192 bandas logarítmicas desde 20 Hz hasta Nyquist y hasta 1024 columnas de tiempo. Cada celda conserva el nivel más alto de su rango, asignado de 0 a −120 dBFS. Los canales izquierdo y derecho se miden por separado.",
-  "artworkDoubleTapToggleVinyl": "Alternar vinilo",
-  "artworkDoubleTapToggleVinylDescription": "Doble toque en cualquier parte de la portada.",
+  "artworkDoubleTapToggleCd": "Mostrar u ocultar el reproductor de CD",
+  "artworkDoubleTapToggleCdDescription": "Toca dos veces en cualquier parte de la portada.",
   "artworkDoubleTapNavigate": "Pista anterior / siguiente",
-  "artworkDoubleTapNavigateDescription": "Doble toque en el tercio izquierdo o derecho; el centro sigue alternando el vinilo."
+  "artworkDoubleTapNavigateDescription": "Toca dos veces el tercio izquierdo o derecho para cambiar de pista, o el centro para mostrar u ocultar el reproductor de CD."
 }

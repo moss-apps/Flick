@@ -1,5 +1,6 @@
 enum ArtworkDoubleTapMode {
-  toggleVinyl('toggle_vinyl'),
+  // Preserve the stored gesture choice from the previous artwork interaction.
+  toggleCd('toggle_vinyl'),
   navigateTracks('navigate_tracks');
 
   const ArtworkDoubleTapMode(this.storageValue);
@@ -10,6 +11,6 @@ enum ArtworkDoubleTapMode {
     for (final mode in values) {
       if (mode.storageValue == value) return mode;
     }
-    return toggleVinyl;
+    return toggleCd;
   }
 }

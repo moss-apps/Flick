@@ -871,7 +871,7 @@ class PlayerService {
   int _networkLoadingGen = 0;
 
   // ponytail: guards the engine's position write during interactive seek
-  // (vinyl spin). Local drag writes to positionNotifier stick; engine ticks
+  // (CD rotation). Local drag writes to positionNotifier stick; engine ticks
   // get re-enabled on endInteractiveSeek(). Upgrade path: per-source locks if
   // multiple interactive sources ever contend.
   bool _suppressPositionUpdatesFromEngine = false;
