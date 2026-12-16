@@ -7127,6 +7127,18 @@ class AppLocalizationsFr extends AppLocalizations {
   String get resetToDefaults => 'Réinitialiser les paramètres par défaut';
 
   @override
+  String get adaptivePlayerLayoutSizeHint =>
+      '100 % correspond à la taille recommandée pour votre écran.';
+
+  @override
+  String get resetAllPlayerLayoutsDescription =>
+      'Rétablit les tailles et les positions recommandées pour votre écran dans les deux modes et orientations du lecteur. Vos réglages de disposition personnalisés seront supprimés.';
+
+  @override
+  String get playerLayoutsReset =>
+      'Dispositions du lecteur réinitialisées aux valeurs par défaut';
+
+  @override
   String get resolution => 'Résolution';
 
   @override

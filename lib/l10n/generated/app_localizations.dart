@@ -12036,6 +12036,24 @@ abstract class AppLocalizations {
   /// **'Reset to Defaults'**
   String get resetToDefaults;
 
+  /// Explains what 100 percent means in the adaptive player layout editor.
+  ///
+  /// In en, this message translates to:
+  /// **'100% is the recommended size for your screen.'**
+  String get adaptivePlayerLayoutSizeHint;
+
+  /// lib/features/player/widgets/player_layout_profile_editor.dart
+  ///
+  /// In en, this message translates to:
+  /// **'Restore the recommended sizes and positions for your screen in both player modes and orientations. This removes your custom layout adjustments.'**
+  String get resetAllPlayerLayoutsDescription;
+
+  /// lib/features/settings/screens/player_layout_settings_screen.dart
+  ///
+  /// In en, this message translates to:
+  /// **'Player layouts reset to defaults'**
+  String get playerLayoutsReset;
+
   /// lib/features/player/widgets/bit_perfect_indicator.dart:560
   ///
   /// In en, this message translates to:

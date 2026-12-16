@@ -8672,6 +8672,18 @@
   "@resetToDefaults": {
     "description": "lib/features/settings/screens/orbit_settings_screen.dart:199"
   },
+  "adaptivePlayerLayoutSizeHint": "100 % correspond à la taille recommandée pour votre écran.",
+  "@adaptivePlayerLayoutSizeHint": {
+    "description": "Explains what 100 percent means in the adaptive player layout editor."
+  },
+  "resetAllPlayerLayoutsDescription": "Rétablit les tailles et les positions recommandées pour votre écran dans les deux modes et orientations du lecteur. Vos réglages de disposition personnalisés seront supprimés.",
+  "@resetAllPlayerLayoutsDescription": {
+    "description": "lib/features/player/widgets/player_layout_profile_editor.dart"
+  },
+  "playerLayoutsReset": "Dispositions du lecteur réinitialisées aux valeurs par défaut",
+  "@playerLayoutsReset": {
+    "description": "lib/features/settings/screens/player_layout_settings_screen.dart"
+  },
   "resolution": "Résolution",
   "@resolution": {
     "description": "lib/features/player/widgets/bit_perfect_indicator.dart:560"

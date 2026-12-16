@@ -8666,6 +8666,18 @@
   "@resetToDefaults": {
     "description": "lib/features/settings/screens/orbit_settings_screen.dart:199"
   },
+  "adaptivePlayerLayoutSizeHint": "100% is the recommended size for your screen.",
+  "@adaptivePlayerLayoutSizeHint": {
+    "description": "Explains what 100 percent means in the adaptive player layout editor."
+  },
+  "resetAllPlayerLayoutsDescription": "Restore the recommended sizes and positions for your screen in both player modes and orientations. This removes your custom layout adjustments.",
+  "@resetAllPlayerLayoutsDescription": {
+    "description": "lib/features/player/widgets/player_layout_profile_editor.dart"
+  },
+  "playerLayoutsReset": "Player layouts reset to defaults",
+  "@playerLayoutsReset": {
+    "description": "lib/features/settings/screens/player_layout_settings_screen.dart"
+  },
   "resolution": "Resolution",
   "@resolution": {
     "description": "lib/features/player/widgets/bit_perfect_indicator.dart:560"

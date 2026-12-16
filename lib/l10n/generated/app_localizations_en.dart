@@ -7044,6 +7044,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get resetToDefaults => 'Reset to Defaults';
 
   @override
+  String get adaptivePlayerLayoutSizeHint =>
+      '100% is the recommended size for your screen.';
+
+  @override
+  String get resetAllPlayerLayoutsDescription =>
+      'Restore the recommended sizes and positions for your screen in both player modes and orientations. This removes your custom layout adjustments.';
+
+  @override
+  String get playerLayoutsReset => 'Player layouts reset to defaults';
+
+  @override
   String get resolution => 'Resolution';
 
   @override

@@ -7125,6 +7125,18 @@ class AppLocalizationsEs extends AppLocalizations {
   String get resetToDefaults => 'Restablecer valores predeterminados';
 
   @override
+  String get adaptivePlayerLayoutSizeHint =>
+      'El 100 % es el tamaño recomendado para tu pantalla.';
+
+  @override
+  String get resetAllPlayerLayoutsDescription =>
+      'Restaura los tamaños y las posiciones recomendados para tu pantalla en ambos modos y orientaciones del reproductor. Se eliminarán tus ajustes de diseño personalizados.';
+
+  @override
+  String get playerLayoutsReset =>
+      'Diseños del reproductor restablecidos a los valores predeterminados';
+
+  @override
   String get resolution => 'Resolución';
 
   @override
