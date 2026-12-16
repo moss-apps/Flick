@@ -96,6 +96,7 @@ List<SettingsSearchPage> buildSettingsSearchCatalog({
             ('deepScan', l10n.deepScan),
             ('fullLibraryAccess', l10n.fullLibraryAccess),
             ('preloadAudioData', l10n.preloadAudioData),
+            ('scanProgressiveUpdates', l10n.scanProgressiveUpdates),
           ],
           keywords:
               'scanning filters minimum duration file size m3u m3u8 playlists',

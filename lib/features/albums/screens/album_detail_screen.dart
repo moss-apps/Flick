@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flick/core/utils/coalesced_refresh.dart';
 import 'package:flutter/material.dart';
 import 'package:flick/core/theme/flick_outline.dart';
 import 'package:flick/widgets/common/flick_snackbar.dart';
@@ -75,7 +76,7 @@ class _AlbumDetailScreenState extends ConsumerState<AlbumDetailScreen>
   AlbumCompleteness _completeness = AlbumCompleteness.unknown;
   bool _completenessLoaded = false;
   StreamSubscription<void>? _songsSubscription;
-  Timer? _completenessRefreshTimer;
+  late final CoalescedRefresh _completenessRefresh;
 
   List<AlbumGroup> _moreAlbums = [];
   Map<String, List<Song>> _moreArtists = {};
@@ -85,12 +86,12 @@ class _AlbumDetailScreenState extends ConsumerState<AlbumDetailScreen>
   void initState() {
     super.initState();
     _scrollController.addListener(_onScroll);
+    _completenessRefresh = CoalescedRefresh(
+      run: _refreshCompleteness,
+      delay: const Duration(milliseconds: 400),
+    );
     _songsSubscription = _songRepository.watchSongs().listen((_) {
-      _completenessRefreshTimer?.cancel();
-      _completenessRefreshTimer = Timer(
-        const Duration(milliseconds: 400),
-        _refreshCompleteness,
-      );
+      _completenessRefresh.trigger();
     });
     _loadExtras();
     _extractAlbumColor();
@@ -98,7 +99,7 @@ class _AlbumDetailScreenState extends ConsumerState<AlbumDetailScreen>
 
   @override
   void dispose() {
-    _completenessRefreshTimer?.cancel();
+    _completenessRefresh.dispose();
     _songsSubscription?.cancel();
     _scrollController.dispose();
     disposeArtworkGate();
