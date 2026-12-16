@@ -39,12 +39,16 @@ class MusicFolderImportState {
     this.folderName,
     this.progress,
     this.scanProgress,
+    this.issue,
   });
 
   final MusicFolderImportStatus status;
   final String? folderUri;
   final String? folderName;
   final ScanProgress? progress;
+
+  /// Actionable explanation when the import failed or a folder was unavailable.
+  final ScanIssue? issue;
 
   /// Retains song-scan counters when [progress] switches to artwork work.
   final ScanProgress? scanProgress;
@@ -162,6 +166,7 @@ class MusicFolderImportNotifier extends Notifier<MusicFolderImportState> {
           status: MusicFolderImportStatus.failed,
           folderUri: previous.folderUri,
           folderName: previous.folderName,
+          issue: classifyScanIssue(error),
         );
       }
     }
@@ -189,6 +194,7 @@ class MusicFolderImportNotifier extends Notifier<MusicFolderImportState> {
         folderName: state.folderName,
         progress: state.progress,
         scanProgress: state.scanProgress,
+        issue: state.issue,
       );
     }
   }
@@ -219,6 +225,7 @@ class MusicFolderImportNotifier extends Notifier<MusicFolderImportState> {
       folderName: name,
     );
     ScanProgress? last;
+    ScanIssue? issue;
     var result = MusicFolderImportStatus.failed;
     SharedPreferences? prefs;
     try {
@@ -256,6 +263,7 @@ class MusicFolderImportNotifier extends Notifier<MusicFolderImportState> {
         result = MusicFolderImportStatus.cancelled;
       } else if (last?.isComplete == true) {
         if (last!.unavailable) {
+          issue = last.primaryIssue;
           result = MusicFolderImportStatus.unavailable;
         } else {
           await _waitForArtwork(uri, name, generation, last);
@@ -271,6 +279,7 @@ class MusicFolderImportNotifier extends Notifier<MusicFolderImportState> {
         }
       }
     } catch (error, stack) {
+      issue = classifyScanIssue(error, folderName: name);
       debugPrint('Music folder scan failed: $error\n$stack');
     } finally {
       if (_generation case final generation?) _session.end(generation);
@@ -291,6 +300,7 @@ class MusicFolderImportNotifier extends Notifier<MusicFolderImportState> {
             folderUri: uri,
             folderName: name,
             progress: last,
+            issue: issue ?? last?.primaryIssue,
           );
         }
       }
@@ -311,6 +321,7 @@ class MusicFolderImportNotifier extends Notifier<MusicFolderImportState> {
       folderName: name,
       progress: progress,
       scanProgress: scanProgress,
+      issue: progress.primaryIssue,
     );
   }
 
