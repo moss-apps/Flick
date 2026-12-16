@@ -253,6 +253,58 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('orbit drag drives continuous focus progress across selection', (
+    tester,
+  ) async {
+    setView(tester, const Size(411, 900));
+    final pages = PageController();
+    final orbit = OrbitScrollController();
+    addTearDown(pages.dispose);
+    await tester.pumpWidget(host(pages, orbit: orbit, axis: Axis.vertical));
+
+    SongCard card(int index) => tester.widget<SongCard>(
+      find.byWidgetPredicate(
+        (widget) => widget is SongCard && widget.song.id == 'orbit-$index',
+      ),
+    );
+
+    expect(card(15).focusProgress, closeTo(1.0, 0.001));
+    expect(card(16).focusProgress, closeTo(0.0, 0.001));
+    expect(card(15).isSelected, isTrue);
+
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.byKey(const ValueKey('orbit'))),
+    );
+    var previousFocus = card(15).focusProgress!;
+    var previousSelected = card(15).isSelected;
+    var crossedSelection = false;
+    for (var step = 0; step < 8; step++) {
+      await gesture.moveBy(const Offset(0, -8));
+      await tester.pump();
+      final current = card(15);
+      final focus = current.focusProgress!;
+      expect(focus, inInclusiveRange(0.0, 1.0));
+      expect((focus - previousFocus).abs(), lessThan(0.2));
+      if (current.isSelected != previousSelected) {
+        crossedSelection = true;
+        expect(focus, greaterThan(0.0));
+        expect(focus, lessThan(1.0));
+        expect(previousFocus, greaterThan(0.0));
+        expect(previousFocus, lessThan(1.0));
+      }
+      expect(focus + card(16).focusProgress!, closeTo(1.0, 0.03));
+      previousFocus = focus;
+      previousSelected = current.isSelected;
+    }
+    expect(previousFocus, lessThan(0.8));
+    expect(previousSelected, isFalse);
+    expect(crossedSelection, isTrue);
+    expect(card(16).focusProgress, greaterThan(0.2));
+    expect(tester.takeException(), isNull);
+    await gesture.up();
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('short landscape cards fit with enlarged text', (tester) async {
     setView(tester, const Size(640, 240));
     final pages = PageController();

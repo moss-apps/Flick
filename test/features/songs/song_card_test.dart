@@ -18,6 +18,7 @@ Widget _host({
   double scale = 1,
   double opacity = 1,
   bool isSelected = false,
+  double? focusProgress,
   bool isSelectionMode = false,
   bool isMultiSelected = false,
   double artSizeLarge = 110,
@@ -35,6 +36,7 @@ Widget _host({
         scale: scale,
         opacity: opacity,
         isSelected: isSelected,
+        focusProgress: focusProgress,
         isSelectionMode: isSelectionMode,
         isMultiSelected: isMultiSelected,
         artSizeBase: 70,
@@ -78,6 +80,38 @@ void main() {
           .first,
     );
     expect(opacity.child, isA<RepaintBoundary>());
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('focus progress moves card content continuously', (tester) async {
+    await tester.pumpWidget(_host(focusProgress: 0));
+    final title = find.text(_song.title);
+    final artist = find.text(_song.artist);
+    final badge = find.text('FLAC');
+    final imageFinder = find.byType(CachedImageWidget).first;
+    final image = tester.widget<CachedImageWidget>(imageFinder);
+    final imageState = tester.state(imageFinder);
+
+    final titleLeft = tester.getTopLeft(title).dx;
+    final artistTop = tester.getTopLeft(artist).dy;
+    final badgeLeft = tester.getTopLeft(badge).dx;
+
+    await tester.pumpWidget(_host(focusProgress: 0.5));
+    final midTitleLeft = tester.getTopLeft(title).dx;
+    final midArtistTop = tester.getTopLeft(artist).dy;
+    final midBadgeLeft = tester.getTopLeft(badge).dx;
+    expect(midTitleLeft, greaterThan(titleLeft));
+    expect(midArtistTop, greaterThan(artistTop));
+    expect(midBadgeLeft, greaterThan(badgeLeft));
+    expect(tester.widget(imageFinder), same(image));
+    expect(tester.state(imageFinder), same(imageState));
+
+    await tester.pumpWidget(_host(focusProgress: 1));
+    expect(tester.getTopLeft(title).dx, greaterThan(midTitleLeft));
+    expect(tester.getTopLeft(artist).dy, greaterThan(midArtistTop));
+    expect(tester.getTopLeft(badge).dx, greaterThan(midBadgeLeft));
+    expect(tester.widget(imageFinder), same(image));
+    expect(tester.state(imageFinder), same(imageState));
     expect(tester.takeException(), isNull);
   });
 
