@@ -185,11 +185,11 @@ List<SettingsSearchPage> buildSettingsSearchCatalog({
           'gestures',
           l10n.gestures,
           [
-            ('artworkDoubleTapToggleVinyl', l10n.artworkDoubleTapToggleVinyl),
+            ('artworkDoubleTapToggleCd', l10n.artworkDoubleTapToggleCd),
             ('artworkDoubleTapNavigate', l10n.artworkDoubleTapNavigate),
           ],
           keywords:
-              'album art artwork double tap vinyl previous next track gesture',
+              'album art artwork double tap CD player disc previous next track gesture',
         ),
         _section(
           'display',

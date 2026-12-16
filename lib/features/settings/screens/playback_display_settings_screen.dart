@@ -26,8 +26,8 @@ class PlaybackDisplaySettingsScreen extends ConsumerWidget {
     final artworkDoubleTapMode = ArtworkDoubleTapMode.fromStorage(
       appPrefs.artworkDoubleTapMode,
     );
-    final toggleVinylDescription =
-        l10n.englishForFilipino.artworkDoubleTapToggleVinylDescription;
+    final toggleCdDescription =
+        l10n.englishForFilipino.artworkDoubleTapToggleCdDescription;
     final playerService = ref.read(playerServiceProvider);
 
     return SettingsScaffold(
@@ -114,15 +114,14 @@ class PlaybackDisplaySettingsScreen extends ConsumerWidget {
             children: [
               SelectionSetting(
                 icon: LucideIcons.disc,
-                title: l10n.englishForFilipino.artworkDoubleTapToggleVinyl,
-                subtitle: toggleVinylDescription,
-                selected:
-                    artworkDoubleTapMode == ArtworkDoubleTapMode.toggleVinyl,
+                title: l10n.englishForFilipino.artworkDoubleTapToggleCd,
+                subtitle: toggleCdDescription,
+                selected: artworkDoubleTapMode == ArtworkDoubleTapMode.toggleCd,
                 onTap: () {
                   ref
                       .read(appPreferencesProvider.notifier)
                       .setArtworkDoubleTapMode(
-                        ArtworkDoubleTapMode.toggleVinyl.storageValue,
+                        ArtworkDoubleTapMode.toggleCd.storageValue,
                       );
                 },
               ),
