@@ -91,6 +91,8 @@ import java.io.OutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.roundToInt
 import kotlin.math.min
 
@@ -158,6 +160,7 @@ class MainActivity: FlutterActivity() {
     private var volumeContentObserver: ContentObserver? = null
     private var mediaStoreContentObserver: ContentObserver? = null
     private var mediaFilesContentObserver: ContentObserver? = null
+    private var storageStateReceiver: BroadcastReceiver? = null
     private var mediaStoreEventSink: EventChannel.EventSink? = null
     private val volumeObserverHandler = Handler(Looper.getMainLooper())
     private var volumeObserverDebounceRunnable: Runnable? = null
@@ -174,6 +177,7 @@ class MainActivity: FlutterActivity() {
     // private var audioConverter: AudioConverter? = null
     // Coroutine scope for background tasks
     private val mainScope = CoroutineScope(Dispatchers.Main)
+    private val metadataCancelFlags = ConcurrentHashMap<String, AtomicBoolean>()
     private val pagedAudioScanManager by lazy { PagedAudioScanManager(applicationContext) }
     private val japaneseTokenizerLock = Any()
     @Volatile
@@ -457,11 +461,19 @@ class MainActivity: FlutterActivity() {
                 }
                 "fetchAudioMetadata" -> {
                     val uris = call.argument<List<String>>("uris")
+                    val technicalOnly = call.argument<Boolean>("technicalOnly") ?: false
+                    val maxWorkers = call.argument<Int>("maxWorkers") ?: 1
+                    val requestId = call.argument<String>("requestId")
                     if (uris != null) {
                         mainScope.launch {
                             try {
                                 val metadata = withContext(Dispatchers.IO) {
-                                    extractMetadataForFiles(uris)
+                                    extractMetadataForFiles(
+                                        uris,
+                                        technicalOnly,
+                                        maxWorkers,
+                                        requestId,
+                                    )
                                 }
                                 result.success(metadata)
                             } catch (e: Exception) {
@@ -471,6 +483,24 @@ class MainActivity: FlutterActivity() {
                     } else {
                         result.error("INVALID_ARGUMENT", "URIs list is required", null)
                     }
+                }
+                "cancelAudioMetadata" -> {
+                    val requestId = call.argument<String>("requestId")
+                    if (requestId != null) {
+                        metadataCancelFlags[requestId]?.set(true)
+                    }
+                    result.success(null)
+                }
+                "getScanDeviceProfile" -> {
+                    val activityManager =
+                        getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+                    result.success(
+                        mapOf(
+                            "lowRam" to (activityManager?.isLowRamDevice ?: false),
+                            "memoryClassMb" to (activityManager?.memoryClass ?: 0),
+                            "sdkInt" to Build.VERSION.SDK_INT,
+                        )
+                    )
                 }
                 "fetchEmbeddedArtwork" -> {
                     val uri = call.argument<String>("uri")
@@ -1858,6 +1888,8 @@ class MainActivity: FlutterActivity() {
                     "isRemovable" to false,
                     "isPrimary" to true,
                     "state" to "mounted",
+                    "volumeId" to "primary",
+                    "permissionGrant" to null,
                 ) + allFiles
             }
             if (uri.scheme != "content" ||
@@ -1881,6 +1913,19 @@ class MainActivity: FlutterActivity() {
                 if (isPrimaryDoc) vol.isPrimary
                 else vol.uuid?.equals(volumeId, ignoreCase = true) == true
             }
+            val permissionGrant = try {
+                contentResolver.persistedUriPermissions
+                    .firstOrNull { it.uri == uri }
+                    ?.let { permission ->
+                        "read=${permission.isReadPermission};write=${permission.isWritePermission};t=${permission.persistedTime}"
+                    }
+            } catch (_: Exception) {
+                null
+            }
+            val resolvedVolumeId = matched?.uuid ?: when (volumeId.lowercase()) {
+                "primary", "home" -> "primary"
+                else -> volumeId
+            }
 
             if (matched != null) {
                 val basePath = storageVolumePath(matched)?.let {
@@ -1896,6 +1941,8 @@ class MainActivity: FlutterActivity() {
                     "isRemovable" to matched.isRemovable,
                     "isPrimary" to matched.isPrimary,
                     "state" to matched.state,
+                    "volumeId" to resolvedVolumeId,
+                    "permissionGrant" to permissionGrant,
                 ) + allFiles
             }
 
@@ -1917,6 +1964,8 @@ class MainActivity: FlutterActivity() {
                 "isRemovable" to !isPrimaryDoc,
                 "isPrimary" to isPrimaryDoc,
                 "state" to "mounted",
+                "volumeId" to resolvedVolumeId,
+                "permissionGrant" to permissionGrant,
             ) + allFiles
         } catch (e: Exception) {
             Log.w("MainActivity", "resolveStorageInfo failed: ${e.message}", e)
@@ -2569,33 +2618,56 @@ class MainActivity: FlutterActivity() {
             }
     }
 
-    // Phase 2: Metadata Extraction (Targeted)
-    // Uses coroutine parallelism — each chunk runs on its own MediaMetadataRetriever
-    private suspend fun extractMetadataForFiles(uris: List<String>): List<Map<String, Any?>> {
+    // Phase 4: Metadata extraction is admitted by the shared Dart scheduler.
+    // Each call runs at most `maxWorkers` retrievers (bounded 1..8); production
+    // normally sends slices with maxWorkers=1 so scheduler permits equal native
+    // concurrency, even across multiple scanner instances.
+    private suspend fun extractMetadataForFiles(
+        uris: List<String>,
+        technicalOnly: Boolean = false,
+        maxWorkers: Int = 1,
+        requestId: String? = null,
+    ): List<Map<String, Any?>> {
         if (uris.isEmpty()) return emptyList()
-        if (uris.size == 1) return listOf(extractSingleMetadata(uris[0]))
+        val cancelFlag = requestId?.let { id ->
+            metadataCancelFlags.putIfAbsent(id, AtomicBoolean(false))
+        }
+        try {
+            if (cancelFlag?.get() == true) return emptyList()
+            val workers = maxWorkers.coerceIn(1, 8)
+            if (uris.size == 1 || workers == 1) {
+                return extractMetadataChunk(uris, technicalOnly, cancelFlag)
+            }
 
-        val cores = Runtime.getRuntime().availableProcessors()
-        val chunkCount = min(cores * 2, uris.size).coerceAtLeast(1)
-        val chunkSize = (uris.size + chunkCount - 1) / chunkCount
-
-        val chunks = uris.chunked(chunkSize)
-        Log.d("MainActivity", "SAF metadata: files=${uris.size} parallelism=$chunkCount (cores=$cores)")
-
-        return coroutineScope {
-            chunks.map { chunk ->
-                async(Dispatchers.IO) {
-                    extractMetadataChunk(chunk)
-                }
-            }.awaitAll().flatten()
+            val chunkCount = min(workers, uris.size).coerceAtLeast(1)
+            val chunkSize = (uris.size + chunkCount - 1) / chunkCount
+            val chunks = uris.chunked(chunkSize)
+            Log.d(
+                "MainActivity",
+                "SAF metadata: files=${uris.size} parallelism=$chunkCount (scheduled)",
+            )
+            return coroutineScope {
+                chunks.map { chunk ->
+                    async(Dispatchers.IO) {
+                        extractMetadataChunk(chunk, technicalOnly, cancelFlag)
+                    }
+                }.awaitAll().flatten()
+            }
+        } finally {
+            if (requestId != null) metadataCancelFlags.remove(requestId)
         }
     }
 
-    private fun extractSingleMetadata(uriString: String): Map<String, Any?> {
+    private fun extractSingleMetadata(
+        uriString: String,
+        technicalOnly: Boolean = false,
+        cancelFlag: AtomicBoolean? = null,
+    ): Map<String, Any?> {
+        if (cancelFlag?.get() == true) return mapOf("uri" to uriString)
         val retriever = MediaMetadataRetriever()
         return try {
             retriever.setDataSource(context, Uri.parse(uriString))
-            readMetadataFields(retriever, uriString)
+            readMetadataFields(retriever, uriString, technicalOnly)
         } catch (e: Exception) {
             mapOf("uri" to uriString)
         } finally {
@@ -2603,53 +2675,65 @@ class MainActivity: FlutterActivity() {
         }
     }
 
-    private fun extractMetadataChunk(uriStrings: List<String>): List<Map<String, Any?>> {
+    private fun extractMetadataChunk(
+        uriStrings: List<String>,
+        technicalOnly: Boolean = false,
+        cancelFlag: AtomicBoolean? = null,
+    ): List<Map<String, Any?>> {
         val retriever = MediaMetadataRetriever()
         val results = mutableListOf<Map<String, Any?>>()
         var perFileMs = 0L
-
-        for (uriString in uriStrings) {
-            val t0 = System.currentTimeMillis()
-            try {
-                retriever.setDataSource(context, Uri.parse(uriString))
-                results.add(readMetadataFields(retriever, uriString))
-            } catch (e: Exception) {
-                results.add(mapOf("uri" to uriString))
+        try {
+            for (uriString in uriStrings) {
+                if (cancelFlag?.get() == true) break
+                val t0 = System.currentTimeMillis()
+                try {
+                    retriever.setDataSource(context, Uri.parse(uriString))
+                    results.add(readMetadataFields(retriever, uriString, technicalOnly))
+                } catch (e: Exception) {
+                    results.add(mapOf("uri" to uriString))
+                }
+                perFileMs += System.currentTimeMillis() - t0
             }
-            perFileMs += System.currentTimeMillis() - t0
+        } finally {
+            try { retriever.release() } catch (_: Exception) {}
         }
-
-        try { retriever.release() } catch (_: Exception) {}
         if (uriStrings.isNotEmpty()) {
             Log.d("MainActivity", "SAF metadata chunk: files=${uriStrings.size} perFileAvg=${perFileMs / uriStrings.size}ms")
         }
         return results
     }
 
-    private fun readMetadataFields(retriever: MediaMetadataRetriever, uriString: String): Map<String, Any?> {
+    private fun readMetadataFields(
+        retriever: MediaMetadataRetriever,
+        uriString: String,
+        technicalOnly: Boolean = false,
+    ): Map<String, Any?> {
         val metadata = mutableMapOf<String, Any?>("uri" to uriString)
 
-        metadata["title"] = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE)
-        metadata["artist"] = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST)
-        metadata["album"] = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUM)
-        metadata["albumArtist"] = extractMetadataByKeyName(retriever, "METADATA_KEY_ALBUMARTIST")
-        val (trackNumber, trackTotal) = parseMetadataNumberPair(
-            extractMetadataByKeyName(retriever, "METADATA_KEY_CD_TRACK_NUMBER")
-        )
-        metadata["trackNumber"] = trackNumber
-        metadata["trackTotal"] = trackTotal
-        val (discNumber, discTotal) = parseMetadataNumberPair(
-            extractMetadataByKeyName(retriever, "METADATA_KEY_DISC_NUMBER")
-        )
-        metadata["discNumber"] = discNumber
-        metadata["discTotal"] = discTotal
+        if (!technicalOnly) {
+            metadata["title"] = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE)
+            metadata["artist"] = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST)
+            metadata["album"] = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUM)
+            metadata["albumArtist"] = extractMetadataByKeyName(retriever, "METADATA_KEY_ALBUMARTIST")
+            val (trackNumber, trackTotal) = parseMetadataNumberPair(
+                extractMetadataByKeyName(retriever, "METADATA_KEY_CD_TRACK_NUMBER")
+            )
+            metadata["trackNumber"] = trackNumber
+            metadata["trackTotal"] = trackTotal
+            val (discNumber, discTotal) = parseMetadataNumberPair(
+                extractMetadataByKeyName(retriever, "METADATA_KEY_DISC_NUMBER")
+            )
+            metadata["discNumber"] = discNumber
+            metadata["discTotal"] = discTotal
+            metadata["genre"] = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_GENRE)
+                ?.takeIf { it.isNotBlank() }
+            metadata["year"] = parseMetadataNumber(
+                retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_YEAR)
+            )
+        }
         metadata["bitrate"] = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_BITRATE)
         metadata["mimeType"] = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_MIMETYPE)
-        metadata["genre"] = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_GENRE)
-            ?.takeIf { it.isNotBlank() }
-        metadata["year"] = parseMetadataNumber(
-            retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_YEAR)
-        )
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val sampleRateStr = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_SAMPLERATE)
@@ -2762,7 +2846,15 @@ class MainActivity: FlutterActivity() {
 
         val seenPaths = HashSet<String>()
         try {
-            queryMediaStoreCursor(collection, projection, selection, selectionArgs).use { cursor ->
+            val extendedProjection = projection + arrayOf("samplerate", "bits_per_sample")
+            val audioCursor = try {
+                queryMediaStoreCursor(collection, extendedProjection, selection, selectionArgs)
+            } catch (e: Exception) {
+                // Some OEM providers reject unknown MediaStore audio columns.
+                Log.w("MainActivity", "Extended audio projection unsupported; using fallback", e)
+                queryMediaStoreCursor(collection, projection, selection, selectionArgs)
+            }
+            audioCursor.use { cursor ->
                 val idCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
                 val dataCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DATA)
                 val titleCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)
@@ -2777,6 +2869,8 @@ class MainActivity: FlutterActivity() {
                 val sizeCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.SIZE)
                 val dateModCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DATE_MODIFIED)
                 val dateAddedCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DATE_ADDED)
+                val sampleRateCol = cursor.getColumnIndex("samplerate")
+                val bitDepthCol = cursor.getColumnIndex("bits_per_sample")
 
                 while (cursor.moveToNext()) {
                     val data = cursor.getString(dataCol) ?: continue
@@ -2793,6 +2887,16 @@ class MainActivity: FlutterActivity() {
                     val rawTrack = cursor.getInt(trackCol)
                     val trackNumber = rawTrack % 1000
                     val discNumber = rawTrack / 1000
+                    val sampleRate = if (sampleRateCol >= 0) {
+                        cursor.getInt(sampleRateCol).takeIf { it > 0 }
+                    } else {
+                        null
+                    }
+                    val bitDepth = if (bitDepthCol >= 0) {
+                        cursor.getInt(bitDepthCol).takeIf { it > 0 }
+                    } else {
+                        null
+                    }
 
                     result.add(mapOf(
                         "uri" to contentUri,
@@ -2813,6 +2917,8 @@ class MainActivity: FlutterActivity() {
                         "dateAdded" to (cursor.getLong(dateAddedCol) * 1000L),
                         "bitrate" to (if (duration > 0 && size > 0)
                             (size * 8_000.0 / duration).toLong().toString() else null),
+                        "sampleRate" to sampleRate,
+                        "bitDepth" to bitDepth,
                     ))
                 }
             }
@@ -3087,6 +3193,38 @@ class MainActivity: FlutterActivity() {
                 mediaFilesContentObserver = null
             }
         }
+        if (storageStateReceiver == null) {
+            val receiver = object : BroadcastReceiver() {
+                override fun onReceive(context: Context?, intent: Intent?) {
+                    try {
+                        mediaStoreEventSink?.success(
+                            mapOf(
+                                "type" to "storage",
+                                "action" to intent?.action,
+                            )
+                        )
+                    } catch (_: Exception) {}
+                }
+            }
+            val filter = IntentFilter().apply {
+                addAction(Intent.ACTION_MEDIA_MOUNTED)
+                addAction(Intent.ACTION_MEDIA_UNMOUNTED)
+                addAction(Intent.ACTION_MEDIA_EJECT)
+                addAction(Intent.ACTION_MEDIA_REMOVED)
+                addAction(Intent.ACTION_MEDIA_BAD_REMOVAL)
+                addDataScheme("file")
+            }
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+                } else {
+                    registerReceiver(receiver, filter)
+                }
+                storageStateReceiver = receiver
+            } catch (e: Exception) {
+                Log.w("MainActivity", "Storage state receiver registration failed: ${e.message}")
+            }
+        }
     }
 
     private fun unregisterMediaStoreObserver() {
@@ -3098,6 +3236,10 @@ class MainActivity: FlutterActivity() {
             contentResolver.unregisterContentObserver(it)
         }
         mediaFilesContentObserver = null
+        storageStateReceiver?.let {
+            unregisterReceiverSafely(it)
+        }
+        storageStateReceiver = null
     }
 
     private fun readSiblingLyrics(audioUriString: String): Map<String, String>? {
