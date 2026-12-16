@@ -8,6 +8,7 @@ import 'package:flick/app/app.dart';
 import 'package:flick/core/utils/navigation_helper.dart';
 import 'package:flick/data/database.dart';
 import 'package:flick/features/player/screens/full_player_screen.dart';
+import 'package:flick/features/player/widgets/adaptive_player_layout.dart';
 import 'package:flick/features/player/widgets/album_art_box.dart';
 import 'package:flick/features/player/widgets/ambient_background.dart';
 import 'package:flick/features/player/widgets/diffuse_wallpaper_background.dart';
@@ -17,11 +18,13 @@ import 'package:flick/features/player/widgets/line_seek_bar.dart';
 import 'package:flick/features/player/widgets/lyrics_mode_waveform_strip.dart';
 import 'package:flick/features/player/widgets/player_action_button_row.dart';
 import 'package:flick/features/player/widgets/player_controls.dart';
+import 'package:flick/features/player/widgets/player_layout_profile_preview.dart';
 import 'package:flick/features/player/widgets/portrait_aperture_background.dart';
 import 'package:flick/features/player/widgets/song_stage_carousel.dart';
 import 'package:flick/features/player/widgets/waveform_seek_bar.dart';
 import 'package:flick/l10n/l10n.dart';
 import 'package:flick/models/immersive_background_style.dart';
+import 'package:flick/models/player_action_button.dart';
 import 'package:flick/models/player_layout_profile.dart';
 import 'package:flick/models/player_screen_mode.dart';
 import 'package:flick/models/progress_bar_style.dart';
@@ -215,6 +218,294 @@ void main() {
           navigator.currentState!.pop();
           await tester.pumpAndSettle();
         }
+      } finally {
+        await tester.pumpWidget(const SizedBox.shrink());
+        player.currentSongNotifier.value = null;
+      }
+    });
+  });
+
+  for (final mode in PlayerScreenMode.values) {
+    testWidgets('$mode adaptive sizing fits small and large windows', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({
+        'player_screen_mode': mode.storageValue,
+        'progress_bar_style': 'waveform',
+        'album_animated_art': false,
+      });
+      const insets = FakeViewPadding(left: 12, top: 24, right: 4, bottom: 20);
+      const sizes = [
+        Size(320, 480),
+        Size(320, 568),
+        Size(360, 640),
+        Size(360, 800),
+        Size(390, 844),
+        Size(412, 915),
+        Size(480, 960),
+        Size(600, 960),
+        Size(800, 1280),
+      ];
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = sizes.first;
+      tester.view.padding = insets;
+      tester.view.viewPadding = insets;
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetPadding);
+      addTearDown(tester.view.resetViewPadding);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+      await tester.runAsync(() async {
+        const song = Song(
+          id: 'adaptive-layout-track',
+          title:
+              'A live recording with a very long track title for small windows',
+          artist: 'An artist with several collaborators',
+          album: 'A long album name with a deluxe edition subtitle',
+          duration: Duration(hours: 1, minutes: 23, seconds: 45),
+          fileType: 'FLAC',
+          resolution: '24-bit / 192kHz / 9216kbps',
+        );
+        final player = PlayerService();
+        player.currentSongNotifier.value = song;
+        try {
+          await tester.pumpWidget(
+            const ProviderScope(
+              child: MaterialApp(
+                locale: kFallbackLocale,
+                localizationsDelegates: kAppLocalizationsDelegates,
+                home: FullPlayerScreen(),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          final screen = tester.element(find.byType(FullPlayerScreen));
+          final notifier = ProviderScope.containerOf(
+            screen,
+          ).read(appPreferencesProvider.notifier);
+          await notifier.loaded;
+          final defaults = PlayerLayoutProfile.defaultsFor(mode);
+          final controls = find.byType(PlayerControls);
+          final previous = find.widgetWithIcon(
+            IconButton,
+            LucideIcons.skipBack,
+          );
+          final play = find.widgetWithIcon(IconButton, LucideIcons.play);
+
+          Size? smallPlayTarget;
+          for (final scale in [1.0, 2.0]) {
+            tester.platformDispatcher.textScaleFactorTestValue = scale;
+            if (scale == 2.0) {
+              final adjusted = defaults.copyWith(
+                artworkScale: 1.5,
+                showAlbum: true,
+                titleScale: 1.75,
+                artistScale: 1.75,
+                albumScale: 1.75,
+                playButtonScale: 1.4,
+                sideButtonScale: 1.4,
+                actionIconScale: 1.5,
+                fileBadgeScale: 1.5,
+                timeTextScale: 1.8,
+                progressWidthScale: 0.35,
+                controlsSpacing: 40,
+                actionSpacing: 24,
+                actionsTopSpacing: 64,
+                progressTopSpacing: 64,
+                timeTopSpacing: 64,
+                controlsTopSpacing: 64,
+                leftTopAction: PlayerActionButton.ratings,
+                rightTopAction: PlayerActionButton.queue,
+              );
+              for (final orientation in PlayerLayoutOrientation.values) {
+                await notifier.setPlayerLayoutProfile(
+                  mode,
+                  orientation,
+                  adjusted,
+                );
+              }
+            }
+            for (final portrait in sizes) {
+              for (final window in [portrait, portrait.flipped]) {
+                tester.view.physicalSize = window;
+                await tester.pumpAndSettle();
+                final label = '$mode on $window at ${scale}x text';
+                expect(tester.takeException(), isNull, reason: label);
+                expect(previous.hitTestable(), findsOneWidget, reason: label);
+                expect(play.hitTestable(), findsOneWidget, reason: label);
+                expect(
+                  tester.getSize(previous).shortestSide,
+                  greaterThanOrEqualTo(48),
+                );
+                expect(
+                  tester.getSize(play).shortestSide,
+                  greaterThanOrEqualTo(48),
+                );
+                expect(
+                  tester.getRect(controls).bottom,
+                  lessThanOrEqualTo(window.height - insets.bottom + 0.01),
+                  reason: label,
+                );
+                expect(
+                  tester.getRect(find.byType(PlaybackTimeLabels)).top,
+                  greaterThanOrEqualTo(
+                    tester.getRect(find.byType(WaveformSeekBar)).bottom,
+                  ),
+                  reason: label,
+                );
+                if (scale == 1.0 && window == sizes.first) {
+                  smallPlayTarget = tester.getSize(play);
+                } else if (scale == 1.0 && window == sizes.last) {
+                  expect(
+                    tester.getSize(play).width,
+                    greaterThan(smallPlayTarget!.width),
+                  );
+                }
+              }
+            }
+          }
+
+          await notifier.resetAllPlayerLayoutProfiles();
+          tester.platformDispatcher.textScaleFactorTestValue = 1;
+          for (final window in const [Size(390, 844), Size(844, 390)]) {
+            tester.view.physicalSize = window;
+            await tester.pumpAndSettle();
+            final liveMetrics = tester.widget<PlayerLayoutMetrics>(
+              find.byType(PlayerLayoutMetrics),
+            );
+            final liveButton = tester.getSize(play);
+            final orientation = PlayerLayoutOrientation.forSize(window);
+            final navigator = Navigator.of(screen);
+            unawaited(
+              navigator.push<void>(
+                MaterialPageRoute(
+                  builder: (_) => Scaffold(
+                    body: Center(
+                      child: SizedBox(
+                        width: 200,
+                        child: PlayerLayoutProfilePreview(
+                          mode: mode,
+                          orientation: orientation,
+                          profile: defaults,
+                          song: song,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            );
+            await tester.pumpAndSettle();
+            final preview = find.byType(PlayerLayoutProfilePreview);
+            final previewMetrics = tester.widget<PlayerLayoutMetrics>(
+              find.descendant(
+                of: preview,
+                matching: find.byType(PlayerLayoutMetrics),
+              ),
+            );
+            expect(previewMetrics.size, liveMetrics.size);
+            expect(previewMetrics.sidePane, liveMetrics.sidePane);
+            expect(tester.getSize(play), liveButton);
+            expect(tester.takeException(), isNull);
+            navigator.pop();
+            await tester.pumpAndSettle();
+          }
+        } finally {
+          await tester.pumpWidget(const SizedBox.shrink());
+          player.currentSongNotifier.value = null;
+        }
+      });
+    });
+  }
+
+  testWidgets('text placement moves metadata without moving artwork', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      'player_screen_mode': 'artwork_card',
+      'progress_bar_style': 'waveform',
+      'album_animated_art': false,
+    });
+    const insets = FakeViewPadding(left: 12, top: 24, right: 4, bottom: 20);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.padding = insets;
+    tester.view.viewPadding = insets;
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetPadding);
+    addTearDown(tester.view.resetViewPadding);
+
+    await tester.runAsync(() async {
+      const song = Song(
+        id: 'text-placement-track',
+        title: 'Text placement title',
+        artist: 'Text placement artist',
+        album: 'Text placement album',
+        duration: Duration(minutes: 3, seconds: 21),
+        fileType: 'FLAC',
+      );
+      final player = PlayerService();
+      player.currentSongNotifier.value = song;
+      try {
+        await tester.pumpWidget(
+          const ProviderScope(
+            child: MaterialApp(
+              locale: kFallbackLocale,
+              localizationsDelegates: kAppLocalizationsDelegates,
+              home: FullPlayerScreen(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final screen = tester.element(find.byType(FullPlayerScreen));
+        final notifier = ProviderScope.containerOf(
+          screen,
+        ).read(appPreferencesProvider.notifier);
+        await notifier.loaded;
+        final defaults = PlayerLayoutProfile.defaultsFor(
+          PlayerScreenMode.artworkCard,
+        );
+        final title = find.text(song.title);
+        final artist = find.text(song.artist);
+        final album = find.text(song.album!);
+        final artwork = find.byType(AlbumArtBox);
+        final play = find.widgetWithIcon(IconButton, LucideIcons.play);
+        final previous = find.widgetWithIcon(IconButton, LucideIcons.skipBack);
+
+        Future<void> applyOffset(double offset) async {
+          for (final orientation in PlayerLayoutOrientation.values) {
+            await notifier.setPlayerLayoutProfile(
+              PlayerScreenMode.artworkCard,
+              orientation,
+              defaults.copyWith(textVerticalOffset: offset),
+            );
+          }
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+        }
+
+        await applyOffset(0);
+        final neutralTitle = tester.getRect(title);
+        final neutralArtist = tester.getRect(artist);
+        final neutralAlbum = tester.getRect(album);
+        final neutralArtwork = tester.getRect(artwork);
+        final neutralPlay = tester.getRect(play);
+        final neutralPrevious = tester.getRect(previous);
+
+        await applyOffset(40);
+        expect(tester.getRect(title).top, greaterThan(neutralTitle.top + 4));
+        expect(tester.getRect(artist).top, greaterThan(neutralArtist.top + 4));
+        expect(tester.getRect(album).top, greaterThan(neutralAlbum.top + 4));
+        expect(tester.getRect(artwork), neutralArtwork);
+        expect(tester.getRect(play), neutralPlay);
+        expect(tester.getRect(previous), neutralPrevious);
+
+        await applyOffset(-40);
+        expect(tester.getRect(title).top, lessThan(neutralTitle.top - 20));
+        expect(tester.getRect(artist).top, lessThan(neutralArtist.top - 20));
+        expect(tester.getRect(album).top, lessThan(neutralAlbum.top - 20));
       } finally {
         await tester.pumpWidget(const SizedBox.shrink());
         player.currentSongNotifier.value = null;

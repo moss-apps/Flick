@@ -10,10 +10,13 @@ import 'package:flick/core/theme/app_theme.dart';
 import 'package:flick/features/player/widgets/player_layout_sheet.dart';
 import 'package:flick/features/settings/screens/player_layout_settings_screen.dart';
 import 'package:flick/l10n/l10n.dart';
+import 'package:flick/models/player_layout_profile.dart';
 import 'package:flick/models/player_screen_mode.dart';
 import 'package:flick/models/song.dart';
+import 'package:flick/providers/app_preferences_provider.dart';
 import 'package:flick/providers/player_provider.dart';
 import 'package:flick/services/player_service.dart';
+import 'package:flick/widgets/common/flick_dialog.dart';
 
 class _FakePlayerService extends Fake implements PlayerService {
   @override
@@ -62,6 +65,80 @@ void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   tearDown(() => LocaleController.instance.bindLocale(kFallbackLocale));
+
+  for (final inPlayer in [false, true]) {
+    testWidgets(
+      'Reset is visible and confirmed in ${inPlayer ? 'the player sheet' : 'Settings'}',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(320, 480);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        addTearDown(tester.view.resetPhysicalSize);
+        SharedPreferences.setMockInitialValues({
+          'artwork_card_text_scale': 1.2,
+        });
+        final en = lookupFlickLocalizations(kFallbackLocale);
+        final openSheet = find.text('Open player layout');
+        await tester.pumpWidget(
+          _host(
+            inPlayer
+                ? Builder(
+                    builder: (context) => TextButton(
+                      onPressed: () => PlayerLayoutSheet.show(
+                        context,
+                        playerService: _FakePlayerService(),
+                        currentMode: PlayerScreenMode.artworkCard,
+                        onModeChanged: (_) async {},
+                        song: null,
+                      ),
+                      child: const Text('Open player layout'),
+                    ),
+                  )
+                : const PlayerLayoutSettingsScreen(),
+            locale: kFallbackLocale,
+          ),
+        );
+        if (inPlayer) await tester.tap(openSheet);
+        await tester.pumpAndSettle();
+
+        final surface = find.byType(
+          inPlayer ? PlayerLayoutSheet : PlayerLayoutSettingsScreen,
+        );
+        final container = ProviderScope.containerOf(tester.element(surface));
+        final reset = inPlayer
+            ? find.byTooltip(en.resetToDefaults)
+            : find.text(en.resetToDefaults);
+        final dialog = find.byType(FlickDialog);
+        Finder inDialog(String text) =>
+            find.descendant(of: dialog, matching: find.text(text));
+        PlayerLayoutProfile artworkProfile() => container
+            .read(appPreferencesProvider)
+            .playerLayoutProfileFor(
+              PlayerScreenMode.artworkCard,
+              PlayerLayoutOrientation.portrait,
+            );
+        expect(reset.hitTestable(), findsOneWidget);
+        expect(artworkProfile().titleScale, 1.2);
+        await tester.tap(reset);
+        await tester.pumpAndSettle();
+        expect(inDialog(en.resetAllPlayerLayoutsDescription), findsOneWidget);
+        await tester.tap(inDialog(en.cancel));
+        await tester.pumpAndSettle();
+        expect(artworkProfile().titleScale, 1.2);
+
+        await tester.tap(reset);
+        await tester.pumpAndSettle();
+        await tester.tap(inDialog(en.reset));
+        await tester.pumpAndSettle();
+        expect(dialog, findsNothing);
+        expect(
+          artworkProfile(),
+          PlayerLayoutProfile.defaultsFor(PlayerScreenMode.artworkCard),
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
 
   testWidgets(
     'Taglish player layout sheet uses English labels and descriptions',
