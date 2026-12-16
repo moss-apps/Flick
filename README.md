@@ -29,7 +29,7 @@ Builds at [GitHub Releases](https://github.com/moss-apps/Flick/releases) or the 
 - **Lyrics** — search via LRCLIB, lyrics.ovh, and Better Lyrics-powered KuGou, QQ Music, and lrc.red-backed catalogs, synced LRC editor, plain text fallback, offline romanization, and .lrc export or tag embedding.
 - **Widgets** — mini player, compact, and full-size widgets that work when the app is killed.
 - **Flick Replay** — daily/weekly/monthly/yearly listening recaps you can save as PNG.
-- **Last.fm scrobbling**, adaptive theming from album art, star ratings, sleep timer, waveform seek bar, FFT visualizer, vinyl disc animation.
+- **Last.fm scrobbling**, adaptive theming from album art, star ratings, sleep timer, waveform seek bar, FFT visualizer, CD player animation.
 - Receives playback handoffs from [Latch](https://github.com/moss-apps/Latch).
 
 ## Tech

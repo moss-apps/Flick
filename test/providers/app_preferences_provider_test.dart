@@ -43,7 +43,7 @@ void main() {
       );
       expect(artworkPortrait.titleScale, 1.2);
       expect(artworkLandscape.artistScale, 1.2);
-      expect(artworkPortrait.titleAlignment, PlayerTextAlignment.center);
+      expect(artworkPortrait.titleAlignment, PlayerTextAlignment.left);
       expect(artworkLandscape.titleAlignment, PlayerTextAlignment.left);
       expect(immersiveLandscape.leftAction, PlayerActionButton.queue);
       expect(artworkLandscape.artworkSide, PlayerPaneSide.left);
@@ -126,7 +126,7 @@ void main() {
   );
 
   test(
-    'artwork double-tap defaults to vinyl and persists track navigation',
+    'CD toggle keeps the legacy storage key and persists track navigation',
     () async {
       final container = ProviderContainer();
       addTearDown(container.dispose);
