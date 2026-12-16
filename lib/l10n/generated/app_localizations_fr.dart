@@ -7392,11 +7392,66 @@ class AppLocalizationsFr extends AppLocalizations {
   String get scanAgain => 'Scannez à nouveau';
 
   @override
+  String get scanIssuePermission =>
+      'Flick a perdu l’accès à ce dossier. Autorisez à nouveau l’accès ou sélectionnez le dossier, puis réessayez.';
+
+  @override
+  String get scanIssueStorage =>
+      'Le stockage est indisponible ou plein. Reconnectez-le, vérifiez l’espace libre, puis réessayez.';
+
+  @override
+  String get scanIssueIncomplete =>
+      'L’analyse n’a pas pu se terminer complètement ; les morceaux existants ont été conservés. Réessayez lorsque le stockage est lisible.';
+
+  @override
+  String scanTracksAvailable(int count) {
+    return '$count morceaux disponibles';
+  }
+
+  @override
+  String scanTracksAvailableEnriching(int count) {
+    return '$count morceaux disponibles · fin des détails facultatifs';
+  }
+
+  @override
+  String get scanReadyDetailsContinue =>
+      'Les morceaux sont prêts à être parcourus et lus. Les pochettes et métadonnées continuent en arrière-plan.';
+
+  @override
+  String get scanResumePrompt =>
+      'Une analyse précédente a été interrompue. Reprenez pour continuer en toute sécurité ; les morceaux déjà trouvés restent disponibles.';
+
+  @override
+  String get scanProgressiveUpdates => 'Résultats d’analyse progressifs';
+
+  @override
+  String get scanProgressiveUpdatesSubtitle =>
+      'Affichez les morceaux dès qu’ils sont disponibles et laissez les pochettes et les métadonnées se terminer en arrière-plan. Désactivez pour attendre les pochettes avant la fin de l’analyse.';
+
+  @override
+  String get scanResume => 'Reprendre l’analyse';
+
+  @override
   String get scanComplete => 'Analyse terminée';
 
   @override
   String get scanFailedPleaseTryAgain =>
       'Échec de l’analyse. Veuillez réessayer.';
+
+  @override
+  String get safScanSessionClosed => 'La session d’analyse SAF est fermée';
+
+  @override
+  String get mediaStoreScanSessionClosed =>
+      'La session d’analyse MediaStore est fermée';
+
+  @override
+  String get safScanStartNoSession =>
+      'Impossible de démarrer l’analyse SAF : aucune session renvoyée';
+
+  @override
+  String get mediaStoreScanStartNoSession =>
+      'Impossible de démarrer l’analyse MediaStore : aucune session renvoyée';
 
   @override
   String get scanForDevices => 'Rechercher des appareils';

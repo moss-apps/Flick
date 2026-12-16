@@ -9009,6 +9009,50 @@
   "@scanAgain": {
     "description": "lib/features/settings/screens/duplicate_cleaner_screen.dart:285"
   },
+  "scanIssuePermission": "Flick lost access to this folder. Grant folder access again or reselect the folder, then retry.",
+  "@scanIssuePermission": {
+    "description": "Actionable scan error when folder permission was lost"
+  },
+  "scanIssueStorage": "Storage is unavailable or full. Reconnect the storage, check free space, then retry.",
+  "@scanIssueStorage": {
+    "description": "Actionable scan error when storage is disconnected or out of space"
+  },
+  "scanIssueIncomplete": "The scan could not finish completely, so existing songs were kept. Retry when the storage is readable.",
+  "@scanIssueIncomplete": {
+    "description": "Actionable scan error when storage became unreadable mid-scan"
+  },
+  "scanTracksAvailable": "{count} tracks available",
+  "@scanTracksAvailable": {
+    "description": "Progressive count of playable tracks found so far",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "scanTracksAvailableEnriching": "{count} tracks available · finishing optional details",
+  "@scanTracksAvailableEnriching": {
+    "description": "Progressive track count while optional artwork and metadata continue",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "scanReadyDetailsContinue": "Tracks are ready to browse and play. Artwork and metadata continue in the background.",
+  "@scanReadyDetailsContinue": {
+    "description": "Shown when foreground scanning finishes and optional enrichment continues"
+  },
+  "scanResumePrompt": "An earlier scan was interrupted. Resume to continue safely; songs already found remain available.",
+  "@scanResumePrompt": {
+    "description": "Recovery prompt shown after an interrupted library scan"
+  },
+  "scanProgressiveUpdates": "Progressive scan results",
+  "scanProgressiveUpdatesSubtitle": "Show tracks as soon as they are available and let artwork and metadata finish in the background. Turn off to wait for artwork before the scan finishes.",
+  "scanResume": "Resume scan",
+  "@scanResume": {
+    "description": "Action label to resume an interrupted library scan"
+  },
   "scanComplete": "Scan Complete",
   "@scanComplete": {
     "description": "lib/features/settings/screens/library_settings_screen.dart:1299"
@@ -9016,6 +9060,22 @@
   "scanFailedPleaseTryAgain": "Scan failed. Please try again.",
   "@scanFailedPleaseTryAgain": {
     "description": "lib/features/settings/screens/library_settings_screen.dart:556"
+  },
+  "safScanSessionClosed": "SAF scan session is closed",
+  "@safScanSessionClosed": {
+    "description": "lib/services/music_folder_service.dart:282"
+  },
+  "mediaStoreScanSessionClosed": "MediaStore scan session is closed",
+  "@mediaStoreScanSessionClosed": {
+    "description": "lib/services/music_folder_service.dart:301"
+  },
+  "safScanStartNoSession": "Failed to start SAF scan: no session returned",
+  "@safScanStartNoSession": {
+    "description": "lib/services/music_folder_service.dart:797"
+  },
+  "mediaStoreScanStartNoSession": "Failed to start MediaStore scan: no session returned",
+  "@mediaStoreScanStartNoSession": {
+    "description": "lib/services/music_folder_service.dart:850"
   },
   "scanForDevices": "Scan for devices",
   "@scanForDevices": {

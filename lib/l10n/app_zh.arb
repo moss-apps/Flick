@@ -2084,8 +2084,56 @@
   "scaleOfTheCenteredFocusedSong": "居中聚焦歌曲卡片的缩放",
   "scalesWithWidgetSizeAutomatically": "随小组件尺寸自动缩放",
   "scanAgain": "重新扫描",
+  "scanIssuePermission": "Flick 无法访问此文件夹。请重新授予访问权限或重新选择文件夹，然后重试。",
+  "@scanIssuePermission": {
+    "description": "Actionable scan error when folder permission was lost"
+  },
+  "scanIssueStorage": "存储不可用或已满。请重新连接存储、检查可用空间，然后重试。",
+  "@scanIssueStorage": {
+    "description": "Actionable scan error when storage is disconnected or out of space"
+  },
+  "scanIssueIncomplete": "扫描未能完全结束，已保留现有歌曲。请在存储可读取后重试。",
+  "@scanIssueIncomplete": {
+    "description": "Actionable scan error when storage became unreadable mid-scan"
+  },
+  "scanTracksAvailable": "可用曲目 {count} 首",
+  "@scanTracksAvailable": {
+    "description": "Progressive count of playable tracks found so far",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "scanTracksAvailableEnriching": "可用曲目 {count} 首 · 正在完成可选信息",
+  "@scanTracksAvailableEnriching": {
+    "description": "Progressive track count while optional artwork and metadata continue",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "scanReadyDetailsContinue": "曲目已可浏览和播放。封面和元数据将在后台继续处理。",
+  "@scanReadyDetailsContinue": {
+    "description": "Shown when foreground scanning finishes and optional enrichment continues"
+  },
+  "scanResumePrompt": "上次扫描被中断。恢复可安全继续；已找到的歌曲仍可使用。",
+  "@scanResumePrompt": {
+    "description": "Recovery prompt shown after an interrupted library scan"
+  },
+  "scanProgressiveUpdates": "渐进式扫描结果",
+  "scanProgressiveUpdatesSubtitle": "曲目可用后立即显示，并让封面和元数据在后台继续处理。关闭后将等待封面处理完成再结束扫描。",
+  "scanResume": "恢复扫描",
+  "@scanResume": {
+    "description": "Action label to resume an interrupted library scan"
+  },
   "scanComplete": "扫描完成",
   "scanFailedPleaseTryAgain": "扫描失败，请重试。",
+  "safScanSessionClosed": "SAF 扫描会话已关闭",
+  "mediaStoreScanSessionClosed": "MediaStore 扫描会话已关闭",
+  "safScanStartNoSession": "无法启动 SAF 扫描：未返回会话",
+  "mediaStoreScanStartNoSession": "无法启动 MediaStore 扫描：未返回会话",
   "scanForDevices": "扫描设备",
   "scanProgress": "扫描进度",
   "scanReplaygain": "扫描 ReplayGain",

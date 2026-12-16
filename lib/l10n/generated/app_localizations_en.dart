@@ -7307,10 +7307,64 @@ class AppLocalizationsEn extends AppLocalizations {
   String get scanAgain => 'Scan again';
 
   @override
+  String get scanIssuePermission =>
+      'Flick lost access to this folder. Grant folder access again or reselect the folder, then retry.';
+
+  @override
+  String get scanIssueStorage =>
+      'Storage is unavailable or full. Reconnect the storage, check free space, then retry.';
+
+  @override
+  String get scanIssueIncomplete =>
+      'The scan could not finish completely, so existing songs were kept. Retry when the storage is readable.';
+
+  @override
+  String scanTracksAvailable(int count) {
+    return '$count tracks available';
+  }
+
+  @override
+  String scanTracksAvailableEnriching(int count) {
+    return '$count tracks available · finishing optional details';
+  }
+
+  @override
+  String get scanReadyDetailsContinue =>
+      'Tracks are ready to browse and play. Artwork and metadata continue in the background.';
+
+  @override
+  String get scanResumePrompt =>
+      'An earlier scan was interrupted. Resume to continue safely; songs already found remain available.';
+
+  @override
+  String get scanProgressiveUpdates => 'Progressive scan results';
+
+  @override
+  String get scanProgressiveUpdatesSubtitle =>
+      'Show tracks as soon as they are available and let artwork and metadata finish in the background. Turn off to wait for artwork before the scan finishes.';
+
+  @override
+  String get scanResume => 'Resume scan';
+
+  @override
   String get scanComplete => 'Scan Complete';
 
   @override
   String get scanFailedPleaseTryAgain => 'Scan failed. Please try again.';
+
+  @override
+  String get safScanSessionClosed => 'SAF scan session is closed';
+
+  @override
+  String get mediaStoreScanSessionClosed => 'MediaStore scan session is closed';
+
+  @override
+  String get safScanStartNoSession =>
+      'Failed to start SAF scan: no session returned';
+
+  @override
+  String get mediaStoreScanStartNoSession =>
+      'Failed to start MediaStore scan: no session returned';
 
   @override
   String get scanForDevices => 'Scan for devices';
