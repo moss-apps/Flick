@@ -12,6 +12,9 @@ final appPreferencesServiceProvider = Provider<AppPreferencesService>((ref) {
 
 class AppPreferencesNotifier extends Notifier<AppPreferences> {
   Future<void>? _loadFuture;
+  Future<void> _profileWrites = Future.value();
+  Map<String, PlayerLayoutProfile> _savedProfiles = const {};
+  bool _preferencesLoaded = false;
 
   @override
   AppPreferences build() {
@@ -27,6 +30,8 @@ class AppPreferencesNotifier extends Notifier<AppPreferences> {
         .read(appPreferencesServiceProvider)
         .getPreferences();
     if (ref.mounted) {
+      _savedProfiles = preferences.playerLayoutProfiles;
+      _preferencesLoaded = true;
       state = preferences;
     }
   }
@@ -36,87 +41,85 @@ class AppPreferencesNotifier extends Notifier<AppPreferences> {
     PlayerLayoutOrientation orientation,
     PlayerLayoutProfile profile,
   ) async {
+    if (!_preferencesLoaded) await loaded;
+    if (!ref.mounted) return;
     if (state.playerLayoutProfileFor(mode, orientation) == profile) return;
-    state = state.copyWith(
-      playerLayoutProfiles: state.withPlayerLayoutProfile(
-        mode,
-        orientation,
-        profile,
-      ),
+    await _savePlayerProfiles(
+      state.withPlayerLayoutProfile(mode, orientation, profile),
     );
-    await ref
-        .read(appPreferencesServiceProvider)
-        .setPlayerLayoutProfile(mode, orientation, profile);
   }
 
-  Future<void> resetPlayerLayoutProfile(
-    PlayerScreenMode mode,
-    PlayerLayoutOrientation orientation,
-  ) async {
-    final seeded = state.seedPlayerLayoutProfile(mode, orientation);
-    // Bypass the equality guard in setPlayerLayoutProfile when the stored
-    // profile is absent but resolves to the same seed.
-    state = state.copyWith(
-      playerLayoutProfiles: state.withPlayerLayoutProfile(
-        mode,
-        orientation,
-        seeded,
-      ),
+  Future<void> resetAllPlayerLayoutProfiles() async {
+    if (!_preferencesLoaded) await loaded;
+    if (!ref.mounted) return;
+    await _savePlayerProfiles({
+      for (final mode in PlayerScreenMode.values)
+        for (final orientation in PlayerLayoutOrientation.values)
+          PlayerLayoutProfile.keyFor(mode, orientation):
+              PlayerLayoutProfile.defaultsFor(mode),
+    });
+  }
+
+  Future<void> _savePlayerProfiles(
+    Map<String, PlayerLayoutProfile> profiles, {
+    AppPreferences? updatedPreferences,
+  }) {
+    final service = ref.read(appPreferencesServiceProvider);
+    final write = _profileWrites.then((_) async {
+      try {
+        await service.setPlayerLayoutProfiles(profiles);
+        _savedProfiles = profiles;
+      } catch (_) {
+        if (ref.mounted && identical(state.playerLayoutProfiles, profiles)) {
+          state = state.copyWith(playerLayoutProfiles: _savedProfiles);
+        }
+        rethrow;
+      }
+    });
+    // A drag can enqueue several changes before the first one is written.
+    // Keep their order, including when a reset follows a drag.
+    _profileWrites = write.then<void>(
+      (_) {},
+      onError: (Object _, StackTrace _) {},
     );
-    await ref
-        .read(appPreferencesServiceProvider)
-        .setPlayerLayoutProfile(mode, orientation, seeded);
+    state = (updatedPreferences ?? state).copyWith(
+      playerLayoutProfiles: profiles,
+    );
+    return write;
   }
 
   Future<void> _syncPlayerProfiles(
     PlayerScreenMode mode,
     PlayerLayoutProfile Function(PlayerLayoutProfile profile) transform,
+    AppPreferences updatedPreferences,
   ) async {
     final profiles = <String, PlayerLayoutProfile>{
       ...state.playerLayoutProfiles,
     };
-    final updated = <PlayerLayoutOrientation, PlayerLayoutProfile>{};
     for (final orientation in PlayerLayoutOrientation.values) {
       final current = state.playerLayoutProfileFor(mode, orientation);
       final next = transform(current);
       profiles[PlayerLayoutProfile.keyFor(mode, orientation)] = next;
-      updated[orientation] = next;
     }
-    state = state.copyWith(playerLayoutProfiles: profiles);
-    final service = ref.read(appPreferencesServiceProvider);
-    for (final orientation in PlayerLayoutOrientation.values) {
-      await service.setPlayerLayoutProfile(
-        mode,
-        orientation,
-        updated[orientation]!,
-      );
-    }
+    await _savePlayerProfiles(profiles, updatedPreferences: updatedPreferences);
   }
 
   Future<void> _syncAllPlayerProfileActions(
     PlayerLayoutProfile Function(PlayerLayoutProfile profile) transform,
+    AppPreferences updatedPreferences,
   ) async {
     final profiles = <String, PlayerLayoutProfile>{
       ...state.playerLayoutProfiles,
     };
-    final updated = <String, PlayerLayoutProfile>{};
     for (final mode in PlayerScreenMode.values) {
       for (final orientation in PlayerLayoutOrientation.values) {
         final current = state.playerLayoutProfileFor(mode, orientation);
         final next = transform(current);
         final key = PlayerLayoutProfile.keyFor(mode, orientation);
         profiles[key] = next;
-        updated[key] = next;
       }
     }
-    state = state.copyWith(playerLayoutProfiles: profiles);
-    final service = ref.read(appPreferencesServiceProvider);
-    for (final mode in PlayerScreenMode.values) {
-      for (final orientation in PlayerLayoutOrientation.values) {
-        final key = PlayerLayoutProfile.keyFor(mode, orientation);
-        await service.setPlayerLayoutProfile(mode, orientation, updated[key]!);
-      }
-    }
+    await _savePlayerProfiles(profiles, updatedPreferences: updatedPreferences);
   }
 
   Future<void> setAnimationsEnabled(bool value) async {
@@ -351,10 +354,10 @@ class AppPreferencesNotifier extends Notifier<AppPreferences> {
 
   Future<void> setArtworkCardArtworkScale(double value) async {
     if (state.artworkCardArtworkScale == value) return;
-    state = state.copyWith(artworkCardArtworkScale: value);
     await _syncPlayerProfiles(
       PlayerScreenMode.artworkCard,
       (p) => p.copyWith(artworkScale: value),
+      state.copyWith(artworkCardArtworkScale: value),
     );
     await ref
         .read(appPreferencesServiceProvider)
@@ -363,11 +366,11 @@ class AppPreferencesNotifier extends Notifier<AppPreferences> {
 
   Future<void> setArtworkCardTextScale(double value) async {
     if (state.artworkCardTextScale == value) return;
-    state = state.copyWith(artworkCardTextScale: value);
     await _syncPlayerProfiles(
       PlayerScreenMode.artworkCard,
       (p) =>
           p.copyWith(titleScale: value, artistScale: value, albumScale: value),
+      state.copyWith(artworkCardTextScale: value),
     );
     await ref
         .read(appPreferencesServiceProvider)
@@ -376,10 +379,10 @@ class AppPreferencesNotifier extends Notifier<AppPreferences> {
 
   Future<void> setArtworkCardVerticalOffset(double value) async {
     if (state.artworkCardVerticalOffset == value) return;
-    state = state.copyWith(artworkCardVerticalOffset: value);
     await _syncPlayerProfiles(
       PlayerScreenMode.artworkCard,
       (p) => p.copyWith(textVerticalOffset: value),
+      state.copyWith(artworkCardVerticalOffset: value),
     );
     await ref
         .read(appPreferencesServiceProvider)
@@ -388,10 +391,10 @@ class AppPreferencesNotifier extends Notifier<AppPreferences> {
 
   Future<void> setArtworkCardArtworkOffset(double value) async {
     if (state.artworkCardArtworkOffset == value) return;
-    state = state.copyWith(artworkCardArtworkOffset: value);
     await _syncPlayerProfiles(
       PlayerScreenMode.artworkCard,
       (p) => p.copyWith(artworkVerticalOffset: value),
+      state.copyWith(artworkCardArtworkOffset: value),
     );
     await ref
         .read(appPreferencesServiceProvider)
@@ -400,10 +403,10 @@ class AppPreferencesNotifier extends Notifier<AppPreferences> {
 
   Future<void> setArtworkCardShowTitle(bool value) async {
     if (state.artworkCardShowTitle == value) return;
-    state = state.copyWith(artworkCardShowTitle: value);
     await _syncPlayerProfiles(
       PlayerScreenMode.artworkCard,
       (p) => p.copyWith(showTitle: value),
+      state.copyWith(artworkCardShowTitle: value),
     );
     await ref
         .read(appPreferencesServiceProvider)
@@ -412,10 +415,10 @@ class AppPreferencesNotifier extends Notifier<AppPreferences> {
 
   Future<void> setArtworkCardShowArtist(bool value) async {
     if (state.artworkCardShowArtist == value) return;
-    state = state.copyWith(artworkCardShowArtist: value);
     await _syncPlayerProfiles(
       PlayerScreenMode.artworkCard,
       (p) => p.copyWith(showArtist: value),
+      state.copyWith(artworkCardShowArtist: value),
     );
     await ref
         .read(appPreferencesServiceProvider)
@@ -424,10 +427,10 @@ class AppPreferencesNotifier extends Notifier<AppPreferences> {
 
   Future<void> setArtworkCardShowAlbum(bool value) async {
     if (state.artworkCardShowAlbum == value) return;
-    state = state.copyWith(artworkCardShowAlbum: value);
     await _syncPlayerProfiles(
       PlayerScreenMode.artworkCard,
       (p) => p.copyWith(showAlbum: value),
+      state.copyWith(artworkCardShowAlbum: value),
     );
     await ref
         .read(appPreferencesServiceProvider)
@@ -436,10 +439,10 @@ class AppPreferencesNotifier extends Notifier<AppPreferences> {
 
   Future<void> setArtworkCardShowFileInfo(bool value) async {
     if (state.artworkCardShowFileInfo == value) return;
-    state = state.copyWith(artworkCardShowFileInfo: value);
     await _syncPlayerProfiles(
       PlayerScreenMode.artworkCard,
       (p) => p.copyWith(showFileInfo: value),
+      state.copyWith(artworkCardShowFileInfo: value),
     );
     await ref
         .read(appPreferencesServiceProvider)
@@ -448,10 +451,10 @@ class AppPreferencesNotifier extends Notifier<AppPreferences> {
 
   Future<void> setArtworkCardShowFrame(bool value) async {
     if (state.artworkCardShowFrame == value) return;
-    state = state.copyWith(artworkCardShowFrame: value);
     await _syncPlayerProfiles(
       PlayerScreenMode.artworkCard,
       (p) => p.copyWith(showFrame: value),
+      state.copyWith(artworkCardShowFrame: value),
     );
     await ref
         .read(appPreferencesServiceProvider)
@@ -468,21 +471,21 @@ class AppPreferencesNotifier extends Notifier<AppPreferences> {
 
   Future<void> setImmersiveTextScale(double value) async {
     if (state.immersiveTextScale == value) return;
-    state = state.copyWith(immersiveTextScale: value);
     await _syncPlayerProfiles(
       PlayerScreenMode.immersive,
       (p) =>
           p.copyWith(titleScale: value, artistScale: value, albumScale: value),
+      state.copyWith(immersiveTextScale: value),
     );
     await ref.read(appPreferencesServiceProvider).setImmersiveTextScale(value);
   }
 
   Future<void> setImmersiveVerticalOffset(double value) async {
     if (state.immersiveVerticalOffset == value) return;
-    state = state.copyWith(immersiveVerticalOffset: value);
     await _syncPlayerProfiles(
       PlayerScreenMode.immersive,
       (p) => p.copyWith(textVerticalOffset: value),
+      state.copyWith(immersiveVerticalOffset: value),
     );
     await ref
         .read(appPreferencesServiceProvider)
@@ -491,10 +494,10 @@ class AppPreferencesNotifier extends Notifier<AppPreferences> {
 
   Future<void> setImmersiveFullViewScale(double value) async {
     if (state.immersiveFullViewScale == value) return;
-    state = state.copyWith(immersiveFullViewScale: value);
     await _syncPlayerProfiles(
       PlayerScreenMode.immersive,
       (p) => p.copyWith(immersiveFullViewScale: value),
+      state.copyWith(immersiveFullViewScale: value),
     );
     await ref
         .read(appPreferencesServiceProvider)
@@ -503,30 +506,30 @@ class AppPreferencesNotifier extends Notifier<AppPreferences> {
 
   Future<void> setImmersiveShowTitle(bool value) async {
     if (state.immersiveShowTitle == value) return;
-    state = state.copyWith(immersiveShowTitle: value);
     await _syncPlayerProfiles(
       PlayerScreenMode.immersive,
       (p) => p.copyWith(showTitle: value),
+      state.copyWith(immersiveShowTitle: value),
     );
     await ref.read(appPreferencesServiceProvider).setImmersiveShowTitle(value);
   }
 
   Future<void> setImmersiveShowArtist(bool value) async {
     if (state.immersiveShowArtist == value) return;
-    state = state.copyWith(immersiveShowArtist: value);
     await _syncPlayerProfiles(
       PlayerScreenMode.immersive,
       (p) => p.copyWith(showArtist: value),
+      state.copyWith(immersiveShowArtist: value),
     );
     await ref.read(appPreferencesServiceProvider).setImmersiveShowArtist(value);
   }
 
   Future<void> setImmersiveShowFileInfo(bool value) async {
     if (state.immersiveShowFileInfo == value) return;
-    state = state.copyWith(immersiveShowFileInfo: value);
     await _syncPlayerProfiles(
       PlayerScreenMode.immersive,
       (p) => p.copyWith(showFileInfo: value),
+      state.copyWith(immersiveShowFileInfo: value),
     );
     await ref
         .read(appPreferencesServiceProvider)
@@ -687,42 +690,42 @@ class AppPreferencesNotifier extends Notifier<AppPreferences> {
 
   Future<void> setLeftActionButton(String value) async {
     if (state.leftActionButton == value) return;
-    state = state.copyWith(leftActionButton: value);
     await _syncAllPlayerProfileActions(
       (p) =>
           p.copyWith(leftAction: PlayerActionButtonX.fromStorageValue(value)),
+      state.copyWith(leftActionButton: value),
     );
     await ref.read(appPreferencesServiceProvider).setLeftActionButton(value);
   }
 
   Future<void> setRightActionButton(String value) async {
     if (state.rightActionButton == value) return;
-    state = state.copyWith(rightActionButton: value);
     await _syncAllPlayerProfileActions(
       (p) =>
           p.copyWith(rightAction: PlayerActionButtonX.fromStorageValue(value)),
+      state.copyWith(rightActionButton: value),
     );
     await ref.read(appPreferencesServiceProvider).setRightActionButton(value);
   }
 
   Future<void> setLeftTopActionButton(String value) async {
     if (state.leftTopActionButton == value) return;
-    state = state.copyWith(leftTopActionButton: value);
     await _syncAllPlayerProfileActions(
       (p) => p.copyWith(
         leftTopAction: PlayerActionButtonX.fromStorageValue(value),
       ),
+      state.copyWith(leftTopActionButton: value),
     );
     await ref.read(appPreferencesServiceProvider).setLeftTopActionButton(value);
   }
 
   Future<void> setRightTopActionButton(String value) async {
     if (state.rightTopActionButton == value) return;
-    state = state.copyWith(rightTopActionButton: value);
     await _syncAllPlayerProfileActions(
       (p) => p.copyWith(
         rightTopAction: PlayerActionButtonX.fromStorageValue(value),
       ),
+      state.copyWith(rightTopActionButton: value),
     );
     await ref
         .read(appPreferencesServiceProvider)

@@ -8658,6 +8658,18 @@
   "@resetToDefaults": {
     "description": "lib/features/settings/screens/orbit_settings_screen.dart:199"
   },
+  "adaptivePlayerLayoutSizeHint": "El 100 % es el tamaño recomendado para tu pantalla.",
+  "@adaptivePlayerLayoutSizeHint": {
+    "description": "Explains what 100 percent means in the adaptive player layout editor."
+  },
+  "resetAllPlayerLayoutsDescription": "Restaura los tamaños y las posiciones recomendados para tu pantalla en ambos modos y orientaciones del reproductor. Se eliminarán tus ajustes de diseño personalizados.",
+  "@resetAllPlayerLayoutsDescription": {
+    "description": "lib/features/player/widgets/player_layout_profile_editor.dart"
+  },
+  "playerLayoutsReset": "Diseños del reproductor restablecidos a los valores predeterminados",
+  "@playerLayoutsReset": {
+    "description": "lib/features/settings/screens/player_layout_settings_screen.dart"
+  },
   "resolution": "Resolución",
   "@resolution": {
     "description": "lib/features/player/widgets/bit_perfect_indicator.dart:560"

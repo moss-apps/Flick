@@ -6562,6 +6562,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get resetToDefaults => '恢复默认';
 
   @override
+  String get adaptivePlayerLayoutSizeHint => '100% 表示适合当前屏幕的推荐大小。';
+
+  @override
+  String get resetAllPlayerLayoutsDescription =>
+      '将两种播放器模式的横屏和竖屏布局恢复为适合当前屏幕的推荐大小和位置。你的自定义布局调整将被清除。';
+
+  @override
+  String get playerLayoutsReset => '播放器布局已恢复默认';
+
+  @override
   String get resolution => '音频分辨率';
 
   @override

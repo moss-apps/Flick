@@ -11,6 +11,7 @@ import 'package:flick/core/utils/adaptive_layout.dart';
 import 'package:flick/core/utils/duration_format.dart';
 import 'package:flick/core/utils/responsive.dart';
 import 'package:flick/data/repositories/song_repository.dart';
+import 'package:flick/features/player/widgets/adaptive_player_layout.dart';
 import 'package:flick/features/player/widgets/ambient_background.dart';
 import 'package:flick/features/player/widgets/audio_visualizer.dart';
 import 'package:flick/features/player/widgets/diffuse_wallpaper_background.dart';
@@ -34,6 +35,7 @@ import 'package:flick/models/player_screen_mode.dart';
 import 'package:flick/models/player_action_button.dart';
 import 'package:flick/models/player_layout_profile.dart';
 import 'package:flick/models/song.dart';
+import 'package:flick/services/app_preferences_service.dart';
 import 'package:flick/services/player_service.dart';
 import 'package:flick/services/external_playback_service.dart';
 import 'package:flick/services/favorites_service.dart';
@@ -102,6 +104,7 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
   bool _isCdMode = false;
   bool _isVisualizationMode = false;
   bool _isImmersiveFullView = false;
+  bool _isAdjustingPlayerLayout = false;
   bool _isCarouselDragging = false;
   PlayerScreenMode _playerScreenMode = PlayerScreenMode.immersive;
   int _immersiveAutoFullViewDelaySeconds = 0;
@@ -226,7 +229,19 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
   }
 
   bool get _canUseImmersiveFullView =>
-      _playerScreenMode == PlayerScreenMode.immersive && !_isLyricsMode;
+      _playerScreenMode == PlayerScreenMode.immersive &&
+      !_isLyricsMode &&
+      !_isAdjustingPlayerLayout;
+
+  void _setPlayerLayoutAdjusting(bool adjusting) {
+    if (_isAdjustingPlayerLayout == adjusting) return;
+    _isAdjustingPlayerLayout = adjusting;
+    if (adjusting) {
+      _immersiveFullViewTimer?.cancel();
+    } else {
+      _refreshImmersiveFullViewTimer();
+    }
+  }
 
   void _refreshImmersiveFullViewTimer() {
     _immersiveFullViewTimer?.cancel();
@@ -468,6 +483,21 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
     );
   }
 
+  bool _usesSideLayout(BuildContext context, [PlayerLayoutProfile? profile]) {
+    final size = MediaQuery.sizeOf(context);
+    final activeProfile =
+        profile ??
+        ref
+            .read(appPreferencesProvider)
+            .playerLayoutProfileFor(
+              _playerScreenMode,
+              PlayerLayoutOrientation.forSize(size),
+            );
+    return activeProfile.usesAdaptiveSizing
+        ? PlayerLayoutMetrics.useSideLayout(size, MediaQuery.paddingOf(context))
+        : AdaptiveLayout.usePlayerSideLayout(size);
+  }
+
   void _handleImmersiveSceneTap(
     Offset globalPosition, {
     required ImmersiveBackgroundStyle backgroundStyle,
@@ -475,7 +505,7 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
   }) {
     if (_playerScreenMode != PlayerScreenMode.immersive) return;
     final size = MediaQuery.sizeOf(context);
-    final isSideLayout = AdaptiveLayout.usePlayerSideLayout(size);
+    final isSideLayout = _usesSideLayout(context);
     if (isSideLayout) {
       // Landscape background taps must not replace the cover. Only the
       // artwork itself expands (see _handleLandscapeArtworkTap); while in the
@@ -530,7 +560,7 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
         _isImmersiveFullView) {
       return;
     }
-    if (!AdaptiveLayout.usePlayerSideLayout(MediaQuery.sizeOf(context))) {
+    if (!_usesSideLayout(context)) {
       return;
     }
     _startLandscapeArtworkFlight(
@@ -550,7 +580,7 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
     if (_playerScreenMode != PlayerScreenMode.immersive ||
         backgroundStyle != ImmersiveBackgroundStyle.fluid ||
         _isLyricsMode ||
-        AdaptiveLayout.usePlayerSideLayout(MediaQuery.sizeOf(context))) {
+        _usesSideLayout(context)) {
       return;
     }
     final currentSong = _playerService.currentSongNotifier.value;
@@ -588,7 +618,7 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
             _isImmersiveFullView ||
             _playerScreenMode != PlayerScreenMode.immersive ||
             _isLyricsMode ||
-            AdaptiveLayout.usePlayerSideLayout(MediaQuery.sizeOf(context)) ||
+            _usesSideLayout(context) ||
             ImmersiveBackgroundStyleX.fromStorageValue(
                   ref.read(appPreferencesProvider).immersiveBackgroundStyle,
                 ) !=
@@ -1290,10 +1320,12 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
     Song song,
     Color? albumColor,
     AlbumColorMode albumColorMode,
-    dynamic appPrefs, {
+    AppPreferences appPrefs, {
     bool compact = false,
     PlayerLayoutProfile? layoutProfile,
   }) {
+    final adaptive = layoutProfile?.usesAdaptiveSizing ?? false;
+    final fitChip = compact || adaptive;
     final gap = compact ? 8.0 : context.responsive(8.0, 10.0, 12.0);
     final leftAction =
         layoutProfile?.leftAction ??
@@ -1313,7 +1345,9 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
         leftTopAction == PlayerActionButton.queue ||
         rightTopAction == PlayerActionButton.queue;
     return Padding(
-      padding: compact
+      padding: adaptive
+          ? PlayerLayoutMetrics.chromePadding(compact: compact)
+          : compact
           ? EdgeInsets.zero
           : EdgeInsets.symmetric(
               horizontal: context.responsive(8.0, 12.0, 16.0),
@@ -1327,6 +1361,7 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
             albumColor: albumColor,
             albumColorMode: albumColorMode,
             compact: compact,
+            minimumTouchTarget: adaptive,
             tooltip: l10n.close,
             onTap: () => _close(context),
           ),
@@ -1356,8 +1391,8 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
                     fallback: context.l10n.isFilipino
                         ? context.l10n.playingLabel
                         : l10n.nowPlaying,
-                    maxLines: compact ? 1 : null,
-                    overflow: compact ? TextOverflow.ellipsis : null,
+                    maxLines: fitChip ? 1 : null,
+                    overflow: fitChip ? TextOverflow.ellipsis : null,
                     style: TextStyle(
                       fontFamily: 'GoogleSansFlex',
                       fontSize: compact
@@ -1368,7 +1403,7 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
                       letterSpacing: compact ? 0.4 : 0.8,
                     ),
                   );
-                  final nowPlayingContent = fromLocker && !compact
+                  final nowPlayingContent = fromLocker && !compact && !adaptive
                       ? Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -1391,6 +1426,7 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
                           count: upNext.length,
                           highlighted: hasQueue,
                           compact: compact,
+                          fitToWidth: fitChip,
                         )
                       : null;
                   final chip = AnimatedContainer(
@@ -1417,13 +1453,13 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        if (compact)
+                        if (fitChip)
                           Flexible(flex: 3, child: nowPlayingContent)
                         else
                           nowPlayingContent,
                         if (badge != null) ...[
                           SizedBox(width: compact ? 6 : gap),
-                          if (compact)
+                          if (fitChip)
                             Flexible(flex: 2, child: badge)
                           else
                             badge,
@@ -1441,7 +1477,10 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
             mainAxisSize: MainAxisSize.min,
             children: [
               if (song.isFromLocker) ...[
-                _buildReturnToLockerButton(context, compact: compact),
+                _buildReturnToLockerButton(
+                  context,
+                  compact: compact || adaptive,
+                ),
                 SizedBox(width: gap),
               ],
               _buildChromeButton(
@@ -1450,6 +1489,7 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
                 albumColor: albumColor,
                 albumColorMode: albumColorMode,
                 compact: compact,
+                minimumTouchTarget: adaptive,
                 tooltip: l10n.moreActions,
                 onTap: () => SongActionsSheet.show(
                   context,
@@ -1464,6 +1504,7 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
                     currentMode: _playerScreenMode,
                     onModeChanged: _setPlayerScreenMode,
                     song: _playerService.currentSongNotifier.value,
+                    onAdjustmentActiveChanged: _setPlayerLayoutAdjusting,
                   ),
                   navigation: _navigation,
                 ),
@@ -1541,14 +1582,15 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
     required int count,
     required bool highlighted,
     required bool compact,
+    required bool fitToWidth,
   }) {
     final label = count > 0
         ? l10n.englishForFilipino.queue2(count)
         : l10n.englishForFilipino.queue;
     final text = Text(
       compact ? '$count' : label,
-      maxLines: compact ? 1 : null,
-      overflow: compact ? TextOverflow.ellipsis : null,
+      maxLines: fitToWidth ? 1 : null,
+      overflow: fitToWidth ? TextOverflow.ellipsis : null,
       style: TextStyle(
         fontFamily: 'GoogleSansFlex',
         fontSize: compact ? 10 : context.responsive(10.0, 11.0, 12.0),
@@ -1583,7 +1625,7 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
           ),
           if (!compact || count > 0) ...[
             SizedBox(width: compact ? 4 : context.responsive(4.0, 5.0, 6.0)),
-            if (compact) Flexible(child: text) else text,
+            if (fitToWidth) Flexible(child: text) else text,
           ],
         ],
       ),
@@ -1600,14 +1642,15 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
     Color? albumColor,
     AlbumColorMode? albumColorMode,
     bool compact = false,
+    bool minimumTouchTarget = false,
     String? tooltip,
   }) {
     final surfaceColor = (albumColor != null && albumColorMode != null)
         ? albumSurface(albumColor, albumColorMode.surfaceBlend)
         : const Color(0xFF121212);
     return Container(
-      width: compact ? 48 : null,
-      height: compact ? 48 : null,
+      width: compact || minimumTouchTarget ? 48 : null,
+      height: compact || minimumTouchTarget ? 48 : null,
       decoration: BoxDecoration(
         color: surfaceColor.withValues(alpha: 0.7),
         shape: BoxShape.circle,
@@ -1789,7 +1832,7 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
   Widget _buildPlayerBody(
     BuildContext context,
     Song song,
-    dynamic appPrefs,
+    AppPreferences appPrefs,
     AlbumColorMode colorMode,
     Color? albumColor,
     String visStyle,
@@ -1801,11 +1844,11 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
     bool artworkCardFluidEnabled,
   ) {
     final size = MediaQuery.sizeOf(context);
-    final isSideLayout = AdaptiveLayout.usePlayerSideLayout(size);
-    final PlayerLayoutProfile profile = appPrefs.playerLayoutProfileFor(
+    final profile = appPrefs.playerLayoutProfileFor(
       _playerScreenMode,
       PlayerLayoutOrientation.forSize(size),
     );
+    final isSideLayout = _usesSideLayout(context, profile);
     final stageSide = profile.artworkSide;
     final lyricsOnStage =
         _isLyricsMode &&
@@ -1875,6 +1918,88 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
     Widget fileInfoBuilder(Song s, bool lm, PlayerScreenMode mode) =>
         buildActionRow(s, lm, mode);
 
+    Widget buildStackedStage({bool fullView = false}) {
+      return ValueListenableBuilder<List<Song>>(
+        valueListenable: _playerService.upNextNotifier,
+        builder: (context, upNext, _) => ValueListenableBuilder<int>(
+          valueListenable: _playerService.currentIndexNotifier,
+          builder: (context, index, _) {
+            final previous = _playerService.peekPrevious;
+            final next = _playerService.peekNext;
+            final nextArt = next?.albumArt;
+            if (!fullView && nextArt != null && nextArt.isNotEmpty) {
+              final media = MediaQuery.sizeOf(context);
+              final dpr = MediaQuery.devicePixelRatioOf(context);
+              // Avoid decoding full-resolution originals for the peek.
+              final target = (media.longestSide * dpr * 1.12).round().clamp(
+                256,
+                4096,
+              );
+              precacheImage(
+                BoundedArtworkImage(
+                  path: nextArt,
+                  maxWidth: target,
+                  maxHeight: target,
+                ),
+                context,
+                onError: (_, __) {},
+              );
+            }
+            return SongStageCarousel(
+              key: _carouselKey,
+              currentSong: song,
+              prevSong: previous,
+              nextSong: next,
+              enabled: !_isRotationActive,
+              onDragStateChanged: (dragging) => _isCarouselDragging = dragging,
+              onNext: _handleCarouselNext,
+              onPrevious: _handleCarouselPrevious,
+              stageBuilder: (s) {
+                final isCurrent = s.id == song.id;
+                return SongStage(
+                  song: s,
+                  lyricsMode: _isLyricsMode,
+                  visualizationMode: visualizationMode,
+                  immersiveFullView: fullView,
+                  playerScreenMode: _playerScreenMode,
+                  albumColorMode: colorMode,
+                  albumColor: albumColor,
+                  playerService: _playerService,
+                  lyricsService: _lyricsService,
+                  positionNotifier: isCurrent
+                      ? _throttledPositionNotifier
+                      : _zeroPosition,
+                  formatDuration: formatDuration,
+                  onNavigateToArtistDetail: (s) =>
+                      _navigation.openArtistFromSong(context, s),
+                  onNavigateToAlbumDetail: (s) =>
+                      _navigation.openAlbumFromSong(context, s),
+                  buildFileInfoRow: fileInfoBuilder,
+                  fileInfoRowVisible: fullView,
+                  visualizerAnimationStyle: visStyle,
+                  visualizerFrequencyMode: visFreq,
+                  visualizerMovementMode: visMove,
+                  layoutProfile: profile,
+                  onRotationEnabledChanged: _setRotationActive,
+                  cdMode: _isCdMode,
+                  onCdChanged: _setCdMode,
+                  onArtworkDoubleTapPrevious: _handleArtworkDoubleTapPrevious,
+                  onArtworkDoubleTapNext: _handleArtworkDoubleTapNext,
+                  onToggleLyrics: () => _setLyricsMode(!_isLyricsMode),
+                  onArtworkLongPress: fullView
+                      ? null
+                      : () => _setLyricsMode(true),
+                  showWaveform: false,
+                  motionArtEnabled: !fullView || isCurrent,
+                  active: isCurrent,
+                );
+              },
+            );
+          },
+        ),
+      );
+    }
+
     // Overlay shows over the stage's reserved invisible row slot.
     final showPinnedActionRow = _playerScreenMode == PlayerScreenMode.immersive
         ? (profile.showFileInfo && !_isLyricsMode)
@@ -1921,90 +2046,25 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
 
     if (showImmersiveFullView) {
       // Minimal bottom card — no top chrome, no pinned controls
+      final stage = buildStackedStage(fullView: true);
       return Stack(
         children: [
           Positioned.fill(child: background),
           SafeArea(
-            child: ValueListenableBuilder<List<Song>>(
-              valueListenable: _playerService.upNextNotifier,
-              builder: (context, upNext, _) {
-                return ValueListenableBuilder<int>(
-                  valueListenable: _playerService.currentIndexNotifier,
-                  builder: (context, idx, _) {
-                    final prev = _playerService.peekPrevious;
-                    final next = _playerService.peekNext;
-                    return SongStageCarousel(
-                      key: _carouselKey,
-                      currentSong: song,
-                      prevSong: prev,
-                      nextSong: next,
-                      enabled: !_isRotationActive,
-                      onDragStateChanged: (v) => _isCarouselDragging = v,
-                      onNext: _handleCarouselNext,
-                      onPrevious: _handleCarouselPrevious,
-                      stageBuilder: (s) {
-                        final isCurrent = s.id == song.id;
-                        return SongStage(
-                          song: s,
-                          lyricsMode: _isLyricsMode,
-                          visualizationMode: visualizationMode,
-                          immersiveFullView: true,
-                          playerScreenMode: _playerScreenMode,
-                          albumColorMode: colorMode,
-                          albumColor: albumColor,
-                          playerService: _playerService,
-                          lyricsService: _lyricsService,
-                          positionNotifier: isCurrent
-                              ? _throttledPositionNotifier
-                              : _zeroPosition,
-                          formatDuration: formatDuration,
-                          onNavigateToArtistDetail: (s) =>
-                              _navigation.openArtistFromSong(context, s),
-                          onNavigateToAlbumDetail: (s) =>
-                              _navigation.openAlbumFromSong(context, s),
-                          buildFileInfoRow: fileInfoBuilder,
-                          visualizerAnimationStyle: visStyle,
-                          visualizerFrequencyMode: visFreq,
-                          visualizerMovementMode: visMove,
-                          artworkCardArtworkScale:
-                              appPrefs.artworkCardArtworkScale,
-                          artworkCardTextScale: appPrefs.artworkCardTextScale,
-                          artworkCardVerticalOffset:
-                              appPrefs.artworkCardVerticalOffset,
-                          artworkCardArtworkOffset:
-                              appPrefs.artworkCardArtworkOffset,
-                          artworkCardShowTitle: appPrefs.artworkCardShowTitle,
-                          artworkCardShowArtist: appPrefs.artworkCardShowArtist,
-                          artworkCardShowAlbum: appPrefs.artworkCardShowAlbum,
-                          artworkCardShowFileInfo:
-                              appPrefs.artworkCardShowFileInfo,
-                          artworkCardShowFrame: appPrefs.artworkCardShowFrame,
-                          immersiveTextScale: appPrefs.immersiveTextScale,
-                          immersiveVerticalOffset:
-                              appPrefs.immersiveVerticalOffset,
-                          immersiveFullViewScale:
-                              appPrefs.immersiveFullViewScale,
-                          immersiveShowTitle: appPrefs.immersiveShowTitle,
-                          immersiveShowArtist: appPrefs.immersiveShowArtist,
-                          immersiveShowFileInfo: appPrefs.immersiveShowFileInfo,
-                          layoutProfile: profile,
-                          onRotationEnabledChanged: _setRotationActive,
-                          cdMode: _isCdMode,
-                          onCdChanged: _setCdMode,
-                          onArtworkDoubleTapPrevious:
-                              _handleArtworkDoubleTapPrevious,
-                          onArtworkDoubleTapNext: _handleArtworkDoubleTapNext,
-                          onToggleLyrics: () => _setLyricsMode(!_isLyricsMode),
-                          showWaveform: false,
-                          motionArtEnabled: isCurrent,
-                          active: isCurrent,
-                        );
-                      },
-                    );
-                  },
-                );
-              },
-            ),
+            child: profile.usesAdaptiveSizing
+                ? LayoutBuilder(
+                    builder: (context, constraints) => PlayerLayoutMetrics(
+                      size: Size(
+                        math.min(
+                          AdaptiveStackedPlayer.maxWidth,
+                          constraints.maxWidth,
+                        ),
+                        constraints.maxHeight,
+                      ),
+                      child: stage,
+                    ),
+                  )
+                : stage,
           ),
         ],
       );
@@ -2040,6 +2100,65 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
       );
     }
 
+    if (profile.usesAdaptiveSizing) {
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          background,
+          SafeArea(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final compact = PlayerLayoutMetrics.compactChrome(
+                  constraints.biggest,
+                  MediaQuery.textScalerOf(context),
+                );
+                return AdaptiveStackedPlayer(
+                  header: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Uac2ErrorNotification(),
+                      _buildTopChrome(
+                        context,
+                        song,
+                        albumColor,
+                        colorMode,
+                        appPrefs,
+                        compact: compact,
+                        layoutProfile: profile,
+                      ),
+                    ],
+                  ),
+                  stage: buildStackedStage(),
+                  minimumStageHeight: AdaptiveStackedPlayer.stageMinimum(
+                    lyrics: _isLyricsMode,
+                    artwork: _playerScreenMode == PlayerScreenMode.artworkCard,
+                  ),
+                  actions: showPinnedActionRow
+                      ? AdaptivePlayerActions(
+                          profile: profile,
+                          child: buildActionRow(
+                            song,
+                            _isLyricsMode,
+                            _playerScreenMode,
+                          ),
+                        )
+                      : null,
+                  playback: _buildAdaptivePlayback(
+                    context,
+                    song,
+                    colorMode,
+                    albumColor,
+                    profile,
+                    compact: compact,
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      );
+    }
+
     // Default: pinned top chrome + sliding stage + pinned controls
     return Stack(
       children: [
@@ -2060,127 +2179,7 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
               Expanded(
                 child: Stack(
                   children: [
-                    Positioned.fill(
-                      child: ValueListenableBuilder<List<Song>>(
-                        valueListenable: _playerService.upNextNotifier,
-                        builder: (context, upNext, _) {
-                          return ValueListenableBuilder<int>(
-                            valueListenable:
-                                _playerService.currentIndexNotifier,
-                            builder: (context, idx, _) {
-                              final prev = _playerService.peekPrevious;
-                              final next = _playerService.peekNext;
-                              // Precache adjacent artwork for buttery peek
-                              final nextArt = next?.albumArt;
-                              if (nextArt != null && nextArt.isNotEmpty) {
-                                // Bound the peek preload like the visible cover;
-                                // full-res originals can be tens of megabytes.
-                                final media = MediaQuery.sizeOf(context);
-                                final dpr = MediaQuery.devicePixelRatioOf(
-                                  context,
-                                );
-                                final target = (media.longestSide * dpr * 1.12)
-                                    .round()
-                                    .clamp(256, 4096);
-                                precacheImage(
-                                  BoundedArtworkImage(
-                                    path: nextArt,
-                                    maxWidth: target,
-                                    maxHeight: target,
-                                  ),
-                                  context,
-                                  onError: (_, __) {},
-                                );
-                              }
-                              return SongStageCarousel(
-                                key: _carouselKey,
-                                currentSong: song,
-                                prevSong: prev,
-                                nextSong: next,
-                                enabled: !_isRotationActive,
-                                onDragStateChanged: (v) =>
-                                    _isCarouselDragging = v,
-                                onNext: _handleCarouselNext,
-                                onPrevious: _handleCarouselPrevious,
-                                stageBuilder: (s) {
-                                  final isCurrent = s.id == song.id;
-                                  return SongStage(
-                                    song: s,
-                                    lyricsMode: _isLyricsMode,
-                                    visualizationMode: visualizationMode,
-                                    immersiveFullView: false,
-                                    playerScreenMode: _playerScreenMode,
-                                    albumColorMode: colorMode,
-                                    albumColor: albumColor,
-                                    playerService: _playerService,
-                                    lyricsService: _lyricsService,
-                                    positionNotifier: isCurrent
-                                        ? _throttledPositionNotifier
-                                        : _zeroPosition,
-                                    formatDuration: formatDuration,
-                                    onNavigateToArtistDetail: (s) => _navigation
-                                        .openArtistFromSong(context, s),
-                                    onNavigateToAlbumDetail: (s) => _navigation
-                                        .openAlbumFromSong(context, s),
-                                    buildFileInfoRow: fileInfoBuilder,
-                                    fileInfoRowVisible: false,
-                                    visualizerAnimationStyle: visStyle,
-                                    visualizerFrequencyMode: visFreq,
-                                    visualizerMovementMode: visMove,
-                                    motionArtEnabled: isCurrent,
-                                    artworkCardArtworkScale:
-                                        appPrefs.artworkCardArtworkScale,
-                                    artworkCardTextScale:
-                                        appPrefs.artworkCardTextScale,
-                                    artworkCardVerticalOffset:
-                                        appPrefs.artworkCardVerticalOffset,
-                                    artworkCardArtworkOffset:
-                                        appPrefs.artworkCardArtworkOffset,
-                                    artworkCardShowTitle:
-                                        appPrefs.artworkCardShowTitle,
-                                    artworkCardShowArtist:
-                                        appPrefs.artworkCardShowArtist,
-                                    artworkCardShowAlbum:
-                                        appPrefs.artworkCardShowAlbum,
-                                    artworkCardShowFileInfo:
-                                        appPrefs.artworkCardShowFileInfo,
-                                    artworkCardShowFrame:
-                                        appPrefs.artworkCardShowFrame,
-                                    immersiveTextScale:
-                                        appPrefs.immersiveTextScale,
-                                    immersiveVerticalOffset:
-                                        appPrefs.immersiveVerticalOffset,
-                                    immersiveFullViewScale:
-                                        appPrefs.immersiveFullViewScale,
-                                    immersiveShowTitle:
-                                        appPrefs.immersiveShowTitle,
-                                    immersiveShowArtist:
-                                        appPrefs.immersiveShowArtist,
-                                    immersiveShowFileInfo:
-                                        appPrefs.immersiveShowFileInfo,
-                                    layoutProfile: profile,
-                                    onRotationEnabledChanged:
-                                        _setRotationActive,
-                                    cdMode: _isCdMode,
-                                    onCdChanged: _setCdMode,
-                                    onArtworkDoubleTapPrevious:
-                                        _handleArtworkDoubleTapPrevious,
-                                    onArtworkDoubleTapNext:
-                                        _handleArtworkDoubleTapNext,
-                                    onToggleLyrics: () =>
-                                        _setLyricsMode(!_isLyricsMode),
-                                    onArtworkLongPress: () =>
-                                        _setLyricsMode(true),
-                                    showWaveform: false,
-                                    active: isCurrent,
-                                  );
-                                },
-                              );
-                            },
-                          );
-                        },
-                      ),
-                    ),
+                    Positioned.fill(child: buildStackedStage()),
                     if (showPinnedActionRow)
                       Align(
                         alignment: Alignment.bottomCenter,
@@ -2365,6 +2364,71 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
   /// Short side panes keep the seek strip above the elapsed/duration labels
   /// and spread the transport across the pane. Taller panes keep the full
   /// stacked arrangement with the labels inside [PlayerControls].
+  Widget _buildPlaybackTime(
+    Song song,
+    PlayerLayoutProfile profile, {
+    required double horizontalPadding,
+  }) {
+    return ValueListenableBuilder<Duration>(
+      valueListenable: _throttledPositionNotifier,
+      builder: (context, position, _) => ValueListenableBuilder<Duration>(
+        valueListenable: _playerService.durationNotifier,
+        builder: (context, engineDuration, _) => PlaybackTimeLabels(
+          position: position,
+          duration: engineDuration.inMilliseconds > 0
+              ? engineDuration
+              : song.duration,
+          formatDuration: formatDuration,
+          horizontalPadding: horizontalPadding,
+          textScale: profile.timeTextScale,
+          timeMode: profile.timeMode,
+          durationFormatMode: profile.durationFormat,
+          widthFactor: profile.progressWidthScale,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAdaptivePlayback(
+    BuildContext context,
+    Song song,
+    AlbumColorMode colorMode,
+    Color? albumColor,
+    PlayerLayoutProfile profile, {
+    required bool compact,
+    bool sidePane = false,
+    bool hideWaveform = false,
+  }) {
+    return AdaptivePlayerPlayback(
+      profile: profile,
+      waveform: hideWaveform
+          ? null
+          : _buildPinnedWaveform(
+              context,
+              song,
+              _playerScreenMode,
+              horizontalPadding: 0,
+              layoutProfile: profile,
+              compactArrow: compact || sidePane,
+            ),
+      timeLabels: _buildPlaybackTime(song, profile, horizontalPadding: 0),
+      transport: PlayerControls(
+        playerService: _playerService,
+        formatDuration: formatDuration,
+        currentSong: song,
+        positionNotifier: _throttledPositionNotifier,
+        onPrevious: _animateToPreviousSong,
+        onNext: _animateToNextSong,
+        albumColorMode: colorMode,
+        albumColor: albumColor,
+        showTimeLabels: false,
+        compact: compact,
+        spreadButtons: sidePane && compact,
+        layoutProfile: profile,
+      ),
+    );
+  }
+
   Widget _buildLandscapePlayback(
     BuildContext context,
     Song song,
@@ -2376,31 +2440,6 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
     bool hideWaveform = false,
   }) {
     final profile = layoutProfile ?? const PlayerLayoutProfile();
-    Widget timeLabels() {
-      return ValueListenableBuilder<Duration>(
-        valueListenable: _throttledPositionNotifier,
-        builder: (context, position, _) {
-          return ValueListenableBuilder<Duration>(
-            valueListenable: _playerService.durationNotifier,
-            builder: (context, engineDuration, _) {
-              final duration = engineDuration.inMilliseconds > 0
-                  ? engineDuration
-                  : song.duration;
-              return PlaybackTimeLabels(
-                position: position,
-                duration: duration,
-                formatDuration: formatDuration,
-                horizontalPadding: 4,
-                textScale: profile.timeTextScale,
-                timeMode: profile.timeMode,
-                durationFormatMode: profile.durationFormat,
-                widthFactor: profile.progressWidthScale,
-              );
-            },
-          );
-        },
-      );
-    }
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -2416,10 +2455,10 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
           ),
         if (sideCompact) ...[
           SizedBox(height: 2 + profile.timeTopSpacing),
-          timeLabels(),
+          _buildPlaybackTime(song, profile, horizontalPadding: 4),
         ] else if (_isLyricsMode) ...[
           SizedBox(height: 6 + profile.timeTopSpacing),
-          timeLabels(),
+          _buildPlaybackTime(song, profile, horizontalPadding: 4),
         ],
         SizedBox(
           height:
@@ -2450,7 +2489,7 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
   Widget _buildLandscapeLayout(
     BuildContext context,
     Song song,
-    dynamic appPrefs,
+    AppPreferences appPrefs,
     AlbumColorMode colorMode,
     Color? albumColor,
     String visStyle,
@@ -2464,6 +2503,7 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
   ) {
     final isArtwork = _playerScreenMode == PlayerScreenMode.artworkCard;
     final showActions = profile.showFileInfo;
+    final adaptive = profile.usesAdaptiveSizing;
     final lyricsOnStage =
         _isLyricsMode &&
         profile.lyricsPlacement == PlayerLyricsPlacement.albumArt;
@@ -2599,13 +2639,20 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
                 final compactControls =
                     sideCompact ||
                     (!isArtwork && MediaQuery.sizeOf(context).height < 500);
+                final compactChrome =
+                    sideCompact ||
+                    (adaptive &&
+                        PlayerLayoutMetrics.compactChrome(
+                          constraints.biggest,
+                          MediaQuery.textScalerOf(context),
+                        ));
                 final topChrome = _buildTopChrome(
                   context,
                   song,
                   albumColor,
                   colorMode,
                   appPrefs,
-                  compact: sideCompact,
+                  compact: compactChrome,
                   layoutProfile: profile,
                 );
                 final layout = LandscapePlayerLayout(
@@ -2613,8 +2660,11 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
                   stageSide: stageSide,
                   artworkCard: isArtwork,
                   lyricsMode: lyricsOnStage,
+                  adaptive: adaptive,
                   compactHeader: sideCompact ? topChrome : null,
-                  contentOffset: isArtwork ? profile.textVerticalOffset : 0.0,
+                  contentOffset: isArtwork || adaptive
+                      ? profile.textVerticalOffset
+                      : 0.0,
                   actionsTopSpacing: profile.actionsTopSpacing,
                   playbackTopSpacing: lyricsInControls
                       ? 0
@@ -2665,7 +2715,7 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
                           immersiveShowTitle: appPrefs.immersiveShowTitle,
                           immersiveShowArtist: appPrefs.immersiveShowArtist,
                           immersiveShowFileInfo: appPrefs.immersiveShowFileInfo,
-                          layoutProfile: footerSpacingScale == 1.0
+                          layoutProfile: adaptive || footerSpacingScale == 1.0
                               ? profile
                               : profile.copyWith(
                                   timeTopSpacing:
@@ -2700,18 +2750,34 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
                         )
                       : null,
                   actions: showActions && !lyricsInControls
-                      ? actionRowBuilder(song)
+                      ? (adaptive
+                            ? AdaptivePlayerActions(
+                                profile: profile,
+                                child: actionRowBuilder(song),
+                              )
+                            : actionRowBuilder(song))
                       : null,
-                  playback: _buildLandscapePlayback(
-                    context,
-                    song,
-                    colorMode,
-                    albumColor,
-                    sideCompact: sideCompact,
-                    compactControls: compactControls,
-                    layoutProfile: profile,
-                    hideWaveform: lyricsInControls,
-                  ),
+                  playback: adaptive
+                      ? _buildAdaptivePlayback(
+                          context,
+                          song,
+                          colorMode,
+                          albumColor,
+                          profile,
+                          compact: sideCompact,
+                          sidePane: true,
+                          hideWaveform: lyricsInControls,
+                        )
+                      : _buildLandscapePlayback(
+                          context,
+                          song,
+                          colorMode,
+                          albumColor,
+                          sideCompact: sideCompact,
+                          compactControls: compactControls,
+                          layoutProfile: profile,
+                          hideWaveform: lyricsInControls,
+                        ),
                 );
                 return Column(
                   children: [

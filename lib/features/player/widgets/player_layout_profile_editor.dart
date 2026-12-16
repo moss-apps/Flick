@@ -2,9 +2,36 @@ import 'package:flutter/material.dart';
 
 import 'package:flick/features/settings/widgets/settings_widgets.dart';
 import 'package:flick/l10n/english_l10n.dart';
+import 'package:flick/widgets/common/flick_dialog.dart';
+import 'package:flick/widgets/common/flick_snackbar.dart';
 import 'package:flick/models/player_action_button.dart';
 import 'package:flick/models/player_layout_profile.dart';
 import 'package:flick/models/player_screen_mode.dart';
+
+Future<void> confirmResetAllPlayerLayouts(
+  BuildContext context,
+  Future<void> Function() reset,
+) async {
+  final confirmed = await FlickDialogs.confirm(
+    context,
+    title: l10n.resetToDefaults,
+    message: l10n.resetAllPlayerLayoutsDescription,
+    confirmLabel: l10n.reset,
+    icon: Icons.restart_alt_rounded,
+  );
+  if (!confirmed || !context.mounted) return;
+  String message;
+  try {
+    await reset();
+    message = l10n.playerLayoutsReset;
+  } catch (_) {
+    message = l10n.failedToSave;
+  }
+  if (!context.mounted) return;
+  ScaffoldMessenger.maybeOf(
+    context,
+  )?.showFlickSnackBar(SnackBar(content: Text(message)));
+}
 
 /// Shared editor for one player layout profile.
 ///
@@ -17,19 +44,26 @@ class PlayerLayoutProfileEditor extends StatelessWidget {
     required this.mode,
     required this.orientation,
     required this.onChanged,
-    required this.onReset,
     this.inlineActionChips = false,
+    this.activeSliderId,
+    this.onSliderInteractionStart,
+    this.onSliderInteractionEnd,
   });
 
   final PlayerLayoutProfile profile;
   final PlayerScreenMode mode;
   final PlayerLayoutOrientation orientation;
   final ValueChanged<PlayerLayoutProfile> onChanged;
-  final VoidCallback onReset;
 
   /// The sheet keeps quick actions in plain sight as chips; Settings opens a
   /// dedicated picker page per slot so the list does not dominate the page.
   final bool inlineActionChips;
+
+  /// Slider label currently being dragged, used by the player sheet to keep
+  /// that control readable while the rest of the sheet fades away.
+  final String? activeSliderId;
+  final ValueChanged<String>? onSliderInteractionStart;
+  final ValueChanged<String>? onSliderInteractionEnd;
 
   bool get _isArtwork => mode == PlayerScreenMode.artworkCard;
 
@@ -45,6 +79,14 @@ class PlayerLayoutProfileEditor extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
+        if (profile.usesAdaptiveSizing)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Text(
+              l10n.adaptivePlayerLayoutSizeHint,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
         if (orientation == PlayerLayoutOrientation.landscape) ...[
           _choiceRow(
             l10n.artworkSide,
@@ -74,15 +116,6 @@ class PlayerLayoutProfileEditor extends StatelessWidget {
         const SizedBox(height: 14),
         _sectionTitle('Vertical spacing'),
         _buildSpacingSection(),
-        const SizedBox(height: 14),
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: TextButton.icon(
-            onPressed: onReset,
-            icon: const Icon(Icons.restart_alt_rounded, size: 18),
-            label: Text(l10n.reset),
-          ),
-        ),
       ],
     );
   }
@@ -305,7 +338,10 @@ class PlayerLayoutProfileEditor extends StatelessWidget {
           0,
           24,
           12,
-          _dp(profile.actionSpacing),
+          _spacing(
+            profile.actionSpacing,
+            PlayerLayoutProfile.defaultActionSpacing,
+          ),
           (value) => _update(profile.copyWith(actionSpacing: value)),
         ),
         _sliderRow(
@@ -495,7 +531,10 @@ class PlayerLayoutProfileEditor extends StatelessWidget {
           0,
           40,
           20,
-          _dp(profile.controlsSpacing),
+          _spacing(
+            profile.controlsSpacing,
+            PlayerLayoutProfile.defaultControlsSpacing,
+          ),
           (value) => _update(profile.copyWith(controlsSpacing: value)),
         ),
         _choiceRow<PlayerControlsAlignment>(
@@ -530,7 +569,7 @@ class PlayerLayoutProfileEditor extends StatelessWidget {
             0,
             64,
             32,
-            _dp(profile.artworkTopSpacing),
+            _spacing(profile.artworkTopSpacing),
             (value) => _update(profile.copyWith(artworkTopSpacing: value)),
           ),
         _sliderRow(
@@ -539,7 +578,7 @@ class PlayerLayoutProfileEditor extends StatelessWidget {
           0,
           64,
           32,
-          _dp(profile.titleTopSpacing),
+          _spacing(profile.titleTopSpacing),
           (value) => _update(profile.copyWith(titleTopSpacing: value)),
         ),
         _sliderRow(
@@ -548,7 +587,7 @@ class PlayerLayoutProfileEditor extends StatelessWidget {
           0,
           64,
           32,
-          _dp(profile.artistTopSpacing),
+          _spacing(profile.artistTopSpacing),
           (value) => _update(profile.copyWith(artistTopSpacing: value)),
         ),
         _sliderRow(
@@ -557,7 +596,7 @@ class PlayerLayoutProfileEditor extends StatelessWidget {
           0,
           64,
           32,
-          _dp(profile.albumTopSpacing),
+          _spacing(profile.albumTopSpacing),
           (value) => _update(profile.copyWith(albumTopSpacing: value)),
         ),
         _sliderRow(
@@ -566,7 +605,7 @@ class PlayerLayoutProfileEditor extends StatelessWidget {
           0,
           64,
           32,
-          _dp(profile.actionsTopSpacing),
+          _spacing(profile.actionsTopSpacing),
           (value) => _update(profile.copyWith(actionsTopSpacing: value)),
         ),
         _sliderRow(
@@ -575,7 +614,7 @@ class PlayerLayoutProfileEditor extends StatelessWidget {
           0,
           64,
           32,
-          _dp(profile.progressTopSpacing),
+          _spacing(profile.progressTopSpacing),
           (value) => _update(profile.copyWith(progressTopSpacing: value)),
         ),
         _sliderRow(
@@ -584,7 +623,7 @@ class PlayerLayoutProfileEditor extends StatelessWidget {
           0,
           64,
           32,
-          _dp(profile.timeTopSpacing),
+          _spacing(profile.timeTopSpacing),
           (value) => _update(profile.copyWith(timeTopSpacing: value)),
         ),
         _sliderRow(
@@ -593,7 +632,7 @@ class PlayerLayoutProfileEditor extends StatelessWidget {
           0,
           64,
           32,
-          _dp(profile.controlsTopSpacing),
+          _spacing(profile.controlsTopSpacing),
           (value) => _update(profile.copyWith(controlsTopSpacing: value)),
         ),
         _sliderRow(
@@ -602,7 +641,7 @@ class PlayerLayoutProfileEditor extends StatelessWidget {
           0,
           64,
           32,
-          _dp(profile.bottomSpacing),
+          _spacing(profile.bottomSpacing),
           (value) => _update(profile.copyWith(bottomSpacing: value)),
         ),
       ],
@@ -666,35 +705,17 @@ class PlayerLayoutProfileEditor extends StatelessWidget {
     String display,
     ValueChanged<double> onChanged,
   ) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 4),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            children: [
-              Expanded(child: _rowLabel(label)),
-              Text(
-                display,
-                style: TextStyle(
-                  fontFamily: 'GoogleSansFlex',
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.white.withValues(alpha: 0.6),
-                ),
-              ),
-            ],
-          ),
-          Slider(
-            value: value,
-            min: min,
-            max: max,
-            divisions: divisions,
-            onChanged: onChanged,
-          ),
-        ],
-      ),
+    return _PlayerLayoutSliderRow(
+      label: label,
+      value: value,
+      min: min,
+      max: max,
+      divisions: divisions,
+      display: display,
+      active: activeSliderId == label,
+      onChanged: onChanged,
+      onInteractionStart: () => onSliderInteractionStart?.call(label),
+      onInteractionEnd: () => onSliderInteractionEnd?.call(label),
     );
   }
 
@@ -744,10 +765,184 @@ class PlayerLayoutProfileEditor extends StatelessWidget {
 
   static String _percent(double value) => '${(value * 100).round()}%';
 
-  static String _dp(double value) => '${value.round()} dp';
+  String _spacing(double value, [double baseline = 0]) {
+    if (!profile.usesAdaptiveSizing) return '${value.round()} dp';
+    final adjustment = value - baseline;
+    return adjustment == 0 ? l10n.defaultLabel : _offsetLabel(adjustment);
+  }
 
   static String _offsetLabel(double value) {
     if (value == 0) return '0 dp';
     return value > 0 ? '+${value.round()} dp' : '${value.round()} dp';
+  }
+}
+
+class _PlayerLayoutSliderRow extends StatefulWidget {
+  const _PlayerLayoutSliderRow({
+    required this.label,
+    required this.value,
+    required this.min,
+    required this.max,
+    required this.divisions,
+    required this.display,
+    required this.active,
+    required this.onChanged,
+    required this.onInteractionStart,
+    required this.onInteractionEnd,
+  });
+
+  final String label;
+  final double value;
+  final double min;
+  final double max;
+  final int divisions;
+  final String display;
+  final bool active;
+  final ValueChanged<double> onChanged;
+  final VoidCallback onInteractionStart;
+  final VoidCallback onInteractionEnd;
+
+  @override
+  State<_PlayerLayoutSliderRow> createState() => _PlayerLayoutSliderRowState();
+}
+
+class _PlayerLayoutSliderRowState extends State<_PlayerLayoutSliderRow> {
+  final OverlayPortalController _portal = OverlayPortalController();
+  final LayerLink _link = LayerLink();
+  bool _portalShown = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.active) _schedulePortalUpdate();
+  }
+
+  @override
+  void didUpdateWidget(covariant _PlayerLayoutSliderRow oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.active != oldWidget.active) _schedulePortalUpdate();
+  }
+
+  void _schedulePortalUpdate() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || widget.active == _portalShown) return;
+      _portalShown = widget.active;
+      if (_portalShown) {
+        _portal.show();
+      } else {
+        _portal.hide();
+      }
+    });
+  }
+
+  Widget _buildContent({required bool interactive}) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                widget.label,
+                style: TextStyle(
+                  fontFamily: 'GoogleSansFlex',
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: Colors.white.withValues(alpha: 0.75),
+                ),
+              ),
+            ),
+            Text(
+              widget.display,
+              style: TextStyle(
+                fontFamily: 'GoogleSansFlex',
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: Colors.white.withValues(alpha: 0.6),
+              ),
+            ),
+          ],
+        ),
+        Slider(
+          key: interactive
+              ? ValueKey('player_layout_slider_${widget.label}')
+              : null,
+          value: widget.value,
+          min: widget.min,
+          max: widget.max,
+          divisions: widget.divisions,
+          onChanged: interactive ? widget.onChanged : (_) {},
+          onChangeStart: interactive
+              ? (_) => widget.onInteractionStart()
+              : null,
+          onChangeEnd: interactive ? (_) => widget.onInteractionEnd() : null,
+        ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: CompositedTransformTarget(
+        link: _link,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            return OverlayPortal(
+              controller: _portal,
+              overlayChildBuilder: (context) {
+                return CompositedTransformFollower(
+                  link: _link,
+                  showWhenUnlinked: false,
+                  child: IgnorePointer(
+                    child: ExcludeSemantics(
+                      // The overlay fills the viewport; let only the row and
+                      // its padding determine the highlight's painted bounds.
+                      child: Align(
+                        alignment: Alignment.topLeft,
+                        child: Transform.translate(
+                          offset: const Offset(-12, -12),
+                          child: SizedBox(
+                            width: constraints.maxWidth + 24,
+                            child: DecoratedBox(
+                              key: const ValueKey(
+                                'player_layout_active_slider',
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF1B1B1F),
+                                borderRadius: BorderRadius.circular(16),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withValues(alpha: 0.32),
+                                    blurRadius: 18,
+                                    offset: const Offset(0, 8),
+                                  ),
+                                ],
+                              ),
+                              child: Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  12,
+                                  12,
+                                  12,
+                                  8,
+                                ),
+                                child: _buildContent(interactive: false),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              },
+              child: _buildContent(interactive: true),
+            );
+          },
+        ),
+      ),
+    );
   }
 }

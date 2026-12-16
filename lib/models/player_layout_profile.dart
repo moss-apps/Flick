@@ -31,6 +31,12 @@ enum PlayerControlsAlignment { adaptive, left, center, right, spread }
 /// active profile once and threads it through the metadata, quick-action,
 /// timeline and transport widgets.
 class PlayerLayoutProfile {
+  static const defaultActionSpacing = 6.0;
+  static const defaultControlsSpacing = 16.0;
+
+  final int sizingVersion;
+  bool get usesAdaptiveSizing => sizingVersion >= 2;
+
   final bool showTitle;
   final bool showArtist;
   final bool showAlbum;
@@ -82,6 +88,7 @@ class PlayerLayoutProfile {
   final double bottomSpacing;
 
   const PlayerLayoutProfile({
+    this.sizingVersion = 1,
     this.showTitle = true,
     this.showArtist = true,
     this.showAlbum = false,
@@ -104,7 +111,7 @@ class PlayerLayoutProfile {
     this.leftTopAction = PlayerActionButton.none,
     this.rightTopAction = PlayerActionButton.none,
     this.actionIconScale = 1.0,
-    this.actionSpacing = 6.0,
+    this.actionSpacing = defaultActionSpacing,
     this.fileBadgeScale = 1.0,
     this.showFileTypeBadge = true,
     this.showRateBadge = true,
@@ -115,7 +122,7 @@ class PlayerLayoutProfile {
     this.durationFormat = PlayerDurationFormatMode.auto,
     this.sideButtonScale = 1.0,
     this.playButtonScale = 1.0,
-    this.controlsSpacing = 16.0,
+    this.controlsSpacing = defaultControlsSpacing,
     this.controlsAlignment = PlayerControlsAlignment.adaptive,
     this.artworkTopSpacing = 0.0,
     this.titleTopSpacing = 0.0,
@@ -127,6 +134,25 @@ class PlayerLayoutProfile {
     this.controlsTopSpacing = 0.0,
     this.bottomSpacing = 0.0,
   });
+
+  /// Factory visibility and neutral adjustments for the selected layout.
+  factory PlayerLayoutProfile.defaultsFor(PlayerScreenMode mode) =>
+      PlayerLayoutProfile(
+        sizingVersion: 2,
+        showAlbum: mode == PlayerScreenMode.artworkCard,
+        titleAlignment: PlayerTextAlignment.center,
+        artistAlignment: PlayerTextAlignment.center,
+        albumAlignment: PlayerTextAlignment.center,
+      );
+
+  /// Upgrade untouched layouts without reinterpreting any saved adjustments.
+  PlayerLayoutProfile resolveDefaults(PlayerScreenMode mode) {
+    if (this ==
+        PlayerLayoutProfile(showAlbum: mode == PlayerScreenMode.artworkCard)) {
+      return PlayerLayoutProfile.defaultsFor(mode);
+    }
+    return this;
+  }
 
   factory PlayerLayoutProfile.seed({
     required PlayerScreenMode mode,
@@ -282,6 +308,7 @@ class PlayerLayoutProfile {
   }
 
   Map<String, Object> toJson() => {
+    'sizingVersion': sizingVersion,
     'showTitle': showTitle,
     'showArtist': showArtist,
     'showAlbum': showAlbum,
@@ -365,6 +392,7 @@ class PlayerLayoutProfile {
     }
 
     return PlayerLayoutProfile(
+      sizingVersion: json['sizingVersion'] == 2 ? 2 : 1,
       showTitle: flag('showTitle', true),
       showArtist: flag('showArtist', true),
       showAlbum: flag('showAlbum', false),
@@ -407,7 +435,7 @@ class PlayerLayoutProfile {
       leftTopAction: storedAction('leftTopAction', PlayerActionButton.none),
       rightTopAction: storedAction('rightTopAction', PlayerActionButton.none),
       actionIconScale: number('actionIconScale', 1.0, 0.6, 1.5),
-      actionSpacing: number('actionSpacing', 6.0, 0.0, 24.0),
+      actionSpacing: number('actionSpacing', defaultActionSpacing, 0.0, 24.0),
       fileBadgeScale: number('fileBadgeScale', 1.0, 0.6, 1.5),
       showFileTypeBadge: flag('showFileTypeBadge', true),
       showRateBadge: flag('showRateBadge', true),
@@ -426,7 +454,12 @@ class PlayerLayoutProfile {
       ),
       sideButtonScale: number('sideButtonScale', 1.0, 0.6, 1.4),
       playButtonScale: number('playButtonScale', 1.0, 0.6, 1.4),
-      controlsSpacing: number('controlsSpacing', 16.0, 0.0, 40.0),
+      controlsSpacing: number(
+        'controlsSpacing',
+        defaultControlsSpacing,
+        0.0,
+        40.0,
+      ),
       controlsAlignment: choice(
         'controlsAlignment',
         PlayerControlsAlignment.values,

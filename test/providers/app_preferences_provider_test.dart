@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -13,10 +15,12 @@ void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   test(
-    'Player profiles seed from legacy preferences and reset independently',
+    'Reset replaces legacy and saved profiles with the factory defaults',
     () async {
       SharedPreferences.setMockInitialValues({
         'artwork_card_text_scale': 1.2,
+        'artwork_card_fluid_enabled': true,
+        'immersive_background_style': 'blur_gradient',
         'left_action_button': 'queue',
       });
       final container = ProviderContainer();
@@ -46,10 +50,13 @@ void main() {
       expect(artworkPortrait.titleAlignment, PlayerTextAlignment.left);
       expect(artworkLandscape.titleAlignment, PlayerTextAlignment.left);
       expect(immersiveLandscape.leftAction, PlayerActionButton.queue);
+      expect(artworkPortrait.usesAdaptiveSizing, isFalse);
+      expect(immersiveLandscape.usesAdaptiveSizing, isFalse);
       expect(artworkLandscape.artworkSide, PlayerPaneSide.left);
       expect(artworkLandscape.lyricsPlacement, PlayerLyricsPlacement.albumArt);
       final olderProfile = PlayerLayoutProfile.fromJson(
         artworkLandscape.toJson()
+          ..remove('sizingVersion')
           ..remove('artworkSide')
           ..remove('lyricsPlacement'),
       );
@@ -61,12 +68,18 @@ void main() {
         progressWidthScale: 0.45,
         artworkSide: PlayerPaneSide.right,
       );
+      final customArtworkPortrait = artworkPortrait.copyWith(showAlbum: true);
       final customImmersive = immersivePortrait.copyWith(
         showAlbum: true,
         timeMode: PlayerTimeMode.elapsedRemaining,
       );
       final customImmersiveLandscape = immersiveLandscape.copyWith(
         lyricsPlacement: PlayerLyricsPlacement.songInfo,
+      );
+      await notifier.setPlayerLayoutProfile(
+        artwork,
+        portrait,
+        customArtworkPortrait,
       );
       await notifier.setPlayerLayoutProfile(
         artwork,
@@ -91,7 +104,7 @@ void main() {
       final preferences = restored.read(appPreferencesProvider);
       expect(
         preferences.playerLayoutProfileFor(artwork, portrait),
-        artworkPortrait,
+        customArtworkPortrait,
       );
       expect(
         preferences.playerLayoutProfileFor(artwork, landscape),
@@ -106,22 +119,90 @@ void main() {
         customImmersiveLandscape,
       );
 
-      await restoredNotifier.resetPlayerLayoutProfile(artwork, landscape);
+      // The last slider edit may still be writing when Reset is confirmed.
+      final edit = restoredNotifier.setPlayerLayoutProfile(
+        artwork,
+        portrait,
+        customArtworkPortrait.copyWith(playButtonScale: 1.3),
+      );
+      final resetting = restoredNotifier.resetAllPlayerLayoutProfiles();
+      final afterResetInMemory = restored.read(appPreferencesProvider);
+      await Future.wait([edit, resetting]);
+      await (await SharedPreferences.getInstance()).reload();
       final afterReset = await restored
           .read(appPreferencesServiceProvider)
           .getPreferences();
+      for (final reset in [afterResetInMemory, afterReset]) {
+        for (final mode in PlayerScreenMode.values) {
+          for (final orientation in PlayerLayoutOrientation.values) {
+            expect(
+              reset.playerLayoutProfileFor(mode, orientation),
+              PlayerLayoutProfile.defaultsFor(mode),
+            );
+          }
+        }
+        expect(reset.artworkCardFluidEnabled, isTrue);
+        expect(reset.immersiveBackgroundStyle, 'blur_gradient');
+      }
+    },
+  );
+
+  test(
+    'Old saved defaults adapt, while saved overrides retain legacy sizing',
+    () async {
+      const mode = PlayerScreenMode.artworkCard;
+      const portrait = PlayerLayoutOrientation.portrait;
+      const landscape = PlayerLayoutOrientation.landscape;
+      const defaults = PlayerLayoutProfile(showAlbum: true);
+      final custom = defaults.copyWith(titleScale: 1.2, actionSpacing: 14);
+      String oldJson(PlayerLayoutProfile profile) =>
+          jsonEncode(profile.toJson()..remove('sizingVersion'));
+      SharedPreferences.setMockInitialValues({
+        'player_layout_profile_${PlayerLayoutProfile.keyFor(mode, portrait)}':
+            oldJson(defaults),
+        'player_layout_profile_${PlayerLayoutProfile.keyFor(mode, landscape)}':
+            oldJson(custom),
+      });
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final notifier = container.read(appPreferencesProvider.notifier);
+      await notifier.loaded;
+      final prefs = container.read(appPreferencesProvider);
+      final adaptive = PlayerLayoutProfile.defaultsFor(mode);
+      expect(prefs.playerLayoutProfileFor(mode, portrait), adaptive);
       expect(
-        afterReset.playerLayoutProfileFor(artwork, landscape),
-        artworkLandscape,
+        prefs.playerLayoutProfileFor(mode, portrait).titleAlignment,
+        PlayerTextAlignment.center,
       );
       expect(
-        afterReset.playerLayoutProfileFor(immersive, portrait),
-        customImmersive,
+        prefs.playerLayoutProfileFor(mode, portrait).artistAlignment,
+        PlayerTextAlignment.center,
       );
       expect(
-        afterReset.playerLayoutProfileFor(immersive, landscape),
-        customImmersiveLandscape,
+        prefs.playerLayoutProfileFor(mode, portrait).albumAlignment,
+        PlayerTextAlignment.center,
       );
+      expect(prefs.playerLayoutProfileFor(mode, landscape), custom);
+      expect(
+        prefs.playerLayoutProfileFor(mode, landscape).titleAlignment,
+        PlayerTextAlignment.left,
+      );
+      expect(
+        prefs.playerLayoutProfileFor(PlayerScreenMode.immersive, portrait),
+        PlayerLayoutProfile.defaultsFor(PlayerScreenMode.immersive),
+      );
+
+      final adjusted = adaptive.copyWith(
+        playButtonScale: 1.2,
+        controlsSpacing: 20,
+      );
+      await notifier.setPlayerLayoutProfile(mode, portrait, adjusted);
+      await (await SharedPreferences.getInstance()).reload();
+      final restored = await container
+          .read(appPreferencesServiceProvider)
+          .getPreferences();
+      expect(restored.playerLayoutProfileFor(mode, portrait), adjusted);
+      expect(restored.playerLayoutProfileFor(mode, landscape), custom);
     },
   );
 
