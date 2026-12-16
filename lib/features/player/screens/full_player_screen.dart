@@ -98,8 +98,8 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
   String? _cachedTopBarText;
   double? _cachedTopBarFontSize;
   bool _isLyricsMode = false;
-  bool _isVinylRotationActive = false;
-  bool _isVinylMode = false;
+  bool _isRotationActive = false;
+  bool _isCdMode = false;
   bool _isVisualizationMode = false;
   bool _isImmersiveFullView = false;
   bool _isCarouselDragging = false;
@@ -252,13 +252,27 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
     _refreshImmersiveFullViewTimer();
   }
 
-  /// Vinyl is a single global mode for every carousel stage (current and
-  /// peeks). Rebuild on change so all stages sync via their controlled
-  /// `vinylMode` prop instead of diverging until the next unrelated rebuild.
-  void _setVinylMode(bool value) {
-    if (_isVinylMode == value) return;
-    setState(() => _isVinylMode = value);
+  // The current stage and both carousel neighbours share the display mode.
+  void _setCdMode(bool value) {
+    if (_isCdMode == value) return;
+    setState(() {
+      _isCdMode = value;
+      _isRotationActive = false;
+    });
   }
+
+  void _setRotationActive(bool enabled) {
+    if (!mounted || _isRotationActive == enabled) return;
+    setState(() => _isRotationActive = enabled);
+  }
+
+  // Keep the deck in place for button skips. Swipes still slide the stage.
+  bool get _slideOnSkip =>
+      !_isRotationActive &&
+      !(_isCdMode &&
+          _playerScreenMode == PlayerScreenMode.artworkCard &&
+          !_isLyricsMode &&
+          !_isVisualizationMode);
 
   void _setLyricsMode(bool value) {
     final nextVisualizationMode = value ? false : _isVisualizationMode;
@@ -776,7 +790,7 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
     _dismissVolumePopup?.call();
     _dismissVolumePopup = null;
     final carousel = _carouselKey.currentState;
-    if (carousel != null && !_isVinylRotationActive) {
+    if (carousel != null && _slideOnSkip) {
       await carousel.animateToNext();
     } else {
       await _playerService.next();
@@ -792,7 +806,7 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
       return;
     }
     final carousel = _carouselKey.currentState;
-    if (carousel != null && !_isVinylRotationActive) {
+    if (carousel != null && _slideOnSkip) {
       await carousel.animateToPrevious();
     } else {
       await _playerService.previous(allowRestart: false);
@@ -837,7 +851,7 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
     try {
       _dismissVolumePopup?.call();
       _dismissVolumePopup = null;
-      if (carousel != null && !_isVinylRotationActive) {
+      if (carousel != null && _slideOnSkip) {
         if (isNext) {
           await carousel.animateToNext();
         } else {
@@ -1708,7 +1722,7 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
                 albumColor: albumColor,
               ),
               onVerticalDragStart: (details) {
-                if (_isVinylRotationActive || _isCarouselDragging) return;
+                if (_isRotationActive || _isCarouselDragging) return;
                 final screenHeight = MediaQuery.sizeOf(context).height;
                 if (details.globalPosition.dy >=
                     screenHeight - _backGestureEdgeWidth) {
@@ -1718,7 +1732,7 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
                 _dragController.stop();
               },
               onVerticalDragUpdate: (details) {
-                if (_isVinylRotationActive || _isCarouselDragging) return;
+                if (_isRotationActive || _isCarouselDragging) return;
                 if (details.delta.dy > 0) {
                   final now = DateTime.now();
                   if (now.difference(_lastDragUpdate).inMilliseconds < 16) {
@@ -1733,7 +1747,7 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
                 }
               },
               onVerticalDragEnd: (details) {
-                if (_isVinylRotationActive || _isCarouselDragging) return;
+                if (_isRotationActive || _isCarouselDragging) return;
                 if (_dragOffset > 100 || details.primaryVelocity! > 500) {
                   _close(context);
                   return;
@@ -1924,7 +1938,7 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
                       currentSong: song,
                       prevSong: prev,
                       nextSong: next,
-                      enabled: !_isVinylRotationActive,
+                      enabled: !_isRotationActive,
                       onDragStateChanged: (v) => _isCarouselDragging = v,
                       onNext: _handleCarouselNext,
                       onPrevious: _handleCarouselPrevious,
@@ -1974,11 +1988,9 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
                           immersiveShowArtist: appPrefs.immersiveShowArtist,
                           immersiveShowFileInfo: appPrefs.immersiveShowFileInfo,
                           layoutProfile: profile,
-                          onRotationEnabledChanged: (enabled) {
-                            _isVinylRotationActive = enabled;
-                          },
-                          vinylMode: _isVinylMode,
-                          onVinylChanged: _setVinylMode,
+                          onRotationEnabledChanged: _setRotationActive,
+                          cdMode: _isCdMode,
+                          onCdChanged: _setCdMode,
                           onArtworkDoubleTapPrevious:
                               _handleArtworkDoubleTapPrevious,
                           onArtworkDoubleTapNext: _handleArtworkDoubleTapNext,
@@ -2085,7 +2097,7 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
                                 currentSong: song,
                                 prevSong: prev,
                                 nextSong: next,
-                                enabled: !_isVinylRotationActive,
+                                enabled: !_isRotationActive,
                                 onDragStateChanged: (v) =>
                                     _isCarouselDragging = v,
                                 onNext: _handleCarouselNext,
@@ -2147,11 +2159,10 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
                                     immersiveShowFileInfo:
                                         appPrefs.immersiveShowFileInfo,
                                     layoutProfile: profile,
-                                    onRotationEnabledChanged: (enabled) {
-                                      _isVinylRotationActive = enabled;
-                                    },
-                                    vinylMode: _isVinylMode,
-                                    onVinylChanged: _setVinylMode,
+                                    onRotationEnabledChanged:
+                                        _setRotationActive,
+                                    cdMode: _isCdMode,
+                                    onCdChanged: _setCdMode,
                                     onArtworkDoubleTapPrevious:
                                         _handleArtworkDoubleTapPrevious,
                                     onArtworkDoubleTapNext:
@@ -2199,13 +2210,17 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
                   } else if (isImmersive) {
                     topGap = context.responsive(12.0, 14.0, 16.0);
                   } else {
-                    // artworkCard gap before waveform (playbackSpacing)
-                    final isVeryShort = MediaQuery.sizeOf(context).height < 540;
-                    topGap = profile.showFileInfo
-                        ? (isVeryShort
-                              ? 10.0
-                              : context.responsive(14.0, 16.0, 18.0))
-                        : context.responsive(8.0, 10.0, 12.0);
+                    // artworkCard gap before waveform (playbackSpacing).
+                    // On short screens keep the quick actions close to the
+                    // progress bar instead of burning vertical space.
+                    final screenHeight = MediaQuery.sizeOf(context).height;
+                    if (profile.showFileInfo) {
+                      topGap = screenHeight < 760
+                          ? 0.0
+                          : context.responsive(14.0, 16.0, 18.0);
+                    } else {
+                      topGap = context.responsive(8.0, 10.0, 12.0);
+                    }
                   }
                   topGap += profile.progressTopSpacing * footerSpacingScale;
                   final timeLabelsPadding = isImmersive
@@ -2483,7 +2498,7 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
                     currentSong: song,
                     prevSong: prev,
                     nextSong: next,
-                    enabled: !_isVinylRotationActive,
+                    enabled: !_isRotationActive,
                     gestureKey:
                         !isArtwork && !lyricsOnStage && !visualizationMode
                         ? LandscapeImmersiveBackground.artworkTapKey
@@ -2547,11 +2562,9 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
                         immersiveShowArtist: appPrefs.immersiveShowArtist,
                         immersiveShowFileInfo: appPrefs.immersiveShowFileInfo,
                         layoutProfile: profile,
-                        onRotationEnabledChanged: (enabled) {
-                          _isVinylRotationActive = enabled;
-                        },
-                        vinylMode: _isVinylMode,
-                        onVinylChanged: _setVinylMode,
+                        onRotationEnabledChanged: _setRotationActive,
+                        cdMode: _isCdMode,
+                        onCdChanged: _setCdMode,
                         onArtworkDoubleTapPrevious:
                             _handleArtworkDoubleTapPrevious,
                         onArtworkDoubleTapNext: _handleArtworkDoubleTapNext,
@@ -2662,15 +2675,14 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
                                       profile.controlsTopSpacing *
                                       footerSpacingScale,
                                 ),
-                          onRotationEnabledChanged: (enabled) {
-                            _isVinylRotationActive = enabled;
-                          },
-                          vinylMode: _isVinylMode,
-                          onVinylChanged: _setVinylMode,
+                          onRotationEnabledChanged: _setRotationActive,
+                          cdMode: _isCdMode,
+                          onCdChanged: _setCdMode,
                           onArtworkDoubleTapPrevious:
                               _handleArtworkDoubleTapPrevious,
                           onArtworkDoubleTapNext: _handleArtworkDoubleTapNext,
                           onToggleLyrics: () => _setLyricsMode(!_isLyricsMode),
+                          onArtworkLongPress: () => _setLyricsMode(true),
                           showWaveform: false,
                           motionArtEnabled: true,
                           active: true,
