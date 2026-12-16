@@ -174,6 +174,7 @@ class MainActivity: FlutterActivity() {
     // private var audioConverter: AudioConverter? = null
     // Coroutine scope for background tasks
     private val mainScope = CoroutineScope(Dispatchers.Main)
+    private val pagedAudioScanManager by lazy { PagedAudioScanManager(applicationContext) }
     private val japaneseTokenizerLock = Any()
     @Volatile
     private var japaneseTokenizer: com.atilika.kuromoji.ipadic.Tokenizer? = null
@@ -746,6 +747,80 @@ class MainActivity: FlutterActivity() {
                             result.error("MEDIASTORE_ERROR", "Failed to check deletions: ${e.message}", null)
                         }
                     }
+                }
+                "startMediaStoreAudioScan" -> {
+                    val folderPaths = call.argument<List<String>>("folderPaths")
+                    val volumeName = call.argument<String?>("volumeName")
+                    mainScope.launch {
+                        try {
+                            val sessionId = withContext(Dispatchers.IO) {
+                                pagedAudioScanManager.startMediaStoreAudioScan(
+                                    folderPaths ?: emptyList(),
+                                    volumeName,
+                                )
+                            }
+                            result.success(sessionId)
+                        } catch (e: Exception) {
+                            result.error("MEDIASTORE_ERROR", "Failed to start MediaStore scan: ${e.message}", null)
+                        }
+                    }
+                }
+                "nextMediaStoreAudioPage" -> {
+                    val sessionId = call.argument<String>("sessionId")
+                    val limit = call.argument<Int>("limit") ?: 500
+                    mainScope.launch {
+                        try {
+                            val page = withContext(Dispatchers.IO) {
+                                pagedAudioScanManager.nextMediaStoreAudioPage(
+                                    sessionId ?: "",
+                                    limit,
+                                )
+                            }
+                            result.success(page)
+                        } catch (e: Exception) {
+                            result.error("MEDIASTORE_ERROR", "Failed to load MediaStore page: ${e.message}", null)
+                        }
+                    }
+                }
+                "closeMediaStoreAudioScan" -> {
+                    val sessionId = call.argument<String>("sessionId") ?: ""
+                    result.success(pagedAudioScanManager.closeMediaStoreAudioScan(sessionId))
+                }
+                "startSafAudioScan" -> {
+                    val uri = call.argument<String>("uri")
+                    val filterNonMusicFilesAndFolders =
+                        call.argument<Boolean>("filterNonMusicFilesAndFolders") ?: false
+                    mainScope.launch {
+                        try {
+                            val sessionId = withContext(Dispatchers.IO) {
+                                pagedAudioScanManager.startSafAudioScan(
+                                    uri ?: "",
+                                    filterNonMusicFilesAndFolders,
+                                )
+                            }
+                            result.success(sessionId)
+                        } catch (e: Exception) {
+                            result.error("SCAN_ERROR", "Failed to start SAF scan: ${e.message}", null)
+                        }
+                    }
+                }
+                "nextSafAudioPage" -> {
+                    val sessionId = call.argument<String>("sessionId")
+                    val limit = call.argument<Int>("limit") ?: 500
+                    mainScope.launch {
+                        try {
+                            val page = withContext(Dispatchers.IO) {
+                                pagedAudioScanManager.nextSafAudioPage(sessionId ?: "", limit)
+                            }
+                            result.success(page)
+                        } catch (e: Exception) {
+                            result.error("SCAN_ERROR", "Failed to load SAF page: ${e.message}", null)
+                        }
+                    }
+                }
+                "closeSafAudioScan" -> {
+                    val sessionId = call.argument<String>("sessionId") ?: ""
+                    result.success(pagedAudioScanManager.closeSafAudioScan(sessionId))
                 }
                 else -> result.notImplemented()
             }
