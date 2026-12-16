@@ -21,6 +21,7 @@ import 'package:flick/features/player/widgets/add_to_playlist_sheet.dart';
 import 'package:flick/features/player/widgets/speed_bottom_sheet.dart';
 import 'package:flick/features/player/widgets/pitch_bottom_sheet.dart';
 import 'package:flick/features/player/widgets/sleep_timer_bottom_sheet.dart';
+import 'package:flick/features/player/widgets/audio_analysis_sheet.dart';
 import 'package:flick/widgets/common/glass_bottom_sheet.dart';
 import 'package:flick/l10n/english_l10n.dart';
 
@@ -281,6 +282,19 @@ class SongActionsSheet extends ConsumerWidget {
                         onTap: () {
                           Navigator.pop(sheetContext);
                           SongMetadataSheet.show(context, activeSong);
+                        },
+                      ),
+                      _buildSongActionTile(
+                        context: sheetContext,
+                        icon: Icons.insights_rounded,
+                        label: l10n.audioAnalysis,
+                        onTap: () {
+                          Navigator.pop(sheetContext);
+                          Future.delayed(Duration.zero, () {
+                            if (context.mounted) {
+                              showAudioAnalysisSheet(context, activeSong);
+                            }
+                          });
                         },
                       ),
                       _buildSongActionTile(

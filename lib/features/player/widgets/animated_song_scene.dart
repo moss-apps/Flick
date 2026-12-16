@@ -84,6 +84,8 @@ class AnimatedSongScene extends ConsumerWidget {
   final void Function(bool enabled)? onRotationEnabledChanged;
   final bool vinylMode;
   final ValueChanged<bool>? onVinylChanged;
+  final VoidCallback? onArtworkDoubleTapPrevious;
+  final VoidCallback? onArtworkDoubleTapNext;
 
   const AnimatedSongScene({
     super.key,
@@ -134,6 +136,8 @@ class AnimatedSongScene extends ConsumerWidget {
     this.onRotationEnabledChanged,
     this.vinylMode = false,
     this.onVinylChanged,
+    this.onArtworkDoubleTapPrevious,
+    this.onArtworkDoubleTapNext,
   });
 
   @override
@@ -1170,6 +1174,10 @@ class AnimatedSongScene extends ConsumerWidget {
                                                     vinylMode: vinylMode,
                                                     onVinylChanged:
                                                         onVinylChanged,
+                                                    onDoubleTapPrevious:
+                                                        onArtworkDoubleTapPrevious,
+                                                    onDoubleTapNext:
+                                                        onArtworkDoubleTapNext,
                                                     showFrame:
                                                         artworkCardShowFrame,
                                                   ),

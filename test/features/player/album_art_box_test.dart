@@ -18,6 +18,8 @@ Widget _harness({
   required Song song,
   required bool vinylMode,
   ValueChanged<bool>? onVinylChanged,
+  VoidCallback? onDoubleTapPrevious,
+  VoidCallback? onDoubleTapNext,
 }) {
   return ProviderScope(
     child: MaterialApp(
@@ -33,6 +35,8 @@ Widget _harness({
             motionArtEnabled: false,
             vinylMode: vinylMode,
             onVinylChanged: onVinylChanged,
+            onDoubleTapPrevious: onDoubleTapPrevious,
+            onDoubleTapNext: onDoubleTapNext,
           ),
         ),
       ),
@@ -138,6 +142,58 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 800));
       expect(_hasVinylDisc(tester), isFalse);
+    },
+  );
+
+  testWidgets(
+    'navigate mode maps double-tap thirds to previous/next and center to vinyl',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'artwork_double_tap_mode': 'navigate_tracks',
+      });
+      var previous = 0;
+      var next = 0;
+      var vinylRequests = 0;
+
+      await tester.pumpWidget(
+        _harness(
+          song: _song('song-1'),
+          vinylMode: false,
+          onVinylChanged: (_) => vinylRequests++,
+          onDoubleTapPrevious: () => previous++,
+          onDoubleTapNext: () => next++,
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+
+      final rect = tester.getRect(
+        find.descendant(
+          of: find.byType(AlbumArtBox),
+          matching: find.byType(RawGestureDetector),
+        ),
+      );
+      Future<void> doubleTapAt(double fraction) async {
+        final point = Offset(rect.left + rect.width * fraction, rect.center.dy);
+        await tester.tapAt(point);
+        await tester.pump(const Duration(milliseconds: 80));
+        await tester.tapAt(point);
+        await tester.pump(const Duration(milliseconds: 400));
+      }
+
+      await doubleTapAt(0.15);
+      expect(previous, 1);
+      expect(next, 0);
+      expect(vinylRequests, 0);
+
+      await doubleTapAt(0.85);
+      expect(previous, 1);
+      expect(next, 1);
+      expect(vinylRequests, 0);
+
+      await doubleTapAt(0.5);
+      expect(previous, 1);
+      expect(next, 1);
+      expect(vinylRequests, 1);
     },
   );
 

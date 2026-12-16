@@ -110,6 +110,8 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
   VoidCallback? _dismissVolumePopup;
   OverlayEntry? _artworkFlightEntry;
   bool _artworkFlightStarting = false;
+  bool _artworkNavigationInFlight = false;
+  DateTime? _lastArtworkNavigationAt;
 
   @override
   void initState() {
@@ -808,6 +810,47 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
     _dismissVolumePopup = null;
     // Swipe/slide: always go to previous track, ignoring >3s restart rule
     await _playerService.previous(allowRestart: false);
+  }
+
+  Future<void> _handleArtworkDoubleTapPrevious() =>
+      _handleArtworkNavigation(isNext: false);
+
+  Future<void> _handleArtworkDoubleTapNext() =>
+      _handleArtworkNavigation(isNext: true);
+
+  /// Artwork double-tap navigation matches swipe behavior and ignores the
+  /// >3s restart rule. A short cooldown plus the in-flight guard keeps rapid
+  /// double taps from skipping several tracks while the carousel settles.
+  Future<void> _handleArtworkNavigation({required bool isNext}) async {
+    if (_artworkNavigationInFlight) return;
+    final now = DateTime.now();
+    final last = _lastArtworkNavigationAt;
+    if (last != null &&
+        now.difference(last) < const Duration(milliseconds: 400)) {
+      return;
+    }
+    final carousel = _carouselKey.currentState;
+    if (carousel != null && carousel.isBusy) return;
+
+    _lastArtworkNavigationAt = now;
+    _artworkNavigationInFlight = true;
+    try {
+      _dismissVolumePopup?.call();
+      _dismissVolumePopup = null;
+      if (carousel != null && !_isVinylRotationActive) {
+        if (isNext) {
+          await carousel.animateToNext();
+        } else {
+          await carousel.animateToPrevious();
+        }
+      } else if (isNext) {
+        await _playerService.next();
+      } else {
+        await _playerService.previous(allowRestart: false);
+      }
+    } finally {
+      _artworkNavigationInFlight = false;
+    }
   }
 
   void _updateTopBarTextMeasurement(Song? song) {
@@ -1936,6 +1979,9 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
                           },
                           vinylMode: _isVinylMode,
                           onVinylChanged: _setVinylMode,
+                          onArtworkDoubleTapPrevious:
+                              _handleArtworkDoubleTapPrevious,
+                          onArtworkDoubleTapNext: _handleArtworkDoubleTapNext,
                           onToggleLyrics: () => _setLyricsMode(!_isLyricsMode),
                           showWaveform: false,
                           motionArtEnabled: isCurrent,
@@ -2106,6 +2152,10 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
                                     },
                                     vinylMode: _isVinylMode,
                                     onVinylChanged: _setVinylMode,
+                                    onArtworkDoubleTapPrevious:
+                                        _handleArtworkDoubleTapPrevious,
+                                    onArtworkDoubleTapNext:
+                                        _handleArtworkDoubleTapNext,
                                     onToggleLyrics: () =>
                                         _setLyricsMode(!_isLyricsMode),
                                     onArtworkLongPress: () =>
@@ -2502,6 +2552,9 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
                         },
                         vinylMode: _isVinylMode,
                         onVinylChanged: _setVinylMode,
+                        onArtworkDoubleTapPrevious:
+                            _handleArtworkDoubleTapPrevious,
+                        onArtworkDoubleTapNext: _handleArtworkDoubleTapNext,
                         onToggleLyrics: () => _setLyricsMode(!_isLyricsMode),
                         onArtworkLongPress: () => _setLyricsMode(true),
                         showWaveform: false,
@@ -2614,6 +2667,9 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
                           },
                           vinylMode: _isVinylMode,
                           onVinylChanged: _setVinylMode,
+                          onArtworkDoubleTapPrevious:
+                              _handleArtworkDoubleTapPrevious,
+                          onArtworkDoubleTapNext: _handleArtworkDoubleTapNext,
                           onToggleLyrics: () => _setLyricsMode(!_isLyricsMode),
                           showWaveform: false,
                           motionArtEnabled: true,

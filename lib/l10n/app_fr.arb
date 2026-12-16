@@ -12877,5 +12877,22 @@
   "tvListeningUnsupported": "L’écoute TV nécessite une version récente de Flick sur Android.",
   "tvListeningStartFailed": "Impossible de démarrer l’écoute TV. Vérifiez la sortie filaire et réessayez.",
   "tvListeningStopAppRouter": "Arrêtez App Router avant de lancer l’écoute TV.",
-  "appRouterStopTvListening": "Arrêtez l’écoute TV avant de lancer App Router."
+  "appRouterStopTvListening": "Arrêtez l’écoute TV avant de lancer App Router.",
+  "audioAnalysisOpenInspector": "Ouvrir le spectrogramme en plein écran",
+  "spectrogramInspectorTitle": "Inspecteur de spectrogramme",
+  "spectrogramInspectorSubtitle": "Fichier source décodé · faites glisser pour examiner",
+  "spectrogramInspectorTime": "Temps",
+  "spectrogramInspectorFrequency": "Fréquence",
+  "spectrogramInspectorLevel": "Niveau",
+  "spectrogramInspectorCursorHint": "Faites glisser sur le graphique pour lire le temps, la fréquence et le niveau.",
+  "spectrogramInspectorWhatShowsTitle": "Ce que ce graphique montre",
+  "spectrogramInspectorWhatShowsBody": "Énergie par fréquence mesurée à partir d’un décodage séparé du fichier source. Les zones plus claires sont plus fortes à cette fréquence et à cet instant.",
+  "spectrogramInspectorLimitsTitle": "Ce qu’il ne peut pas prouver",
+  "spectrogramInspectorLimitsBody": "Une chute ou une coupure peut être un indice, pas une preuve. L’encodage avec perte, le rééchantillonnage, le mastering avec filtre passe-bas et l’enregistrement d’origine peuvent tous limiter les hautes fréquences. L’historique du fichier est inconnu : ceci ne certifie donc ni une qualité sans perte ni un suréchantillonnage.",
+  "spectrogramInspectorMethodTitle": "Méthode de mesure",
+  "spectrogramInspectorMethodBody": "FFT de 2048 échantillons avec fenêtre de Hann et 50 % de recouvrement, regroupée en 192 bandes logarithmiques de 20 Hz à Nyquist et jusqu’à 1024 colonnes temporelles. Chaque cellule conserve le niveau le plus élevé de sa plage, représenté de 0 à −120 dBFS. Les canaux gauche et droit sont mesurés séparément.",
+  "artworkDoubleTapToggleVinyl": "Basculer en vinyle",
+  "artworkDoubleTapToggleVinylDescription": "Appuyez deux fois n’importe où sur la pochette.",
+  "artworkDoubleTapNavigate": "Piste précédente / suivante",
+  "artworkDoubleTapNavigateDescription": "Appuyez deux fois sur le tiers gauche ou droit ; le centre bascule toujours en vinyle."
 }

@@ -3087,5 +3087,22 @@
   "tvListeningUnsupported": "TV Listening needs a recent Flick build on Android.",
   "tvListeningStartFailed": "Could not start TV Listening. Check the wired output and try again.",
   "tvListeningStopAppRouter": "Stop App Router before starting TV Listening.",
-  "appRouterStopTvListening": "Stop TV Listening before starting App Router."
+  "appRouterStopTvListening": "Stop TV Listening before starting App Router.",
+  "audioAnalysisOpenInspector": "Buksan ang full-screen spectrogram",
+  "spectrogramInspectorTitle": "Spectrogram inspector",
+  "spectrogramInspectorSubtitle": "Na-decode na source file · i-drag para tingnan",
+  "spectrogramInspectorTime": "Oras",
+  "spectrogramInspectorFrequency": "Frequency",
+  "spectrogramInspectorLevel": "Level",
+  "spectrogramInspectorCursorHint": "I-drag sa graph para mabasa ang oras, frequency, at level.",
+  "spectrogramInspectorWhatShowsTitle": "Ano ang ipinapakita nito",
+  "spectrogramInspectorWhatShowsBody": "Energy ng frequency na sinukat mula sa hiwalay na decode ng source file. Mas maliwanag na bahagi = mas malakas sa frequency at moment na iyon.",
+  "spectrogramInspectorLimitsTitle": "Ano ang hindi nito mapapatunayan",
+  "spectrogramInspectorLimitsBody": "Ang roll-off o cutoff ay maaaring clue, hindi proof. Ang lossy encoding, resampling, low-pass mastering, at orihinal na recording ay maaaring maglimit sa high frequencies. Hindi alam ang history ng source, kaya hindi nito pinapatunayan ang lossless quality o kung na-upsample ang file.",
+  "spectrogramInspectorMethodTitle": "Paano ito sinusukat",
+  "spectrogramInspectorMethodBody": "Hann-windowed na 2048-sample FFT na may 50% overlap, pinagsama sa 192 logarithmic bands mula 20 Hz hanggang Nyquist at hanggang 1024 time columns. Ang bawat cell ay nagtatago ng pinakamalakas na level sa range nito, naka-map mula 0 hanggang −120 dBFS. Hiwalay na sinusukat ang left at right channels.",
+  "artworkDoubleTapToggleVinyl": "I-toggle ang vinyl",
+  "artworkDoubleTapToggleVinylDescription": "I-double tap kahit saan sa album art.",
+  "artworkDoubleTapNavigate": "Nakaraang / susunod na track",
+  "artworkDoubleTapNavigateDescription": "I-double tap ang kaliwa o kanang ikatlong bahagi; ang gitna ay nag-toggle pa rin ng vinyl."
 }

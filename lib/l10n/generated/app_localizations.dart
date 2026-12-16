@@ -17805,6 +17805,108 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Stop TV Listening before starting App Router.'**
   String get appRouterStopTvListening;
+
+  /// No description provided for @audioAnalysisOpenInspector.
+  ///
+  /// In en, this message translates to:
+  /// **'Open full-screen spectrogram'**
+  String get audioAnalysisOpenInspector;
+
+  /// No description provided for @spectrogramInspectorTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Spectrogram inspector'**
+  String get spectrogramInspectorTitle;
+
+  /// No description provided for @spectrogramInspectorSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Decoded source file · drag to inspect'**
+  String get spectrogramInspectorSubtitle;
+
+  /// No description provided for @spectrogramInspectorTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Time'**
+  String get spectrogramInspectorTime;
+
+  /// No description provided for @spectrogramInspectorFrequency.
+  ///
+  /// In en, this message translates to:
+  /// **'Frequency'**
+  String get spectrogramInspectorFrequency;
+
+  /// No description provided for @spectrogramInspectorLevel.
+  ///
+  /// In en, this message translates to:
+  /// **'Level'**
+  String get spectrogramInspectorLevel;
+
+  /// No description provided for @spectrogramInspectorCursorHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag across the plot to read time, frequency, and level.'**
+  String get spectrogramInspectorCursorHint;
+
+  /// No description provided for @spectrogramInspectorWhatShowsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'What this shows'**
+  String get spectrogramInspectorWhatShowsTitle;
+
+  /// No description provided for @spectrogramInspectorWhatShowsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Frequency energy measured from a separate decode of the source file. Brighter areas are louder at that frequency and moment.'**
+  String get spectrogramInspectorWhatShowsBody;
+
+  /// No description provided for @spectrogramInspectorLimitsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'What it can’t prove'**
+  String get spectrogramInspectorLimitsTitle;
+
+  /// No description provided for @spectrogramInspectorLimitsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'A roll-off or cutoff can be a clue, not proof. Lossy encoding, resampling, low-pass mastering, and the original recording can all limit high frequencies. Source history is unknown, so this does not certify lossless quality or whether a file was upsampled.'**
+  String get spectrogramInspectorLimitsBody;
+
+  /// No description provided for @spectrogramInspectorMethodTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'How it is measured'**
+  String get spectrogramInspectorMethodTitle;
+
+  /// No description provided for @spectrogramInspectorMethodBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Hann-windowed 2048-sample FFT with 50% overlap, grouped into 192 logarithmic bands from 20 Hz to Nyquist and up to 1024 time columns. Each cell keeps the strongest level in its range, mapped from 0 to −120 dBFS. Left and right channels are measured separately.'**
+  String get spectrogramInspectorMethodBody;
+
+  /// No description provided for @artworkDoubleTapToggleVinyl.
+  ///
+  /// In en, this message translates to:
+  /// **'Toggle vinyl'**
+  String get artworkDoubleTapToggleVinyl;
+
+  /// No description provided for @artworkDoubleTapToggleVinylDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Double-tap anywhere on the album art.'**
+  String get artworkDoubleTapToggleVinylDescription;
+
+  /// No description provided for @artworkDoubleTapNavigate.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous / next track'**
+  String get artworkDoubleTapNavigate;
+
+  /// No description provided for @artworkDoubleTapNavigateDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Double-tap the left or right third; the center still toggles vinyl.'**
+  String get artworkDoubleTapNavigateDescription;
 }
 
 class _AppLocalizationsDelegate

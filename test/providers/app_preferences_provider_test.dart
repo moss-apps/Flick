@@ -125,6 +125,34 @@ void main() {
     },
   );
 
+  test(
+    'artwork double-tap defaults to vinyl and persists track navigation',
+    () async {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final notifier = container.read(appPreferencesProvider.notifier);
+      await notifier.loaded;
+      expect(
+        container.read(appPreferencesProvider).artworkDoubleTapMode,
+        'toggle_vinyl',
+      );
+
+      await notifier.setArtworkDoubleTapMode('navigate_tracks');
+      expect(
+        container.read(appPreferencesProvider).artworkDoubleTapMode,
+        'navigate_tracks',
+      );
+
+      final restored = ProviderContainer();
+      addTearDown(restored.dispose);
+      await restored.read(appPreferencesProvider.notifier).loaded;
+      expect(
+        restored.read(appPreferencesProvider).artworkDoubleTapMode,
+        'navigate_tracks',
+      );
+    },
+  );
+
   test('Replay widgets default to Acid when no look was chosen', () async {
     final container = ProviderContainer();
     addTearDown(container.dispose);

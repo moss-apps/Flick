@@ -10648,4 +10648,63 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get appRouterStopTvListening =>
       'Detén la escucha de TV antes de iniciar App Router.';
+
+  @override
+  String get audioAnalysisOpenInspector =>
+      'Abrir espectrograma a pantalla completa';
+
+  @override
+  String get spectrogramInspectorTitle => 'Inspector de espectrograma';
+
+  @override
+  String get spectrogramInspectorSubtitle =>
+      'Archivo fuente decodificado · arrastra para inspeccionar';
+
+  @override
+  String get spectrogramInspectorTime => 'Tiempo';
+
+  @override
+  String get spectrogramInspectorFrequency => 'Frecuencia';
+
+  @override
+  String get spectrogramInspectorLevel => 'Nivel';
+
+  @override
+  String get spectrogramInspectorCursorHint =>
+      'Arrastra sobre el gráfico para leer tiempo, frecuencia y nivel.';
+
+  @override
+  String get spectrogramInspectorWhatShowsTitle => 'Qué muestra esto';
+
+  @override
+  String get spectrogramInspectorWhatShowsBody =>
+      'Energía por frecuencia medida a partir de una decodificación separada del archivo fuente. Las zonas más brillantes son más intensas en esa frecuencia y momento.';
+
+  @override
+  String get spectrogramInspectorLimitsTitle => 'Qué no puede demostrar';
+
+  @override
+  String get spectrogramInspectorLimitsBody =>
+      'Una caída o un corte pueden ser una pista, no una prueba. La codificación con pérdida, el remuestreo, la masterización con filtro paso bajo y la grabación original pueden limitar las frecuencias altas. Se desconoce el historial del archivo, así que esto no certifica calidad sin pérdida ni si el archivo se sobremuestreó.';
+
+  @override
+  String get spectrogramInspectorMethodTitle => 'Cómo se mide';
+
+  @override
+  String get spectrogramInspectorMethodBody =>
+      'FFT de 2048 muestras con ventana Hann y 50 % de solapamiento, agrupada en 192 bandas logarítmicas desde 20 Hz hasta Nyquist y hasta 1024 columnas de tiempo. Cada celda conserva el nivel más alto de su rango, asignado de 0 a −120 dBFS. Los canales izquierdo y derecho se miden por separado.';
+
+  @override
+  String get artworkDoubleTapToggleVinyl => 'Alternar vinilo';
+
+  @override
+  String get artworkDoubleTapToggleVinylDescription =>
+      'Doble toque en cualquier parte de la portada.';
+
+  @override
+  String get artworkDoubleTapNavigate => 'Pista anterior / siguiente';
+
+  @override
+  String get artworkDoubleTapNavigateDescription =>
+      'Doble toque en el tercio izquierdo o derecho; el centro sigue alternando el vinilo.';
 }

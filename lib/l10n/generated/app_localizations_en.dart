@@ -10533,4 +10533,62 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get appRouterStopTvListening =>
       'Stop TV Listening before starting App Router.';
+
+  @override
+  String get audioAnalysisOpenInspector => 'Open full-screen spectrogram';
+
+  @override
+  String get spectrogramInspectorTitle => 'Spectrogram inspector';
+
+  @override
+  String get spectrogramInspectorSubtitle =>
+      'Decoded source file · drag to inspect';
+
+  @override
+  String get spectrogramInspectorTime => 'Time';
+
+  @override
+  String get spectrogramInspectorFrequency => 'Frequency';
+
+  @override
+  String get spectrogramInspectorLevel => 'Level';
+
+  @override
+  String get spectrogramInspectorCursorHint =>
+      'Drag across the plot to read time, frequency, and level.';
+
+  @override
+  String get spectrogramInspectorWhatShowsTitle => 'What this shows';
+
+  @override
+  String get spectrogramInspectorWhatShowsBody =>
+      'Frequency energy measured from a separate decode of the source file. Brighter areas are louder at that frequency and moment.';
+
+  @override
+  String get spectrogramInspectorLimitsTitle => 'What it can’t prove';
+
+  @override
+  String get spectrogramInspectorLimitsBody =>
+      'A roll-off or cutoff can be a clue, not proof. Lossy encoding, resampling, low-pass mastering, and the original recording can all limit high frequencies. Source history is unknown, so this does not certify lossless quality or whether a file was upsampled.';
+
+  @override
+  String get spectrogramInspectorMethodTitle => 'How it is measured';
+
+  @override
+  String get spectrogramInspectorMethodBody =>
+      'Hann-windowed 2048-sample FFT with 50% overlap, grouped into 192 logarithmic bands from 20 Hz to Nyquist and up to 1024 time columns. Each cell keeps the strongest level in its range, mapped from 0 to −120 dBFS. Left and right channels are measured separately.';
+
+  @override
+  String get artworkDoubleTapToggleVinyl => 'Toggle vinyl';
+
+  @override
+  String get artworkDoubleTapToggleVinylDescription =>
+      'Double-tap anywhere on the album art.';
+
+  @override
+  String get artworkDoubleTapNavigate => 'Previous / next track';
+
+  @override
+  String get artworkDoubleTapNavigateDescription =>
+      'Double-tap the left or right third; the center still toggles vinyl.';
 }

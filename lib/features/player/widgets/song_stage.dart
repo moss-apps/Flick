@@ -84,6 +84,8 @@ class SongStage extends ConsumerWidget {
   final void Function(bool enabled)? onRotationEnabledChanged;
   final bool vinylMode;
   final ValueChanged<bool>? onVinylChanged;
+  final VoidCallback? onArtworkDoubleTapPrevious;
+  final VoidCallback? onArtworkDoubleTapNext;
   final VoidCallback onToggleLyrics;
   final VoidCallback? onArtworkLongPress;
   final bool showWaveform;
@@ -138,6 +140,8 @@ class SongStage extends ConsumerWidget {
     this.onRotationEnabledChanged,
     this.vinylMode = false,
     this.onVinylChanged,
+    this.onArtworkDoubleTapPrevious,
+    this.onArtworkDoubleTapNext,
     required this.onToggleLyrics,
     this.onArtworkLongPress,
     this.showWaveform = true,
@@ -857,6 +861,8 @@ class SongStage extends ConsumerWidget {
             onVinylChanged: onVinylChanged,
             showFrame: showFrame,
             onLongPress: active ? onArtworkLongPress : null,
+            onDoubleTapPrevious: active ? onArtworkDoubleTapPrevious : null,
+            onDoubleTapNext: active ? onArtworkDoubleTapNext : null,
             motionArtEnabled: motionArtEnabled,
           );
   }

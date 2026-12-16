@@ -5,6 +5,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flick/core/theme/flick_outline.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flick/services/player_service.dart';
+import 'package:flick/models/artwork_double_tap_mode.dart';
 import 'package:flick/models/song.dart';
 import 'package:flick/core/utils/app_haptics.dart';
 import 'package:flick/core/utils/responsive.dart';
@@ -29,6 +30,11 @@ class AlbumArtBox extends ConsumerStatefulWidget {
   /// Optional shortcut on the artwork itself, typically opening lyrics.
   final VoidCallback? onLongPress;
 
+  /// Track navigation invoked by a double-tap on the left/right third when
+  /// the artwork double-tap preference is set to navigate tracks.
+  final VoidCallback? onDoubleTapPrevious;
+  final VoidCallback? onDoubleTapNext;
+
   /// Gates Motion Art even when the user preference is enabled (for example
   /// for off-screen carousel pages).
   final bool motionArtEnabled;
@@ -43,6 +49,8 @@ class AlbumArtBox extends ConsumerStatefulWidget {
     this.onVinylChanged,
     this.showFrame = true,
     this.onLongPress,
+    this.onDoubleTapPrevious,
+    this.onDoubleTapNext,
     this.motionArtEnabled = true,
   });
 
@@ -76,6 +84,8 @@ class _AlbumArtBoxState extends ConsumerState<AlbumArtBox>
   late final TapGestureRecognizer _singleTapRecognizer;
   late final LongPressGestureRecognizer _longPressRecognizer;
   late final _RotationSeekRecognizer _rotationRecognizer;
+  Offset? _lastDoubleTapPosition;
+  double _resolvedSize = 0;
 
   bool get _isPlaying => widget.playerService?.isPlayingNotifier.value ?? false;
 
@@ -106,7 +116,11 @@ class _AlbumArtBoxState extends ConsumerState<AlbumArtBox>
       }
     });
     _morphController.addStatusListener(_handleMorphStatus);
-    _doubleTapRecognizer = DoubleTapGestureRecognizer()..onDoubleTap = _toggle;
+    _doubleTapRecognizer = DoubleTapGestureRecognizer()
+      ..onDoubleTapDown = (details) {
+        _lastDoubleTapPosition = details.localPosition;
+      }
+      ..onDoubleTap = _handleDoubleTap;
     _singleTapRecognizer = TapGestureRecognizer()
       ..onTap = _handleVinylSingleTap;
     _longPressRecognizer = LongPressGestureRecognizer()
@@ -341,6 +355,33 @@ class _AlbumArtBoxState extends ConsumerState<AlbumArtBox>
     widget.onVinylChanged?.call(!widget.vinylMode);
   }
 
+  void _handleDoubleTap() {
+    final mode = ArtworkDoubleTapMode.fromStorage(
+      ref.read(appPreferencesProvider).artworkDoubleTapMode,
+    );
+    if (mode == ArtworkDoubleTapMode.navigateTracks) {
+      final position = _lastDoubleTapPosition;
+      if (position != null && _resolvedSize > 0) {
+        final fraction = position.dx / _resolvedSize;
+        if (fraction < 1 / 3) {
+          if (widget.onDoubleTapPrevious != null) {
+            AppHaptics.confirm();
+            widget.onDoubleTapPrevious!();
+          }
+          return;
+        }
+        if (fraction > 2 / 3) {
+          if (widget.onDoubleTapNext != null) {
+            AppHaptics.confirm();
+            widget.onDoubleTapNext!();
+          }
+          return;
+        }
+      }
+    }
+    _toggle();
+  }
+
   void _handleVinylSingleTap() {
     if (!_isVinyl) return;
     if (_outlineController.isAnimating) return;
@@ -442,6 +483,7 @@ class _AlbumArtBoxState extends ConsumerState<AlbumArtBox>
   Widget build(BuildContext context) {
     final double resolvedSize =
         widget.size ?? context.responsive(280.0, 320.0, 360.0);
+    _resolvedSize = resolvedSize;
 
     final motionEnabled =
         ref.watch(
@@ -569,9 +611,9 @@ class _AlbumArtBoxState extends ConsumerState<AlbumArtBox>
                                     ? Colors.white.withValues(
                                         alpha: 0.12 * glass,
                                       )
-                                      : Colors.black.withValues(
-                                          alpha: 0.28 * t,
-                                        ),
+                                    : Colors.black.withValues(
+                                        alpha: 0.28 * t,
+                                      ),
                                 ),
                                 width: 1,
                               ),

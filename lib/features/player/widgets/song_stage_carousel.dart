@@ -150,6 +150,9 @@ class SongStageCarouselState extends State<SongStageCarousel>
     super.dispose();
   }
 
+  /// True while a drag or programmatic slide is still settling.
+  bool get isBusy => _isDragging || _isAnimating || _dragOffset != 0.0;
+
   /// Programmatic next (control button). Slides out to left, then fires service.
   Future<void> animateToNext() async {
     if (!widget.enabled || _stableNext == null || _isAnimating) {
