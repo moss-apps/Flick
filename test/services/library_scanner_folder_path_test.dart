@@ -23,6 +23,26 @@ class _RecordingSongRepository implements SongRepository {
       songs;
 
   @override
+  Future<List<SongEntity>> getRawSongEntitiesByFilePaths(
+    Iterable<String> filePaths,
+  ) async {
+    final paths = filePaths.toSet();
+    return songs
+        .where(
+          (song) => song.startOffsetMs == null && paths.contains(song.filePath),
+        )
+        .toList();
+  }
+
+  @override
+  Future<List<SongEntity>> getSongEntitiesByFilePaths(
+    Iterable<String> filePaths,
+  ) async {
+    final paths = filePaths.toSet();
+    return songs.where((song) => paths.contains(song.filePath)).toList();
+  }
+
+  @override
   Future<void> upsertSongs(List<SongEntity> entities) async {
     updatedIds.addAll(entities.map((song) => song.id));
   }
