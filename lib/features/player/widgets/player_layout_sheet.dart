@@ -25,6 +25,8 @@ class PlayerLayoutSheet extends ConsumerStatefulWidget {
   final PlayerScreenMode initialMode;
   final Future<void> Function(PlayerScreenMode) onModeChanged;
   final Song? song;
+  final ValueNotifier<double>? adjustmentBarrierVisibility;
+  final ValueChanged<bool>? onAdjustmentActiveChanged;
 
   const PlayerLayoutSheet({
     super.key,
@@ -32,6 +34,8 @@ class PlayerLayoutSheet extends ConsumerStatefulWidget {
     required this.initialMode,
     required this.onModeChanged,
     required this.song,
+    this.adjustmentBarrierVisibility,
+    this.onAdjustmentActiveChanged,
   });
 
   static Future<void> show(
@@ -40,27 +44,150 @@ class PlayerLayoutSheet extends ConsumerStatefulWidget {
     required PlayerScreenMode currentMode,
     required Future<void> Function(PlayerScreenMode) onModeChanged,
     required Song? song,
+    ValueChanged<bool>? onAdjustmentActiveChanged,
   }) {
-    return showModalBottomSheet(
-      useRootNavigator: true,
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
+    final navigator = Navigator.of(context, rootNavigator: true);
+    final localizations = MaterialLocalizations.of(context);
+    late final _PlayerLayoutSheetRoute route;
+    route = _PlayerLayoutSheetRoute(
       builder: (context) => PlayerLayoutSheet(
         playerService: playerService,
         initialMode: currentMode,
         onModeChanged: onModeChanged,
         song: song,
+        adjustmentBarrierVisibility: route.barrierVisibility,
+        onAdjustmentActiveChanged: onAdjustmentActiveChanged,
       ),
+      capturedThemes: InheritedTheme.capture(
+        from: context,
+        to: navigator.context,
+      ),
+      barrierLabel: localizations.scrimLabel,
+      barrierOnTapHint: localizations.scrimOnTapHint(
+        localizations.bottomSheetLabel,
+      ),
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      baseBarrierColor:
+          Theme.of(context).bottomSheetTheme.modalBarrierColor ??
+          Colors.black54,
     );
+    return navigator.push(route);
   }
 
   @override
   ConsumerState<PlayerLayoutSheet> createState() => _PlayerLayoutSheetState();
 }
 
-class _PlayerLayoutSheetState extends ConsumerState<PlayerLayoutSheet> {
+class _PlayerLayoutSheetRoute extends ModalBottomSheetRoute<void> {
+  _PlayerLayoutSheetRoute({
+    required super.builder,
+    required super.capturedThemes,
+    required super.barrierLabel,
+    required super.barrierOnTapHint,
+    required super.isScrollControlled,
+    required super.backgroundColor,
+    required this.baseBarrierColor,
+  }) {
+    barrierVisibility.addListener(_handleBarrierVisibilityChanged);
+  }
+
+  final Color baseBarrierColor;
+  final ValueNotifier<double> barrierVisibility = ValueNotifier<double>(1.0);
+
+  void _handleBarrierVisibilityChanged() => changedInternalState();
+
+  @override
+  Color get barrierColor {
+    if (baseBarrierColor.a == 0) return baseBarrierColor;
+    // ModalBottomSheetRoute asserts a non-zero alpha; this is visually clear
+    // while still keeping the route's barrier hit-testable.
+    final alpha = math.max(
+      0.004,
+      baseBarrierColor.a * barrierVisibility.value.clamp(0.0, 1.0),
+    );
+    return baseBarrierColor.withValues(alpha: alpha);
+  }
+
+  @override
+  void dispose() {
+    barrierVisibility.removeListener(_handleBarrierVisibilityChanged);
+    barrierVisibility.dispose();
+    super.dispose();
+  }
+}
+
+class _PlayerLayoutSheetState extends ConsumerState<PlayerLayoutSheet>
+    with TickerProviderStateMixin {
   late PlayerScreenMode _mode = widget.initialMode;
+  late final AnimationController _adjustmentController;
+  Timer? _restoreTimer;
+  String? _activeSliderId;
+  bool _adjustmentNotified = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _adjustmentController =
+        AnimationController(
+            vsync: this,
+            duration: const Duration(milliseconds: 150),
+            reverseDuration: const Duration(milliseconds: 220),
+          )
+          ..addListener(_updateBarrierVisibility)
+          ..addStatusListener(_handleAdjustmentStatus);
+  }
+
+  @override
+  void dispose() {
+    _restoreTimer?.cancel();
+    _adjustmentController
+      ..removeListener(_updateBarrierVisibility)
+      ..removeStatusListener(_handleAdjustmentStatus)
+      ..dispose();
+    if (_adjustmentNotified) {
+      _adjustmentNotified = false;
+      widget.onAdjustmentActiveChanged?.call(false);
+    }
+    super.dispose();
+  }
+
+  void _updateBarrierVisibility() {
+    final eased = Curves.easeOut.transform(_adjustmentController.value);
+    widget.adjustmentBarrierVisibility?.value = 1.0 - eased;
+  }
+
+  void _handleAdjustmentStatus(AnimationStatus status) {
+    if (status != AnimationStatus.dismissed || !mounted) return;
+    if (_activeSliderId != null) {
+      setState(() => _activeSliderId = null);
+    }
+    if (_adjustmentNotified) {
+      _adjustmentNotified = false;
+      widget.onAdjustmentActiveChanged?.call(false);
+    }
+  }
+
+  void _handleSliderInteractionStart(String id) {
+    _restoreTimer?.cancel();
+    if (!_adjustmentNotified) {
+      _adjustmentNotified = true;
+      widget.onAdjustmentActiveChanged?.call(true);
+    }
+    if (_activeSliderId != id) {
+      setState(() => _activeSliderId = id);
+    }
+    _adjustmentController.forward();
+  }
+
+  void _handleSliderInteractionEnd(String id) {
+    if (_activeSliderId != id) return;
+    _restoreTimer?.cancel();
+    _restoreTimer = Timer(const Duration(milliseconds: 400), () {
+      if (!mounted) return;
+      _adjustmentController.reverse();
+    });
+  }
 
   Future<void> _setArtworkCardFluid(bool value) async {
     final prefs = ref.read(appPreferencesProvider.notifier);
@@ -83,6 +210,13 @@ class _PlayerLayoutSheetState extends ConsumerState<PlayerLayoutSheet> {
     unawaited(prefs.setImmersiveBackgroundStyle(style.storageValue));
   }
 
+  Future<void> _confirmResetLayouts() => confirmResetAllPlayerLayouts(
+    context,
+    () => ref
+        .read(appPreferencesProvider.notifier)
+        .resetAllPlayerLayoutProfiles(),
+  );
+
   @override
   Widget build(BuildContext context) {
     final colorMode = ref.watch(albumColorModeProvider);
@@ -91,226 +225,274 @@ class _PlayerLayoutSheetState extends ConsumerState<PlayerLayoutSheet> {
     final immersiveBackgroundStyle = ImmersiveBackgroundStyleX.fromStorageValue(
       appPrefs.immersiveBackgroundStyle,
     );
-    return AppBottomSheetSurface(
-      padding: EdgeInsets.zero,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final isWide =
-              MediaQuery.sizeOf(context).width >
-              MediaQuery.sizeOf(context).height;
-          final orientation = PlayerLayoutOrientation.forSize(
-            MediaQuery.sizeOf(context),
-          );
-          final activeProfile = appPrefs.playerLayoutProfileFor(
-            _mode,
-            orientation,
-          );
-          final header = Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-            child: Row(
-              children: [
-                Icon(
-                  Icons.dashboard_customize_rounded,
-                  size: 20,
-                  color: context.adaptiveTextSecondary,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    l10n.playerLayout,
-                    style: TextStyle(
-                      fontFamily: 'GoogleSansFlex',
-                      fontSize: 18,
-                      fontWeight: FontWeight.w600,
-                      color: context.adaptiveTextPrimary,
+    return AnimatedBuilder(
+      animation: _adjustmentController,
+      builder: (context, child) {
+        final fade = Curves.easeOut.transform(_adjustmentController.value);
+        return Opacity(
+          key: const ValueKey('player_layout_sheet_opacity'),
+          opacity: 1.0 - 0.88 * fade,
+          child: child,
+        );
+      },
+      child: AppBottomSheetSurface(
+        padding: EdgeInsets.zero,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final isWide =
+                MediaQuery.sizeOf(context).width >
+                MediaQuery.sizeOf(context).height;
+            final orientation = PlayerLayoutOrientation.forSize(
+              MediaQuery.sizeOf(context),
+            );
+            final activeProfile = appPrefs.playerLayoutProfileFor(
+              _mode,
+              orientation,
+            );
+            final compactHeader =
+                constraints.maxWidth < 360 ||
+                MediaQuery.textScalerOf(context).scale(18) > 27;
+            void resetLayouts() => unawaited(_confirmResetLayouts());
+            final header = Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.dashboard_customize_rounded,
+                    size: 20,
+                    color: context.adaptiveTextSecondary,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      l10n.playerLayout,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontFamily: 'GoogleSansFlex',
+                        fontSize: 18,
+                        fontWeight: FontWeight.w600,
+                        color: context.adaptiveTextPrimary,
+                      ),
                     ),
                   ),
-                ),
-              ],
-            ),
-          );
-          final preview = Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: PlayerLayoutPreviewTile(
-              mode: _mode,
-              orientation: orientation,
-              profile: activeProfile,
-              song:
-                  widget.song ?? widget.playerService.currentSongNotifier.value,
-              useFluid: _mode == PlayerScreenMode.artworkCard
-                  ? appPrefs.artworkCardFluidEnabled
-                  : immersiveBackgroundStyle == ImmersiveBackgroundStyle.fluid,
-              blurArtwork:
-                  immersiveBackgroundStyle ==
-                  ImmersiveBackgroundStyle.blurGradient,
-            ),
-          );
-          final settings = SingleChildScrollView(
-            // Surface reaches the bottom edge; content clears the system
-            // gesture/navigation inset.
-            padding: EdgeInsets.fromLTRB(20, 12, 20, 24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _PlayerLayoutOptionTile(
-                  title: PlayerScreenMode.immersive.labelFor(l10n),
-                  subtitle: PlayerScreenMode.immersive.descriptionFor(l10n),
-                  icon: Icons.fit_screen_rounded,
-                  isSelected: _mode == PlayerScreenMode.immersive,
-                  onTap: () {
-                    unawaited(widget.onModeChanged(PlayerScreenMode.immersive));
-                    setState(() => _mode = PlayerScreenMode.immersive);
-                  },
-                ),
-                const SizedBox(height: 12),
-                _PlayerLayoutOptionTile(
-                  title: PlayerScreenMode.artworkCard.labelFor(l10n),
-                  subtitle: PlayerScreenMode.artworkCard.descriptionFor(l10n),
-                  icon: Icons.rounded_corner_rounded,
-                  isSelected: _mode == PlayerScreenMode.artworkCard,
-                  onTap: () {
-                    unawaited(
-                      widget.onModeChanged(PlayerScreenMode.artworkCard),
-                    );
-                    setState(() => _mode = PlayerScreenMode.artworkCard);
-                  },
-                ),
-                if (_mode == PlayerScreenMode.immersive) ...[
-                  _PlayerBackgroundStyleSelector(
-                    currentValue: immersiveBackgroundStyle,
-                    onChanged: (style) =>
-                        unawaited(_setImmersiveBackgroundStyle(style)),
-                  ),
-                  const SizedBox(height: 12),
-                ] else ...[
-                  _PlayerCustomizationToggle(
-                    title: l10n.fluidBackground,
-                    subtitle: l10n.fluidBackgroundSubtitle,
-                    value: appPrefs.artworkCardFluidEnabled,
-                    onChanged: (value) =>
-                        unawaited(_setArtworkCardFluid(value)),
-                  ),
-                  const SizedBox(height: 12),
-                ],
-                PlayerLayoutProfileEditor(
-                  profile: activeProfile,
-                  mode: _mode,
-                  orientation: orientation,
-                  inlineActionChips: true,
-                  onChanged: (next) => unawaited(
-                    prefsNotifier.setPlayerLayoutProfile(
-                      _mode,
-                      orientation,
-                      next,
-                    ),
-                  ),
-                  onReset: () => unawaited(
-                    prefsNotifier.resetPlayerLayoutProfile(_mode, orientation),
-                  ),
-                ),
-                const SizedBox(height: 20),
-                Row(
-                  children: [
-                    Icon(
-                      Icons.palette_outlined,
-                      size: 20,
-                      color: context.adaptiveTextSecondary,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        l10n.albumColors,
-                        style: TextStyle(
-                          fontFamily: 'GoogleSansFlex',
-                          fontSize: 18,
-                          fontWeight: FontWeight.w600,
-                          color: context.adaptiveTextPrimary,
+                  if (compactHeader)
+                    IconButton(
+                      onPressed: resetLayouts,
+                      tooltip: l10n.resetToDefaults,
+                      icon: const Icon(Icons.restart_alt_rounded),
+                    )
+                  else
+                    Tooltip(
+                      message: l10n.resetToDefaults,
+                      child: TextButton.icon(
+                        onPressed: resetLayouts,
+                        icon: const Icon(Icons.restart_alt_rounded, size: 18),
+                        label: Text(l10n.reset),
+                        style: TextButton.styleFrom(
+                          visualDensity: VisualDensity.compact,
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
                         ),
                       ),
                     ),
+                ],
+              ),
+            );
+            final preview = Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: PlayerLayoutPreviewTile(
+                mode: _mode,
+                orientation: orientation,
+                profile: activeProfile,
+                song:
+                    widget.song ??
+                    widget.playerService.currentSongNotifier.value,
+                useFluid: _mode == PlayerScreenMode.artworkCard
+                    ? appPrefs.artworkCardFluidEnabled
+                    : immersiveBackgroundStyle ==
+                          ImmersiveBackgroundStyle.fluid,
+                blurArtwork:
+                    immersiveBackgroundStyle ==
+                    ImmersiveBackgroundStyle.blurGradient,
+              ),
+            );
+            final settings = Padding(
+              // Surface reaches the bottom edge; content clears the system
+              // gesture/navigation inset.
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _PlayerLayoutOptionTile(
+                    title: PlayerScreenMode.immersive.labelFor(l10n),
+                    subtitle: PlayerScreenMode.immersive.descriptionFor(l10n),
+                    icon: Icons.fit_screen_rounded,
+                    isSelected: _mode == PlayerScreenMode.immersive,
+                    onTap: () {
+                      unawaited(
+                        widget.onModeChanged(PlayerScreenMode.immersive),
+                      );
+                      setState(() => _mode = PlayerScreenMode.immersive);
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  _PlayerLayoutOptionTile(
+                    title: PlayerScreenMode.artworkCard.labelFor(l10n),
+                    subtitle: PlayerScreenMode.artworkCard.descriptionFor(l10n),
+                    icon: Icons.rounded_corner_rounded,
+                    isSelected: _mode == PlayerScreenMode.artworkCard,
+                    onTap: () {
+                      unawaited(
+                        widget.onModeChanged(PlayerScreenMode.artworkCard),
+                      );
+                      setState(() => _mode = PlayerScreenMode.artworkCard);
+                    },
+                  ),
+                  if (_mode == PlayerScreenMode.immersive) ...[
+                    _PlayerBackgroundStyleSelector(
+                      currentValue: immersiveBackgroundStyle,
+                      onChanged: (style) =>
+                          unawaited(_setImmersiveBackgroundStyle(style)),
+                    ),
+                    const SizedBox(height: 12),
+                  ] else ...[
+                    _PlayerCustomizationToggle(
+                      title: l10n.fluidBackground,
+                      subtitle: l10n.fluidBackgroundSubtitle,
+                      value: appPrefs.artworkCardFluidEnabled,
+                      onChanged: (value) =>
+                          unawaited(_setArtworkCardFluid(value)),
+                    ),
+                    const SizedBox(height: 12),
                   ],
-                ),
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: AlbumColorMode.values.map((mode) {
-                    final isSelected = colorMode == mode;
-                    return GestureDetector(
-                      onTap: () {
-                        ref.read(albumColorModeProvider.notifier).setMode(mode);
-                      },
-                      child: AnimatedContainer(
-                        duration: AppConstants.animationFast,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 10,
-                        ),
-                        decoration: BoxDecoration(
-                          color: isSelected
-                              ? AppColors.accent.withValues(alpha: 0.14)
-                              : AppColors.glassBackground,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: isSelected
-                                ? AppColors.accent.withValues(alpha: 0.6)
-                                : context.flickOutlineColor(
-                                    AppColors.glassBorder,
-                                  ),
-                            width: 1,
-                          ),
-                        ),
+                  PlayerLayoutProfileEditor(
+                    profile: activeProfile,
+                    mode: _mode,
+                    orientation: orientation,
+                    inlineActionChips: true,
+                    activeSliderId: _activeSliderId,
+                    onSliderInteractionStart: _handleSliderInteractionStart,
+                    onSliderInteractionEnd: _handleSliderInteractionEnd,
+                    onChanged: (next) => unawaited(
+                      prefsNotifier.setPlayerLayoutProfile(
+                        _mode,
+                        orientation,
+                        next,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.palette_outlined,
+                        size: 20,
+                        color: context.adaptiveTextSecondary,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
                         child: Text(
-                          mode.labelFor(l10n),
+                          l10n.albumColors,
                           style: TextStyle(
                             fontFamily: 'GoogleSansFlex',
-                            fontSize: 14,
-                            fontWeight: isSelected
-                                ? FontWeight.bold
-                                : FontWeight.normal,
-                            color: isSelected
-                                ? AppColors.textPrimary
-                                : context.adaptiveTextSecondary,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w600,
+                            color: context.adaptiveTextPrimary,
                           ),
                         ),
                       ),
-                    );
-                  }).toList(),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: AlbumColorMode.values.map((mode) {
+                      final isSelected = colorMode == mode;
+                      return GestureDetector(
+                        onTap: () {
+                          ref
+                              .read(albumColorModeProvider.notifier)
+                              .setMode(mode);
+                        },
+                        child: AnimatedContainer(
+                          duration: AppConstants.animationFast,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 10,
+                          ),
+                          decoration: BoxDecoration(
+                            color: isSelected
+                                ? AppColors.accent.withValues(alpha: 0.14)
+                                : AppColors.glassBackground,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: isSelected
+                                  ? AppColors.accent.withValues(alpha: 0.6)
+                                  : context.flickOutlineColor(
+                                      AppColors.glassBorder,
+                                    ),
+                              width: 1,
+                            ),
+                          ),
+                          child: Text(
+                            mode.labelFor(l10n),
+                            style: TextStyle(
+                              fontFamily: 'GoogleSansFlex',
+                              fontSize: 14,
+                              fontWeight: isSelected
+                                  ? FontWeight.bold
+                                  : FontWeight.normal,
+                              color: isSelected
+                                  ? AppColors.textPrimary
+                                  : context.adaptiveTextSecondary,
+                            ),
+                          ),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ],
+              ),
+            );
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                header,
+                const SizedBox(height: 12),
+                Flexible(
+                  child: isWide
+                      ? Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            SizedBox(
+                              width: math.min(
+                                340.0,
+                                constraints.maxWidth * 0.38,
+                              ),
+                              child: SingleChildScrollView(child: preview),
+                            ),
+                            Expanded(
+                              child: SingleChildScrollView(child: settings),
+                            ),
+                          ],
+                        )
+                      : ListView(
+                          shrinkWrap: true,
+                          padding: EdgeInsets.zero,
+                          children: [
+                            preview,
+                            const SizedBox(height: 12),
+                            Divider(height: 1, color: AppColors.glassBorder),
+                            settings,
+                          ],
+                        ),
                 ),
               ],
-            ),
-          );
-          return Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              header,
-              const SizedBox(height: 12),
-              Flexible(
-                child: isWide
-                    ? Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          SizedBox(
-                            width: math.min(340.0, constraints.maxWidth * 0.38),
-                            child: SingleChildScrollView(child: preview),
-                          ),
-                          Expanded(child: settings),
-                        ],
-                      )
-                    : Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          preview,
-                          const SizedBox(height: 12),
-                          Divider(height: 1, color: AppColors.glassBorder),
-                          Flexible(child: settings),
-                        ],
-                      ),
-              ),
-            ],
-          );
-        },
+            );
+          },
+        ),
       ),
     );
   }

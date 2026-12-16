@@ -230,6 +230,7 @@ List<SettingsSearchPage> buildSettingsSearchCatalog({
       (id) => PlayerLayoutSettingsScreen(initialSection: id),
       sections: [
         _section('layoutMode', l10n.layoutMode, [
+          ('resetToDefaults', l10n.resetToDefaults),
           ('immersive', l10n.immersive),
           ('artworkCard', l10n.artworkCard),
         ]),

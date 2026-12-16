@@ -18,6 +18,7 @@ import 'package:flick/services/favorites_service.dart';
 import 'package:flick/services/uac2_preferences_service.dart';
 import 'package:flick/providers/rating_provider.dart';
 import 'package:flick/providers/providers.dart';
+import 'package:flick/features/player/widgets/adaptive_player_layout.dart';
 import 'package:flick/features/player/widgets/album_color_helpers.dart';
 import 'package:flick/features/player/widgets/bit_perfect_indicator.dart';
 import 'package:flick/features/player/widgets/experimental_dsd.dart';
@@ -90,6 +91,7 @@ class _PlayerActionButtonRowState extends ConsumerState<PlayerActionButtonRow> {
     final albumColor = widget.albumColor;
     final albumColorMode = widget.albumColorMode;
     final profile = widget.layoutProfile;
+    final metrics = PlayerLayoutMetrics.maybeOf(context);
     final leftTopAction = profile?.leftTopAction ?? widget.leftTopAction;
     final leftAction = profile?.leftAction ?? widget.leftAction;
     final rightTopAction = profile?.rightTopAction ?? widget.rightTopAction;
@@ -98,17 +100,24 @@ class _PlayerActionButtonRowState extends ConsumerState<PlayerActionButtonRow> {
     final baseActionIconSize = widget.compact
         ? 18.0
         : context.responsive(18.0, 20.0, 22.0);
-    final actionIconSize = baseActionIconSize;
     final basePadding = widget.compact
         ? 15.0
         : immersiveActions
         ? context.responsive(8.0, 9.0, 10.0)
         : context.responsive(6.0, 7.0, 8.0);
-    final actionPadding = EdgeInsets.all(basePadding);
     final actionRadius = immersiveActions ? 12.0 : 10.0;
-    // The icon slider scales the whole visual button, not just the glyph.
-    // The wrapper keeps an invisible 48dp tap zone when it shrinks.
     final actionScale = profile?.actionIconScale ?? 1.0;
+    final adaptiveExtent = metrics == null
+        ? null
+        : metrics.actionSize * actionScale;
+    final actionIconSize = adaptiveExtent == null
+        ? baseActionIconSize
+        : adaptiveExtent * 0.48;
+    final actionPadding = EdgeInsets.all(
+      adaptiveExtent == null
+          ? basePadding
+          : (adaptiveExtent - actionIconSize) / 2,
+    );
 
     final accentBlend = albumColorMode.accentBlend;
     final surfaceBlend = albumColorMode.surfaceBlend;
@@ -122,12 +131,18 @@ class _PlayerActionButtonRowState extends ConsumerState<PlayerActionButtonRow> {
         : Colors.white.withValues(alpha: 0.08);
 
     final badgeScale = profile?.fileBadgeScale ?? 1.0;
+    final badgeFontSize =
+        (metrics?.badgeSize ??
+            (widget.compact
+                ? 9.0
+                : context.responsive<double>(9.0, 10.0, 11.0))) *
+        badgeScale;
     final rate = song.isDsd && song.dsdRateLabel.isNotEmpty
         ? song.dsdRateLabel
         : song.resolution;
     final badges = [
       if (profile?.showFileTypeBadge ?? true)
-        _buildPlayerBadge(context, song.fileType.toUpperCase()),
+        _buildPlayerBadge(context, song.fileType.toUpperCase(), badgeFontSize),
       if ((profile?.showRateBadge ?? true) && rate != null)
         Text(
           rate,
@@ -135,17 +150,13 @@ class _PlayerActionButtonRowState extends ConsumerState<PlayerActionButtonRow> {
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
             fontFamily: 'GoogleSansFlex',
-            fontSize:
-                (widget.compact ? 9.0 : context.responsive(9.0, 10.0, 11.0)) *
-                badgeScale,
+            fontSize: badgeFontSize,
             color: Colors.white.withValues(alpha: 0.7),
           ),
         ),
       if (song.isExperimentalDsd)
         ExperimentalDsdBadge(
-          fontSize:
-              (widget.compact ? 9.0 : context.responsive(9.0, 10.0, 11.0)) *
-              badgeScale,
+          fontSize: badgeFontSize,
           onTap: () {
             showExperimentalDsdDialog(
               context,
@@ -188,17 +199,23 @@ class _PlayerActionButtonRowState extends ConsumerState<PlayerActionButtonRow> {
       rightAction,
     ].where((action) => action != PlayerActionButton.none).length;
     final visualActionExtent =
+        adaptiveExtent ??
         (actionIconSize + actionPadding.horizontal) * actionScale;
     final actionWidth = math.max(48.0, visualActionExtent);
     final double preferredGap =
+        (metrics == null || profile == null
+            ? null
+            : metrics.actionGap(profile)) ??
         profile?.actionSpacing ??
         (widget.compact ? 6.0 : context.responsive<double>(6.0, 7.0, 8.0));
 
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
+        final preferHorizontal =
+            widget.compact || (metrics != null && metrics.room < 0.5);
         final horizontal =
-            widget.compact && width >= actionWidth * (left + right);
+            preferHorizontal && width >= actionWidth * (left + right);
         final gapCount = math.max(0, left - 1) + math.max(0, right - 1);
         final spacing = horizontal && gapCount > 0
             ? math.min(
@@ -224,6 +241,8 @@ class _PlayerActionButtonRowState extends ConsumerState<PlayerActionButtonRow> {
               lyricsMode: lyricsMode,
               compact: horizontal,
               spacing: spacing,
+              layoutExtent: actionWidth,
+              adaptive: adaptiveExtent != null,
             );
         final leftButtons = side(leftTopAction, leftAction);
         final rightButtons = side(rightTopAction, rightAction);
@@ -234,15 +253,16 @@ class _PlayerActionButtonRowState extends ConsumerState<PlayerActionButtonRow> {
           context,
         ).scale(32.0 * badgeScale * badges.length);
         if (badges.isNotEmpty && width - sideWidth < badgeRoom) {
+          final buttons = Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [leftButtons, rightButtons],
+          );
           return Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [leftButtons, rightButtons],
-              ),
+              if (metrics == null) buttons else fileInfo,
               const SizedBox(height: 4),
-              fileInfo,
+              if (metrics == null) fileInfo else buttons,
             ],
           );
         }
@@ -258,7 +278,11 @@ class _PlayerActionButtonRowState extends ConsumerState<PlayerActionButtonRow> {
     );
   }
 
-  Widget _buildPlayerBadge(BuildContext context, String label) {
+  Widget _buildPlayerBadge(
+    BuildContext context,
+    String label,
+    double fontSize,
+  ) {
     final badgeScale = widget.layoutProfile?.fileBadgeScale ?? 1.0;
     return Container(
       padding: EdgeInsets.symmetric(
@@ -277,9 +301,7 @@ class _PlayerActionButtonRowState extends ConsumerState<PlayerActionButtonRow> {
         overflow: TextOverflow.ellipsis,
         style: TextStyle(
           fontFamily: 'GoogleSansFlex',
-          fontSize:
-              (widget.compact ? 9.0 : context.responsive(9.0, 10.0, 11.0)) *
-              badgeScale,
+          fontSize: fontSize,
           fontWeight: FontWeight.w600,
           color: Colors.white,
         ),
@@ -304,13 +326,11 @@ class _PlayerActionButtonRowState extends ConsumerState<PlayerActionButtonRow> {
     required bool lyricsMode,
     required bool compact,
     required double spacing,
+    required double layoutExtent,
+    required bool adaptive,
   }) {
     final buttons = <Widget>[];
     final actionScale = widget.layoutProfile?.actionIconScale ?? 1.0;
-    final layoutExtent = math.max(
-      48.0,
-      (actionIconSize + actionPadding.horizontal) * actionScale,
-    );
     for (final action in [topAction, bottomAction]) {
       if (action == PlayerActionButton.none) continue;
       if (buttons.isNotEmpty) {
@@ -334,7 +354,9 @@ class _PlayerActionButtonRowState extends ConsumerState<PlayerActionButtonRow> {
         lyricsMode: lyricsMode,
       );
       buttons.add(
-        widget.layoutProfile == null
+        adaptive
+            ? SizedBox.square(dimension: layoutExtent, child: button)
+            : widget.layoutProfile == null
             ? button
             : SizedBox.square(
                 dimension: layoutExtent,
@@ -357,6 +379,21 @@ class _PlayerActionButtonRowState extends ConsumerState<PlayerActionButtonRow> {
       crossAxisAlignment: CrossAxisAlignment.center,
       children: buttons,
     );
+  }
+
+  Widget _actionSurface({
+    required EdgeInsets padding,
+    required BoxDecoration? decoration,
+    required Widget child,
+  }) {
+    final visual = Container(
+      padding: padding,
+      decoration: decoration,
+      child: child,
+    );
+    return widget.layoutProfile?.usesAdaptiveSizing == true
+        ? Center(child: visual)
+        : visual;
   }
 
   Widget _buildActionButton({
@@ -536,6 +573,7 @@ class _PlayerActionButtonRowState extends ConsumerState<PlayerActionButtonRow> {
     return Tooltip(
       message: lyricsMode ? l10n.hideLyrics : l10n.showLyrics,
       child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: () {
           widget.onToggleLyrics();
           if (!lyricsMode) {
@@ -544,7 +582,7 @@ class _PlayerActionButtonRowState extends ConsumerState<PlayerActionButtonRow> {
                 .onAction(TutorialAction.lyricsOpened);
           }
         },
-        child: Container(
+        child: _actionSurface(
           padding: actionPadding,
           decoration: widget.compact
               ? null
@@ -584,6 +622,7 @@ class _PlayerActionButtonRowState extends ConsumerState<PlayerActionButtonRow> {
       builder: (context, snapshot) {
         final isFavorite = snapshot.data ?? false;
         return GestureDetector(
+          behavior: HitTestBehavior.opaque,
           onTap: () async {
             final newState = await widget.favoritesService.toggleFavorite(
               song.id,
@@ -603,7 +642,7 @@ class _PlayerActionButtonRowState extends ConsumerState<PlayerActionButtonRow> {
               );
             }
           },
-          child: Container(
+          child: _actionSurface(
             padding: actionPadding,
             decoration: widget.compact
                 ? null
@@ -658,8 +697,9 @@ class _PlayerActionButtonRowState extends ConsumerState<PlayerActionButtonRow> {
     return Tooltip(
       message: isVisMode ? l10n.hideVisualizer : l10n.showVisualizer,
       child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: () => widget.onToggleVisualization(!isVisMode),
-        child: Container(
+        child: _actionSurface(
           padding: actionPadding,
           decoration: widget.compact
               ? null
@@ -736,6 +776,7 @@ class _PlayerActionButtonRowState extends ConsumerState<PlayerActionButtonRow> {
       inactiveBg: inactiveBg,
       inactiveBorder: inactiveBorder,
       flat: widget.compact,
+      fixedSlot: widget.layoutProfile?.usesAdaptiveSizing == true,
     );
   }
 
@@ -753,8 +794,9 @@ class _PlayerActionButtonRowState extends ConsumerState<PlayerActionButtonRow> {
     return Tooltip(
       message: l10n.englishForFilipino.queue,
       child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: () => widget.onOpenQueue(context),
-        child: Container(
+        child: _actionSurface(
           padding: actionPadding,
           decoration: widget.compact
               ? null
@@ -784,8 +826,9 @@ class _PlayerActionButtonRowState extends ConsumerState<PlayerActionButtonRow> {
     return Tooltip(
       message: l10n.sleepTimer,
       child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: () => SleepTimerBottomSheet.show(context, widget.playerService),
-        child: Container(
+        child: _actionSurface(
           padding: actionPadding,
           decoration: widget.compact
               ? null
@@ -815,6 +858,7 @@ class _PlayerActionButtonRowState extends ConsumerState<PlayerActionButtonRow> {
     return Tooltip(
       message: l10n.share,
       child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: () {
           showModalBottomSheet(
             useRootNavigator: true,
@@ -824,7 +868,7 @@ class _PlayerActionButtonRowState extends ConsumerState<PlayerActionButtonRow> {
             builder: (_) => ShareBottomSheet(song: song),
           );
         },
-        child: Container(
+        child: _actionSurface(
           padding: actionPadding,
           decoration: widget.compact
               ? null
@@ -868,8 +912,9 @@ class _PlayerActionButtonRowState extends ConsumerState<PlayerActionButtonRow> {
       message: l10n.usbVolume,
       child: Builder(
         builder: (buttonContext) => GestureDetector(
+          behavior: HitTestBehavior.opaque,
           onTap: () => widget.onShowUsbVolumePopup(buttonContext),
-          child: Container(
+          child: _actionSurface(
             padding: actionPadding,
             decoration: widget.compact
                 ? null
@@ -900,6 +945,7 @@ class _PlayerActionButtonRowState extends ConsumerState<PlayerActionButtonRow> {
     return Tooltip(
       message: l10n.equalizer,
       child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: () {
           Navigator.of(context).push(
             PageRouteBuilder(
@@ -929,7 +975,7 @@ class _PlayerActionButtonRowState extends ConsumerState<PlayerActionButtonRow> {
             ),
           );
         },
-        child: Container(
+        child: _actionSurface(
           padding: actionPadding,
           decoration: widget.compact
               ? null
@@ -959,8 +1005,9 @@ class _PlayerActionButtonRowState extends ConsumerState<PlayerActionButtonRow> {
     return Tooltip(
       message: l10n.volume,
       child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: () => VolumeBottomSheet.show(context, widget.playerService),
-        child: Container(
+        child: _actionSurface(
           padding: actionPadding,
           decoration: widget.compact
               ? null
@@ -991,10 +1038,11 @@ class _PlayerActionButtonRowState extends ConsumerState<PlayerActionButtonRow> {
     return Tooltip(
       message: isCasting ? l10n.castingTapToManage : l10n.cast,
       child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: () => Navigator.of(context).push(
           MaterialPageRoute(builder: (_) => const CastingSettingsScreen()),
         ),
-        child: Container(
+        child: _actionSurface(
           padding: actionPadding,
           decoration: widget.compact
               ? null

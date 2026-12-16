@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flick/core/theme/app_colors.dart';
+import 'package:flick/l10n/l10n.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 class RatingButton extends StatefulWidget {
@@ -15,6 +16,7 @@ class RatingButton extends StatefulWidget {
 
   /// Draws the icon without a chip, used by the landscape action row.
   final bool flat;
+  final bool fixedSlot;
 
   const RatingButton({
     super.key,
@@ -28,6 +30,7 @@ class RatingButton extends StatefulWidget {
     required this.inactiveBg,
     required this.inactiveBorder,
     this.flat = false,
+    this.fixedSlot = false,
   });
 
   @override
@@ -55,7 +58,31 @@ class _RatingButtonState extends State<RatingButton>
     super.dispose();
   }
 
-  void _showStars() {
+  Future<void> _showStars() async {
+    if (widget.fixedSlot) {
+      // The action slot stays fixed so the rating picker cannot push the
+      // other controls off screen.
+      final button = context.findRenderObject()! as RenderBox;
+      final overlay =
+          Overlay.of(context).context.findRenderObject()! as RenderBox;
+      final origin = button.localToGlobal(Offset.zero, ancestor: overlay);
+      final onRatingChanged = widget.onRatingChanged;
+      final rating = await showMenu<int>(
+        context: context,
+        semanticLabel: l10n.rating,
+        initialValue: widget.currentRating,
+        position: RelativeRect.fromSize(origin & button.size, overlay.size),
+        items: [
+          for (var stars = 1; stars <= 5; stars++)
+            PopupMenuItem(
+              value: stars,
+              child: Text('$stars ★', semanticsLabel: '${l10n.rating}: $stars'),
+            ),
+        ],
+      );
+      if (mounted && rating != null) onRatingChanged(rating);
+      return;
+    }
     if (_isShowingStars) return;
     setState(() {
       _isShowingStars = true;
@@ -104,7 +131,48 @@ class _RatingButtonState extends State<RatingButton>
         : widget.inactiveBg;
     final icon = active ? Icons.star : LucideIcons.star;
 
+    final content = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(
+          icon,
+          color: widget.flat && active
+              ? activeColor
+              : Colors.white.withValues(alpha: 0.96),
+          size: widget.iconSize,
+        ),
+        if (rating > 0) ...[
+          SizedBox(width: widget.iconSize * 0.2),
+          Text(
+            '$rating',
+            style: TextStyle(
+              fontFamily: 'GoogleSansFlex',
+              fontSize: widget.iconSize * 0.6,
+              fontWeight: FontWeight.w700,
+              color: Colors.white.withValues(alpha: 0.96),
+              height: 1.0,
+            ),
+          ),
+        ],
+      ],
+    );
+    final visual = Container(
+      padding: widget.fixedSlot ? const EdgeInsets.all(3) : widget.padding,
+      decoration: widget.flat
+          ? null
+          : BoxDecoration(
+              color: bgColor,
+              borderRadius: BorderRadius.circular(widget.borderRadius),
+              border: active
+                  ? Border.all(color: activeColor.withValues(alpha: 0.45))
+                  : Border.all(color: widget.inactiveBorder),
+            ),
+      child: widget.fixedSlot
+          ? FittedBox(fit: BoxFit.scaleDown, child: content)
+          : content,
+    );
     return GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onLongPress: _showStars,
       onTap: () {
         if (rating > 0) {
@@ -113,43 +181,14 @@ class _RatingButtonState extends State<RatingButton>
           _showStars();
         }
       },
-      child: Container(
-        padding: widget.padding,
-        decoration: widget.flat
-            ? null
-            : BoxDecoration(
-                color: bgColor,
-                borderRadius: BorderRadius.circular(widget.borderRadius),
-                border: active
-                    ? Border.all(color: activeColor.withValues(alpha: 0.45))
-                    : Border.all(color: widget.inactiveBorder),
+      child: widget.fixedSlot
+          ? Center(
+              child: SizedBox.square(
+                dimension: widget.iconSize + widget.padding.horizontal,
+                child: visual,
               ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              icon,
-              color: widget.flat && active
-                  ? activeColor
-                  : Colors.white.withValues(alpha: 0.96),
-              size: widget.iconSize,
-            ),
-            if (rating > 0) ...[
-              SizedBox(width: widget.iconSize * 0.2),
-              Text(
-                '$rating',
-                style: TextStyle(
-                  fontFamily: 'GoogleSansFlex',
-                  fontSize: widget.iconSize * 0.6,
-                  fontWeight: FontWeight.w700,
-                  color: Colors.white.withValues(alpha: 0.96),
-                  height: 1.0,
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
+            )
+          : visual,
     );
   }
 

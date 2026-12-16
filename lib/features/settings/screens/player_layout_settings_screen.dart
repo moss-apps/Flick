@@ -44,6 +44,13 @@ class _PlayerLayoutSettingsScreenState
         .setArtworkCardFluidEnabled(value);
   }
 
+  Future<void> _confirmResetLayouts() => confirmResetAllPlayerLayouts(
+    context,
+    () => ref
+        .read(appPreferencesProvider.notifier)
+        .resetAllPlayerLayoutProfiles(),
+  );
+
   @override
   Widget build(BuildContext context) {
     final appPrefs = ref.watch(appPreferencesProvider);
@@ -70,6 +77,17 @@ class _PlayerLayoutSettingsScreenState
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          SettingsCard(
+            children: [
+              ActionButton(
+                icon: LucideIcons.rotateCcw,
+                title: l10n.resetToDefaults,
+                subtitle: l10n.resetAllPlayerLayoutsDescription,
+                onTap: () => unawaited(_confirmResetLayouts()),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppConstants.spacingLg),
           PlayerLayoutPreviewTile(
             mode: editMode,
             orientation: editOrientation,
@@ -204,12 +222,6 @@ class _PlayerLayoutSettingsScreenState
                   editMode,
                   editOrientation,
                   next,
-                ),
-              ),
-              onReset: () => unawaited(
-                prefsNotifier.resetPlayerLayoutProfile(
-                  editMode,
-                  editOrientation,
                 ),
               ),
             ),

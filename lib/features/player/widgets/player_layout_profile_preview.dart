@@ -2,7 +2,9 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'package:flick/core/utils/adaptive_layout.dart';
 import 'package:flick/core/utils/duration_format.dart';
+import 'package:flick/features/player/widgets/adaptive_player_layout.dart';
 import 'package:flick/features/player/widgets/ambient_background.dart';
 import 'package:flick/features/player/widgets/fluid_background.dart';
 import 'package:flick/features/player/widgets/landscape_immersive_background.dart';
@@ -23,9 +25,8 @@ import 'package:flick/services/player_service.dart';
 
 /// Live, scaled-down rendition of the actual full player.
 ///
-/// This is not a schematic: it composes the same [SongStage], quick-action
-/// row, waveform strip and [PlayerControls] that [FullPlayerScreen] uses,
-/// with the profile applied, so what is shown here is the real layout.
+/// Composes the same stage and playback widgets as the full player inside a
+/// window-sized canvas, then scales the result to fit the preview tile.
 class PlayerLayoutProfilePreview extends StatelessWidget {
   const PlayerLayoutProfilePreview({
     super.key,
@@ -48,19 +49,60 @@ class PlayerLayoutProfilePreview extends StatelessWidget {
   final bool lyricsMode;
   final double height;
 
+  MediaQueryData _playerViewport(BuildContext context) {
+    final media = MediaQuery.of(context);
+    // A sheet or settings toolbar may already have consumed system insets.
+    final viewPadding = MediaQueryData.fromView(View.of(context)).viewPadding;
+    final padding = EdgeInsets.fromLTRB(
+      math.max(viewPadding.left, media.padding.left),
+      math.max(viewPadding.top, media.padding.top),
+      math.max(viewPadding.right, media.padding.right),
+      math.max(viewPadding.bottom, media.padding.bottom),
+    );
+    final rotate = orientation != PlayerLayoutOrientation.forSize(media.size);
+    final playerPadding = rotate
+        ? EdgeInsets.fromLTRB(
+            padding.bottom,
+            padding.left,
+            padding.top,
+            padding.right,
+          )
+        : padding;
+    return media.copyWith(
+      size: rotate ? media.size.flipped : media.size,
+      padding: playerPadding,
+      viewPadding: playerPadding,
+      viewInsets: EdgeInsets.zero,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final canvas = orientation == PlayerLayoutOrientation.landscape
-        ? const Size(844, 390)
-        : const Size(390, 740);
+    final viewport = profile.usesAdaptiveSizing
+        ? _playerViewport(context)
+        : null;
+    final canvas =
+        viewport?.size ??
+        (orientation == PlayerLayoutOrientation.landscape
+            ? const Size(844, 390)
+            : const Size(390, 740));
+    if (canvas.isEmpty) return const SizedBox.shrink();
+    final player = _PreviewLivePlayer(
+      mode: mode,
+      orientation: orientation,
+      profile: profile,
+      song: song,
+      useFluid: useFluid,
+      blurArtwork: blurArtwork,
+      lyricsMode:
+          lyricsMode && orientation == PlayerLayoutOrientation.landscape,
+    );
     return LayoutBuilder(
       builder: (context, constraints) {
         final availableWidth = constraints.maxWidth.isFinite
             ? constraints.maxWidth
             : canvas.width;
-        final availableHeight = height.isFinite
-            ? math.min(height, canvas.height)
-            : canvas.height;
+        final availableHeight = math.min(height, constraints.maxHeight);
         final scale = math.min(
           availableWidth / canvas.width,
           availableHeight / canvas.height,
@@ -72,17 +114,9 @@ class PlayerLayoutProfilePreview extends StatelessWidget {
             fit: BoxFit.contain,
             child: SizedBox.fromSize(
               size: canvas,
-              child: _PreviewLivePlayer(
-                mode: mode,
-                orientation: orientation,
-                profile: profile,
-                song: song,
-                useFluid: useFluid,
-                blurArtwork: blurArtwork,
-                lyricsMode:
-                    lyricsMode &&
-                    orientation == PlayerLayoutOrientation.landscape,
-              ),
+              child: viewport == null
+                  ? player
+                  : MediaQuery(data: viewport, child: player),
             ),
           ),
         );
@@ -167,9 +201,8 @@ class _PreviewLivePlayerState extends State<_PreviewLivePlayer> {
     );
   }
 
-  Widget _background(Song song) {
-    if (!_artworkCard &&
-        widget.orientation == PlayerLayoutOrientation.landscape) {
+  Widget _background(Song song, {required bool sideLayout}) {
+    if (!_artworkCard && sideLayout) {
       return LandscapeImmersiveBackground(
         song: song,
         stageSide: _stageSide,
@@ -249,7 +282,12 @@ class _PreviewLivePlayerState extends State<_PreviewLivePlayer> {
     );
   }
 
-  Widget _waveform(Song song, {required double horizontalPadding}) {
+  Widget _waveform(
+    Song song, {
+    required double horizontalPadding,
+    bool showArrow = false,
+    bool compactArrow = false,
+  }) {
     return LyricsModeWaveformStrip(
       playerService: _playerService!,
       positionNotifier: _position,
@@ -258,7 +296,8 @@ class _PreviewLivePlayerState extends State<_PreviewLivePlayer> {
       horizontalPadding: horizontalPadding,
       onSwipeUp: () {},
       showTimeLabels: false,
-      showArrow: false,
+      showArrow: showArrow,
+      compactArrow: compactArrow,
       progressWidthScale: widget.profile.progressWidthScale,
       timeTextScale: widget.profile.timeTextScale,
       timeMode: widget.profile.timeMode,
@@ -298,6 +337,112 @@ class _PreviewLivePlayerState extends State<_PreviewLivePlayer> {
     );
   }
 
+  Widget _previewChrome({required bool compact}) {
+    return Padding(
+      padding: PlayerLayoutMetrics.chromePadding(compact: compact),
+      child: Row(
+        children: [
+          const SizedBox.square(
+            dimension: 48,
+            child: Icon(Icons.keyboard_arrow_down_rounded, color: Colors.white),
+          ),
+          Expanded(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: const Color(0xB8121212),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: Colors.white12),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                child: Text(
+                  l10n.nowPlaying,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontFamily: 'GoogleSansFlex',
+                    fontWeight: FontWeight.w600,
+                    color: Colors.white,
+                    fontSize: compact ? 12 : 13,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox.square(
+            dimension: 48,
+            child: Icon(Icons.more_vert, size: 20, color: Colors.white),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _adaptivePlayback(
+    Song song, {
+    required bool compact,
+    bool sidePane = false,
+  }) {
+    if (!_servicesReady) return _fallbackFooter(song);
+    return AdaptivePlayerPlayback(
+      profile: widget.profile,
+      waveform: sidePane && _lyricsInControls
+          ? null
+          : _waveform(
+              song,
+              horizontalPadding: 0,
+              showArrow: widget.lyricsMode && !_artworkCard,
+              compactArrow: compact || sidePane,
+            ),
+      timeLabels: _timeLabels(song),
+      transport: _controls(song, compact: compact, spread: compact && sidePane),
+    );
+  }
+
+  Widget _adaptiveActions(Song song, {required bool compact}) {
+    return AdaptivePlayerActions(
+      profile: widget.profile,
+      child: _servicesReady
+          ? _actionRow(song, compact: compact)
+          : _fallbackActions(song),
+    );
+  }
+
+  Widget _adaptiveStacked(Song song) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact = PlayerLayoutMetrics.compactChrome(
+          constraints.biggest,
+          MediaQuery.textScalerOf(context),
+        );
+        return AdaptiveStackedPlayer(
+          header: _previewChrome(compact: compact),
+          stage: widget.lyricsMode
+              ? _sampleLyrics()
+              : _servicesReady
+              ? _stage(song, SongStagePane.full)
+              : Center(
+                  child: SingleChildScrollView(
+                    primary: false,
+                    child: _fallbackMetadata(song),
+                  ),
+                ),
+          minimumStageHeight: AdaptiveStackedPlayer.stageMinimum(
+            lyrics: widget.lyricsMode,
+            artwork: _artworkCard,
+          ),
+          actions:
+              widget.profile.showFileInfo &&
+                  (_artworkCard || !widget.lyricsMode)
+              ? _adaptiveActions(song, compact: false)
+              : null,
+          playback: _adaptivePlayback(song, compact: compact),
+        );
+      },
+    );
+  }
+
   Widget _portrait(Song song) {
     return SafeArea(
       minimum: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
@@ -326,59 +471,89 @@ class _PreviewLivePlayerState extends State<_PreviewLivePlayer> {
     final profile = widget.profile;
     return Padding(
       padding: LandscapePlayerLayout.contentPadding,
-      child: LandscapePlayerLayout(
-        artworkCard: _artworkCard,
-        lyricsMode: _lyricsOnStage,
-        stageSide: _stageSide,
-        contentOffset: _artworkCard ? profile.textVerticalOffset : 0.0,
-        actionsTopSpacing: profile.actionsTopSpacing * 0.5,
-        playbackTopSpacing: profile.progressTopSpacing * 0.5,
-        bottomSpacing: profile.bottomSpacing * 0.5,
-        stage: _lyricsOnStage
-            ? _sampleLyrics()
-            : !_artworkCard
-            ? const SizedBox.expand()
-            : _servicesReady
-            ? _stage(song, SongStagePane.artworkOnly)
-            : Center(child: _fallbackArtwork(210)),
-        identity: _lyricsInControls
-            ? const SizedBox.shrink()
-            : _servicesReady
-            ? _stage(
-                song,
-                _artworkCard
-                    ? SongStagePane.artworkCardDetails
-                    : SongStagePane.immersiveIdentity,
-                lyricsMode: _lyricsOnStage,
-              )
-            : _fallbackMetadata(song, includeArtwork: false),
-        paneLyrics: _lyricsInControls ? _sampleLyrics(compact: true) : null,
-        actions: profile.showFileInfo && !_lyricsInControls
-            ? (_servicesReady
-                  ? _actionRow(song, compact: true)
-                  : _fallbackActions(song))
-            : null,
-        playback: _servicesReady
-            ? Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (!_lyricsInControls) ...[
-                    _waveform(song, horizontalPadding: 2),
-                    SizedBox(height: 2 + profile.timeTopSpacing * 0.5),
-                  ] else
-                    SizedBox(height: 6 + profile.timeTopSpacing * 0.5),
-                  _timeLabels(song, horizontalPadding: 2),
-                  SizedBox(height: 4 + profile.controlsTopSpacing * 0.5),
-                  _controls(song, compact: true, spread: true),
-                ],
-              )
-            : _fallbackFooter(song),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final adaptive = profile.usesAdaptiveSizing;
+          final compact = constraints.maxHeight < AdaptiveLayout.shortHeight;
+          final chrome = _previewChrome(
+            compact:
+                compact ||
+                PlayerLayoutMetrics.compactChrome(
+                  constraints.biggest,
+                  MediaQuery.textScalerOf(context),
+                ),
+          );
+          final layout = LandscapePlayerLayout(
+            artworkCard: _artworkCard,
+            lyricsMode: _lyricsOnStage,
+            stageSide: _stageSide,
+            adaptive: adaptive,
+            compactHeader: adaptive && compact ? chrome : null,
+            contentOffset: _artworkCard || adaptive
+                ? profile.textVerticalOffset
+                : 0.0,
+            actionsTopSpacing: profile.actionsTopSpacing * 0.5,
+            playbackTopSpacing: profile.progressTopSpacing * 0.5,
+            bottomSpacing: profile.bottomSpacing * 0.5,
+            stage: _lyricsOnStage
+                ? _sampleLyrics()
+                : !_artworkCard
+                ? const SizedBox.expand()
+                : _servicesReady
+                ? _stage(song, SongStagePane.artworkOnly)
+                : Center(child: _fallbackArtwork(210)),
+            identity: _lyricsInControls
+                ? const SizedBox.shrink()
+                : _servicesReady
+                ? _stage(
+                    song,
+                    _artworkCard
+                        ? SongStagePane.artworkCardDetails
+                        : SongStagePane.immersiveIdentity,
+                    lyricsMode: _lyricsOnStage,
+                  )
+                : _fallbackMetadata(song, includeArtwork: false),
+            paneLyrics: _lyricsInControls ? _sampleLyrics(compact: true) : null,
+            actions: profile.showFileInfo && !_lyricsInControls
+                ? (adaptive
+                      ? _adaptiveActions(song, compact: true)
+                      : (_servicesReady
+                            ? _actionRow(song, compact: true)
+                            : _fallbackActions(song)))
+                : null,
+            playback: adaptive
+                ? _adaptivePlayback(song, compact: compact, sidePane: true)
+                : _servicesReady
+                ? Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (!_lyricsInControls) ...[
+                        _waveform(song, horizontalPadding: 2),
+                        SizedBox(height: 2 + profile.timeTopSpacing * 0.5),
+                      ] else
+                        SizedBox(height: 6 + profile.timeTopSpacing * 0.5),
+                      _timeLabels(song, horizontalPadding: 2),
+                      SizedBox(height: 4 + profile.controlsTopSpacing * 0.5),
+                      _controls(song, compact: true, spread: true),
+                    ],
+                  )
+                : _fallbackFooter(song),
+          );
+          if (!adaptive || compact) return layout;
+          return Column(
+            children: [
+              chrome,
+              const SizedBox(height: 4),
+              Expanded(child: layout),
+            ],
+          );
+        },
       ),
     );
   }
 
   Widget _sampleLyrics({bool compact = false}) {
-    return FractionallySizedBox(
+    final lyrics = FractionallySizedBox(
       widthFactor: compact ? 0.9 : 0.84,
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -413,6 +588,9 @@ class _PreviewLivePlayerState extends State<_PreviewLivePlayer> {
         ],
       ),
     );
+    return widget.profile.usesAdaptiveSizing
+        ? Center(child: SingleChildScrollView(primary: false, child: lyrics))
+        : lyrics;
   }
 
   Widget _fallbackArtwork(double size) {
@@ -657,18 +835,29 @@ class _PreviewLivePlayerState extends State<_PreviewLivePlayer> {
   @override
   Widget build(BuildContext context) {
     final song = _song;
+    final adaptive = widget.profile.usesAdaptiveSizing;
+    final sideLayout = adaptive
+        ? PlayerLayoutMetrics.useSideLayout(
+            MediaQuery.sizeOf(context),
+            MediaQuery.paddingOf(context),
+          )
+        : widget.orientation == PlayerLayoutOrientation.landscape;
+    final content = sideLayout
+        ? _landscape(song)
+        : adaptive
+        ? _adaptiveStacked(song)
+        : _servicesReady
+        ? _portrait(song)
+        : _fallbackPortrait(song);
     return IgnorePointer(
       child: ColoredBox(
         color: Colors.black,
         child: Stack(
           fit: StackFit.expand,
           children: [
-            _background(song),
+            _background(song, sideLayout: sideLayout),
             if (_lyricsOnStage) const ColoredBox(color: Color(0x73000000)),
-            if (widget.orientation == PlayerLayoutOrientation.landscape)
-              _landscape(song)
-            else
-              _servicesReady ? _portrait(song) : _fallbackPortrait(song),
+            if (adaptive) SafeArea(child: content) else content,
           ],
         ),
       ),
