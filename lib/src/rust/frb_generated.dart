@@ -5740,11 +5740,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ScanOptions dco_decode_scan_options(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 2)
-      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    if (arr.length != 3)
+      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
     return ScanOptions(
       filterNonMusicFilesAndFolders: dco_decode_bool(arr[0]),
       forceFullRescan: dco_decode_bool(arr[1]),
+      maxWorkers: dco_decode_u_32(arr[2]),
     );
   }
 
@@ -7171,9 +7172,11 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_filterNonMusicFilesAndFolders = sse_decode_bool(deserializer);
     var var_forceFullRescan = sse_decode_bool(deserializer);
+    var var_maxWorkers = sse_decode_u_32(deserializer);
     return ScanOptions(
       filterNonMusicFilesAndFolders: var_filterNonMusicFilesAndFolders,
       forceFullRescan: var_forceFullRescan,
+      maxWorkers: var_maxWorkers,
     );
   }
 
@@ -8567,6 +8570,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_bool(self.filterNonMusicFilesAndFolders, serializer);
     sse_encode_bool(self.forceFullRescan, serializer);
+    sse_encode_u_32(self.maxWorkers, serializer);
   }
 
   @protected
