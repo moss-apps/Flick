@@ -6117,9 +6117,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Online artist & album information';
 
   @override
-  String get onlineResults => 'Online Results';
-
-  @override
   String get onlyLibraryEntriesAreRemovedYour =>
       'Only library entries are removed — your audio files stay on disk.';
 

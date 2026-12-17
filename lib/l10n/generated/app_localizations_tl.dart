@@ -6178,9 +6178,6 @@ class AppLocalizationsTl extends AppLocalizations {
       'Impormasyon sa artist at album online';
 
   @override
-  String get onlineResults => 'Mga resulta online';
-
-  @override
   String get onlyLibraryEntriesAreRemovedYour =>
       'Mga tala lamang sa aklatan ang aalisin — mananatili sa imbakan ang iyong mga audio file.';
 

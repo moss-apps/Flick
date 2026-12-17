@@ -5711,9 +5711,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get onlineArtistAlbumInformation => '在线歌手与专辑信息';
 
   @override
-  String get onlineResults => '在线结果';
-
-  @override
   String get onlyLibraryEntriesAreRemovedYour => '仅移除音乐库条目——音频文件仍保留在磁盘上。';
 
   @override

@@ -10464,12 +10464,6 @@ abstract class AppLocalizations {
   /// **'Online artist & album information'**
   String get onlineArtistAlbumInformation;
 
-  /// lib/features/songs/widgets/album_art_picker_bottom_sheet.dart:365
-  ///
-  /// In en, this message translates to:
-  /// **'Online Results'**
-  String get onlineResults;
-
   /// lib/features/settings/screens/duplicate_cleaner_screen.dart:557
   ///
   /// In en, this message translates to:

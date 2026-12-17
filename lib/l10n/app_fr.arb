@@ -7383,10 +7383,6 @@
   "@onlineArtistAlbumInformation": {
     "description": "lib/features/settings/widgets/apple_music_settings_tile.dart"
   },
-  "onlineResults": "Résultats en ligne",
-  "@onlineResults": {
-    "description": "lib/features/songs/widgets/album_art_picker_bottom_sheet.dart:365"
-  },
   "onlyLibraryEntriesAreRemovedYour": "Seules les entrées de la bibliothèque sont supprimées — vos fichiers audio restent sur le disque.",
   "@onlyLibraryEntriesAreRemovedYour": {
     "description": "lib/features/settings/screens/duplicate_cleaner_screen.dart:557"
