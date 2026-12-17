@@ -51,6 +51,7 @@ class OnlineLyricsSearchSheet extends StatefulWidget {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (sheetContext) => AppBottomSheetSurface(
+        padding: EdgeInsets.zero,
         maxHeightRatio: 0.92,
         child: OnlineLyricsSearchSheet(
           song: song,
@@ -1967,7 +1968,7 @@ class _OnlineLyricsSearchSheetState extends State<OnlineLyricsSearchSheet>
       return SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
           child: _buildPreviewPanel(),
         ),
       );
@@ -1976,7 +1977,7 @@ class _OnlineLyricsSearchSheetState extends State<OnlineLyricsSearchSheet>
     return SafeArea(
       top: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
