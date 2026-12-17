@@ -5,6 +5,7 @@ import 'package:flick/core/constants/app_constants.dart';
 import 'package:flick/features/settings/widgets/settings_widgets.dart';
 import 'package:flick/providers/app_preferences_provider.dart';
 import 'package:flick/l10n/settings_l10n.dart';
+import 'package:flick/services/lyrics_service.dart';
 
 class LyricsSettingsScreen extends ConsumerWidget {
   const LyricsSettingsScreen({super.key, this.initialSection});
@@ -57,6 +58,39 @@ class LyricsSettingsScreen extends ConsumerWidget {
                       .read(appPreferencesProvider.notifier)
                       .setKaraokeEnabled(value);
                 },
+              ),
+              const SettingsDivider(),
+              SelectionSetting(
+                icon: Icons.gradient_rounded,
+                title: l10n.englishForFilipino.progressiveSweep,
+                subtitle: l10n.englishForFilipino.progressiveSweepDescription,
+                selected:
+                    appPrefs.karaokeEffect == KaraokeEffect.sweep.storageValue,
+                onTap: appPrefs.karaokeEnabled
+                    ? () {
+                        ref
+                            .read(appPreferencesProvider.notifier)
+                            .setKaraokeEffect(KaraokeEffect.sweep.storageValue);
+                      }
+                    : null,
+              ),
+              const SettingsDivider(),
+              SelectionSetting(
+                icon: Icons.text_fields_rounded,
+                title: l10n.englishForFilipino.smoothWordByWord,
+                subtitle: l10n.englishForFilipino.smoothWordByWordDescription,
+                selected:
+                    appPrefs.karaokeEffect ==
+                    KaraokeEffect.wordByWord.storageValue,
+                onTap: appPrefs.karaokeEnabled
+                    ? () {
+                        ref
+                            .read(appPreferencesProvider.notifier)
+                            .setKaraokeEffect(
+                              KaraokeEffect.wordByWord.storageValue,
+                            );
+                      }
+                    : null,
               ),
               const SettingsDivider(),
               ToggleSetting(
