@@ -80,9 +80,7 @@ class LibraryScanPreferencesNotifier extends Notifier<LibraryScanPreferences> {
     await _ensureLoaded();
     if (state.useDeepScan == value) return;
     state = state.copyWith(useDeepScan: value);
-    await ref
-        .read(libraryScanPreferencesServiceProvider)
-        .setUseDeepScan(value);
+    await ref.read(libraryScanPreferencesServiceProvider).setUseDeepScan(value);
   }
 
   Future<void> setPreloadAudioData(bool value) async {
@@ -109,6 +107,36 @@ class LibraryScanPreferencesNotifier extends Notifier<LibraryScanPreferences> {
     await ref
         .read(libraryScanPreferencesServiceProvider)
         .setProgressiveScanCompletion(value);
+  }
+
+  Future<void> setAutomaticDiscoveryEnabled(bool value) async {
+    await _ensureLoaded();
+    if (state.automaticDiscoveryEnabled == value) return;
+    state = state.copyWith(automaticDiscoveryEnabled: value);
+    await AutomaticLibraryPreferencesService().setEnabled(value);
+  }
+
+  Future<void> setAutomaticDiscoveryExcludeSystemAudio(bool value) async {
+    await _ensureLoaded();
+    if (state.automaticDiscoveryExcludeSystemAudio == value) return;
+    state = state.copyWith(automaticDiscoveryExcludeSystemAudio: value);
+    await AutomaticLibraryPreferencesService().setExcludeSystemAudio(value);
+  }
+
+  Future<void> addAutomaticDiscoveryExcludedPath(String path) async {
+    await _ensureLoaded();
+    final service = AutomaticLibraryPreferencesService();
+    await service.addExcludedPath(path);
+    final paths = await service.getExcludedPaths();
+    state = state.copyWith(automaticDiscoveryExcludedPaths: paths);
+  }
+
+  Future<void> removeAutomaticDiscoveryExcludedPath(String path) async {
+    await _ensureLoaded();
+    final service = AutomaticLibraryPreferencesService();
+    await service.removeExcludedPath(path);
+    final paths = await service.getExcludedPaths();
+    state = state.copyWith(automaticDiscoveryExcludedPaths: paths);
   }
 }
 

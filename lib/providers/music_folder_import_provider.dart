@@ -10,6 +10,7 @@ import 'package:flick/providers/library_scan_preferences_provider.dart';
 import 'package:flick/services/library_scan_preferences_service.dart';
 import 'package:flick/services/library_scanner_service.dart';
 import 'package:flick/services/music_folder_service.dart';
+import 'package:flick/services/permission_service.dart';
 import 'package:flick/services/scan_session_controller.dart';
 import 'package:flick/services/scanner/scan_authority.dart';
 
@@ -175,6 +176,15 @@ class MusicFolderImportNotifier extends Notifier<MusicFolderImportState> {
     }
   }
 
+  Future<void> discoverAutomatically() async {
+    if (!_canStart()) return;
+    _operation++;
+    await _scan(
+      kAutomaticLibraryFolderUri,
+      l10n.englishForFilipino.automaticDiscovery,
+    );
+  }
+
   Future<void> retry() async {
     if (!_canStart()) return;
     final uri = state.folderUri;
@@ -258,10 +268,7 @@ class MusicFolderImportNotifier extends Notifier<MusicFolderImportState> {
       // background observer scan owns the root or MediaStore events invalidate
       // its authority. Verify access and retry that transient failure once.
       for (var attempt = 1; attempt <= 2; attempt++) {
-        final authorityReady = await _waitForExternalScan(
-          uri,
-          generation,
-        );
+        final authorityReady = await _waitForExternalScan(uri, generation);
         if (!authorityReady) {
           result = MusicFolderImportStatus.cancelled;
           break;
@@ -273,14 +280,12 @@ class MusicFolderImportNotifier extends Notifier<MusicFolderImportState> {
         ScanProgress? attemptLast;
         ScanIssue? attemptIssue;
         try {
-          await for (final progress in scanner.scanFolder(
-            uri,
-            name,
-            promptForMediaAccess: true,
-          )) {
-            if (!ref.mounted ||
-                !_session.isCurrent(generation) ||
-                _stopped) {
+          final automatic = isAutomaticLibraryFolderUri(uri);
+          final progressStream = automatic
+              ? scanner.scanAutomaticLibrary(promptForMediaAccess: true)
+              : scanner.scanFolder(uri, name, promptForMediaAccess: true);
+          await for (final progress in progressStream) {
+            if (!ref.mounted || !_session.isCurrent(generation) || _stopped) {
               break;
             }
             attemptLast = progress;
@@ -311,8 +316,7 @@ class MusicFolderImportNotifier extends Notifier<MusicFolderImportState> {
             attemptLast?.isComplete == true &&
             attemptLast!.unavailable) {
           final canRetryTransient =
-              attempt == 1 &&
-              _isTransientScanIssue(attemptLast.primaryIssue);
+              attempt == 1 && _isTransientScanIssue(attemptLast.primaryIssue);
           if (canRetryTransient && await _isAccessConfirmed(uri)) {
             if (_stopped || !_session.isCurrent(generation)) {
               result = MusicFolderImportStatus.cancelled;
@@ -399,6 +403,17 @@ class MusicFolderImportNotifier extends Notifier<MusicFolderImportState> {
           debugPrint('Could not clear music import checkpoint: $error');
         }
         if (ref.mounted) {
+          if (isAutomaticLibraryFolderUri(uri) &&
+              !_stopped &&
+              (result == MusicFolderImportStatus.imported ||
+                  result == MusicFolderImportStatus.empty)) {
+            try {
+              await AutomaticLibraryPreferencesService().setEnabled(true);
+              ref.invalidate(libraryScanPreferencesProvider);
+            } catch (error) {
+              debugPrint('Could not persist automatic discovery: $error');
+            }
+          }
           ref.invalidate(librarySongCountProvider);
           ref.invalidate(musicFoldersProvider);
           state = MusicFolderImportState(
@@ -433,6 +448,13 @@ class MusicFolderImportNotifier extends Notifier<MusicFolderImportState> {
   }
 
   Future<bool> _isAccessConfirmed(String uri) async {
+    if (isAutomaticLibraryFolderUri(uri)) {
+      try {
+        return await PermissionService().hasStoragePermission();
+      } catch (_) {
+        return false;
+      }
+    }
     try {
       return await ref.read(musicFolderServiceProvider).isFolderAccessible(uri);
     } catch (error) {
