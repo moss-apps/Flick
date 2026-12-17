@@ -327,8 +327,18 @@ internal class PagedAudioScanManager(private val context: Context) {
             if (physicalRows < limit) exhausted = true
         }
         if (exhausted) {
-            session.phase = MediaPhase.DSD_FILES
-            session.lastId = null
+            // An empty folder scope is the device-wide automatic discovery
+            // mode. It only reads the MediaStore.Audio index: no Files query or
+            // filesystem reconciliation walk is attempted, so it needs only
+            // the audio library permission and stays compliant with Play's
+            // scoped-media rules.
+            if (session.folderPaths.isEmpty()) {
+                session.phase = MediaPhase.DONE
+                session.done = true
+            } else {
+                session.phase = MediaPhase.DSD_FILES
+                session.lastId = null
+            }
         }
     }
 
