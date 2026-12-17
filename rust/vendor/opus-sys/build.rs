@@ -31,6 +31,7 @@ fn main() {
         "opus.c",
         "opus_decoder.c",
         "opus_encoder.c",
+        "repacketizer.c",
         "opus_multistream.c",
         "opus_multistream_encoder.c",
         "opus_multistream_decoder.c",
