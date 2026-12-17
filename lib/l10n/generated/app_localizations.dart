@@ -6313,6 +6313,42 @@ abstract class AppLocalizations {
   /// **'Exact Match'**
   String get exactMatch;
 
+  /// No description provided for @bestMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'Best matches'**
+  String get bestMatches;
+
+  /// No description provided for @otherEditions.
+  ///
+  /// In en, this message translates to:
+  /// **'Other editions'**
+  String get otherEditions;
+
+  /// No description provided for @otherPossibleMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'Other possible matches'**
+  String get otherPossibleMatches;
+
+  /// No description provided for @showBroaderResults.
+  ///
+  /// In en, this message translates to:
+  /// **'Show other results'**
+  String get showBroaderResults;
+
+  /// No description provided for @hideBroaderResults.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide other results'**
+  String get hideBroaderResults;
+
+  /// No description provided for @noConfidentMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'No exact match found'**
+  String get noConfidentMatch;
+
   /// lib/features/settings/screens/library_settings_screen.dart:1830
   ///
   /// In en, this message translates to:

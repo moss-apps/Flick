@@ -3711,6 +3711,24 @@ class AppLocalizationsTl extends AppLocalizations {
   String get exactMatch => 'Eksaktong tugma';
 
   @override
+  String get bestMatches => 'Pinakamahusay na tugma';
+
+  @override
+  String get otherEditions => 'Iba pang edisyon';
+
+  @override
+  String get otherPossibleMatches => 'Iba pang posibleng tugma';
+
+  @override
+  String get showBroaderResults => 'Ipakita ang iba pang resulta';
+
+  @override
+  String get hideBroaderResults => 'Itago ang iba pang resulta';
+
+  @override
+  String get noConfidentMatch => 'Walang nahanap na eksaktong tugma';
+
+  @override
   String get excludeTinyClipsPreviewsAndAccidental =>
       'Huwag isama ang maiikling clip, preview, at di-sinasadyang piraso';
 

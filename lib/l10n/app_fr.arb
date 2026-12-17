@@ -4143,6 +4143,12 @@
     "description": "lib/features/settings/screens/library_settings_screen.dart:430"
   },
   "exactMatch": "Correspondance exacte",
+  "bestMatches": "Meilleures correspondances",
+  "otherEditions": "Autres éditions",
+  "otherPossibleMatches": "Autres correspondances possibles",
+  "showBroaderResults": "Afficher d’autres résultats",
+  "hideBroaderResults": "Masquer les autres résultats",
+  "noConfidentMatch": "Aucune correspondance exacte trouvée",
   "@exactMatch": {
     "description": "lib/features/player/widgets/online_lyrics_search_sheet.dart:363"
   },

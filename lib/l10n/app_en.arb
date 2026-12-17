@@ -4153,6 +4153,12 @@
   "@exactMatch": {
     "description": "lib/features/player/widgets/online_lyrics_search_sheet.dart:363"
   },
+  "bestMatches": "Best matches",
+  "otherEditions": "Other editions",
+  "otherPossibleMatches": "Other possible matches",
+  "showBroaderResults": "Show other results",
+  "hideBroaderResults": "Hide other results",
+  "noConfidentMatch": "No exact match found",
   "excludeTinyClipsPreviewsAndAccidental": "Exclude tiny clips, previews, and accidental scraps",
   "@excludeTinyClipsPreviewsAndAccidental": {
     "description": "lib/features/settings/screens/library_settings_screen.dart:1830"

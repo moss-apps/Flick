@@ -3408,6 +3408,24 @@ class AppLocalizationsZh extends AppLocalizations {
   String get exactMatch => '精确匹配';
 
   @override
+  String get bestMatches => '最佳匹配';
+
+  @override
+  String get otherEditions => '其他版本';
+
+  @override
+  String get otherPossibleMatches => '其他可能匹配';
+
+  @override
+  String get showBroaderResults => '显示其他结果';
+
+  @override
+  String get hideBroaderResults => '隐藏其他结果';
+
+  @override
+  String get noConfidentMatch => '未找到精确匹配';
+
+  @override
   String get excludeTinyClipsPreviewsAndAccidental => '排除过短的片段、试听与误录文件';
 
   @override

@@ -3669,6 +3669,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get exactMatch => 'Exact Match';
 
   @override
+  String get bestMatches => 'Best matches';
+
+  @override
+  String get otherEditions => 'Other editions';
+
+  @override
+  String get otherPossibleMatches => 'Other possible matches';
+
+  @override
+  String get showBroaderResults => 'Show other results';
+
+  @override
+  String get hideBroaderResults => 'Hide other results';
+
+  @override
+  String get noConfidentMatch => 'No exact match found';
+
+  @override
   String get excludeTinyClipsPreviewsAndAccidental =>
       'Exclude tiny clips, previews, and accidental scraps';
 

@@ -3713,6 +3713,24 @@ class AppLocalizationsEs extends AppLocalizations {
   String get exactMatch => 'Coincidencia exacta';
 
   @override
+  String get bestMatches => 'Mejores coincidencias';
+
+  @override
+  String get otherEditions => 'Otras ediciones';
+
+  @override
+  String get otherPossibleMatches => 'Otras posibles coincidencias';
+
+  @override
+  String get showBroaderResults => 'Mostrar otros resultados';
+
+  @override
+  String get hideBroaderResults => 'Ocultar otros resultados';
+
+  @override
+  String get noConfidentMatch => 'No se encontró una coincidencia exacta';
+
+  @override
   String get excludeTinyClipsPreviewsAndAccidental =>
       'Excluir clips muy cortos, vistas previas y fragmentos accidentales';
 
