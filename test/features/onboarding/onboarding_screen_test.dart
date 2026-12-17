@@ -23,6 +23,7 @@ final _captureKey = GlobalKey();
 
 class _Import extends MusicFolderImportNotifier {
   int choices = 0;
+  int automaticDiscoveries = 0;
 
   @override
   MusicFolderImportState build() => const MusicFolderImportState();
@@ -35,6 +36,16 @@ class _Import extends MusicFolderImportNotifier {
     state = MusicFolderImportState(
       status: MusicFolderImportStatus.scanning,
       folderName: 'Music',
+      progress: ScanProgress(songsFound: 1, filesProcessed: 1, totalFiles: 3),
+    );
+  }
+
+  @override
+  Future<void> discoverAutomatically() async {
+    automaticDiscoveries++;
+    state = MusicFolderImportState(
+      status: MusicFolderImportStatus.scanning,
+      folderName: 'Automatic discovery',
       progress: ScanProgress(songsFound: 1, filesProcessed: 1, totalFiles: 3),
     );
   }
@@ -117,16 +128,20 @@ Future<void> _capture(WidgetTester tester, String name) async {
 }
 
 Future<void> _tapNext(WidgetTester tester, String label) async {
-  final l10n = lookupFlickLocalizations(
-    Localizations.localeOf(tester.element(find.byType(OnboardingScreen))),
-  ).englishForFilipino;
-  await tester.tap(
-    find.text(label).evaluate().isNotEmpty
-        ? find.text(label)
-        : find.text(l10n.tourNotNow),
-  );
-  await tester.pump();
-  await tester.pump(const Duration(milliseconds: 600));
+  final target = find.text(label);
+  if (target.evaluate().isNotEmpty) {
+    await tester.tap(target);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    return;
+  }
+  // The library page's footer actions choose a source instead of offering a
+  // plain Next button, so advance the controller directly.
+  final controller = tester.widget<PageView>(find.byType(PageView)).controller;
+  if (controller != null) {
+    controller.jumpToPage((controller.page?.round() ?? 0) + 1);
+  }
+  await tester.pumpAndSettle();
 }
 
 void main() {
@@ -220,7 +235,7 @@ void main() {
             onLastPage
                 ? l10n.onboardingShowMeAround
                 : i == 1
-                ? l10n.tourNotNow
+                ? l10n.findMusicAutomatically
                 : l10n.next,
           ),
           findsOneWidget,
@@ -264,7 +279,7 @@ void main() {
             isLastPage
                 ? en.onboardingShowMeAround
                 : i == 1
-                ? en.tourNotNow
+                ? en.findMusicAutomatically
                 : en.next,
           ),
           findsOneWidget,
@@ -402,17 +417,25 @@ void main() {
     expect(container.read(tutorialProvider).active, isFalse);
   });
 
-  testWidgets('the pinned folder action starts one import and survives Next', (
+  testWidgets('the automatic action starts one discovery and survives Next', (
     tester,
   ) async {
     final importer = _Import();
     await _pumpOnboarding(tester, const Locale('en'), importer: importer);
     await _tapNext(tester, 'Next');
-    final choose = find.widgetWithText(FilledButton, 'Choose music folder');
-    expect(choose.hitTestable(), findsOneWidget);
-    await tester.tap(choose);
+    final automatic = find.widgetWithText(
+      FilledButton,
+      'Find music automatically',
+    );
+    expect(automatic.hitTestable(), findsOneWidget);
+    expect(
+      find.widgetWithText(TextButton, 'Choose folders').hitTestable(),
+      findsOneWidget,
+    );
+    await tester.tap(automatic);
     await tester.pump();
-    expect(importer.choices, 1);
+    expect(importer.automaticDiscoveries, 1);
+    expect(importer.choices, 0);
     expect(
       find.widgetWithText(TextButton, 'Stop').hitTestable(),
       findsOneWidget,
@@ -423,7 +446,19 @@ void main() {
     );
     expect(container.read(musicFolderImportProvider).isBusy, isTrue);
     expect(find.text('1 of 3 files processed'), findsOneWidget);
+    expect(importer.automaticDiscoveries, 1);
+  });
+
+  testWidgets('the secondary action chooses specific folders', (tester) async {
+    final importer = _Import();
+    await _pumpOnboarding(tester, const Locale('en'), importer: importer);
+    await _tapNext(tester, 'Next');
+    final chooseFolders = find.widgetWithText(TextButton, 'Choose folders');
+    expect(chooseFolders.hitTestable(), findsOneWidget);
+    await tester.tap(chooseFolders);
+    await tester.pump();
     expect(importer.choices, 1);
+    expect(importer.automaticDiscoveries, 0);
   });
 
   testWidgets('Start listening does not start a tour or play a song', (
@@ -540,7 +575,9 @@ void main() {
     final importer = _Import();
     await _pumpOnboarding(tester, const Locale('en'), importer: importer);
     await _tapNext(tester, 'Next');
-    await tester.tap(find.widgetWithText(FilledButton, 'Choose music folder'));
+    await tester.tap(
+      find.widgetWithText(FilledButton, 'Find music automatically'),
+    );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
     expect(find.byType(OnboardingScanProgress), findsOneWidget);
@@ -639,7 +676,7 @@ void main() {
             page == 4
                 ? l10n.onboardingShowMeAround
                 : page == 1
-                ? l10n.musicImportChooseFolder
+                ? l10n.findMusicAutomatically
                 : l10n.next,
           );
           expect(action.hitTestable(), findsOneWidget);
@@ -678,7 +715,7 @@ void main() {
         await _tapNext(tester, l10n.next);
         await _capture(tester, '$name-library');
         await tester.tap(
-          find.widgetWithText(FilledButton, l10n.musicImportChooseFolder),
+          find.widgetWithText(FilledButton, l10n.findMusicAutomatically),
         );
         await tester.pumpAndSettle();
         await _capture(tester, '$name-scanning');

@@ -51,13 +51,12 @@ class _Scanner implements LibraryScannerService {
   String? selectedUri;
   bool? prompted;
   int cancellations = 0;
+  int automaticCalls = 0;
+  bool? automaticPrompted;
 
-  @override
-  Stream<ScanProgress> scanFolder(
-    String uri,
-    String displayName, {
-    ScanMode mode = ScanMode.quick,
-    bool promptForMediaAccess = false,
+  Stream<ScanProgress> _start({
+    required String uri,
+    required bool promptForMediaAccess,
   }) {
     selectedUri = uri;
     prompted = promptForMediaAccess;
@@ -65,6 +64,27 @@ class _Scanner implements LibraryScannerService {
     streams.add(stream);
     if (!started.isCompleted) started.complete();
     return stream.stream;
+  }
+
+  @override
+  Stream<ScanProgress> scanFolder(
+    String uri,
+    String displayName, {
+    ScanMode mode = ScanMode.quick,
+    bool promptForMediaAccess = false,
+  }) => _start(uri: uri, promptForMediaAccess: promptForMediaAccess);
+
+  @override
+  Stream<ScanProgress> scanAutomaticLibrary({
+    ScanMode mode = ScanMode.quick,
+    bool promptForMediaAccess = false,
+  }) {
+    automaticCalls++;
+    automaticPrompted = promptForMediaAccess;
+    return _start(
+      uri: kAutomaticLibraryFolderUri,
+      promptForMediaAccess: promptForMediaAccess,
+    );
   }
 
   void emit({
@@ -364,23 +384,26 @@ void main() {
     },
   );
 
-  test('a scan stream ending without completion retries once and recovers', () async {
-    final task = container
-        .read(musicFolderImportProvider.notifier)
-        .chooseFolder();
-    await scanner.started.future;
-    scanner.emit(count: 1);
-    await scanner.streams.first.close();
-    await _waitForStreams(scanner, 2);
-    expect(scanner.streams, hasLength(2));
-    scanner.emit(complete: true);
-    await task;
-    expect(
-      container.read(musicFolderImportProvider).status,
-      MusicFolderImportStatus.imported,
-    );
-    expect(session.completed.value, isTrue);
-  });
+  test(
+    'a scan stream ending without completion retries once and recovers',
+    () async {
+      final task = container
+          .read(musicFolderImportProvider.notifier)
+          .chooseFolder();
+      await scanner.started.future;
+      scanner.emit(count: 1);
+      await scanner.streams.first.close();
+      await _waitForStreams(scanner, 2);
+      expect(scanner.streams, hasLength(2));
+      scanner.emit(complete: true);
+      await task;
+      expect(
+        container.read(musicFolderImportProvider).status,
+        MusicFolderImportStatus.imported,
+      );
+      expect(session.completed.value, isTrue);
+    },
+  );
 
   test('repeated incomplete scans surface an actionable issue', () async {
     final task = container
@@ -396,27 +419,30 @@ void main() {
     expect(state.issue?.kind, ScanIssueKind.incomplete);
   });
 
-  test('transient unavailable access retries once when folder is still granted', () async {
-    final task = container
-        .read(musicFolderImportProvider.notifier)
-        .chooseFolder();
-    await scanner.started.future;
-    scanner.emit(
-      complete: true,
-      unavailable: true,
-      issues: const [
-        ScanIssue(kind: ScanIssueKind.permission, message: 'lost access'),
-      ],
-    );
-    await _waitForStreams(scanner, 2);
-    expect(scanner.streams, hasLength(2));
-    scanner.emit(complete: true);
-    await task;
-    expect(
-      container.read(musicFolderImportProvider).status,
-      MusicFolderImportStatus.imported,
-    );
-  });
+  test(
+    'transient unavailable access retries once when folder is still granted',
+    () async {
+      final task = container
+          .read(musicFolderImportProvider.notifier)
+          .chooseFolder();
+      await scanner.started.future;
+      scanner.emit(
+        complete: true,
+        unavailable: true,
+        issues: const [
+          ScanIssue(kind: ScanIssueKind.permission, message: 'lost access'),
+        ],
+      );
+      await _waitForStreams(scanner, 2);
+      expect(scanner.streams, hasLength(2));
+      scanner.emit(complete: true);
+      await task;
+      expect(
+        container.read(musicFolderImportProvider).status,
+        MusicFolderImportStatus.imported,
+      );
+    },
+  );
 
   test('genuinely lost folder access is not retried forever', () async {
     folders.accessible = false;
@@ -598,6 +624,50 @@ void main() {
       );
       // Give tearDown a live container; the disposed owner must not be reused.
       container = ProviderContainer();
+    },
+  );
+  test('automatic discovery scans globally and opts in on success', () async {
+    final listener = container.listen(musicFolderImportProvider, (_, _) {});
+    final notifier = container.read(musicFolderImportProvider.notifier);
+    final task = notifier.discoverAutomatically();
+    await scanner.started.future;
+
+    expect(scanner.automaticCalls, 1);
+    expect(scanner.prompted, isTrue);
+    expect(scanner.automaticPrompted, isTrue);
+    expect(
+      container.read(musicFolderImportProvider).folderUri,
+      kAutomaticLibraryFolderUri,
+    );
+
+    scanner.emit(complete: true);
+    await task;
+    expect(
+      container.read(musicFolderImportProvider).status,
+      MusicFolderImportStatus.imported,
+    );
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getBool(kAutomaticDiscoveryEnabledKey), isTrue);
+    expect(session.isActive, isFalse);
+    listener.close();
+  });
+
+  test(
+    'automatic discovery does not opt in when permission is unavailable',
+    () async {
+      final listener = container.listen(musicFolderImportProvider, (_, _) {});
+      final notifier = container.read(musicFolderImportProvider.notifier);
+      final task = notifier.discoverAutomatically();
+      await scanner.started.future;
+      scanner.emit(complete: true, unavailable: true);
+      await task;
+      expect(
+        container.read(musicFolderImportProvider).status,
+        MusicFolderImportStatus.unavailable,
+      );
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getBool(kAutomaticDiscoveryEnabledKey), isNull);
+      listener.close();
     },
   );
 }

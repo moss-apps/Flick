@@ -145,24 +145,22 @@ Widget _host(
   final wrapped = RepaintBoundary(key: _shotKey, child: body);
   return wrapInScope
       ? ProviderScope(
-          overrides: [
-            librarySongCountProvider.overrideWith((ref) async => 0),
-          ],
+          overrides: [librarySongCountProvider.overrideWith((ref) async => 0)],
           child: wrapped,
         )
       : wrapped;
 }
 
 MiniPlayerConfig _miniConfig() => MiniPlayerConfig.defaultConfig.copyWith(
-      widthMode: MiniPlayerWidthMode.custom,
-      widthFraction: 0.7,
-      height: 48,
-      cornerRadius: 32,
-      navigationGap: 24,
-      showPrevious: true,
-      showNext: true,
-      textScale: 1.3,
-    );
+  widthMode: MiniPlayerWidthMode.custom,
+  widthFraction: 0.7,
+  height: 48,
+  cornerRadius: 32,
+  navigationGap: 24,
+  showPrevious: true,
+  showNext: true,
+  textScale: 1.3,
+);
 
 /// Key for the button that opens the dialog, so the test never has to find it
 /// by a string that the locale could change.
@@ -199,7 +197,8 @@ Widget _dialogHost({
   );
 }
 
-Widget _navBar({required bool collapsed, required bool separated}) => FlickNavBar(
+Widget _navBar({required bool collapsed, required bool separated}) =>
+    FlickNavBar(
       config: _allButtonsConfig,
       currentIndex: 1,
       onTap: (_) {},
@@ -237,11 +236,12 @@ void main() {
           ..addFont(rootBundle.load('assets/fonts/NotoSansSC-Regular.ttf'))
           ..addFont(rootBundle.load('assets/fonts/NotoSansSC-Bold.ttf')))
         .load();
-    await (FontLoader('MaterialIcons')
-          ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf')))
-        .load();
-    await (FontLoader('packages/lucide_icons_flutter/Lucide')
-          ..addFont(rootBundle.load('packages/lucide_icons_flutter/assets/lucide.ttf')))
+    await (FontLoader(
+      'MaterialIcons',
+    )..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
+    await (FontLoader('packages/lucide_icons_flutter/Lucide')..addFont(
+          rootBundle.load('packages/lucide_icons_flutter/assets/lucide.ttf'),
+        ))
         .load();
   });
 
@@ -276,7 +276,8 @@ void main() {
             expect(
               tester.takeException(),
               isNull,
-              reason: 'the zh navigation bar overflowed at '
+              reason:
+                  'the zh navigation bar overflowed at '
                   'width=$width scale=$scale collapsed=$collapsed '
                   'separated=$separated',
             );
@@ -308,31 +309,33 @@ void main() {
         expect(
           tester.takeException(),
           isNull,
-          reason: 'the zh metadata editor overflowed at '
+          reason:
+              'the zh metadata editor overflowed at '
               'width=$width scale=$scale',
         );
       }
     }
   });
 
-  testWidgets('zh: the labels really are Chinese, so the sweeps mean something', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      _host(
-        _navBar(collapsed: false, separated: false),
-        locale: const Locale('zh', 'CN'),
-        width: 375,
-      ),
-    );
-    await tester.pumpAndSettle();
+  testWidgets(
+    'zh: the labels really are Chinese, so the sweeps mean something',
+    (tester) async {
+      await tester.pumpWidget(
+        _host(
+          _navBar(collapsed: false, separated: false),
+          locale: const Locale('zh', 'CN'),
+          width: 375,
+        ),
+      );
+      await tester.pumpAndSettle();
 
-    // If the locale wiring ever breaks, the sweeps above would quietly test
-    // English and pass for the wrong reason.
-    expect(NavBarButton.songs.label, '歌曲');
-    expect(NavBarButton.menu.label, '菜单');
-    expect(find.text('歌曲'), findsWidgets);
-  });
+      // If the locale wiring ever breaks, the sweeps above would quietly test
+      // English and pass for the wrong reason.
+      expect(NavBarButton.songs.label, '歌曲');
+      expect(NavBarButton.menu.label, '菜单');
+      expect(find.text('歌曲'), findsWidgets);
+    },
+  );
 
   testWidgets('zh: the two-button dialog row survives narrow phones', (
     tester,
@@ -361,13 +364,15 @@ void main() {
         expect(
           find.text(l10n.discardChanges2),
           findsOneWidget,
-          reason: 'the confirm dialog did not open at '
+          reason:
+              'the confirm dialog did not open at '
               'width=$width scale=$scale',
         );
         expect(
           tester.takeException(),
           isNull,
-          reason: 'the zh confirm dialog overflowed at '
+          reason:
+              'the zh confirm dialog overflowed at '
               'width=$width scale=$scale',
         );
         expect(find.text(l10n.discard), findsOneWidget);
@@ -378,7 +383,8 @@ void main() {
         expect(
           find.text(l10n.cancel),
           findsOneWidget,
-          reason: 'the cancel button is not localized at '
+          reason:
+              'the cancel button is not localized at '
               'width=$width scale=$scale',
         );
         expect(find.text('Cancel'), findsNothing);
@@ -415,8 +421,11 @@ void main() {
     await tester.tap(find.byKey(_openDialogKey), warnIfMissed: false);
     await tester.pumpAndSettle();
 
-    expect(find.text(l10n.saveChanges), findsOneWidget,
-        reason: 'the input dialog did not open');
+    expect(
+      find.text(l10n.saveChanges),
+      findsOneWidget,
+      reason: 'the input dialog did not open',
+    );
     expect(
       find.text(l10n.cancel),
       findsOneWidget,
@@ -454,7 +463,8 @@ void main() {
       expect(
         find.text(en.onboardingWelcomeTitle),
         findsNothing,
-        reason: 'the onboarding title is still the English literal at '
+        reason:
+            'the onboarding title is still the English literal at '
             'scale=$scale',
       );
       expect(find.text('Skip'), findsNothing);
@@ -468,7 +478,8 @@ void main() {
       expect(
         rightOverflow,
         isFalse,
-        reason: 'the onboarding footer overflowed horizontally at scale=$scale '
+        reason:
+            'the onboarding footer overflowed horizontally at scale=$scale '
             '-- the dots and the action button no longer fit side by side',
       );
     }
@@ -486,8 +497,14 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
     for (var i = 0; i < 4; i++) {
       if (i == 1) {
-        expect(find.text(zh.musicImportChooseFolder), findsOneWidget);
-        await tester.tap(find.text(zh.tourNotNow));
+        expect(find.text(zh.findMusicAutomatically), findsOneWidget);
+        expect(find.text(zh.chooseMusicFolders), findsOneWidget);
+        final controller = tester
+            .widget<PageView>(find.byType(PageView))
+            .controller!;
+        controller.jumpToPage(2);
+        await tester.pumpAndSettle();
+        continue;
       } else {
         await tester.tap(find.text(zh.next));
       }
@@ -522,10 +539,7 @@ void main() {
               onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
                   content: Text(l10n.playbackDesynced),
-                  action: SnackBarAction(
-                    label: l10n.sync,
-                    onPressed: () {},
-                  ),
+                  action: SnackBarAction(label: l10n.sync, onPressed: () {}),
                 ),
               ),
               child: const Text('open'),
