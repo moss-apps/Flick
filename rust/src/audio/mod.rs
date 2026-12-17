@@ -33,6 +33,7 @@ pub mod equalizer;
 pub mod fx;
 pub mod http_source;
 pub mod ir_loader;
+pub mod lab;
 pub mod manager;
 #[cfg(any(target_os = "android", test))]
 mod managed_stream_lifecycle;

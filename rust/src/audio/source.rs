@@ -140,6 +140,9 @@ pub struct AudioSource {
     /// are the payload (native DSD bytes / DoP words), so any gain would
     /// corrupt the bitstream.
     bit_exact: AtomicBool,
+    /// Listening Lab comparison source (pre-decoded, loudness-matched A/B).
+    /// When present, the ring buffer and decoder flags are unused.
+    lab: Option<crate::audio::lab::LabPlayback>,
 }
 
 /// Handle given to the decoder thread to write samples.
@@ -197,6 +200,7 @@ impl AudioSource {
             replaygain_gain: AtomicU32::new(1.0f32.to_bits()),
             replaygain_db: AtomicU32::new(0.0f32.to_bits()),
             bit_exact: AtomicBool::new(false),
+            lab: None,
         };
 
         let producer = SourceProducer {
@@ -208,6 +212,22 @@ impl AudioSource {
         };
 
         (source, producer)
+    }
+
+    /// Build a source backed by pre-decoded Listening Lab buffers.
+    pub fn new_lab(
+        info: SourceInfo,
+        playback: crate::audio::lab::LabPlayback,
+    ) -> Self {
+        let (mut source, _producer) = Self::new_with_capacity(info, 1);
+        source.lab = Some(playback);
+        source
+    }
+
+    /// Whether this source is a Listening Lab comparison.
+    #[inline]
+    pub fn is_lab(&self) -> bool {
+        self.lab.is_some()
     }
 
     /// Get the current state.
@@ -230,6 +250,9 @@ impl AudioSource {
 
     /// Check if the source has finished (all samples consumed and decoder done).
     pub fn is_finished(&self) -> bool {
+        if let Some(lab) = &self.lab {
+            return lab.is_finished();
+        }
         self.state == SourceState::Finished
             || (self.decoder_finished.load(Ordering::Acquire) && self.consumer.is_empty())
     }
@@ -337,6 +360,16 @@ impl AudioSource {
     /// Number of samples actually read.
     #[inline]
     pub fn read(&mut self, output: &mut [f32]) -> usize {
+        if let Some(lab) = self.lab.as_mut() {
+            let read = lab.read_into(output);
+            if read > 0 {
+                self.position.fetch_add(read as u64, Ordering::Relaxed);
+            }
+            if lab.is_finished() {
+                self.state = SourceState::Finished;
+            }
+            return read;
+        }
         let read = self.consumer.pop_slice(output);
 
         if read > 0 {
