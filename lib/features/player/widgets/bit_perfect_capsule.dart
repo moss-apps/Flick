@@ -110,7 +110,7 @@ class _BitPerfectCapsuleState extends State<BitPerfectCapsule>
     final borderColor = verified
         ? Colors.green.withValues(alpha: 0.5)
         : Colors.amber.withValues(alpha: 0.4);
-    final iconData = verified ? Icons.verified_rounded : Icons.lock_rounded;
+    final iconData = verified ? Icons.check_rounded : Icons.lock_rounded;
 
     return GestureDetector(
       onTap: widget.onTap,
