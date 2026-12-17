@@ -11,8 +11,10 @@ import 'package:flick/l10n/l10n.dart';
 /// and falls back to READ_EXTERNAL_STORAGE for Android 9-.
 class PermissionService {
   static const _channel = MethodChannel('com.mossapps.flick/storage');
-  static const _batteryNoticeDismissedKey = 'battery_optimization_notice_dismissed';
-  static const _allFilesNoticeDismissedKey = 'all_files_access_notice_dismissed';
+  static const _batteryNoticeDismissedKey =
+      'battery_optimization_notice_dismissed';
+  static const _allFilesNoticeDismissedKey =
+      'all_files_access_notice_dismissed';
 
   /// Request read access to the shared MediaStore index, not the SAF tree.
   Future<bool> requestStoragePermission({required int sdkInt}) async {
@@ -21,6 +23,18 @@ class PermissionService {
     if (status.isGranted) return true;
     if (status.isPermanentlyDenied || status.isRestricted) return false;
     return (await permission.request()).isGranted;
+  }
+
+  /// Android API level, used to choose the right granular media permission.
+  Future<int> getAndroidSdkInt() async {
+    if (!Platform.isAndroid) return 0;
+    try {
+      return await _channel.invokeMethod<int>('getAndroidSdkInt') ?? 0;
+    } on PlatformException {
+      return 0;
+    } on MissingPluginException {
+      return 0;
+    }
   }
 
   /// Check if storage permission is already granted.
