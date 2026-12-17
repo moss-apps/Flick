@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -62,6 +63,26 @@ class LyricsSaveResult {
     required this.path,
     required this.savedBesideSong,
   });
+}
+
+/// How the active lyric line is highlighted during playback.
+enum KaraokeEffect {
+  /// A soft highlight sweeps through each word's window.
+  sweep('sweep'),
+
+  /// Each whole word smoothly illuminates once singing reaches it.
+  wordByWord('word_by_word');
+
+  final String storageValue;
+
+  const KaraokeEffect(this.storageValue);
+
+  static KaraokeEffect fromStorage(String? value) {
+    for (final effect in values) {
+      if (effect.storageValue == value) return effect;
+    }
+    return sweep;
+  }
 }
 
 class LyricsService {
@@ -336,6 +357,75 @@ class LyricsService {
     final ratio =
         (position.inMilliseconds - startMs).toDouble() / (endMs - startMs);
     return ratio.clamp(0.0, 1.0);
+  }
+
+  /// Groups split karaoke segments into whole words for the word-by-word
+  /// effect. Syllable segments without trailing whitespace stay attached to
+  /// the word they belong to; CJK syllables/phrases stay separate because
+  /// those scripts do not use spaces between words.
+  static List<LyricsWord> groupKaraokeWords(List<LyricsWord> segments) {
+    if (segments.isEmpty) return const [];
+    final words = <LyricsWord>[];
+    final buffer = StringBuffer();
+    Duration? start;
+    var end = Duration.zero;
+    var hasText = false;
+
+    void flush() {
+      if (!hasText || start == null) return;
+      words.add(LyricsWord(start: start!, end: end, text: buffer.toString()));
+      buffer.clear();
+      start = null;
+      hasText = false;
+    }
+
+    for (final segment in segments) {
+      final text = segment.text;
+      if (text.isEmpty) continue;
+      if (hasText && (_containsCjk(buffer.toString()) || _containsCjk(text))) {
+        flush();
+      }
+      if (!hasText) {
+        start = segment.start;
+      }
+      hasText = true;
+      end = segment.end;
+      buffer.write(text);
+      if (text.endsWith(' ') ||
+          text.endsWith('\t') ||
+          text.endsWith('\n') ||
+          text.endsWith('\r')) {
+        flush();
+      }
+    }
+    flush();
+    return words;
+  }
+
+  static bool _containsCjk(String text) {
+    for (final rune in text.runes) {
+      if ((rune >= 0x3040 && rune <= 0x30ff) ||
+          (rune >= 0x3400 && rune <= 0x9fff) ||
+          (rune >= 0xf900 && rune <= 0xfaff)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /// Illumination progress (0..1) for the smooth word-by-word effect.
+  /// A word lights up over an adaptive 80–180 ms window (or its full duration
+  /// when shorter) with an ease-out curve, then stays lit.
+  static double wordIlluminationFor(LyricsWord word, Duration position) {
+    if (position < word.start) return 0.0;
+    final windowMs = word.end.inMilliseconds - word.start.inMilliseconds;
+    if (windowMs <= 0) return 1.0;
+    final elapsedMs = (position - word.start).inMilliseconds;
+    if (elapsedMs >= windowMs) return 1.0;
+    final fadeMs = math.min(windowMs, (windowMs * 0.55).round().clamp(80, 180));
+    final t = (elapsedMs / fadeMs).clamp(0.0, 1.0);
+    final inverse = 1.0 - t;
+    return 1.0 - inverse * inverse * inverse;
   }
 
   /// Per-word timing windows for the given line. Enhanced-LRC lines chain
