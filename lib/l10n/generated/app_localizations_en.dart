@@ -396,7 +396,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get musicImportPrivacy =>
-      'Only the folder you choose is scanned. Add more folders later in Settings.';
+      'Flick can find music through Android\'s media library, or scan folders you choose. Manage sources later in Settings.';
 
   @override
   String get musicImportPicking =>
@@ -411,7 +411,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get musicImportEmpty =>
-      'No supported music found in this folder. Try another folder.';
+      'No supported music found. Try another source or folder.';
 
   @override
   String get musicImportCancelled =>
@@ -6086,7 +6086,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get onboardingLibraryBody =>
-      'Choose where your music lives.\nFlick scans that folder for MP3,\nFLAC, AAC, WAV, and more.\nYou can also do this later.';
+      'Find music automatically from your\ndevice library, or choose folders\nyou want Flick to scan.\nYou can change this later in Settings.';
 
   @override
   String get onboardingLibraryTitle => 'Build Your\nLibrary';
@@ -11264,4 +11264,43 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get labExperimentWithSong => 'Experiment in Listening Lab';
+
+  @override
+  String get automaticDiscovery => 'Automatic discovery';
+
+  @override
+  String get findMusicAutomatically => 'Find music automatically';
+
+  @override
+  String get chooseMusicFolders => 'Choose folders';
+
+  @override
+  String get automaticDiscoverySubtitle =>
+      'Find audio already indexed by Android, no folders needed';
+
+  @override
+  String get automaticDiscoveryEnabledSubtitle =>
+      'Keep finding audio indexed by Android without choosing folders';
+
+  @override
+  String get excludeSystemAudioFolders => 'Skip system audio folders';
+
+  @override
+  String get excludeSystemAudioFoldersSubtitle =>
+      'Ignore ringtones, notifications, alarms, and voice recordings';
+
+  @override
+  String get excludedFolders => 'Excluded folders';
+
+  @override
+  String get excludedFoldersSubtitle =>
+      'Folders skipped by automatic discovery';
+
+  @override
+  String get excludedFolderPathUnavailable =>
+      'Could not resolve a folder path. Try another folder.';
+
+  @override
+  String get scanIssueAutomaticPermission =>
+      'Flick needs access to audio files to find music automatically. Allow audio access, then retry.';
 }

@@ -772,7 +772,7 @@ abstract class AppLocalizations {
   /// No description provided for @musicImportPrivacy.
   ///
   /// In en, this message translates to:
-  /// **'Only the folder you choose is scanned. Add more folders later in Settings.'**
+  /// **'Flick can find music through Android\'s media library, or scan folders you choose. Manage sources later in Settings.'**
   String get musicImportPrivacy;
 
   /// No description provided for @musicImportPicking.
@@ -796,7 +796,7 @@ abstract class AppLocalizations {
   /// No description provided for @musicImportEmpty.
   ///
   /// In en, this message translates to:
-  /// **'No supported music found in this folder. Try another folder.'**
+  /// **'No supported music found. Try another source or folder.'**
   String get musicImportEmpty;
 
   /// No description provided for @musicImportCancelled.
@@ -10413,7 +10413,7 @@ abstract class AppLocalizations {
   /// lib/features/onboarding/screens/onboarding_screen.dart:38
   ///
   /// In en, this message translates to:
-  /// **'Choose where your music lives.\nFlick scans that folder for MP3,\nFLAC, AAC, WAV, and more.\nYou can also do this later.'**
+  /// **'Find music automatically from your\ndevice library, or choose folders\nyou want Flick to scan.\nYou can change this later in Settings.'**
   String get onboardingLibraryBody;
 
   /// lib/features/onboarding/screens/onboarding_screen.dart:37
@@ -19035,6 +19035,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Experiment in Listening Lab'**
   String get labExperimentWithSong;
+
+  /// No description provided for @automaticDiscovery.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic discovery'**
+  String get automaticDiscovery;
+
+  /// No description provided for @findMusicAutomatically.
+  ///
+  /// In en, this message translates to:
+  /// **'Find music automatically'**
+  String get findMusicAutomatically;
+
+  /// No description provided for @chooseMusicFolders.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose folders'**
+  String get chooseMusicFolders;
+
+  /// No description provided for @automaticDiscoverySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Find audio already indexed by Android, no folders needed'**
+  String get automaticDiscoverySubtitle;
+
+  /// No description provided for @automaticDiscoveryEnabledSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep finding audio indexed by Android without choosing folders'**
+  String get automaticDiscoveryEnabledSubtitle;
+
+  /// No description provided for @excludeSystemAudioFolders.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip system audio folders'**
+  String get excludeSystemAudioFolders;
+
+  /// No description provided for @excludeSystemAudioFoldersSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Ignore ringtones, notifications, alarms, and voice recordings'**
+  String get excludeSystemAudioFoldersSubtitle;
+
+  /// No description provided for @excludedFolders.
+  ///
+  /// In en, this message translates to:
+  /// **'Excluded folders'**
+  String get excludedFolders;
+
+  /// No description provided for @excludedFoldersSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Folders skipped by automatic discovery'**
+  String get excludedFoldersSubtitle;
+
+  /// No description provided for @excludedFolderPathUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not resolve a folder path. Try another folder.'**
+  String get excludedFolderPathUnavailable;
+
+  /// No description provided for @scanIssueAutomaticPermission.
+  ///
+  /// In en, this message translates to:
+  /// **'Flick needs access to audio files to find music automatically. Allow audio access, then retry.'**
+  String get scanIssueAutomaticPermission;
 }
 
 class _AppLocalizationsDelegate
