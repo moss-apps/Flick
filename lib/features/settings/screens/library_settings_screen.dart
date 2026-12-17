@@ -305,8 +305,9 @@ class _LibrarySettingsScreenState extends ConsumerState<LibrarySettingsScreen>
       FlickDialogs.confirm(
         context,
         title: l10n.englishForFilipino.clearArtworkCache,
-        message:
-            l10n.cachedAlbumArtWillBeRemoved(_formatBytes(_artworkCacheBytes)),
+        message: l10n.cachedAlbumArtWillBeRemoved(
+          _formatBytes(_artworkCacheBytes),
+        ),
         confirmLabel: l10n.englishForFilipino.clear,
       ).then((confirmed) {
         if (confirmed) _clearArtworkCache();
@@ -434,8 +435,9 @@ class _LibrarySettingsScreenState extends ConsumerState<LibrarySettingsScreen>
       FlickDialogs.confirm(
         context,
         title: l10n.englishForFilipino.clearConvertedAudioCache,
-        message:
-            l10n.cachedWavConversionsWillBeRemoved(_formatBytes(_wavCacheBytes < 0 ? 0 : _wavCacheBytes)),
+        message: l10n.cachedWavConversionsWillBeRemoved(
+          _formatBytes(_wavCacheBytes < 0 ? 0 : _wavCacheBytes),
+        ),
         confirmLabel: l10n.englishForFilipino.clear,
       ).then((confirmed) {
         if (confirmed) _clearWavCache();
@@ -461,8 +463,7 @@ class _LibrarySettingsScreenState extends ConsumerState<LibrarySettingsScreen>
       FlickDialogs.confirm(
         context,
         title: l10n.englishForFilipino.removeAllSongs,
-        message:
-            l10n.everySongIsRemovedFromYour,
+        message: l10n.everySongIsRemovedFromYour,
         confirmLabel: l10n.englishForFilipino.remove,
         destructive: true,
       ).then((confirmed) {
@@ -485,15 +486,147 @@ class _LibrarySettingsScreenState extends ConsumerState<LibrarySettingsScreen>
     if (mounted) await _loadLibraryData();
   }
 
+  Future<void> _setAutomaticDiscovery(bool enabled) async {
+    if (_isScanning) return;
+    await ref
+        .read(libraryScanPreferencesProvider.notifier)
+        .setAutomaticDiscoveryEnabled(enabled);
+    if (!mounted) return;
+    if (enabled) {
+      await _rescanAllFolders(mode: ScanMode.quick);
+      return;
+    }
+    await _songRepository.deleteSongsForFolder(kAutomaticLibraryFolderUri);
+    if (mounted) await _loadLibraryData();
+  }
+
+  Future<void> _setExcludeSystemAudio(bool value) async {
+    await ref
+        .read(libraryScanPreferencesProvider.notifier)
+        .setAutomaticDiscoveryExcludeSystemAudio(value);
+    if (!mounted || _isScanning) return;
+    await _rescanAllFolders(mode: ScanMode.quick);
+  }
+
+  Future<void> _addExcludedFolder() async {
+    if (_isScanning) return;
+    try {
+      final uri = await PermissionService().openFolderPicker();
+      if (uri == null || !mounted) return;
+      final info = await _folderService.resolveStorageInfo(uri);
+      final path = info.fsPath;
+      if (path == null || path.isEmpty) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showFlickSnackBar(
+            SnackBar(content: Text(l10n.excludedFolderPathUnavailable)),
+          );
+        }
+        return;
+      }
+      await ref
+          .read(libraryScanPreferencesProvider.notifier)
+          .addAutomaticDiscoveryExcludedPath(path);
+      if (!mounted || _isScanning) return;
+      await _rescanAllFolders(mode: ScanMode.quick);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showFlickSnackBar(
+          SnackBar(content: Text(l10n.excludedFolderPathUnavailable)),
+        );
+      }
+    }
+  }
+
+  Future<void> _removeExcludedFolder(String path) async {
+    await ref
+        .read(libraryScanPreferencesProvider.notifier)
+        .removeAutomaticDiscoveryExcludedPath(path);
+    if (!mounted || _isScanning) return;
+    await _rescanAllFolders(mode: ScanMode.quick);
+  }
+
+  Widget _buildAutomaticDiscoverySection(LibraryScanPreferences prefs) {
+    final excluded = prefs.automaticDiscoveryExcludedPaths;
+    return Column(
+      children: [
+        ToggleSetting(
+          icon: LucideIcons.library,
+          title: l10n.englishForFilipino.automaticDiscovery,
+          subtitle: prefs.automaticDiscoveryEnabled
+              ? l10n.automaticDiscoveryEnabledSubtitle
+              : l10n.automaticDiscoverySubtitle,
+          value: prefs.automaticDiscoveryEnabled,
+          enabled: !_isScanning,
+          onChanged: _setAutomaticDiscovery,
+        ),
+        if (prefs.automaticDiscoveryEnabled) ...[
+          const SettingsDivider(),
+          ToggleSetting(
+            icon: LucideIcons.bellOff,
+            title: l10n.englishForFilipino.excludeSystemAudioFolders,
+            subtitle: l10n.excludeSystemAudioFoldersSubtitle,
+            value: prefs.automaticDiscoveryExcludeSystemAudio,
+            enabled: !_isScanning,
+            onChanged: _setExcludeSystemAudio,
+          ),
+          const SettingsDivider(),
+          for (final path in excluded)
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppConstants.spacingMd,
+                vertical: AppConstants.spacingSm,
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    LucideIcons.folderX,
+                    color: context.adaptiveTextSecondary,
+                    size: 20,
+                  ),
+                  const SizedBox(width: AppConstants.spacingMd),
+                  Expanded(
+                    child: Text(
+                      path,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: context.adaptiveTextPrimary,
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: l10n.remove,
+                    onPressed: _isScanning
+                        ? null
+                        : () => _removeExcludedFolder(path),
+                    icon: Icon(
+                      LucideIcons.x,
+                      color: context.adaptiveTextTertiary,
+                      size: 20,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ActionButton(
+            icon: LucideIcons.folderMinus,
+            title: l10n.englishForFilipino.excludedFolders,
+            subtitle: l10n.excludedFoldersSubtitle,
+            onTap: _isScanning ? null : _addExcludedFolder,
+          ),
+        ],
+      ],
+    );
+  }
+
   Future<void> _removeFolder(MusicFolder folder) async {
     try {
       await _folderService.removeFolder(folder.uri);
       await _loadLibraryData();
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showFlickSnackBar(SnackBar(content: Text(l10n.failedToRemoveFolder(e))));
+        ScaffoldMessenger.of(context).showFlickSnackBar(
+          SnackBar(content: Text(l10n.failedToRemoveFolder(e))),
+        );
       }
     }
   }
@@ -555,9 +688,9 @@ class _LibrarySettingsScreenState extends ConsumerState<LibrarySettingsScreen>
       debugPrint('Scan session "$title" failed: $error\n$stackTrace');
       if (mounted) {
         final issue = classifyScanIssue(error);
-        ScaffoldMessenger.of(context).showFlickSnackBar(
-          SnackBar(content: Text(issue.message)),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showFlickSnackBar(SnackBar(content: Text(issue.message)));
       }
     }
 
@@ -644,14 +777,14 @@ class _LibrarySettingsScreenState extends ConsumerState<LibrarySettingsScreen>
     controller.postProcessing.value = true;
 
     void pushProgress(ArtworkBackfillProgress art) {
-      final progress = (lastProgress ??
-              ScanProgress(songsFound: 0, totalFiles: art.total))
-          .copyWith(
-            phase: l10n.loadingArtwork,
-            filesProcessed: art.completed,
-            totalFiles: art.total,
-            isComplete: false,
-          );
+      final progress =
+          (lastProgress ?? ScanProgress(songsFound: 0, totalFiles: art.total))
+              .copyWith(
+                phase: l10n.loadingArtwork,
+                filesProcessed: art.completed,
+                totalFiles: art.total,
+                isComplete: false,
+              );
       controller.update(generation, progress);
       if (mounted) {
         setState(() => _scanProgress = progress);
@@ -770,8 +903,7 @@ class _LibrarySettingsScreenState extends ConsumerState<LibrarySettingsScreen>
             _buildRescanModeTile(
               icon: LucideIcons.refreshCw,
               title: l10n.englishForFilipino.fullScan,
-              subtitle:
-                  l10n.reReadMetadataForEveryFile,
+              subtitle: l10n.reReadMetadataForEveryFile,
               onTap: () => Navigator.of(sheetContext).pop(ScanMode.full),
             ),
           ],
@@ -898,8 +1030,7 @@ class _LibrarySettingsScreenState extends ConsumerState<LibrarySettingsScreen>
       FlickDialogs.confirm(
         context,
         title: l10n.englishForFilipino.removeFolder,
-        message:
-            l10n.removeAndAllOfItsSongs(folder.displayName),
+        message: l10n.removeAndAllOfItsSongs(folder.displayName),
         confirmLabel: l10n.englishForFilipino.remove,
         destructive: true,
       ).then((confirmed) {
@@ -1095,7 +1226,10 @@ class _LibrarySettingsScreenState extends ConsumerState<LibrarySettingsScreen>
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              l10n.preloadingAudio2(preload.completed, preload.total),
+                              l10n.preloadingAudio2(
+                                preload.completed,
+                                preload.total,
+                              ),
                               style: const TextStyle(
                                 fontFamily: 'GoogleSansFlex',
                                 fontSize: 12,
@@ -1541,8 +1675,9 @@ class _LibrarySettingsScreenState extends ConsumerState<LibrarySettingsScreen>
           child: Material(
             color: Colors.transparent,
             child: InkWell(
-              onTap: () =>
-                  setState(() => _scanSettingsExpanded = !_scanSettingsExpanded),
+              onTap: () => setState(
+                () => _scanSettingsExpanded = !_scanSettingsExpanded,
+              ),
               child: Padding(
                 padding: const EdgeInsets.all(AppConstants.spacingMd),
                 child: Row(
@@ -1609,9 +1744,9 @@ class _LibrarySettingsScreenState extends ConsumerState<LibrarySettingsScreen>
                       const SettingsDivider(),
                       ToggleSetting(
                         icon: LucideIcons.scanSearch,
-                        title: l10n.englishForFilipino.filterNonMusicFilesFolders,
-                        subtitle:
-                            l10n.skipUnsupportedFilesAndHiddenNomedia,
+                        title:
+                            l10n.englishForFilipino.filterNonMusicFilesFolders,
+                        subtitle: l10n.skipUnsupportedFilesAndHiddenNomedia,
                         value: prefs.filterNonMusicFilesAndFolders,
                         onChanged: (value) {
                           ref
@@ -1623,8 +1758,7 @@ class _LibrarySettingsScreenState extends ConsumerState<LibrarySettingsScreen>
                       ToggleSetting(
                         icon: LucideIcons.fileMinus,
                         title: l10n.englishForFilipino.ignoreTracksUnder500Kb,
-                        subtitle:
-                            l10n.excludeTinyClipsPreviewsAndAccidental,
+                        subtitle: l10n.excludeTinyClipsPreviewsAndAccidental,
                         value: prefs.ignoreTracksSmallerThan500Kb,
                         onChanged: (value) {
                           ref
@@ -1635,9 +1769,9 @@ class _LibrarySettingsScreenState extends ConsumerState<LibrarySettingsScreen>
                       const SettingsDivider(),
                       ToggleSetting(
                         icon: LucideIcons.timerOff,
-                        title: l10n.englishForFilipino.ignoreTracksUnder60Seconds,
-                        subtitle:
-                            l10n.hideShortStingersRingtonesAndVoice,
+                        title:
+                            l10n.englishForFilipino.ignoreTracksUnder60Seconds,
+                        subtitle: l10n.hideShortStingersRingtonesAndVoice,
                         value: prefs.ignoreTracksShorterThan60Seconds,
                         onChanged: (value) {
                           ref
@@ -1649,8 +1783,7 @@ class _LibrarySettingsScreenState extends ConsumerState<LibrarySettingsScreen>
                       ToggleSetting(
                         icon: LucideIcons.listMusic,
                         title: l10n.englishForFilipino.importM3uM3u8Playlists,
-                        subtitle:
-                            l10n.createOrRefreshPlaylistsFoundInside,
+                        subtitle: l10n.createOrRefreshPlaylistsFoundInside,
                         value: prefs.createPlaylistsFromM3uFiles,
                         onChanged: (value) {
                           ref
@@ -1663,8 +1796,7 @@ class _LibrarySettingsScreenState extends ConsumerState<LibrarySettingsScreen>
                         ToggleSetting(
                           icon: LucideIcons.hardDrive,
                           title: l10n.englishForFilipino.deepScan,
-                          subtitle:
-                              l10n.useFilesystemLevelScanningInsteadOf,
+                          subtitle: l10n.useFilesystemLevelScanningInsteadOf,
                           value: prefs.useDeepScan,
                           onChanged: (value) {
                             ref
@@ -1689,8 +1821,7 @@ class _LibrarySettingsScreenState extends ConsumerState<LibrarySettingsScreen>
                       const SettingsDivider(),
                       ToggleSetting(
                         icon: LucideIcons.gauge,
-                        title:
-                            l10n.englishForFilipino.scanProgressiveUpdates,
+                        title: l10n.englishForFilipino.scanProgressiveUpdates,
                         subtitle: l10n.scanProgressiveUpdatesSubtitle,
                         value: prefs.progressiveScanCompletion,
                         onChanged: (value) {
@@ -1703,8 +1834,7 @@ class _LibrarySettingsScreenState extends ConsumerState<LibrarySettingsScreen>
                       ToggleSetting(
                         icon: LucideIcons.audioWaveform,
                         title: l10n.englishForFilipino.preloadAudioData,
-                        subtitle:
-                            l10n.decodeSongsAfterScanningToCache,
+                        subtitle: l10n.decodeSongsAfterScanningToCache,
                         value: prefs.preloadAudioData,
                         onChanged: (value) {
                           ref
@@ -1740,10 +1870,16 @@ class _LibrarySettingsScreenState extends ConsumerState<LibrarySettingsScreen>
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SettingsSectionHeader(l10n.englishForFilipino.libraryLabel, sectionId: 'libraryLabel'),
+          SettingsSectionHeader(
+            l10n.englishForFilipino.libraryLabel,
+            sectionId: 'libraryLabel',
+          ),
           SettingsCard(
             children: [
               _buildLibraryInfo(),
+              const SettingsDivider(),
+              _buildAutomaticDiscoverySection(libraryScanPreferences),
+              const SettingsDivider(),
               if (_showBatteryOptimizationNotice) ...[
                 const SettingsDivider(),
                 Material(
@@ -1785,7 +1921,9 @@ class _LibrarySettingsScreenState extends ConsumerState<LibrarySettingsScreen>
                               children: [
                                 Text(
                                   _isXiaomiDevice
-                                      ? l10n.englishForFilipino.disableBatteryOptimizationRecommended
+                                      ? l10n
+                                            .englishForFilipino
+                                            .disableBatteryOptimizationRecommended
                                       : l10n.disableBatteryOptimization,
                                   style: Theme.of(context).textTheme.titleMedium
                                       ?.copyWith(
@@ -1863,7 +2001,9 @@ class _LibrarySettingsScreenState extends ConsumerState<LibrarySettingsScreen>
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  l10n.englishForFilipino.enableFullLibraryAccess,
+                                  l10n
+                                      .englishForFilipino
+                                      .enableFullLibraryAccess,
                                   style: Theme.of(context).textTheme.titleMedium
                                       ?.copyWith(
                                         color: context.adaptiveTextPrimary,
@@ -1971,7 +2111,8 @@ class _LibrarySettingsScreenState extends ConsumerState<LibrarySettingsScreen>
                   onTap: _isScanning ? null : _addFolder,
                 ),
               ),
-              if (_folders.isNotEmpty) ...[
+              if (_folders.isNotEmpty ||
+                  libraryScanPreferences.automaticDiscoveryEnabled) ...[
                 const SettingsDivider(),
                 ActionButton(
                   icon: LucideIcons.refreshCw,
@@ -1990,8 +2131,7 @@ class _LibrarySettingsScreenState extends ConsumerState<LibrarySettingsScreen>
                 ActionButton(
                   icon: LucideIcons.gauge,
                   title: l10n.englishForFilipino.scanReplaygain,
-                  subtitle:
-                      l10n.analyzeLoudnessAndWriteReplaygainTags,
+                  subtitle: l10n.analyzeLoudnessAndWriteReplaygainTags,
                   onTap: _isScanning ? null : _scanReplayGain,
                 ),
                 const SettingsDivider(),
@@ -2007,7 +2147,10 @@ class _LibrarySettingsScreenState extends ConsumerState<LibrarySettingsScreen>
             ],
           ),
           const SizedBox(height: AppConstants.spacingLg),
-          SettingsSectionHeader(l10n.englishForFilipino.storage, sectionId: 'storage'),
+          SettingsSectionHeader(
+            l10n.englishForFilipino.storage,
+            sectionId: 'storage',
+          ),
           SettingsCard(
             children: [
               ActionButton(
@@ -2040,14 +2183,16 @@ class _LibrarySettingsScreenState extends ConsumerState<LibrarySettingsScreen>
             ],
           ),
           const SizedBox(height: AppConstants.spacingLg),
-          SettingsSectionHeader(l10n.englishForFilipino.albumArtwork, sectionId: 'albumArtwork'),
+          SettingsSectionHeader(
+            l10n.englishForFilipino.albumArtwork,
+            sectionId: 'albumArtwork',
+          ),
           SettingsCard(
             children: [
               ToggleSetting(
                 icon: LucideIcons.crop,
                 title: l10n.englishForFilipino.stretchNonSquareArt,
-                subtitle:
-                    l10n.offCropsToFillTheSquare,
+                subtitle: l10n.offCropsToFillTheSquare,
                 value: appPreferences.albumsStretchArtwork,
                 onChanged: (value) {
                   ref
@@ -2058,13 +2203,17 @@ class _LibrarySettingsScreenState extends ConsumerState<LibrarySettingsScreen>
             ],
           ),
           const SizedBox(height: AppConstants.spacingLg),
-          SettingsSectionHeader(l10n.englishForFilipino.metadata, sectionId: 'metadata'),
+          SettingsSectionHeader(
+            l10n.englishForFilipino.metadata,
+            sectionId: 'metadata',
+          ),
           SettingsCard(
             children: [
               NavigationSetting(
                 icon: LucideIcons.users,
                 title: l10n.englishForFilipino.multiArtistSupport,
-                subtitle: l10n.englishForFilipino.recognizeMultipleArtistsSubtitle,
+                subtitle:
+                    l10n.englishForFilipino.recognizeMultipleArtistsSubtitle,
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute(
                     builder: (context) =>

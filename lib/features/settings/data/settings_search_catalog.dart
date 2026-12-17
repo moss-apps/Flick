@@ -79,10 +79,14 @@ List<SettingsSearchPage> buildSettingsSearchCatalog({
       media,
       LucideIcons.library,
       (id) => LibrarySettingsScreen(initialSection: id),
-      keywords: 'folders scan rescan music files storage cache',
+      keywords:
+          'folders scan rescan music files storage cache automatic discovery ringtones excluded',
       sections: [
         _section('libraryLabel', l10n.libraryLabel, [
           ('addMusicFolder', l10n.addMusicFolder),
+          ('automaticDiscovery', l10n.automaticDiscovery),
+          ('excludeSystemAudioFolders', l10n.excludeSystemAudioFolders),
+          ('excludedFolders', l10n.excludedFolders),
           ('rescanLibrary', l10n.rescanLibrary),
           ('preloadLibraryAudio', l10n.preloadLibraryAudio),
           ('scanReplaygain', l10n.scanReplaygain),
