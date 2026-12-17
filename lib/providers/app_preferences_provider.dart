@@ -680,6 +680,12 @@ class AppPreferencesNotifier extends Notifier<AppPreferences> {
         .setLyricsKaraokeEnabled(value);
   }
 
+  Future<void> setKaraokeEffect(String value) async {
+    if (state.karaokeEffect == value) return;
+    state = state.copyWith(karaokeEffect: value);
+    await ref.read(appPreferencesServiceProvider).setLyricsKaraokeEffect(value);
+  }
+
   Future<void> setLyricsRomanizationEnabled(bool value) async {
     if (state.lyricsRomanizationEnabled == value) return;
     state = state.copyWith(lyricsRomanizationEnabled: value);

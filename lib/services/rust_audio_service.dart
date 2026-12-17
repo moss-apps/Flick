@@ -73,6 +73,7 @@ class RustAudioService {
   bool _highResModeEnabled = false;
   BigInt? _acceptedPlaybackId;
   bool _repeatOne = false;
+  bool _labMode = false;
 
   /// Check if native audio engine is available on this platform.
   bool get isNativeAvailable => rust_audio.audioIsNativeAvailable();
@@ -481,6 +482,26 @@ class RustAudioService {
     );
   }
 
+  /// Hand the shared engine to Listening Lab playback. The lab owns its own
+  /// status polling, so the normal player timers and event dispatch pause until
+  /// [endLabMode] releases the engine again.
+  void beginLabMode() {
+    if (!_initialized) return;
+    _labMode = true;
+    _stopProgressUpdates();
+    _stopEventPolling();
+  }
+
+  /// Return the engine to the normal player after Listening Lab finishes.
+  void endLabMode() {
+    if (!_labMode) return;
+    _labMode = false;
+    if (!_initialized || _outputReleased) return;
+    while (rust_audio.audioPollEvent() != null) {}
+    _stopProgressUpdates();
+    _updateState(stopProgressWhenInactive: true);
+  }
+
   /// Pause playback.
   Future<void> pause() async {
     if (!_initialized) return;
@@ -688,6 +709,7 @@ class RustAudioService {
 
   /// Update progress from the Rust engine.
   void _updateProgress() {
+    if (_labMode) return;
     final progress = rust_audio.audioGetProgress();
     if (progress != null) {
       final positionSecs = progress.positionSecs;
@@ -735,6 +757,7 @@ class RustAudioService {
   /// Command paths leave the progress timer alone because they explicitly
   /// start or stop it around the command.
   void _updateState({bool stopProgressWhenInactive = false}) {
+    if (_labMode) return;
     final nextState = _parseState(rust_audio.audioGetState());
     _setPlaybackState(nextState);
     if (stopProgressWhenInactive &&
@@ -809,7 +832,7 @@ class RustAudioService {
 
   /// Reschedule event polling when the playback state changes cadence.
   void _syncEventPolling() {
-    if (!_initialized || _outputReleased) return;
+    if (!_initialized || _outputReleased || _labMode) return;
 
     final interval = eventPollIntervalForState(stateNotifier.value);
     if (_eventPollTimer != null && _eventPollInterval == interval) return;
@@ -831,6 +854,7 @@ class RustAudioService {
 
   /// Poll for events from the Rust engine.
   void _pollEvents() {
+    if (_labMode) return;
     while (true) {
       final event = rust_audio.audioPollEvent();
       if (event == null) break;

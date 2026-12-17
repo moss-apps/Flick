@@ -148,6 +148,7 @@ class AppPreferences {
   final String replayGainMode; // 'off', 'track', or 'album'
   final String lyricsTextAlign; // 'left', 'center', or 'right'
   final bool karaokeEnabled;
+  final String karaokeEffect; // 'sweep' or 'word_by_word'
   final bool lyricsRomanizationEnabled;
   final double replayGainPreampDb;
   final bool replayGainPreventClipping;
@@ -289,6 +290,7 @@ class AppPreferences {
     this.replayGainMode = 'off',
     this.lyricsTextAlign = 'center',
     this.karaokeEnabled = true,
+    this.karaokeEffect = 'sweep',
     this.lyricsRomanizationEnabled = false,
     this.replayGainPreampDb = 0.0,
     this.replayGainPreventClipping = true,
@@ -481,6 +483,7 @@ class AppPreferences {
     String? replayGainMode,
     String? lyricsTextAlign,
     bool? karaokeEnabled,
+    String? karaokeEffect,
     bool? lyricsRomanizationEnabled,
     double? replayGainPreampDb,
     bool? replayGainPreventClipping,
@@ -681,6 +684,7 @@ class AppPreferences {
       replayGainMode: replayGainMode ?? this.replayGainMode,
       lyricsTextAlign: lyricsTextAlign ?? this.lyricsTextAlign,
       karaokeEnabled: karaokeEnabled ?? this.karaokeEnabled,
+      karaokeEffect: karaokeEffect ?? this.karaokeEffect,
       lyricsRomanizationEnabled:
           lyricsRomanizationEnabled ?? this.lyricsRomanizationEnabled,
       replayGainPreampDb: replayGainPreampDb ?? this.replayGainPreampDb,
@@ -847,6 +851,7 @@ class AppPreferencesService {
   static const _replayGainModeKey = 'audio_replaygain_mode';
   static const _lyricsTextAlignKey = 'lyrics_text_align';
   static const _lyricsKaraokeEnabledKey = 'lyrics_karaoke_enabled';
+  static const _lyricsKaraokeEffectKey = 'lyrics_karaoke_effect';
   static const _lyricsRomanizationEnabledKey = 'lyrics_romanization_enabled';
   static const _replayGainPreampKey = 'audio_replaygain_preamp_db';
   static const _replayGainPreventClippingKey =
@@ -1063,6 +1068,7 @@ class AppPreferencesService {
       replayGainMode: prefs.getString(_replayGainModeKey) ?? 'off',
       lyricsTextAlign: prefs.getString(_lyricsTextAlignKey) ?? 'center',
       karaokeEnabled: prefs.getBool(_lyricsKaraokeEnabledKey) ?? true,
+      karaokeEffect: prefs.getString(_lyricsKaraokeEffectKey) ?? 'sweep',
       lyricsRomanizationEnabled:
           prefs.getBool(_lyricsRomanizationEnabledKey) ?? false,
       replayGainPreampDb: prefs.getDouble(_replayGainPreampKey) ?? 0.0,
@@ -1274,6 +1280,16 @@ class AppPreferencesService {
   Future<void> setLyricsKaraokeEnabled(bool value) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_lyricsKaraokeEnabledKey, value);
+  }
+
+  Future<String> getLyricsKaraokeEffect() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString(_lyricsKaraokeEffectKey) ?? 'sweep';
+  }
+
+  Future<void> setLyricsKaraokeEffect(String value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_lyricsKaraokeEffectKey, value);
   }
 
   Future<bool> getLyricsRomanizationEnabled() async {
