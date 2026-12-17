@@ -375,7 +375,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get musicImportChooseAnother => '选择其他文件夹';
 
   @override
-  String get musicImportPrivacy => '仅扫描你选择的文件夹。之后可以在设置中添加更多文件夹。';
+  String get musicImportPrivacy =>
+      'Flick 可以通过 Android 媒体库自动查找音乐，也可以扫描你选择的文件夹。之后可在设置中管理来源。';
 
   @override
   String get musicImportPicking => '请在系统选择器中选择文件夹。也可以取消，稍后再来。';
@@ -387,7 +388,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get musicImportStopping => '正在停止扫描…';
 
   @override
-  String get musicImportEmpty => '此文件夹中未找到支持的音乐文件。请尝试其他文件夹。';
+  String get musicImportEmpty => '未找到支持的音频。请尝试其他来源或文件夹。';
 
   @override
   String get musicImportCancelled => '已取消导入。已导入的歌曲会保留在音乐库中，你可以随时重试。';
@@ -5683,7 +5684,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get onboardingLibraryBody =>
-      '选择存放音乐的文件夹。\nFlick 会扫描其中的 MP3、\nFLAC、AAC、WAV 等文件。\n也可以稍后再添加。';
+      '自动从设备媒体库查找音乐，\n或选择要让 Flick 扫描的文件夹。\n之后可在设置中更改。';
 
   @override
   String get onboardingLibraryTitle => '建立你的\n音乐库';
@@ -10443,4 +10444,38 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get labExperimentWithSong => '在聆听实验室中做实验';
+
+  @override
+  String get automaticDiscovery => '自动发现';
+
+  @override
+  String get findMusicAutomatically => '自动查找音乐';
+
+  @override
+  String get chooseMusicFolders => '选择文件夹';
+
+  @override
+  String get automaticDiscoverySubtitle => '查找 Android 已索引的音频，无需选择文件夹';
+
+  @override
+  String get automaticDiscoveryEnabledSubtitle => '持续查找 Android 已索引的音频，无需选择文件夹';
+
+  @override
+  String get excludeSystemAudioFolders => '跳过系统音频文件夹';
+
+  @override
+  String get excludeSystemAudioFoldersSubtitle => '忽略铃声、通知、闹钟和语音录音';
+
+  @override
+  String get excludedFolders => '排除的文件夹';
+
+  @override
+  String get excludedFoldersSubtitle => '自动发现时跳过的文件夹';
+
+  @override
+  String get excludedFolderPathUnavailable => '无法解析文件夹路径。请尝试其他文件夹。';
+
+  @override
+  String get scanIssueAutomaticPermission =>
+      'Flick 需要访问音频文件才能自动查找音乐。请允许音频访问后重试。';
 }

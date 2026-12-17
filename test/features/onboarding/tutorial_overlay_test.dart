@@ -44,6 +44,16 @@ class _Import extends MusicFolderImportNotifier {
       progress: ScanProgress(songsFound: 1, filesProcessed: 1, totalFiles: 3),
     );
   }
+
+  @override
+  Future<void> discoverAutomatically() async {
+    choices++;
+    state = MusicFolderImportState(
+      status: MusicFolderImportStatus.scanning,
+      folderName: 'Automatic discovery',
+      progress: ScanProgress(songsFound: 1, filesProcessed: 1, totalFiles: 3),
+    );
+  }
 }
 
 class _EmptySongs extends SongsNotifier {

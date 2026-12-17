@@ -265,7 +265,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                     : chooseLibrary
                     ? canRetry
                           ? importer.retry
-                          : importer.chooseFolder
+                          : importer.discoverAutomatically
                     : _goToNext,
                 style: FilledButton.styleFrom(
                   backgroundColor: colors.button,
@@ -293,7 +293,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                             : chooseLibrary
                             ? canRetry
                                   ? l10n.retry
-                                  : l10n.musicImportChooseFolder
+                                  : l10n.findMusicAutomatically
                             : l10n.next,
                       ),
                     ),
@@ -302,7 +302,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       chooseLibrary
                           ? canRetry
                                 ? LucideIcons.rotateCcw
-                                : LucideIcons.folderOpen
+                                : LucideIcons.scanSearch
                           : LucideIcons.arrowRight,
                       size: 20,
                     ),
@@ -315,11 +315,15 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 importState.status == MusicFolderImportStatus.scanning;
             final showSecondary =
                 lastPage || libraryPage && (!hasMusic || importState.isBusy);
+            final chooseFoldersSecondary =
+                libraryPage && !importState.isBusy && !canStop;
             final secondary = TextButton(
               onPressed: lastPage
                   ? _complete
                   : canStop
                   ? importer.stop
+                  : chooseFoldersSecondary
+                  ? importer.chooseFolder
                   : _goToNext,
               style: TextButton.styleFrom(
                 foregroundColor: colors.foreground,
@@ -333,6 +337,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                           : l10n.onboardingExplore
                     : canStop
                     ? l10n.stop
+                    : chooseFoldersSecondary
+                    ? l10n.chooseMusicFolders
                     : l10n.tourNotNow,
                 textAlign: TextAlign.center,
               ),

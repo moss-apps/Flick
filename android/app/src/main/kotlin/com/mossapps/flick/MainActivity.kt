@@ -595,6 +595,9 @@ class MainActivity: FlutterActivity() {
                         result.error("INVALID_ARGUMENT", "URI is required", null)
                     }
                 }
+                "getAndroidSdkInt" -> {
+                    result.success(Build.VERSION.SDK_INT)
+                }
                 "hasAllFilesAccess" -> {
                     result.success(hasAllFilesAccess())
                 }

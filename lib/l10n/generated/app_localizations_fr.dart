@@ -398,7 +398,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get musicImportPrivacy =>
-      'Seul le dossier choisi est analysé. Ajoutez-en d’autres plus tard dans les réglages.';
+      'Flick peut trouver la musique dans la bibliothèque multimédia d’Android ou analyser les dossiers que vous choisissez. Gérez les sources plus tard dans les réglages.';
 
   @override
   String get musicImportPicking =>
@@ -413,7 +413,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get musicImportEmpty =>
-      'Aucun morceau compatible trouvé dans ce dossier. Essayez un autre dossier.';
+      'Aucun morceau compatible trouvé. Essayez une autre source ou un autre dossier.';
 
   @override
   String get musicImportCancelled =>
@@ -6158,7 +6158,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get onboardingLibraryBody =>
-      'Choisissez où se trouve votre musique.\nFlick y recherche les fichiers MP3,\nFLAC, AAC, WAV et bien d’autres.\nVous pouvez aussi le faire plus tard.';
+      'Trouvez la musique automatiquement\ndans la bibliothèque de l’appareil, ou\nchoisissez les dossiers à analyser.\nVous pouvez modifier cela plus tard.';
 
   @override
   String get onboardingLibraryTitle => 'Construisez votre\nBibliothèque';
@@ -11395,4 +11395,43 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get labExperimentWithSong => 'Expérimenter dans le laboratoire';
+
+  @override
+  String get automaticDiscovery => 'Découverte automatique';
+
+  @override
+  String get findMusicAutomatically => 'Trouver la musique automatiquement';
+
+  @override
+  String get chooseMusicFolders => 'Choisir des dossiers';
+
+  @override
+  String get automaticDiscoverySubtitle =>
+      'Trouve l’audio déjà indexé par Android sans choisir de dossier';
+
+  @override
+  String get automaticDiscoveryEnabledSubtitle =>
+      'Continuer à trouver l’audio indexé par Android sans choisir de dossier';
+
+  @override
+  String get excludeSystemAudioFolders => 'Ignorer les dossiers audio système';
+
+  @override
+  String get excludeSystemAudioFoldersSubtitle =>
+      'Ignore les sonneries, notifications, alarmes et enregistrements vocaux';
+
+  @override
+  String get excludedFolders => 'Dossiers exclus';
+
+  @override
+  String get excludedFoldersSubtitle =>
+      'Dossiers ignorés par la découverte automatique';
+
+  @override
+  String get excludedFolderPathUnavailable =>
+      'Impossible de résoudre le chemin du dossier. Essayez-en un autre.';
+
+  @override
+  String get scanIssueAutomaticPermission =>
+      'Flick a besoin d’accéder aux fichiers audio pour trouver la musique automatiquement. Autorisez l’accès puis réessayez.';
 }

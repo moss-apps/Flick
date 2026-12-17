@@ -1,10 +1,16 @@
 import 'dart:async';
+import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flick/core/constants/app_constants.dart';
 import 'package:flick/l10n/l10n.dart';
 import 'package:flick/providers/music_folder_import_provider.dart';
 import 'package:flick/providers/songs_provider.dart';
+import 'package:flick/services/library_scan_preferences_service.dart';
+import 'package:flick/services/library_scanner_service.dart';
+import 'package:flick/services/scan_session_controller.dart';
+import 'package:flick/widgets/common/scan_progress_dashboard.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 /// The same recovery actions and live progress in onboarding and the app.
@@ -130,8 +136,7 @@ class MusicFolderImportPanel extends ConsumerWidget {
               if (progress.availableTracks != null &&
                   progress.availableTracks! > 0)
                 Text(
-                  state.scanProgress != null ||
-                          progress.isEnrichmentRunning
+                  state.scanProgress != null || progress.isEnrichmentRunning
                       ? l10n.scanTracksAvailableEnriching(
                           progress.availableTracks!,
                         )
@@ -157,6 +162,19 @@ class MusicFolderImportPanel extends ConsumerWidget {
                       style: buttonStyle,
                       onPressed: notifier.retry,
                       child: Text(l10n.retry),
+                    ),
+                  if (!isAutomaticLibraryFolderUri(state.folderUri))
+                    TextButton(
+                      style: buttonStyle,
+                      onPressed: notifier.discoverAutomatically,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(LucideIcons.scanSearch, size: 18),
+                          const SizedBox(width: 8),
+                          Flexible(child: Text(l10n.findMusicAutomatically)),
+                        ],
+                      ),
                     ),
                   FilledButton(
                     style: chooseStyle,
@@ -188,17 +206,90 @@ class MusicFolderImportPanel extends ConsumerWidget {
   }
 }
 
-/// Opens a bounded, scrollable status surface before launching Android's picker.
-/// Dismissing it never cancels an import.
+/// Opens the import picker/status surface. Once a real scan starts, hand off
+/// to the shared full-screen scan dashboard; minimizing returns to the app
+/// with the floating pill still tracking progress.
 Future<void> showMusicFolderImport(BuildContext context) async {
   final container = ProviderScope.containerOf(context, listen: false);
+  var autoStart = true;
+  while (true) {
+    if (!context.mounted) return;
+    final sheetResult = await _showImportSheet(
+      context,
+      container,
+      autoStart: autoStart,
+    );
+    if (sheetResult != _ImportSheetResult.scanStarted) return;
+    if (!context.mounted) return;
+
+    final folderName =
+        container.read(musicFolderImportProvider).folderName ??
+        ScanSessionController.instance.session.value?.title ??
+        '';
+    final outcome = await _showImportScanDashboard(context, folderName);
+    if (outcome == null ||
+        outcome == MusicFolderImportStatus.imported ||
+        outcome == MusicFolderImportStatus.cancelled) {
+      return;
+    }
+    // Empty, failed, unavailable, or busy: keep recovery actions in the
+    // sheet instead of silently dropping the user back to the empty library.
+    autoStart = false;
+  }
+}
+
+Future<_ImportSheetResult> _showImportSheet(
+  BuildContext context,
+  ProviderContainer container, {
+  required bool autoStart,
+}) async {
   final state = container.read(musicFolderImportProvider);
-  final notifier = container.read(musicFolderImportProvider.notifier);
-  final sheet = showModalBottomSheet<void>(
+  final sheet = showModalBottomSheet<_ImportSheetResult>(
     context: context,
     useRootNavigator: true,
     isScrollControlled: true,
-    builder: (context) => SafeArea(
+    builder: (context) => const _ImportSheet(),
+  );
+  if (autoStart &&
+      {
+        MusicFolderImportStatus.idle,
+        MusicFolderImportStatus.cancelled,
+        MusicFolderImportStatus.empty,
+        MusicFolderImportStatus.imported,
+      }.contains(state.status)) {
+    unawaited(
+      container.read(musicFolderImportProvider.notifier).chooseFolder(),
+    );
+  }
+  return await sheet ?? _ImportSheetResult.dismissed;
+}
+
+enum _ImportSheetResult { dismissed, scanStarted }
+
+class _ImportSheet extends ConsumerStatefulWidget {
+  const _ImportSheet();
+
+  @override
+  ConsumerState<_ImportSheet> createState() => _ImportSheetState();
+}
+
+class _ImportSheetState extends ConsumerState<_ImportSheet> {
+  bool _handedOff = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final state = ref.watch(musicFolderImportProvider);
+    if (!_handedOff &&
+        state.status == MusicFolderImportStatus.scanning &&
+        ScanSessionController.instance.isActive) {
+      _handedOff = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          Navigator.of(context).pop(_ImportSheetResult.scanStarted);
+        }
+      });
+    }
+    return SafeArea(
       child: ConstrainedBox(
         constraints: BoxConstraints(
           maxHeight: MediaQuery.sizeOf(context).height * .85,
@@ -235,15 +326,102 @@ Future<void> showMusicFolderImport(BuildContext context) async {
           ),
         ),
       ),
-    ),
-  );
-  if ({
-    MusicFolderImportStatus.idle,
-    MusicFolderImportStatus.cancelled,
-    MusicFolderImportStatus.empty,
-    MusicFolderImportStatus.imported,
-  }.contains(state.status)) {
-    unawaited(notifier.chooseFolder());
+    );
   }
-  await sheet;
+}
+
+Future<MusicFolderImportStatus?> _showImportScanDashboard(
+  BuildContext context,
+  String folderName,
+) {
+  return showGeneralDialog<MusicFolderImportStatus?>(
+    context: context,
+    barrierDismissible: false,
+    barrierColor: Colors.black.withValues(alpha: 0.55),
+    transitionDuration: const Duration(milliseconds: 250),
+    pageBuilder: (_, __, ___) => _ImportScanDashboard(folderName: folderName),
+  );
+}
+
+class _ImportScanDashboard extends ConsumerStatefulWidget {
+  const _ImportScanDashboard({required this.folderName});
+
+  final String folderName;
+
+  @override
+  ConsumerState<_ImportScanDashboard> createState() =>
+      _ImportScanDashboardState();
+}
+
+class _ImportScanDashboardState extends ConsumerState<_ImportScanDashboard> {
+  bool _closing = false;
+
+  void _pop([MusicFolderImportStatus? status]) {
+    if (_closing || !mounted) return;
+    _closing = true;
+    Navigator.of(context).pop(status);
+  }
+
+  void _scheduleTerminalPop(MusicFolderImportStatus status) {
+    if (_closing) return;
+    _closing = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) Navigator.of(context).pop(status);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final importState = ref.watch(musicFolderImportProvider);
+    if (!_closing && !importState.isBusy) {
+      switch (importState.status) {
+        case MusicFolderImportStatus.imported:
+        case MusicFolderImportStatus.empty:
+        case MusicFolderImportStatus.cancelled:
+        case MusicFolderImportStatus.unavailable:
+        case MusicFolderImportStatus.failed:
+        case MusicFolderImportStatus.overlapping:
+        case MusicFolderImportStatus.busy:
+        case MusicFolderImportStatus.interrupted:
+          _scheduleTerminalPop(importState.status);
+        case MusicFolderImportStatus.idle:
+        case MusicFolderImportStatus.picking:
+        case MusicFolderImportStatus.scanning:
+        case MusicFolderImportStatus.stopping:
+          break;
+      }
+    }
+
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          BackdropFilter(
+            filter: ImageFilter.blur(
+              sigmaX: AppConstants.glassBlurSigma,
+              sigmaY: AppConstants.glassBlurSigma,
+            ),
+            child: const SizedBox.expand(),
+          ),
+          SafeArea(
+            child: ValueListenableBuilder<ScanProgress?>(
+              valueListenable: ScanSessionController.instance.progress,
+              builder: (context, progress, _) {
+                return ScanProgressDashboard(
+                  progress: progress,
+                  folderName: widget.folderName,
+                  onMinimize: () => _pop(),
+                  onCancel: () {
+                    ScanSessionController.instance.stop();
+                    _pop(MusicFolderImportStatus.cancelled);
+                  },
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

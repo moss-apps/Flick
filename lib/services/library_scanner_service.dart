@@ -46,11 +46,25 @@ enum ScanMode {
 }
 
 /// High-level stage of a scan, independent of the engine (MediaStore, SAF, Rust).
-enum ScanStage { preparing, discovering, readingMetadata, finalizing, enriching, completed }
+enum ScanStage {
+  preparing,
+  discovering,
+  readingMetadata,
+  finalizing,
+  enriching,
+  completed,
+}
 
 /// Terminal state of a scan. A scan that finishes with skipped folders is
 /// [completedWithErrors], not a clean completion.
-enum ScanOutcome { running, completed, completedWithErrors, cancelled, unavailable, failed }
+enum ScanOutcome {
+  running,
+  completed,
+  completedWithErrors,
+  cancelled,
+  unavailable,
+  failed,
+}
 
 /// Actionable category for a scan problem.
 enum ScanIssueKind { permission, storage, incomplete, unknown }
@@ -61,11 +75,7 @@ class ScanIssue {
   final String message;
   final String? folderName;
 
-  const ScanIssue({
-    required this.kind,
-    required this.message,
-    this.folderName,
-  });
+  const ScanIssue({required this.kind, required this.message, this.folderName});
 }
 
 /// Classifies a scanner failure into a recovery-oriented issue. The message is
@@ -264,7 +274,9 @@ class ScanProgress {
     if (outcome != null) return outcome!;
     if (unavailable) return ScanOutcome.unavailable;
     if (!isComplete) return ScanOutcome.running;
-    return issues.isEmpty ? ScanOutcome.completed : ScanOutcome.completedWithErrors;
+    return issues.isEmpty
+        ? ScanOutcome.completed
+        : ScanOutcome.completedWithErrors;
   }
 
   ScanIssue? get primaryIssue => issues.isEmpty ? null : issues.first;
@@ -800,6 +812,58 @@ class LibraryScannerService {
     );
   }
 
+  /// Discover music from the device-wide MediaStore audio index. This source
+  /// coexists with manually selected folders and never performs an unrestricted
+  /// filesystem walk.
+  Stream<ScanProgress> scanAutomaticLibrary({
+    ScanMode mode = ScanMode.quick,
+    bool promptForMediaAccess = false,
+  }) async* {
+    _beginScanGeneration();
+    yield* _scanFolderInternal(
+      kAutomaticLibraryFolderUri,
+      l10n.automaticDiscovery,
+      mode: mode,
+      requestMediaAccess: promptForMediaAccess ? _requestMediaAccess : null,
+    );
+  }
+
+  /// Only primary-storage automatic rows may be pruned from a global
+  /// MediaStore sweep. Removable volumes can be unmounted when absent from the
+  /// index; keeping those rows avoids turning an SD-card disconnect into a
+  /// destructive library cleanup.
+  static bool isAutomaticPrunablePath(String filePath) {
+    final raw = rawPathFromFileUri(filePath) ?? filePath;
+    if (!raw.startsWith('/')) return false;
+    final normalized = raw.replaceAll('\\', '/');
+    return normalized.startsWith('/storage/emulated/');
+  }
+
+  /// Relative directory path for a device-wide MediaStore file, used to keep
+  /// folder browsing meaningful under the synthetic automatic root.
+  static String? relativeFolderPathForAutomaticDiscovery(String? filePath) {
+    if (filePath == null) return null;
+    final path = _normalizedRawScanPath(filePath);
+    if (path == null) return null;
+    final patterns = [
+      RegExp(r'^/storage/emulated/\d+/(.+)$'),
+      RegExp(r'^/storage/[^/]+/(.+)$'),
+      RegExp(r'^/mnt/media_rw/[^/]+/(.+)$'),
+      RegExp(r'^/sdcard/(.+)$'),
+    ];
+    String? relative;
+    for (final pattern in patterns) {
+      final match = pattern.firstMatch(path);
+      if (match != null) {
+        relative = match.group(1);
+        break;
+      }
+    }
+    if (relative == null || relative.isEmpty) return null;
+    final slash = relative.lastIndexOf('/');
+    return slash < 0 ? '' : relative.substring(0, slash);
+  }
+
   Future<bool> _requestMediaAccess(int sdkInt) async {
     try {
       return await _permissionService.requestStoragePermission(sdkInt: sdkInt);
@@ -815,6 +879,16 @@ class LibraryScannerService {
     ScanMode mode = ScanMode.quick,
     Future<bool> Function(int sdkInt)? requestMediaAccess,
   }) async* {
+    if (isAutomaticLibraryFolderUri(folderUri)) {
+      final prefs = await _scanPreferencesService.getPreferences();
+      yield* _scanAutomaticLibraryInternal(
+        displayName,
+        scanPreferences: prefs,
+        mode: mode,
+        requestMediaAccess: requestMediaAccess,
+      );
+      return;
+    }
     final scanStopwatch = Stopwatch()..start();
     final scanKey = normalizeFolderIdentifier(folderUri);
     final scanPreferences = await _scanPreferencesService.getPreferences();
@@ -850,11 +924,11 @@ class LibraryScannerService {
         final storageClass = storageInfo.isRemovable
             ? ScanStorageClass.removable
             : (folderUri.startsWith('content://') &&
-                      storageInfo.requiresSafTreeWalk)
-                  ? ScanStorageClass.saf
-                  : (storageInfo.fsPath == null
-                        ? ScanStorageClass.unknown
-                        : ScanStorageClass.internal);
+                  storageInfo.requiresSafTreeWalk)
+            ? ScanStorageClass.saf
+            : (storageInfo.fsPath == null
+                  ? ScanStorageClass.unknown
+                  : ScanStorageClass.internal);
         releaseStorageContext = _scheduler.beginStorageContext(storageClass);
 
         final folderEntity = await _folderRepository.getFolderByUri(folderUri);
@@ -1099,7 +1173,162 @@ class LibraryScannerService {
           ),
         );
       }
-      scanBaseline.recordSchedulerMetrics(_scheduler.metricsSnapshot().toJson());
+      scanBaseline.recordSchedulerMetrics(
+        _scheduler.metricsSnapshot().toJson(),
+      );
+      scanBaseline.completeForeground();
+    }
+  }
+
+  Stream<ScanProgress> _scanAutomaticLibraryInternal(
+    String displayName, {
+    required LibraryScanPreferences scanPreferences,
+    ScanMode mode = ScanMode.quick,
+    Future<bool> Function(int sdkInt)? requestMediaAccess,
+  }) async* {
+    if (!_isAndroid) return;
+    final scanStopwatch = Stopwatch()..start();
+    const folderUri = kAutomaticLibraryFolderUri;
+    final scanKey = normalizeFolderIdentifier(folderUri);
+    final authorityToken = _scanAuthority.tryBegin(
+      scanKey,
+      owner: 'scanner:${identityHashCode(this)}',
+    );
+    if (authorityToken == null) {
+      devLog('Automatic discovery is already being scanned, skipping...');
+      return;
+    }
+    _activeAuthorityTokens.add(authorityToken);
+    final scanBaseline = ScanBaselineTrace(
+      folderUri: folderUri,
+      displayName: displayName,
+      mode: mode.name,
+      onComplete: (trace) {
+        trace.recordSchedulerMetrics(_scheduler.metricsSnapshot().toJson());
+        _activeBaselineTraces.remove(trace);
+        _logScanBaseline(trace);
+      },
+    );
+    _activeBaselineTraces.add(scanBaseline);
+    final artworkBackfillToken = _artworkBackfill.begin(scanKey);
+    final releaseStorageContext = _scheduler.beginStorageContext(
+      ScanStorageClass.internal,
+    );
+    try {
+      await _ensureDeviceProfile();
+      bool granted;
+      if (requestMediaAccess != null) {
+        var sdkInt = 33;
+        try {
+          final detected = await _permissionService.getAndroidSdkInt();
+          if (detected > 0) sdkInt = detected;
+        } catch (_) {}
+        granted = await requestMediaAccess(sdkInt);
+      } else {
+        try {
+          granted = await _permissionService.hasStoragePermission();
+        } catch (_) {
+          granted = false;
+        }
+      }
+      if (_isCancelled) return;
+      if (!granted) {
+        final issue = ScanIssue(
+          kind: ScanIssueKind.permission,
+          message: l10n.scanIssueAutomaticPermission,
+          folderName: displayName,
+        );
+        yield ScanProgress(
+          songsFound: 0,
+          totalFiles: 0,
+          currentFolder: displayName,
+          stage: ScanStage.completed,
+          outcome: ScanOutcome.unavailable,
+          issues: [issue],
+          isComplete: true,
+          unavailable: true,
+          unavailableMessage: issue.message,
+        );
+        return;
+      }
+      yield* _scanFolderMediaStore(
+        '',
+        folderUri,
+        displayName,
+        scanPreferences,
+        automaticDiscovery: true,
+        mode: mode,
+        baseline: scanBaseline,
+        authority: authorityToken,
+      );
+      _logScanTiming(displayName, 'scan automatic', scanStopwatch.elapsed);
+    } finally {
+      releaseStorageContext();
+      final authoritative =
+          !_isCancelled &&
+          !authorityToken.isCancelled &&
+          authorityToken.markedAuthoritative &&
+          authorityToken.isCurrent;
+      if (!authoritative) {
+        await _invalidateScanIndexRoot(
+          scanKey,
+          reason: _isCancelled
+              ? 'cancelled'
+              : (authorityToken.invalidatedReason ?? 'incomplete_scan'),
+          generation: authorityToken.generation,
+          baseline: scanBaseline,
+        );
+      }
+      _scanAuthority.finish(authorityToken, authoritative: authoritative);
+      _activeAuthorityTokens.remove(authorityToken);
+      if (_isCancelled) {
+        scanBaseline.markCancelledObserved();
+        _artworkBackfill.finish(scanKey, artworkBackfillToken);
+      } else {
+        final task = _runDetachedScanTask(
+          displayName,
+          'artwork resolve',
+          () async {
+            final backgroundToken = _scanCancellation;
+            final pending = _folderFinalization[folderUri];
+            if (pending != null) await pending;
+            if (backgroundToken.isCancelled) return;
+            final songs = await _songRepository.getSongEntitiesByFolder(
+              folderUri,
+            );
+            await AlbumArtService.instance.resolveMissingArtwork(
+              songs,
+              priority: ExtractionPriority.maintenance,
+              token: backgroundToken,
+              onProgress: (completed, total) => _artworkBackfill.setProgress(
+                scanKey,
+                artworkBackfillToken,
+                completed,
+                total,
+              ),
+            );
+            try {
+              if (await AppleMusicSettings().autoEnrichEnabled()) {
+                final models = await _songRepository.getSongsByFolder(
+                  folderUri,
+                );
+                await AutoMetadataEnricher.instance.enrichMissing(models);
+              }
+            } catch (error) {
+              devLog('Auto metadata enrichment failed for $folderUri: $error');
+            }
+          },
+          trace: scanBaseline,
+        );
+        unawaited(
+          task.whenComplete(
+            () => _artworkBackfill.finish(scanKey, artworkBackfillToken),
+          ),
+        );
+      }
+      scanBaseline.recordSchedulerMetrics(
+        _scheduler.metricsSnapshot().toJson(),
+      );
       scanBaseline.completeForeground();
     }
   }
@@ -1111,11 +1340,17 @@ class LibraryScannerService {
     LibraryScanPreferences scanPreferences, {
     String? volumeName,
     bool deepScan = false,
+    bool automaticDiscovery = false,
     ScanMode mode = ScanMode.quick,
     ScanBaselineTrace? baseline,
     ScanToken? authority,
   }) async* {
     if (!_isAuthoritativeCurrent(authority)) return;
+    final automatic =
+        automaticDiscovery || isAutomaticLibraryFolderUri(folderUri);
+    String? relativeFor(String? path) => automatic
+        ? relativeFolderPathForAutomaticDiscovery(path)
+        : relativeFolderPathFor(folderPath, path);
     final totalStopwatch = Stopwatch()..start();
     const scanEngine = 'MediaStore';
     baseline?.markEngine(scanEngine);
@@ -1151,9 +1386,10 @@ class LibraryScannerService {
 
     try {
       final startStopwatch = Stopwatch()..start();
-      session = await _musicFolderService.startMediaStoreAudioScan([
-        folderPath,
-      ], volumeName: volumeName);
+      session = await _musicFolderService.startMediaStoreAudioScan(
+        automatic ? const <String>[] : <String>[folderPath],
+        volumeName: volumeName,
+      );
       _logScanTiming(
         displayName,
         'MediaStore scan start',
@@ -1166,9 +1402,9 @@ class LibraryScannerService {
         if (!_isAuthoritativeCurrent(authority)) return;
         final fetchStopwatch = Stopwatch()..start();
         final page = await session!.nextPage(limit: _discoveryPageSize);
-        discoveryObservedComplete =
-            discoveryObservedComplete && page.complete;
-        discoveryRootAccessible = discoveryRootAccessible && page.rootAccessible;
+        discoveryObservedComplete = discoveryObservedComplete && page.complete;
+        discoveryRootAccessible =
+            discoveryRootAccessible && page.rootAccessible;
         _logScanTiming(
           displayName,
           'MediaStore audio page (${page.files.length})',
@@ -1179,7 +1415,7 @@ class LibraryScannerService {
           fetchStopwatch.elapsed,
           items: page.files.length,
         );
-        if (page.files.isNotEmpty) {
+        if (page.files.isNotEmpty || (automatic && page.done)) {
           firstPage = page;
           break;
         }
@@ -1189,6 +1425,20 @@ class LibraryScannerService {
       if (!_isAuthoritativeCurrent(authority)) return;
       if (firstPage == null) {
         await closeSession();
+        if (automatic) {
+          baseline?.setOutcome('completed');
+          yield ScanProgress(
+            songsFound: await _songRepository.countSongsInFolder(folderUri),
+            totalFiles: 0,
+            filesProcessed: 0,
+            currentFolder: displayName,
+            scanEngine: scanEngine,
+            stage: ScanStage.completed,
+            outcome: ScanOutcome.completed,
+            isComplete: true,
+          );
+          return;
+        }
         devLog(
           'MediaStore returned 0 files for $displayName at $folderPath; '
           'falling back to SAF',
@@ -1282,27 +1532,95 @@ class LibraryScannerService {
         }
       }
 
+      final manualOwnedPaths = <String>{};
+      final manualOwnedRawPaths = <String>{};
+      final manualOwnedUris = <String>{};
+      final manualCuePaths = <String>{};
+      final manualRoots = <String>[];
+      String normalizeRoot(String path) {
+        var normalized = path
+            .replaceAll('\\', '/')
+            .replaceAll(RegExp(r'/+'), '/');
+        if (normalized.length > 1 && normalized.endsWith('/')) {
+          normalized = normalized.substring(0, normalized.length - 1);
+        }
+        return normalized;
+      }
+
+      bool isUnderManualRoot(String? path) {
+        if (path == null || manualRoots.isEmpty) return false;
+        final normalized = normalizeRoot(path);
+        return manualRoots.any(
+          (root) => normalized == root || normalized.startsWith('$root/'),
+        );
+      }
+
+      if (automatic) {
+        try {
+          final manualFolders = await _folderRepository.getAllFolders();
+          for (final folder in manualFolders) {
+            if (isAutomaticLibraryFolderUri(folder.uri)) continue;
+            try {
+              final info = await _musicFolderService.resolveStorageInfo(
+                folder.uri,
+              );
+              final root = info.fsPath;
+              if (root != null && root.isNotEmpty) {
+                manualRoots.add(normalizeRoot(root));
+              }
+            } catch (_) {}
+          }
+        } catch (_) {}
+        try {
+          final allRows = await _songRepository.getAllSongEntities();
+          for (final row in allRows) {
+            if (isAutomaticLibraryFolderUri(row.folderUri)) continue;
+            if (row.sourceType != null) continue;
+            manualOwnedPaths.add(row.filePath);
+            final mediaUri = row.mediaStoreUri;
+            if (mediaUri != null && mediaUri.isNotEmpty) {
+              manualOwnedUris.add(mediaUri);
+            }
+            final rawPath =
+                rawPathFromSafUri(row.filePath) ??
+                rawPathFromFileUri(row.filePath);
+            if (rawPath != null) {
+              manualOwnedRawPaths.add(rawPath);
+              manualOwnedPaths.add(rawPath);
+            }
+            if (row.startOffsetMs != null) {
+              manualCuePaths.add(row.filePath);
+              if (rawPath != null) manualCuePaths.add(rawPath);
+            }
+          }
+        } catch (e) {
+          devLog('Could not load library rows for automatic dedup: $e');
+        }
+      }
+
       // Query non-audio sidecars once and retain only audio rows referenced by
       // CUE sheets or rip logs; the rest of the audio rows are not needed once
       // their page has been committed.
       var nonAudioMaps = <Map<String, dynamic>>[];
-      try {
-        final nonAudioStopwatch = Stopwatch()..start();
-        nonAudioMaps = await _musicFolderService.queryMediaStoreNonAudio([
-          folderPath,
-        ], volumeName: volumeName);
-        _logScanTiming(
-          displayName,
-          'MediaStore non-audio query',
-          nonAudioStopwatch.elapsed,
-        );
-        baseline?.recordStage(
-          'platformTransfer',
-          nonAudioStopwatch.elapsed,
-          items: nonAudioMaps.length,
-        );
-      } catch (e) {
-        devLog('MediaStore non-audio query failed for $folderPath: $e');
+      if (!automatic) {
+        try {
+          final nonAudioStopwatch = Stopwatch()..start();
+          nonAudioMaps = await _musicFolderService.queryMediaStoreNonAudio([
+            folderPath,
+          ], volumeName: volumeName);
+          _logScanTiming(
+            displayName,
+            'MediaStore non-audio query',
+            nonAudioStopwatch.elapsed,
+          );
+          baseline?.recordStage(
+            'platformTransfer',
+            nonAudioStopwatch.elapsed,
+            items: nonAudioMaps.length,
+          );
+        } catch (e) {
+          devLog('MediaStore non-audio query failed for $folderPath: $e');
+        }
       }
 
       final nonAudioFiles = nonAudioMaps
@@ -1369,7 +1687,7 @@ class LibraryScannerService {
         for (final file in pageFiles) {
           final filePath = file.filePath;
           if (filePath != null) {
-            final relative = relativeFolderPathFor(folderPath, filePath);
+            final relative = relativeFor(filePath);
             if (relative != null) {
               expectedRelativeByPath[filePath] = relative;
               expectedRelativeByPath[file.uri] = relative;
@@ -1397,7 +1715,7 @@ class LibraryScannerService {
             removeRowFromIndexes(song);
             song.filePath = targetPath;
             song.mediaStoreUri = file.uri;
-            final relative = relativeFolderPathFor(folderPath, targetPath);
+            final relative = relativeFor(targetPath);
             if (relative != null) song.relativeFolderPath = relative;
             addRowToIndexes(song);
             migratedSongIds.add(song.id);
@@ -1444,6 +1762,35 @@ class LibraryScannerService {
               rawExistingMap[lookupKey] ?? existingByContentUri[file.uri];
           if (existing == null && existingCuePaths.contains(lookupKey)) {
             continue;
+          }
+          if (automatic) {
+            if (isUnderManualRoot(file.filePath)) continue;
+            if (isAutomaticDiscoveryPathExcluded(
+              file.filePath,
+              scanPreferences,
+            )) {
+              if (existing != null) inlineDeletes.add(existing.id);
+              continue;
+            }
+            final rawPath = file.filePath == null
+                ? null
+                : (rawPathFromFileUri(file.filePath!) ??
+                      rawPathFromSafUri(file.filePath!));
+            final ownedByManual =
+                manualOwnedPaths.contains(file.filePath) ||
+                manualOwnedPaths.contains(file.uri) ||
+                manualOwnedUris.contains(file.uri) ||
+                (file.filePath != null &&
+                    manualOwnedRawPaths.contains(file.filePath)) ||
+                (rawPath != null &&
+                    (manualOwnedRawPaths.contains(rawPath) ||
+                        manualCuePaths.contains(rawPath))) ||
+                (file.filePath != null &&
+                    manualCuePaths.contains(file.filePath));
+            if (ownedByManual) {
+              if (existing != null) inlineDeletes.add(existing.id);
+              continue;
+            }
           }
           final fingerprintMatches =
               existing != null &&
@@ -1541,10 +1888,7 @@ class LibraryScannerService {
               discovery.lastModified,
             )
             ..folderUri = folderUri
-            ..relativeFolderPath = relativeFolderPathFor(
-              folderPath,
-              file.filePath,
-            )
+            ..relativeFolderPath = relativeFor(file.filePath)
             ..fileSize = discovery.fileSize
             ..albumArtPath = _carriedArtworkPath(
               existing,
@@ -1605,14 +1949,46 @@ class LibraryScannerService {
         );
 
         if (inlineDeletes.isNotEmpty) {
+          var safeDeletes = inlineDeletes;
+          if (automatic) {
+            try {
+              final currentAuto = await _songRepository.getSongEntitiesByFolder(
+                folderUri,
+              );
+              final autoIds = currentAuto.map((song) => song.id).toSet();
+              safeDeletes = inlineDeletes
+                  .where((id) => autoIds.contains(id))
+                  .toList();
+            } catch (_) {
+              safeDeletes = const [];
+            }
+          }
           final deleteStopwatch = Stopwatch()..start();
-          await _songRepository.deleteSongsByIds(inlineDeletes);
+          await _songRepository.deleteSongsByIds(safeDeletes);
           baseline?.recordStage(
             'dbWrite',
             deleteStopwatch.elapsed,
             items: inlineDeletes.length,
           );
           deletedSongs += inlineDeletes.length;
+        }
+        if (automatic && pageBatch.isNotEmpty) {
+          try {
+            final freshRows = await _songRepository.getSongEntitiesByFilePaths(
+              pageBatch.map((song) => song.filePath),
+            );
+            final manualPaths = {
+              for (final row in freshRows)
+                if (!isAutomaticLibraryFolderUri(row.folderUri)) row.filePath,
+            };
+            if (manualPaths.isNotEmpty) {
+              pageBatch.removeWhere(
+                (song) => manualPaths.contains(song.filePath),
+              );
+            }
+          } catch (e) {
+            devLog('Could not verify automatic ownership before upsert: $e');
+          }
         }
         if (pageBatch.isNotEmpty) {
           final writeStopwatch = Stopwatch()..start();
@@ -1682,10 +2058,7 @@ class LibraryScannerService {
           baseline?.addCounter('partialDiscovery');
         }
         baseline
-          ?..setCounter(
-            'discoveryComplete',
-            discoveryComplete ? 1 : 0,
-          )
+          ?..setCounter('discoveryComplete', discoveryComplete ? 1 : 0)
           ..setCounter(
             'reconciliationComplete',
             discoveryObservedComplete ? 1 : 0,
@@ -1707,13 +2080,50 @@ class LibraryScannerService {
                   knownLocations.contains(mediaStoreUri));
           if (!isKnown) unresolvedRows.add(song);
         }
-        final idsToDelete = await _confirmMediaStoreDeletions(
-          folderUri,
-          folderPath,
-          unresolvedRows,
-          authority: authority,
-        );
+        List<int> idsToDelete;
+        if (automatic) {
+          var stillGranted = false;
+          try {
+            stillGranted = await _permissionService.hasStoragePermission();
+          } catch (_) {
+            stillGranted = false;
+          }
+          if (!_isAuthoritativeCurrent(authority)) return;
+          idsToDelete = stillGranted
+              ? [
+                  for (final song in unresolvedRows)
+                    if (isAutomaticLibraryFolderUri(song.folderUri) &&
+                        isAutomaticPrunablePath(song.filePath))
+                      song.id,
+                ]
+              : const [];
+          if (!stillGranted) {
+            devLog(
+              'Skipping automatic deletion check: permission no longer granted',
+            );
+          }
+        } else {
+          idsToDelete = await _confirmMediaStoreDeletions(
+            folderUri,
+            folderPath,
+            unresolvedRows,
+            authority: authority,
+          );
+        }
         if (!_isAuthoritativeCurrent(authority)) return;
+        if (automatic && idsToDelete.isNotEmpty) {
+          try {
+            final currentAuto = await _songRepository.getSongEntitiesByFolder(
+              folderUri,
+            );
+            final autoIds = currentAuto.map((song) => song.id).toSet();
+            idsToDelete = idsToDelete
+                .where((id) => autoIds.contains(id))
+                .toList();
+          } catch (_) {
+            idsToDelete = const [];
+          }
+        }
         if (idsToDelete.isNotEmpty) {
           final deleteStopwatch = Stopwatch()..start();
           await _songRepository.deleteSongsByIds(idsToDelete);
@@ -1766,37 +2176,52 @@ class LibraryScannerService {
             );
 
       final finalCount = await _songRepository.countSongsInFolder(folderUri);
-      await _folderRepository.updateFolderScanInfo(folderUri, finalCount);
+      if (!automatic) {
+        await _folderRepository.updateFolderScanInfo(folderUri, finalCount);
+      }
 
-      _runDetachedScanTask(
-        displayName,
-        'sidecar metadata',
-        () => _enrichMediaStoreSidecarsInBackground(
-          folderPath: folderPath,
-          folderUri: folderUri,
-          displayName: displayName,
-          mediaStoreFiles: const [],
-          scannedAudioByPath: sidecarScannedByPath,
-          scannedAudioByUri: sidecarScannedByUri,
-          nonAudioFiles: nonAudioMaps,
-          scanPreferences: scanPreferences,
-          sparseMetadata: sparseMetadata,
-          volumeName: volumeName,
-          baseline: baseline,
-        ),
-        trace: baseline,
-      );
+      if (!automatic) {
+        _runDetachedScanTask(
+          displayName,
+          'sidecar metadata',
+          () => _enrichMediaStoreSidecarsInBackground(
+            folderPath: folderPath,
+            folderUri: folderUri,
+            displayName: displayName,
+            mediaStoreFiles: const [],
+            scannedAudioByPath: sidecarScannedByPath,
+            scannedAudioByUri: sidecarScannedByUri,
+            nonAudioFiles: nonAudioMaps,
+            scanPreferences: scanPreferences,
+            sparseMetadata: sparseMetadata,
+            volumeName: volumeName,
+            baseline: baseline,
+          ),
+          trace: baseline,
+        );
 
-      _runDetachedScanTask(
-        displayName,
-        'playlist sync',
-        () => _syncPlaylistSourcesForFolder(
-          folderUri,
-          scanPreferences,
-          scanRootPath: folderPath,
-        ),
-        trace: baseline,
-      );
+        _runDetachedScanTask(
+          displayName,
+          'playlist sync',
+          () => _syncPlaylistSourcesForFolder(
+            folderUri,
+            scanPreferences,
+            scanRootPath: folderPath,
+          ),
+          trace: baseline,
+        );
+      } else {
+        // Keep the sparse metadata future tracked so automatic scans still
+        // report enrichment while it runs.
+        if (urisNeedingSparseMetadata.isNotEmpty) {
+          _runDetachedScanTask(
+            displayName,
+            'sparse metadata wait',
+            () => sparseMetadata,
+            trace: baseline,
+          );
+        }
+      }
 
       if (discoveryComplete && _isAuthoritativeCurrent(authority)) {
         authority?.markAuthoritative();
@@ -1828,7 +2253,9 @@ class LibraryScannerService {
     } catch (e, st) {
       devLog('MediaStore paged scan failed for $displayName: $e\n$st');
       await closeSession();
-      if (!processedAnyPage && _isAuthoritativeCurrent(authority)) {
+      if (!automatic &&
+          !processedAnyPage &&
+          _isAuthoritativeCurrent(authority)) {
         yield* _scanFolderAndroid(
           folderUri,
           displayName,
@@ -1974,7 +2401,11 @@ class LibraryScannerService {
       }
     }
 
-    for (var start = 0; start < contentUris.length; start += metadataBatchSize) {
+    for (
+      var start = 0;
+      start < contentUris.length;
+      start += metadataBatchSize
+    ) {
       if (_isCancelled || token.isCancelled) break;
       final end = (start + metadataBatchSize).clamp(0, contentUris.length);
       final chunkUris = contentUris.sublist(start, end);
@@ -2844,7 +3275,10 @@ class LibraryScannerService {
       folderUri: folderUri,
       scanPreferences: scanPreferences,
       directories: safDirectories,
-      complete: treeWalkComplete && !cueReadFailed && _isAuthoritativeCurrent(authority),
+      complete:
+          treeWalkComplete &&
+          !cueReadFailed &&
+          _isAuthoritativeCurrent(authority),
       baseline: baseline,
     );
 
@@ -3005,7 +3439,11 @@ class LibraryScannerService {
     );
     final token = _scanCancellation;
 
-    for (var start = 0; start < urisToProcess.length; start += metadataBatchSize) {
+    for (
+      var start = 0;
+      start < urisToProcess.length;
+      start += metadataBatchSize
+    ) {
       if (_isCancelled ||
           token.isCancelled ||
           !_isAuthoritativeCurrent(authority)) {
@@ -4112,7 +4550,19 @@ class LibraryScannerService {
     _beginScanGeneration();
     final cancelToken = _scanCancellation;
     final totalStopwatch = Stopwatch()..start();
-    final folders = await _folderRepository.getAllFolders();
+    final folders = List<FolderEntity>.from(
+      await _folderRepository.getAllFolders(),
+    );
+    final scanPreferences = await _scanPreferencesService.getPreferences();
+    if (scanPreferences.automaticDiscoveryEnabled &&
+        !folders.any((folder) => isAutomaticLibraryFolderUri(folder.uri))) {
+      folders.add(
+        FolderEntity()
+          ..uri = kAutomaticLibraryFolderUri
+          ..displayName = l10n.automaticDiscovery
+          ..dateAdded = DateTime.now(),
+      );
+    }
     final scanPlan = _deduplicateFoldersForScan(folders);
     if (scanPlan.isEmpty) return;
 
@@ -4240,52 +4690,53 @@ class LibraryScannerService {
                   completeOnce();
                 }
 
-                subscription = _scanFolderInternal(
-                  folder.uri,
-                  folder.displayName,
-                  mode: mode,
-                  requestMediaAccess: promptForMediaAccess
-                      ? (sdkInt) =>
-                            mediaAccess ??= _requestMediaAccess(sdkInt)
-                      : null,
-                ).listen(
-                  (progress) {
-                    folderStates[folder.uri] = FolderScanProgress(
-                      displayName: folder.displayName,
-                      songsFound: progress.songsFound,
-                      totalFiles: progress.totalFiles,
-                      filesProcessed: progress.filesProcessed,
-                      currentFile: progress.currentFile,
-                      phase: progress.phase,
-                      newSongs: progress.newSongs,
-                      modifiedSongs: progress.modifiedSongs,
-                      deletedSongs: progress.deletedSongs,
-                      isComplete: progress.isComplete,
-                      unavailable: progress.unavailable,
-                      unavailableMessage: progress.unavailableMessage,
-                      stage: progress.resolvedStage,
-                      outcome: progress.resolvedOutcome,
-                      issue: progress.primaryIssue,
-                      availableTracks: progress.tracksAvailable,
-                      enrichmentRunning: progress.isEnrichmentRunning,
+                subscription =
+                    _scanFolderInternal(
+                      folder.uri,
+                      folder.displayName,
+                      mode: mode,
+                      requestMediaAccess: promptForMediaAccess
+                          ? (sdkInt) =>
+                                mediaAccess ??= _requestMediaAccess(sdkInt)
+                          : null,
+                    ).listen(
+                      (progress) {
+                        folderStates[folder.uri] = FolderScanProgress(
+                          displayName: folder.displayName,
+                          songsFound: progress.songsFound,
+                          totalFiles: progress.totalFiles,
+                          filesProcessed: progress.filesProcessed,
+                          currentFile: progress.currentFile,
+                          phase: progress.phase,
+                          newSongs: progress.newSongs,
+                          modifiedSongs: progress.modifiedSongs,
+                          deletedSongs: progress.deletedSongs,
+                          isComplete: progress.isComplete,
+                          unavailable: progress.unavailable,
+                          unavailableMessage: progress.unavailableMessage,
+                          stage: progress.resolvedStage,
+                          outcome: progress.resolvedOutcome,
+                          issue: progress.primaryIssue,
+                          availableTracks: progress.tracksAvailable,
+                          enrichmentRunning: progress.isEnrichmentRunning,
+                        );
+                        aggScanEngine ??= progress.scanEngine;
+                        lastPhase = progress.phase;
+                        lastStage = progress.resolvedStage;
+                        lastCurrentFile = progress.currentFile;
+                        emitAggregate();
+                      },
+                      onDone: () {
+                        finishFolder();
+                        completeOnce();
+                      },
+                      onError: (e) {
+                        if (!controller.isClosed) controller.addError(e);
+                        finishFolder();
+                        completeOnce();
+                      },
+                      cancelOnError: false,
                     );
-                    aggScanEngine ??= progress.scanEngine;
-                    lastPhase = progress.phase;
-                    lastStage = progress.resolvedStage;
-                    lastCurrentFile = progress.currentFile;
-                    emitAggregate();
-                  },
-                  onDone: () {
-                    finishFolder();
-                    completeOnce();
-                  },
-                  onError: (e) {
-                    if (!controller.isClosed) controller.addError(e);
-                    finishFolder();
-                    completeOnce();
-                  },
-                  cancelOnError: false,
-                );
                 cancelToken.addListener(onCancel);
                 try {
                   await done.future;
@@ -4355,10 +4806,23 @@ class LibraryScannerService {
   /// Only removes songs whose file paths no longer exist on disk.
   Future<void> refreshDeletions() async {
     final stopwatch = Stopwatch()..start();
-    final folders = await _folderRepository.getAllFolders();
-    if (folders.isEmpty) return;
-
     final scanPreferences = await _scanPreferencesService.getPreferences();
+    if (scanPreferences.automaticDiscoveryEnabled) {
+      try {
+        await _refreshAutomaticDeletions(scanPreferences);
+      } catch (e) {
+        devLog('Automatic deletion refresh failed: $e');
+      }
+    }
+    final folders = await _folderRepository.getAllFolders();
+    if (folders.isEmpty) {
+      _logScanTiming(
+        'all folders',
+        'deletion refresh total',
+        stopwatch.elapsed,
+      );
+      return;
+    }
 
     for (final folder in folders) {
       try {
@@ -4373,6 +4837,70 @@ class LibraryScannerService {
     }
 
     _logScanTiming('all folders', 'deletion refresh total', stopwatch.elapsed);
+  }
+
+  Future<int> _refreshAutomaticDeletions(
+    LibraryScanPreferences scanPreferences,
+  ) async {
+    if (!_isAndroid) return 0;
+    var granted = false;
+    try {
+      granted = await _permissionService.hasStoragePermission();
+    } catch (_) {
+      granted = false;
+    }
+    if (!granted) return 0;
+    const folderUri = kAutomaticLibraryFolderUri;
+    final rootKey = normalizeFolderIdentifier(folderUri);
+    final authority = _scanAuthority.tryBegin(
+      rootKey,
+      owner: 'deletion-refresh-auto',
+    );
+    if (authority == null) return 0;
+    _activeAuthorityTokens.add(authority);
+    MediaStoreAudioScanSession? session;
+    try {
+      final existing = await _songRepository.getSongEntitiesByFolder(folderUri);
+      if (existing.isEmpty) return 0;
+      session = await _musicFolderService.startMediaStoreAudioScan(
+        const <String>[],
+      );
+      final knownLocations = <String>{};
+      var complete = true;
+      var rootAccessible = true;
+      while (true) {
+        if (!_isAuthoritativeCurrent(authority)) return 0;
+        final page = await session.nextPage(limit: _discoveryPageSize);
+        complete = complete && page.complete;
+        rootAccessible = rootAccessible && page.rootAccessible;
+        for (final file in page.files) {
+          knownLocations.add(file.uri);
+          final path = file.filePath;
+          if (path != null && path.isNotEmpty) {
+            knownLocations.add(path);
+          }
+        }
+        if (page.done) break;
+      }
+      if (!complete || !rootAccessible) return 0;
+      final idsToDelete = [
+        for (final song in existing)
+          if (isAutomaticLibraryFolderUri(song.folderUri) &&
+              isAutomaticPrunablePath(song.filePath) &&
+              !knownLocations.contains(song.filePath) &&
+              (song.mediaStoreUri == null ||
+                  !knownLocations.contains(song.mediaStoreUri)))
+            song.id,
+      ];
+      if (idsToDelete.isNotEmpty) {
+        await _songRepository.deleteSongsByIds(idsToDelete);
+      }
+      return idsToDelete.length;
+    } finally {
+      await session?.close();
+      _scanAuthority.finish(authority, authoritative: false);
+      _activeAuthorityTokens.remove(authority);
+    }
   }
 
   Future<int> _refreshDeletionsForFolder(
@@ -4422,9 +4950,8 @@ class LibraryScannerService {
           authority: authority,
         );
       } else if (_isAndroid) {
-        final resolvedScanRoot = await _musicFolderService.resolveFilesystemPath(
-          folderUri,
-        );
+        final resolvedScanRoot = await _musicFolderService
+            .resolveFilesystemPath(folderUri);
         if (resolvedScanRoot != null && resolvedScanRoot.isNotEmpty) {
           deletedPaths = await _checkDeletedPathsRust(
             resolvedScanRoot,
@@ -4545,33 +5072,35 @@ class LibraryScannerService {
     }
 
     final stopwatch = Stopwatch()..start();
-    final result = await _scheduler.run<List<String>>(
-      type: ExtractionWorkType.rustScan,
-      priority: ExtractionPriority.maintenance,
-      token: _scanCancellation,
-      cost: 1,
-      task: (permit) async {
-        permit.throwIfCancelled();
-        final deleted = await checkDeletedPaths(
-          rootPath: rootPath,
-          knownFiles: knownFiles,
-          scanOptions: ScanOptions(
-            filterNonMusicFilesAndFolders:
-                scanPreferences.filterNonMusicFilesAndFolders,
-            forceFullRescan: false,
-            maxWorkers: 1,
-          ),
-        );
-        permit.throwIfCancelled();
-        return deleted;
-      },
-    ).catchError((Object error) {
-      if (error is ExtractionCancelledException ||
-          error is ExtractionQueueFullException) {
-        return <String>[];
-      }
-      throw error;
-    });
+    final result = await _scheduler
+        .run<List<String>>(
+          type: ExtractionWorkType.rustScan,
+          priority: ExtractionPriority.maintenance,
+          token: _scanCancellation,
+          cost: 1,
+          task: (permit) async {
+            permit.throwIfCancelled();
+            final deleted = await checkDeletedPaths(
+              rootPath: rootPath,
+              knownFiles: knownFiles,
+              scanOptions: ScanOptions(
+                filterNonMusicFilesAndFolders:
+                    scanPreferences.filterNonMusicFilesAndFolders,
+                forceFullRescan: false,
+                maxWorkers: 1,
+              ),
+            );
+            permit.throwIfCancelled();
+            return deleted;
+          },
+        )
+        .catchError((Object error) {
+          if (error is ExtractionCancelledException ||
+              error is ExtractionQueueFullException) {
+            return <String>[];
+          }
+          throw error;
+        });
     if (Uac2PreferencesService.isDeveloperModeEnabledSync) {
       devLog(
         '[LibraryScanner] Rust deletion check (${knownFiles.length} known): '
@@ -4719,8 +5248,7 @@ class LibraryScannerService {
           folderService: _musicFolderService,
           rawPath: rawPath,
           extensionHint: _extensionOfUri(uri),
-          allowStaging: () =>
-              !_isCancelled && !cancellationToken.isCancelled,
+          allowStaging: () => !_isCancelled && !cancellationToken.isCancelled,
           scheduler: _scheduler,
           token: cancellationToken,
           priority: priority,
@@ -4863,8 +5391,7 @@ class LibraryScannerService {
         folderService: _musicFolderService,
         rawPath: rawPath,
         extensionHint: extension,
-        allowStaging: () =>
-            !_isCancelled && !cancellationToken.isCancelled,
+        allowStaging: () => !_isCancelled && !cancellationToken.isCancelled,
         scheduler: _scheduler,
         token: cancellationToken,
         priority: priority,
@@ -5036,8 +5563,10 @@ class LibraryScannerService {
         failed = true;
         devLog('[LibraryScanner] $label failed for $displayName: $e');
       } finally {
-        _pendingDetachedScanTasks =
-            (_pendingDetachedScanTasks - 1).clamp(0, 1 << 30);
+        _pendingDetachedScanTasks = (_pendingDetachedScanTasks - 1).clamp(
+          0,
+          1 << 30,
+        );
         _logScanTiming(displayName, label, stopwatch.elapsed);
         trace?.backgroundFinished(label, stopwatch.elapsed, failed: failed);
       }
@@ -5097,28 +5626,30 @@ class LibraryScannerService {
         permit.throwIfCancelled();
         final done = Completer<void>();
         streamDone = done;
-        final sub = scanMusicLibrary(
-          rootPath: rootPath,
-          knownFiles: knownFiles,
-          scanOptions: ScanOptions(
-            filterNonMusicFilesAndFolders: filterNonMusicFilesAndFolders,
-            forceFullRescan: forceFullRescan,
-            maxWorkers: permit.workers,
-          ),
-        ).listen(
-          (chunk) {
-            if (permit.isCancelled) return;
-            if (!controller.isClosed) controller.add(chunk);
-          },
-          onError: (Object error, StackTrace stackTrace) {
-            if (!controller.isClosed) controller.addError(error, stackTrace);
-            if (!done.isCompleted) done.complete();
-          },
-          onDone: () {
-            if (!done.isCompleted) done.complete();
-          },
-          cancelOnError: false,
-        );
+        final sub =
+            scanMusicLibrary(
+              rootPath: rootPath,
+              knownFiles: knownFiles,
+              scanOptions: ScanOptions(
+                filterNonMusicFilesAndFolders: filterNonMusicFilesAndFolders,
+                forceFullRescan: forceFullRescan,
+                maxWorkers: permit.workers,
+              ),
+            ).listen(
+              (chunk) {
+                if (permit.isCancelled) return;
+                if (!controller.isClosed) controller.add(chunk);
+              },
+              onError: (Object error, StackTrace stackTrace) {
+                if (!controller.isClosed)
+                  controller.addError(error, stackTrace);
+                if (!done.isCompleted) done.complete();
+              },
+              onDone: () {
+                if (!done.isCompleted) done.complete();
+              },
+              cancelOnError: false,
+            );
         subscription = sub;
         if (permit.isCancelled) {
           await sub.cancel();

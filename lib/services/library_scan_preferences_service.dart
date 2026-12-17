@@ -3,6 +3,62 @@ import 'package:shared_preferences/shared_preferences.dart';
 const int kIgnoredTrackMinSizeBytes = 500 * 1024;
 const int kIgnoredTrackMinDurationMs = 60 * 1000;
 
+/// Synthetic folder identity used for songs discovered through the device-wide
+/// MediaStore audio index. It never corresponds to a SAF tree URI.
+const String kAutomaticLibraryFolderUri = 'flick://automatic-library';
+
+bool isAutomaticLibraryFolderUri(String? uri) =>
+    uri?.trim().toLowerCase() == kAutomaticLibraryFolderUri;
+
+/// Common Android system-audio directory names. Automatic discovery skips
+/// these by default unless the user turns off system-sound filtering; manual
+/// folder scans are never affected.
+const Set<String> kDefaultNonMusicFolderNames = {
+  'ringtones',
+  'notifications',
+  'alarms',
+  'voice recorder',
+  'voice recordings',
+  'recordings',
+  'sound recorder',
+  'sound_recorder',
+  'system sounds',
+};
+
+String _normalizeIgnorePath(String path) {
+  var normalized = path.replaceAll('\\', '/').replaceAll(RegExp(r'/+'), '/');
+  if (normalized.length > 1 && normalized.endsWith('/')) {
+    normalized = normalized.substring(0, normalized.length - 1);
+  }
+  return normalized.toLowerCase();
+}
+
+bool _pathWithinFolder(String path, String folder) {
+  final normalizedPath = _normalizeIgnorePath(path);
+  final normalizedFolder = _normalizeIgnorePath(folder);
+  if (normalizedFolder.isEmpty) return false;
+  return normalizedPath == normalizedFolder ||
+      normalizedPath.startsWith('$normalizedFolder/');
+}
+
+/// Whether automatic discovery should skip [filePath] under [preferences].
+bool isAutomaticDiscoveryPathExcluded(
+  String? filePath,
+  LibraryScanPreferences preferences,
+) {
+  if (filePath == null || filePath.isEmpty) return false;
+  final path = _normalizeIgnorePath(filePath);
+  for (final excluded in preferences.automaticDiscoveryExcludedPaths) {
+    if (_pathWithinFolder(path, excluded)) return true;
+  }
+  if (!preferences.automaticDiscoveryExcludeSystemAudio) return false;
+  final segments = path.split('/');
+  for (final segment in segments) {
+    if (kDefaultNonMusicFolderNames.contains(segment)) return true;
+  }
+  return false;
+}
+
 class LibraryScanPreferences {
   final bool filterNonMusicFilesAndFolders;
   final bool ignoreTracksSmallerThan500Kb;
@@ -11,6 +67,9 @@ class LibraryScanPreferences {
   final bool useDeepScan;
   final bool preloadAudioData;
   final bool progressiveScanCompletion;
+  final bool automaticDiscoveryEnabled;
+  final bool automaticDiscoveryExcludeSystemAudio;
+  final List<String> automaticDiscoveryExcludedPaths;
 
   const LibraryScanPreferences({
     this.filterNonMusicFilesAndFolders = true,
@@ -20,6 +79,9 @@ class LibraryScanPreferences {
     this.useDeepScan = false,
     this.preloadAudioData = false,
     this.progressiveScanCompletion = true,
+    this.automaticDiscoveryEnabled = false,
+    this.automaticDiscoveryExcludeSystemAudio = true,
+    this.automaticDiscoveryExcludedPaths = const [],
   });
 
   LibraryScanPreferences copyWith({
@@ -30,6 +92,9 @@ class LibraryScanPreferences {
     bool? useDeepScan,
     bool? preloadAudioData,
     bool? progressiveScanCompletion,
+    bool? automaticDiscoveryEnabled,
+    bool? automaticDiscoveryExcludeSystemAudio,
+    List<String>? automaticDiscoveryExcludedPaths,
   }) {
     return LibraryScanPreferences(
       filterNonMusicFilesAndFolders:
@@ -45,6 +110,14 @@ class LibraryScanPreferences {
       preloadAudioData: preloadAudioData ?? this.preloadAudioData,
       progressiveScanCompletion:
           progressiveScanCompletion ?? this.progressiveScanCompletion,
+      automaticDiscoveryEnabled:
+          automaticDiscoveryEnabled ?? this.automaticDiscoveryEnabled,
+      automaticDiscoveryExcludeSystemAudio:
+          automaticDiscoveryExcludeSystemAudio ??
+          this.automaticDiscoveryExcludeSystemAudio,
+      automaticDiscoveryExcludedPaths:
+          automaticDiscoveryExcludedPaths ??
+          this.automaticDiscoveryExcludedPaths,
     );
   }
 }
@@ -72,6 +145,12 @@ class LibraryScanPreferencesService {
       preloadAudioData: prefs.getBool(_preloadAudioDataKey) ?? false,
       progressiveScanCompletion:
           prefs.getBool(_progressiveScanCompletionKey) ?? true,
+      automaticDiscoveryEnabled:
+          prefs.getBool(kAutomaticDiscoveryEnabledKey) ?? false,
+      automaticDiscoveryExcludeSystemAudio:
+          prefs.getBool(kAutomaticExcludeSystemKey) ?? true,
+      automaticDiscoveryExcludedPaths:
+          prefs.getStringList(kAutomaticExcludedPathsKey) ?? const [],
     );
   }
 
@@ -108,5 +187,57 @@ class LibraryScanPreferencesService {
   Future<void> setProgressiveScanCompletion(bool value) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_progressiveScanCompletionKey, value);
+  }
+}
+
+const String kAutomaticDiscoveryEnabledKey =
+    'library_scan_automatic_discovery_enabled';
+const String kAutomaticExcludeSystemKey =
+    'library_scan_automatic_exclude_system_audio';
+const String kAutomaticExcludedPathsKey =
+    'library_scan_automatic_excluded_paths';
+
+/// Persistence for the automatic library source, kept separate from the
+/// folder-scan preference contract so existing test doubles stay compatible.
+class AutomaticLibraryPreferencesService {
+  Future<bool> isEnabled() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(kAutomaticDiscoveryEnabledKey) ?? false;
+  }
+
+  Future<void> setEnabled(bool value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(kAutomaticDiscoveryEnabledKey, value);
+  }
+
+  Future<void> setExcludeSystemAudio(bool value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(kAutomaticExcludeSystemKey, value);
+  }
+
+  Future<List<String>> getExcludedPaths() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getStringList(kAutomaticExcludedPathsKey) ?? const [];
+  }
+
+  Future<void> setExcludedPaths(List<String> paths) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(kAutomaticExcludedPathsKey, paths);
+  }
+
+  Future<void> addExcludedPath(String path) async {
+    final normalized = _normalizeIgnorePath(path);
+    if (normalized.isEmpty) return;
+    final current = await getExcludedPaths();
+    if (current.any((p) => _normalizeIgnorePath(p) == normalized)) return;
+    await setExcludedPaths([...current, path]);
+  }
+
+  Future<void> removeExcludedPath(String path) async {
+    final target = _normalizeIgnorePath(path);
+    final current = await getExcludedPaths();
+    await setExcludedPaths(
+      current.where((p) => _normalizeIgnorePath(p) != target).toList(),
+    );
   }
 }

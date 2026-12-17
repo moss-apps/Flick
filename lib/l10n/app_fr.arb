@@ -137,11 +137,11 @@
   "onboardingExplore": "Explorer Flick",
   "musicImportChooseFolder": "Choisir un dossier musical",
   "musicImportChooseAnother": "Choisir un autre dossier",
-  "musicImportPrivacy": "Seul le dossier choisi est analysé. Ajoutez-en d’autres plus tard dans les réglages.",
+  "musicImportPrivacy": "Flick peut trouver la musique dans la bibliothèque multimédia d’Android ou analyser les dossiers que vous choisissez. Gérez les sources plus tard dans les réglages.",
   "musicImportPicking": "Choisissez un dossier dans le sélecteur du système. Vous pouvez annuler et revenir plus tard.",
   "musicImportScanning": "Analyse de votre musique. Vous pouvez continuer à explorer pendant ce temps.",
   "musicImportStopping": "Arrêt de l’analyse…",
-  "musicImportEmpty": "Aucun morceau compatible trouvé dans ce dossier. Essayez un autre dossier.",
+  "musicImportEmpty": "Aucun morceau compatible trouvé. Essayez une autre source ou un autre dossier.",
   "musicImportCancelled": "Importation annulée. Les morceaux déjà importés restent dans votre bibliothèque. Réessayez quand vous le souhaitez.",
   "musicImportUnavailable": "Ce dossier est indisponible. Reconnectez le stockage et réessayez, ou choisissez à nouveau le dossier pour rétablir l’accès.",
   "musicImportFailed": "Impossible d’importer ce dossier. Vérifiez son accessibilité, puis réessayez ou choisissez-en un autre.",
@@ -7347,7 +7347,7 @@
   "@onboardingBrowseTitle": {
     "description": "lib/features/onboarding/screens/onboarding_screen.dart:43"
   },
-  "onboardingLibraryBody": "Choisissez où se trouve votre musique.\nFlick y recherche les fichiers MP3,\nFLAC, AAC, WAV et bien d’autres.\nVous pouvez aussi le faire plus tard.",
+  "onboardingLibraryBody": "Trouvez la musique automatiquement\ndans la bibliothèque de l’appareil, ou\nchoisissez les dossiers à analyser.\nVous pouvez modifier cela plus tard.",
   "@onboardingLibraryBody": {
     "description": "lib/features/onboarding/screens/onboarding_screen.dart:38"
   },
@@ -13216,5 +13216,16 @@
         "type": "int"
       }
     }
-  }
+  },
+  "automaticDiscovery": "Découverte automatique",
+  "findMusicAutomatically": "Trouver la musique automatiquement",
+  "chooseMusicFolders": "Choisir des dossiers",
+  "automaticDiscoverySubtitle": "Trouve l’audio déjà indexé par Android sans choisir de dossier",
+  "automaticDiscoveryEnabledSubtitle": "Continuer à trouver l’audio indexé par Android sans choisir de dossier",
+  "excludeSystemAudioFolders": "Ignorer les dossiers audio système",
+  "excludeSystemAudioFoldersSubtitle": "Ignore les sonneries, notifications, alarmes et enregistrements vocaux",
+  "excludedFolders": "Dossiers exclus",
+  "excludedFoldersSubtitle": "Dossiers ignorés par la découverte automatique",
+  "excludedFolderPathUnavailable": "Impossible de résoudre le chemin du dossier. Essayez-en un autre.",
+  "scanIssueAutomaticPermission": "Flick a besoin d’accéder aux fichiers audio pour trouver la musique automatiquement. Autorisez l’accès puis réessayez."
 }

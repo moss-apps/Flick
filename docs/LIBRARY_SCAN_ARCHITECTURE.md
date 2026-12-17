@@ -23,6 +23,10 @@ otherwise                                    -> SAF
 
 MediaStore query failures or an empty index fall back to SAF instead of treating the folder as empty.
 
+### Automatic discovery source
+
+Onboarding offers **Find music automatically** alongside choosing specific folders. Automatic discovery uses a device-wide `MediaStore.Audio` query through the existing `READ_MEDIA_AUDIO`/legacy storage permission (no new permission, and no `MANAGE_EXTERNAL_STORAGE` in the Play flavor) and stores rows under the synthetic `flick://automatic-library` folder identity. It never starts a filesystem walk; empty folder scope in the native paged session therefore skips DSD Files reconciliation, while manually selected folders keep the full MediaStore + SAF/Rust paths. Automatic and manual sources coexist: files under manual roots or already owned manually are skipped/deduplicated, and manual scans retain row IDs when adopting a path. System-audio directory names (ringtones, notifications, alarms, recordings, etc.) are skipped by default and can be toggled off; excluded folders can be added in Settings. Pruning is conservative: only primary-storage rows are removed after complete, authorized scans, so revoked permission or a disconnected removable volume never clears the library.
+
 The decision is pure and unit-tested (`test/services/library_scanner_routing_test.dart`).
 
 ### Extraction scheduling and concurrency (`ExtractionScheduler`)

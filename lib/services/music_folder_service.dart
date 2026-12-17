@@ -914,6 +914,30 @@ class MusicFolderService {
     }
   }
 
+  /// Best-effort check that a folder still has usable access. Used before
+  /// retrying a transient scan failure so a genuinely revoked grant or an
+  /// unplugged removable volume is reported immediately instead of retried.
+  Future<bool> isFolderAccessible(String uri) async {
+    try {
+      final info = await resolveStorageInfo(uri);
+      if (uri.startsWith('content://')) {
+        if (info.isRemovable && !info.isMounted) return false;
+        final grant = info.permissionGrant;
+        if (grant != null && grant.contains('read=true')) return true;
+        final persisted = await _permissionService.getPersistedFolderUris();
+        final key = normalizeFolderIdentifier(uri);
+        return persisted.any(
+          (candidate) => normalizeFolderIdentifier(candidate) == key,
+        );
+      }
+      return info.fsPath != null &&
+          info.fsPath!.isNotEmpty &&
+          info.isMounted;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Whether the app holds All Files Access (Android 11+) or legacy storage
   /// permission (Android 10-). Unlocks raw-filesystem scanning of all volumes.
   Future<bool> hasAllFilesAccess() async {

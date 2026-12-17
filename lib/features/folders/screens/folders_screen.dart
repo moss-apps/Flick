@@ -13,6 +13,7 @@ import 'package:flick/core/utils/navigation_helper.dart';
 import 'package:flick/core/utils/string_sort_utils.dart';
 import 'package:flick/core/utils/uri_display_utils.dart';
 import 'package:flick/models/song.dart';
+import 'package:flick/services/library_scan_preferences_service.dart';
 import 'package:flick/services/music_folder_service.dart';
 import 'package:flick/providers/providers.dart';
 import 'package:flick/features/player/widgets/ambient_background.dart';
@@ -169,12 +170,24 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
 
   Future<void> _loadFolders() async {
     final folders = await _folderService.getSavedFolders();
-    if (mounted) {
-      setState(() {
-        _folders = folders;
-        _isLoading = false;
-      });
+    final scanPreferences = await LibraryScanPreferencesService()
+        .getPreferences();
+    if (!mounted) return;
+    if (scanPreferences.automaticDiscoveryEnabled) {
+      folders.insert(
+        0,
+        MusicFolder(
+          uri: kAutomaticLibraryFolderUri,
+          displayName: context.l10n.automaticDiscovery,
+          dateAdded: DateTime.fromMillisecondsSinceEpoch(0),
+          volumeState: 'mounted',
+        ),
+      );
     }
+    setState(() {
+      _folders = folders;
+      _isLoading = false;
+    });
   }
 
   Future<void> _loadSortOption() async {
@@ -1839,9 +1852,7 @@ class _FolderTreeViewState extends State<_FolderTreeView> {
         }
         final song = widget.rootSongs[index - widget.roots.length];
         return Padding(
-          padding: EdgeInsets.only(
-            bottom: isLast ? 0 : AppConstants.spacingSm,
-          ),
+          padding: EdgeInsets.only(bottom: isLast ? 0 : AppConstants.spacingSm),
           child: _FolderTreeSongTile(
             song: song,
             depth: 0,
@@ -2273,8 +2284,9 @@ class _FolderRootSortSheetState extends State<_FolderRootSortSheet> {
                     children: [
                       Text(
                         l10n.foldersShownPerPage,
-                        style: Theme.of(context).textTheme.bodySmall
-                            ?.copyWith(color: context.adaptiveTextTertiary),
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: context.adaptiveTextTertiary,
+                        ),
                       ),
                     ],
                   ),
@@ -2301,16 +2313,12 @@ class _FolderRootSortSheetState extends State<_FolderRootSortSheet> {
             ),
             SliderTheme(
               data: SliderThemeData(
-                activeTrackColor: AppColors.textPrimary.withValues(
-                  alpha: 0.9,
-                ),
+                activeTrackColor: AppColors.textPrimary.withValues(alpha: 0.9),
                 inactiveTrackColor: AppColors.glassBackgroundStrong,
                 thumbColor: AppColors.textPrimary,
                 overlayColor: AppColors.textPrimary.withValues(alpha: 0.15),
                 trackHeight: 4,
-                thumbShape: const RoundSliderThumbShape(
-                  enabledThumbRadius: 10,
-                ),
+                thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 10),
               ),
               child: Slider(
                 value: _pageSize,

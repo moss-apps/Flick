@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flick/services/mediastore_observer_service.dart';
 import 'package:flick/services/music_folder_service.dart';
+import 'package:flick/services/scan_session_controller.dart';
 import 'package:flick/services/scanner/scan_authority.dart';
 import 'package:test/test.dart';
 
@@ -66,6 +67,38 @@ void main() {
       expect(token.isCurrent, isFalse);
       service.stop();
       ScanAuthority.instance.finish(token, authoritative: false);
+    });
+
+    test('brief app switch keeps a fresh scan authority current', () {
+      final service = makeService();
+      service.notifyPaused();
+      final token = ScanAuthority.instance.tryBegin('/picker-return')!;
+      now = now.add(const Duration(seconds: 5));
+      service.notifyResumed();
+      expect(token.isCurrent, isTrue);
+      service.stop();
+      ScanAuthority.instance.finish(token, authoritative: false);
+    });
+
+    test('active user session defers change invalidation until it ends', () async {
+      final folders = _FakeFolderService();
+      final service = MediaStoreObserverService(musicFolderService: folders);
+      final session = ScanSessionController.instance;
+      session.end();
+      final generation = session.begin(
+        title: 'Music',
+        kind: ScanSessionKind.scan,
+        onCancel: () {},
+      );
+      final token = ScanAuthority.instance.tryBegin('/manual-import')!;
+      service.start();
+      folders.controller.add({'type': 'changed'});
+      await Future<void>.delayed(Duration.zero);
+      expect(token.isCurrent, isTrue);
+      service.stop();
+      ScanAuthority.instance.finish(token, authoritative: false);
+      session.end(generation);
+      await folders.controller.close();
     });
   });
 

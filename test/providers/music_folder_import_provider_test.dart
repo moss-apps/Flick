@@ -5,6 +5,7 @@ import 'package:flick/providers/library_scanner_provider.dart';
 import 'package:flick/providers/music_folder_import_provider.dart';
 import 'package:flick/providers/songs_provider.dart';
 import 'package:flick/services/artwork_backfill_tracker.dart';
+import 'package:flick/services/library_scan_preferences_service.dart';
 import 'package:flick/services/library_scanner_service.dart';
 import 'package:flick/services/music_folder_service.dart';
 import 'package:flick/services/scan_session_controller.dart';
@@ -25,6 +26,7 @@ class _Folders implements MusicFolderService {
   MusicFolder? folder = _folder;
   Object? error;
   Completer<MusicFolder?>? pending;
+  bool accessible = true;
 
   @override
   Future<MusicFolder?> addFolder() async {
@@ -32,6 +34,9 @@ class _Folders implements MusicFolderService {
     if (error != null) throw error!;
     return pending == null ? folder : pending!.future;
   }
+
+  @override
+  Future<bool> isFolderAccessible(String uri) async => accessible;
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -46,13 +51,12 @@ class _Scanner implements LibraryScannerService {
   String? selectedUri;
   bool? prompted;
   int cancellations = 0;
+  int automaticCalls = 0;
+  bool? automaticPrompted;
 
-  @override
-  Stream<ScanProgress> scanFolder(
-    String uri,
-    String displayName, {
-    ScanMode mode = ScanMode.quick,
-    bool promptForMediaAccess = false,
+  Stream<ScanProgress> _start({
+    required String uri,
+    required bool promptForMediaAccess,
   }) {
     selectedUri = uri;
     prompted = promptForMediaAccess;
@@ -62,7 +66,33 @@ class _Scanner implements LibraryScannerService {
     return stream.stream;
   }
 
-  void emit({int count = 2, bool complete = false, bool unavailable = false}) {
+  @override
+  Stream<ScanProgress> scanFolder(
+    String uri,
+    String displayName, {
+    ScanMode mode = ScanMode.quick,
+    bool promptForMediaAccess = false,
+  }) => _start(uri: uri, promptForMediaAccess: promptForMediaAccess);
+
+  @override
+  Stream<ScanProgress> scanAutomaticLibrary({
+    ScanMode mode = ScanMode.quick,
+    bool promptForMediaAccess = false,
+  }) {
+    automaticCalls++;
+    automaticPrompted = promptForMediaAccess;
+    return _start(
+      uri: kAutomaticLibraryFolderUri,
+      promptForMediaAccess: promptForMediaAccess,
+    );
+  }
+
+  void emit({
+    int count = 2,
+    bool complete = false,
+    bool unavailable = false,
+    List<ScanIssue> issues = const [],
+  }) {
     streams.last.add(
       ScanProgress(
         songsFound: count,
@@ -70,6 +100,7 @@ class _Scanner implements LibraryScannerService {
         totalFiles: 3,
         isComplete: complete,
         unavailable: unavailable,
+        issues: issues,
       ),
     );
   }
@@ -101,6 +132,16 @@ class _Scanner implements LibraryScannerService {
 }
 
 Future<void> _flush() => Future<void>.delayed(Duration.zero);
+
+Future<void> _useNonProgressiveCompletion() async {
+  await LibraryScanPreferencesService().setProgressiveScanCompletion(false);
+}
+
+Future<void> _waitForStreams(_Scanner scanner, int count) async {
+  for (var i = 0; i < 100 && scanner.streams.length < count; i++) {
+    await _flush();
+  }
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -323,8 +364,111 @@ void main() {
   );
 
   test(
+    'progressive completion imports immediately while artwork runs in background',
+    () async {
+      scanner.artwork = Completer<void>();
+      final task = container
+          .read(musicFolderImportProvider.notifier)
+          .chooseFolder();
+      await scanner.started.future;
+      scanner.emit(complete: true);
+      await task;
+      expect(
+        container.read(musicFolderImportProvider).status,
+        MusicFolderImportStatus.imported,
+      );
+      expect(scanner.artworkWaitStarted.isCompleted, isFalse);
+      expect(session.postProcessing.value, isFalse);
+      expect(session.completed.value, isTrue);
+      expect(session.isActive, isFalse);
+    },
+  );
+
+  test(
+    'a scan stream ending without completion retries once and recovers',
+    () async {
+      final task = container
+          .read(musicFolderImportProvider.notifier)
+          .chooseFolder();
+      await scanner.started.future;
+      scanner.emit(count: 1);
+      await scanner.streams.first.close();
+      await _waitForStreams(scanner, 2);
+      expect(scanner.streams, hasLength(2));
+      scanner.emit(complete: true);
+      await task;
+      expect(
+        container.read(musicFolderImportProvider).status,
+        MusicFolderImportStatus.imported,
+      );
+      expect(session.completed.value, isTrue);
+    },
+  );
+
+  test('repeated incomplete scans surface an actionable issue', () async {
+    final task = container
+        .read(musicFolderImportProvider.notifier)
+        .chooseFolder();
+    await scanner.started.future;
+    await scanner.streams.first.close();
+    await _waitForStreams(scanner, 2);
+    await scanner.streams.last.close();
+    await task;
+    final state = container.read(musicFolderImportProvider);
+    expect(state.status, MusicFolderImportStatus.failed);
+    expect(state.issue?.kind, ScanIssueKind.incomplete);
+  });
+
+  test(
+    'transient unavailable access retries once when folder is still granted',
+    () async {
+      final task = container
+          .read(musicFolderImportProvider.notifier)
+          .chooseFolder();
+      await scanner.started.future;
+      scanner.emit(
+        complete: true,
+        unavailable: true,
+        issues: const [
+          ScanIssue(kind: ScanIssueKind.permission, message: 'lost access'),
+        ],
+      );
+      await _waitForStreams(scanner, 2);
+      expect(scanner.streams, hasLength(2));
+      scanner.emit(complete: true);
+      await task;
+      expect(
+        container.read(musicFolderImportProvider).status,
+        MusicFolderImportStatus.imported,
+      );
+    },
+  );
+
+  test('genuinely lost folder access is not retried forever', () async {
+    folders.accessible = false;
+    final task = container
+        .read(musicFolderImportProvider.notifier)
+        .chooseFolder();
+    await scanner.started.future;
+    scanner.emit(
+      complete: true,
+      unavailable: true,
+      issues: const [
+        ScanIssue(kind: ScanIssueKind.permission, message: 'lost access'),
+      ],
+    );
+    await task;
+    expect(scanner.streams, hasLength(1));
+    final state = container.read(musicFolderImportProvider);
+    expect(state.status, MusicFolderImportStatus.unavailable);
+    expect(state.issue?.message, 'lost access');
+    expect(session.completed.value, isFalse);
+  });
+
+  test(
     'Skip artwork finishes without cancelling background enrichment',
     () async {
+      await _useNonProgressiveCompletion();
       scanner.artwork = Completer<void>();
       final task = container
           .read(musicFolderImportProvider.notifier)
@@ -347,6 +491,7 @@ void main() {
   test(
     'artwork work retains the original scan counters through Stop',
     () async {
+      await _useNonProgressiveCompletion();
       scanner.artwork = Completer<void>();
       final notifier = container.read(musicFolderImportProvider.notifier);
       final task = notifier.chooseFolder();
@@ -378,6 +523,7 @@ void main() {
   test(
     'Stop also releases an artwork wait without reporting success',
     () async {
+      await _useNonProgressiveCompletion();
       scanner.artwork = Completer<void>();
       final notifier = container.read(musicFolderImportProvider.notifier);
       final task = notifier.chooseFolder();
@@ -478,6 +624,50 @@ void main() {
       );
       // Give tearDown a live container; the disposed owner must not be reused.
       container = ProviderContainer();
+    },
+  );
+  test('automatic discovery scans globally and opts in on success', () async {
+    final listener = container.listen(musicFolderImportProvider, (_, _) {});
+    final notifier = container.read(musicFolderImportProvider.notifier);
+    final task = notifier.discoverAutomatically();
+    await scanner.started.future;
+
+    expect(scanner.automaticCalls, 1);
+    expect(scanner.prompted, isTrue);
+    expect(scanner.automaticPrompted, isTrue);
+    expect(
+      container.read(musicFolderImportProvider).folderUri,
+      kAutomaticLibraryFolderUri,
+    );
+
+    scanner.emit(complete: true);
+    await task;
+    expect(
+      container.read(musicFolderImportProvider).status,
+      MusicFolderImportStatus.imported,
+    );
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getBool(kAutomaticDiscoveryEnabledKey), isTrue);
+    expect(session.isActive, isFalse);
+    listener.close();
+  });
+
+  test(
+    'automatic discovery does not opt in when permission is unavailable',
+    () async {
+      final listener = container.listen(musicFolderImportProvider, (_, _) {});
+      final notifier = container.read(musicFolderImportProvider.notifier);
+      final task = notifier.discoverAutomatically();
+      await scanner.started.future;
+      scanner.emit(complete: true, unavailable: true);
+      await task;
+      expect(
+        container.read(musicFolderImportProvider).status,
+        MusicFolderImportStatus.unavailable,
+      );
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getBool(kAutomaticDiscoveryEnabledKey), isNull);
+      listener.close();
     },
   );
 }
