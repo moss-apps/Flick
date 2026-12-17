@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:flick/core/theme/app_theme.dart';
 import 'package:flick/features/player/widgets/player_layout_sheet.dart';
+import 'package:flick/features/player/widgets/player_layout_profile_preview.dart';
 import 'package:flick/features/settings/screens/player_layout_settings_screen.dart';
 import 'package:flick/l10n/l10n.dart';
 import 'package:flick/models/player_layout_profile.dart';
@@ -15,6 +16,7 @@ import 'package:flick/models/player_screen_mode.dart';
 import 'package:flick/models/song.dart';
 import 'package:flick/providers/app_preferences_provider.dart';
 import 'package:flick/providers/player_provider.dart';
+import 'package:flick/providers/player_screen_mode_provider.dart';
 import 'package:flick/services/player_service.dart';
 import 'package:flick/widgets/common/flick_dialog.dart';
 
@@ -105,9 +107,7 @@ void main() {
           inPlayer ? PlayerLayoutSheet : PlayerLayoutSettingsScreen,
         );
         final container = ProviderScope.containerOf(tester.element(surface));
-        final reset = inPlayer
-            ? find.byTooltip(en.resetToDefaults)
-            : find.text(en.resetToDefaults);
+        final reset = find.byTooltip(en.resetToDefaults);
         final dialog = find.byType(FlickDialog);
         Finder inDialog(String text) =>
             find.descendant(of: dialog, matching: find.text(text));
@@ -210,6 +210,45 @@ void main() {
     },
   );
 
+  testWidgets('Layout choices align and preview before applying on a phone', (
+    tester,
+  ) async {
+    _setTallView(tester);
+    tester.view.physicalSize = const Size(360, 800);
+    final en = lookupFlickLocalizations(kFallbackLocale);
+    await tester.pumpWidget(_host(const PlayerLayoutSettingsScreen()));
+    await tester.pumpAndSettle();
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(PlayerLayoutSettingsScreen)),
+    );
+    Rect bounds(Type type) => tester.getRect(find.byType(type));
+    final modes = bounds(SegmentedButton<PlayerScreenMode>);
+    final orientations = bounds(SegmentedButton<PlayerLayoutOrientation>);
+    expect(modes.left, orientations.left);
+    expect(modes.right, orientations.right);
+    await tester.tap(find.text(en.artworkCard));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(en.landscape));
+    await tester.pumpAndSettle();
+    final preview = tester.widget<PlayerLayoutPreviewTile>(
+      find.byType(PlayerLayoutPreviewTile),
+    );
+    expect(preview.mode, PlayerScreenMode.artworkCard);
+    expect(preview.orientation, PlayerLayoutOrientation.landscape);
+    expect(
+      container.read(playerScreenModeProvider),
+      PlayerScreenMode.immersive,
+    );
+    await tester.tap(find.text(en.apply));
+    await tester.pumpAndSettle();
+    expect(
+      container.read(playerScreenModeProvider),
+      PlayerScreenMode.artworkCard,
+    );
+    expect(find.text(en.active), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Taglish player layout settings and action picker are English', (
     tester,
   ) async {
@@ -225,7 +264,6 @@ void main() {
       en.immersive,
       en.fullBleedAlbumArtWithThe,
       en.artworkCard,
-      en.roundedAlbumArtCardWithA,
       en.quickActions.toUpperCase(),
       en.leftTopButton,
       en.leftBottomButton,
@@ -248,6 +286,9 @@ void main() {
       expect(find.text(copy), findsNothing);
     }
 
+    await tester.tap(find.text(en.artworkCard));
+    await tester.pumpAndSettle();
+    expect(find.text(en.roundedAlbumArtCardWithA), findsOneWidget);
     await tester.ensureVisible(find.text(en.leftTopButton));
     await tester.tap(find.text(en.leftTopButton));
     await tester.pumpAndSettle();
@@ -347,7 +388,6 @@ void main() {
       zh.immersive,
       zh.fullBleedAlbumArtWithThe,
       zh.artworkCard,
-      zh.roundedAlbumArtCardWithA,
       zh.quickActions,
       zh.leftTopButton,
       zh.leftBottomButton,
@@ -369,6 +409,9 @@ void main() {
       expect(find.text(copy), findsNothing);
     }
 
+    await tester.tap(find.text(zh.artworkCard));
+    await tester.pumpAndSettle();
+    expect(find.text(zh.roundedAlbumArtCardWithA), findsOneWidget);
     await tester.ensureVisible(find.text(zh.leftTopButton));
     await tester.tap(find.text(zh.leftTopButton));
     await tester.pumpAndSettle();

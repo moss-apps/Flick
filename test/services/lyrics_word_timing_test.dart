@@ -197,6 +197,157 @@ void main() {
     });
   });
 
+  group('KaraokeEffect', () {
+    test('storage values map to effects with sweep fallback', () {
+      expect(
+        KaraokeEffect.fromStorage('word_by_word'),
+        KaraokeEffect.wordByWord,
+      );
+      expect(KaraokeEffect.fromStorage('sweep'), KaraokeEffect.sweep);
+      expect(KaraokeEffect.fromStorage('unknown'), KaraokeEffect.sweep);
+      expect(KaraokeEffect.fromStorage(null), KaraokeEffect.sweep);
+    });
+  });
+
+  group('groupKaraokeWords', () {
+    test('merges syllable segments back into whole words', () {
+      const segments = [
+        LyricsWord(
+          start: Duration(seconds: 1),
+          end: Duration(milliseconds: 1300),
+          text: 'Hel',
+        ),
+        LyricsWord(
+          start: Duration(milliseconds: 1300),
+          end: Duration(milliseconds: 1800),
+          text: 'lo ',
+        ),
+        LyricsWord(
+          start: Duration(milliseconds: 1800),
+          end: Duration(milliseconds: 2300),
+          text: 'wide ',
+        ),
+        LyricsWord(
+          start: Duration(milliseconds: 2300),
+          end: Duration(milliseconds: 2800),
+          text: 'world',
+        ),
+      ];
+
+      final words = LyricsService.groupKaraokeWords(segments);
+
+      expect(words.map((word) => word.text), ['Hello ', 'wide ', 'world']);
+      expect(words.first.start, const Duration(seconds: 1));
+      expect(words.first.end, const Duration(milliseconds: 1800));
+    });
+
+    test('keeps CJK units separate without spaces', () {
+      const segments = [
+        LyricsWord(
+          start: Duration(seconds: 1),
+          end: Duration(seconds: 2),
+          text: '你',
+        ),
+        LyricsWord(
+          start: Duration(seconds: 2),
+          end: Duration(seconds: 3),
+          text: '好 ',
+        ),
+        LyricsWord(
+          start: Duration(seconds: 3),
+          end: Duration(seconds: 4),
+          text: '世',
+        ),
+        LyricsWord(
+          start: Duration(seconds: 4),
+          end: Duration(seconds: 5),
+          text: '界',
+        ),
+      ];
+
+      final words = LyricsService.groupKaraokeWords(segments);
+
+      expect(words.map((word) => word.text), ['你', '好 ', '世', '界']);
+    });
+  });
+
+  group('wordIlluminationFor', () {
+    const word = LyricsWord(
+      start: Duration(seconds: 10),
+      end: Duration(seconds: 12),
+      text: 'hello',
+    );
+
+    test('is dark before start and fully lit after adaptive fade', () {
+      expect(
+        LyricsService.wordIlluminationFor(word, const Duration(seconds: 9)),
+        0.0,
+      );
+      expect(
+        LyricsService.wordIlluminationFor(word, const Duration(seconds: 10)),
+        0.0,
+      );
+      expect(
+        LyricsService.wordIlluminationFor(
+          word,
+          const Duration(seconds: 10, milliseconds: 180),
+        ),
+        1.0,
+      );
+      expect(
+        LyricsService.wordIlluminationFor(word, const Duration(seconds: 11)),
+        1.0,
+      );
+    });
+
+    test('uses an ease-out curve during the fade', () {
+      final half = LyricsService.wordIlluminationFor(
+        word,
+        const Duration(seconds: 10, milliseconds: 90),
+      );
+
+      // Fade is 180 ms for this word; halfway through easeOutCubic is 0.875.
+      expect(half, closeTo(0.875, 0.001));
+      expect(half, greaterThan(0.5));
+    });
+
+    test('short words finish within their own timing window', () {
+      const short = LyricsWord(
+        start: Duration(seconds: 1),
+        end: Duration(seconds: 1, milliseconds: 100),
+        text: 'a',
+      );
+
+      expect(
+        LyricsService.wordIlluminationFor(
+          short,
+          const Duration(seconds: 1, milliseconds: 40),
+        ),
+        closeTo(0.875, 0.001),
+      );
+      expect(
+        LyricsService.wordIlluminationFor(
+          short,
+          const Duration(seconds: 1, milliseconds: 100),
+        ),
+        1.0,
+      );
+    });
+
+    test('zero-width windows light immediately at start', () {
+      const zero = LyricsWord(
+        start: Duration(seconds: 2),
+        end: Duration(seconds: 2),
+        text: 'now',
+      );
+
+      expect(
+        LyricsService.wordIlluminationFor(zero, const Duration(seconds: 2)),
+        1.0,
+      );
+    });
+  });
+
   group('lyricsTextAlign preference', () {
     test('defaults to center and persists changes', () async {
       SharedPreferences.setMockInitialValues(<String, Object>{});
@@ -209,6 +360,21 @@ void main() {
 
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.getString('lyrics_text_align'), 'left');
+    });
+  });
+
+  group('karaokeEffect preference', () {
+    test('defaults to sweep and persists word-by-word selection', () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final service = AppPreferencesService();
+
+      expect(await service.getLyricsKaraokeEffect(), 'sweep');
+
+      await service.setLyricsKaraokeEffect('word_by_word');
+      expect(await service.getLyricsKaraokeEffect(), 'word_by_word');
+
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('lyrics_karaoke_effect'), 'word_by_word');
     });
   });
 }

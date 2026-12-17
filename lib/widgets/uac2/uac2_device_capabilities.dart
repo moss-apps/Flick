@@ -62,7 +62,7 @@ class Uac2DeviceCapabilities extends ConsumerWidget {
                   capabilities.supportedBitDepths
                       .map((d) => '${d}bit')
                       .join(', '),
-                  Icons.high_quality,
+                  Icons.layers_outlined,
                 ),
                 const Divider(),
                 _buildCapabilityRow(

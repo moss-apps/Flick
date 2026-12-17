@@ -1,6 +1,8 @@
 import 'package:flutter/widgets.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flick/features/manual/screens/manual_screen.dart';
+import 'package:flick/features/insights/screens/insights_screen.dart';
+import 'package:flick/features/lab/screens/listening_lab_screen.dart';
 import 'package:flick/features/milestone/screens/milestones_screen.dart';
 import 'package:flick/l10n/settings_l10n.dart';
 import '../screens/app_info_settings_screen.dart';
@@ -191,18 +193,13 @@ List<SettingsSearchPage> buildSettingsSearchCatalog({
           keywords:
               'album art artwork double tap CD player disc previous next track gesture',
         ),
-        _section(
-          'display',
-          l10n.display,
-          [
-            ('songViewOrbital', l10n.songViewOrbital),
-            ('songViewList', l10n.songViewList),
-            ('bottomBarAlwaysVisible', l10n.bottomBarAlwaysVisible),
-            ('floatingIsland', l10n.floatingIsland),
-            ('immersiveFullViewTimer', l10n.immersiveFullViewTimer),
-          ],
-          keywords: 'top island floating mini player pill overlay',
-        ),
+        _section('display', l10n.display, [
+          ('songViewOrbital', l10n.songViewOrbital),
+          ('songViewList', l10n.songViewList),
+          ('bottomBarAlwaysVisible', l10n.bottomBarAlwaysVisible),
+          ('floatingIsland', l10n.floatingIsland),
+          ('immersiveFullViewTimer', l10n.immersiveFullViewTimer),
+        ], keywords: 'top island floating mini player pill overlay'),
         _section('fastIndexScrolling', l10n.fastIndexScrolling, [
           ('fastIndexScrolling', l10n.fastIndexScrolling),
           ('autoHideTimeout', l10n.autoHideTimeout),
@@ -364,6 +361,8 @@ List<SettingsSearchPage> buildSettingsSearchCatalog({
         ]),
         _section('display', l10n.display, [
           ('karaokeEffect', l10n.karaokeEffect),
+          ('progressiveSweep', l10n.progressiveSweep),
+          ('smoothWordByWord', l10n.smoothWordByWord),
           ('romanizeLyrics', l10n.romanizeLyrics),
           ('left', l10n.left),
           ('center', l10n.center),
@@ -836,6 +835,24 @@ List<SettingsSearchPage> buildSettingsSearchCatalog({
       LucideIcons.bug,
       (_) => const LogsScreen(),
       keywords: 'debug diagnostics developer logs export',
+    ),
+    page(
+      'listening_lab',
+      l10n.listeningLab,
+      l10n.help,
+      LucideIcons.ear,
+      (_) => const ListeningLabScreen(),
+      keywords:
+          'listening lab abx blind test compare comparison audio test lossless lossy loudness matched song music library experiment bitrate sample rate bit depth equalizer',
+    ),
+    page(
+      'flick_insights',
+      l10n.flickInsights,
+      l10n.help,
+      LucideIcons.lightbulb,
+      (_) => const InsightsScreen(),
+      keywords:
+          'insights audio myths explained evidence learn lossless lossy hi-res bit perfect sample rate bit depth equalizer bluetooth dac amplifier dsd pcm loudness',
     ),
     page(
       'manual',

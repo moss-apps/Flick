@@ -9,8 +9,10 @@ import 'package:flick/models/audio_output_diagnostics.dart';
 import 'package:flick/models/song.dart';
 import 'package:flick/providers/providers.dart';
 import 'package:flick/services/app_preferences_service.dart';
+import 'package:flick/services/audio/audio_path_summary_resolver.dart';
 import 'package:flick/services/player_service.dart';
 import 'package:flick/services/uac2_service.dart';
+import 'package:flick/features/player/widgets/audio_path_summary_card.dart';
 import 'package:flick/features/player/widgets/audio_visualizer.dart';
 import 'package:flick/features/player/widgets/audio_signal_report.dart';
 import 'package:flick/features/player/widgets/experimental_dsd.dart';
@@ -18,9 +20,10 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flick/widgets/common/glass_bottom_sheet.dart';
 import 'package:flick/l10n/english_l10n.dart';
 
-/// Compact bit-perfect indicator capsule for the player file-info row.
+/// Compact audio-path indicator capsule for the player file-info row.
 ///
-/// Shows HQ/SD with color-coded status based on the active audio path.
+/// Shows the file's format/DSD rate and an operational status based on the
+/// active audio path — never an HQ/SD quality grade.
 /// Tapping opens a detailed bottom sheet with diagnostics.
 class BitPerfectIndicator extends ConsumerWidget {
   final Song song;
@@ -49,7 +52,7 @@ class BitPerfectIndicator extends ConsumerWidget {
       diagnostics,
       suppressVerified: replaceAlbumWithBitPerfectCapsule,
     );
-    final label = _getSongQuality(song);
+    final label = _getSongFormatLabel(song);
 
     return GestureDetector(
       onTap: onTap,
@@ -105,17 +108,10 @@ class BitPerfectIndicator extends ConsumerWidget {
     );
   }
 
-  static String _getSongQuality(Song song) {
-    if (song.isDsd) return 'HQ';
-    final fileType = song.fileType.toUpperCase();
-    const lossless = {'FLAC', 'WAV', 'ALAC', 'AIFF', 'APE', 'WV'};
-    if (lossless.contains(fileType)) return 'HQ';
-    if ((song.bitDepth ?? 0) >= 24) return 'HQ';
-    if ((song.sampleRate ?? 0) >= 88200) return 'HQ';
-    final res = song.resolution?.toLowerCase() ?? '';
-    final m = RegExp(r'(\d+)\s*kbps').firstMatch(res);
-    if (m != null && (int.tryParse(m.group(1)!) ?? 0) >= 320) return 'HQ';
-    return 'SD';
+  static String _getSongFormatLabel(Song song) {
+    if (song.isDsd) return song.dsdRateLabel;
+    final fileType = song.fileType.trim().toUpperCase();
+    return fileType.isEmpty ? l10n.unknown : fileType;
   }
 
   static bool isVerified(AudioOutputDiagnostics? diagnostics) =>
@@ -194,7 +190,7 @@ class _IndicatorState {
     textColor: Colors.green.shade400,
     borderColor: Colors.green.withValues(alpha: 0.5),
     glowColor: Colors.green.withValues(alpha: 0.12),
-    icon: Icons.verified_rounded,
+    icon: Icons.check_rounded,
   );
 
   factory _IndicatorState.locked() => _IndicatorState(
@@ -317,6 +313,23 @@ class _AudioInfoBottomSheetState extends ConsumerState<_AudioInfoBottomSheet> {
                     return _buildExpandedTopBar(context, diagnostics);
                   },
                 ),
+              ),
+            ),
+            // Plain-language summary is available for every route, even when
+            // diagnostics are missing or the path is not bit-perfect.
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+              child: Consumer(
+                builder: (context, summaryRef, _) {
+                  final diagnostics =
+                      summaryRef.watch(audioOutputDiagnosticsProvider) ??
+                      widget.diagnostics;
+                  final summary = AudioPathSummaryResolver.resolve(
+                    song: widget.song,
+                    diagnostics: diagnostics,
+                  );
+                  return AudioPathSummaryCard(summary: summary);
+                },
               ),
             ),
             // Info rows: collapse to 0 height when expanded.
@@ -450,7 +463,7 @@ class _AudioInfoBottomSheetState extends ConsumerState<_AudioInfoBottomSheet> {
         ? l10n.directUsb
         : null;
     final icon = isVerified
-        ? Icons.verified_rounded
+        ? Icons.check_rounded
         : isDirectUsb
         ? LucideIcons.audioWaveform
         : null;
@@ -524,7 +537,7 @@ class _AudioInfoBottomSheetState extends ConsumerState<_AudioInfoBottomSheet> {
             borderRadius: BorderRadius.circular(10),
           ),
           child: Icon(
-            isVerified ? LucideIcons.badgeCheck : LucideIcons.audioWaveform,
+            isVerified ? Icons.check_rounded : LucideIcons.audioWaveform,
             size: 20,
             color: isVerified
                 ? Colors.green.shade400
@@ -570,35 +583,6 @@ class _AudioInfoBottomSheetState extends ConsumerState<_AudioInfoBottomSheet> {
             ],
           ),
         ),
-        if (isVerified)
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            decoration: BoxDecoration(
-              color: Colors.green.withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(6),
-              border: Border.all(color: Colors.green.withValues(alpha: 0.3)),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.verified_rounded,
-                  size: 12,
-                  color: Colors.green.shade400,
-                ),
-                const SizedBox(width: 4),
-                Text(
-                  'BP',
-                  style: TextStyle(
-                    fontFamily: 'GoogleSansFlex',
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.green.shade400,
-                  ),
-                ),
-              ],
-            ),
-          ),
       ],
     );
   }
@@ -719,6 +703,12 @@ class _AudioInfoBottomSheetState extends ConsumerState<_AudioInfoBottomSheet> {
         final sourceRate = widget.song.sampleRate;
         matches = sourceRate != null && sourceRate == outRate;
       }
+      final summary = AudioPathSummaryResolver.resolve(
+        song: widget.song,
+        diagnostics: d,
+      );
+      displayRate = summary.displayOutputSampleRate ?? displayRate;
+      matches = summary.outputRateMatchesSource;
       rows.add(
         _buildRow(
           context,
@@ -966,7 +956,7 @@ class _AudioInfoBottomSheetState extends ConsumerState<_AudioInfoBottomSheet> {
       } else if (actualDsdMode == 'dop') {
         dsdLabel = l10n.dop;
       } else if (actualDsdMode == 'pcm') {
-        dsdLabel = 'PCM conversion';
+        dsdLabel = l10n.pcmConversion;
       } else {
         dsdLabel = isNativeDsd
             ? l10n.nativeDsd

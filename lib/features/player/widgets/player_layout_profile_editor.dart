@@ -364,7 +364,7 @@ class PlayerLayoutProfileEditor extends StatelessWidget {
           (value) => _update(profile.copyWith(showRateBadge: value)),
         ),
         _toggleRow(
-          'Quality badge',
+          'Audio path badge',
           profile.showQualityBadge,
           (value) => _update(profile.copyWith(showQualityBadge: value)),
         ),

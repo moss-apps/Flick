@@ -3,14 +3,18 @@ import 'package:flutter/scheduler.dart';
 import 'package:flick/services/lyrics_service.dart';
 import 'package:flick/services/player_service.dart';
 
-/// Renders a single lyric line as karaoke-style text: a soft highlight
-/// sweeps through the words in reading order based on playback position.
-/// Real enhanced-LRC word timings drive the sweep; plain synced lines fall
-/// back to a single whole-line window.
+/// Renders a single lyric line as karaoke-style text based on playback
+/// position.
 ///
-/// The widget subscribes to [PlayerService.positionNotifier] and
-/// extrapolates between engine ticks with a frame ticker, so the sweep stays
-/// smooth even when position updates arrive infrequently.
+/// [KaraokeEffect.sweep] sweeps a soft highlight through each word's timing
+/// window; [KaraokeEffect.wordByWord] smoothly illuminates each whole word as
+/// it is sung. Real enhanced-LRC word timings drive the highlight; plain
+/// synced lines fall back to a single whole-line window split into tokens.
+///
+/// The widget extrapolates between engine position ticks with a frame ticker
+/// and eases small timing corrections, so the highlight advances smoothly
+/// without jumping backward when position updates arrive irregularly. Text
+/// layout is cached and animation frames repaint without rebuilding widgets.
 class KaraokeLyricLine extends StatefulWidget {
   final PlayerService playerService;
   final LyricsService lyricsService;
@@ -20,6 +24,8 @@ class KaraokeLyricLine extends StatefulWidget {
   final TextStyle style;
   final Color sungColor;
   final Color unsungColor;
+  final KaraokeEffect effect;
+  final int? maxLines;
 
   /// Position source to sweep against. Defaults to the player's own position;
   /// carousel peek stages pass a static source so their sweep stays put.
@@ -38,6 +44,8 @@ class KaraokeLyricLine extends StatefulWidget {
     required this.style,
     required this.sungColor,
     required this.unsungColor,
+    this.effect = KaraokeEffect.sweep,
+    this.maxLines = 2,
     this.positionNotifier,
     this.active = true,
   });
@@ -48,17 +56,29 @@ class KaraokeLyricLine extends StatefulWidget {
 
 class _KaraokeLyricLineState extends State<KaraokeLyricLine>
     with SingleTickerProviderStateMixin {
-  static const double _fillEpsilon = 0.0004;
+  static const Duration _seekSnapThreshold = Duration(milliseconds: 600);
+  static const double _correctionFactor = 0.14;
 
   late List<LyricsWord> _segments;
-  Duration _basePosition = Duration.zero;
-  Duration _tickerElapsed = Duration.zero;
-  Duration _baseTickerElapsed = Duration.zero;
+  Duration _visualPosition = Duration.zero;
+  Duration _reportedPosition = Duration.zero;
+  Duration _reportedAtElapsed = Duration.zero;
+  Duration _lastFrameElapsed = Duration.zero;
   bool _isPlaying = false;
   Ticker? _ticker;
-  List<double> _lastFills = const [];
-  int _builtForLineIndex = -1;
-  LyricsData? _builtForLyrics;
+  final ValueNotifier<int> _repaint = ValueNotifier<int>(0);
+
+  _KaraokeLayout? _layout;
+  double? _layoutWidth;
+  TextStyle? _layoutStyle;
+  TextScaler? _layoutScaler;
+  TextDirection? _layoutDirection;
+  TextAlign? _layoutAlign;
+  int? _layoutMaxLines;
+  List<LyricsWord>? _layoutSegments;
+  String? _layoutText;
+  Color? _layoutSungColor;
+  Color? _layoutUnsungColor;
 
   ValueNotifier<Duration> get _positionNotifier =>
       widget.positionNotifier ?? widget.playerService.positionNotifier;
@@ -66,11 +86,12 @@ class _KaraokeLyricLineState extends State<KaraokeLyricLine>
   @override
   void initState() {
     super.initState();
-    _basePosition = _positionNotifier.value;
+    _visualPosition = _positionNotifier.value;
+    _reportedPosition = _visualPosition;
     _isPlaying = widget.playerService.isPlayingNotifier.value;
     _positionNotifier.addListener(_onPositionTick);
     widget.playerService.isPlayingNotifier.addListener(_onPlayingChanged);
-    _resolveWords();
+    _resolveSegments();
     _updateTicker();
   }
 
@@ -81,134 +102,165 @@ class _KaraokeLyricLineState extends State<KaraokeLyricLine>
         oldWidget.positionNotifier ?? oldWidget.playerService.positionNotifier;
     if (!identical(oldNotifier, _positionNotifier)) {
       oldNotifier.removeListener(_onPositionTick);
-      _basePosition = _positionNotifier.value;
-      _baseTickerElapsed = _tickerElapsed;
       _positionNotifier.addListener(_onPositionTick);
+      _reportedPosition = _positionNotifier.value;
+      _visualPosition = _reportedPosition;
+      _reportedAtElapsed = _lastFrameElapsed;
     }
     if (!identical(oldWidget.lyrics, widget.lyrics) ||
         oldWidget.lineIndex != widget.lineIndex) {
-      _resolveWords();
-      _onPositionTick();
-      return;
-    }
-    if (oldWidget.active != widget.active) {
-      _onPositionTick();
-      return;
+      _reportedPosition = _positionNotifier.value;
+      _visualPosition = _reportedPosition;
+      _reportedAtElapsed = _lastFrameElapsed;
+      _resolveSegments();
+    } else if (oldWidget.effect != widget.effect) {
+      _resolveSegments();
     }
     _updateTicker();
   }
 
-  void _resolveWords() {
-    _segments = [
-      for (final word
-          in widget.lyricsService.resolveWords(widget.lyrics, widget.lineIndex))
-        ...LyricsService.splitKaraokeWord(word),
+  void _resolveSegments() {
+    final resolved = widget.lyricsService.resolveWords(
+      widget.lyrics,
+      widget.lineIndex,
+    );
+    final split = <LyricsWord>[
+      for (final word in resolved) ...LyricsService.splitKaraokeWord(word),
     ];
-    _builtForLineIndex = widget.lineIndex;
-    _builtForLyrics = widget.lyrics;
-    _lastFills = const [];
+    _segments = widget.effect == KaraokeEffect.wordByWord
+        ? LyricsService.groupKaraokeWords(split)
+        : split;
   }
 
   void _onPositionTick() {
-    _basePosition = _positionNotifier.value;
-    _baseTickerElapsed = _tickerElapsed;
-    _updateTicker();
+    if (!mounted) return;
+    final position = _positionNotifier.value;
+    _reportedPosition = position;
+    if (!_isPlaying || _ticker == null || !widget.active) {
+      _visualPosition = position;
+      _notifyRepaint();
+    } else {
+      // The frame ticker extrapolates from the previous report; keep only
+      // the latest report timestamp so the next frame can ease small drift.
+      _reportedAtElapsed = _lastFrameElapsed;
+    }
   }
 
   void _onPlayingChanged() {
-    // Freeze extrapolation at the exact current predicted position so
-    // pausing does not jump the fill forward.
-    _basePosition = _predictedPosition();
-    _baseTickerElapsed = _tickerElapsed;
-    _isPlaying = widget.playerService.isPlayingNotifier.value;
-    _updateTicker();
+    final playing = widget.playerService.isPlayingNotifier.value;
+    if (playing == _isPlaying) return;
+    if (playing) {
+      _isPlaying = true;
+      _reportedPosition = _positionNotifier.value;
+      _visualPosition = _reportedPosition;
+      _reportedAtElapsed = Duration.zero;
+      _lastFrameElapsed = Duration.zero;
+      _updateTicker();
+    } else {
+      // Freeze extrapolation at the current predicted position so pausing
+      // does not jump the highlight.
+      _isPlaying = false;
+      _updateTicker();
+    }
+    _notifyRepaint();
   }
 
   void _updateTicker() {
     final shouldRun =
         widget.active && _isPlaying && _segments.isNotEmpty && mounted;
     if (shouldRun && _ticker == null) {
-      _tickerElapsed = Duration.zero;
-      _baseTickerElapsed = Duration.zero;
-      _ticker = createTicker(_onFrame);
-      _ticker!.start();
+      _lastFrameElapsed = Duration.zero;
+      _reportedPosition = _positionNotifier.value;
+      _visualPosition = _reportedPosition;
+      _reportedAtElapsed = Duration.zero;
+      _ticker = createTicker(_onFrame)..start();
     } else if (!shouldRun && _ticker != null) {
       _ticker!.dispose();
       _ticker = null;
-      _rebuildIfFillsChanged();
+      _notifyRepaint();
     }
-  }
-
-  Duration _predictedPosition() {
-    if (!_isPlaying) return _basePosition;
-    final ahead = _tickerElapsed - _baseTickerElapsed;
-    if (ahead < Duration.zero) return _basePosition;
-    return _basePosition + ahead;
   }
 
   void _onFrame(Duration elapsed) {
-    _tickerElapsed = elapsed;
-    _rebuildIfFillsChanged();
-  }
+    if (!mounted) return;
+    var delta = elapsed - _lastFrameElapsed;
+    _lastFrameElapsed = elapsed;
+    if (delta < Duration.zero) delta = Duration.zero;
+    _visualPosition += delta;
 
-  void _rebuildIfFillsChanged() {
-    if (_segments.isEmpty || !mounted) return;
-
-    final position = _predictedPosition();
-    final nextFills = <double>[
-      for (final segment in _segments)
-        LyricsService.fillForWord(segment, position),
-    ];
-
-    final previous = _lastFills;
-    var changed = previous.length != nextFills.length;
-    if (!changed) {
-      for (var i = 0; i < nextFills.length; i++) {
-        if ((previous[i] - nextFills[i]).abs() > _fillEpsilon) {
-          changed = true;
-          break;
-        }
-      }
+    final expected = _reportedPosition + (elapsed - _reportedAtElapsed);
+    final difference = expected - _visualPosition;
+    if (difference.abs() > _seekSnapThreshold) {
+      _visualPosition = expected;
+    } else if (difference != Duration.zero) {
+      _visualPosition += Duration(
+        microseconds: (difference.inMicroseconds * _correctionFactor).round(),
+      );
     }
-    if (!changed) return;
-
-    setState(() => _lastFills = nextFills);
+    _notifyRepaint();
   }
 
-  WrapAlignment get _wrapAlignment {
-    switch (widget.textAlign) {
-      case TextAlign.left:
-        return WrapAlignment.start;
-      case TextAlign.right:
-        return WrapAlignment.end;
-      default:
-        return WrapAlignment.center;
+  void _notifyRepaint() {
+    if (!mounted) return;
+    _repaint.value++;
+  }
+
+  _KaraokeLayout _ensureLayout({
+    required String text,
+    required double width,
+    required TextStyle style,
+    required Color sungColor,
+    required Color unsungColor,
+    required TextScaler textScaler,
+    required TextDirection textDirection,
+    required TextAlign textAlign,
+  }) {
+    final existing = _layout;
+    if (existing != null &&
+        _layoutWidth == width &&
+        _layoutStyle == style &&
+        _layoutScaler == textScaler &&
+        _layoutDirection == textDirection &&
+        _layoutAlign == textAlign &&
+        _layoutMaxLines == widget.maxLines &&
+        identical(_layoutSegments, _segments) &&
+        _layoutText == text &&
+        _layoutSungColor == sungColor &&
+        _layoutUnsungColor == unsungColor) {
+      return existing;
     }
-  }
-
-  Widget _buildWord(LyricsWord word, double fill) {
-    final clamped = fill.clamp(0.0, 1.0);
-    final durationMs = word.end.inMilliseconds - word.start.inMilliseconds;
-    final edgeStart = clamped >= 1.0 || durationMs <= 0
-        ? clamped
-        : (clamped - 80 / durationMs).clamp(0.0, 1.0);
-
-    return ShaderMask(
-      shaderCallback: (rect) {
-        return LinearGradient(
-          begin: Alignment.centerLeft,
-          end: Alignment.centerRight,
-          colors: [widget.sungColor, widget.unsungColor],
-          stops: [edgeStart, clamped],
-        ).createShader(rect);
-      },
-      child: Text(word.text, style: widget.style),
+    existing?.dispose();
+    final layout = _KaraokeLayout.build(
+      text: text,
+      width: width,
+      style: style,
+      sungColor: sungColor,
+      unsungColor: unsungColor,
+      textScaler: textScaler,
+      textDirection: textDirection,
+      textAlign: textAlign,
+      maxLines: widget.maxLines,
+      segments: _segments,
     );
+    _layout = layout;
+    _layoutWidth = width;
+    _layoutStyle = style;
+    _layoutScaler = textScaler;
+    _layoutDirection = textDirection;
+    _layoutAlign = textAlign;
+    _layoutMaxLines = widget.maxLines;
+    _layoutSegments = _segments;
+    _layoutText = text;
+    _layoutSungColor = sungColor;
+    _layoutUnsungColor = unsungColor;
+    return layout;
   }
 
   @override
   void dispose() {
     _ticker?.dispose();
+    _layout?.dispose();
+    _repaint.dispose();
     _positionNotifier.removeListener(_onPositionTick);
     widget.playerService.isPlayingNotifier.removeListener(_onPlayingChanged);
     super.dispose();
@@ -216,33 +268,285 @@ class _KaraokeLyricLineState extends State<KaraokeLyricLine>
 
   @override
   Widget build(BuildContext context) {
-    if (_builtForLineIndex != widget.lineIndex ||
-        !identical(_builtForLyrics, widget.lyrics)) {
-      _resolveWords();
-    }
-
     if (_segments.isEmpty) {
       return Text(
         widget.lyrics.lines[widget.lineIndex].text,
+        maxLines: widget.maxLines,
+        overflow: TextOverflow.fade,
         textAlign: widget.textAlign,
         style: widget.style,
       );
     }
 
-    final fills = _lastFills.isEmpty
-        ? List<double>.filled(_segments.length, 0.0)
-        : _lastFills;
+    final effectiveStyle = DefaultTextStyle.of(
+      context,
+    ).style.merge(widget.style);
+    final textScaler = MediaQuery.textScalerOf(context);
+    final textDirection = Directionality.of(context);
+    final text = [for (final segment in _segments) segment.text].join();
 
-    return SizedBox(
-      width: double.infinity,
-      child: Wrap(
-        alignment: _wrapAlignment,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          for (var i = 0; i < _segments.length; i++)
-            _buildWord(_segments[i], i < fills.length ? fills[i] : 0.0),
-        ],
-      ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth.isFinite
+            ? constraints.maxWidth
+            : MediaQuery.sizeOf(context).width;
+        final layout = _ensureLayout(
+          text: text,
+          width: width,
+          style: effectiveStyle,
+          sungColor: widget.sungColor,
+          unsungColor: widget.unsungColor,
+          textScaler: textScaler,
+          textDirection: textDirection,
+          textAlign: widget.textAlign,
+        );
+        return SizedBox(
+          width: double.infinity,
+          height: layout.height,
+          child: CustomPaint(
+            painter: _KaraokePainter(
+              layout: layout,
+              segments: _segments,
+              effect: widget.effect,
+              sungColor: widget.sungColor,
+              unsungColor: widget.unsungColor,
+              position: () => _visualPosition,
+              repaint: _repaint,
+            ),
+          ),
+        );
+      },
     );
+  }
+}
+
+class _KaraokeLayout {
+  final double width;
+  final double height;
+  final TextPainter unsungPainter;
+  final TextPainter sungPainter;
+  final List<List<Rect>> wordBoxes;
+
+  const _KaraokeLayout({
+    required this.width,
+    required this.height,
+    required this.unsungPainter,
+    required this.sungPainter,
+    required this.wordBoxes,
+  });
+
+  static _KaraokeLayout build({
+    required String text,
+    required double width,
+    required TextStyle style,
+    required Color sungColor,
+    required Color unsungColor,
+    required TextScaler textScaler,
+    required TextDirection textDirection,
+    required TextAlign textAlign,
+    required int? maxLines,
+    required List<LyricsWord> segments,
+  }) {
+    TextPainter createPainter(Color color) {
+      final painter = TextPainter(
+        text: TextSpan(
+          text: text,
+          style: style.copyWith(color: color),
+        ),
+        textAlign: textAlign,
+        textDirection: textDirection,
+        textScaler: textScaler,
+        maxLines: maxLines,
+      );
+      painter.layout(minWidth: width, maxWidth: width);
+      return painter;
+    }
+
+    final unsung = createPainter(unsungColor);
+    final sung = createPainter(sungColor);
+    final boxes = <List<Rect>>[];
+    var offset = 0;
+    for (final segment in segments) {
+      final start = offset;
+      offset += segment.text.length;
+      final selection = TextSelection(baseOffset: start, extentOffset: offset);
+      final textBoxes = unsung.getBoxesForSelection(selection);
+      boxes.add([
+        for (final box in textBoxes)
+          Rect.fromLTRB(box.left, box.top, box.right, box.bottom),
+      ]);
+    }
+    return _KaraokeLayout(
+      width: width,
+      height: unsung.height,
+      unsungPainter: unsung,
+      sungPainter: sung,
+      wordBoxes: boxes,
+    );
+  }
+
+  void dispose() {
+    unsungPainter.dispose();
+    sungPainter.dispose();
+  }
+}
+
+class _KaraokePainter extends CustomPainter {
+  static const double _fillEpsilon = 0.0005;
+  static const double _sweepEdgeMs = 80;
+
+  final _KaraokeLayout layout;
+  final List<LyricsWord> segments;
+  final KaraokeEffect effect;
+  final Color sungColor;
+  final Color unsungColor;
+  final Duration Function() position;
+
+  _KaraokePainter({
+    required this.layout,
+    required this.segments,
+    required this.effect,
+    required this.sungColor,
+    required this.unsungColor,
+    required this.position,
+    required Listenable repaint,
+  }) : super(repaint: repaint);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final currentPosition = position();
+    final count = segments.length < layout.wordBoxes.length
+        ? segments.length
+        : layout.wordBoxes.length;
+    if (count == 0) return;
+
+    final progress = List<double>.generate(count, (index) {
+      final word = segments[index];
+      final value = effect == KaraokeEffect.sweep
+          ? LyricsService.fillForWord(word, currentPosition)
+          : LyricsService.wordIlluminationFor(word, currentPosition);
+      return value.clamp(0.0, 1.0);
+    });
+
+    var anySung = false;
+    var anyUnsung = false;
+    for (final value in progress) {
+      if (value > _fillEpsilon) anySung = true;
+      if (value < 1.0 - _fillEpsilon) anyUnsung = true;
+    }
+
+    if (!anySung) {
+      layout.unsungPainter.paint(canvas, Offset.zero);
+      return;
+    }
+
+    // Paint the unsung layer only where words are not fully sung so completed
+    // glyphs are never blended twice.
+    if (anyUnsung) {
+      final path = Path();
+      for (var i = 0; i < count; i++) {
+        if (progress[i] < 1.0 - _fillEpsilon) {
+          _addWordToPath(path, layout.wordBoxes[i]);
+        }
+      }
+      canvas.save();
+      canvas.clipPath(path);
+      layout.unsungPainter.paint(canvas, Offset.zero);
+      canvas.restore();
+    }
+
+    final completedPath = Path();
+    var hasCompleted = false;
+    for (var i = 0; i < count; i++) {
+      if (progress[i] >= 1.0 - _fillEpsilon) {
+        _addWordToPath(completedPath, layout.wordBoxes[i]);
+        hasCompleted = true;
+      }
+    }
+    if (hasCompleted) {
+      canvas.save();
+      canvas.clipPath(completedPath);
+      layout.sungPainter.paint(canvas, Offset.zero);
+      canvas.restore();
+    }
+
+    for (var i = 0; i < count; i++) {
+      final value = progress[i];
+      if (value <= _fillEpsilon || value >= 1.0 - _fillEpsilon) continue;
+      if (effect == KaraokeEffect.sweep) {
+        _paintSweepWord(canvas, i, value);
+      } else {
+        _paintWordFade(canvas, i, value);
+      }
+    }
+  }
+
+  void _paintSweepWord(Canvas canvas, int index, double progress) {
+    final word = segments[index];
+    final durationMs = word.end.inMilliseconds - word.start.inMilliseconds;
+    final edgeFraction = durationMs > 0
+        ? (_sweepEdgeMs / durationMs).clamp(0.0, progress)
+        : 0.0;
+    final edgeStart = (progress - edgeFraction).clamp(0.0, progress - 0.0001);
+    final boxes = layout.wordBoxes[index];
+    for (final rect in boxes) {
+      if (rect.isEmpty) continue;
+      canvas.save();
+      canvas.clipRect(rect);
+      canvas.saveLayer(rect, Paint());
+      layout.sungPainter.paint(canvas, Offset.zero);
+      final mask = Paint()..blendMode = BlendMode.dstIn;
+      if (edgeFraction > 0.0001) {
+        mask.shader = LinearGradient(
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
+          colors: const [Colors.white, Colors.white, Colors.transparent],
+          stops: [0.0, edgeStart, progress],
+        ).createShader(rect);
+      } else {
+        mask.shader = LinearGradient(
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
+          colors: const [Colors.white, Colors.transparent],
+          stops: [0.0, progress],
+        ).createShader(rect);
+      }
+      canvas.drawRect(rect, mask);
+      canvas.restore();
+      canvas.restore();
+    }
+  }
+
+  void _paintWordFade(Canvas canvas, int index, double progress) {
+    final boxes = layout.wordBoxes[index];
+    if (boxes.isEmpty) return;
+    final path = Path();
+    _addWordToPath(path, boxes);
+    final bounds = path.getBounds();
+    if (bounds.isEmpty) return;
+    canvas.save();
+    canvas.clipPath(path);
+    canvas.saveLayer(
+      bounds,
+      Paint()..color = Color.fromRGBO(255, 255, 255, progress),
+    );
+    layout.sungPainter.paint(canvas, Offset.zero);
+    canvas.restore();
+    canvas.restore();
+  }
+
+  void _addWordToPath(Path path, List<Rect> boxes) {
+    for (final rect in boxes) {
+      if (!rect.isEmpty) path.addRect(rect);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _KaraokePainter oldDelegate) {
+    return oldDelegate.layout != layout ||
+        !identical(oldDelegate.segments, segments) ||
+        oldDelegate.effect != effect ||
+        oldDelegate.sungColor != sungColor ||
+        oldDelegate.unsungColor != unsungColor;
   }
 }

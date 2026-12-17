@@ -462,7 +462,7 @@ pub(crate) fn read_audio_engine<T>(
     ENGINE_MANAGER.read_rust_handle(f)
 }
 
-fn ensure_audio_engine(preferred_sample_rate: Option<u32>) -> Result<(), String> {
+pub(crate) fn ensure_audio_engine(preferred_sample_rate: Option<u32>) -> Result<(), String> {
     ENGINE_MANAGER.ensure_rust_engine(preferred_sample_rate, vec![])
 }
 
@@ -1499,7 +1499,7 @@ pub fn audio_finish_usb_idle_resume(ticket: u64, started: bool) -> Result<(), St
     }
 }
 
-fn start_guarded_play<T>(
+pub(crate) fn start_guarded_play<T>(
     start: impl FnOnce(&crate::audio::engine::AudioEngineHandle) -> Result<T, String>,
 ) -> Result<T, String> {
     #[cfg(all(target_os = "android", feature = "uac2"))]
@@ -2084,7 +2084,7 @@ pub fn audio_stop() -> Result<(), String> {
     Ok(())
 }
 
-fn wait_for_native_completion(
+pub(crate) fn wait_for_native_completion(
     completion: crossbeam_channel::Receiver<()>,
     action: &str,
 ) -> Result<(), String> {

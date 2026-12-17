@@ -64,6 +64,8 @@ class _AlbumArtPickerBottomSheetState extends State<AlbumArtPickerBottomSheet> {
   List<AlbumArtCandidate> _candidates = const [];
   String? _searchError;
   AlbumArtCandidate? _choice;
+  bool _userSelected = false;
+  bool _showBroader = false;
   late String _album;
   late String _artist;
   int _searchId = 0;
@@ -84,8 +86,7 @@ class _AlbumArtPickerBottomSheetState extends State<AlbumArtPickerBottomSheet> {
     _searchOnlineCandidates();
   }
 
-  AlbumArtCandidate? get _selectedCandidate =>
-      _choice ?? _candidates.firstOrNull;
+  AlbumArtCandidate? get _selectedCandidate => _choice;
 
   Future<void> _editSearch() async {
     var album = _album;
@@ -137,6 +138,8 @@ class _AlbumArtPickerBottomSheetState extends State<AlbumArtPickerBottomSheet> {
       _album = album;
       _artist = artist;
       _choice = null;
+      _userSelected = false;
+      _showBroader = false;
       _saveError = null;
       _candidates = const [];
     }
@@ -159,23 +162,34 @@ class _AlbumArtPickerBottomSheetState extends State<AlbumArtPickerBottomSheet> {
       await _service.searchOnlineCandidates(
         album: _album,
         artist: _artist,
+        title: widget.song.title,
+        trackArtist: widget.song.artist,
+        year: widget.song.year,
         isCurrent: current,
         onResults: (results) {
           if (!current()) return;
           setState(() {
             final choice = _choice;
-            if (choice == null) {
-              _candidates = results;
+            if (choice != null && _userSelected) {
+              // Keep the tapped cover in place as later providers finish,
+              // even when it came from the broader-results section.
+              final index = _candidates.indexOf(choice);
+              final others = results
+                  .where((c) => c.imageUrl != choice.imageUrl)
+                  .toList();
+              others.insert(index.clamp(0, others.length), choice);
+              _candidates = others;
               return;
             }
-            // Keep the tapped cover in place as later providers finish.
-            final index = _candidates.indexOf(choice);
-            final others = results
-                .where((c) => c.imageUrl != choice.imageUrl)
-                .take(11)
-                .toList();
-            others.insert(index.clamp(0, others.length), choice);
-            _candidates = others;
+            _candidates = results;
+            final currentChoice = _choice;
+            if (currentChoice == null ||
+                !results.any((c) => c.imageUrl == currentChoice.imageUrl)) {
+              // Only an exact match is safe to select without user intent.
+              _choice = results
+                  .where((c) => c.matchQuality == AlbumArtMatchQuality.exact)
+                  .firstOrNull;
+            }
           });
         },
       );
@@ -236,6 +250,7 @@ class _AlbumArtPickerBottomSheetState extends State<AlbumArtPickerBottomSheet> {
     }
 
     _choice = candidate;
+    _userSelected = true;
     await _runMutation(
       savingCover: true,
       action: () => _scope == AlbumArtScope.wholeAlbum
@@ -379,157 +394,203 @@ class _AlbumArtPickerBottomSheetState extends State<AlbumArtPickerBottomSheet> {
   @override
   Widget build(BuildContext context) {
     final selectedCandidate = _selectedCandidate;
-    final previewPath = selectedCandidate?.previewUrl ?? widget.song.albumArt;
-    final previewSourcePath = selectedCandidate == null
-        ? widget.song.filePath
-        : null;
     final albumName = widget.song.album?.trim();
     final albumArtist = widget.song.albumArtist?.trim();
     final effectiveAlbumArtist = (albumArtist != null && albumArtist.isNotEmpty)
         ? albumArtist
         : widget.song.artist;
 
-    return Stack(
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _buildDragHandle(),
-              const SizedBox(height: AppConstants.spacingMd),
-              Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          l10n.setAlbumArt,
-                          style: TextStyle(
-                            fontFamily: 'GoogleSansFlex',
-                            fontSize: 20,
-                            fontWeight: FontWeight.w700,
-                            color: context.adaptiveTextPrimary,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          albumName != null && albumName.isNotEmpty
-                              ? '$albumName • $effectiveAlbumArtist'
-                              : widget.song.title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontFamily: 'GoogleSansFlex',
-                            fontSize: 14,
-                            color: context.adaptiveTextSecondary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  IconButton(
-                    onPressed: _isWorking ? null : _editSearch,
-                    icon: const Icon(LucideIcons.search, size: 20),
-                    tooltip: l10n.searchOnline,
-                  ),
-                  IconButton(
-                    onPressed: _isSearching || _isWorking || _album.isEmpty
-                        ? null
-                        : _searchOnlineCandidates,
-                    icon: const Icon(LucideIcons.refreshCw, size: 18),
-                    color: context.adaptiveTextSecondary,
-                    tooltip: l10n.searchAgain,
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppConstants.spacingSm),
-              _buildScopeToggle(context),
-              const SizedBox(height: AppConstants.spacingLg),
-              _buildPreviewCard(
-                context,
-                imagePath: previewPath,
-                audioSourcePath: previewSourcePath,
-                title: selectedCandidate == null
-                    ? (_hasCustomArtwork
-                          ? l10n.currentCustomArt
-                          : l10n.currentArtwork)
-                    : selectedCandidate.title,
-                subtitle: selectedCandidate == null
-                    ? effectiveAlbumArtist
-                    : _candidateSubtitle(selectedCandidate),
-              ),
-              const SizedBox(height: AppConstants.spacingMd),
-              Wrap(
-                spacing: AppConstants.spacingSm,
-                runSpacing: AppConstants.spacingSm,
-                children: [
-                  FilledButton.icon(
-                    onPressed: _isWorking ? null : _pickLocalImage,
-                    icon: const Icon(LucideIcons.folderOpen, size: 18),
-                    label: Text(l10n.pickImage),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.accent,
-                      foregroundColor: Colors.black,
-                    ),
-                  ),
-                  if (selectedCandidate != null)
-                    OutlinedButton.icon(
-                      onPressed: _isWorking ? null : _applySelectedCandidate,
-                      icon: const Icon(LucideIcons.check, size: 18),
-                      label: Text(
-                        _savingCover ? l10n.saving : l10n.applySelected,
-                      ),
-                    ),
-                  if (_hasCustomArtwork)
-                    OutlinedButton.icon(
-                      onPressed: _isWorking ? null : _removeCustomArtwork,
-                      icon: const Icon(LucideIcons.trash2, size: 18),
-                      label: Text(l10n.removeCustomArt),
-                    ),
-                  if (!_hasCustomArtwork)
-                    OutlinedButton.icon(
-                      onPressed: _isWorking ? null : _resetArtwork,
-                      icon: const Icon(LucideIcons.rotateCcw, size: 18),
-                      label: Text(l10n.resetArtwork),
-                    ),
-                ],
-              ),
-              if (_saveError != null)
-                Text(
-                  _saveError!,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                ),
-              const SizedBox(height: AppConstants.spacingLg),
-              Wrap(
-                crossAxisAlignment: WrapCrossAlignment.center,
+        _buildDragHandle(),
+        const SizedBox(height: AppConstants.spacingMd),
+        Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    l10n.onlineResults,
+                    l10n.setAlbumArt,
                     style: TextStyle(
                       fontFamily: 'GoogleSansFlex',
-                      fontSize: 16,
+                      fontSize: 20,
                       fontWeight: FontWeight.w700,
                       color: context.adaptiveTextPrimary,
                     ),
                   ),
-                  if (_isSearching) ...[
-                    const SizedBox(width: AppConstants.spacingSm),
-                    const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
+                  const SizedBox(height: 4),
+                  Text(
+                    _scope == AlbumArtScope.wholeAlbum &&
+                            albumName != null &&
+                            albumName.isNotEmpty
+                        ? '$albumName • $effectiveAlbumArtist'
+                        : '${widget.song.title} • ${widget.song.artist}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: 'GoogleSansFlex',
+                      fontSize: 14,
+                      color: context.adaptiveTextSecondary,
                     ),
-                  ],
+                  ),
                 ],
               ),
-              if (_searchError != null && _candidates.isNotEmpty)
-                Text(_searchError!),
-              const SizedBox(height: AppConstants.spacingSm),
-              _buildOnlineResults(context),
-            ],
+            ),
+            PopupMenuButton<VoidCallback>(
+              enabled: !_isWorking,
+              tooltip: l10n.more,
+              icon: const Icon(Icons.more_vert),
+              onSelected: (action) => action(),
+              itemBuilder: (_) => [
+                PopupMenuItem(
+                  value: _hasCustomArtwork
+                      ? _removeCustomArtwork
+                      : _resetArtwork,
+                  child: Text(
+                    _hasCustomArtwork
+                        ? l10n.removeCustomArt
+                        : l10n.resetArtwork,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+        const SizedBox(height: AppConstants.spacingMd),
+        _buildScopeToggle(context),
+        const SizedBox(height: AppConstants.spacingMd),
+        Row(
+          children: [
+            Expanded(
+              child: Tooltip(
+                message: l10n.searchOnline,
+                child: OutlinedButton.icon(
+                  onPressed: _isWorking ? null : _editSearch,
+                  style: OutlinedButton.styleFrom(
+                    alignment: AlignmentDirectional.centerStart,
+                    minimumSize: const Size(0, 48),
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    foregroundColor: context.adaptiveTextPrimary,
+                  ),
+                  icon: const Icon(LucideIcons.search, size: 18),
+                  label: Text(
+                    _album.isEmpty
+                        ? l10n.searchOnline
+                        : [_album, if (_artist.isNotEmpty) _artist].join(' • '),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ),
+            ),
+            IconButton(
+              onPressed: _isSearching || _isWorking || _album.isEmpty
+                  ? null
+                  : _searchOnlineCandidates,
+              icon: _isSearching
+                  ? const SizedBox.square(
+                      dimension: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(LucideIcons.refreshCw, size: 18),
+              tooltip: _isSearching ? l10n.searchingOnline : l10n.searchAgain,
+            ),
+          ],
+        ),
+        if (_searchError != null && _candidates.isNotEmpty) Text(_searchError!),
+        const SizedBox(height: AppConstants.spacingMd),
+        _buildOnlineResults(context),
+        const SizedBox(height: AppConstants.spacingMd),
+      ],
+    );
+    final footer = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Divider(height: 1),
+        const SizedBox(height: 12),
+        _buildPreviewCard(
+          context,
+          imagePath: selectedCandidate?.previewUrl ?? widget.song.albumArt,
+          audioSourcePath: selectedCandidate == null
+              ? widget.song.filePath
+              : null,
+          title:
+              selectedCandidate?.title ??
+              (_hasCustomArtwork ? l10n.currentCustomArt : l10n.currentArtwork),
+          subtitle: selectedCandidate == null
+              ? effectiveAlbumArtist
+              : _candidateSubtitle(selectedCandidate),
+        ),
+        if (_saveError != null)
+          Semantics(
+            liveRegion: true,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 72),
+              child: SingleChildScrollView(
+                child: Text(
+                  _saveError!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ),
+            ),
           ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              flex: 4,
+              child: OutlinedButton(
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(0, 48),
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                ),
+                onPressed: _isWorking ? null : _pickLocalImage,
+                child: Text(l10n.pickImage, textAlign: TextAlign.center),
+              ),
+            ),
+            if (selectedCandidate != null) ...[
+              const SizedBox(width: 10),
+              Expanded(
+                flex: 5,
+                child: FilledButton(
+                  onPressed: _isWorking ? null : _applySelectedCandidate,
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(0, 48),
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    backgroundColor: AppColors.accent,
+                    foregroundColor: Colors.black,
+                  ),
+                  child: Text(
+                    _savingCover ? l10n.saving : l10n.applySelected,
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ],
+    );
+    return Stack(
+      children: [
+        LayoutBuilder(
+          builder: (context, constraints) {
+            // Leave room to browse in landscape and at large accessibility sizes.
+            if (constraints.maxHeight < 420 ||
+                MediaQuery.textScalerOf(context).scale(14) > 21) {
+              return SingleChildScrollView(
+                child: Column(children: [content, footer]),
+              );
+            }
+            return Column(
+              children: [
+                Expanded(child: SingleChildScrollView(child: content)),
+                footer,
+              ],
+            );
+          },
         ),
         if (_isWorking && !_savingCover)
           Positioned.fill(
@@ -543,76 +604,32 @@ class _AlbumArtPickerBottomSheetState extends State<AlbumArtPickerBottomSheet> {
   }
 
   Widget _buildScopeToggle(BuildContext context) {
-    return Wrap(
-      runSpacing: AppConstants.spacingSm,
-      children: [
-        _buildScopeChip(
-          context,
-          label: l10n.wholeAlbum,
-          icon: LucideIcons.disc3,
-          selected: _scope == AlbumArtScope.wholeAlbum,
-          onTap: () => setState(() => _scope = AlbumArtScope.wholeAlbum),
+    return SegmentedButton<AlbumArtScope>(
+      expandedInsets: EdgeInsets.zero,
+      showSelectedIcon: false,
+      style: SegmentedButton.styleFrom(
+        minimumSize: const Size(0, 48),
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+        selectedBackgroundColor: AppColors.accent,
+        selectedForegroundColor: Colors.black,
+        foregroundColor: context.adaptiveTextSecondary,
+      ),
+      segments: [
+        ButtonSegment(
+          value: AlbumArtScope.wholeAlbum,
+          label: Text(l10n.wholeAlbum, textAlign: TextAlign.center),
+          tooltip: l10n.importedArtIsSavedInsideThe,
         ),
-        const SizedBox(width: AppConstants.spacingSm),
-        _buildScopeChip(
-          context,
-          label: l10n.thisSongOnly,
-          icon: LucideIcons.music,
-          selected: _scope == AlbumArtScope.songOnly,
-          onTap: () => setState(() => _scope = AlbumArtScope.songOnly),
+        ButtonSegment(
+          value: AlbumArtScope.songOnly,
+          label: Text(l10n.thisSongOnly, textAlign: TextAlign.center),
+          tooltip: l10n.importedArtIsSavedInsideThe2,
         ),
       ],
-    );
-  }
-
-  Widget _buildScopeChip(
-    BuildContext context, {
-    required String label,
-    required IconData icon,
-    required bool selected,
-    required VoidCallback onTap,
-  }) {
-    return GestureDetector(
-      onTap: _isWorking ? null : onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(
-          color: selected
-              ? AppColors.accent.withValues(alpha: 0.15)
-              : AppColors.surfaceLight,
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(
-            color: selected
-                ? AppColors.accent
-                : context.flickOutlineColor(AppColors.glassBorder),
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              icon,
-              size: 14,
-              color: selected
-                  ? AppColors.accent
-                  : context.adaptiveTextSecondary,
-            ),
-            const SizedBox(width: 6),
-            Text(
-              label,
-              style: TextStyle(
-                fontFamily: 'GoogleSansFlex',
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: selected
-                    ? AppColors.accent
-                    : context.adaptiveTextSecondary,
-              ),
-            ),
-          ],
-        ),
-      ),
+      selected: {_scope},
+      onSelectionChanged: _isWorking
+          ? null
+          : (values) => setState(() => _scope = values.single),
     );
   }
 
@@ -646,109 +663,218 @@ class _AlbumArtPickerBottomSheetState extends State<AlbumArtPickerBottomSheet> {
       );
     }
 
+    final exact = _candidates
+        .where((c) => c.matchQuality == AlbumArtMatchQuality.exact)
+        .toList();
+    final editions = _candidates
+        .where((c) => c.matchQuality == AlbumArtMatchQuality.edition)
+        .toList();
+    final broader = _candidates
+        .where((c) => c.matchQuality == AlbumArtMatchQuality.broader)
+        .toList();
+    final hasConfidentMatch = exact.isNotEmpty || editions.isNotEmpty;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (exact.isNotEmpty) ...[
+          _buildSectionHeading(context, l10n.bestMatches),
+          _buildCandidateGrid(context, exact),
+        ],
+        if (editions.isNotEmpty) ...[
+          if (exact.isNotEmpty) const SizedBox(height: AppConstants.spacingMd),
+          _buildSectionHeading(context, l10n.otherEditions),
+          _buildCandidateGrid(context, editions),
+        ],
+        if (broader.isNotEmpty) ...[
+          if (hasConfidentMatch) const SizedBox(height: AppConstants.spacingMd),
+          if (!hasConfidentMatch)
+            Text(
+              l10n.noConfidentMatch,
+              style: TextStyle(
+                fontFamily: 'GoogleSansFlex',
+                fontSize: 13,
+                color: context.adaptiveTextSecondary,
+              ),
+            ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: _isWorking
+                  ? null
+                  : () => setState(() => _showBroader = !_showBroader),
+              icon: Icon(
+                _showBroader ? LucideIcons.chevronUp : LucideIcons.chevronDown,
+                size: 18,
+              ),
+              label: Text(
+                _showBroader
+                    ? l10n.hideBroaderResults
+                    : l10n.showBroaderResults,
+              ),
+            ),
+          ),
+          if (_showBroader) ...[
+            _buildSectionHeading(context, l10n.otherPossibleMatches),
+            _buildCandidateGrid(context, broader),
+          ],
+        ],
+      ],
+    );
+  }
+
+  Widget _buildSectionHeading(BuildContext context, String label) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontFamily: 'GoogleSansFlex',
+          fontSize: 16,
+          fontWeight: FontWeight.w700,
+          color: context.adaptiveTextPrimary,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCandidateGrid(
+    BuildContext context,
+    List<AlbumArtCandidate> candidates,
+  ) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final side = (constraints.maxWidth - 2 * AppConstants.spacingSm) / 3;
-        final labelSize = MediaQuery.textScalerOf(context).scale(11);
+        final labelSize = MediaQuery.textScalerOf(context).scale(13);
+        final columns = (constraints.maxWidth / (labelSize > 17 ? 160 : 112))
+            .floor()
+            .clamp(2, 6);
+        const gap = 12.0;
+        final side = (constraints.maxWidth - (columns - 1) * gap) / columns;
         return GridView.builder(
           padding: EdgeInsets.zero,
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
-          itemCount: _candidates.length,
+          itemCount: candidates.length,
           findChildIndexCallback: (key) {
-            final index = _candidates.indexWhere(
+            final index = candidates.indexWhere(
               (c) => ValueKey(c.imageUrl) == key,
             );
             return index < 0 ? null : index;
           },
           gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 3,
-            crossAxisSpacing: AppConstants.spacingSm,
-            mainAxisSpacing: AppConstants.spacingSm,
-            mainAxisExtent: side + 16 + 4.5 * labelSize,
+            crossAxisCount: columns,
+            crossAxisSpacing: gap,
+            mainAxisSpacing: 16,
+            mainAxisExtent: side + 10 + 2.8 * labelSize,
           ),
           itemBuilder: (context, index) {
-            final candidate = _candidates[index];
+            final candidate = candidates[index];
             final isSelected =
                 candidate.imageUrl == _selectedCandidate?.imageUrl;
-            return GestureDetector(
+            return Semantics(
               key: ValueKey(candidate.imageUrl),
-              onTap: _isWorking
-                  ? null
-                  : () {
-                      setState(() {
-                        _choice = candidate;
-                        _saveError = null;
-                      });
-                    },
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 180),
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: AppColors.surfaceLight,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                    color: isSelected
-                        ? AppColors.accent
-                        : context.flickOutlineColor(AppColors.glassBorder),
-                    width: 1.6,
-                  ),
-                ),
+              selected: isSelected,
+              button: true,
+              child: InkWell(
+                onTap: _isWorking
+                    ? null
+                    : () {
+                        setState(() {
+                          _choice = candidate;
+                          _userSelected = true;
+                          _showBroader =
+                              _showBroader ||
+                              candidate.matchQuality ==
+                                  AlbumArtMatchQuality.broader;
+                          _saveError = null;
+                        });
+                      },
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(12),
-                      child: AspectRatio(
-                        aspectRatio: 1,
-                        child: CachedImageWidget(
-                          imagePath: candidate.previewUrl,
-                          useThumbnail: true,
-                          thumbnailWidth: _previewPixels,
-                          thumbnailHeight: _previewPixels,
-                          fit: BoxFit.cover,
-                          placeholder: const ColoredBox(
-                            color: AppColors.surface,
-                            child: Icon(
-                              LucideIcons.image,
-                              color: AppColors.textTertiary,
+                    AspectRatio(
+                      aspectRatio: 1,
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(12),
+                            child: CachedImageWidget(
+                              imagePath: candidate.previewUrl,
+                              useThumbnail: true,
+                              thumbnailWidth: _previewPixels,
+                              thumbnailHeight: _previewPixels,
+                              fit: BoxFit.cover,
+                              placeholder: const ColoredBox(
+                                color: AppColors.surface,
+                                child: Icon(
+                                  LucideIcons.image,
+                                  color: AppColors.textTertiary,
+                                ),
+                              ),
+                              errorWidget: const ColoredBox(
+                                color: AppColors.surface,
+                                child: Icon(
+                                  LucideIcons.imageOff,
+                                  color: AppColors.textTertiary,
+                                ),
+                              ),
                             ),
                           ),
-                          errorWidget: const ColoredBox(
-                            color: AppColors.surface,
-                            child: Icon(
-                              LucideIcons.imageOff,
-                              color: AppColors.textTertiary,
+                          if (isSelected) ...[
+                            DecoratedBox(
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: AppColors.accent,
+                                  width: 3,
+                                ),
+                              ),
                             ),
-                          ),
-                        ),
+                            const PositionedDirectional(
+                              end: 7,
+                              top: 7,
+                              child: CircleAvatar(
+                                radius: 12,
+                                backgroundColor: AppColors.accent,
+                                child: Icon(
+                                  LucideIcons.check,
+                                  size: 16,
+                                  color: Colors.black,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      candidate.sourceLabel,
-                      maxLines: 2,
+                      candidate.title,
+                      maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontFamily: 'GoogleSansFlex',
-                        fontSize: 11,
+                        fontSize: 13,
+                        height: 1.3,
                         fontWeight: FontWeight.w600,
                         color: isSelected
                             ? AppColors.accent
-                            : context.adaptiveTextSecondary,
+                            : context.adaptiveTextPrimary,
                       ),
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 2),
                     Text(
-                      candidate.releaseDate?.isNotEmpty == true
-                          ? candidate.releaseDate!
+                      candidate.artist.isEmpty
+                          ? candidate.sourceLabel
                           : candidate.artist,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontFamily: 'GoogleSansFlex',
-                        fontSize: 11,
-                        color: context.adaptiveTextTertiary,
+                        fontSize: 12,
+                        height: 1.3,
+                        color: context.adaptiveTextSecondary,
                       ),
                     ),
                   ],
@@ -773,93 +899,70 @@ class _AlbumArtPickerBottomSheetState extends State<AlbumArtPickerBottomSheet> {
     required String title,
     required String subtitle,
   }) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(AppConstants.spacingMd),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceLight,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: context.flickOutlineColor(AppColors.glassBorder),
-        ),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(16),
-            child: SizedBox(
-              width: 112,
-              height: 112,
-              child: CachedImageWidget(
-                imagePath: imagePath,
-                useThumbnail: _selectedCandidate != null,
-                thumbnailWidth: _previewPixels,
-                thumbnailHeight: _previewPixels,
-                audioSourcePath: audioSourcePath,
-                fit: BoxFit.cover,
-                placeholder: const ColoredBox(
-                  color: AppColors.surface,
-                  child: Icon(
-                    LucideIcons.image,
-                    color: AppColors.textTertiary,
-                    size: 30,
-                  ),
+    return Row(
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(10),
+          child: SizedBox(
+            width: 64,
+            height: 64,
+            child: CachedImageWidget(
+              imagePath: imagePath,
+              useThumbnail: _selectedCandidate != null,
+              thumbnailWidth: _previewPixels,
+              thumbnailHeight: _previewPixels,
+              audioSourcePath: audioSourcePath,
+              fit: BoxFit.cover,
+              placeholder: const ColoredBox(
+                color: AppColors.surface,
+                child: Icon(
+                  LucideIcons.image,
+                  color: AppColors.textTertiary,
+                  size: 30,
                 ),
-                errorWidget: const ColoredBox(
-                  color: AppColors.surface,
-                  child: Icon(
-                    LucideIcons.imageOff,
-                    color: AppColors.textTertiary,
-                    size: 30,
-                  ),
+              ),
+              errorWidget: const ColoredBox(
+                color: AppColors.surface,
+                child: Icon(
+                  LucideIcons.imageOff,
+                  color: AppColors.textTertiary,
+                  size: 30,
                 ),
               ),
             ),
           ),
-          const SizedBox(width: AppConstants.spacingMd),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontFamily: 'GoogleSansFlex',
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: context.adaptiveTextPrimary,
-                  ),
+        ),
+        const SizedBox(width: AppConstants.spacingMd),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontFamily: 'GoogleSansFlex',
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: context.adaptiveTextPrimary,
                 ),
-                const SizedBox(height: 6),
-                Text(
-                  subtitle,
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontFamily: 'GoogleSansFlex',
-                    fontSize: 13,
-                    color: context.adaptiveTextSecondary,
-                  ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                subtitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontFamily: 'GoogleSansFlex',
+                  fontSize: 13,
+                  color: context.adaptiveTextSecondary,
                 ),
-                const SizedBox(height: 12),
-                Text(
-                  _scope == AlbumArtScope.wholeAlbum
-                      ? l10n.importedArtIsSavedInsideThe
-                      : l10n.importedArtIsSavedInsideThe2,
-                  style: TextStyle(
-                    fontFamily: 'GoogleSansFlex',
-                    fontSize: 12,
-                    color: context.adaptiveTextTertiary,
-                  ),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 

@@ -71,164 +71,238 @@ class _PlayerLayoutSettingsScreenState
       appPrefs.immersiveBackgroundStyle,
     );
 
+    final preview = PlayerLayoutPreviewTile(
+      mode: editMode,
+      orientation: editOrientation,
+      profile: editProfile,
+      song: ref.watch(currentSongProvider),
+      useFluid: isArtworkCard
+          ? appPrefs.artworkCardFluidEnabled
+          : backgroundStyle == ImmersiveBackgroundStyle.fluid,
+      blurArtwork: backgroundStyle == ImmersiveBackgroundStyle.blurGradient,
+    );
+    final choices = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SettingsSectionHeader(l10n.layoutMode, sectionId: 'layoutMode'),
+        _LayoutChoiceRow<PlayerScreenMode>(
+          choices: [
+            (
+              PlayerScreenMode.immersive,
+              l10n.immersive,
+              Icons.fit_screen_rounded,
+            ),
+            (
+              PlayerScreenMode.artworkCard,
+              l10n.artworkCard,
+              Icons.photo_outlined,
+            ),
+          ],
+          selected: editMode,
+          onChanged: (mode) => setState(() => _editMode = mode),
+        ),
+        const SizedBox(height: 8),
+        _LayoutChoiceRow<PlayerLayoutOrientation>(
+          choices: [
+            (
+              PlayerLayoutOrientation.portrait,
+              l10n.portrait,
+              Icons.crop_portrait_rounded,
+            ),
+            (
+              PlayerLayoutOrientation.landscape,
+              l10n.landscape,
+              Icons.crop_landscape_rounded,
+            ),
+          ],
+          selected: editOrientation,
+          onChanged: (orientation) =>
+              setState(() => _editOrientation = orientation),
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                editMode.descriptionFor(l10n),
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
+            const SizedBox(width: 12),
+            if (editMode == playerScreenMode)
+              TextButton.icon(
+                onPressed: null,
+                style: TextButton.styleFrom(
+                  disabledForegroundColor: Colors.white70,
+                ),
+                icon: const Icon(Icons.check, size: 18),
+                label: Text(l10n.active),
+              )
+            else
+              FilledButton(
+                onPressed: () => ref
+                    .read(playerScreenModeProvider.notifier)
+                    .setMode(editMode),
+                child: Text(l10n.apply),
+              ),
+          ],
+        ),
+      ],
+    );
+
     return SettingsScaffold(
       title: l10n.playerLayout,
       initialSection: widget.initialSection,
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SettingsCard(
+      actions: [
+        IconButton(
+          tooltip: l10n.resetToDefaults,
+          icon: const Icon(LucideIcons.rotateCcw),
+          onPressed: _confirmResetLayouts,
+        ),
+      ],
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 840),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              ActionButton(
-                icon: LucideIcons.rotateCcw,
-                title: l10n.resetToDefaults,
-                subtitle: l10n.resetAllPlayerLayoutsDescription,
-                onTap: () => unawaited(_confirmResetLayouts()),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppConstants.spacingLg),
-          PlayerLayoutPreviewTile(
-            mode: editMode,
-            orientation: editOrientation,
-            profile: editProfile,
-            song: ref.watch(currentSongProvider),
-            useFluid: isArtworkCard
-                ? appPrefs.artworkCardFluidEnabled
-                : backgroundStyle == ImmersiveBackgroundStyle.fluid,
-            blurArtwork:
-                backgroundStyle == ImmersiveBackgroundStyle.blurGradient,
-          ),
-          const SizedBox(height: AppConstants.spacingLg),
-          SettingsSectionHeader(l10n.layoutMode, sectionId: 'layoutMode'),
-          SettingsCard(
-            children: [
-              SelectionSetting(
-                icon: Icons.fit_screen_rounded,
-                title: PlayerScreenMode.immersive.labelFor(l10n),
-                subtitle: PlayerScreenMode.immersive.descriptionFor(l10n),
-                selected: playerScreenMode == PlayerScreenMode.immersive,
-                onTap: () => ref
-                    .read(playerScreenModeProvider.notifier)
-                    .setMode(PlayerScreenMode.immersive),
-              ),
-              const SettingsDivider(),
-              SelectionSetting(
-                icon: Icons.rounded_corner_rounded,
-                title: PlayerScreenMode.artworkCard.labelFor(l10n),
-                subtitle: PlayerScreenMode.artworkCard.descriptionFor(l10n),
-                selected: playerScreenMode == PlayerScreenMode.artworkCard,
-                onTap: () => ref
-                    .read(playerScreenModeProvider.notifier)
-                    .setMode(PlayerScreenMode.artworkCard),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppConstants.spacingLg),
-          if (isArtworkCard)
-            SettingsSectionHeader(l10n.artworkCard, sectionId: 'artworkCard')
-          else
-            SettingsSectionHeader(l10n.immersive, sectionId: 'immersive'),
-          SettingsCard(
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SegmentedButton<PlayerScreenMode>(
-                      segments: [
-                        for (final mode in PlayerScreenMode.values)
-                          ButtonSegment(
-                            value: mode,
-                            label: Text(mode.labelFor(l10n)),
-                          ),
-                      ],
-                      selected: {editMode},
-                      onSelectionChanged: (selection) =>
-                          setState(() => _editMode = selection.single),
+              SettingsCard(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        if (constraints.maxWidth >= 640) {
+                          return Row(
+                            children: [
+                              Expanded(child: choices),
+                              const SizedBox(width: 24),
+                              Expanded(child: preview),
+                            ],
+                          );
+                        }
+                        return Column(
+                          children: [
+                            choices,
+                            const Divider(height: 24),
+                            preview,
+                          ],
+                        );
+                      },
                     ),
-                    const SizedBox(height: 8),
-                    SegmentedButton<PlayerLayoutOrientation>(
-                      segments: [
-                        ButtonSegment(
-                          value: PlayerLayoutOrientation.portrait,
-                          label: Text(l10n.portrait),
-                        ),
-                        ButtonSegment(
-                          value: PlayerLayoutOrientation.landscape,
-                          label: Text(l10n.landscape),
-                        ),
-                      ],
-                      selected: {editOrientation},
-                      onSelectionChanged: (selection) =>
-                          setState(() => _editOrientation = selection.single),
-                    ),
-                  ],
-                ),
-              ),
-              const SettingsDivider(),
-              if (isArtworkCard) ...[
-                ToggleSetting(
-                  icon: LucideIcons.waves,
-                  title: l10n.fluidBackground,
-                  subtitle: l10n.fluidBackgroundSubtitle,
-                  value: appPrefs.artworkCardFluidEnabled,
-                  onChanged: (value) => unawaited(_setArtworkCardFluid(value)),
-                ),
-                if (!diffuseAvailable) ...[
-                  const SettingsDivider(),
-                  NavigationSetting(
-                    icon: LucideIcons.download,
-                    title: l10n.installDiffuse,
-                    subtitle: l10n.installDiffuseSubtitle,
-                    onTap: () => showDiffuseInstallSheet(context),
                   ),
                 ],
-                const SettingsDivider(),
-                ToggleSetting(
-                  icon: LucideIcons.shieldCheck,
-                  title: l10n.bitPerfectCapsule,
-                  subtitle: l10n.replaceAlbumNameWithAVerified,
-                  value: appPrefs.replaceAlbumWithBitPerfectCapsule,
-                  onChanged: prefsNotifier.setReplaceAlbumWithBitPerfectCapsule,
-                ),
-              ] else
-                SliderSetting(
-                  icon: LucideIcons.clock,
-                  title: l10n.autoFullView,
-                  subtitle: l10n.autoShowFullViewAfterInactivity,
-                  value: appPrefs.immersiveAutoFullViewSeconds.toDouble(),
-                  displayValue: appPrefs.immersiveAutoFullViewSeconds == 0
-                      ? l10n.off
-                      : '${appPrefs.immersiveAutoFullViewSeconds}s',
-                  min: 0,
-                  max: 15,
-                  divisions: 15,
-                  onChanged: (value) => prefsNotifier
-                      .setImmersiveAutoFullViewSeconds(value.round()),
-                ),
-            ],
-          ),
-          const SizedBox(height: AppConstants.spacingLg),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: PlayerLayoutProfileEditor(
-              profile: editProfile,
-              mode: editMode,
-              orientation: editOrientation,
-              onChanged: (next) => unawaited(
-                prefsNotifier.setPlayerLayoutProfile(
-                  editMode,
-                  editOrientation,
-                  next,
+              ),
+              const SizedBox(height: AppConstants.spacingLg),
+              if (isArtworkCard)
+                SettingsSectionHeader(
+                  l10n.artworkCard,
+                  sectionId: 'artworkCard',
+                )
+              else
+                SettingsSectionHeader(l10n.immersive, sectionId: 'immersive'),
+              SettingsCard(
+                children: [
+                  if (isArtworkCard) ...[
+                    ToggleSetting(
+                      icon: LucideIcons.waves,
+                      title: l10n.fluidBackground,
+                      subtitle: l10n.fluidBackgroundSubtitle,
+                      value: appPrefs.artworkCardFluidEnabled,
+                      onChanged: (value) =>
+                          unawaited(_setArtworkCardFluid(value)),
+                    ),
+                    if (!diffuseAvailable) ...[
+                      const SettingsDivider(),
+                      NavigationSetting(
+                        icon: LucideIcons.download,
+                        title: l10n.installDiffuse,
+                        subtitle: l10n.installDiffuseSubtitle,
+                        onTap: () => showDiffuseInstallSheet(context),
+                      ),
+                    ],
+                    const SettingsDivider(),
+                    ToggleSetting(
+                      icon: LucideIcons.shieldCheck,
+                      title: l10n.bitPerfectCapsule,
+                      subtitle: l10n.replaceAlbumNameWithAVerified,
+                      value: appPrefs.replaceAlbumWithBitPerfectCapsule,
+                      onChanged:
+                          prefsNotifier.setReplaceAlbumWithBitPerfectCapsule,
+                    ),
+                  ] else
+                    SliderSetting(
+                      icon: LucideIcons.clock,
+                      title: l10n.autoFullView,
+                      subtitle: l10n.autoShowFullViewAfterInactivity,
+                      value: appPrefs.immersiveAutoFullViewSeconds.toDouble(),
+                      displayValue: appPrefs.immersiveAutoFullViewSeconds == 0
+                          ? l10n.off
+                          : '${appPrefs.immersiveAutoFullViewSeconds}s',
+                      min: 0,
+                      max: 15,
+                      divisions: 15,
+                      onChanged: (value) => prefsNotifier
+                          .setImmersiveAutoFullViewSeconds(value.round()),
+                    ),
+                ],
+              ),
+              const SizedBox(height: AppConstants.spacingLg),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: PlayerLayoutProfileEditor(
+                  profile: editProfile,
+                  mode: editMode,
+                  orientation: editOrientation,
+                  onChanged: (next) => unawaited(
+                    prefsNotifier.setPlayerLayoutProfile(
+                      editMode,
+                      editOrientation,
+                      next,
+                    ),
+                  ),
                 ),
               ),
-            ),
+              const SizedBox(height: AppConstants.navBarHeight + 40),
+            ],
           ),
-          const SizedBox(height: AppConstants.navBarHeight + 40),
-        ],
+        ),
       ),
+    );
+  }
+}
+
+class _LayoutChoiceRow<T> extends StatelessWidget {
+  const _LayoutChoiceRow({
+    required this.choices,
+    required this.selected,
+    required this.onChanged,
+  });
+
+  final List<(T, String, IconData)> choices;
+  final T selected;
+  final ValueChanged<T> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return SegmentedButton<T>(
+      expandedInsets: EdgeInsets.zero,
+      showSelectedIcon: false,
+      style: SegmentedButton.styleFrom(
+        minimumSize: const Size(0, 48),
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+      segments: [
+        for (final (value, label, icon) in choices)
+          ButtonSegment(
+            value: value,
+            icon: Icon(icon, size: 18),
+            label: Text(label, textAlign: TextAlign.center),
+          ),
+      ],
+      selected: {selected},
+      onSelectionChanged: (values) => onChanged(values.single),
     );
   }
 }

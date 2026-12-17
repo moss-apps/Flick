@@ -214,7 +214,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get lockScreenVisualizerOpenFailed =>
-      '无法打开。请保持 Flick 处于解锁状态，使用标准引擎或高品质 PCM，并在提示时允许麦克风权限。';
+      '无法打开。请保持 Flick 解锁，使用标准或 Flick 音频引擎 PCM，并按需允许麦克风权限。';
 
   @override
   String get lockScreenVisualizerSimulatedTitle => '模拟息屏显示（实验性）';
@@ -324,7 +324,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get tourDspBody =>
-      '均衡器和其他 DSP 工具均为可选。信号处理会改变音频，可能与位完美目标冲突。你可以只查看控件，不启用任何功能；更改音频路径前请先阅读手册。';
+      '均衡器和其他 DSP 工具均可选。处理会改变信号，位完美模式会绕过受支持的处理。可以只浏览控件而不启用任何功能，再按喜好调整。';
 
   @override
   String get tourNotNow => '暂时不用';
@@ -636,7 +636,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get addsPreDriveAndCatchesPeaks => '增加前置驱动，并针对最终输出上限抑制峰值。';
 
   @override
-  String get adjustAudioFrequencies => '调整音频频率';
+  String get adjustAudioFrequencies => '根据耳机、听力和个人喜好调整声音';
 
   @override
   String get adjustPlaybackSpeed05x => '在倍速控制中调整播放速度（0.5x–2x），音高保持不变。';
@@ -1118,6 +1118,75 @@ class AppLocalizationsZh extends AppLocalizations {
   String get audioFormatIsDisabled => '音频格式已禁用';
 
   @override
+  String get audioPathSummaryTitle => '你的音频路径';
+
+  @override
+  String get audioPathProcessing => '处理';
+
+  @override
+  String get audioProcessingBypassed => '已绕过受支持的处理';
+
+  @override
+  String get audioProcessingResampling => '重采样已启用';
+
+  @override
+  String get audioProcessingDsdToPcm => 'DSD 已转换为 PCM';
+
+  @override
+  String get audioProcessingFallback => '正在使用备用路径';
+
+  @override
+  String get audioProcessingNotReported => '此路径未报告';
+
+  @override
+  String get pcmConversion => 'PCM 转换';
+
+  @override
+  String get audioPathChecksIncomplete => '播放检查未完成';
+
+  @override
+  String get audioPathExplanationDirectUsbPassed =>
+      'USB 直通播放已启用。已通过的检查涵盖配置、格式/时钟锁定、负载健康和传输连续性——不包括源头到线缆的字节一致性。';
+
+  @override
+  String get audioPathExplanationDirectUsbIncomplete =>
+      '已选择 USB 直通路径，但并非所有播放检查都已通过。下方详情显示实际观察到的情况。';
+
+  @override
+  String get audioPathExplanationResampling =>
+      '此路径正在对曲目重采样。重采样可能是有意为之，但此音频流并非位完美。';
+
+  @override
+  String get audioPathExplanationDsdNative =>
+      '正在通过当前路径发送原生 DSD。已通过的检查不会测量源头到线缆的字节一致性。';
+
+  @override
+  String get audioPathExplanationDsdDop =>
+      'DSD 正在以 DSD over PCM（DoP）方式发送。已通过的检查不会测量源头到线缆的字节一致性。';
+
+  @override
+  String get audioPathExplanationDsdToPcm =>
+      'DSD 已为此路径转换为 PCM。多声道或设备兼容性可能需要这样做。';
+
+  @override
+  String get audioPathExplanationFallback => 'Flick 正在使用备用输出路径。下方详情说明了原因。';
+
+  @override
+  String get audioPathExplanationManaged =>
+      '此路径由 Android 或设备管理。Flick 可以报告所选配置，但这些检查不涵盖 USB 负载健康或源头到线缆的字节一致性。';
+
+  @override
+  String get audioPathExplanationAndroidShared =>
+      '此路径由 Android 管理。Flick 可以描述所选配置，但无法观察 USB 负载，也无法验证源头到线缆的字节一致性。';
+
+  @override
+  String get audioPathExplanationNoDiagnostics =>
+      '暂时没有可用的播放诊断信息。播放开始后，此摘要会自动更新。';
+
+  @override
+  String get audioPathChecksPassed => '检查已通过';
+
+  @override
   String get audioSignalPath => '音频信号路径';
 
   @override
@@ -1274,7 +1343,7 @@ class AppLocalizationsZh extends AppLocalizations {
       '平衡、速度、阻尼、滤波、延迟、空间大小、混合以及额外扩展控制。';
 
   @override
-  String get balancedQualityAndStability => '音质与稳定性均衡';
+  String get balancedQualityAndStability => '均衡比特率（660 kbps）';
 
   @override
   String get band => '频段';
@@ -1387,7 +1456,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get bitPerfect => '位完美';
 
   @override
-  String get bitPerfect2 => '位完美';
+  String get bitPerfect2 => '位完美模式';
 
   @override
   String get bitPerfectCapsule => '位完美胶囊';
@@ -1397,10 +1466,10 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get bitPerfectDapInternalDisabledSoftware =>
-      '位完美（DAP 内置）已禁用 — 软件音效已启用。';
+      '位完美（DAP 内部）已关闭——Flick 的处理已启用。';
 
   @override
-  String get bitPerfectDapInternalEnabledAll => '位完美（DAP 内置）已启用 — 所有 DSP 均已旁路。';
+  String get bitPerfectDapInternalEnabledAll => '位完美（DAP 内部）已启用——已绕过受支持的处理。';
 
   @override
   String get bitPerfectEnabledParametricEqIs =>
@@ -1423,7 +1492,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get bitPerfectVerified => '位完美已验证';
+  String get bitPerfectVerified => '播放检查已通过';
 
   @override
   String get verificationStage => '验证阶段';
@@ -1577,7 +1646,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get bypassAllDspEqDynamicsCrossfade =>
-      '在 DAP 原生内置高解析路径上旁路所有 DSP（均衡器、动态处理、淡入淡出、变速）。关闭后将使用软件音效。关闭位完美（USB DAC）也会一并禁用此项。';
+      '通过 DAP 原生内部路径发送受支持的音频，不应用 Flick 的 EQ、动态处理、交叉淡入淡出或变速处理。关闭后可使用这些工具。关闭位完美（USB DAC）也会停用此项。';
 
   @override
   String get byteInterleavedLrlrStream => '字节交错：LRLR 流';
@@ -1701,7 +1770,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get changingSampleRateBitDepthOr =>
-      '更改采样率、位深或声道处理可能导致歌曲被重采样，并在某些设备上影响播放音质、音调、速度或稳定性。';
+      '更改采样率、位深或声道处理可能导致歌曲被重采样，并在某些设备上影响音调、速度或稳定性。';
 
   @override
   String get channels => '声道';
@@ -2991,7 +3060,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get directLibusbIsochronousUsbEngineBest =>
-      '直接调用 libusb 的等时 USB 引擎。建议搭配位完美（USB DAC）使用，以获得经过验证的外接 DAC 播放效果。';
+      '直接调用 libusb 的等时 USB 引擎。可配合位完美（USB DAC）将受支持的音频直接发送到外接 DAC。';
 
   @override
   String get directUsb => 'USB 直连';
@@ -3337,6 +3406,24 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get exactMatch => '精确匹配';
+
+  @override
+  String get bestMatches => '最佳匹配';
+
+  @override
+  String get otherEditions => '其他版本';
+
+  @override
+  String get otherPossibleMatches => '其他可能匹配';
+
+  @override
+  String get showBroaderResults => '显示其他结果';
+
+  @override
+  String get hideBroaderResults => '隐藏其他结果';
+
+  @override
+  String get noConfidentMatch => '未找到精确匹配';
 
   @override
   String get excludeTinyClipsPreviewsAndAccidental => '排除过短的片段、试听与误录文件';
@@ -4037,13 +4124,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get highPass => '高通';
 
   @override
-  String get highQuality => '高品质';
+  String get highQuality => 'Flick 音频引擎';
 
   @override
-  String get highQualityEngine => '高品质引擎';
+  String get highQualityEngine => 'Flick 音频引擎';
 
   @override
-  String get highQualityWidelySupported => '高品质，广泛支持';
+  String get highQualityWidelySupported => '高效，广泛支持';
 
   @override
   String get highResolutionAptx => '高解析 aptX';
@@ -4055,7 +4142,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get highestBitrateUpTo990Kbps => '最高码率（可达 990 kbps）';
 
   @override
-  String get highestQuality => '最高音质';
+  String get highestQuality => '最高支持采样率';
 
   @override
   String get historyCleared => '历史已清空';
@@ -4326,7 +4413,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get keepPlayingOnQuit => '退出后继续播放';
 
   @override
-  String get keepRelativeLevelsInsideEachAlbum => '保持专辑内各曲目的相对音量';
+  String get keepRelativeLevelsInsideEachAlbum => '保持专辑内的相对响度，同时减少调节音量的次数';
 
   @override
   String get keepTheSessionMovingOrHead => '让音乐继续，或直接回到播放器。';
@@ -4737,7 +4824,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get lossless => ' 无损';
 
   @override
-  String get losslessQualityPreservedDuringConversion => '转换过程中保持无损音质';
+  String get losslessQualityPreservedDuringConversion => '转换过程中保留无损数据';
 
   @override
   String get low => '低';
@@ -4749,7 +4836,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get lowFrequenciesOnly => '仅低频';
 
   @override
-  String get lowLatencyGoodQuality => '低延迟，音质良好';
+  String get lowLatencyGoodQuality => '低延迟，高效比特率';
 
   @override
   String get lowLatencyMode => '低延迟模式';
@@ -4916,7 +5003,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get maximumAudioQuality => '最高音质';
+  String get maximumAudioQuality => '最高 LDAC 比特率（990 kbps）';
 
   @override
   String get maximumSmoothnessUsesMoreBattery => '最流畅——更耗电';
@@ -5510,7 +5597,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get none => '无';
 
   @override
-  String get normalizeEachTrackToMatchLoudness => '将每首曲目归一化到相同响度';
+  String get normalizeEachTrackToMatchLoudness => '让歌曲的感知响度更一致，减少调节音量的次数';
 
   @override
   String get notAnAlacFile => '不是 ALAC 文件';
@@ -5624,9 +5711,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get onlineArtistAlbumInformation => '在线歌手与专辑信息';
 
   @override
-  String get onlineResults => '在线结果';
-
-  @override
   String get onlyLibraryEntriesAreRemovedYour => '仅移除音乐库条目——音频文件仍保留在磁盘上。';
 
   @override
@@ -5731,7 +5815,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get ourRustPoweredEngineCleanerSound =>
-      '我们基于 Rust 的引擎。声音更干净、播放更流畅，推荐日常聆听。';
+      '由 Rust 驱动的引擎，支持 DSP 和交叉淡入淡出。适合日常配合音效聆听。';
 
   @override
   String get outlineTheMiniPlayer => '为迷你播放器描边';
@@ -5878,7 +5962,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get playAgain => '再次播放';
 
   @override
-  String get playAtTheRecordedLevel => '按录制时的音量播放';
+  String get playAtTheRecordedLevel => '不调整响度，保持录制时的响度';
 
   @override
   String get playBadges => '播放徽标';
@@ -6473,7 +6557,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get repeatRewind => '重温回放';
 
   @override
-  String get replaceAlbumNameWithAVerified => '位完美串流时，用已验证的位完美标识替换专辑名';
+  String get replaceAlbumNameWithAVerified => '位完美输出启用时，用位完美标识替换专辑名';
 
   @override
   String get replay => '回顾';
@@ -7897,7 +7981,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get studioGradeOutputForExternalDacs =>
-      '为外接 DAC 和耳放打造的录音室级输出。绕过 Android 的音频处理，呈现纯净声音。';
+      '面向外接 DAC 和耳机放大器的直接输出。在连接的设备支持时绕过 Android 音频处理。';
 
   @override
   String get sub => '超低音';
@@ -8092,7 +8176,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get theAudioEngineDeterminesHowYour =>
-      '音频引擎决定音乐的播放方式。每个选项在可靠性、音质和兼容性上各有取舍。';
+      '音频引擎决定音乐的播放方式。各选项在功能、兼容性和可靠性之间各有取舍。';
 
   @override
   String get theIsochronousUsbEngineWillBe => '应用退出时，同步 USB 引擎将停止。';
@@ -8681,7 +8765,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get useTheVerifiedDirectUsbPath =>
-      '使用经过验证的 USB 直通路径，并禁用会破坏外接 USB DAC 位完美播放的软件 DSP 控制项。';
+      '绕过受支持的软件处理并请求 USB 直通路径，为外接 DAC 保留原始数字信号。';
 
   @override
   String get userToken => '用户令牌';
@@ -8715,7 +8799,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get verboseDartRustAndCrashLogs => '详细的 Dart、Rust 与崩溃日志';
 
   @override
-  String get verified => '已验证';
+  String get verified => '检查结果';
 
   @override
   String version(Object kAppVersion) {
@@ -8776,10 +8860,10 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get visualizerUnavailableBitPerfectBody =>
-      '位完美模式会将原始音频直接发送到 DAC，因此 Flick 没有可分析的已处理音频流。切换到高品质引擎即可使用实时可视化。';
+      '位完美模式会在 USB 直通路径上绕过处理，因此没有可分析的处理后音频流。切换到 Flick 音频引擎即可使用实时可视化。';
 
   @override
-  String get visualizerSwitchToHighQuality => '切换到高品质引擎';
+  String get visualizerSwitchToHighQuality => '切换到 Flick 音频引擎';
 
   @override
   String get visualizerKeepBitPerfect => '保留位完美';
@@ -8788,7 +8872,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get visualizerSourceLiveFft => '来源：实时 FFT（Rust）';
 
   @override
-  String get visualizerSourceRustBody => '根据 High Quality 引擎的 PCM 流计算，无需麦克风权限。';
+  String get visualizerSourceRustBody => '根据 Flick 音频引擎的 PCM 流计算，无需麦克风权限。';
 
   @override
   String get visualizerSourceLiveAndroid => '来源：实时（Android）';
@@ -8804,7 +8888,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get visualizerStandardMicBody =>
-      'Android 可视化会读取标准引擎的输出混音。Flick 不会录制或存储音频。高品质引擎使用 Flick 自己的 FFT，不需要此权限。';
+      'Android 可视化器读取标准引擎的输出混音。Flick 不会录制或存储音频。Flick 音频引擎使用自带的 FFT，不需要此权限。';
 
   @override
   String get visualizerUnavailableDsdTitle => 'DSD 无法使用可视化';
@@ -8818,7 +8902,7 @@ class AppLocalizationsZh extends AppLocalizations {
       '麦克风权限被拒绝。没有该权限，Android 可视化无法读取标准引擎输出。';
 
   @override
-  String get visualizerPausedBitPerfect => '位完美输出已暂停可视化。';
+  String get visualizerPausedBitPerfect => '位完美模式下可视化已暂停。';
 
   @override
   String get visualizerPausedDsd => '播放 DSD 时可视化已暂停。';
@@ -9813,4 +9897,550 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get artworkDoubleTapNavigateDescription =>
       '双击左侧或右侧三分之一区域可切换曲目，双击中央可切换 CD 播放器。';
+
+  @override
+  String get progressiveSweep => '渐进扫过';
+
+  @override
+  String get progressiveSweepDescription => '柔和的高亮随着演唱平滑扫过每个词。';
+
+  @override
+  String get smoothWordByWord => '平滑逐词';
+
+  @override
+  String get smoothWordByWordDescription => '每个词在演唱时平滑亮起。';
+
+  @override
+  String get flickInsights => 'Flick 音频知识';
+
+  @override
+  String get flickInsightsSubtitle => '用通俗语言解释音频问题，离线可用。';
+
+  @override
+  String get insightsIntro =>
+      '用简短、基于证据的说明解答常见音频疑问。所有内容均可离线查看，没有评分，也不会打扰你——只为你的耳朵提供一些参考。';
+
+  @override
+  String get insightShortAnswer => '简短回答';
+
+  @override
+  String get insightHowItWorks => '原理';
+
+  @override
+  String get insightInPractice => '实际使用';
+
+  @override
+  String get insightEvidence => '证据与来源';
+
+  @override
+  String get insightLosslessTitle => '无损与有损格式';
+
+  @override
+  String get insightLosslessShort =>
+      '无损文件保留完整音频数据；有损文件会舍弃部分细节以节省空间。对大多数听众来说，制作良好的高质量有损文件很难与无损文件区分。';
+
+  @override
+  String get insightLosslessHow =>
+      'FLAC 等无损编码能精确保存并还原采样数据。AAC、MP3 和 Opus 等有损编码使用感知编码，去掉被认为较不易察觉的成分；在低码率或某些素材上，它们通常需要更谨慎地设置。';
+
+  @override
+  String get insightLosslessPractice =>
+      '码率、编码器质量和录音本身往往比格式标签更重要。需要长期归档或作为转码母版时可选无损；受空间或流媒体限制时可选有损。让耳朵来决定，不必预设某种格式总是更好。';
+
+  @override
+  String get insightLosslessEvidence =>
+      '感知编码建立在心理声学之上，公开发表的盲听测试通常用 ABX 方法检验听众能否分辨两个版本。结果会随听众、样本、编码器和码率而变化，因此不支持给格式排一个绝对的高下。';
+
+  @override
+  String get insightHiResTitle => '高解析度音频';
+
+  @override
+  String get insightHiResShort =>
+      '高解析度（Hi-Res）音频指采样率或位深高于 CD 格式的音频。它可以忠实保存高解析母版，但并不会自动比制作良好的 CD 品质版本更好听。';
+
+  @override
+  String get insightHiResHow =>
+      '录音中可听见的细节受原始麦克风、混音和母带处理限制，也受传输格式限制。更高的采样率会提高奈奎斯特频率，更大的位深会降低理论噪声底；两者都无法找回最初没有录到或后来被移除的细节。';
+
+  @override
+  String get insightHiResPractice =>
+      '当你拥有真正的高解析母版，而且输出路径能够传输它时，可以使用 Hi-Res 文件。如果同一作品的不同版本经过了不同的母带处理，比较母带比只凭数字更大就认定更好更可靠。制作精良的 CD 品质录音同样可以令人满意。';
+
+  @override
+  String get insightHiResEvidence =>
+      '这些术语按采样率和位深定义（通常高于 44.1 kHz 或 16 位）。聆听研究尚未证明它们对所有听众和素材都带来一致的听感优势；听到的差异也可能同样来自不同的母带或音量匹配，而不只是频宽。';
+
+  @override
+  String get insightBitPerfectTitle => '位完美播放';
+
+  @override
+  String get insightBitPerfectShort =>
+      '位完美模式要求音频路径原样传输解码后的源采样，不重采样、不混音、不改变音量。已通过的检查描述的是所配置的路径，并不能证明外部 DAC 实际收到了什么。';
+
+  @override
+  String get insightBitPerfectHow =>
+      'Flick 的路径检查涵盖当前音频路由、格式与时钟锁定、数据负载健康状况以及传输连续性。Flick 不端到端测量从源文件到线缆输出的同一性，这些检查也不能确认外部 DAC 是否收到数据或模拟输出的情况。';
+
+  @override
+  String get insightBitPerfectPractice =>
+      '如果你希望路径保持简单、不做处理，例如关闭均衡器并使用兼容的 USB DAC，可以开启位完美模式。如果检查尚未完成或出现回退提示，摘要会如实说明观察到的状态，而不会把每条非位完美路径都当成故障。需要时，DSP 和音量功能仍然有它们的用处。';
+
+  @override
+  String get insightBitPerfectEvidence =>
+      'USB Audio Class 2.0 等标准定义了传输和时钟行为，诊断信息可以报告配置和音频流健康状况。要确认从文件到外部设备的每一个位，需要在设备端本身进行测量，这并不是 Flick 所声称能够做到的。';
+
+  @override
+  String get insightSampleRatesTitle => '采样率';
+
+  @override
+  String get insightSampleRatesShort =>
+      '更高的采样率可以记录或还原更高的频率，但 44.1 kHz 已经覆盖了人耳通常能听到的范围。更高的数字并不自动意味着文件或设置听起来更好。';
+
+  @override
+  String get insightSampleRatesHow =>
+      '奈奎斯特–香农采样定理指出，只要采样率高于信号最高频率的两倍，带限信号就可以从采样中还原。在实际设备中，转换器需要在频带顶端使用滤波器；提高到 96 kHz 或 192 kHz 主要是给这些滤波器更多余量，而不是本身增加了可听见的内容。';
+
+  @override
+  String get insightSampleRatesPractice =>
+      '当播放路径支持时，可以保持源文件的采样率；为了方便，也可以让输出匹配设备支持的采样率。避免在采样率之间来回转换。比较不同采样率时，请先匹配音量，并确认对比的是否其实是不同的母带。';
+
+  @override
+  String get insightSampleRatesEvidence =>
+      '采样理论已经非常成熟；人耳对高频的敏感度会随年龄下降，也因人而异。受控聆听研究尚未证实更高采样率对普通播放具有普遍可闻的益处；滤波器设计和母带处理往往能解释更多差异。';
+
+  @override
+  String get insightBitDepthTitle => '位深';
+
+  @override
+  String get insightBitDepthShort =>
+      '位深决定每个采样的精度，也决定可用的动态范围。对大多数聆听来说 16 位已经足够，24 位则为录音、混音和安静段落提供更多余量。';
+
+  @override
+  String get insightBitDepthHow =>
+      '每增加一位，理论动态范围约增加 6 dB。16 位信号的最响与最轻可表示电平之间大约有 96 dB；24 位约为 144 dB，但实际设备的噪声底通常会限制最终能达到的范围。';
+
+  @override
+  String get insightBitDepthPractice =>
+      '如果你有 24 位源文件，可以保留它们，尤其是动态范围较宽或后续处理可能改变增益的录音。在安静环境下聆听时，房间、耳机和放大器带来的实际噪声通常比文件最后几位更重要；把音量调到舒适程度即可。';
+
+  @override
+  String get insightBitDepthEvidence =>
+      '量化和抖动是数字音频设计中成熟且清楚的部分，标准格式也精确定义了 16 位和 24 位 PCM。理论数值是固定的；它们之间的听感差异取决于噪声底、增益分配和聆听音量，而不只取决于位深。';
+
+  @override
+  String get insightEqTitle => '均衡器与 DSP';
+
+  @override
+  String get insightEqShort =>
+      '均衡器和其他 DSP 工具可以按你的耳机、房间或喜好调整声音。使用得当时，它们能改善聆听体验；它们是工具，并不代表播放被妥协了。';
+
+  @override
+  String get insightEqHow =>
+      '参数均衡器按频段调整电平；动态处理随时间改变增益；卷积则加入测量得到的空间或校正响应。每种处理都会以可控的方式改变信号，这在开启处理时是预期之中的。';
+
+  @override
+  String get insightEqPractice =>
+      '小步调整，先削减宽泛的峰值，再考虑窄带提升，并降低前级增益以防削波。想走未经处理的路径或排查问题时，可以绕过这些处理。最合适的设置，是听起来顺耳并且能保护听力的那个。';
+
+  @override
+  String get insightEqEvidence =>
+      '滤波器设计、均衡和卷积都是有成熟理论基础、行为可预测的音频工程技术。盲听比较和入耳测量表明，偏好会因听众、换能器和录音而异，并不存在适合所有设备的通用目标曲线。';
+
+  @override
+  String get insightBluetoothTitle => '蓝牙编解码器';
+
+  @override
+  String get insightBluetoothShort =>
+      '蓝牙音频会为了无线传输重新编码并压缩音乐。编码格式、手机与耳机的支持情况、信号环境和具体实现都会影响体验，往往比单一的编码器名称更重要。';
+
+  @override
+  String get insightBluetoothHow =>
+      '蓝牙传输的是压缩码流，通常还会把链路同步到固定采样率。SBC、AAC、aptX 和 LDAC 等有损编码在码率和算法上有所不同；连接质量不佳时，可能会发生重新编码、断音，或退回到较低的模式。';
+
+  @override
+  String get insightBluetoothPractice =>
+      '确认手机和耳机双方实际支持什么，让设备保持较近距离，并把编码器选择看作多个因素之一。稳定连接配合实现良好的编码器，往往比在弱信号下勉强使用高码率模式更可靠。蓝牙音频经过压缩，因此不具备有线意义上的位完美。';
+
+  @override
+  String get insightBluetoothEvidence =>
+      '编码器规范描述的是码率和编码行为，并不等于完整的听感结果。盲听测试和实际测量表明，表现取决于具体实现和使用条件；蓝牙技术联盟和编码器文档定义了格式，但并没有确立普遍的音质排名。';
+
+  @override
+  String get insightDacsTitle => 'DAC 与放大器';
+
+  @override
+  String get insightDacsShort =>
+      'DAC 把数字采样转换为模拟信号，放大器则为耳机提供所需的驱动功率。价格并不能可靠地反映可闻表现；让输出特性与耳机匹配更重要。';
+
+  @override
+  String get insightDacsHow =>
+      'DAC 在噪声、失真、时钟和输出滤波上各有差异；放大器则在功率、输出阻抗、噪声和增益上不同。搭配高灵敏度耳机时，过高的噪声或输出阻抗可能影响频响或带来嘶声；搭配较难驱动的耳机时，功率不足可能限制动态和余量。';
+
+  @override
+  String get insightDacsPractice =>
+      '为你的耳机选择足够且干净的功率，把增益和音量控制在合理范围，并在对比设备时仔细匹配音量。透明可靠的前端通常是很好的基础。看可靠的规格或测量结果，而不是只凭价格或外观判断。';
+
+  @override
+  String get insightDacsEvidence =>
+      '输出阻抗、失真和电平的音频工程标准与测量方法都已很成熟。盲听测试经常发现，性能合格且音量匹配的设备之间很难区分；仍存在的差异取决于换能器、输出条件及它们的相互作用，而不是价格。';
+
+  @override
+  String get insightDsdTitle => 'DSD 与 PCM';
+
+  @override
+  String get insightDsdShort =>
+      'DSD 和 PCM 是表示数字音频的两种方式。两者都不能保证听起来更好；录音、母带处理和播放链路比格式标签更重要。';
+
+  @override
+  String get insightDsdHow =>
+      'PCM 以固定采样率和位深保存测量得到的采样值。DSD 使用极高采样率的 1 位 sigma-delta 调制，并把量化噪声推向超声波频段。DSD64 的基础采样率低于许多 PCM 发行格式，更高的 DSD 速率则增加带宽和数据量。';
+
+  @override
+  String get insightDsdPractice =>
+      'Flick 可以把原生 DSD 直接传给受支持的 USB DAC，或在设备支持时使用 DoP（PCM 封装 DSD）；某些路径需要转换为 PCM。选择你的设备能够稳定处理的路径，也不要仅凭格式就认定同一母版的 DSD 版本会与 PCM 听起来不同。';
+
+  @override
+  String get insightDsdEvidence =>
+      '这些格式及其噪声整形行为都有明确的数学描述。比较时必须考虑母带、转换和滤波器；并非所有 DAC 都原生支持 DSD，DSD 转 PCM 是常见的兼容步骤，而不是缺陷。';
+
+  @override
+  String get insightLoudnessTitle => '响度偏差';
+
+  @override
+  String get insightLoudnessShort =>
+      '在两个录音其他方面相近时，更响的那个通常一开始会显得更好听。匹配响度是让比较更公平、同时保护听力的最简单方法。';
+
+  @override
+  String get insightLoudnessHow =>
+      '人耳对不同频率和不同声压级的敏感度并不相同，而且耳朵的响应会随响度变化。很小的电平差异可能被感知为细节更清晰或低频更足，这就是为什么没有对齐音量的比较往往偏向更响的一方。';
+
+  @override
+  String get insightLoudnessPractice =>
+      '比较格式、设备或均衡设置之前，先用耳朵或测量工具匹配响度，并快速切换对比。如果对日常聆听有帮助，可以使用回放增益或响度归一化，但要知道它改变的是增益，并不会改变音频路径的处理状态。整体音量保持舒适即可。';
+
+  @override
+  String get insightLoudnessEvidence =>
+      '响度测量与归一化在 ITU-R BS.1770 和 EBU R128 中有标准定义，描述了如何测量感知响度和节目响度。聆听研究一再表明，电平差异会影响偏好，因此匹配音量的盲听比较是音频评估的标准做法。';
+
+  @override
+  String get listeningLab => '聆听实验室';
+
+  @override
+  String get labSubtitle => '用设备上的音乐做受控的聆听小实验，并阅读中立的说明。';
+
+  @override
+  String get labIntro =>
+      '从曲库中选择一首歌，仔细听辨一处受控的差异。Flick 会以相同的输出采样率准备两个版本，在相同的采样位置切换，并让比较保持中立。';
+
+  @override
+  String get labFileA => '版本 A';
+
+  @override
+  String get labFileB => '版本 B';
+
+  @override
+  String get labStartSeconds => '开始时间（秒）';
+
+  @override
+  String get labLength => '片段长度';
+
+  @override
+  String labSeconds(int seconds) {
+    return '$seconds 秒';
+  }
+
+  @override
+  String get labPrepare => '准备对比';
+
+  @override
+  String get labPreparing => '正在解码并匹配响度…';
+
+  @override
+  String get labStartTest => '开始 ABX 测试';
+
+  @override
+  String get labReadyTitle => '对比已准备好';
+
+  @override
+  String get labReadyDetail =>
+      '两个版本以相同的采样率解码，并使用相同的播放路径。较响的版本会被降低音量以匹配较轻的版本，不会提升音量。';
+
+  @override
+  String get labChangeFiles => '更换文件';
+
+  @override
+  String labTrialLabel(int trial, int total) {
+    return '第 $trial 轮，共 $total 轮';
+  }
+
+  @override
+  String get labTestHint => '随时在 A、B 和 X 之间自由切换。每一轮 X 都会随机对应 A 或 B。';
+
+  @override
+  String get labListenHint => '回答前可以随意重播这段音频。';
+
+  @override
+  String get labButtonA => 'A';
+
+  @override
+  String get labButtonB => 'B';
+
+  @override
+  String get labButtonX => 'X';
+
+  @override
+  String get labReplay => '重播片段';
+
+  @override
+  String get labAnswerPrompt => 'X 是哪一个版本？';
+
+  @override
+  String get labXWasA => 'X 是 A';
+
+  @override
+  String get labXWasB => 'X 是 B';
+
+  @override
+  String get labNextTrial => '下一轮';
+
+  @override
+  String get labTrialAnswered => '答案已记录。全部十轮结束后会显示结果。';
+
+  @override
+  String labResultIdentified(int identified, int total) {
+    return '你在 $total 个样本中识别出了 $identified 个。';
+  }
+
+  @override
+  String get labResultStrong =>
+      '在这组条件下，这是你能够听出差异的有力证据。它只描述这段音频和当前设置，并不代表你一般的听力水平。';
+
+  @override
+  String get labResultMixed => '这提示你有时可能注意到了差异，但十轮测试的证据有限。你可以重复测试或换一段音频。';
+
+  @override
+  String get labResultNoStrong => '这并不能有力地证明你在这组条件下能区分这两个版本。选择你更喜欢的那一个就好。';
+
+  @override
+  String get labResultNote => '这是一次教育性演示，不是听力测试。不会保存分数。';
+
+  @override
+  String get labTryAnother => '再试一组对比';
+
+  @override
+  String get labDone => '完成';
+
+  @override
+  String get labErrorAudioBusy => '开始聆听实验室前，请先停止投屏或其他音频共享。';
+
+  @override
+  String get labErrorUnsupported => '聆听实验室暂不支持此文件。请选择标准的无损或有损文件。';
+
+  @override
+  String get labErrorPrepare => '无法准备这组对比。请检查文件和片段长度后重试。';
+
+  @override
+  String get labErrorPlayback => '无法开始播放这组对比。';
+
+  @override
+  String get labErrorAnswer => '无法保存该答案，请重试。';
+
+  @override
+  String get labModeSong => '用一首歌做实验';
+
+  @override
+  String get labModeVersions => '比较两个版本';
+
+  @override
+  String get labSong => '歌曲';
+
+  @override
+  String get labChooseSong => '选择歌曲';
+
+  @override
+  String get labChangeSong => '更换歌曲';
+
+  @override
+  String get labPickSongTitle => '从曲库中选择';
+
+  @override
+  String get labSongSearchHint => '搜索歌曲、艺术家或专辑';
+
+  @override
+  String get labSongSearchEmpty => '没有匹配的歌曲';
+
+  @override
+  String get labLibraryEmpty => '曲库中还没有歌曲。';
+
+  @override
+  String get labSongUnavailableNetwork => '聆听实验室无法离线使用网络歌曲。';
+
+  @override
+  String get labSongUnavailableDsd => '聆听实验室暂不支持 DSD 文件。';
+
+  @override
+  String get labSongUnavailableWavPack => '聆听实验室暂不支持 WavPack 文件。';
+
+  @override
+  String get labSongUnavailableMissing => '这首歌没有可打开的本地文件。';
+
+  @override
+  String get labExperiment => '实验';
+
+  @override
+  String get labExperimentLossy => '有损压缩';
+
+  @override
+  String get labExperimentLossyDesc => '用 Opus 编码其中一个版本，再与原版比较。';
+
+  @override
+  String get labExperimentSampleRate => '采样率';
+
+  @override
+  String get labExperimentSampleRateDesc => '将其中一个版本重采样到较低的采样率，再转换回输出采样率。';
+
+  @override
+  String get labExperimentBitDepth => '位深';
+
+  @override
+  String get labExperimentBitDepthDesc => '用抖动将其中一个版本降到较少的位数。';
+
+  @override
+  String get labExperimentEq => '轻微低频提升';
+
+  @override
+  String get labExperimentEqDesc => '将原版与一个细微的低频提升版本进行比较。';
+
+  @override
+  String get labExperimentLoudness => '响度偏差';
+
+  @override
+  String get labExperimentLoudnessDesc => '让其中一个版本更轻，留意自己更喜欢哪一个。';
+
+  @override
+  String get labExperimentUnavailable => '此歌曲不可用';
+
+  @override
+  String get labUnavailableLossy => '此实验需要无损源文件。';
+
+  @override
+  String get labUnavailableSampleRate => '这首歌没有已知的更高采样率可供降低。';
+
+  @override
+  String get labUnavailableBitDepth => '这首歌没有已知的位深可供降低。';
+
+  @override
+  String get labBitrate => '比特率';
+
+  @override
+  String get labSampleRateSetting => '目标采样率';
+
+  @override
+  String get labBitDepthSetting => '目标位深';
+
+  @override
+  String get labEqSetting => '提升量';
+
+  @override
+  String get labLoudnessSetting => '电平差';
+
+  @override
+  String labKbps(int kbps) {
+    return '$kbps kbps';
+  }
+
+  @override
+  String labKhz(String rate) {
+    return '$rate kHz';
+  }
+
+  @override
+  String labBits(int bits) {
+    return '$bits 位';
+  }
+
+  @override
+  String labDb(int db) {
+    return '$db dB';
+  }
+
+  @override
+  String get labStartPosition => '开始位置';
+
+  @override
+  String get labPreview => '试听';
+
+  @override
+  String get labPreviewA => '播放 A';
+
+  @override
+  String get labPreviewB => '播放 B';
+
+  @override
+  String get labPreviewStop => '停止试听';
+
+  @override
+  String get labStartPreference => '开始偏好试听';
+
+  @override
+  String get labPreferenceHint => '按自己的意愿多次试听 A 和 B，然后选择更喜欢的一个。没有正确答案。';
+
+  @override
+  String get labPreferA => '更喜欢 A';
+
+  @override
+  String get labPreferB => '更喜欢 B';
+
+  @override
+  String labPreferenceResult(String choice) {
+    return '你更喜欢 $choice。';
+  }
+
+  @override
+  String labPreferenceReveal(int db) {
+    return '保持中立地说：A 是原版，B 被降低了 $db dB。更响的声音一开始往往更好听，这就是为何匹配响度很重要。';
+  }
+
+  @override
+  String get labWhatCompared => '比较了什么';
+
+  @override
+  String get labOriginal => 'A — 原版';
+
+  @override
+  String get labTransformed => 'B — 对比版本';
+
+  @override
+  String labLoudnessMatched(String lufs) {
+    return '两个版本已匹配到相同的响度（约 $lufs LUFS）。';
+  }
+
+  @override
+  String labLoudnessBiasInfo(int db) {
+    return '此实验没有匹配响度；B 被故意降低了 $db dB。';
+  }
+
+  @override
+  String get labOpenInsight => '阅读相关见解';
+
+  @override
+  String get labErrorParameter => '当前输出采样率下无法使用此设置。请换一个值后重试。';
+
+  @override
+  String get labErrorNetwork => '聆听实验室无法离线使用网络歌曲。';
+
+  @override
+  String get labErrorFile => '无法打开这首歌的本地文件。';
+
+  @override
+  String get labUseLibrary => '从曲库中选择';
+
+  @override
+  String get labPickFileFromDevice => '从设备中选择文件';
+
+  @override
+  String get labSuggestedVersions => '曲库中可能的其他版本';
+
+  @override
+  String get labExperimentWithSong => '在聆听实验室中做实验';
 }

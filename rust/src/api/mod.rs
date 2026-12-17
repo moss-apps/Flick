@@ -1,6 +1,7 @@
 pub mod alac_converter_api;
 pub mod audio_analysis;
 pub mod audio_api;
+pub mod lab_api;
 pub mod logging;
 pub mod metadata_editor;
 pub mod replaygain;

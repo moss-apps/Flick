@@ -90,11 +90,12 @@ void main() {
           case 'itunes.apple.com':
             return _json({
               'results': [
-                for (final title in ['他', '月', '月'])
+                for (final entry in [('他', '别的'), ('月', '星'), ('月', '星')])
                   {
-                    'collectionName': title,
+                    'collectionName': entry.$1,
+                    'artistName': entry.$2,
                     'artworkUrl100':
-                        'https://example.org/${title == "月" ? "z" : "a"}',
+                        'https://example.org/${entry.$1 == "月" ? "z" : "a"}/100x100bb.jpg',
                   },
               ],
             });
@@ -116,7 +117,7 @@ void main() {
     );
     final done = search();
     await first.future;
-    expect(snapshots.single.map((c) => c.title), ['月', '他']);
+    expect(snapshots.single.map((c) => c.title), ['月']);
     slow.complete(
       _json({
         'data': [
@@ -132,7 +133,7 @@ void main() {
     expect(snapshots.last.first.sourceLabel, 'Deezer');
     snapshots.clear();
     final refresh = search();
-    expect(snapshots.single, hasLength(3));
+    expect(snapshots.single, hasLength(2));
     await refresh;
   });
 
@@ -199,6 +200,312 @@ void main() {
     );
     expect(results.single.title, 'Album');
   });
+
+  test(
+    'prioritizes exact album and artist and discards unrelated covers',
+    () async {
+      final service = AlbumArtImportService(
+        songRepository: _Songs(),
+        client: MockClient((request) async {
+          if (request.url.host == 'itunes.apple.com') {
+            return _json({
+              'results': [
+                {
+                  'collectionName': 'After Hours',
+                  'artistName': 'Cover Band',
+                  'artworkUrl100': 'https://example.org/wrong-artist',
+                },
+                {
+                  'collectionName': 'Starboy',
+                  'artistName': 'The Weeknd',
+                  'artworkUrl100': 'https://example.org/wrong-album',
+                },
+                {
+                  'collectionName': 'After Hours',
+                  'artistName': 'The Weeknd',
+                  'artworkUrl100': 'https://example.org/exact',
+                  'releaseDate': '2020-03-20',
+                },
+                {
+                  'collectionName': 'Random',
+                  'artistName': 'Nobody',
+                  'artworkUrl100': 'https://example.org/unrelated',
+                },
+              ],
+            });
+          }
+          return _json({
+            'data': [],
+            'results': [],
+            'release-groups': [],
+            'releases': [],
+          });
+        }),
+      );
+      final results = <AlbumArtCandidate>[];
+      await service.searchOnlineCandidates(
+        album: 'After Hours',
+        artist: 'The Weeknd',
+        title: 'Blinding Lights',
+        year: 2020,
+        isCurrent: () => true,
+        onResults: results.addAll,
+      );
+      expect(results.map((c) => c.imageUrl), [
+        'https://example.org/exact',
+        isNot('https://example.org/unrelated'),
+        isNot('https://example.org/unrelated'),
+      ]);
+      expect(results.first.matchQuality, AlbumArtMatchQuality.exact);
+      expect(
+        results
+            .skip(1)
+            .every((c) => c.matchQuality == AlbumArtMatchQuality.broader),
+        isTrue,
+      );
+      expect(results.any((c) => c.imageUrl.contains('unrelated')), isFalse);
+    },
+  );
+
+  test(
+    'normalizes deluxe editions, accents, featured artists and release type',
+    () async {
+      final service = AlbumArtImportService(
+        songRepository: _Songs(),
+        client: MockClient((request) async {
+          if (request.url.host == 'itunes.apple.com') {
+            final term = request.url.queryParameters['term'] ?? '';
+            if (term == 'Déjà Vu Beyoncé') {
+              return _json({
+                'results': [
+                  {
+                    'collectionName': 'Deja Vu',
+                    'artistName': 'Beyonce',
+                    'artworkUrl100': 'https://example.org/standard',
+                  },
+                  {
+                    'collectionName': 'Deja Vu (Deluxe Edition)',
+                    'artistName': 'Beyoncé',
+                    'artworkUrl100': 'https://example.org/deluxe',
+                  },
+                  {
+                    'collectionName': 'Deja Vu (Remastered)',
+                    'artistName': 'Beyonce',
+                    'artworkUrl100': 'https://example.org/remaster',
+                  },
+                  {
+                    'collectionName': 'Other Album',
+                    'artistName': 'Beyonce',
+                    'artworkUrl100': 'https://example.org/other-album',
+                  },
+                ],
+              });
+            }
+            return _json({'results': []});
+          }
+          return _json({
+            'data': [],
+            'results': [],
+            'release-groups': [],
+            'releases': [],
+          });
+        }),
+      );
+      final results = <AlbumArtCandidate>[];
+      await service.searchOnlineCandidates(
+        album: 'Déjà Vu (Deluxe Edition)',
+        artist: 'Beyoncé feat. Guest',
+        isCurrent: () => true,
+        onResults: results.addAll,
+      );
+      expect(results.first.imageUrl, 'https://example.org/deluxe');
+      expect(results.first.matchQuality, AlbumArtMatchQuality.exact);
+      expect(results.first.title, 'Deja Vu (Deluxe Edition)');
+      expect(
+        results
+            .where((c) => c.title.startsWith('Deja Vu'))
+            .every(
+              (c) =>
+                  c.matchQuality == AlbumArtMatchQuality.exact ||
+                  c.matchQuality == AlbumArtMatchQuality.edition,
+            ),
+        isTrue,
+      );
+      expect(results.any((c) => c.title == 'Other Album'), isTrue);
+      expect(results.last.matchQuality, AlbumArtMatchQuality.broader);
+    },
+  );
+
+  test(
+    'track lookup recovers artwork when local album metadata is wrong',
+    () async {
+      final service = AlbumArtImportService(
+        songRepository: _Songs(),
+        client: MockClient((request) async {
+          if (request.url.host == 'itunes.apple.com') {
+            if (request.url.queryParameters['entity'] == 'song') {
+              return _json({
+                'results': [
+                  {
+                    'trackName': 'Blinding Lights',
+                    'collectionName': 'After Hours',
+                    'artistName': 'The Weeknd',
+                    'artworkUrl100': 'https://example.org/from-track',
+                  },
+                  {
+                    'trackName': 'Different Song',
+                    'collectionName': 'Wrong Result',
+                    'artistName': 'The Weeknd',
+                    'artworkUrl100': 'https://example.org/wrong-track',
+                  },
+                ],
+              });
+            }
+            return _json({'results': []});
+          }
+          return _json({
+            'data': [],
+            'results': [],
+            'release-groups': [],
+            'releases': [],
+          });
+        }),
+      );
+      final results = <AlbumArtCandidate>[];
+      await service.searchOnlineCandidates(
+        album: 'Wrong Album',
+        artist: 'The Weeknd',
+        title: 'Blinding Lights',
+        isCurrent: () => true,
+        onResults: results.addAll,
+      );
+      expect(results.single.imageUrl, 'https://example.org/from-track');
+      expect(results.single.title, 'After Hours');
+      expect(results.single.matchQuality, AlbumArtMatchQuality.exact);
+    },
+  );
+
+  test('deduplicates equivalent Deezer artwork at different sizes', () async {
+    final service = AlbumArtImportService(
+      songRepository: _Songs(),
+      client: MockClient((request) async {
+        if (request.url.host == 'api.deezer.com') {
+          return _json({
+            'data': [
+              {
+                'title': 'Album',
+                'artist': {'name': 'Artist'},
+                'cover_big':
+                    'https://e-cdns-images.dzcdn.net/images/cover/abc/500x500-000000-80-0-0.jpg',
+              },
+              {
+                'title': 'Album',
+                'artist': {'name': 'Artist'},
+                'cover_big':
+                    'https://e-cdns-images.dzcdn.net/images/cover/abc/1000x1000-000000-80-0-0.jpg',
+              },
+            ],
+          });
+        }
+        return _json({'results': [], 'release-groups': [], 'releases': []});
+      }),
+    );
+    final results = <AlbumArtCandidate>[];
+    await service.searchOnlineCandidates(
+      album: 'Album',
+      artist: 'Artist',
+      isCurrent: () => true,
+      onResults: results.addAll,
+    );
+    expect(results, hasLength(1));
+  });
+
+  test(
+    'uses release year as a secondary signal for otherwise equal matches',
+    () async {
+      final service = AlbumArtImportService(
+        songRepository: _Songs(),
+        client: MockClient((request) async {
+          if (request.url.host == 'itunes.apple.com') {
+            return _json({
+              'results': [
+                {
+                  'collectionName': 'Album',
+                  'artistName': 'Artist',
+                  'releaseDate': '2020-01-01',
+                  'artworkUrl100': 'https://example.org/newer',
+                },
+                {
+                  'collectionName': 'Album',
+                  'artistName': 'Artist',
+                  'releaseDate': '2018-01-01',
+                  'artworkUrl100': 'https://example.org/matching-year',
+                },
+              ],
+            });
+          }
+          return _json({
+            'data': [],
+            'results': [],
+            'release-groups': [],
+            'releases': [],
+          });
+        }),
+      );
+      final results = <AlbumArtCandidate>[];
+      await service.searchOnlineCandidates(
+        album: 'Album',
+        artist: 'Artist',
+        year: 2018,
+        isCurrent: () => true,
+        onResults: results.addAll,
+      );
+      expect(results.first.imageUrl, 'https://example.org/matching-year');
+    },
+  );
+
+  test(
+    'track artist recovers compilation covers labeled Various Artists',
+    () async {
+      final service = AlbumArtImportService(
+        songRepository: _Songs(),
+        client: MockClient((request) async {
+          if (request.url.host == 'itunes.apple.com') {
+            if (request.url.queryParameters['entity'] == 'song') {
+              return _json({
+                'results': [
+                  {
+                    'trackName': 'Compilation Track',
+                    'collectionName': 'NOW 100',
+                    'artistName': 'Hit Maker',
+                    'artworkUrl100': 'https://example.org/compilation',
+                  },
+                ],
+              });
+            }
+            return _json({'results': []});
+          }
+          return _json({
+            'data': [],
+            'results': [],
+            'release-groups': [],
+            'releases': [],
+          });
+        }),
+      );
+      final results = <AlbumArtCandidate>[];
+      await service.searchOnlineCandidates(
+        album: 'NOW 100',
+        artist: 'Various Artists',
+        title: 'Compilation Track',
+        trackArtist: 'Hit Maker',
+        isCurrent: () => true,
+        onResults: results.addAll,
+      );
+      expect(results.single.title, 'NOW 100');
+      expect(results.single.matchQuality, AlbumArtMatchQuality.exact);
+    },
+  );
 
   test(
     'replacing and rolling back preserves shared artwork across scopes',

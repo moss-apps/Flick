@@ -77,6 +77,11 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView> {
   bool _following = true;
   Timer? _followResumeTimer;
   bool _needsInitialJump = true;
+  final Stopwatch _clock = Stopwatch()..start();
+  int _lastActiveChangeMs = -1000000;
+  bool _autoScrolling = false;
+  bool _scrollCorrectionScheduled = false;
+  int _scrollAnimationId = 0;
 
   ValueNotifier<Duration> get _positionNotifier =>
       widget.positionNotifier ?? widget.playerService.positionNotifier;
@@ -114,6 +119,7 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView> {
     _followResumeTimer?.cancel();
     _positionNotifier.removeListener(_onPositionChanged);
     _scrollController.dispose();
+    _clock.stop();
     super.dispose();
   }
 
@@ -197,7 +203,14 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView> {
       );
       active.add(
         28 +
-            _estimateTextHeight(line.text, 22, 1.18, 3, textWidth) +
+            _estimateTextHeight(
+              line.text,
+              22,
+              1.18,
+              2,
+              textWidth,
+              fontWeight: FontWeight.w700,
+            ) +
             romanActive,
       );
     }
@@ -244,8 +257,9 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView> {
     double fontSize,
     double heightFactor,
     int maxLines,
-    double maxWidth,
-  ) {
+    double maxWidth, {
+    FontWeight fontWeight = FontWeight.w500,
+  }) {
     final painter = TextPainter(
       text: TextSpan(
         text: text,
@@ -254,7 +268,7 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView> {
           fontFamilyFallback: AppTheme.fontFamilyFallback,
           fontSize: fontSize,
           height: heightFactor,
-          fontWeight: maxLines == 3 ? FontWeight.w700 : FontWeight.w500,
+          fontWeight: fontWeight,
         ),
       ),
       textDirection: TextDirection.ltr,
@@ -297,21 +311,34 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView> {
     }
     _measuredHeights[index] = height;
     _recomputeTops();
-    if (_following && _scrollController.hasClients) {
+    _scheduleScrollCorrection();
+  }
+
+  void _scheduleScrollCorrection() {
+    if (_scrollCorrectionScheduled || !mounted) return;
+    _scrollCorrectionScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _scrollCorrectionScheduled = false;
+      if (!mounted || !_following || !_scrollController.hasClients) return;
+      if (_autoScrolling) return;
       final target = _targetFor(_activeLineIndex);
-      if (target != null &&
-          (target - _scrollController.offset).abs() > _correctionMinDeltaPx) {
-        _animateToActiveLine();
+      if (target == null) return;
+      if ((target - _scrollController.offset).abs() > _correctionMinDeltaPx) {
+        _animateToActiveLine(correction: true);
       }
-    }
+    });
   }
 
   void _setActiveIndex(int index) {
     if (index == _activeLineIndex) return;
+    final hadActiveLine = _activeLineIndex >= 0;
     if (_activeLineIndex >= 0 && _activeLineIndex < _measuredHeights.length) {
       _measuredHeights[_activeLineIndex] = null;
     }
     _activeLineIndex = index;
+    if (hadActiveLine) {
+      _lastActiveChangeMs = _clock.elapsedMilliseconds;
+    }
     if (index >= 0 && index < _measuredHeights.length) {
       _measuredHeights[index] = null;
     }
@@ -333,25 +360,61 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView> {
     return (center - anchorPx).clamp(0.0, position.maxScrollExtent);
   }
 
-  void _animateToActiveLine({bool immediate = false}) {
+  int _lineDurationMs(int index) {
+    if (index < 0 || index >= widget.lyrics.lines.length) return 5000;
+    final start = widget.lyrics.lines[index].timestamp;
+    final end = index + 1 < widget.lyrics.lines.length
+        ? widget.lyrics.lines[index + 1].timestamp
+        : start + const Duration(seconds: 5);
+    final durationMs = (end - start).inMilliseconds;
+    return durationMs > 200 ? durationMs : 5000;
+  }
+
+  void _animateToActiveLine({bool immediate = false, bool correction = false}) {
     if (!_scrollController.hasClients) return;
     final target = _targetFor(_activeLineIndex);
     if (target == null) return;
     final distance = (target - _scrollController.offset).abs();
-    final durationMs = immediate
-        ? 350
-        : (250 + distance * 0.6).clamp(250, 600).round();
-    _scrollController
-        .animateTo(
-          target,
-          duration: Duration(milliseconds: durationMs),
-          curve: Curves.easeOutCubic,
-        )
-        .catchError((_) {});
+    if (correction && distance <= _correctionMinDeltaPx) return;
+    if (!correction && distance <= _measureEpsilonPx) return;
+
+    int durationMs;
+    if (immediate) {
+      durationMs = 320;
+    } else if (correction) {
+      durationMs = (90 + distance * 1.2).clamp(90, 170).round();
+    } else {
+      final base = (280 + distance * 0.45).clamp(280, 520).round();
+      final lineCap = (_lineDurationMs(_activeLineIndex) * 0.65)
+          .clamp(120, 600)
+          .round();
+      durationMs = base < lineCap ? base : lineCap;
+      final sinceSwitch = _clock.elapsedMilliseconds - _lastActiveChangeMs;
+      if (sinceSwitch >= 0 && sinceSwitch < 450) {
+        durationMs = durationMs.clamp(120, 240);
+      }
+    }
+
+    final animationId = ++_scrollAnimationId;
+    _autoScrolling = true;
+    final animation = _scrollController.animateTo(
+      target,
+      duration: Duration(milliseconds: durationMs),
+      curve: Curves.easeOutCubic,
+    );
+    unawaited(
+      animation.then<void>((_) {}, onError: (_) {}).whenComplete(() {
+        if (!mounted || animationId != _scrollAnimationId) return;
+        _autoScrolling = false;
+        _scheduleScrollCorrection();
+      }),
+    );
   }
 
   void _jumpToActiveLine() {
     if (!_scrollController.hasClients) return;
+    _scrollAnimationId++;
+    _autoScrolling = false;
     final target = _targetFor(_activeLineIndex);
     if (target == null) return;
     _scrollController.jumpTo(target);
@@ -439,6 +502,7 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView> {
     int index,
     LyricsAlignment alignment, {
     required bool karaokeEnabled,
+    required KaraokeEffect karaokeEffect,
     required bool romanizationEnabled,
   }) {
     final line = widget.lyrics.lines[index];
@@ -450,17 +514,21 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView> {
     final lyric = isActive && karaokeEnabled
         ? Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            child: KaraokeLyricLine(
-              playerService: widget.playerService,
-              lyricsService: widget.lyricsService,
-              lyrics: widget.lyrics,
-              lineIndex: index,
-              textAlign: alignment.textAlign,
-              style: _textStyle(true, 1),
-              sungColor: _sungColor,
-              unsungColor: Colors.white.withValues(alpha: 0.30),
-              positionNotifier: _positionNotifier,
-              active: widget.active,
+            child: RepaintBoundary(
+              child: KaraokeLyricLine(
+                playerService: widget.playerService,
+                lyricsService: widget.lyricsService,
+                lyrics: widget.lyrics,
+                lineIndex: index,
+                textAlign: alignment.textAlign,
+                style: _textStyle(true, 1),
+                sungColor: _sungColor,
+                unsungColor: Colors.white.withValues(alpha: 0.30),
+                effect: karaokeEffect,
+                maxLines: 2,
+                positionNotifier: _positionNotifier,
+                active: widget.active,
+              ),
             ),
           )
         : Padding(
@@ -517,6 +585,7 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView> {
 
     return _MeasuredLine(
       index: index,
+      isActive: isActive,
       onMeasured: _onLineMeasured,
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 6),
@@ -537,6 +606,7 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView> {
     final preferences = ref.watch(appPreferencesProvider);
     final alignment = resolveLyricsAlignment(preferences.lyricsTextAlign);
     final karaokeEnabled = preferences.karaokeEnabled;
+    final karaokeEffect = KaraokeEffect.fromStorage(preferences.karaokeEffect);
     final romanizationEnabled = preferences.lyricsRomanizationEnabled;
 
     return LayoutBuilder(
@@ -570,6 +640,7 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView> {
               index,
               alignment,
               karaokeEnabled: karaokeEnabled,
+              karaokeEffect: karaokeEffect,
               romanizationEnabled: romanizationEnabled,
             ),
           ),
@@ -583,11 +654,13 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView> {
 /// line geometry registry in sync with reality.
 class _MeasuredLine extends StatefulWidget {
   final int index;
+  final bool isActive;
   final void Function(int index, double height) onMeasured;
   final Widget child;
 
   const _MeasuredLine({
     required this.index,
+    required this.isActive,
     required this.onMeasured,
     required this.child,
   });
@@ -598,6 +671,15 @@ class _MeasuredLine extends StatefulWidget {
 
 class _MeasuredLineState extends State<_MeasuredLine> {
   double? _reported;
+
+  @override
+  void didUpdateWidget(covariant _MeasuredLine oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.isActive != widget.isActive ||
+        oldWidget.index != widget.index) {
+      _reported = null;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {

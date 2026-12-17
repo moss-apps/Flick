@@ -230,7 +230,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get lockScreenVisualizerOpenFailed =>
-      'Impossible d’ouvrir. Gardez Flick déverrouillé, utilisez le PCM Standard ou Haute qualité, et autorisez l’accès au microphone si demandé.';
+      'Impossible d’ouvrir. Gardez Flick déverrouillé, utilisez le PCM Standard ou du moteur audio Flick et autorisez l’accès au micro si demandé.';
 
   @override
   String get lockScreenVisualizerSimulatedTitle => 'AOD simulé (expérimental)';
@@ -345,7 +345,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get tourDspBody =>
-      'L’égaliseur et les autres outils DSP sont facultatifs. Le traitement modifie le signal et peut entrer en conflit avec les objectifs bit-perfect. Explorez les commandes sans rien activer et consultez le manuel avant de modifier votre chemin audio.';
+      'L’égaliseur et les autres outils DSP sont facultatifs. Le traitement modifie le signal et est contourné en mode bit-perfect. Explorez les contrôles sans rien activer et ajustez selon vos goûts.';
 
   @override
   String get tourNotNow => 'Pas maintenant';
@@ -698,7 +698,8 @@ class AppLocalizationsFr extends AppLocalizations {
       'Ajoute un pré-entraînement et capture les pics par rapport à un plafond de sortie final.';
 
   @override
-  String get adjustAudioFrequencies => 'Ajuster les fréquences audio';
+  String get adjustAudioFrequencies =>
+      'Ajustez le son à vos écouteurs, votre audition et vos préférences';
 
   @override
   String get adjustPlaybackSpeed05x =>
@@ -1236,6 +1237,77 @@ class AppLocalizationsFr extends AppLocalizations {
   String get audioFormatIsDisabled => 'Le format audio est désactivé';
 
   @override
+  String get audioPathSummaryTitle => 'Votre chemin audio';
+
+  @override
+  String get audioPathProcessing => 'Traitement';
+
+  @override
+  String get audioProcessingBypassed => 'Traitements pris en charge contournés';
+
+  @override
+  String get audioProcessingResampling => 'Rééchantillonnage actif';
+
+  @override
+  String get audioProcessingDsdToPcm => 'DSD converti en PCM';
+
+  @override
+  String get audioProcessingFallback => 'Chemin de repli actif';
+
+  @override
+  String get audioProcessingNotReported => 'Non signalé par ce chemin';
+
+  @override
+  String get pcmConversion => 'Conversion en PCM';
+
+  @override
+  String get audioPathChecksIncomplete =>
+      'Vérifications de lecture incomplètes';
+
+  @override
+  String get audioPathExplanationDirectUsbPassed =>
+      'La lecture USB directe est active. Les vérifications réussies couvrent la configuration, le verrouillage format/horloge, la santé de la charge utile et la continuité du transport — pas l’identité octet par octet entre la source et le câble.';
+
+  @override
+  String get audioPathExplanationDirectUsbIncomplete =>
+      'Le chemin USB direct est sélectionné, mais toutes les vérifications de lecture n’ont pas réussi. Les détails ci-dessous montrent ce qui a été observé.';
+
+  @override
+  String get audioPathExplanationResampling =>
+      'Ce chemin rééchantillonne le morceau. Le rééchantillonnage peut être intentionnel, mais ce flux n’est pas bit-perfect.';
+
+  @override
+  String get audioPathExplanationDsdNative =>
+      'Le DSD natif est envoyé sur le chemin actif. Les vérifications réussies ne mesurent pas l’identité octet par octet entre la source et le câble.';
+
+  @override
+  String get audioPathExplanationDsdDop =>
+      'Le DSD est envoyé en DSD sur PCM (DoP). Les vérifications réussies ne mesurent pas l’identité octet par octet entre la source et le câble.';
+
+  @override
+  String get audioPathExplanationDsdToPcm =>
+      'Le DSD est converti en PCM pour ce chemin. Cela peut être nécessaire pour le multicanal ou la compatibilité de l’appareil.';
+
+  @override
+  String get audioPathExplanationFallback =>
+      'Flick utilise un chemin de sortie de repli. Les détails ci-dessous en expliquent la raison.';
+
+  @override
+  String get audioPathExplanationManaged =>
+      'Ce chemin est géré par Android ou l’appareil. Flick peut indiquer la configuration choisie, mais ces vérifications ne couvrent ni la santé de la charge utile USB ni l’identité octet par octet entre la source et le câble.';
+
+  @override
+  String get audioPathExplanationAndroidShared =>
+      'Ce chemin est géré par Android. Flick peut décrire la configuration choisie, mais ne peut ni observer la charge utile USB ni vérifier l’identité octet par octet entre la source et le câble.';
+
+  @override
+  String get audioPathExplanationNoDiagnostics =>
+      'Aucun diagnostic de lecture n’est encore disponible. Ce résumé se mettra à jour au début de la lecture.';
+
+  @override
+  String get audioPathChecksPassed => 'Vérifications réussies';
+
+  @override
   String get audioSignalPath => 'Chemin du signal audio';
 
   @override
@@ -1407,7 +1479,7 @@ class AppLocalizationsFr extends AppLocalizations {
       'Commandes d’équilibre, de tempo, d’amortissement, de filtre, de délais, de taille, de mixage et de répartition supplémentaire.';
 
   @override
-  String get balancedQualityAndStability => 'Qualité et stabilité équilibrées';
+  String get balancedQualityAndStability => 'Débit équilibré (660 kbps)';
 
   @override
   String get band => 'Bande';
@@ -1527,7 +1599,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get bitPerfect => 'BIT-PERFECT';
 
   @override
-  String get bitPerfect2 => 'Bit-perfect';
+  String get bitPerfect2 => 'Mode bit-perfect';
 
   @override
   String get bitPerfectCapsule => 'Capsule Bit-Perfect';
@@ -1537,11 +1609,11 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get bitPerfectDapInternalDisabledSoftware =>
-      'Bit-perfect (DAP interne) désactivé — effets logiciels actifs.';
+      'Bit-perfect (DAP interne) désactivé — le traitement de Flick est actif.';
 
   @override
   String get bitPerfectDapInternalEnabledAll =>
-      'Bit-perfect (DAP interne) activé — tous les DSP contournés.';
+      'Bit-perfect (DAP interne) activé — les traitements pris en charge sont contournés.';
 
   @override
   String get bitPerfectEnabledParametricEqIs =>
@@ -1565,7 +1637,7 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get bitPerfectVerified => 'Bit-perfect vérifié';
+  String get bitPerfectVerified => 'Vérifications de lecture réussies';
 
   @override
   String get verificationStage => 'Étape de vérification';
@@ -1728,7 +1800,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get bypassAllDspEqDynamicsCrossfade =>
-      'Contournez tous les DSP (EQ, dynamique, fondu enchaîné, vitesse) sur le chemin haute résolution interne natif du DAP. Désactivez l’utilisation des effets logiciels. La désactivation de Bit-perfect (USB DAC) désactive également cela.';
+      'Envoie l’audio pris en charge par le chemin interne natif du DAP sans l’EQ, la dynamique, le fondu enchaîné ni le traitement de vitesse de Flick. Désactivez cette option pour utiliser ces outils. Désactiver Bit-perfect (DAC USB) la désactive aussi.';
 
   @override
   String get byteInterleavedLrlrStream => 'Octets entrelacés : flux LRLR';
@@ -1857,7 +1929,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get changingSampleRateBitDepthOr =>
-      'La modification de la fréquence d’échantillonnage, de la profondeur de bits ou de la gestion des canaux peut rééchantillonner les chansons et affecter la qualité, la hauteur, la vitesse ou la stabilité de la lecture sur certains appareils.';
+      'Modifier la fréquence d’échantillonnage, la profondeur de bits ou la gestion des canaux peut rééchantillonner les chansons et affecter la hauteur, la vitesse ou la stabilité sur certains appareils.';
 
   @override
   String get channels => 'Chaînes';
@@ -3270,7 +3342,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get directLibusbIsochronousUsbEngineBest =>
-      'Moteur USB isochrone à libusb direct. Idéalement associé à Bit-perfect (USB DAC) pour une lecture externe vérifiée du DAC.';
+      'Moteur USB isochrone à libusb direct. Fonctionne avec Bit-perfect (DAC USB) pour envoyer l’audio pris en charge directement vers un DAC externe.';
 
   @override
   String get directUsb => 'USB direct';
@@ -3642,6 +3714,24 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get exactMatch => 'Correspondance exacte';
+
+  @override
+  String get bestMatches => 'Meilleures correspondances';
+
+  @override
+  String get otherEditions => 'Autres éditions';
+
+  @override
+  String get otherPossibleMatches => 'Autres correspondances possibles';
+
+  @override
+  String get showBroaderResults => 'Afficher d’autres résultats';
+
+  @override
+  String get hideBroaderResults => 'Masquer les autres résultats';
+
+  @override
+  String get noConfidentMatch => 'Aucune correspondance exacte trouvée';
 
   @override
   String get excludeTinyClipsPreviewsAndAccidental =>
@@ -4401,14 +4491,13 @@ class AppLocalizationsFr extends AppLocalizations {
   String get highPass => 'Passe-haut';
 
   @override
-  String get highQuality => 'Haute qualité';
+  String get highQuality => 'Moteur audio Flick';
 
   @override
-  String get highQualityEngine => 'Moteur de haute qualité';
+  String get highQualityEngine => 'Moteur audio Flick';
 
   @override
-  String get highQualityWidelySupported =>
-      'Haute qualité, largement pris en charge';
+  String get highQualityWidelySupported => 'Efficace, largement pris en charge';
 
   @override
   String get highResolutionAptx => 'AptX haute résolution';
@@ -4421,7 +4510,7 @@ class AppLocalizationsFr extends AppLocalizations {
       'Débit binaire le plus élevé (jusqu’à 990 kbps)';
 
   @override
-  String get highestQuality => 'Qualité la plus élevée';
+  String get highestQuality => 'Fréquence maximale prise en charge';
 
   @override
   String get historyCleared => 'Historique effacé';
@@ -4727,7 +4816,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get keepRelativeLevelsInsideEachAlbum =>
-      'Conserver les niveaux relatifs à l’intérieur de chaque album';
+      'Conservez les niveaux relatifs d’un album tout en réduisant les réglages de volume';
 
   @override
   String get keepTheSessionMovingOrHead =>
@@ -5162,7 +5251,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get losslessQualityPreservedDuringConversion =>
-      'Qualité sans perte préservée lors de la conversion';
+      'Données sans perte conservées pendant la conversion';
 
   @override
   String get low => 'Faible';
@@ -5175,7 +5264,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get lowFrequenciesOnly => 'Basses fréquences uniquement';
 
   @override
-  String get lowLatencyGoodQuality => 'Faible latence, bonne qualité';
+  String get lowLatencyGoodQuality => 'Faible latence, débit efficace';
 
   @override
   String get lowLatencyMode => 'Mode faible latence';
@@ -5355,7 +5444,7 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get maximumAudioQuality => 'Qualité audio maximale';
+  String get maximumAudioQuality => 'Débit LDAC le plus élevé (990 kbps)';
 
   @override
   String get maximumSmoothnessUsesMoreBattery =>
@@ -5980,7 +6069,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get normalizeEachTrackToMatchLoudness =>
-      'Normalisez chaque piste pour qu’elle corresponde au volume';
+      'Gardez une sonorité perçue plus régulière entre les morceaux et réduisez les réglages de volume';
 
   @override
   String get notAnAlacFile => 'Il ne s’agit pas d’un fichier ALAC';
@@ -6100,9 +6189,6 @@ class AppLocalizationsFr extends AppLocalizations {
       'Informations en ligne sur l’artiste et l’album';
 
   @override
-  String get onlineResults => 'Résultats en ligne';
-
-  @override
   String get onlyLibraryEntriesAreRemovedYour =>
       'Seules les entrées de la bibliothèque sont supprimées — vos fichiers audio restent sur le disque.';
 
@@ -6216,7 +6302,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get ourRustPoweredEngineCleanerSound =>
-      'Notre moteur propulsé par Rust. Un son plus pur et une lecture plus fluide — recommandé pour une écoute quotidienne.';
+      'Moteur basé sur Rust avec prise en charge du DSP et du fondu enchaîné. Adapté à une écoute quotidienne avec effets.';
 
   @override
   String get outlineTheMiniPlayer =>
@@ -6380,7 +6466,8 @@ class AppLocalizationsFr extends AppLocalizations {
   String get playAgain => 'Réécouter';
 
   @override
-  String get playAtTheRecordedLevel => 'Lire au niveau enregistré';
+  String get playAtTheRecordedLevel =>
+      'Conservez le niveau sonore enregistré sans ajustement';
 
   @override
   String get playBadges => 'Badges d’écoute';
@@ -7034,7 +7121,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get replaceAlbumNameWithAVerified =>
-      'Remplacez le nom de l’album par une capsule bit-perfect vérifiée lors de la diffusion en streaming bit-perfect';
+      'Remplace le nom de l’album par une capsule bit-perfect lorsque la sortie bit-perfect est active';
 
   @override
   String get replay => 'Bilan d’écoute';
@@ -8633,7 +8720,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get studioGradeOutputForExternalDacs =>
-      'Sortie de qualité studio pour DAC externes et amplis casque. Contourne le traitement audio du Android pour un son pur.';
+      'Sortie directe pour DAC externes et amplis casque. Contourne le traitement audio Android lorsque l’appareil connecté le prend en charge.';
 
   @override
   String get sub => 'Sous';
@@ -8858,7 +8945,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get theAudioEngineDeterminesHowYour =>
-      'Le moteur audio détermine la façon dont votre musique est jouée. Chaque option équilibre différemment la fiabilité, la qualité et la compatibilité.';
+      'Le moteur audio détermine la lecture de votre musique. Chaque option équilibre différemment fonctionnalités, compatibilité et fiabilité.';
 
   @override
   String get theIsochronousUsbEngineWillBe =>
@@ -9495,7 +9582,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get useTheVerifiedDirectUsbPath =>
-      'Utilisez le chemin USB direct vérifié et désactivez les commandes DSP logicielles qui interrompraient la lecture bit-perfect sur un USB DAC externe.';
+      'Contourne les traitements logiciels pris en charge et demande le chemin USB direct, afin de préserver le signal numérique d’origine pour un DAC externe.';
 
   @override
   String get userToken => 'Jeton utilisateur';
@@ -9531,7 +9618,7 @@ class AppLocalizationsFr extends AppLocalizations {
       'Verbose Dart, Rust et journaux de crash';
 
   @override
-  String get verified => 'Vérifié';
+  String get verified => 'Résultat des vérifications';
 
   @override
   String version(Object kAppVersion) {
@@ -9596,10 +9683,10 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get visualizerUnavailableBitPerfectBody =>
-      'Le mode bit-perfect envoie l’audio d’origine directement à votre DAC ; Flick n’a donc aucun flux traité à analyser. Passez au moteur haute qualité pour utiliser le visualiseur en direct.';
+      'Le mode bit-perfect contourne le traitement sur le chemin USB direct, il n’y a donc pas de flux traité à analyser. Passez au moteur audio Flick pour utiliser le visualiseur en direct.';
 
   @override
-  String get visualizerSwitchToHighQuality => 'Passer au moteur haute qualité';
+  String get visualizerSwitchToHighQuality => 'Passer au moteur audio Flick';
 
   @override
   String get visualizerKeepBitPerfect => 'Conserver le bit-perfect';
@@ -9609,7 +9696,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get visualizerSourceRustBody =>
-      'Calculé à partir du flux PCM du moteur haute qualité. Aucune autorisation microphone n’est nécessaire.';
+      'Calculé à partir du flux PCM du moteur audio Flick. Aucune autorisation de microphone n’est nécessaire.';
 
   @override
   String get visualizerSourceLiveAndroid => 'Source : direct (Android)';
@@ -9626,7 +9713,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get visualizerStandardMicBody =>
-      'Le visualiseur Android lit le mixage de sortie du moteur standard. Flick n’enregistre ni ne stocke l’audio. Le moteur haute qualité utilise sa propre FFT et ne nécessite pas cette autorisation.';
+      'Le visualiseur Android lit le mix de sortie du moteur Standard. Flick n’enregistre ni ne stocke l’audio. Le moteur audio Flick utilise sa propre FFT et n’a pas besoin de cette autorisation.';
 
   @override
   String get visualizerUnavailableDsdTitle =>
@@ -9642,7 +9729,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get visualizerPausedBitPerfect =>
-      'Visualiseur en pause pour la sortie bit-perfect.';
+      'Visualiseur en pause en mode bit-perfect.';
 
   @override
   String get visualizerPausedDsd => 'Visualiseur en pause pour la lecture DSD.';
@@ -10729,4 +10816,583 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get artworkDoubleTapNavigateDescription =>
       'Touchez deux fois le tiers gauche ou droit pour changer de morceau, ou le centre pour afficher ou masquer le lecteur CD.';
+
+  @override
+  String get progressiveSweep => 'Balayage progressif';
+
+  @override
+  String get progressiveSweepDescription =>
+      'Une surbrillance douce traverse chaque mot pendant qu’il est chanté.';
+
+  @override
+  String get smoothWordByWord => 'Mot à mot fluide';
+
+  @override
+  String get smoothWordByWordDescription =>
+      'Chaque mot s’illumine en douceur pendant qu’il est chanté.';
+
+  @override
+  String get flickInsights => 'Flick Insights';
+
+  @override
+  String get flickInsightsSubtitle =>
+      'Des explications audio en langage clair, disponibles hors ligne.';
+
+  @override
+  String get insightsIntro =>
+      'De courtes explications fondées sur des preuves pour répondre aux questions audio courantes. Tout fonctionne hors ligne, sans score ni interruption : juste du contexte pour vos propres oreilles.';
+
+  @override
+  String get insightShortAnswer => 'Réponse courte';
+
+  @override
+  String get insightHowItWorks => 'Comment ça marche';
+
+  @override
+  String get insightInPractice => 'Ce qui compte en pratique';
+
+  @override
+  String get insightEvidence => 'Preuves et sources';
+
+  @override
+  String get insightLosslessTitle => 'Formats sans perte et avec perte';
+
+  @override
+  String get insightLosslessShort =>
+      'Les fichiers sans perte conservent toutes les données audio ; les fichiers avec perte abandonnent certains détails pour économiser de l’espace. Pour la plupart des auditeurs, un fichier avec perte de haute qualité bien encodé est très difficile à distinguer d’un fichier sans perte.';
+
+  @override
+  String get insightLosslessHow =>
+      'Les codecs sans perte comme FLAC stockent les échantillons de façon à pouvoir les reconstruire exactement. Les codecs avec perte comme AAC, MP3 et Opus utilisent le codage perceptuel pour retirer des composantes jugées moins audibles et demandent généralement plus de soin à bas débit ou sur certains contenus.';
+
+  @override
+  String get insightLosslessPractice =>
+      'Le débit, la qualité de l’encodeur et l’enregistrement comptent davantage que l’étiquette. Choisissez le sans perte si vous voulez une archive stable ou une source exacte pour transcoder ; choisissez le avec perte lorsque l’espace ou la diffusion le rendent pratique. Laissez vos oreilles décider sans supposer qu’un format gagne toujours.';
+
+  @override
+  String get insightLosslessEvidence =>
+      'Le codage perceptuel repose sur la recherche en psychoacoustique, et les tests d’écoute en aveugle publiés utilisent souvent la méthode ABX pour vérifier si les auditeurs distinguent deux versions. Les résultats varient selon l’auditeur, l’extrait, l’encodeur et le débit ; ils ne justifient donc pas un classement universel.';
+
+  @override
+  String get insightHiResTitle => 'Audio haute résolution';
+
+  @override
+  String get insightHiResShort =>
+      'L’audio haute résolution (Hi-Res) désigne des fréquences d’échantillonnage ou des résolutions supérieures au format CD. Il peut conserver fidèlement un master haute résolution, mais ne sonne pas automatiquement mieux qu’une édition de qualité CD bien réalisée.';
+
+  @override
+  String get insightHiResHow =>
+      'Le détail audible d’un enregistrement est limité par les micros d’origine, le mixage et le mastering, autant que par le format de diffusion. Des fréquences d’échantillonnage plus élevées repoussent la fréquence de Nyquist, et une résolution plus élevée abaisse le plancher de bruit théorique ; ni l’une ni l’autre ne retrouve un détail qui n’a pas été capté ou qui a été retiré plus tôt.';
+
+  @override
+  String get insightHiResPractice =>
+      'Utilisez des fichiers Hi-Res lorsque vous avez un véritable master haute résolution et que votre chaîne de sortie peut le transporter. Si une édition a un mastering différent, comparez le mastering plutôt que de supposer que le nombre le plus élevé est la meilleure version. Un bon enregistrement en qualité CD peut être pleinement satisfaisant.';
+
+  @override
+  String get insightHiResEvidence =>
+      'Les termes se définissent par la fréquence d’échantillonnage et la résolution (généralement au-dessus de 44,1 kHz ou 16 bits). La recherche en écoute n’a pas montré d’avantage audible systématique selon les auditeurs et les contenus ; les différences perçues peuvent venir autant de masters distincts ou de l’égalisation des niveaux que de la bande passante.';
+
+  @override
+  String get insightBitPerfectTitle => 'Lecture bit-perfect';
+
+  @override
+  String get insightBitPerfectShort =>
+      'Le mode bit-perfect demande à la chaîne audio de transmettre les échantillons décodés de la source sans rééchantillonnage, mixage ni changement de volume. Les contrôles réussis décrivent la chaîne configurée, pas ce que reçoit réellement un DAC externe.';
+
+  @override
+  String get insightBitPerfectHow =>
+      'Les contrôles de chaîne de Flick couvrent la route active, le verrouillage du format et de l’horloge, la santé du flux et la continuité du transport. Flick ne mesure pas de bout en bout l’identité entre la source et le câble, et ces contrôles n’établissent ni la réception par un DAC externe ni la sortie analogique.';
+
+  @override
+  String get insightBitPerfectPractice =>
+      'Utilisez le mode bit-perfect lorsque vous voulez une chaîne simple et non traitée, par exemple avec l’égaliseur désactivé et un DAC USB compatible. Si un contrôle est incomplet ou qu’un repli est signalé, le résumé indique ce qui a été observé sans considérer toute route non bit-perfect comme une panne. Les fonctions DSP et de volume restent utiles lorsque vous les souhaitez.';
+
+  @override
+  String get insightBitPerfectEvidence =>
+      'Des normes comme USB Audio Class 2.0 définissent le comportement du transport et de l’horloge, et les diagnostics peuvent signaler la configuration et la santé du flux. Confirmer chaque bit d’un fichier jusqu’à un appareil externe exigerait de mesurer sur l’appareil lui-même, ce que Flick ne prétend pas faire.';
+
+  @override
+  String get insightSampleRatesTitle => 'Fréquences d’échantillonnage';
+
+  @override
+  String get insightSampleRatesShort =>
+      'Des fréquences d’échantillonnage plus élevées peuvent capter ou restituer des fréquences plus hautes, mais 44,1 kHz couvre déjà la plage habituelle de l’audition humaine. Une fréquence plus élevée ne rend pas automatiquement un fichier ou un réglage meilleur.';
+
+  @override
+  String get insightSampleRatesHow =>
+      'Le théorème de Nyquist-Shannon indique qu’un signal à bande limitée peut être reconstruit à partir d’échantillons pris à plus du double de sa fréquence la plus haute. En pratique, les convertisseurs ont besoin de filtres près du bord de la bande, et passer à 96 kHz ou 192 kHz leur laisse plus de marge plutôt que d’ajouter en soi du contenu audible.';
+
+  @override
+  String get insightSampleRatesPractice =>
+      'Conservez la fréquence de la source lorsque votre chaîne la prend en charge, ou laissez la sortie s’adapter à l’appareil pour plus de commodité. Évitez les conversions inutiles d’aller-retour entre fréquences. Lorsque vous comparez des fréquences, égalisez d’abord le volume et vérifiez si les fichiers sont réellement des masters différents.';
+
+  @override
+  String get insightSampleRatesEvidence =>
+      'La théorie de l’échantillonnage est bien établie, et la sensibilité auditive humaine baisse dans les aigus avec l’âge et varie selon les personnes. Les études d’écoute contrôlée n’ont pas établi de bénéfice audible général des fréquences plus élevées pour la lecture courante ; le design des filtres et le mastering expliquent souvent davantage.';
+
+  @override
+  String get insightBitDepthTitle => 'Résolution (profondeur de bits)';
+
+  @override
+  String get insightBitDepthShort =>
+      'La profondeur de bits détermine la précision de chaque échantillon et, par conséquent, la plage dynamique disponible. 16 bits suffisent pour la plupart des écoutes, tandis que 24 bits offrent plus de marge pour l’enregistrement, le mixage et les passages calmes.';
+
+  @override
+  String get insightBitDepthHow =>
+      'Chaque bit supplémentaire ajoute environ 6 dB de plage dynamique théorique. Un signal 16 bits dispose d’environ 96 dB entre les niveaux représentables les plus forts et les plus faibles ; le 24 bits offre environ 144 dB, même si le plancher de bruit du matériel réel limite souvent ce qui est atteint.';
+
+  @override
+  String get insightBitDepthPractice =>
+      'Conservez les sources 24 bits lorsque vous en avez, surtout pour les enregistrements à large plage dynamique ou lorsque le traitement peut modifier le gain. À faible volume, le bruit réel de la pièce, du casque et de l’amplificateur compte souvent plus que les derniers bits du fichier ; réglez le volume confortablement.';
+
+  @override
+  String get insightBitDepthEvidence =>
+      'La quantification et le dithering sont des aspects bien compris de la conception audio numérique, et les formats standard définissent précisément le PCM 16 et 24 bits. Les chiffres théoriques sont fixes ; la différence audible entre eux dépend du plancher de bruit, de la gestion du gain et du niveau d’écoute, pas seulement de la profondeur de bits.';
+
+  @override
+  String get insightEqTitle => 'Égalisation et DSP';
+
+  @override
+  String get insightEqShort =>
+      'L’égalisation et les autres outils DSP permettent de façonner le son selon vos casques, votre pièce ou vos goûts. Utilisés avec soin, ils peuvent améliorer l’écoute ; ce sont des outils, pas le signe d’une lecture compromise.';
+
+  @override
+  String get insightEqHow =>
+      'Un égaliseur paramétrique ajuste le niveau par bandes de fréquences, le traitement dynamique modifie le gain dans le temps et la convolution ajoute une réponse spatiale ou de correction mesurée. Chacun modifie le signal de manière contrôlée, ce qui est attendu lorsque le traitement est activé.';
+
+  @override
+  String get insightEqPractice =>
+      'Ajustez par petits pas, coupez les larges pics avant de pousser des boosts étroits et baissez le gain de préamplification pour éviter l’écrêtage. Désactivez le traitement lorsque vous voulez une chaîne non traitée ou cherchez une panne. Le meilleur réglage est celui qui sonne bien pour vous et protège votre audition.';
+
+  @override
+  String get insightEqEvidence =>
+      'Le design de filtres, l’égalisation et la convolution sont des techniques d’ingénierie audio standard au comportement prévisible. Les comparaisons en aveugle et les mesures intra-auriculaires montrent que la préférence dépend de l’auditeur, du transducteur et de l’enregistrement ; il n’existe pas de cible universelle adaptée à toutes les installations.';
+
+  @override
+  String get insightBluetoothTitle => 'Codecs Bluetooth';
+
+  @override
+  String get insightBluetoothShort =>
+      'L’audio Bluetooth ré-encode et compresse la musique pour la transmission sans fil. Le codec, la prise en charge par le téléphone et le casque, les conditions du signal et l’implémentation influent plus sur l’expérience que le nom du codec seul.';
+
+  @override
+  String get insightBluetoothHow =>
+      'Bluetooth transporte un flux compressé et synchronise généralement la liaison sur une fréquence d’échantillonnage fixe. Des codecs avec perte comme SBC, AAC, aptX et LDAC diffèrent par leur débit et leur algorithme, et une mauvaise qualité de connexion peut entraîner un ré-encodage, des coupures ou un repli vers un mode inférieur.';
+
+  @override
+  String get insightBluetoothPractice =>
+      'Vérifiez ce que prennent réellement en charge le téléphone et le casque, gardez les appareils à portée et considérez le choix du codec comme un facteur parmi d’autres. Une connexion stable avec un codec bien implémenté vaut souvent mieux que de poursuivre un mode à haut débit sur une liaison faible. Bluetooth ne peut pas être bit-perfect au sens filaire, car l’audio est compressé.';
+
+  @override
+  String get insightBluetoothEvidence =>
+      'Les spécifications de codec décrivent le débit et le comportement du codage, pas un résultat d’écoute complet. Les tests en aveugle et les mesures réelles montrent que les performances dépendent de l’implémentation et des conditions ; le Bluetooth SIG et la documentation des codecs définissent les formats, mais n’établissent pas un classement universel de qualité sonore.';
+
+  @override
+  String get insightDacsTitle => 'DAC et amplificateurs';
+
+  @override
+  String get insightDacsShort =>
+      'Un DAC convertit les échantillons numériques en signal analogique, et un amplificateur fournit la puissance dont vos casques ont besoin. Le prix n’est pas un guide fiable de la performance audible ; l’adéquation entre la sortie et le casque compte davantage.';
+
+  @override
+  String get insightDacsHow =>
+      'Les DAC diffèrent par le bruit, la distorsion, l’horloge et le filtrage de sortie, tandis que les amplificateurs diffèrent par la puissance, l’impédance de sortie, le bruit et le gain. Avec des casques sensibles, trop de bruit ou une impédance de sortie élevée peuvent modifier la réponse en fréquence et produire du souffle ; avec des casques exigeants, une puissance insuffisante peut limiter la dynamique et la marge.';
+
+  @override
+  String get insightDacsPractice =>
+      'Choisissez une puissance propre suffisante pour vos casques, gardez gain et volume raisonnables et égalisez soigneusement les niveaux lors des comparaisons de matériel. Une source et un ampli transparents constituent généralement une bonne base. Fiez-vous aux spécifications ou mesures fiables plutôt qu’au prix ou à l’apparence seuls.';
+
+  @override
+  String get insightDacsEvidence =>
+      'Les normes d’ingénierie audio et les techniques de mesure de l’impédance de sortie, de la distorsion et du niveau sont bien établies. Les tests d’écoute en aveugle constatent souvent que des appareils compétents à niveaux égaux sont difficiles à distinguer ; les différences restantes dépendent du transducteur, des conditions de sortie et de leur interaction, pas du prix.';
+
+  @override
+  String get insightDsdTitle => 'DSD et PCM';
+
+  @override
+  String get insightDsdShort =>
+      'DSD et PCM sont deux façons de représenter l’audio numérique. Aucun format ne garantit un meilleur son ; l’enregistrement, le mastering et la chaîne de lecture comptent davantage que l’étiquette du format.';
+
+  @override
+  String get insightDsdHow =>
+      'Le PCM stocke des valeurs d’échantillons mesurées à une fréquence et une profondeur de bits fixes. Le DSD utilise une modulation sigma-delta 1 bit à très haute fréquence, avec le bruit de quantification repoussé vers les fréquences ultrasonores. Le DSD64 a une fréquence de base inférieure à celle de nombreuses éditions PCM, tandis que des débits DSD plus élevés augmentent la bande passante et la taille des données.';
+
+  @override
+  String get insightDsdPractice =>
+      'Flick peut transmettre du DSD natif à des DAC USB compatibles ou utiliser DoP lorsque l’appareil prend en charge le DSD sur PCM ; certaines routes nécessitent une conversion en PCM. Utilisez la chaîne que votre appareil gère proprement et ne supposez pas qu’une version DSD du même master sonnera différemment si le mastering est équivalent.';
+
+  @override
+  String get insightDsdEvidence =>
+      'Les formats et leur conformation du bruit sont documentés mathématiquement. Les comparaisons doivent tenir compte du master, de la conversion et des filtres ; tous les DAC ne gèrent pas le DSD nativement, et la conversion DSD vers PCM est une étape de compatibilité normale, pas un défaut.';
+
+  @override
+  String get insightLoudnessTitle => 'Biais de sonie';
+
+  @override
+  String get insightLoudnessShort =>
+      'Plus fort paraît généralement meilleur au début, même lorsque deux enregistrements sont par ailleurs similaires. Égaliser la sonie est le moyen le plus simple de comparer équitablement et de protéger votre audition.';
+
+  @override
+  String get insightLoudnessHow =>
+      'L’ouïe humaine n’est pas également sensible selon les fréquences et les niveaux, et la réponse de l’oreille change avec la sonie. Une petite différence de niveau peut être perçue comme plus de clarté ou plus de basses, c’est pourquoi les comparaisons non égalisées tendent à favoriser l’option la plus forte.';
+
+  @override
+  String get insightLoudnessPractice =>
+      'Avant de comparer formats, appareils ou réglages d’égalisation, égalisez la sonie à l’oreille ou avec un mesureur et basculez rapidement entre les options. Utilisez le gain de lecture ou la normalisation de sonie au quotidien si cela vous aide, en sachant que cela change le gain, pas l’état de traitement de la chaîne audio. Gardez le volume global confortable.';
+
+  @override
+  String get insightLoudnessEvidence =>
+      'La mesure et la normalisation de la sonie sont normalisées dans ITU-R BS.1770 et EBU R128, qui décrivent comment mesurer la sonie perçue et la sonie du programme. La recherche en écoute montre systématiquement que les différences de niveau biaisent la préférence ; les comparaisons en aveugle à niveaux égalisés sont donc l’approche standard de l’évaluation audio.';
+
+  @override
+  String get listeningLab => 'Labo d’écoute';
+
+  @override
+  String get labSubtitle =>
+      'Essayez des expériences d’écoute contrôlées avec la musique de votre appareil et lisez une explication neutre.';
+
+  @override
+  String get labIntro =>
+      'Choisissez une chanson de votre bibliothèque et écoutez une différence contrôlée. Flick prépare deux versions à la même fréquence de sortie, bascule à la même position d’échantillon et garde la comparaison neutre.';
+
+  @override
+  String get labFileA => 'Version A';
+
+  @override
+  String get labFileB => 'Version B';
+
+  @override
+  String get labStartSeconds => 'Début (secondes)';
+
+  @override
+  String get labLength => 'Durée de l’extrait';
+
+  @override
+  String labSeconds(int seconds) {
+    return '$seconds secondes';
+  }
+
+  @override
+  String get labPrepare => 'Préparer la comparaison';
+
+  @override
+  String get labPreparing => 'Décodage et égalisation de la sonorité…';
+
+  @override
+  String get labStartTest => 'Démarrer le test ABX';
+
+  @override
+  String get labReadyTitle => 'Comparaison prête';
+
+  @override
+  String get labReadyDetail =>
+      'Les deux versions sont décodées à la même fréquence d’échantillonnage et empruntent le même chemin de lecture. La version la plus forte est baissée pour rejoindre la plus douce, sans aucune amplification.';
+
+  @override
+  String get labChangeFiles => 'Changer de fichiers';
+
+  @override
+  String labTrialLabel(int trial, int total) {
+    return 'Essai $trial sur $total';
+  }
+
+  @override
+  String get labTestHint =>
+      'Passez librement entre A, B et X à tout moment. X est associé au hasard à A ou B à chaque essai.';
+
+  @override
+  String get labListenHint =>
+      'Vous pouvez réécouter l’extrait autant de fois que vous le souhaitez avant de répondre.';
+
+  @override
+  String get labButtonA => 'A';
+
+  @override
+  String get labButtonB => 'B';
+
+  @override
+  String get labButtonX => 'X';
+
+  @override
+  String get labReplay => 'Réécouter l’extrait';
+
+  @override
+  String get labAnswerPrompt => 'Quelle version est X ?';
+
+  @override
+  String get labXWasA => 'X était A';
+
+  @override
+  String get labXWasB => 'X était B';
+
+  @override
+  String get labNextTrial => 'Essai suivant';
+
+  @override
+  String get labTrialAnswered =>
+      'Réponse enregistrée. Le résultat s’affiche après les dix essais.';
+
+  @override
+  String labResultIdentified(int identified, int total) {
+    return 'Vous avez identifié $identified échantillons sur $total.';
+  }
+
+  @override
+  String get labResultStrong =>
+      'C’est une forte indication que vous avez perçu une différence dans ces conditions. Cela ne décrit que cet extrait et ce réglage, pas votre audition en général.';
+
+  @override
+  String get labResultMixed =>
+      'Cela suggère que vous percevez parfois une différence, mais dix essais restent une preuve limitée. Vous pouvez recommencer ou essayer un autre extrait.';
+
+  @override
+  String get labResultNoStrong =>
+      'Cela ne fournit pas de forte preuve que vous puissiez distinguer ces versions dans ces conditions. Choisissez celle que vous préférez.';
+
+  @override
+  String get labResultNote =>
+      'Ceci est une démonstration pédagogique, pas un test auditif. Aucun score n’est enregistré.';
+
+  @override
+  String get labTryAnother => 'Essayer une autre comparaison';
+
+  @override
+  String get labDone => 'Terminé';
+
+  @override
+  String get labErrorAudioBusy =>
+      'Arrêtez la diffusion ou tout autre partage audio avant de lancer le labo.';
+
+  @override
+  String get labErrorUnsupported =>
+      'Ce fichier n’est pas encore pris en charge par le labo. Choisissez un fichier standard sans perte ou avec perte.';
+
+  @override
+  String get labErrorPrepare =>
+      'Impossible de préparer cette comparaison. Vérifiez les fichiers et la durée de l’extrait, puis réessayez.';
+
+  @override
+  String get labErrorPlayback =>
+      'Impossible de lancer la lecture de cette comparaison.';
+
+  @override
+  String get labErrorAnswer =>
+      'Impossible d’enregistrer cette réponse. Réessayez.';
+
+  @override
+  String get labModeSong => 'Expérimenter avec une chanson';
+
+  @override
+  String get labModeVersions => 'Comparer deux versions';
+
+  @override
+  String get labSong => 'Chanson';
+
+  @override
+  String get labChooseSong => 'Choisir une chanson';
+
+  @override
+  String get labChangeSong => 'Changer de chanson';
+
+  @override
+  String get labPickSongTitle => 'Choisir dans la bibliothèque';
+
+  @override
+  String get labSongSearchHint => 'Rechercher des chansons, artistes ou albums';
+
+  @override
+  String get labSongSearchEmpty => 'Aucune chanson correspondante';
+
+  @override
+  String get labLibraryEmpty =>
+      'Aucune chanson dans la bibliothèque pour l’instant.';
+
+  @override
+  String get labSongUnavailableNetwork =>
+      'Les chansons réseau ne sont pas disponibles hors ligne dans le laboratoire.';
+
+  @override
+  String get labSongUnavailableDsd =>
+      'Les fichiers DSD ne sont pas encore pris en charge dans le laboratoire.';
+
+  @override
+  String get labSongUnavailableWavPack =>
+      'Les fichiers WavPack ne sont pas encore pris en charge dans le laboratoire.';
+
+  @override
+  String get labSongUnavailableMissing =>
+      'Cette chanson n’a pas de fichier local à ouvrir.';
+
+  @override
+  String get labExperiment => 'Expérience';
+
+  @override
+  String get labExperimentLossy => 'Compression avec perte';
+
+  @override
+  String get labExperimentLossyDesc =>
+      'Encodez une version avec Opus, puis comparez-la à l’original.';
+
+  @override
+  String get labExperimentSampleRate => 'Fréquence d’échantillonnage';
+
+  @override
+  String get labExperimentSampleRateDesc =>
+      'Rééchantillonnez une version à une fréquence plus basse, puis revenez à la fréquence de sortie.';
+
+  @override
+  String get labExperimentBitDepth => 'Résolution en bits';
+
+  @override
+  String get labExperimentBitDepthDesc =>
+      'Réduisez une version à moins de bits avec dithering.';
+
+  @override
+  String get labExperimentEq => 'Léger renfort des graves';
+
+  @override
+  String get labExperimentEqDesc =>
+      'Comparez l’original à un léger renfort de graves.';
+
+  @override
+  String get labExperimentLoudness => 'Biais de sonorité';
+
+  @override
+  String get labExperimentLoudnessDesc =>
+      'Rendez une version plus douce et remarquez celle que vous préférez.';
+
+  @override
+  String get labExperimentUnavailable => 'Indisponible pour cette chanson';
+
+  @override
+  String get labUnavailableLossy =>
+      'Cette expérience nécessite un fichier source sans perte.';
+
+  @override
+  String get labUnavailableSampleRate =>
+      'Cette chanson n’a pas de fréquence d’échantillonnage plus élevée connue à réduire.';
+
+  @override
+  String get labUnavailableBitDepth =>
+      'Cette chanson n’a pas de résolution en bits connue à réduire.';
+
+  @override
+  String get labBitrate => 'Débit';
+
+  @override
+  String get labSampleRateSetting => 'Fréquence cible';
+
+  @override
+  String get labBitDepthSetting => 'Résolution cible';
+
+  @override
+  String get labEqSetting => 'Renfort';
+
+  @override
+  String get labLoudnessSetting => 'Écart de niveau';
+
+  @override
+  String labKbps(int kbps) {
+    return '$kbps kbps';
+  }
+
+  @override
+  String labKhz(String rate) {
+    return '$rate kHz';
+  }
+
+  @override
+  String labBits(int bits) {
+    return '$bits bits';
+  }
+
+  @override
+  String labDb(int db) {
+    return '$db dB';
+  }
+
+  @override
+  String get labStartPosition => 'Position de départ';
+
+  @override
+  String get labPreview => 'Aperçu';
+
+  @override
+  String get labPreviewA => 'Lire A';
+
+  @override
+  String get labPreviewB => 'Lire B';
+
+  @override
+  String get labPreviewStop => 'Arrêter l’aperçu';
+
+  @override
+  String get labStartPreference => 'Commencer l’écoute de préférence';
+
+  @override
+  String get labPreferenceHint =>
+      'Écoutez A et B autant que vous voulez, puis choisissez celle que vous préférez. Il n’y a pas de bonne réponse.';
+
+  @override
+  String get labPreferA => 'Préférer A';
+
+  @override
+  String get labPreferB => 'Préférer B';
+
+  @override
+  String labPreferenceResult(String choice) {
+    return 'Vous avez préféré $choice.';
+  }
+
+  @override
+  String labPreferenceReveal(int db) {
+    return 'Pour rester neutre : A était l’original et B a été baissé de $db dB. Plus fort paraît souvent meilleur au début, d’où l’importance d’égaliser la sonorité.';
+  }
+
+  @override
+  String get labWhatCompared => 'Ce qui a été comparé';
+
+  @override
+  String get labOriginal => 'A — original';
+
+  @override
+  String get labTransformed => 'B — version de comparaison';
+
+  @override
+  String labLoudnessMatched(String lufs) {
+    return 'Les deux versions ont été égalisées à la même sonorité (environ $lufs LUFS).';
+  }
+
+  @override
+  String labLoudnessBiasInfo(int db) {
+    return 'La sonorité n’a pas été égalisée dans cette expérience ; B a été baissée de $db dB exprès.';
+  }
+
+  @override
+  String get labOpenInsight => 'Lire l’explication associée';
+
+  @override
+  String get labErrorParameter =>
+      'Ce réglage n’est pas possible avec la fréquence de sortie actuelle. Choisissez une autre valeur et réessayez.';
+
+  @override
+  String get labErrorNetwork =>
+      'Les chansons réseau ne sont pas disponibles hors ligne dans le laboratoire.';
+
+  @override
+  String get labErrorFile =>
+      'Impossible d’ouvrir le fichier local de cette chanson.';
+
+  @override
+  String get labUseLibrary => 'Choisir dans la bibliothèque';
+
+  @override
+  String get labPickFileFromDevice => 'Choisir un fichier de l’appareil';
+
+  @override
+  String get labSuggestedVersions =>
+      'Autres versions possibles dans votre bibliothèque';
+
+  @override
+  String get labExperimentWithSong => 'Expérimenter dans le laboratoire';
 }

@@ -88,20 +88,23 @@ class _ContributorsCardState extends State<ContributorsCard> {
 
   @override
   Widget build(BuildContext context) {
-    return SettingsCard(
-      children: [
-        Padding(
-          padding: const EdgeInsets.all(AppConstants.spacingLg),
-          child: Wrap(
-            spacing: AppConstants.spacingMd,
-            runSpacing: AppConstants.spacingMd,
-            children: [
-              for (final contributor in _contributors)
-                ContributorAvatar(contributor: contributor),
-            ],
+    return SizedBox(
+      width: double.infinity,
+      child: SettingsCard(
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(AppConstants.spacingLg),
+            child: Wrap(
+              spacing: AppConstants.spacingMd,
+              runSpacing: AppConstants.spacingMd,
+              children: [
+                for (final contributor in _contributors)
+                  ContributorAvatar(contributor: contributor),
+              ],
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

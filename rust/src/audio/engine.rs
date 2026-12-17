@@ -4432,6 +4432,29 @@ fn audio_callback_unpaused(
 ) {
     data.apply_pending_equalizer();
 
+    // Listening Lab: pre-matched A/B buffers switch inside the source at the
+    // same sample position. Bypass DSP/EQ/ReplayGain so both versions share
+    // one neutral path; only the user's output volume scales both equally.
+    if let Some(mut sources) = data.sources.try_lock() {
+        if sources.current().is_some_and(|source| source.is_lab()) {
+            let (read, old_source) = sources.read(output);
+            if let Some(source) = old_source {
+                data.report_track_finished(source, sources.current());
+            }
+            if read < output.len() {
+                output[read..].fill(0.0);
+            }
+            let gain = data.get_gain();
+            if gain != 1.0 {
+                for sample in output[..read].iter_mut() {
+                    *sample *= gain;
+                }
+            }
+            data.publish_progress_snapshot(&sources);
+            return;
+        }
+    }
+
     // Passthrough path: raw samples from decoder straight to output.
     if data.pipeline_mode.load(Ordering::Relaxed) == PipelineMode::Dop as u8 {
         let mut marker_is_fa = data.dop_marker_phase.load(Ordering::Relaxed);
@@ -5889,6 +5912,16 @@ fn handle_seek(
     sample_rate: u32,
 ) {
     let _guard = callback_data.usb_render_gate.lock();
+    if callback_data
+        .sources
+        .lock()
+        .current()
+        .is_some_and(|source| source.is_lab())
+    {
+        // Lab excerpts are short and restart from the beginning; seeking is
+        // neither needed nor a valid file re-spawn for a synthetic source.
+        return;
+    }
     let target_secs = position_secs.max(0.0);
 
     // The Dart UI hands the playlist over to the incoming track the moment a

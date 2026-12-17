@@ -5439,6 +5439,45 @@ class PlayerService {
   Future<void> prepareForTvListening() =>
       _prepareForExternalAudio('TV Listening');
 
+  /// Stop normal playback and keep the queue intact while Listening Lab uses
+  /// the current output route. Unlike external audio handoff, the engine stays
+  /// attached so the lab inherits the active output configuration.
+  Future<void> prepareForListeningLab() async {
+    if (_castingService.isActive) {
+      throw StateError('Stop casting before starting Listening Lab.');
+    }
+    final owner = _reservedAudioOutput;
+    if (owner != null) {
+      throw StateError('Stop $owner before starting Listening Lab.');
+    }
+    await _audioInitInFlight;
+    await _physicalOutputGuardInFlight;
+    await _stopPlayback();
+  }
+
+  /// Resolve a local library song to a filesystem path the Rust lab decoder
+  /// can open. Network, DSD, and WavPack sources stay out of the offline lab.
+  Future<String> resolvePathForListeningLab(Song song) async {
+    if (_castingService.isActive) {
+      throw StateError('Stop casting before starting Listening Lab.');
+    }
+    final owner = _reservedAudioOutput;
+    if (owner != null) {
+      throw StateError('Stop $owner before starting Listening Lab.');
+    }
+    if (song.isNetworkSource) {
+      throw StateError('network_source');
+    }
+    if (song.isDsd || song.isWavPack) {
+      throw StateError('unsupported_format');
+    }
+    final path = await _resolveRustPath(song);
+    if (path == null || path.isEmpty) {
+      throw StateError('missing_file');
+    }
+    return path;
+  }
+
   /// The receiving service reserves playback before this serialized handoff.
   /// Release direct USB and managed audio while keeping the playlist and mode.
   Future<void> _prepareForExternalAudio(String feature) {

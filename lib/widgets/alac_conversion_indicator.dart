@@ -75,7 +75,7 @@ class AlacFormatBadge extends ConsumerWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.high_quality, size: 16, color: Colors.purple),
+              const Icon(Icons.audiotrack, size: 16, color: Colors.purple),
               const SizedBox(width: 4),
               Text(
                 l10n.alacBit(meta.bitDepth),

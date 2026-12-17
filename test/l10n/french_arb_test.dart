@@ -98,7 +98,7 @@ void main() {
 
   test('bit-perfect and Latch terminology is consistent', () {
     expect(french.bitPerfect, 'BIT-PERFECT');
-    expect(french.bitPerfect2, 'Bit-perfect');
+    expect(french.bitPerfect2, 'Mode bit-perfect');
     expect(french.bitPerfectDapInternal, 'Bit-perfect (DAP interne)');
     expect(french.bitPerfectUsbDac, 'Bit-perfect (DAC USB)');
     expect(french.manualBitPerfectCapsule, 'Capsule bit-perfect');

@@ -1,0 +1,230 @@
+import 'package:flick/models/audio_output_diagnostics.dart';
+import 'package:flick/models/audio_path_summary.dart';
+import 'package:flick/models/song.dart';
+
+/// Builds a plain-language audio path summary from an existing diagnostics
+/// snapshot. Pure and side-effect free: it never polls or talks to the engine.
+abstract final class AudioPathSummaryResolver {
+  static AudioPathSummary resolve({
+    required Song song,
+    required AudioOutputDiagnostics? diagnostics,
+  }) {
+    final sourceFormat = _nonEmpty(song.fileType)?.toUpperCase();
+    final sourceRate = song.sampleRate;
+    final sourceBitDepth = song.bitDepth;
+    final isDsd = song.isDsd;
+    final dsdRateLabel = isDsd ? _nonEmpty(song.dsdRateLabel) : null;
+
+    if (diagnostics == null) {
+      return AudioPathSummary(
+        sourceFormat: sourceFormat,
+        sourceSampleRate: sourceRate,
+        sourceBitDepth: sourceBitDepth,
+        isDsd: isDsd,
+        sourceDsdRateLabel: dsdRateLabel,
+        processing: AudioPathProcessingState.unknown,
+        outputDeviceLabel: null,
+        outputRouteLabel: null,
+        reportedOutputSampleRate: null,
+        displayOutputSampleRate: null,
+        outputRateMatchesSource: false,
+        requestedOutputSampleRate: null,
+        evidenceScope: null,
+        checkState: AudioPathCheckState.unavailable,
+        checksPassed: false,
+        identityState: AudioPathIdentityState.unknown,
+        sourceToWireIdentity: null,
+        explanation: AudioPathExplanation.noDiagnostics,
+      );
+    }
+
+    final checksPassed = _checksPassed(diagnostics);
+    final processing = _resolveProcessing(
+      song: song,
+      diagnostics: diagnostics,
+      checksPassed: checksPassed,
+    );
+    final checkState = _resolveCheckState(
+      diagnostics: diagnostics,
+      checksPassed: checksPassed,
+    );
+    final explanation = _resolveExplanation(
+      diagnostics: diagnostics,
+      processing: processing,
+      checksPassed: checksPassed,
+      scope: diagnostics.verificationScope,
+    );
+
+    final reportedRate = diagnostics.reportedOutputSampleRate;
+    final rateResolution = _resolveOutputRate(
+      song: song,
+      reportedRate: reportedRate,
+    );
+
+    return AudioPathSummary(
+      sourceFormat: sourceFormat,
+      sourceSampleRate: sourceRate,
+      sourceBitDepth: sourceBitDepth,
+      isDsd: isDsd,
+      sourceDsdRateLabel: dsdRateLabel,
+      processing: processing,
+      outputDeviceLabel:
+          _nonEmpty(diagnostics.outputDeviceLabel) ??
+          _nonEmpty(diagnostics.detectedDapBrand),
+      outputRouteLabel: _nonEmpty(diagnostics.routeLabel),
+      reportedOutputSampleRate: reportedRate,
+      displayOutputSampleRate: rateResolution.displayRate,
+      outputRateMatchesSource: rateResolution.matchesSource,
+      requestedOutputSampleRate: diagnostics.requestedOutputSampleRate,
+      evidenceScope: diagnostics.verificationScope,
+      checkState: checkState,
+      checksPassed: checksPassed,
+      identityState: _resolveIdentityState(diagnostics.sourceToWireIdentity),
+      sourceToWireIdentity: diagnostics.sourceToWireIdentity,
+      explanation: explanation,
+    );
+  }
+
+  static AudioPathIdentityState _resolveIdentityState(String? value) {
+    final normalized = _nonEmpty(value);
+    if (normalized == null) return AudioPathIdentityState.unknown;
+    if (normalized == 'not_measured') {
+      return AudioPathIdentityState.notMeasured;
+    }
+    return AudioPathIdentityState.reported;
+  }
+
+  static bool _checksPassed(AudioOutputDiagnostics diagnostics) =>
+      diagnostics.capabilityFlags.supportsVerifiedBitPerfect &&
+      !diagnostics.resamplerActive;
+
+  static AudioPathProcessingState _resolveProcessing({
+    required Song song,
+    required AudioOutputDiagnostics diagnostics,
+    required bool checksPassed,
+  }) {
+    if (song.isDsd) {
+      switch (diagnostics.dsdEffectiveMode) {
+        case 'native':
+          return AudioPathProcessingState.dsdNative;
+        case 'dop':
+          return AudioPathProcessingState.dsdDop;
+        case 'pcm':
+          return AudioPathProcessingState.dsdToPcm;
+      }
+      if (diagnostics.dsdTransport == 'usb-pcm-folddown') {
+        return AudioPathProcessingState.dsdToPcm;
+      }
+    }
+
+    if (diagnostics.resamplerActive) {
+      return AudioPathProcessingState.resampling;
+    }
+
+    if (checksPassed &&
+        diagnostics.pathManagement ==
+            AudioPathManagement.directUsbExperimental) {
+      return AudioPathProcessingState.bypassed;
+    }
+
+    final hasFallback =
+        _nonEmpty(diagnostics.fallbackReason) != null ||
+        (!checksPassed && _nonEmpty(diagnostics.verificationReason) != null);
+    if (hasFallback) {
+      return AudioPathProcessingState.fallback;
+    }
+
+    return AudioPathProcessingState.notReported;
+  }
+
+  static AudioPathCheckState _resolveCheckState({
+    required AudioOutputDiagnostics diagnostics,
+    required bool checksPassed,
+  }) {
+    switch (diagnostics.verificationScope) {
+      case BitPerfectEvidenceScope.directUsbConfigurationAndHealth:
+        return checksPassed
+            ? AudioPathCheckState.directUsbPassed
+            : AudioPathCheckState.directUsbIncomplete;
+      case BitPerfectEvidenceScope.managedConfigurationOnly:
+        return AudioPathCheckState.managedConfigurationOnly;
+      case BitPerfectEvidenceScope.unavailable:
+        return AudioPathCheckState.unavailable;
+    }
+  }
+
+  static AudioPathExplanation _resolveExplanation({
+    required AudioOutputDiagnostics diagnostics,
+    required AudioPathProcessingState processing,
+    required bool checksPassed,
+    required BitPerfectEvidenceScope scope,
+  }) {
+    switch (processing) {
+      case AudioPathProcessingState.dsdNative:
+        return AudioPathExplanation.dsdNative;
+      case AudioPathProcessingState.dsdDop:
+        return AudioPathExplanation.dsdDop;
+      case AudioPathProcessingState.dsdToPcm:
+        return AudioPathExplanation.dsdToPcm;
+      case AudioPathProcessingState.resampling:
+        return AudioPathExplanation.resampling;
+      case AudioPathProcessingState.fallback:
+      case AudioPathProcessingState.bypassed:
+      case AudioPathProcessingState.notReported:
+      case AudioPathProcessingState.unknown:
+        break;
+    }
+
+    if (scope == BitPerfectEvidenceScope.directUsbConfigurationAndHealth) {
+      return checksPassed
+          ? AudioPathExplanation.directUsbPassed
+          : AudioPathExplanation.directUsbIncomplete;
+    }
+
+    if (_nonEmpty(diagnostics.fallbackReason) != null) {
+      return AudioPathExplanation.fallback;
+    }
+
+    if (scope == BitPerfectEvidenceScope.managedConfigurationOnly) {
+      return AudioPathExplanation.managedConfigurationOnly;
+    }
+
+    return AudioPathExplanation.androidManagedShared;
+  }
+
+  static ({int? displayRate, bool matchesSource}) _resolveOutputRate({
+    required Song song,
+    required int? reportedRate,
+  }) {
+    if (reportedRate == null) {
+      return (displayRate: null, matchesSource: false);
+    }
+    final sourceRate = song.sampleRate;
+    if (sourceRate == null) {
+      return (displayRate: reportedRate, matchesSource: false);
+    }
+
+    if (song.isDsd) {
+      if (reportedRate == sourceRate) {
+        return (displayRate: reportedRate, matchesSource: true);
+      }
+      if (reportedRate * 8 == sourceRate ||
+          reportedRate * 16 == sourceRate ||
+          reportedRate * 32 == sourceRate) {
+        return (displayRate: sourceRate, matchesSource: true);
+      }
+      return (displayRate: reportedRate, matchesSource: false);
+    }
+
+    return (
+      displayRate: reportedRate,
+      matchesSource: reportedRate == sourceRate,
+    );
+  }
+
+  static String? _nonEmpty(String? value) {
+    final trimmed = value?.trim();
+    if (trimmed == null || trimmed.isEmpty) return null;
+    return trimmed;
+  }
+}

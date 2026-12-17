@@ -7,6 +7,9 @@ pub enum DecoderHandle {
     Symphonia(DecoderThread),
     Dsd(DsdDecoderThread),
     WavpackPcm(WavpackDecoderThread),
+    /// Listening Lab sources are fully decoded before playback; there is no
+    /// background decoder thread to drive.
+    Lab,
 }
 
 impl DecoderHandle {
@@ -15,6 +18,7 @@ impl DecoderHandle {
             DecoderHandle::Symphonia(d) => d.stop(),
             DecoderHandle::Dsd(d) => d.stop(),
             DecoderHandle::WavpackPcm(d) => d.stop(),
+            DecoderHandle::Lab => {}
         }
     }
 
@@ -23,6 +27,7 @@ impl DecoderHandle {
             DecoderHandle::Symphonia(d) => d.is_running(),
             DecoderHandle::Dsd(d) => d.is_running(),
             DecoderHandle::WavpackPcm(d) => d.is_running(),
+            DecoderHandle::Lab => false,
         }
     }
 
@@ -31,6 +36,7 @@ impl DecoderHandle {
             DecoderHandle::Symphonia(d) => d.join().map_err(|e| anyhow::anyhow!("{}", e)),
             DecoderHandle::Dsd(d) => d.join(),
             DecoderHandle::WavpackPcm(d) => d.join(),
+            DecoderHandle::Lab => Ok(()),
         }
     }
 
