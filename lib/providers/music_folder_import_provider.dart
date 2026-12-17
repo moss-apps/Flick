@@ -6,9 +6,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:flick/l10n/l10n.dart';
+import 'package:flick/providers/library_scan_preferences_provider.dart';
+import 'package:flick/services/library_scan_preferences_service.dart';
 import 'package:flick/services/library_scanner_service.dart';
 import 'package:flick/services/music_folder_service.dart';
 import 'package:flick/services/scan_session_controller.dart';
+import 'package:flick/services/scanner/scan_authority.dart';
 
 import 'library_scanner_provider.dart';
 import 'songs_provider.dart';
@@ -249,34 +252,137 @@ class MusicFolderImportNotifier extends Notifier<MusicFolderImportState> {
       // Embedded import surfaces have no full-screen scan overlay to minimize.
       // The existing pill takes over as soon as the user reaches the shell.
       _session.overlayDismissed(generation);
-      await for (final progress in scanner.scanFolder(
-        uri,
-        name,
-        promptForMediaAccess: true,
-      )) {
-        if (!ref.mounted || !_session.isCurrent(generation) || _stopped) break;
-        last = progress;
-        _publish(uri, name, generation, progress);
-        if (progress.isComplete) break;
-      }
-      if (_stopped || !_session.isCurrent(generation)) {
-        result = MusicFolderImportStatus.cancelled;
-      } else if (last?.isComplete == true) {
-        if (last!.unavailable) {
-          issue = last.primaryIssue;
+      final progressive = await _progressiveScanCompletion();
+
+      // A foreground scan can be interrupted without a terminal event when a
+      // background observer scan owns the root or MediaStore events invalidate
+      // its authority. Verify access and retry that transient failure once.
+      for (var attempt = 1; attempt <= 2; attempt++) {
+        final authorityReady = await _waitForExternalScan(
+          uri,
+          generation,
+        );
+        if (!authorityReady) {
+          result = MusicFolderImportStatus.cancelled;
+          break;
+        }
+        if (_stopped || !ref.mounted || !_session.isCurrent(generation)) {
+          result = MusicFolderImportStatus.cancelled;
+          break;
+        }
+        ScanProgress? attemptLast;
+        ScanIssue? attemptIssue;
+        try {
+          await for (final progress in scanner.scanFolder(
+            uri,
+            name,
+            promptForMediaAccess: true,
+          )) {
+            if (!ref.mounted ||
+                !_session.isCurrent(generation) ||
+                _stopped) {
+              break;
+            }
+            attemptLast = progress;
+            last = progress;
+            final transientUnavailable =
+                attempt == 1 &&
+                progress.isComplete &&
+                progress.unavailable &&
+                _isTransientScanIssue(progress.primaryIssue);
+            if (!transientUnavailable) {
+              _publish(uri, name, generation, progress);
+            }
+            if (progress.isComplete) break;
+          }
+        } catch (error, stack) {
+          attemptIssue = classifyScanIssue(error, folderName: name);
+          debugPrint(
+            'Music folder scan failed (attempt $attempt): $error\n$stack',
+          );
+        }
+
+        if (_stopped || !ref.mounted || !_session.isCurrent(generation)) {
+          result = MusicFolderImportStatus.cancelled;
+          break;
+        }
+
+        if (attemptIssue == null &&
+            attemptLast?.isComplete == true &&
+            attemptLast!.unavailable) {
+          final canRetryTransient =
+              attempt == 1 &&
+              _isTransientScanIssue(attemptLast.primaryIssue);
+          if (canRetryTransient && await _isAccessConfirmed(uri)) {
+            if (_stopped || !_session.isCurrent(generation)) {
+              result = MusicFolderImportStatus.cancelled;
+              break;
+            }
+            continue;
+          }
+          issue = attemptLast.primaryIssue;
           result = MusicFolderImportStatus.unavailable;
-        } else {
-          await _waitForArtwork(uri, name, generation, last);
+          break;
+        }
+
+        if (attemptIssue == null &&
+            attemptLast?.isComplete == true &&
+            attemptLast!.resolvedOutcome != ScanOutcome.failed) {
+          last = attemptLast;
+          if (!progressive) {
+            await _waitForArtwork(uri, name, generation, attemptLast);
+          }
           result = _stopped || !_session.isCurrent(generation)
               ? MusicFolderImportStatus.cancelled
-              : last.songsFound > 0
+              : attemptLast.songsFound > 0
               ? MusicFolderImportStatus.imported
               : MusicFolderImportStatus.empty;
           if (result == MusicFolderImportStatus.imported ||
               result == MusicFolderImportStatus.empty) {
             _session.markCompleted();
           }
+          break;
         }
+
+        if (attemptIssue == null &&
+            attemptLast?.isComplete == true &&
+            attemptLast!.primaryIssue != null) {
+          attemptIssue = attemptLast.primaryIssue;
+        }
+
+        if (attemptIssue != null) {
+          issue = attemptIssue;
+          result = MusicFolderImportStatus.failed;
+          break;
+        }
+
+        // The stream ended without a terminal progress event. Invalidation,
+        // cancellation by another owner, or a transient provider hiccup can
+        // all look like this; retry once before surfacing an error.
+        if (attempt == 1) {
+          final confirmed = await _isAccessConfirmed(uri);
+          if (!confirmed) {
+            issue = ScanIssue(
+              kind: ScanIssueKind.storage,
+              message: l10n.scanIssueStorage,
+              folderName: name,
+            );
+            result = MusicFolderImportStatus.failed;
+            break;
+          }
+          if (_stopped || !_session.isCurrent(generation)) {
+            result = MusicFolderImportStatus.cancelled;
+            break;
+          }
+          continue;
+        }
+        issue = ScanIssue(
+          kind: ScanIssueKind.incomplete,
+          message: l10n.scanIssueIncomplete,
+          folderName: name,
+        );
+        result = MusicFolderImportStatus.failed;
+        break;
       }
     } catch (error, stack) {
       issue = classifyScanIssue(error, folderName: name);
@@ -305,6 +411,50 @@ class MusicFolderImportNotifier extends Notifier<MusicFolderImportState> {
         }
       }
     }
+  }
+
+  Future<bool> _progressiveScanCompletion() async {
+    try {
+      final preferences = await ref
+          .read(libraryScanPreferencesServiceProvider)
+          .getPreferences();
+      return preferences.progressiveScanCompletion;
+    } catch (error) {
+      debugPrint('Could not read scan preferences: $error');
+      return const LibraryScanPreferences().progressiveScanCompletion;
+    }
+  }
+
+  bool _isTransientScanIssue(ScanIssue? issue) {
+    if (issue == null) return false;
+    return issue.kind == ScanIssueKind.permission ||
+        issue.kind == ScanIssueKind.storage ||
+        issue.kind == ScanIssueKind.incomplete;
+  }
+
+  Future<bool> _isAccessConfirmed(String uri) async {
+    try {
+      return await ref.read(musicFolderServiceProvider).isFolderAccessible(uri);
+    } catch (error) {
+      // Test doubles and platform backends without the check cannot prove the
+      // folder is gone; allow one bounded retry rather than failing at once.
+      debugPrint('Could not verify folder access: $error');
+      return true;
+    }
+  }
+
+  Future<bool> _waitForExternalScan(String uri, int generation) async {
+    final rootKey = normalizeFolderIdentifier(uri);
+    var waitedMs = 0;
+    while (ScanAuthority.instance.hasActiveScan(rootKey)) {
+      if (_stopped || !ref.mounted || !_session.isCurrent(generation)) {
+        return false;
+      }
+      if (waitedMs >= 30000) break;
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      waitedMs += 50;
+    }
+    return true;
   }
 
   void _publish(
