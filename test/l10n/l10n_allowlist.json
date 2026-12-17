@@ -39,6 +39,9 @@
     "gb": "unit or symbol only",
     "github": "brand / product name",
     "hz": "unit or symbol only",
+    "labKbps": "unit suffix (kbps)",
+    "labKhz": "unit suffix (kHz)",
+    "labDb": "unit suffix (dB)",
     "hz3": "unit or symbol only",
     "hz5": "unit or symbol only",
     "hz6": "unit or symbol only",
@@ -87,7 +90,10 @@
     "webdav": "brand / product name",
     "x": "speed suffix ('{min}x')",
     "x2": "speed suffix ('{max}x')",
-    "x3": "speed suffix ('{currentSpeed}x')"
+    "x3": "speed suffix ('{currentSpeed}x')",
+    "labButtonA": "A/B/X comparison labels, symbols only",
+    "labButtonB": "A/B/X comparison labels, symbols only",
+    "labButtonX": "A/B/X comparison labels, symbols only"
   },
   "unreferenced": {
     "addedSongsToFavorites": "superseded by the exact Taglish favorite toast",

@@ -33,7 +33,7 @@ AudioOutputDiagnostics _diagnostics({
   String? verificationReason,
   BitPerfectVerificationStage? verificationStage,
   List<String> verificationReasons = const [],
-  String? sourceToWireIdentity,
+  String? sourceToWireIdentity = 'not_measured',
   AudioPathManagement? pathManagement,
 }) {
   final mode = direct
@@ -132,8 +132,16 @@ class _SilentVisualizer extends VisualizerSource {
   void release() {}
 }
 
-Future<_FakePlayer> _openSheet(WidgetTester tester) async {
+Future<_FakePlayer> _openSheet(
+  WidgetTester tester, {
+  AudioOutputDiagnostics? diagnostics,
+  bool missingDiagnostics = false,
+}) async {
   final player = _FakePlayer();
+  final effectiveDiagnostics = missingDiagnostics
+      ? null
+      : (diagnostics ?? _verifiedUsb);
+  player.audioOutputDiagnosticsNotifier.value = effectiveDiagnostics;
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = const Size(411, 960);
   addTearDown(tester.view.resetPhysicalSize);
@@ -154,7 +162,7 @@ Future<_FakePlayer> _openSheet(WidgetTester tester) async {
               onPressed: () => BitPerfectIndicator.showInfoSheet(
                 context,
                 song: _song,
-                diagnostics: _verifiedUsb,
+                diagnostics: effectiveDiagnostics,
                 deviceStatus: null,
                 playerService: player,
               ),
@@ -177,6 +185,90 @@ Finder _rowChild(String label, Finder child) {
 }
 
 void main() {
+  testWidgets('compact badge shows format instead of an HQ/SD grade', (
+    tester,
+  ) async {
+    final player = _FakePlayer();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          playerServiceProvider.overrideWithValue(player),
+          appPreferencesProvider.overrideWith(_TestPreferences.new),
+          albumColorModeProvider.overrideWith(_TestAlbumColorMode.new),
+          albumDominantColorSyncProvider.overrideWithValue(null),
+        ],
+        child: MaterialApp(
+          home: Scaffold(
+            body: BitPerfectIndicator(song: _song, playerService: player),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('FLAC'), findsOneWidget);
+    expect(find.text('HQ'), findsNothing);
+    expect(find.text('SD'), findsNothing);
+  });
+
+  testWidgets('plain-language summary stays available on every route', (
+    tester,
+  ) async {
+    final player = await _openSheet(tester);
+    expect(find.text(l10n.audioPathSummaryTitle), findsOneWidget);
+    expect(find.text(l10n.audioProcessingBypassed), findsOneWidget);
+    expect(find.text(l10n.audioPathChecksPassed), findsOneWidget);
+    expect(find.text(l10n.audioPathExplanationDirectUsbPassed), findsOneWidget);
+    expect(find.text('FLAC · 24-bit · ${l10n.khz2('96.0')}'), findsOneWidget);
+    expect(
+      find.text('${l10n.sourceToWireIdentity}: ${l10n.notMeasured}'),
+      findsOneWidget,
+    );
+
+    player.audioOutputDiagnosticsNotifier.value = _androidShared;
+    await tester.pumpAndSettle();
+
+    expect(find.text(l10n.audioPathSummaryTitle), findsOneWidget);
+    expect(find.text(l10n.audioProcessingFallback), findsOneWidget);
+    expect(find.text(l10n.audioPathExplanationFallback), findsOneWidget);
+    expect(find.text(l10n.audioPathChecksPassed), findsNothing);
+    expect(
+      find.text('${l10n.sourceToWireIdentity}: ${l10n.notMeasured}'),
+      findsOneWidget,
+    );
+
+    player.audioOutputDiagnosticsNotifier.value = _diagnostics(
+      direct: true,
+      verified: false,
+      requestedRate: 48000,
+      reportedRate: 48000,
+      trackSampleRate: 44100,
+      resamplerActive: true,
+      passthroughAllowed: false,
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text(l10n.audioProcessingResampling), findsOneWidget);
+    expect(find.text(l10n.audioPathExplanationResampling), findsOneWidget);
+    expect(find.text(l10n.audioPathChecksIncomplete), findsOneWidget);
+  });
+
+  testWidgets('summary renders unknown honestly when diagnostics are missing', (
+    tester,
+  ) async {
+    await _openSheet(tester, missingDiagnostics: true);
+
+    expect(find.text(l10n.audioPathSummaryTitle), findsOneWidget);
+    expect(find.text(l10n.audioPathExplanationNoDiagnostics), findsOneWidget);
+    expect(
+      find.text('${l10n.sourceToWireIdentity}: ${l10n.unknown}'),
+      findsOneWidget,
+    );
+    expect(find.text(l10n.audioPathChecksPassed), findsNothing);
+    expect(find.text(l10n.audioPathChecksIncomplete), findsNothing);
+    expect(find.text(l10n.notMeasured), findsNothing);
+  });
+
   testWidgets('only the reported rate gets a match indicator after fallback', (
     tester,
   ) async {
@@ -213,7 +305,12 @@ void main() {
     tester,
   ) async {
     final player = await _openSheet(tester);
-    await tester.tap(find.byIcon(Icons.open_in_full_rounded));
+    final expandButton = find.byIcon(Icons.open_in_full_rounded);
+    await tester.ensureVisible(expandButton);
+    await tester.pumpAndSettle();
+    await tester.tap(expandButton);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text(l10n.bitPerfect2));
     await tester.pumpAndSettle();
     expect(find.text(l10n.bitPerfect2).hitTestable(), findsOneWidget);
 
