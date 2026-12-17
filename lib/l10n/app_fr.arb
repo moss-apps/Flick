@@ -88,7 +88,7 @@
   "lockScreenVisualizerHint": "Touchez l’écran ou utilisez Retour pour fermer. Votre appareil reste verrouillé. Cette vue ne s’anime pas sur l’AOD système.",
   "lockScreenVisualizerNoTrack": "Lancez une chanson dans Flick pour voir son spectre.",
   "lockScreenVisualizerPaused": "Lecture en pause",
-  "lockScreenVisualizerOpenFailed": "Impossible d’ouvrir. Gardez Flick déverrouillé, utilisez le PCM Standard ou Haute qualité, et autorisez l’accès au microphone si demandé.",
+  "lockScreenVisualizerOpenFailed": "Impossible d’ouvrir. Gardez Flick déverrouillé, utilisez le PCM Standard ou du moteur audio Flick et autorisez l’accès au micro si demandé.",
   "lockScreenVisualizerSimulatedTitle": "AOD simulé (expérimental)",
   "lockScreenVisualizerSimulatedDescription": "Réveille l’écran lorsque vous le verrouillez pendant la lecture d’une chanson et affiche le même visualiseur. Il ne s’agit pas de l’AOD système : l’écran reste allumé, consomme plus de batterie et nécessite l’autorisation Superposition. S’arrête après 30 minutes ou si la batterie est faible.",
   "lockScreenVisualizerSimulatedPermission": "Autorisez la superposition sur les autres applications dans les réglages système pour utiliser l’AOD simulé.",
@@ -120,7 +120,7 @@
   "tourOutputTitle": "Connaître votre sortie",
   "tourOutputBody": "Les réglages audio affichent les chemins de sortie disponibles. La prise en charge des DAC USB et du hi-res dépend du matériel connecté. Ce guide n’active aucun mode et ne garantit pas une sortie bit-perfect ; vérifiez l’indicateur de sortie du lecteur.",
   "tourDspTitle": "Façonnez le son en connaissance de cause",
-  "tourDspBody": "L’égaliseur et les autres outils DSP sont facultatifs. Le traitement modifie le signal et peut entrer en conflit avec les objectifs bit-perfect. Explorez les commandes sans rien activer et consultez le manuel avant de modifier votre chemin audio.",
+  "tourDspBody": "L’égaliseur et les autres outils DSP sont facultatifs. Le traitement modifie le signal et est contourné en mode bit-perfect. Explorez les contrôles sans rien activer et ajustez selon vos goûts.",
   "tourNotNow": "Pas maintenant",
   "tourEnd": "Terminer le guide",
   "tourStart": "Démarrer le guide",
@@ -153,18 +153,26 @@
   "musicImportProcessed": "{processed} fichiers traités sur {total}",
   "@musicImportLibraryCount": {
     "placeholders": {
-      "count": { "type": "int" }
+      "count": {
+        "type": "int"
+      }
     }
   },
   "@musicImportFound": {
     "placeholders": {
-      "count": { "type": "int" }
+      "count": {
+        "type": "int"
+      }
     }
   },
   "@musicImportProcessed": {
     "placeholders": {
-      "processed": { "type": "int" },
-      "total": { "type": "int" }
+      "processed": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
     }
   },
   "filipinoDonationNote": "Merci de soutenir Flick.",
@@ -480,7 +488,7 @@
   "@addsPreDriveAndCatchesPeaks": {
     "description": "lib/features/settings/screens/equalizer_screen.dart:3393"
   },
-  "adjustAudioFrequencies": "Ajuster les fréquences audio",
+  "adjustAudioFrequencies": "Ajustez le son à vos écouteurs, votre audition et vos préférences",
   "@adjustAudioFrequencies": {
     "description": "lib/features/settings/screens/audio_settings_screen.dart:63"
   },
@@ -1136,6 +1144,26 @@
   "@audioFormatIsDisabled": {
     "description": "lib/features/settings/screens/uac2_preferences_screen.dart:237"
   },
+  "audioPathSummaryTitle": "Votre chemin audio",
+  "audioPathProcessing": "Traitement",
+  "audioProcessingBypassed": "Traitements pris en charge contournés",
+  "audioProcessingResampling": "Rééchantillonnage actif",
+  "audioProcessingDsdToPcm": "DSD converti en PCM",
+  "audioProcessingFallback": "Chemin de repli actif",
+  "audioProcessingNotReported": "Non signalé par ce chemin",
+  "pcmConversion": "Conversion en PCM",
+  "audioPathChecksIncomplete": "Vérifications de lecture incomplètes",
+  "audioPathExplanationDirectUsbPassed": "La lecture USB directe est active. Les vérifications réussies couvrent la configuration, le verrouillage format/horloge, la santé de la charge utile et la continuité du transport — pas l’identité octet par octet entre la source et le câble.",
+  "audioPathExplanationDirectUsbIncomplete": "Le chemin USB direct est sélectionné, mais toutes les vérifications de lecture n’ont pas réussi. Les détails ci-dessous montrent ce qui a été observé.",
+  "audioPathExplanationResampling": "Ce chemin rééchantillonne le morceau. Le rééchantillonnage peut être intentionnel, mais ce flux n’est pas bit-perfect.",
+  "audioPathExplanationDsdNative": "Le DSD natif est envoyé sur le chemin actif. Les vérifications réussies ne mesurent pas l’identité octet par octet entre la source et le câble.",
+  "audioPathExplanationDsdDop": "Le DSD est envoyé en DSD sur PCM (DoP). Les vérifications réussies ne mesurent pas l’identité octet par octet entre la source et le câble.",
+  "audioPathExplanationDsdToPcm": "Le DSD est converti en PCM pour ce chemin. Cela peut être nécessaire pour le multicanal ou la compatibilité de l’appareil.",
+  "audioPathExplanationFallback": "Flick utilise un chemin de sortie de repli. Les détails ci-dessous en expliquent la raison.",
+  "audioPathExplanationManaged": "Ce chemin est géré par Android ou l’appareil. Flick peut indiquer la configuration choisie, mais ces vérifications ne couvrent ni la santé de la charge utile USB ni l’identité octet par octet entre la source et le câble.",
+  "audioPathExplanationAndroidShared": "Ce chemin est géré par Android. Flick peut décrire la configuration choisie, mais ne peut ni observer la charge utile USB ni vérifier l’identité octet par octet entre la source et le câble.",
+  "audioPathExplanationNoDiagnostics": "Aucun diagnostic de lecture n’est encore disponible. Ce résumé se mettra à jour au début de la lecture.",
+  "audioPathChecksPassed": "Vérifications réussies",
   "audioSignalPath": "Chemin du signal audio",
   "@audioSignalPath": {
     "description": "lib/features/player/widgets/bit_perfect_indicator.dart:480"
@@ -1314,7 +1342,7 @@
   "@balanceTempoDampFilterDelaysSize": {
     "description": "lib/features/settings/screens/equalizer_screen.dart:3550"
   },
-  "balancedQualityAndStability": "Qualité et stabilité équilibrées",
+  "balancedQualityAndStability": "Débit équilibré (660 kbps)",
   "@balancedQualityAndStability": {
     "description": "lib/features/settings/screens/bluetooth_settings_screen.dart:505"
   },
@@ -1497,7 +1525,7 @@
   "@bitPerfect": {
     "description": "lib/features/player/widgets/bit_perfect_capsule.dart:144"
   },
-  "bitPerfect2": "Bit-perfect",
+  "bitPerfect2": "Mode bit-perfect",
   "@bitPerfect2": {
     "description": "lib/features/player/widgets/bit_perfect_indicator.dart:420"
   },
@@ -1509,11 +1537,11 @@
   "@bitPerfectDapInternal": {
     "description": "lib/features/settings/screens/uac2_preferences_screen.dart:459"
   },
-  "bitPerfectDapInternalDisabledSoftware": "Bit-perfect (DAP interne) désactivé — effets logiciels actifs.",
+  "bitPerfectDapInternalDisabledSoftware": "Bit-perfect (DAP interne) désactivé — le traitement de Flick est actif.",
   "@bitPerfectDapInternalDisabledSoftware": {
     "description": "lib/features/settings/screens/uac2_preferences_screen.dart:474"
   },
-  "bitPerfectDapInternalEnabledAll": "Bit-perfect (DAP interne) activé — tous les DSP contournés.",
+  "bitPerfectDapInternalEnabledAll": "Bit-perfect (DAP interne) activé — les traitements pris en charge sont contournés.",
   "@bitPerfectDapInternalEnabledAll": {
     "description": "lib/features/settings/screens/uac2_preferences_screen.dart:473"
   },
@@ -1547,7 +1575,7 @@
       }
     }
   },
-  "bitPerfectVerified": "Bit-perfect vérifié",
+  "bitPerfectVerified": "Vérifications de lecture réussies",
   "verificationStage": "Étape de vérification",
   "evidenceScope": "Portée des preuves",
   "configurationPlusHealth": "Configuration + intégrité du signal",
@@ -1723,7 +1751,7 @@
       }
     }
   },
-  "bypassAllDspEqDynamicsCrossfade": "Contournez tous les DSP (EQ, dynamique, fondu enchaîné, vitesse) sur le chemin haute résolution interne natif du DAP. Désactivez l’utilisation des effets logiciels. La désactivation de Bit-perfect (USB DAC) désactive également cela.",
+  "bypassAllDspEqDynamicsCrossfade": "Envoie l’audio pris en charge par le chemin interne natif du DAP sans l’EQ, la dynamique, le fondu enchaîné ni le traitement de vitesse de Flick. Désactivez cette option pour utiliser ces outils. Désactiver Bit-perfect (DAC USB) la désactive aussi.",
   "@bypassAllDspEqDynamicsCrossfade": {
     "description": "lib/features/settings/screens/uac2_preferences_screen.dart:461"
   },
@@ -1906,7 +1934,7 @@
   "@changeCover": {
     "description": "lib/features/playlists/screens/playlists_screen.dart:610"
   },
-  "changingSampleRateBitDepthOr": "La modification de la fréquence d’échantillonnage, de la profondeur de bits ou de la gestion des canaux peut rééchantillonner les chansons et affecter la qualité, la hauteur, la vitesse ou la stabilité de la lecture sur certains appareils.",
+  "changingSampleRateBitDepthOr": "Modifier la fréquence d’échantillonnage, la profondeur de bits ou la gestion des canaux peut rééchantillonner les chansons et affecter la hauteur, la vitesse ou la stabilité sur certains appareils.",
   "@changingSampleRateBitDepthOr": {
     "description": "lib/features/settings/screens/uac2_preferences_screen.dart:1234"
   },
@@ -3627,7 +3655,7 @@
   "@directAlsaOutputIsActiveAnd": {
     "description": "lib/features/settings/screens/uac2_preferences_screen.dart:1047"
   },
-  "directLibusbIsochronousUsbEngineBest": "Moteur USB isochrone à libusb direct. Idéalement associé à Bit-perfect (USB DAC) pour une lecture externe vérifiée du DAC.",
+  "directLibusbIsochronousUsbEngineBest": "Moteur USB isochrone à libusb direct. Fonctionne avec Bit-perfect (DAC USB) pour envoyer l’audio pris en charge directement vers un DAC externe.",
   "@directLibusbIsochronousUsbEngineBest": {
     "description": "lib/features/settings/screens/uac2_preferences_screen.dart:830"
   },
@@ -5125,15 +5153,15 @@
   "@highPass": {
     "description": "lib/providers/equalizer_provider.dart:35"
   },
-  "highQuality": "Haute qualité",
+  "highQuality": "Moteur audio Flick",
   "@highQuality": {
     "description": "lib/features/menu/screens/menu_screen.dart:497"
   },
-  "highQualityEngine": "Moteur de haute qualité",
+  "highQualityEngine": "Moteur audio Flick",
   "@highQualityEngine": {
     "description": "lib/features/menu/screens/menu_screen.dart:390"
   },
-  "highQualityWidelySupported": "Haute qualité, largement pris en charge",
+  "highQualityWidelySupported": "Efficace, largement pris en charge",
   "@highQualityWidelySupported": {
     "description": "lib/features/settings/screens/bluetooth_settings_screen.dart:487"
   },
@@ -5149,7 +5177,7 @@
   "@highestBitrateUpTo990Kbps": {
     "description": "lib/features/settings/screens/bluetooth_settings_screen.dart:491"
   },
-  "highestQuality": "Qualité la plus élevée",
+  "highestQuality": "Fréquence maximale prise en charge",
   "@highestQuality": {
     "description": "lib/features/settings/screens/uac2_preferences_screen.dart:1211"
   },
@@ -5547,7 +5575,7 @@
   "@keepPlayingOnQuit": {
     "description": "lib/features/settings/screens/playback_display_settings_screen.dart:35"
   },
-  "keepRelativeLevelsInsideEachAlbum": "Conserver les niveaux relatifs à l’intérieur de chaque album",
+  "keepRelativeLevelsInsideEachAlbum": "Conservez les niveaux relatifs d’un album tout en réduisant les réglages de volume",
   "@keepRelativeLevelsInsideEachAlbum": {
     "description": "lib/features/settings/screens/audio_settings_screen.dart:206"
   },
@@ -6163,7 +6191,7 @@
   "@lossless": {
     "description": "lib/widgets/common/detail_header.dart:157"
   },
-  "losslessQualityPreservedDuringConversion": "Qualité sans perte préservée lors de la conversion",
+  "losslessQualityPreservedDuringConversion": "Données sans perte conservées pendant la conversion",
   "@losslessQualityPreservedDuringConversion": {
     "description": "lib/widgets/alac_conversion_indicator.dart:158"
   },
@@ -6179,7 +6207,7 @@
   "@lowFrequenciesOnly": {
     "description": "lib/features/settings/screens/visualizer_settings_screen.dart:133"
   },
-  "lowLatencyGoodQuality": "Faible latence, bonne qualité",
+  "lowLatencyGoodQuality": "Faible latence, débit efficace",
   "@lowLatencyGoodQuality": {
     "description": "lib/features/settings/screens/bluetooth_settings_screen.dart:488"
   },
@@ -6223,21 +6251,27 @@
   "@lyricsSavedFromSource": {
     "description": "lib/features/player/widgets/inline_lyrics_panel.dart:164",
     "placeholders": {
-      "source": { "type": "String" }
+      "source": {
+        "type": "String"
+      }
     }
   },
   "lyricsSourceUnavailable": "Impossible de joindre {source}. Réessayez ou choisissez une autre source.",
   "@lyricsSourceUnavailable": {
     "description": "lib/features/player/widgets/online_lyrics_search_sheet.dart",
     "placeholders": {
-      "source": { "type": "String" }
+      "source": {
+        "type": "String"
+      }
     }
   },
   "lyricsSourceRateLimited": "Limite atteinte pour {source}. Réessayez plus tard ou choisissez une autre source.",
   "@lyricsSourceRateLimited": {
     "description": "lib/features/player/widgets/online_lyrics_search_sheet.dart",
     "placeholders": {
-      "source": { "type": "String" }
+      "source": {
+        "type": "String"
+      }
     }
   },
   "betterLyrics": "Better Lyrics",
@@ -6413,7 +6447,7 @@
       }
     }
   },
-  "maximumAudioQuality": "Qualité audio maximale",
+  "maximumAudioQuality": "Débit LDAC le plus élevé (990 kbps)",
   "@maximumAudioQuality": {
     "description": "lib/features/settings/screens/bluetooth_settings_screen.dart:506"
   },
@@ -7199,7 +7233,7 @@
   "@none": {
     "description": "lib/features/settings/screens/equalizer_screen.dart:3769"
   },
-  "normalizeEachTrackToMatchLoudness": "Normalisez chaque piste pour qu’elle corresponde au volume",
+  "normalizeEachTrackToMatchLoudness": "Gardez une sonorité perçue plus régulière entre les morceaux et réduisez les réglages de volume",
   "@normalizeEachTrackToMatchLoudness": {
     "description": "lib/features/settings/screens/audio_settings_screen.dart:198"
   },
@@ -7483,7 +7517,7 @@
   "@otherPlaylists": {
     "description": "lib/features/playlists/screens/playlist_detail_screen.dart:604"
   },
-  "ourRustPoweredEngineCleanerSound": "Notre moteur propulsé par Rust. Un son plus pur et une lecture plus fluide — recommandé pour une écoute quotidienne.",
+  "ourRustPoweredEngineCleanerSound": "Moteur basé sur Rust avec prise en charge du DSP et du fondu enchaîné. Adapté à une écoute quotidienne avec effets.",
   "@ourRustPoweredEngineCleanerSound": {
     "description": "lib/features/menu/screens/menu_screen.dart:499"
   },
@@ -7681,7 +7715,7 @@
   "@playAgain": {
     "description": "lib/features/menu/screens/menu_screen.dart:1321"
   },
-  "playAtTheRecordedLevel": "Lire au niveau enregistré",
+  "playAtTheRecordedLevel": "Conservez le niveau sonore enregistré sans ajustement",
   "@playAtTheRecordedLevel": {
     "description": "lib/features/settings/screens/audio_settings_screen.dart:190"
   },
@@ -8550,7 +8584,7 @@
   "@repeatRewind": {
     "description": "lib/features/menu/screens/menu_screen.dart:1756"
   },
-  "replaceAlbumNameWithAVerified": "Remplacez le nom de l’album par une capsule bit-perfect vérifiée lors de la diffusion en streaming bit-perfect",
+  "replaceAlbumNameWithAVerified": "Remplace le nom de l’album par une capsule bit-perfect lorsque la sortie bit-perfect est active",
   "@replaceAlbumNameWithAVerified": {
     "description": "lib/features/settings/screens/player_layout_settings_screen.dart:368"
   },
@@ -10523,7 +10557,7 @@
   "@strong": {
     "description": "lib/features/settings/widgets/mini_player_customization.dart:221"
   },
-  "studioGradeOutputForExternalDacs": "Sortie de qualité studio pour DAC externes et amplis casque. Contourne le traitement audio du Android pour un son pur.",
+  "studioGradeOutputForExternalDacs": "Sortie directe pour DAC externes et amplis casque. Contourne le traitement audio Android lorsque l’appareil connecté le prend en charge.",
   "@studioGradeOutputForExternalDacs": {
     "description": "lib/features/menu/screens/menu_screen.dart:514"
   },
@@ -10795,7 +10829,7 @@
   "@theAppQueriesPublicApisMusicbrainz": {
     "description": "lib/features/settings/screens/privacy_policy_screen.dart:66"
   },
-  "theAudioEngineDeterminesHowYour": "Le moteur audio détermine la façon dont votre musique est jouée. Chaque option équilibre différemment la fiabilité, la qualité et la compatibilité.",
+  "theAudioEngineDeterminesHowYour": "Le moteur audio détermine la lecture de votre musique. Chaque option équilibre différemment fonctionnalités, compatibilité et fiabilité.",
   "@theAudioEngineDeterminesHowYour": {
     "description": "lib/features/menu/screens/menu_screen.dart:473"
   },
@@ -11644,7 +11678,7 @@
   "@useTheOrbitalSongsBrowser": {
     "description": "lib/features/settings/screens/playback_display_settings_screen.dart:104"
   },
-  "useTheVerifiedDirectUsbPath": "Utilisez le chemin USB direct vérifié et désactivez les commandes DSP logicielles qui interrompraient la lecture bit-perfect sur un USB DAC externe.",
+  "useTheVerifiedDirectUsbPath": "Contourne les traitements logiciels pris en charge et demande le chemin USB direct, afin de préserver le signal numérique d’origine pour un DAC externe.",
   "@useTheVerifiedDirectUsbPath": {
     "description": "lib/features/settings/screens/uac2_preferences_screen.dart:399"
   },
@@ -11694,7 +11728,7 @@
   "@verboseDartRustAndCrashLogs": {
     "description": "lib/features/settings/screens/uac2_preferences_screen.dart:379"
   },
-  "verified": "Vérifié",
+  "verified": "Résultat des vérifications",
   "@verified": {
     "description": "lib/features/player/widgets/bit_perfect_indicator.dart:704"
   },
@@ -11761,20 +11795,20 @@
   "visualizerAnimationsOffSystem": "« Supprimer les animations » est activé dans les réglages d’accessibilité Android. Le visualiseur reste immobile jusqu’à la réactivation des animations.",
   "visualizerAnimationsOffTitle": "Le visualiseur est en pause",
   "visualizerUnavailableBitPerfectTitle": "Visualiseur indisponible en mode bit-perfect",
-  "visualizerUnavailableBitPerfectBody": "Le mode bit-perfect envoie l’audio d’origine directement à votre DAC ; Flick n’a donc aucun flux traité à analyser. Passez au moteur haute qualité pour utiliser le visualiseur en direct.",
-  "visualizerSwitchToHighQuality": "Passer au moteur haute qualité",
+  "visualizerUnavailableBitPerfectBody": "Le mode bit-perfect contourne le traitement sur le chemin USB direct, il n’y a donc pas de flux traité à analyser. Passez au moteur audio Flick pour utiliser le visualiseur en direct.",
+  "visualizerSwitchToHighQuality": "Passer au moteur audio Flick",
   "visualizerKeepBitPerfect": "Conserver le bit-perfect",
   "visualizerSourceLiveFft": "Source : FFT en direct (Rust)",
-  "visualizerSourceRustBody": "Calculé à partir du flux PCM du moteur haute qualité. Aucune autorisation microphone n’est nécessaire.",
+  "visualizerSourceRustBody": "Calculé à partir du flux PCM du moteur audio Flick. Aucune autorisation de microphone n’est nécessaire.",
   "visualizerSourceLiveAndroid": "Source : direct (Android)",
   "visualizerSourceUnavailable": "Source : indisponible",
   "visualizerSourceDsdUnavailable": "Source : indisponible pour le DSD",
   "visualizerStandardMicTitle": "Autorisation microphone requise",
-  "visualizerStandardMicBody": "Le visualiseur Android lit le mixage de sortie du moteur standard. Flick n’enregistre ni ne stocke l’audio. Le moteur haute qualité utilise sa propre FFT et ne nécessite pas cette autorisation.",
+  "visualizerStandardMicBody": "Le visualiseur Android lit le mix de sortie du moteur Standard. Flick n’enregistre ni ne stocke l’audio. Le moteur audio Flick utilise sa propre FFT et n’a pas besoin de cette autorisation.",
   "visualizerUnavailableDsdTitle": "Visualiseur indisponible pour le DSD",
   "visualizerUnavailableDsdBody": "Le DSD natif et DoP est envoyé directement à votre DAC ; il n’y a donc aucun flux PCM à analyser. Le visualiseur revient pour les pistes PCM.",
   "visualizerPermissionDenied": "L’autorisation microphone a été refusée. Le visualiseur Android ne peut pas lire la sortie du moteur standard sans elle.",
-  "visualizerPausedBitPerfect": "Visualiseur en pause pour la sortie bit-perfect.",
+  "visualizerPausedBitPerfect": "Visualiseur en pause en mode bit-perfect.",
   "visualizerPausedDsd": "Visualiseur en pause pour la lecture DSD.",
   "visualizerBlocks": "Blocs de décoloration",
   "visualizerBlocksDescription": "Barres segmentées avec des traînées qui s’estompent doucement",
@@ -12793,15 +12827,24 @@
   "@usbDacCompatibilityReportedOn": {
     "description": "Android devices where users reported a working DAC setup.",
     "placeholders": {
-      "devices": { "type": "String", "example": "Samsung Galaxy A52s · Huawei P40 Pro" }
+      "devices": {
+        "type": "String",
+        "example": "Samsung Galaxy A52s · Huawei P40 Pro"
+      }
     }
   },
   "usbDacCompatibilityStereoReport": "{mode} en stéréo avec {device}",
   "@usbDacCompatibilityStereoReport": {
     "description": "Playback mode and Android device for a report limited to stereo playback.",
     "placeholders": {
-      "mode": { "type": "String", "example": "DoP (DSD64)" },
-      "device": { "type": "String", "example": "Nothing Phone (1)" }
+      "mode": {
+        "type": "String",
+        "example": "DoP (DSD64)"
+      },
+      "device": {
+        "type": "String",
+        "example": "Nothing Phone (1)"
+      }
     }
   },
   "usbDacCompatibilityReportDetails": "Dans votre retour, indiquez le modèle du DAC, votre appareil et sa version d’Android, la version de Flick, le mode de lecture (PCM, DoP ou DSD natif) et le résultat observé.",
@@ -12814,14 +12857,20 @@
   "@experimentalDsdTitle": {
     "description": "Title of the first-play warning and signal-path notice for an unverified DSD resolution.",
     "placeholders": {
-      "rate": { "type": "String", "example": "DSD2048" }
+      "rate": {
+        "type": "String",
+        "example": "DSD2048"
+      }
     }
   },
   "experimentalDsdBody": "Flick peut décoder les sources {rate}, mais la lecture à cette résolution n’a pas encore été vérifiée sur un matériel compatible.",
   "@experimentalDsdBody": {
     "description": "Explains that the source decodes but hardware playback is unverified.",
     "placeholders": {
-      "rate": { "type": "String", "example": "DSD1024" }
+      "rate": {
+        "type": "String",
+        "example": "DSD1024"
+      }
     }
   },
   "experimentalDsdSymptoms": "Vous pouvez entendre des coupures, de la distorsion ou aucun son. Commencez à faible volume avant de continuer.",
@@ -12829,7 +12878,10 @@
   "@experimentalDsdOncePerResolution": {
     "description": "Explains the persistence scope of the experimental DSD acknowledgment.",
     "placeholders": {
-      "rate": { "type": "String", "example": "DSD1024" }
+      "rate": {
+        "type": "String",
+        "example": "DSD1024"
+      }
     }
   },
   "experimentalDsdCancel": "Annuler",
@@ -12840,7 +12892,10 @@
   "@experimentalDsdAutoPlayNotice": {
     "description": "Non-blocking notice when an experimental DSD track starts from autoplay or a queue advance.",
     "placeholders": {
-      "rate": { "type": "String", "example": "DSD2048" }
+      "rate": {
+        "type": "String",
+        "example": "DSD2048"
+      }
     }
   },
   "experimentalDsdDetails": "Détails",
@@ -12873,14 +12928,24 @@
   "tvListeningStats": "{seconds} s · Tampon : {buffer} ms · Sous-alimentations : {underruns}",
   "@tvListeningStats": {
     "placeholders": {
-      "seconds": { "type": "int" },
-      "buffer": { "type": "int" },
-      "underruns": { "type": "int" }
+      "seconds": {
+        "type": "int"
+      },
+      "buffer": {
+        "type": "int"
+      },
+      "underruns": {
+        "type": "int"
+      }
     }
   },
   "tvListeningPeer": "Relais : {peer}",
   "@tvListeningPeer": {
-    "placeholders": { "peer": { "type": "String" } }
+    "placeholders": {
+      "peer": {
+        "type": "String"
+      }
+    }
   },
   "tvListeningRefresh": "Actualiser",
   "tvListeningCopy": "Copier",
@@ -12906,5 +12971,248 @@
   "artworkDoubleTapToggleCd": "Afficher ou masquer le lecteur CD",
   "artworkDoubleTapToggleCdDescription": "Appuyez deux fois n’importe où sur la pochette.",
   "artworkDoubleTapNavigate": "Piste précédente / suivante",
-  "artworkDoubleTapNavigateDescription": "Touchez deux fois le tiers gauche ou droit pour changer de morceau, ou le centre pour afficher ou masquer le lecteur CD."
+  "artworkDoubleTapNavigateDescription": "Touchez deux fois le tiers gauche ou droit pour changer de morceau, ou le centre pour afficher ou masquer le lecteur CD.",
+  "progressiveSweep": "Balayage progressif",
+  "progressiveSweepDescription": "Une surbrillance douce traverse chaque mot pendant qu’il est chanté.",
+  "smoothWordByWord": "Mot à mot fluide",
+  "smoothWordByWordDescription": "Chaque mot s’illumine en douceur pendant qu’il est chanté.",
+  "flickInsights": "Flick Insights",
+  "flickInsightsSubtitle": "Des explications audio en langage clair, disponibles hors ligne.",
+  "insightsIntro": "De courtes explications fondées sur des preuves pour répondre aux questions audio courantes. Tout fonctionne hors ligne, sans score ni interruption : juste du contexte pour vos propres oreilles.",
+  "insightShortAnswer": "Réponse courte",
+  "insightHowItWorks": "Comment ça marche",
+  "insightInPractice": "Ce qui compte en pratique",
+  "insightEvidence": "Preuves et sources",
+  "insightLosslessTitle": "Formats sans perte et avec perte",
+  "insightLosslessShort": "Les fichiers sans perte conservent toutes les données audio ; les fichiers avec perte abandonnent certains détails pour économiser de l’espace. Pour la plupart des auditeurs, un fichier avec perte de haute qualité bien encodé est très difficile à distinguer d’un fichier sans perte.",
+  "insightLosslessHow": "Les codecs sans perte comme FLAC stockent les échantillons de façon à pouvoir les reconstruire exactement. Les codecs avec perte comme AAC, MP3 et Opus utilisent le codage perceptuel pour retirer des composantes jugées moins audibles et demandent généralement plus de soin à bas débit ou sur certains contenus.",
+  "insightLosslessPractice": "Le débit, la qualité de l’encodeur et l’enregistrement comptent davantage que l’étiquette. Choisissez le sans perte si vous voulez une archive stable ou une source exacte pour transcoder ; choisissez le avec perte lorsque l’espace ou la diffusion le rendent pratique. Laissez vos oreilles décider sans supposer qu’un format gagne toujours.",
+  "insightLosslessEvidence": "Le codage perceptuel repose sur la recherche en psychoacoustique, et les tests d’écoute en aveugle publiés utilisent souvent la méthode ABX pour vérifier si les auditeurs distinguent deux versions. Les résultats varient selon l’auditeur, l’extrait, l’encodeur et le débit ; ils ne justifient donc pas un classement universel.",
+  "insightHiResTitle": "Audio haute résolution",
+  "insightHiResShort": "L’audio haute résolution (Hi-Res) désigne des fréquences d’échantillonnage ou des résolutions supérieures au format CD. Il peut conserver fidèlement un master haute résolution, mais ne sonne pas automatiquement mieux qu’une édition de qualité CD bien réalisée.",
+  "insightHiResHow": "Le détail audible d’un enregistrement est limité par les micros d’origine, le mixage et le mastering, autant que par le format de diffusion. Des fréquences d’échantillonnage plus élevées repoussent la fréquence de Nyquist, et une résolution plus élevée abaisse le plancher de bruit théorique ; ni l’une ni l’autre ne retrouve un détail qui n’a pas été capté ou qui a été retiré plus tôt.",
+  "insightHiResPractice": "Utilisez des fichiers Hi-Res lorsque vous avez un véritable master haute résolution et que votre chaîne de sortie peut le transporter. Si une édition a un mastering différent, comparez le mastering plutôt que de supposer que le nombre le plus élevé est la meilleure version. Un bon enregistrement en qualité CD peut être pleinement satisfaisant.",
+  "insightHiResEvidence": "Les termes se définissent par la fréquence d’échantillonnage et la résolution (généralement au-dessus de 44,1 kHz ou 16 bits). La recherche en écoute n’a pas montré d’avantage audible systématique selon les auditeurs et les contenus ; les différences perçues peuvent venir autant de masters distincts ou de l’égalisation des niveaux que de la bande passante.",
+  "insightBitPerfectTitle": "Lecture bit-perfect",
+  "insightBitPerfectShort": "Le mode bit-perfect demande à la chaîne audio de transmettre les échantillons décodés de la source sans rééchantillonnage, mixage ni changement de volume. Les contrôles réussis décrivent la chaîne configurée, pas ce que reçoit réellement un DAC externe.",
+  "insightBitPerfectHow": "Les contrôles de chaîne de Flick couvrent la route active, le verrouillage du format et de l’horloge, la santé du flux et la continuité du transport. Flick ne mesure pas de bout en bout l’identité entre la source et le câble, et ces contrôles n’établissent ni la réception par un DAC externe ni la sortie analogique.",
+  "insightBitPerfectPractice": "Utilisez le mode bit-perfect lorsque vous voulez une chaîne simple et non traitée, par exemple avec l’égaliseur désactivé et un DAC USB compatible. Si un contrôle est incomplet ou qu’un repli est signalé, le résumé indique ce qui a été observé sans considérer toute route non bit-perfect comme une panne. Les fonctions DSP et de volume restent utiles lorsque vous les souhaitez.",
+  "insightBitPerfectEvidence": "Des normes comme USB Audio Class 2.0 définissent le comportement du transport et de l’horloge, et les diagnostics peuvent signaler la configuration et la santé du flux. Confirmer chaque bit d’un fichier jusqu’à un appareil externe exigerait de mesurer sur l’appareil lui-même, ce que Flick ne prétend pas faire.",
+  "insightSampleRatesTitle": "Fréquences d’échantillonnage",
+  "insightSampleRatesShort": "Des fréquences d’échantillonnage plus élevées peuvent capter ou restituer des fréquences plus hautes, mais 44,1 kHz couvre déjà la plage habituelle de l’audition humaine. Une fréquence plus élevée ne rend pas automatiquement un fichier ou un réglage meilleur.",
+  "insightSampleRatesHow": "Le théorème de Nyquist-Shannon indique qu’un signal à bande limitée peut être reconstruit à partir d’échantillons pris à plus du double de sa fréquence la plus haute. En pratique, les convertisseurs ont besoin de filtres près du bord de la bande, et passer à 96 kHz ou 192 kHz leur laisse plus de marge plutôt que d’ajouter en soi du contenu audible.",
+  "insightSampleRatesPractice": "Conservez la fréquence de la source lorsque votre chaîne la prend en charge, ou laissez la sortie s’adapter à l’appareil pour plus de commodité. Évitez les conversions inutiles d’aller-retour entre fréquences. Lorsque vous comparez des fréquences, égalisez d’abord le volume et vérifiez si les fichiers sont réellement des masters différents.",
+  "insightSampleRatesEvidence": "La théorie de l’échantillonnage est bien établie, et la sensibilité auditive humaine baisse dans les aigus avec l’âge et varie selon les personnes. Les études d’écoute contrôlée n’ont pas établi de bénéfice audible général des fréquences plus élevées pour la lecture courante ; le design des filtres et le mastering expliquent souvent davantage.",
+  "insightBitDepthTitle": "Résolution (profondeur de bits)",
+  "insightBitDepthShort": "La profondeur de bits détermine la précision de chaque échantillon et, par conséquent, la plage dynamique disponible. 16 bits suffisent pour la plupart des écoutes, tandis que 24 bits offrent plus de marge pour l’enregistrement, le mixage et les passages calmes.",
+  "insightBitDepthHow": "Chaque bit supplémentaire ajoute environ 6 dB de plage dynamique théorique. Un signal 16 bits dispose d’environ 96 dB entre les niveaux représentables les plus forts et les plus faibles ; le 24 bits offre environ 144 dB, même si le plancher de bruit du matériel réel limite souvent ce qui est atteint.",
+  "insightBitDepthPractice": "Conservez les sources 24 bits lorsque vous en avez, surtout pour les enregistrements à large plage dynamique ou lorsque le traitement peut modifier le gain. À faible volume, le bruit réel de la pièce, du casque et de l’amplificateur compte souvent plus que les derniers bits du fichier ; réglez le volume confortablement.",
+  "insightBitDepthEvidence": "La quantification et le dithering sont des aspects bien compris de la conception audio numérique, et les formats standard définissent précisément le PCM 16 et 24 bits. Les chiffres théoriques sont fixes ; la différence audible entre eux dépend du plancher de bruit, de la gestion du gain et du niveau d’écoute, pas seulement de la profondeur de bits.",
+  "insightEqTitle": "Égalisation et DSP",
+  "insightEqShort": "L’égalisation et les autres outils DSP permettent de façonner le son selon vos casques, votre pièce ou vos goûts. Utilisés avec soin, ils peuvent améliorer l’écoute ; ce sont des outils, pas le signe d’une lecture compromise.",
+  "insightEqHow": "Un égaliseur paramétrique ajuste le niveau par bandes de fréquences, le traitement dynamique modifie le gain dans le temps et la convolution ajoute une réponse spatiale ou de correction mesurée. Chacun modifie le signal de manière contrôlée, ce qui est attendu lorsque le traitement est activé.",
+  "insightEqPractice": "Ajustez par petits pas, coupez les larges pics avant de pousser des boosts étroits et baissez le gain de préamplification pour éviter l’écrêtage. Désactivez le traitement lorsque vous voulez une chaîne non traitée ou cherchez une panne. Le meilleur réglage est celui qui sonne bien pour vous et protège votre audition.",
+  "insightEqEvidence": "Le design de filtres, l’égalisation et la convolution sont des techniques d’ingénierie audio standard au comportement prévisible. Les comparaisons en aveugle et les mesures intra-auriculaires montrent que la préférence dépend de l’auditeur, du transducteur et de l’enregistrement ; il n’existe pas de cible universelle adaptée à toutes les installations.",
+  "insightBluetoothTitle": "Codecs Bluetooth",
+  "insightBluetoothShort": "L’audio Bluetooth ré-encode et compresse la musique pour la transmission sans fil. Le codec, la prise en charge par le téléphone et le casque, les conditions du signal et l’implémentation influent plus sur l’expérience que le nom du codec seul.",
+  "insightBluetoothHow": "Bluetooth transporte un flux compressé et synchronise généralement la liaison sur une fréquence d’échantillonnage fixe. Des codecs avec perte comme SBC, AAC, aptX et LDAC diffèrent par leur débit et leur algorithme, et une mauvaise qualité de connexion peut entraîner un ré-encodage, des coupures ou un repli vers un mode inférieur.",
+  "insightBluetoothPractice": "Vérifiez ce que prennent réellement en charge le téléphone et le casque, gardez les appareils à portée et considérez le choix du codec comme un facteur parmi d’autres. Une connexion stable avec un codec bien implémenté vaut souvent mieux que de poursuivre un mode à haut débit sur une liaison faible. Bluetooth ne peut pas être bit-perfect au sens filaire, car l’audio est compressé.",
+  "insightBluetoothEvidence": "Les spécifications de codec décrivent le débit et le comportement du codage, pas un résultat d’écoute complet. Les tests en aveugle et les mesures réelles montrent que les performances dépendent de l’implémentation et des conditions ; le Bluetooth SIG et la documentation des codecs définissent les formats, mais n’établissent pas un classement universel de qualité sonore.",
+  "insightDacsTitle": "DAC et amplificateurs",
+  "insightDacsShort": "Un DAC convertit les échantillons numériques en signal analogique, et un amplificateur fournit la puissance dont vos casques ont besoin. Le prix n’est pas un guide fiable de la performance audible ; l’adéquation entre la sortie et le casque compte davantage.",
+  "insightDacsHow": "Les DAC diffèrent par le bruit, la distorsion, l’horloge et le filtrage de sortie, tandis que les amplificateurs diffèrent par la puissance, l’impédance de sortie, le bruit et le gain. Avec des casques sensibles, trop de bruit ou une impédance de sortie élevée peuvent modifier la réponse en fréquence et produire du souffle ; avec des casques exigeants, une puissance insuffisante peut limiter la dynamique et la marge.",
+  "insightDacsPractice": "Choisissez une puissance propre suffisante pour vos casques, gardez gain et volume raisonnables et égalisez soigneusement les niveaux lors des comparaisons de matériel. Une source et un ampli transparents constituent généralement une bonne base. Fiez-vous aux spécifications ou mesures fiables plutôt qu’au prix ou à l’apparence seuls.",
+  "insightDacsEvidence": "Les normes d’ingénierie audio et les techniques de mesure de l’impédance de sortie, de la distorsion et du niveau sont bien établies. Les tests d’écoute en aveugle constatent souvent que des appareils compétents à niveaux égaux sont difficiles à distinguer ; les différences restantes dépendent du transducteur, des conditions de sortie et de leur interaction, pas du prix.",
+  "insightDsdTitle": "DSD et PCM",
+  "insightDsdShort": "DSD et PCM sont deux façons de représenter l’audio numérique. Aucun format ne garantit un meilleur son ; l’enregistrement, le mastering et la chaîne de lecture comptent davantage que l’étiquette du format.",
+  "insightDsdHow": "Le PCM stocke des valeurs d’échantillons mesurées à une fréquence et une profondeur de bits fixes. Le DSD utilise une modulation sigma-delta 1 bit à très haute fréquence, avec le bruit de quantification repoussé vers les fréquences ultrasonores. Le DSD64 a une fréquence de base inférieure à celle de nombreuses éditions PCM, tandis que des débits DSD plus élevés augmentent la bande passante et la taille des données.",
+  "insightDsdPractice": "Flick peut transmettre du DSD natif à des DAC USB compatibles ou utiliser DoP lorsque l’appareil prend en charge le DSD sur PCM ; certaines routes nécessitent une conversion en PCM. Utilisez la chaîne que votre appareil gère proprement et ne supposez pas qu’une version DSD du même master sonnera différemment si le mastering est équivalent.",
+  "insightDsdEvidence": "Les formats et leur conformation du bruit sont documentés mathématiquement. Les comparaisons doivent tenir compte du master, de la conversion et des filtres ; tous les DAC ne gèrent pas le DSD nativement, et la conversion DSD vers PCM est une étape de compatibilité normale, pas un défaut.",
+  "insightLoudnessTitle": "Biais de sonie",
+  "insightLoudnessShort": "Plus fort paraît généralement meilleur au début, même lorsque deux enregistrements sont par ailleurs similaires. Égaliser la sonie est le moyen le plus simple de comparer équitablement et de protéger votre audition.",
+  "insightLoudnessHow": "L’ouïe humaine n’est pas également sensible selon les fréquences et les niveaux, et la réponse de l’oreille change avec la sonie. Une petite différence de niveau peut être perçue comme plus de clarté ou plus de basses, c’est pourquoi les comparaisons non égalisées tendent à favoriser l’option la plus forte.",
+  "insightLoudnessPractice": "Avant de comparer formats, appareils ou réglages d’égalisation, égalisez la sonie à l’oreille ou avec un mesureur et basculez rapidement entre les options. Utilisez le gain de lecture ou la normalisation de sonie au quotidien si cela vous aide, en sachant que cela change le gain, pas l’état de traitement de la chaîne audio. Gardez le volume global confortable.",
+  "insightLoudnessEvidence": "La mesure et la normalisation de la sonie sont normalisées dans ITU-R BS.1770 et EBU R128, qui décrivent comment mesurer la sonie perçue et la sonie du programme. La recherche en écoute montre systématiquement que les différences de niveau biaisent la préférence ; les comparaisons en aveugle à niveaux égalisés sont donc l’approche standard de l’évaluation audio.",
+  "listeningLab": "Labo d’écoute",
+  "labSubtitle": "Essayez des expériences d’écoute contrôlées avec la musique de votre appareil et lisez une explication neutre.",
+  "labIntro": "Choisissez une chanson de votre bibliothèque et écoutez une différence contrôlée. Flick prépare deux versions à la même fréquence de sortie, bascule à la même position d’échantillon et garde la comparaison neutre.",
+  "labFileA": "Version A",
+  "labFileB": "Version B",
+  "labStartSeconds": "Début (secondes)",
+  "labLength": "Durée de l’extrait",
+  "labSeconds": "{seconds} secondes",
+  "labPrepare": "Préparer la comparaison",
+  "labPreparing": "Décodage et égalisation de la sonorité…",
+  "labStartTest": "Démarrer le test ABX",
+  "labReadyTitle": "Comparaison prête",
+  "labReadyDetail": "Les deux versions sont décodées à la même fréquence d’échantillonnage et empruntent le même chemin de lecture. La version la plus forte est baissée pour rejoindre la plus douce, sans aucune amplification.",
+  "labChangeFiles": "Changer de fichiers",
+  "labTrialLabel": "Essai {trial} sur {total}",
+  "labTestHint": "Passez librement entre A, B et X à tout moment. X est associé au hasard à A ou B à chaque essai.",
+  "labListenHint": "Vous pouvez réécouter l’extrait autant de fois que vous le souhaitez avant de répondre.",
+  "labButtonA": "A",
+  "labButtonB": "B",
+  "labButtonX": "X",
+  "labReplay": "Réécouter l’extrait",
+  "labAnswerPrompt": "Quelle version est X ?",
+  "labXWasA": "X était A",
+  "labXWasB": "X était B",
+  "labNextTrial": "Essai suivant",
+  "labTrialAnswered": "Réponse enregistrée. Le résultat s’affiche après les dix essais.",
+  "labResultIdentified": "Vous avez identifié {identified} échantillons sur {total}.",
+  "labResultStrong": "C’est une forte indication que vous avez perçu une différence dans ces conditions. Cela ne décrit que cet extrait et ce réglage, pas votre audition en général.",
+  "labResultMixed": "Cela suggère que vous percevez parfois une différence, mais dix essais restent une preuve limitée. Vous pouvez recommencer ou essayer un autre extrait.",
+  "labResultNoStrong": "Cela ne fournit pas de forte preuve que vous puissiez distinguer ces versions dans ces conditions. Choisissez celle que vous préférez.",
+  "labResultNote": "Ceci est une démonstration pédagogique, pas un test auditif. Aucun score n’est enregistré.",
+  "labTryAnother": "Essayer une autre comparaison",
+  "labDone": "Terminé",
+  "labErrorAudioBusy": "Arrêtez la diffusion ou tout autre partage audio avant de lancer le labo.",
+  "labErrorUnsupported": "Ce fichier n’est pas encore pris en charge par le labo. Choisissez un fichier standard sans perte ou avec perte.",
+  "labErrorPrepare": "Impossible de préparer cette comparaison. Vérifiez les fichiers et la durée de l’extrait, puis réessayez.",
+  "labErrorPlayback": "Impossible de lancer la lecture de cette comparaison.",
+  "labErrorAnswer": "Impossible d’enregistrer cette réponse. Réessayez.",
+  "labModeSong": "Expérimenter avec une chanson",
+  "labModeVersions": "Comparer deux versions",
+  "labSong": "Chanson",
+  "labChooseSong": "Choisir une chanson",
+  "labChangeSong": "Changer de chanson",
+  "labPickSongTitle": "Choisir dans la bibliothèque",
+  "labSongSearchHint": "Rechercher des chansons, artistes ou albums",
+  "labSongSearchEmpty": "Aucune chanson correspondante",
+  "labLibraryEmpty": "Aucune chanson dans la bibliothèque pour l’instant.",
+  "labSongUnavailableNetwork": "Les chansons réseau ne sont pas disponibles hors ligne dans le laboratoire.",
+  "labSongUnavailableDsd": "Les fichiers DSD ne sont pas encore pris en charge dans le laboratoire.",
+  "labSongUnavailableWavPack": "Les fichiers WavPack ne sont pas encore pris en charge dans le laboratoire.",
+  "labSongUnavailableMissing": "Cette chanson n’a pas de fichier local à ouvrir.",
+  "labExperiment": "Expérience",
+  "labExperimentLossy": "Compression avec perte",
+  "labExperimentLossyDesc": "Encodez une version avec Opus, puis comparez-la à l’original.",
+  "labExperimentSampleRate": "Fréquence d’échantillonnage",
+  "labExperimentSampleRateDesc": "Rééchantillonnez une version à une fréquence plus basse, puis revenez à la fréquence de sortie.",
+  "labExperimentBitDepth": "Résolution en bits",
+  "labExperimentBitDepthDesc": "Réduisez une version à moins de bits avec dithering.",
+  "labExperimentEq": "Léger renfort des graves",
+  "labExperimentEqDesc": "Comparez l’original à un léger renfort de graves.",
+  "labExperimentLoudness": "Biais de sonorité",
+  "labExperimentLoudnessDesc": "Rendez une version plus douce et remarquez celle que vous préférez.",
+  "labExperimentUnavailable": "Indisponible pour cette chanson",
+  "labUnavailableLossy": "Cette expérience nécessite un fichier source sans perte.",
+  "labUnavailableSampleRate": "Cette chanson n’a pas de fréquence d’échantillonnage plus élevée connue à réduire.",
+  "labUnavailableBitDepth": "Cette chanson n’a pas de résolution en bits connue à réduire.",
+  "labBitrate": "Débit",
+  "labSampleRateSetting": "Fréquence cible",
+  "labBitDepthSetting": "Résolution cible",
+  "labEqSetting": "Renfort",
+  "labLoudnessSetting": "Écart de niveau",
+  "labKbps": "{kbps} kbps",
+  "@labKbps": {
+    "placeholders": {
+      "kbps": {
+        "type": "int"
+      }
+    }
+  },
+  "labKhz": "{rate} kHz",
+  "@labKhz": {
+    "placeholders": {
+      "rate": {
+        "type": "String"
+      }
+    }
+  },
+  "labBits": "{bits} bits",
+  "@labBits": {
+    "placeholders": {
+      "bits": {
+        "type": "int"
+      }
+    }
+  },
+  "labDb": "{db} dB",
+  "@labDb": {
+    "placeholders": {
+      "db": {
+        "type": "int"
+      }
+    }
+  },
+  "labStartPosition": "Position de départ",
+  "labPreview": "Aperçu",
+  "labPreviewA": "Lire A",
+  "labPreviewB": "Lire B",
+  "labPreviewStop": "Arrêter l’aperçu",
+  "labStartPreference": "Commencer l’écoute de préférence",
+  "labPreferenceHint": "Écoutez A et B autant que vous voulez, puis choisissez celle que vous préférez. Il n’y a pas de bonne réponse.",
+  "labPreferA": "Préférer A",
+  "labPreferB": "Préférer B",
+  "labPreferenceResult": "Vous avez préféré {choice}.",
+  "@labPreferenceResult": {
+    "placeholders": {
+      "choice": {
+        "type": "String"
+      }
+    }
+  },
+  "labPreferenceReveal": "Pour rester neutre : A était l’original et B a été baissé de {db} dB. Plus fort paraît souvent meilleur au début, d’où l’importance d’égaliser la sonorité.",
+  "@labPreferenceReveal": {
+    "placeholders": {
+      "db": {
+        "type": "int"
+      }
+    }
+  },
+  "labWhatCompared": "Ce qui a été comparé",
+  "labOriginal": "A — original",
+  "labTransformed": "B — version de comparaison",
+  "labLoudnessMatched": "Les deux versions ont été égalisées à la même sonorité (environ {lufs} LUFS).",
+  "@labLoudnessMatched": {
+    "placeholders": {
+      "lufs": {
+        "type": "String"
+      }
+    }
+  },
+  "labLoudnessBiasInfo": "La sonorité n’a pas été égalisée dans cette expérience ; B a été baissée de {db} dB exprès.",
+  "@labLoudnessBiasInfo": {
+    "placeholders": {
+      "db": {
+        "type": "int"
+      }
+    }
+  },
+  "labOpenInsight": "Lire l’explication associée",
+  "labErrorParameter": "Ce réglage n’est pas possible avec la fréquence de sortie actuelle. Choisissez une autre valeur et réessayez.",
+  "labErrorNetwork": "Les chansons réseau ne sont pas disponibles hors ligne dans le laboratoire.",
+  "labErrorFile": "Impossible d’ouvrir le fichier local de cette chanson.",
+  "labUseLibrary": "Choisir dans la bibliothèque",
+  "labPickFileFromDevice": "Choisir un fichier de l’appareil",
+  "labSuggestedVersions": "Autres versions possibles dans votre bibliothèque",
+  "labExperimentWithSong": "Expérimenter dans le laboratoire",
+  "@labSeconds": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "@labTrialLabel": {
+    "placeholders": {
+      "trial": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "@labResultIdentified": {
+    "placeholders": {
+      "identified": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  }
 }

@@ -23,11 +23,19 @@
   "appRouterSourceUnverified": "Source fidelity unverified",
   "appRouterDacRate": "DAC: {rate} Hz",
   "@appRouterDacRate": {
-    "placeholders": { "rate": { "type": "int" } }
+    "placeholders": {
+      "rate": {
+        "type": "int"
+      }
+    }
   },
   "appRouterBufferFill": "Buffer: {buffer} ms",
   "@appRouterBufferFill": {
-    "placeholders": { "buffer": { "type": "int" } }
+    "placeholders": {
+      "buffer": {
+        "type": "int"
+      }
+    }
   },
   "appRouterNoAudio": "Only silence has arrived so far. Start music in the selected app. If phone-output silencing is enabled, stop routing, turn it off and retry; some devices also silence capture. Otherwise, the app or device may block capture.",
   "appRouterStop": "Stop routing",
@@ -59,9 +67,15 @@
   "appRouterDiagnosticsSummary": "{seconds} s · Underruns: {underruns} · Dropped samples: {dropped}",
   "@appRouterDiagnosticsSummary": {
     "placeholders": {
-      "seconds": { "type": "int" },
-      "underruns": { "type": "String" },
-      "dropped": { "type": "String" }
+      "seconds": {
+        "type": "int"
+      },
+      "underruns": {
+        "type": "String"
+      },
+      "dropped": {
+        "type": "String"
+      }
     }
   },
   "appRouterCopyDiagnostics": "Copy diagnostics",
@@ -73,7 +87,7 @@
   "lockScreenVisualizerHint": "I-tap o mag-Back para isara. Naka-lock pa rin ang device. Walang animation sa system AOD.",
   "lockScreenVisualizerNoTrack": "Mag-play ng kanta sa Flick para makita ang spectrum.",
   "lockScreenVisualizerPaused": "Naka-pause ang playback",
-  "lockScreenVisualizerOpenFailed": "Hindi mabuksan. Panatilihing unlocked ang Flick, gamitin ang Standard o High Quality PCM, at payagan ang microphone access kapag hiningi.",
+  "lockScreenVisualizerOpenFailed": "Hindi mabuksan. Panatilihing naka-unlock ang Flick, gamitin ang Standard o Flick Audio Engine PCM, at payagan ang microphone access kung hiniling.",
   "lockScreenVisualizerSimulatedTitle": "Simulated AOD (experimental)",
   "lockScreenVisualizerSimulatedDescription": "Binubuhay ang display kapag ni-lock mo habang tumutugtog ang kanta at ipinapakita ang parehong visualizer. Hindi ito system AOD: nananatiling bukas ang screen, mas malakas sa battery, at kailangan ang Display over other apps. Humihinto pagkalipas ng 30 minuto o kapag low battery.",
   "lockScreenVisualizerSimulatedPermission": "Payagan ang Display over other apps sa system settings para magamit ang Simulated AOD.",
@@ -105,7 +119,7 @@
   "tourOutputTitle": "Know your output",
   "tourOutputBody": "Audio settings show the available output paths. USB DAC and device hi-res support depend on connected hardware. This guide does not enable a mode or promise bit-perfect output; check the player’s output indicator.",
   "tourDspTitle": "Shape sound deliberately",
-  "tourDspBody": "The equalizer and other DSP tools are optional. Processing changes the signal and can conflict with bit-perfect goals. Explore the controls without enabling anything, and check the manual before changing your audio path.",
+  "tourDspBody": "Opsyonal ang equalizer at iba pang DSP tool. Binabago ng processing ang signal at nilalaktawan ito sa bit-perfect mode. Tuklasin ang mga control nang hindi nagbubukas ng kahit ano, at iayon sa gusto.",
   "tourNotNow": "Not now",
   "tourEnd": "End tour",
   "tourStart": "Start tour",
@@ -197,7 +211,7 @@
   "addedToFavorites": "Goods, na sa favorites mo na.",
   "addedToFavorites2": "Naidagdag ang \"{arg1}\" sa mga paborito",
   "addsPreDriveAndCatchesPeaks": "Nagdaragdag ng pre-drive at nililimitahan ang mga peak sa huling output ceiling.",
-  "adjustAudioFrequencies": "Ayusin ang mga frequency ng tunog",
+  "adjustAudioFrequencies": "Iayon ang tunog sa iyong mga headphones, pandinig, at gusto",
   "adjustSpacingBetweenButtons": "Ayusin ang pagitan ng mga pindutan",
   "adjustTheMiniPlayerSurface": "Ayusin ang hitsura ng mini player",
   "adjustTheSizeOfTheBottom": "Ayusin ang laki ng bar sa ibaba",
@@ -336,6 +350,26 @@
   "audioFocus": "Pokus ng tunog",
   "audioFormat": "Format ng tunog",
   "audioFormatIsDisabled": "Naka-off ang format ng tunog",
+  "audioPathSummaryTitle": "Ang audio path mo",
+  "audioPathProcessing": "Processing",
+  "audioProcessingBypassed": "Nilaktawan ang mga sinusuportahang processing",
+  "audioProcessingResampling": "Aktibo ang resampling",
+  "audioProcessingDsdToPcm": "Naka-convert ang DSD sa PCM",
+  "audioProcessingFallback": "Aktibo ang fallback route",
+  "audioProcessingNotReported": "Hindi iniuulat ng route na ito",
+  "pcmConversion": "PCM conversion",
+  "audioPathChecksIncomplete": "Hindi kumpleto ang mga check ng pag-playback",
+  "audioPathExplanationDirectUsbPassed": "Aktibo ang direktang USB playback. Saklaw ng mga nakapasang check ang configuration, format/clock lock, payload health, at transport continuity — hindi ang source-to-wire byte identity.",
+  "audioPathExplanationDirectUsbIncomplete": "Nakapili ang direktang USB, pero hindi pa nakapasa ang lahat ng check sa pag-playback. Ipinapakita ng mga detalye sa ibaba ang naobserbahan.",
+  "audioPathExplanationResampling": "Nire-resample ng route na ito ang track. Maaaring sinasadya ang resampling, pero hindi bit-perfect ang stream na ito.",
+  "audioPathExplanationDsdNative": "Ipinapadala ang native DSD sa aktibong path. Hindi sinusukat ng mga nakapasang check ang source-to-wire byte identity.",
+  "audioPathExplanationDsdDop": "Ipinapadala ang DSD bilang DSD over PCM (DoP). Hindi sinusukat ng mga nakapasang check ang source-to-wire byte identity.",
+  "audioPathExplanationDsdToPcm": "Naka-convert ang DSD sa PCM para sa route na ito. Maaaring kailangan ito para sa multichannel o compatibility ng device.",
+  "audioPathExplanationFallback": "Gumagamit ang Flick ng fallback na output path. Ipinapaliwanag ng mga detalye sa ibaba kung bakit.",
+  "audioPathExplanationManaged": "Pamahalaan ng Android o ng device ang route na ito. Maaaring iulat ng Flick ang napiling configuration, pero hindi saklaw ng mga check na ito ang USB payload health o source-to-wire byte identity.",
+  "audioPathExplanationAndroidShared": "Pamahalaan ng Android ang route na ito. Maaaring ilarawan ng Flick ang napiling configuration, pero hindi nito maobserbahan ang USB payload o ma-verify ang source-to-wire byte identity.",
+  "audioPathExplanationNoDiagnostics": "Wala pang available na playback diagnostics. Mag-a-update ang summary na ito kapag nagsimula ang pag-playback.",
+  "audioPathChecksPassed": "Nakapasa ang mga check",
   "audioSignalPath": "Daan ng signal ng tunog",
   "audioTestingEquipment": "Kagamitan sa pagsubok ng tunog",
   "aug": "Ago",
@@ -384,7 +418,7 @@
   "balance": "Balanse",
   "balance2": "Balanse {arg1}",
   "balanceTempoDampFilterDelaysSize": "Mga kontrol sa balanse, tempo, damp, filter, delay, laki, halo, at dagdag na lawak.",
-  "balancedQualityAndStability": "Balanseng kalidad at katatagan",
+  "balancedQualityAndStability": "Balanse ang bitrate (660 kbps)",
   "band": "Band",
   "bandControls": "Mga kontrol ng band",
   "bandEditors": "Mga pang-edit ng band",
@@ -416,17 +450,17 @@
   "bitDepth2": "Bit depth",
   "bitDepths": "Mga bit depth",
   "bitPerfect": "BIT-PERFECT",
-  "bitPerfect2": "Bit-perfect",
+  "bitPerfect2": "Bit-perfect mode",
   "bitPerfectCapsule": "Bit-Perfect Capsule",
   "bitPerfectDapInternal": "Bit-perfect (loob ng DAP)",
-  "bitPerfectDapInternalDisabledSoftware": "Naka-off ang bit-perfect (loob ng DAP) — aktibo ang mga software effect.",
-  "bitPerfectDapInternalEnabledAll": "Naka-on ang bit-perfect (loob ng DAP) — nilalaktawan ang lahat ng DSP.",
+  "bitPerfectDapInternalDisabledSoftware": "Naka-off ang Bit-perfect (DAP Internal) — aktibo ang processing ng Flick.",
+  "bitPerfectDapInternalEnabledAll": "Naka-on ang Bit-perfect (DAP Internal) — nilalaktawan ang mga sinusuportahang processing.",
   "bitPerfectEnabledParametricEqIs": "Naka-on ang bit-perfect — nilalaktawan ang parametric EQ sa direktang USB path. I-restart ang app upang ilapat ang mga pagbabago sa pagtugtog.",
   "bitPerfectUsbDac": "Bit-perfect (USB DAC)",
   "bitPerfectUsbDacCouldNot": "Hindi ma-on ang bit-perfect (USB DAC). Suriin ang USB diagnostics para sa dahilan.",
   "bitPerfectUsbDacCouldNot2": "Hindi ma-on ang bit-perfect (USB DAC) para sa {arg1}. Suriin ang USB diagnostics.",
   "bitPerfectUsbDacEnabledFor": "Naka-on ang bit-perfect (USB DAC) para sa {arg1}.",
-  "bitPerfectVerified": "Napatunayang bit-perfect",
+  "bitPerfectVerified": "Nakapasa ang mga check ng pag-playback",
   "verificationStage": "Yugto ng pagpapatunay",
   "evidenceScope": "Saklaw ng ebidensya",
   "configurationPlusHealth": "Configuration + kalusugan ng signal",
@@ -472,7 +506,7 @@
   "buttons": "Mga pindutan",
   "buyMeACoffee": "Buy Me a Coffee",
   "by": "\"{arg1}\" ni {arg2}",
-  "bypassAllDspEqDynamicsCrossfade": "Laktawan ang lahat ng DSP (EQ, dynamics, crossfade, bilis) sa native na high-res path sa loob ng DAP. I-off upang gamitin ang mga software effect. Nadi-disable rin ito kapag ini-off ang Bit-perfect (USB DAC).",
+  "bypassAllDspEqDynamicsCrossfade": "Ipadala ang sinusuportahang audio sa native DAP internal path nang walang EQ, dynamics, crossfade, o speed processing ng Flick. I-off para magamit ang mga tool na ito. Ang pag-off sa Bit-perfect (USB DAC) ay nag-aalis din nito.",
   "byteInterleavedLrlrStream": "Byte-interleaved: LRLR stream",
   "cacheWaveformsAndLoudnessForAll": "I-cache ang waveform at lakas ng lahat ng kanta",
   "cachedAlbumArtWillBeRemoved": "Buburahin ang naka-cache na larawan ng album ({arg1}). Awtomatikong ilo-load muli ang mga larawan habang nagba-browse.",
@@ -506,7 +540,7 @@
   "ch2": "{ch} ch",
   "ch3": "{arg1} / {arg2}ch",
   "changeCover": "Palitan ang pabalat",
-  "changingSampleRateBitDepthOr": "Ang pagpapalit ng sample rate, bit depth, o paghawak sa mga channel ay maaaring mag-resample ng mga kanta at makaapekto sa kalidad, tono, bilis, o katatagan ng pagtugtog sa ilang aparato.",
+  "changingSampleRateBitDepthOr": "Ang pagpapalit ng sample rate, bit depth, o channel handling ay maaaring mag-resample ng mga kanta at makaapekto sa pitch, bilis, o katatagan sa ilang device.",
   "channels": "Mga channel",
   "channels2": "{arg1} channel",
   "channels3": "{ch} channel",
@@ -772,7 +806,7 @@
   "devices": "Mga aparato",
   "direct": "Direkta",
   "directAlsaOutputIsActiveAnd": "Aktibo ang direktang ALSA output at nilalaktawan nito ang audio server ng Android.",
-  "directLibusbIsochronousUsbEngineBest": "Direktang libusb isochronous USB engine. Mainam kasama ng Bit-perfect (USB DAC) para sa napatunayang pagtugtog sa panlabas na DAC.",
+  "directLibusbIsochronousUsbEngineBest": "Direktang libusb isochronous USB engine. Gumagana kasama ng Bit-perfect (USB DAC) para direktang ipadala ang sinusuportahang audio sa panlabas na DAC.",
   "directUsb": "Direktang USB",
   "directUsbDeviceManaged": "Direktang USB na pinamamahalaan ng aparato",
   "directUsbExperimental": "Eksperimental na direktang USB",
@@ -1085,13 +1119,13 @@
   "high120hz": "Mataas (120Hz)",
   "highFrequenciesOnly": "Matataas na frequency lamang",
   "highPass": "High Pass",
-  "highQuality": "Mataas na kalidad",
-  "highQualityEngine": "Engine na mataas ang kalidad",
-  "highQualityWidelySupported": "Mataas na kalidad, malawak ang suporta",
+  "highQuality": "Flick audio engine",
+  "highQualityEngine": "Flick audio engine",
+  "highQualityWidelySupported": "Mahusay, malawak ang suporta",
   "highResolutionAptx": "High-resolution aptX",
   "highShelf": "High Shelf",
   "highestBitrateUpTo990Kbps": "Pinakamataas na bitrate (hanggang 990 kbps)",
-  "highestQuality": "Pinakamataas na kalidad",
+  "highestQuality": "Pinakamataas na sinusuportahang rate",
   "historyCleared": "Nabura ang kasaysayan",
   "holdASongToUnfavorite": "Diinan ang kanta upang alisin sa mga paborito",
   "homeScreenSections": "Mga seksiyon ng pangunahing pahina",
@@ -1173,7 +1207,7 @@
   "keepMiniPlayerAndNavVisible": "Panatilihing nakikita ang mini player at nabigasyon",
   "keepPlaybackPausedWhenADevice": "Panatilihing naka-pause kapag muling kumonekta ang aparato",
   "keepPlayingOnQuit": "Ituloy ang pagtugtog kapag lumabas",
-  "keepRelativeLevelsInsideEachAlbum": "Panatilihin ang kaugnay na antas sa loob ng bawat album",
+  "keepRelativeLevelsInsideEachAlbum": "Panatilihin ang relative na loudness sa loob ng album habang binabawasan ang pag-adjust ng volume",
   "keepTheSessionMovingOrHead": "Ituloy ang pakikinig o bumalik agad sa player.",
   "keepYourReplay": "Itabi ang iyong Replay.",
   "keeping": "Ititira • {type} • {br}",
@@ -1296,11 +1330,11 @@
   "lookingForTheLatestFlickRelease": "Kasalukuyang hinahanap ang pinakabagong release ng Flick",
   "lookingForTheLatestPlayStore": "Kasalukuyang hinahanap ang pinakabagong update sa Play Store",
   "lossless": " Lossless",
-  "losslessQualityPreservedDuringConversion": "Napanatili ang lossless na kalidad sa conversion",
+  "losslessQualityPreservedDuringConversion": "Napananatili ang lossless data habang nagko-convert",
   "low": "Mababa",
   "lowAndHighFrequenciesScoopedMids": "Mababa at mataas na frequency, binawasang mid",
   "lowFrequenciesOnly": "Mabababang frequency lamang",
-  "lowLatencyGoodQuality": "Mababang latency, magandang kalidad",
+  "lowLatencyGoodQuality": "Mababang latency, mahusay na bitrate",
   "lowLatencyMode": "Mode na mababa ang latency",
   "lowPass": "Low Pass",
   "lowShelf": "Low Shelf",
@@ -1350,7 +1384,7 @@
   "matchNavigation": "Itugma sa nabigasyon",
   "matches": "Mga tugma",
   "maxB": "Hanggang {arg1} B",
-  "maximumAudioQuality": "Pinakamataas na kalidad ng tunog",
+  "maximumAudioQuality": "Pinakamataas na LDAC bitrate (990 kbps)",
   "maximumSmoothnessUsesMoreBattery": "Pinakamakinis — mas malakas sa baterya",
   "may": "May",
   "may42026": "Disyembre 4, 2026",
@@ -1529,7 +1563,7 @@
   "noWordTimingYetAutoFill": "Wala pang oras ng bawat salita. Pantay na inilalatag ng awtomatikong pagpuno ang mga salita bilang panimula — o itala ang mga ito sa Word Sync mode.",
   "nocturnal": "Panggabi",
   "none": "Wala",
-  "normalizeEachTrackToMatchLoudness": "Ipantay ang lakas ng bawat kanta",
+  "normalizeEachTrackToMatchLoudness": "Panatilihing mas pare-pareho ang perceived loudness ng mga kanta para bawasan ang pag-adjust ng volume",
   "notAnAlacFile": "Hindi ito ALAC file",
   "notAvailableInBitPerfectMode": "Hindi magagamit sa bit-perfect mode",
   "notGrantedEnableSoScansCover": "Hindi pa pinapayagan — i-on upang maisama sa pag-scan ang DSD/DSF/WavPack na maaaring malaktawan ng system index",
@@ -1600,7 +1634,7 @@
   "orbitSide": "Gilid ng orbit",
   "orbitSideHint": "Kung saang gilid bumubukas ang arko ng orbit",
   "otherPlaylists": "Iba pang talaan ng kanta",
-  "ourRustPoweredEngineCleanerSound": "Ang aming engine na pinapagana ng Rust. Mas malinaw na tunog at mas makinis na pagtugtog — inirerekomenda sa araw-araw na pakikinig.",
+  "ourRustPoweredEngineCleanerSound": "Rust-powered engine na may suporta sa DSP at crossfade. Angkop para sa araw-araw na pakikinig na may effects.",
   "outlineTheMiniPlayer": "Lagyan ng guhit sa gilid ang mini player",
   "output": "Output",
   "outputDevice": "Output device",
@@ -1649,7 +1683,7 @@
   "playAFewTracksTodayTo": "Magpatugtog ng ilang kanta ngayong araw para mabuo ang iyong arawang buod.",
   "playARandomLibrarySongWhen": "Magpatugtog ng sapalarang kanta mula sa aklatan kapag naubos ang pila",
   "playAgain": "Patugtugin muli",
-  "playAtTheRecordedLevel": "Patugtugin sa antas ng pagkaka-record",
+  "playAtTheRecordedLevel": "Panatilihin ang naitalang loudness nang walang adjustment",
   "playBadges": "Mga badge ng pagtugtog",
   "playCategoriesInRandomOrderTracks": "Ihalo ang ayos ng mga kategorya, sunod-sunod ang mga kanta",
   "playInOrder": "Patugtugin nang sunod-sunod",
@@ -1827,7 +1861,7 @@
   "repeat": "Ulit: {arg1}",
   "repeatMode": "Mode ng pag-ulit",
   "repeatRewind": "Balik-ulit",
-  "replaceAlbumNameWithAVerified": "Palitan ang pangalan ng album ng napatunayang bit-perfect na palatandaan kapag bit-perfect ang stream",
+  "replaceAlbumNameWithAVerified": "Palitan ang pangalan ng album ng bit-perfect capsule habang aktibo ang bit-perfect output",
   "replay": "Replay",
   "replayCouldnTLoad": "Hindi ma-load ang Replay.",
   "replayStudio": "Replay Studio",
@@ -2296,7 +2330,7 @@
   "streamingFromQueue": "Nag-i-stream mula sa pila",
   "stretchNonSquareArt": "I-stretch ang hindi parisukat na larawan",
   "strong": "Malakas",
-  "studioGradeOutputForExternalDacs": "Output na pang-studio para sa mga panlabas na DAC at headphone amp. Nilalaktawan ang pagproseso ng tunog ng Android para sa dalisay na tunog.",
+  "studioGradeOutputForExternalDacs": "Direktang output para sa panlabas na DAC at headphone amp. Nilalaktawan ang audio processing ng Android kapag sinusuportahan ito ng nakakonektang device.",
   "sub": "Sub",
   "subfolderCount": "{count, plural, =1{{count} subfolder} other{{count} subfolder}}",
   "subsonic": "Subsonic",
@@ -2356,7 +2390,7 @@
   "textSize2": "Laki ng teksto",
   "theAppDoesNotKnowinglyCollect": "Hindi sadyang nangongolekta ang app ng anumang impormasyon mula sa sinuman, anuman ang edad.",
   "theAppQueriesPublicApisMusicbrainz": "Naghahanap ang app sa mga pampublikong API (MusicBrainz/Cover Art Archive, iTunes/Apple Music, Deezer, at LRCLib, lyrics.ovh, at Better Lyrics) ng album art, metadata, at lyrics. Metadata ng lokal na musika ang gamit sa paghahanap, at lokal na naka-cache ang mga na-download na nilalaman.",
-  "theAudioEngineDeterminesHowYour": "Ang audio engine ang nagtatakda kung paano tutugtugin ang iyong musika. Magkakaiba ang balanse ng pagiging maaasahan, kalidad, at compatibility ng bawat opsiyon.",
+  "theAudioEngineDeterminesHowYour": "Ang audio engine ang humuhubog kung paano tumutugtog ang iyong musika. Bawat opsyon ay may iba't ibang balance sa features, compatibility, at reliability.",
   "theIsochronousUsbEngineWillBe": "Ihihinto ang Isochronous USB engine kapag lumabas sa app.",
   "theIsochronousUsbEngineWillStay": "Mananatiling gumagana ang Isochronous USB engine kapag lumabas sa app.",
   "theNamesShowingUpAgainAnd": "Mga pangalang paulit-ulit na lumilitaw sa iyong kamakailang pila.",
@@ -2518,7 +2552,7 @@
   "useTheLegacyOpenslEsBackend": "Gamitin ang lumang OpenSL ES backend. Pamalit para sa pag-troubleshoot ng mas luma o problemadong aparato.",
   "useTheListSongsBrowser": "Gamitin ang listahang tanaw ng mga kanta",
   "useTheOrbitalSongsBrowser": "Gamitin ang orbital na tanaw ng mga kanta",
-  "useTheVerifiedDirectUsbPath": "Gamitin ang napatunayang direktang USB path at patayin ang mga kontrol ng software DSP na sisira sa bit-perfect na pagtugtog sa panlabas na USB DAC.",
+  "useTheVerifiedDirectUsbPath": "Laktawan ang mga sinusuportahang software processing at hingin ang direktang USB path, para mapanatili ang orihinal na digital signal para sa panlabas na DAC.",
   "userToken": "User token",
   "username": "Username",
   "using": "Ginagamit ang {arg1}",
@@ -2528,7 +2562,7 @@
   "velvetNoir": "Itim na pelus",
   "vendorId": "Vendor ID",
   "verboseDartRustAndCrashLogs": "Detalyadong mga log ng Dart, Rust, at pag-crash",
-  "verified": "Napatunayan",
+  "verified": "Resulta ng check",
   "version": "Bersiyon {kAppVersion}",
   "version2": "Bersiyon {arg1}",
   "verticalBarsClassicSpectrumAnalyzer": "Mga patayong bar — klasikong spectrum analyzer",
@@ -2546,20 +2580,20 @@
   "visualizerAnimationsOffSystem": "Naka-on ang “Remove animations” sa accessibility settings ng Android. Mananatiling still ang visualizer hanggang muling buksan ang mga galaw.",
   "visualizerAnimationsOffTitle": "Nakapahinga ang visualizer",
   "visualizerUnavailableBitPerfectTitle": "Hindi available ang visualizer sa bit-perfect mode",
-  "visualizerUnavailableBitPerfectBody": "Direktang ipinapadala ng bit-perfect ang orihinal na audio sa iyong DAC, kaya walang processed stream na masusuri ang Flick. Lumipat sa High Quality Engine para magamit ang live visualizer.",
-  "visualizerSwitchToHighQuality": "Lumipat sa High Quality Engine",
+  "visualizerUnavailableBitPerfectBody": "Nilalaktawan ng bit-perfect mode ang processing sa direktang USB path, kaya walang processed stream na masusuri. Lumipat sa Flick audio engine para magamit ang live visualizer.",
+  "visualizerSwitchToHighQuality": "Lumipat sa Flick audio engine",
   "visualizerKeepBitPerfect": "Panatilihin ang bit-perfect",
   "visualizerSourceLiveFft": "Pinagmulan: Live FFT (Rust)",
-  "visualizerSourceRustBody": "Kinakalkula mula sa PCM stream ng High Quality engine. Hindi kailangan ang pahintulot sa mikropono.",
+  "visualizerSourceRustBody": "Kinakalkula mula sa PCM stream ng Flick audio engine. Hindi kailangan ng microphone permission.",
   "visualizerSourceLiveAndroid": "Pinagmulan: Live (Android)",
   "visualizerSourceUnavailable": "Pinagmulan: Hindi available",
   "visualizerSourceDsdUnavailable": "Pinagmulan: Hindi available sa DSD",
   "visualizerStandardMicTitle": "Kailangan ng pahintulot sa mikropono",
-  "visualizerStandardMicBody": "Binabasa ng visualizer ng Android ang output mix ng Standard Engine. Hindi nagre-record o nag-iimbak ng audio ang Flick. Gumagamit ang High Quality Engine ng sariling FFT ng Flick at hindi kailangan ang pahintulot na ito.",
+  "visualizerStandardMicBody": "Binabasa ng visualizer ng Android ang output mix ng Standard Engine. Hindi nagre-record o nag-iimbak ang Flick ng audio. Gumagamit ang Flick audio engine ng sarili nitong FFT at hindi kailangan ang permission na ito.",
   "visualizerUnavailableDsdTitle": "Hindi available ang visualizer para sa DSD",
   "visualizerUnavailableDsdBody": "Direktang ipinapadala ang native at DoP DSD sa iyong DAC, kaya walang PCM stream na masusuri. Babalik ang visualizer sa mga PCM track.",
   "visualizerPermissionDenied": "Tinanggihan ang pahintulot sa mikropono. Hindi mababasa ng visualizer ng Android ang Standard Engine output kung wala ito.",
-  "visualizerPausedBitPerfect": "Nakapahinga ang visualizer para sa bit-perfect output.",
+  "visualizerPausedBitPerfect": "Naka-pause ang visualizer sa bit-perfect mode.",
   "visualizerPausedDsd": "Nakapahinga ang visualizer habang nagpe-play ng DSD.",
   "visualizerBlocks": "Kumukupas na mga bloke",
   "visualizerBlocksDescription": "Hinati-hating bar na may banayad na kumukupas na bakas",
@@ -3018,15 +3052,24 @@
   "@usbDacCompatibilityReportedOn": {
     "description": "Android devices where users reported a working DAC setup.",
     "placeholders": {
-      "devices": { "type": "String", "example": "Samsung Galaxy A52s · Huawei P40 Pro" }
+      "devices": {
+        "type": "String",
+        "example": "Samsung Galaxy A52s · Huawei P40 Pro"
+      }
     }
   },
   "usbDacCompatibilityStereoReport": "Stereo {mode} on {device}",
   "@usbDacCompatibilityStereoReport": {
     "description": "Playback mode and Android device for a report limited to stereo playback.",
     "placeholders": {
-      "mode": { "type": "String", "example": "DoP (DSD64)" },
-      "device": { "type": "String", "example": "Nothing Phone (1)" }
+      "mode": {
+        "type": "String",
+        "example": "DoP (DSD64)"
+      },
+      "device": {
+        "type": "String",
+        "example": "Nothing Phone (1)"
+      }
     }
   },
   "usbDacCompatibilityReportDetails": "When reporting a result, include the DAC model, your device and Android version, your Flick version, the playback mode (PCM, DoP, or native DSD), and what happened.",
@@ -3074,14 +3117,24 @@
   "tvListeningStats": "{seconds} s · Buffer: {buffer} ms · Underruns: {underruns}",
   "@tvListeningStats": {
     "placeholders": {
-      "seconds": { "type": "int" },
-      "buffer": { "type": "int" },
-      "underruns": { "type": "int" }
+      "seconds": {
+        "type": "int"
+      },
+      "buffer": {
+        "type": "int"
+      },
+      "underruns": {
+        "type": "int"
+      }
     }
   },
   "tvListeningPeer": "Relay: {peer}",
   "@tvListeningPeer": {
-    "placeholders": { "peer": { "type": "String" } }
+    "placeholders": {
+      "peer": {
+        "type": "String"
+      }
+    }
   },
   "tvListeningRefresh": "Refresh",
   "tvListeningCopy": "Copy",
@@ -3107,5 +3160,248 @@
   "artworkDoubleTapToggleCd": "Ipakita o itago ang CD player",
   "artworkDoubleTapToggleCdDescription": "I-double tap kahit saan sa album art.",
   "artworkDoubleTapNavigate": "Nakaraang / susunod na track",
-  "artworkDoubleTapNavigateDescription": "I-double tap ang kaliwa o kanang ikatlong bahagi para magpalit ng kanta, o ang gitna para ipakita o itago ang CD player."
+  "artworkDoubleTapNavigateDescription": "I-double tap ang kaliwa o kanang ikatlong bahagi para magpalit ng kanta, o ang gitna para ipakita o itago ang CD player.",
+  "progressiveSweep": "Progressive sweep",
+  "progressiveSweepDescription": "Isang malambot na highlight ang dumadaan sa bawat salita habang kinakanta ito.",
+  "smoothWordByWord": "Smooth word-by-word",
+  "smoothWordByWordDescription": "Bawat salita ay malambot na lumiliwanag habang kinakanta ito.",
+  "flickInsights": "Flick Insights",
+  "flickInsightsSubtitle": "Plain-language audio explanations, available offline.",
+  "insightsIntro": "Short, evidence-based explanations of common audio questions. Everything here works offline, with no scores and no interruptions — just context for your own ears.",
+  "insightShortAnswer": "Short answer",
+  "insightHowItWorks": "How it works",
+  "insightInPractice": "What matters in practice",
+  "insightEvidence": "Evidence and sources",
+  "insightLosslessTitle": "Lossless and lossy formats",
+  "insightLosslessShort": "Lossless files keep the complete audio data; lossy files discard some detail to save space. For most listeners, a well-made high-quality lossy file can be very difficult to tell apart from lossless.",
+  "insightLosslessHow": "Lossless codecs such as FLAC store samples so they can be reconstructed exactly. Lossy codecs such as AAC, MP3 and Opus use perceptual coding to remove components that are considered less audible, and usually need more care at low bitrates or with difficult material.",
+  "insightLosslessPractice": "Bitrate, encoder quality and the recording matter more than the label alone. Choose lossless when you want a stable archive or exact transcoding source; choose lossy when space or streaming makes it practical. Let your ears decide without assuming one format always wins.",
+  "insightLosslessEvidence": "Perceptual coding is based on psychoacoustic research, and published blind tests commonly use ABX methods to check whether listeners can distinguish two versions. Results vary with the listener, sample, encoder and bitrate, so they do not support a universal ranking.",
+  "insightHiResTitle": "Hi-Res audio",
+  "insightHiResShort": "Hi-Res audio means sample rates or bit depths above the CD format. It can preserve a high-resolution master faithfully, but it does not automatically sound better than a well-made CD-quality release.",
+  "insightHiResHow": "A recording’s audible detail is limited by the original microphones, mix and mastering as well as by the delivery format. Higher sample rates move the Nyquist frequency upward, and greater bit depth lowers the theoretical noise floor; neither recovers detail that was not captured or was removed earlier.",
+  "insightHiResPractice": "Use Hi-Res files when you have a genuine high-resolution master and your output path can carry it. If a release is remastered differently, compare the mastering rather than assuming the higher number is the better version. A good recording at CD quality can be fully satisfying.",
+  "insightHiResEvidence": "The terms are defined around sample rate and bit depth (commonly above 44.1 kHz or 16-bit). Listening research has not shown a consistent audible advantage across listeners and material; differences that are heard may come from different masters or level matching as much as from bandwidth.",
+  "insightBitPerfectTitle": "Bit-perfect playback",
+  "insightBitPerfectShort": "Bit-perfect mode asks the audio path to deliver the decoded source samples without resampling, mixing or volume changes. Passing checks describe the configured path, not proof of what an external DAC receives.",
+  "insightBitPerfectHow": "Flick’s path checks cover the active route, format and clock lock, payload health and transport continuity. Flick does not measure source-to-wire identity end to end, and external DAC receipt or analogue output is not established by these checks.",
+  "insightBitPerfectPractice": "Use bit-perfect mode when you want the path kept simple and unprocessed, such as with an EQ bypassed and a compatible USB DAC. If a check is incomplete or a fallback is reported, the summary tells you what was observed without treating every non-bit-perfect route as a failure. DSP and volume features still have a place when you want them.",
+  "insightBitPerfectEvidence": "Standards such as USB Audio Class 2.0 define transport and clock behavior, and diagnostics can report configuration and stream health. Confirming every bit from a file to an external device would require measurement at the device itself, which Flick does not claim.",
+  "insightSampleRatesTitle": "Sample rates",
+  "insightSampleRatesShort": "Higher sample rates capture or reproduce higher frequencies, but 44.1 kHz already covers the usual range of human hearing. A higher rate is not automatically a better-sounding file or setting.",
+  "insightSampleRatesHow": "The Nyquist–Shannon theorem says a band-limited signal can be reconstructed from samples taken at more than twice its highest frequency. In practice, converters need filters near the top of the band, and moving to 96 kHz or 192 kHz gives those filters more room rather than adding audible content by itself.",
+  "insightSampleRatesPractice": "Keep the source rate when your path supports it, or let output match the device for convenience. Avoid unnecessary conversions back and forth between rates. When comparing rates, match loudness first and check whether the files are actually different masters.",
+  "insightSampleRatesEvidence": "Sampling theory is well established, and human hearing sensitivity falls at high frequencies with age and varies between people. Controlled listening studies have not established a general audible benefit from higher rates for ordinary playback; filter design and mastering often explain more.",
+  "insightBitDepthTitle": "Bit depth",
+  "insightBitDepthShort": "Bit depth sets the resolution of each sample and, with it, the available dynamic range. 16-bit is enough for most listening, while 24-bit gives more headroom for recording, mixing and quiet passages.",
+  "insightBitDepthHow": "Each extra bit adds about 6 dB of theoretical dynamic range. A 16-bit signal has roughly 96 dB between the loudest and quietest representable levels; 24-bit gives roughly 144 dB, though real hardware noise floor usually limits what is achieved.",
+  "insightBitDepthPractice": "Keep 24-bit sources when you have them, especially for recordings with a wide dynamic range or when processing might change gain. For quiet listening, real-world noise from the room, headphones and amplifier usually matters more than the last bits of the file; use the volume control comfortably.",
+  "insightBitDepthEvidence": "Quantization and dither are well-understood parts of digital audio design, and standard formats define 16-bit and 24-bit PCM precisely. The theoretical numbers are fixed; the audible difference between them depends on noise floor, gain staging and listening level, not on bit depth alone.",
+  "insightEqTitle": "Equalization and DSP",
+  "insightEqShort": "Equalization and other DSP tools let you shape sound to fit your headphones, room or taste. Used with care, they can improve your listening; they are tools, not a sign that playback is compromised.",
+  "insightEqHow": "A parametric equalizer adjusts level over frequency bands, while dynamic processing changes gain over time and convolution adds a measured spatial or correction response. Each changes the signal in a controlled way, which is expected when processing is enabled.",
+  "insightEqPractice": "Adjust in small steps, cut broad peaks before pushing narrow boosts, and lower preamp gain to prevent clipping. Bypass processing when you want an unprocessed path or are troubleshooting. The best setting is the one that sounds right to you and protects your hearing.",
+  "insightEqEvidence": "Filter design, equalization and convolution are standard audio engineering techniques with predictable behavior. Blind comparisons and in-ear measurements show that preference depends on the listener, transducer and recording; there is no universal target that suits every setup.",
+  "insightBluetoothTitle": "Bluetooth codecs",
+  "insightBluetoothShort": "Bluetooth audio re-encodes and compresses music for wireless transmission. Codec, phone and headphone support, signal conditions and implementation all affect the experience more than the codec name alone.",
+  "insightBluetoothHow": "Bluetooth transports a compressed bitstream and typically synchronizes the link to a fixed sample rate. Lossy codecs such as SBC, AAC, aptX and LDAC differ in bitrate and algorithm, and connection quality can cause re-encoding, dropouts or fallback to a lower mode.",
+  "insightBluetoothPractice": "Check what both the phone and headphones actually support, keep the device close, and treat codec choice as one factor among many. A stable connection with a well-implemented codec is often better than chasing a high-bitrate mode through a weak link. Bluetooth cannot be bit-perfect in the wired sense because the audio is compressed.",
+  "insightBluetoothEvidence": "Codec specifications describe bitrate and coding behavior, not a complete listening outcome. Blind tests and real-world measurements show performance depends on implementation and conditions; Bluetooth SIG and codec documentation define the formats, but do not establish a universal sound-quality ranking.",
+  "insightDacsTitle": "DACs and amplifiers",
+  "insightDacsShort": "A DAC converts digital samples to analogue, and an amplifier supplies the power your headphones need. Price is not a reliable guide to audible performance; matching the output to the headphones matters more.",
+  "insightDacsHow": "DACs differ in noise, distortion, clocking and output filtering, while amplifiers differ in power, output impedance, noise and gain. With sensitive headphones, too much noise or output impedance can affect frequency response and hiss; with demanding headphones, insufficient power can limit dynamics and headroom.",
+  "insightDacsPractice": "Choose enough clean power for your headphones, keep gain and volume sensible, and match levels carefully when comparing gear. A transparent source and amp are usually a good foundation. Measure or read reliable specifications rather than judging by price or appearance alone.",
+  "insightDacsEvidence": "Audio engineering standards and measurement techniques for output impedance, distortion and level are well established. Blind listening tests often find that competent devices at matched levels are difficult to distinguish; differences that remain depend on the transducer, output conditions and interaction, not price.",
+  "insightDsdTitle": "DSD and PCM",
+  "insightDsdShort": "DSD and PCM are two ways to represent digital audio. Neither format guarantees a better-sounding result; the recording, mastering and playback chain matter more than the format label.",
+  "insightDsdHow": "PCM stores measured sample values at a fixed rate and bit depth. DSD uses very high-rate 1-bit sigma-delta modulation, with quantization noise shaped toward ultrasonic frequencies. DSD64 has a lower base sample rate than many PCM releases, while higher DSD rates increase bandwidth and data size.",
+  "insightDsdPractice": "Flick can pass native DSD to supported USB DACs or use DoP where the device supports DSD over PCM; some routes require conversion to PCM. Use the path your device handles cleanly, and do not assume a DSD version of the same master will sound different if the mastering is equivalent.",
+  "insightDsdEvidence": "The formats and their noise-shaping behavior are mathematically documented. Comparisons must account for the master, conversion and filters; not all DACs handle DSD natively, and DSD-to-PCM conversion is a normal compatibility step rather than a defect.",
+  "insightLoudnessTitle": "Loudness bias",
+  "insightLoudnessShort": "Louder usually sounds better at first, even when two recordings are otherwise similar. Matching loudness is the simplest way to make comparisons fair and protect your hearing.",
+  "insightLoudnessHow": "Human hearing is not equally sensitive across frequencies or levels, and the ear’s response changes with loudness. A small level difference can be perceived as clearer detail or more bass, which is why unleveled comparisons tend to favor the louder option.",
+  "insightLoudnessPractice": "Before comparing formats, devices or EQ settings, match loudness by ear or with a meter and switch quickly between options. Use replay or loudness normalization for everyday listening if it helps, while knowing that it changes gain, not the audio path’s processing state. Keep overall volume comfortable.",
+  "insightLoudnessEvidence": "Loudness measurement and normalization are standardized in ITU-R BS.1770 and EBU R128, which describe how to measure perceived loudness and program loudness. Listening research consistently shows level differences bias preference, so level-matched blind comparisons are the standard approach for audio evaluation.",
+  "listeningLab": "Listening Lab",
+  "labSubtitle": "Try controlled listening experiments with music on your device and read a neutral explanation.",
+  "labIntro": "Choose a song from your library and listen for a controlled difference. Flick prepares two versions at the same output rate, switches at the same sample position, and keeps the comparison neutral.",
+  "labFileA": "Version A",
+  "labFileB": "Version B",
+  "labStartSeconds": "Start time (seconds)",
+  "labLength": "Excerpt length",
+  "labSeconds": "{seconds} seconds",
+  "labPrepare": "Prepare comparison",
+  "labPreparing": "Decoding and matching loudness…",
+  "labStartTest": "Start ABX test",
+  "labReadyTitle": "Comparison ready",
+  "labReadyDetail": "Both versions are decoded at the same sample rate and use the same playback path. The louder version is turned down to match the quieter one, with no boosts applied.",
+  "labChangeFiles": "Change files",
+  "labTrialLabel": "Trial {trial} of {total}",
+  "labTestHint": "Switch freely between A, B, and X at any point. X is randomly assigned to A or B for each trial.",
+  "labListenHint": "You can replay the excerpt as often as you like before answering.",
+  "labButtonA": "A",
+  "labButtonB": "B",
+  "labButtonX": "X",
+  "labReplay": "Replay excerpt",
+  "labAnswerPrompt": "Which version is X?",
+  "labXWasA": "X was A",
+  "labXWasB": "X was B",
+  "labNextTrial": "Next trial",
+  "labTrialAnswered": "Answer saved. The result is shown after all ten trials.",
+  "labResultIdentified": "You identified {identified} of {total} samples.",
+  "labResultStrong": "That is strong evidence you could hear a difference under these conditions. It only describes this excerpt and setup, not your hearing in general.",
+  "labResultMixed": "This suggests you may sometimes notice a difference, but ten trials are limited evidence. You can repeat the test or try another excerpt.",
+  "labResultNoStrong": "This doesn't provide strong evidence you could distinguish these versions under these conditions. Enjoy whichever version you prefer.",
+  "labResultNote": "This is an educational demonstration, not a hearing test. No score is saved.",
+  "labTryAnother": "Try another comparison",
+  "labDone": "Done",
+  "labErrorAudioBusy": "Stop casting or other audio sharing before starting Listening Lab.",
+  "labErrorUnsupported": "This file isn't supported in the lab yet. Choose a standard lossless or lossy file.",
+  "labErrorPrepare": "Could not prepare this comparison. Check the files and excerpt length, then try again.",
+  "labErrorPlayback": "Could not start playback for this comparison.",
+  "labErrorAnswer": "Could not save that answer. Try again.",
+  "labModeSong": "Experiment with a song",
+  "labModeVersions": "Compare two versions",
+  "labSong": "Song",
+  "labChooseSong": "Choose a song",
+  "labChangeSong": "Change song",
+  "labPickSongTitle": "Choose from your library",
+  "labSongSearchHint": "Search songs, artists, or albums",
+  "labSongSearchEmpty": "No matching songs",
+  "labLibraryEmpty": "No songs in your library yet.",
+  "labSongUnavailableNetwork": "Network songs aren't available offline in Listening Lab.",
+  "labSongUnavailableDsd": "DSD files aren't supported in Listening Lab yet.",
+  "labSongUnavailableWavPack": "WavPack files aren't supported in Listening Lab yet.",
+  "labSongUnavailableMissing": "This song has no local file to open.",
+  "labExperiment": "Experiment",
+  "labExperimentLossy": "Lossy compression",
+  "labExperimentLossyDesc": "Encode one version with Opus, then compare it with the original.",
+  "labExperimentSampleRate": "Sample rate",
+  "labExperimentSampleRateDesc": "Resample one version to a lower rate and back to the output rate.",
+  "labExperimentBitDepth": "Bit depth",
+  "labExperimentBitDepthDesc": "Reduce one version to fewer bits with dither.",
+  "labExperimentEq": "Gentle bass boost",
+  "labExperimentEqDesc": "Compare the original with a subtle low-shelf boost.",
+  "labExperimentLoudness": "Loudness bias",
+  "labExperimentLoudnessDesc": "Make one version quieter and notice which one you prefer.",
+  "labExperimentUnavailable": "Not available for this song",
+  "labUnavailableLossy": "This experiment needs a lossless source file.",
+  "labUnavailableSampleRate": "This song has no known higher sample rate to reduce.",
+  "labUnavailableBitDepth": "This song has no known bit depth to reduce.",
+  "labBitrate": "Bitrate",
+  "labSampleRateSetting": "Target sample rate",
+  "labBitDepthSetting": "Target bit depth",
+  "labEqSetting": "Boost",
+  "labLoudnessSetting": "Level difference",
+  "labKbps": "{kbps} kbps",
+  "@labKbps": {
+    "placeholders": {
+      "kbps": {
+        "type": "int"
+      }
+    }
+  },
+  "labKhz": "{rate} kHz",
+  "@labKhz": {
+    "placeholders": {
+      "rate": {
+        "type": "String"
+      }
+    }
+  },
+  "labBits": "{bits}-bit",
+  "@labBits": {
+    "placeholders": {
+      "bits": {
+        "type": "int"
+      }
+    }
+  },
+  "labDb": "{db} dB",
+  "@labDb": {
+    "placeholders": {
+      "db": {
+        "type": "int"
+      }
+    }
+  },
+  "labStartPosition": "Start position",
+  "labPreview": "Preview",
+  "labPreviewA": "Play A",
+  "labPreviewB": "Play B",
+  "labPreviewStop": "Stop preview",
+  "labStartPreference": "Start preference listen",
+  "labPreferenceHint": "Listen to A and B as often as you like, then choose which one you prefer. There is no right answer.",
+  "labPreferA": "Prefer A",
+  "labPreferB": "Prefer B",
+  "labPreferenceResult": "You preferred {choice}.",
+  "@labPreferenceResult": {
+    "placeholders": {
+      "choice": {
+        "type": "String"
+      }
+    }
+  },
+  "labPreferenceReveal": "Keeping it neutral: A was the original and B was turned down by {db} dB. Louder often sounds better at first, which is why matching loudness matters.",
+  "@labPreferenceReveal": {
+    "placeholders": {
+      "db": {
+        "type": "int"
+      }
+    }
+  },
+  "labWhatCompared": "What was compared",
+  "labOriginal": "A — original",
+  "labTransformed": "B — comparison version",
+  "labLoudnessMatched": "Both versions were matched to the same loudness (about {lufs} LUFS).",
+  "@labLoudnessMatched": {
+    "placeholders": {
+      "lufs": {
+        "type": "String"
+      }
+    }
+  },
+  "labLoudnessBiasInfo": "Loudness was not matched in this experiment; B was made {db} dB quieter on purpose.",
+  "@labLoudnessBiasInfo": {
+    "placeholders": {
+      "db": {
+        "type": "int"
+      }
+    }
+  },
+  "labOpenInsight": "Read the related insight",
+  "labErrorParameter": "This setting isn't possible for the current output rate. Choose a different value and try again.",
+  "labErrorNetwork": "Network songs aren't available offline in Listening Lab.",
+  "labErrorFile": "Could not open this song's local file.",
+  "labUseLibrary": "Choose from library",
+  "labPickFileFromDevice": "Choose file from device",
+  "labSuggestedVersions": "Possible versions in your library",
+  "labExperimentWithSong": "Experiment in Listening Lab",
+  "@labSeconds": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "@labTrialLabel": {
+    "placeholders": {
+      "trial": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "@labResultIdentified": {
+    "placeholders": {
+      "identified": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  }
 }

@@ -227,7 +227,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get lockScreenVisualizerOpenFailed =>
-      'Could not open. Keep Flick unlocked, use Standard or High Quality PCM, and allow microphone access if requested.';
+      'Could not open. Keep Flick unlocked, use Standard or Flick Audio Engine PCM, and allow microphone access if requested.';
 
   @override
   String get lockScreenVisualizerSimulatedTitle =>
@@ -343,7 +343,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tourDspBody =>
-      'The equalizer and other DSP tools are optional. Processing changes the signal and can conflict with bit-perfect goals. Explore the controls without enabling anything, and check the manual before changing your audio path.';
+      'The equalizer and other DSP tools are optional. Processing changes the signal and is bypassed in bit-perfect mode. Explore the controls without enabling anything, and adjust to taste.';
 
   @override
   String get tourNotNow => 'Not now';
@@ -692,7 +692,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'Adds pre-drive and catches peaks against a final output ceiling.';
 
   @override
-  String get adjustAudioFrequencies => 'Adjust audio frequencies';
+  String get adjustAudioFrequencies =>
+      'Adjust sound to suit your headphones, hearing, and preferences';
 
   @override
   String get adjustPlaybackSpeed05x =>
@@ -1224,6 +1225,76 @@ class AppLocalizationsEn extends AppLocalizations {
   String get audioFormatIsDisabled => 'Audio Format is disabled';
 
   @override
+  String get audioPathSummaryTitle => 'Your audio path';
+
+  @override
+  String get audioPathProcessing => 'Processing';
+
+  @override
+  String get audioProcessingBypassed => 'Supported processing bypassed';
+
+  @override
+  String get audioProcessingResampling => 'Resampling active';
+
+  @override
+  String get audioProcessingDsdToPcm => 'DSD converted to PCM';
+
+  @override
+  String get audioProcessingFallback => 'Fallback route active';
+
+  @override
+  String get audioProcessingNotReported => 'Not reported by this route';
+
+  @override
+  String get pcmConversion => 'PCM conversion';
+
+  @override
+  String get audioPathChecksIncomplete => 'Playback checks incomplete';
+
+  @override
+  String get audioPathExplanationDirectUsbPassed =>
+      'Direct USB playback is active. Passing checks cover configuration, format/clock lock, payload health, and transport continuity — not source-to-wire byte identity.';
+
+  @override
+  String get audioPathExplanationDirectUsbIncomplete =>
+      'Direct USB is selected, but not all playback checks have passed. Details below show what was observed.';
+
+  @override
+  String get audioPathExplanationResampling =>
+      'This route is resampling the track. Resampling can be intentional, but this stream is not bit-perfect.';
+
+  @override
+  String get audioPathExplanationDsdNative =>
+      'Native DSD is being sent over the active path. Passing checks do not measure source-to-wire byte identity.';
+
+  @override
+  String get audioPathExplanationDsdDop =>
+      'DSD is being sent as DSD over PCM (DoP). Passing checks do not measure source-to-wire byte identity.';
+
+  @override
+  String get audioPathExplanationDsdToPcm =>
+      'DSD is converted to PCM for this route. This may be needed for multichannel or device compatibility.';
+
+  @override
+  String get audioPathExplanationFallback =>
+      'Flick is using a fallback output path. Details below show why.';
+
+  @override
+  String get audioPathExplanationManaged =>
+      'This route is managed by Android or the device. Flick can report the selected configuration, but these checks do not cover USB payload health or source-to-wire byte identity.';
+
+  @override
+  String get audioPathExplanationAndroidShared =>
+      'This route is managed by Android. Flick can describe the selected configuration, but cannot observe the USB payload or verify source-to-wire byte identity.';
+
+  @override
+  String get audioPathExplanationNoDiagnostics =>
+      'No playback diagnostics are available yet. This summary will update when playback starts.';
+
+  @override
+  String get audioPathChecksPassed => 'Checks passed';
+
+  @override
   String get audioSignalPath => 'Audio Signal Path';
 
   @override
@@ -1390,7 +1461,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Balance, tempo, damp, filter, delays, size, mix, and extra spread controls.';
 
   @override
-  String get balancedQualityAndStability => 'Balanced quality and stability';
+  String get balancedQualityAndStability => 'Balanced bitrate (660 kbps)';
 
   @override
   String get band => 'Band';
@@ -1510,7 +1581,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get bitPerfect => 'BIT-PERFECT';
 
   @override
-  String get bitPerfect2 => 'Bit-perfect';
+  String get bitPerfect2 => 'Bit-perfect mode';
 
   @override
   String get bitPerfectCapsule => 'Bit-Perfect Capsule';
@@ -1520,11 +1591,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get bitPerfectDapInternalDisabledSoftware =>
-      'Bit-perfect (DAP Internal) disabled — software effects active.';
+      'Bit-perfect (DAP Internal) is off — Flick’s processing is active.';
 
   @override
   String get bitPerfectDapInternalEnabledAll =>
-      'Bit-perfect (DAP Internal) enabled — all DSP bypassed.';
+      'Bit-perfect (DAP Internal) is on — supported processing is bypassed.';
 
   @override
   String get bitPerfectEnabledParametricEqIs =>
@@ -1548,7 +1619,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get bitPerfectVerified => 'Bit-perfect verified';
+  String get bitPerfectVerified => 'Playback checks passed';
 
   @override
   String get verificationStage => 'Verification stage';
@@ -1707,7 +1778,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get bypassAllDspEqDynamicsCrossfade =>
-      'Bypass all DSP (EQ, dynamics, crossfade, speed) on the native DAP internal high-res path. Disable to use software effects. Turning off Bit-perfect (USB DAC) also disables this.';
+      'Send supported audio through the native DAP internal path without Flick’s EQ, dynamics, crossfade, or speed processing. Turn off to use those tools. Turning off Bit-perfect (USB DAC) also disables this.';
 
   @override
   String get byteInterleavedLrlrStream => 'Byte-interleaved: LRLR stream';
@@ -1836,7 +1907,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get changingSampleRateBitDepthOr =>
-      'Changing sample rate, bit depth, or channel handling can resample songs and may affect playback quality, pitch, speed, or stability on some devices.';
+      'Changing sample rate, bit depth, or channel handling can resample songs and may affect pitch, speed, or stability on some devices.';
 
   @override
   String get channels => 'Channels';
@@ -3234,7 +3305,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get directLibusbIsochronousUsbEngineBest =>
-      'Direct libusb isochronous USB engine. Best paired with Bit-perfect (USB DAC) for verified external DAC playback.';
+      'Direct libusb isochronous USB engine. Works with Bit-perfect (USB DAC) to send supported audio directly to an external DAC.';
 
   @override
   String get directUsb => 'Direct USB';
@@ -4342,13 +4413,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get highPass => 'High Pass';
 
   @override
-  String get highQuality => 'High Quality';
+  String get highQuality => 'Flick Audio Engine';
 
   @override
-  String get highQualityEngine => 'High Quality Engine';
+  String get highQualityEngine => 'Flick Audio Engine';
 
   @override
-  String get highQualityWidelySupported => 'High quality, widely supported';
+  String get highQualityWidelySupported => 'Efficient, widely supported';
 
   @override
   String get highResolutionAptx => 'High-resolution aptX';
@@ -4360,7 +4431,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get highestBitrateUpTo990Kbps => 'Highest bitrate (up to 990 kbps)';
 
   @override
-  String get highestQuality => 'Highest Quality';
+  String get highestQuality => 'Highest supported rate';
 
   @override
   String get historyCleared => 'History cleared';
@@ -4663,7 +4734,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get keepRelativeLevelsInsideEachAlbum =>
-      'Keep relative levels inside each album';
+      'Keep an album’s relative loudness while reducing volume adjustments';
 
   @override
   String get keepTheSessionMovingOrHead =>
@@ -5100,7 +5171,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get losslessQualityPreservedDuringConversion =>
-      'Lossless quality preserved during conversion';
+      'Lossless data preserved during conversion';
 
   @override
   String get low => 'Low';
@@ -5113,7 +5184,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lowFrequenciesOnly => 'Low frequencies only';
 
   @override
-  String get lowLatencyGoodQuality => 'Low latency, good quality';
+  String get lowLatencyGoodQuality => 'Low latency, efficient bitrate';
 
   @override
   String get lowLatencyMode => 'Low-latency Mode';
@@ -5290,7 +5361,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get maximumAudioQuality => 'Maximum audio quality';
+  String get maximumAudioQuality => 'Highest LDAC bitrate (990 kbps)';
 
   @override
   String get maximumSmoothnessUsesMoreBattery =>
@@ -5908,7 +5979,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get normalizeEachTrackToMatchLoudness =>
-      'Normalize each track to match loudness';
+      'Keep songs at more consistent perceived loudness, reducing volume adjustments';
 
   @override
   String get notAnAlacFile => 'Not an ALAC file';
@@ -6143,7 +6214,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get ourRustPoweredEngineCleanerSound =>
-      'Our Rust-powered engine. Cleaner sound and smoother playback — recommended for daily listening.';
+      'Rust-powered engine with DSP and crossfade support. A good fit for daily listening with effects.';
 
   @override
   String get outlineTheMiniPlayer => 'Outline the mini player';
@@ -6305,7 +6376,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playAgain => 'Play Again';
 
   @override
-  String get playAtTheRecordedLevel => 'Play at the recorded level';
+  String get playAtTheRecordedLevel =>
+      'Keep the recorded loudness without adjustment';
 
   @override
   String get playBadges => 'Play badges';
@@ -6953,7 +7025,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get replaceAlbumNameWithAVerified =>
-      'Replace album name with a verified bit-perfect capsule when streaming bit-perfect';
+      'Replace the album name with a bit-perfect capsule while bit-perfect output is active';
 
   @override
   String get replay => 'Replay';
@@ -8534,7 +8606,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get studioGradeOutputForExternalDacs =>
-      'Studio-grade output for external DACs and headphone amps. Bypasses Android\'s audio processing for pure sound.';
+      'Direct output for external DACs and headphone amps. Bypasses Android audio processing when the connected device supports it.';
 
   @override
   String get sub => 'Sub';
@@ -8752,7 +8824,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get theAudioEngineDeterminesHowYour =>
-      'The audio engine determines how your music is played back. Each option balances reliability, quality, and compatibility differently.';
+      'The audio engine determines how your music is played back. Each option balances features, compatibility, and reliability differently.';
 
   @override
   String get theIsochronousUsbEngineWillBe =>
@@ -9379,7 +9451,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get useTheVerifiedDirectUsbPath =>
-      'Use the verified direct USB path and disable software DSP controls that would break bit-perfect playback on an external USB DAC.';
+      'Bypass supported software processing and request the direct USB path, preserving the original digital signal for an external DAC.';
 
   @override
   String get userToken => 'User Token';
@@ -9414,7 +9486,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Verbose Dart, Rust, and crash logs';
 
   @override
-  String get verified => 'Verified';
+  String get verified => 'Check result';
 
   @override
   String version(Object kAppVersion) {
@@ -9479,10 +9551,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get visualizerUnavailableBitPerfectBody =>
-      'Bit-perfect sends the original audio directly to your DAC, so Flick has no processed stream to analyze. Switch to High Quality Engine to use the live visualizer.';
+      'Bit-perfect mode bypasses processing on the direct USB path, so there is no processed stream to analyze. Switch to the Flick Audio Engine to use the live visualizer.';
 
   @override
-  String get visualizerSwitchToHighQuality => 'Switch to High Quality Engine';
+  String get visualizerSwitchToHighQuality => 'Switch to Flick Audio Engine';
 
   @override
   String get visualizerKeepBitPerfect => 'Keep bit-perfect';
@@ -9492,7 +9564,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get visualizerSourceRustBody =>
-      'Computed from the High Quality engine\'s PCM stream. No microphone permission is needed.';
+      'Computed from the Flick Audio Engine PCM stream. No microphone permission is needed.';
 
   @override
   String get visualizerSourceLiveAndroid => 'Source: Live (Android)';
@@ -9508,7 +9580,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get visualizerStandardMicBody =>
-      'Android\'s visualizer reads the Standard Engine\'s output mix. Flick does not record or store audio. High Quality Engine uses Flick\'s own FFT and does not need this permission.';
+      'Android\'s visualizer reads the Standard Engine\'s output mix. Flick does not record or store audio. The Flick Audio Engine uses Flick\'s own FFT and does not need this permission.';
 
   @override
   String get visualizerUnavailableDsdTitle => 'Visualizer unavailable for DSD';
@@ -9523,7 +9595,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get visualizerPausedBitPerfect =>
-      'Visualizer paused for bit-perfect output.';
+      'Visualizer paused in bit-perfect mode.';
 
   @override
   String get visualizerPausedDsd => 'Visualizer paused for DSD playback.';
@@ -10602,4 +10674,579 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get artworkDoubleTapNavigateDescription =>
       'Double-tap the left or right third to change tracks, or the center to toggle the CD player.';
+
+  @override
+  String get progressiveSweep => 'Progressive sweep';
+
+  @override
+  String get progressiveSweepDescription =>
+      'A soft highlight sweeps through each word as it is sung.';
+
+  @override
+  String get smoothWordByWord => 'Smooth word-by-word';
+
+  @override
+  String get smoothWordByWordDescription =>
+      'Each word smoothly lights up as it is sung.';
+
+  @override
+  String get flickInsights => 'Flick Insights';
+
+  @override
+  String get flickInsightsSubtitle =>
+      'Plain-language audio explanations, available offline.';
+
+  @override
+  String get insightsIntro =>
+      'Short, evidence-based explanations of common audio questions. Everything here works offline, with no scores and no interruptions — just context for your own ears.';
+
+  @override
+  String get insightShortAnswer => 'Short answer';
+
+  @override
+  String get insightHowItWorks => 'How it works';
+
+  @override
+  String get insightInPractice => 'What matters in practice';
+
+  @override
+  String get insightEvidence => 'Evidence and sources';
+
+  @override
+  String get insightLosslessTitle => 'Lossless and lossy formats';
+
+  @override
+  String get insightLosslessShort =>
+      'Lossless files keep the complete audio data; lossy files discard some detail to save space. For most listeners, a well-made high-quality lossy file can be very difficult to tell apart from lossless.';
+
+  @override
+  String get insightLosslessHow =>
+      'Lossless codecs such as FLAC store samples so they can be reconstructed exactly. Lossy codecs such as AAC, MP3 and Opus use perceptual coding to remove components that are considered less audible, and usually need more care at low bitrates or with difficult material.';
+
+  @override
+  String get insightLosslessPractice =>
+      'Bitrate, encoder quality and the recording matter more than the label alone. Choose lossless when you want a stable archive or exact transcoding source; choose lossy when space or streaming makes it practical. Let your ears decide without assuming one format always wins.';
+
+  @override
+  String get insightLosslessEvidence =>
+      'Perceptual coding is based on psychoacoustic research, and published blind tests commonly use ABX methods to check whether listeners can distinguish two versions. Results vary with the listener, sample, encoder and bitrate, so they do not support a universal ranking.';
+
+  @override
+  String get insightHiResTitle => 'Hi-Res audio';
+
+  @override
+  String get insightHiResShort =>
+      'Hi-Res audio means sample rates or bit depths above the CD format. It can preserve a high-resolution master faithfully, but it does not automatically sound better than a well-made CD-quality release.';
+
+  @override
+  String get insightHiResHow =>
+      'A recording’s audible detail is limited by the original microphones, mix and mastering as well as by the delivery format. Higher sample rates move the Nyquist frequency upward, and greater bit depth lowers the theoretical noise floor; neither recovers detail that was not captured or was removed earlier.';
+
+  @override
+  String get insightHiResPractice =>
+      'Use Hi-Res files when you have a genuine high-resolution master and your output path can carry it. If a release is remastered differently, compare the mastering rather than assuming the higher number is the better version. A good recording at CD quality can be fully satisfying.';
+
+  @override
+  String get insightHiResEvidence =>
+      'The terms are defined around sample rate and bit depth (commonly above 44.1 kHz or 16-bit). Listening research has not shown a consistent audible advantage across listeners and material; differences that are heard may come from different masters or level matching as much as from bandwidth.';
+
+  @override
+  String get insightBitPerfectTitle => 'Bit-perfect playback';
+
+  @override
+  String get insightBitPerfectShort =>
+      'Bit-perfect mode asks the audio path to deliver the decoded source samples without resampling, mixing or volume changes. Passing checks describe the configured path, not proof of what an external DAC receives.';
+
+  @override
+  String get insightBitPerfectHow =>
+      'Flick’s path checks cover the active route, format and clock lock, payload health and transport continuity. Flick does not measure source-to-wire identity end to end, and external DAC receipt or analogue output is not established by these checks.';
+
+  @override
+  String get insightBitPerfectPractice =>
+      'Use bit-perfect mode when you want the path kept simple and unprocessed, such as with an EQ bypassed and a compatible USB DAC. If a check is incomplete or a fallback is reported, the summary tells you what was observed without treating every non-bit-perfect route as a failure. DSP and volume features still have a place when you want them.';
+
+  @override
+  String get insightBitPerfectEvidence =>
+      'Standards such as USB Audio Class 2.0 define transport and clock behavior, and diagnostics can report configuration and stream health. Confirming every bit from a file to an external device would require measurement at the device itself, which Flick does not claim.';
+
+  @override
+  String get insightSampleRatesTitle => 'Sample rates';
+
+  @override
+  String get insightSampleRatesShort =>
+      'Higher sample rates capture or reproduce higher frequencies, but 44.1 kHz already covers the usual range of human hearing. A higher rate is not automatically a better-sounding file or setting.';
+
+  @override
+  String get insightSampleRatesHow =>
+      'The Nyquist–Shannon theorem says a band-limited signal can be reconstructed from samples taken at more than twice its highest frequency. In practice, converters need filters near the top of the band, and moving to 96 kHz or 192 kHz gives those filters more room rather than adding audible content by itself.';
+
+  @override
+  String get insightSampleRatesPractice =>
+      'Keep the source rate when your path supports it, or let output match the device for convenience. Avoid unnecessary conversions back and forth between rates. When comparing rates, match loudness first and check whether the files are actually different masters.';
+
+  @override
+  String get insightSampleRatesEvidence =>
+      'Sampling theory is well established, and human hearing sensitivity falls at high frequencies with age and varies between people. Controlled listening studies have not established a general audible benefit from higher rates for ordinary playback; filter design and mastering often explain more.';
+
+  @override
+  String get insightBitDepthTitle => 'Bit depth';
+
+  @override
+  String get insightBitDepthShort =>
+      'Bit depth sets the resolution of each sample and, with it, the available dynamic range. 16-bit is enough for most listening, while 24-bit gives more headroom for recording, mixing and quiet passages.';
+
+  @override
+  String get insightBitDepthHow =>
+      'Each extra bit adds about 6 dB of theoretical dynamic range. A 16-bit signal has roughly 96 dB between the loudest and quietest representable levels; 24-bit gives roughly 144 dB, though real hardware noise floor usually limits what is achieved.';
+
+  @override
+  String get insightBitDepthPractice =>
+      'Keep 24-bit sources when you have them, especially for recordings with a wide dynamic range or when processing might change gain. For quiet listening, real-world noise from the room, headphones and amplifier usually matters more than the last bits of the file; use the volume control comfortably.';
+
+  @override
+  String get insightBitDepthEvidence =>
+      'Quantization and dither are well-understood parts of digital audio design, and standard formats define 16-bit and 24-bit PCM precisely. The theoretical numbers are fixed; the audible difference between them depends on noise floor, gain staging and listening level, not on bit depth alone.';
+
+  @override
+  String get insightEqTitle => 'Equalization and DSP';
+
+  @override
+  String get insightEqShort =>
+      'Equalization and other DSP tools let you shape sound to fit your headphones, room or taste. Used with care, they can improve your listening; they are tools, not a sign that playback is compromised.';
+
+  @override
+  String get insightEqHow =>
+      'A parametric equalizer adjusts level over frequency bands, while dynamic processing changes gain over time and convolution adds a measured spatial or correction response. Each changes the signal in a controlled way, which is expected when processing is enabled.';
+
+  @override
+  String get insightEqPractice =>
+      'Adjust in small steps, cut broad peaks before pushing narrow boosts, and lower preamp gain to prevent clipping. Bypass processing when you want an unprocessed path or are troubleshooting. The best setting is the one that sounds right to you and protects your hearing.';
+
+  @override
+  String get insightEqEvidence =>
+      'Filter design, equalization and convolution are standard audio engineering techniques with predictable behavior. Blind comparisons and in-ear measurements show that preference depends on the listener, transducer and recording; there is no universal target that suits every setup.';
+
+  @override
+  String get insightBluetoothTitle => 'Bluetooth codecs';
+
+  @override
+  String get insightBluetoothShort =>
+      'Bluetooth audio re-encodes and compresses music for wireless transmission. Codec, phone and headphone support, signal conditions and implementation all affect the experience more than the codec name alone.';
+
+  @override
+  String get insightBluetoothHow =>
+      'Bluetooth transports a compressed bitstream and typically synchronizes the link to a fixed sample rate. Lossy codecs such as SBC, AAC, aptX and LDAC differ in bitrate and algorithm, and connection quality can cause re-encoding, dropouts or fallback to a lower mode.';
+
+  @override
+  String get insightBluetoothPractice =>
+      'Check what both the phone and headphones actually support, keep the device close, and treat codec choice as one factor among many. A stable connection with a well-implemented codec is often better than chasing a high-bitrate mode through a weak link. Bluetooth cannot be bit-perfect in the wired sense because the audio is compressed.';
+
+  @override
+  String get insightBluetoothEvidence =>
+      'Codec specifications describe bitrate and coding behavior, not a complete listening outcome. Blind tests and real-world measurements show performance depends on implementation and conditions; Bluetooth SIG and codec documentation define the formats, but do not establish a universal sound-quality ranking.';
+
+  @override
+  String get insightDacsTitle => 'DACs and amplifiers';
+
+  @override
+  String get insightDacsShort =>
+      'A DAC converts digital samples to analogue, and an amplifier supplies the power your headphones need. Price is not a reliable guide to audible performance; matching the output to the headphones matters more.';
+
+  @override
+  String get insightDacsHow =>
+      'DACs differ in noise, distortion, clocking and output filtering, while amplifiers differ in power, output impedance, noise and gain. With sensitive headphones, too much noise or output impedance can affect frequency response and hiss; with demanding headphones, insufficient power can limit dynamics and headroom.';
+
+  @override
+  String get insightDacsPractice =>
+      'Choose enough clean power for your headphones, keep gain and volume sensible, and match levels carefully when comparing gear. A transparent source and amp are usually a good foundation. Measure or read reliable specifications rather than judging by price or appearance alone.';
+
+  @override
+  String get insightDacsEvidence =>
+      'Audio engineering standards and measurement techniques for output impedance, distortion and level are well established. Blind listening tests often find that competent devices at matched levels are difficult to distinguish; differences that remain depend on the transducer, output conditions and interaction, not price.';
+
+  @override
+  String get insightDsdTitle => 'DSD and PCM';
+
+  @override
+  String get insightDsdShort =>
+      'DSD and PCM are two ways to represent digital audio. Neither format guarantees a better-sounding result; the recording, mastering and playback chain matter more than the format label.';
+
+  @override
+  String get insightDsdHow =>
+      'PCM stores measured sample values at a fixed rate and bit depth. DSD uses very high-rate 1-bit sigma-delta modulation, with quantization noise shaped toward ultrasonic frequencies. DSD64 has a lower base sample rate than many PCM releases, while higher DSD rates increase bandwidth and data size.';
+
+  @override
+  String get insightDsdPractice =>
+      'Flick can pass native DSD to supported USB DACs or use DoP where the device supports DSD over PCM; some routes require conversion to PCM. Use the path your device handles cleanly, and do not assume a DSD version of the same master will sound different if the mastering is equivalent.';
+
+  @override
+  String get insightDsdEvidence =>
+      'The formats and their noise-shaping behavior are mathematically documented. Comparisons must account for the master, conversion and filters; not all DACs handle DSD natively, and DSD-to-PCM conversion is a normal compatibility step rather than a defect.';
+
+  @override
+  String get insightLoudnessTitle => 'Loudness bias';
+
+  @override
+  String get insightLoudnessShort =>
+      'Louder usually sounds better at first, even when two recordings are otherwise similar. Matching loudness is the simplest way to make comparisons fair and protect your hearing.';
+
+  @override
+  String get insightLoudnessHow =>
+      'Human hearing is not equally sensitive across frequencies or levels, and the ear’s response changes with loudness. A small level difference can be perceived as clearer detail or more bass, which is why unleveled comparisons tend to favor the louder option.';
+
+  @override
+  String get insightLoudnessPractice =>
+      'Before comparing formats, devices or EQ settings, match loudness by ear or with a meter and switch quickly between options. Use replay or loudness normalization for everyday listening if it helps, while knowing that it changes gain, not the audio path’s processing state. Keep overall volume comfortable.';
+
+  @override
+  String get insightLoudnessEvidence =>
+      'Loudness measurement and normalization are standardized in ITU-R BS.1770 and EBU R128, which describe how to measure perceived loudness and program loudness. Listening research consistently shows level differences bias preference, so level-matched blind comparisons are the standard approach for audio evaluation.';
+
+  @override
+  String get listeningLab => 'Listening Lab';
+
+  @override
+  String get labSubtitle =>
+      'Try controlled listening experiments with music on your device and read a neutral explanation.';
+
+  @override
+  String get labIntro =>
+      'Choose a song from your library and listen for a controlled difference. Flick prepares two versions at the same output rate, switches at the same sample position, and keeps the comparison neutral.';
+
+  @override
+  String get labFileA => 'Version A';
+
+  @override
+  String get labFileB => 'Version B';
+
+  @override
+  String get labStartSeconds => 'Start time (seconds)';
+
+  @override
+  String get labLength => 'Excerpt length';
+
+  @override
+  String labSeconds(int seconds) {
+    return '$seconds seconds';
+  }
+
+  @override
+  String get labPrepare => 'Prepare comparison';
+
+  @override
+  String get labPreparing => 'Decoding and matching loudness…';
+
+  @override
+  String get labStartTest => 'Start ABX test';
+
+  @override
+  String get labReadyTitle => 'Comparison ready';
+
+  @override
+  String get labReadyDetail =>
+      'Both versions are decoded at the same sample rate and use the same playback path. The louder version is turned down to match the quieter one, with no boosts applied.';
+
+  @override
+  String get labChangeFiles => 'Change files';
+
+  @override
+  String labTrialLabel(int trial, int total) {
+    return 'Trial $trial of $total';
+  }
+
+  @override
+  String get labTestHint =>
+      'Switch freely between A, B, and X at any point. X is randomly assigned to A or B for each trial.';
+
+  @override
+  String get labListenHint =>
+      'You can replay the excerpt as often as you like before answering.';
+
+  @override
+  String get labButtonA => 'A';
+
+  @override
+  String get labButtonB => 'B';
+
+  @override
+  String get labButtonX => 'X';
+
+  @override
+  String get labReplay => 'Replay excerpt';
+
+  @override
+  String get labAnswerPrompt => 'Which version is X?';
+
+  @override
+  String get labXWasA => 'X was A';
+
+  @override
+  String get labXWasB => 'X was B';
+
+  @override
+  String get labNextTrial => 'Next trial';
+
+  @override
+  String get labTrialAnswered =>
+      'Answer saved. The result is shown after all ten trials.';
+
+  @override
+  String labResultIdentified(int identified, int total) {
+    return 'You identified $identified of $total samples.';
+  }
+
+  @override
+  String get labResultStrong =>
+      'That is strong evidence you could hear a difference under these conditions. It only describes this excerpt and setup, not your hearing in general.';
+
+  @override
+  String get labResultMixed =>
+      'This suggests you may sometimes notice a difference, but ten trials are limited evidence. You can repeat the test or try another excerpt.';
+
+  @override
+  String get labResultNoStrong =>
+      'This doesn\'t provide strong evidence you could distinguish these versions under these conditions. Enjoy whichever version you prefer.';
+
+  @override
+  String get labResultNote =>
+      'This is an educational demonstration, not a hearing test. No score is saved.';
+
+  @override
+  String get labTryAnother => 'Try another comparison';
+
+  @override
+  String get labDone => 'Done';
+
+  @override
+  String get labErrorAudioBusy =>
+      'Stop casting or other audio sharing before starting Listening Lab.';
+
+  @override
+  String get labErrorUnsupported =>
+      'This file isn\'t supported in the lab yet. Choose a standard lossless or lossy file.';
+
+  @override
+  String get labErrorPrepare =>
+      'Could not prepare this comparison. Check the files and excerpt length, then try again.';
+
+  @override
+  String get labErrorPlayback =>
+      'Could not start playback for this comparison.';
+
+  @override
+  String get labErrorAnswer => 'Could not save that answer. Try again.';
+
+  @override
+  String get labModeSong => 'Experiment with a song';
+
+  @override
+  String get labModeVersions => 'Compare two versions';
+
+  @override
+  String get labSong => 'Song';
+
+  @override
+  String get labChooseSong => 'Choose a song';
+
+  @override
+  String get labChangeSong => 'Change song';
+
+  @override
+  String get labPickSongTitle => 'Choose from your library';
+
+  @override
+  String get labSongSearchHint => 'Search songs, artists, or albums';
+
+  @override
+  String get labSongSearchEmpty => 'No matching songs';
+
+  @override
+  String get labLibraryEmpty => 'No songs in your library yet.';
+
+  @override
+  String get labSongUnavailableNetwork =>
+      'Network songs aren\'t available offline in Listening Lab.';
+
+  @override
+  String get labSongUnavailableDsd =>
+      'DSD files aren\'t supported in Listening Lab yet.';
+
+  @override
+  String get labSongUnavailableWavPack =>
+      'WavPack files aren\'t supported in Listening Lab yet.';
+
+  @override
+  String get labSongUnavailableMissing =>
+      'This song has no local file to open.';
+
+  @override
+  String get labExperiment => 'Experiment';
+
+  @override
+  String get labExperimentLossy => 'Lossy compression';
+
+  @override
+  String get labExperimentLossyDesc =>
+      'Encode one version with Opus, then compare it with the original.';
+
+  @override
+  String get labExperimentSampleRate => 'Sample rate';
+
+  @override
+  String get labExperimentSampleRateDesc =>
+      'Resample one version to a lower rate and back to the output rate.';
+
+  @override
+  String get labExperimentBitDepth => 'Bit depth';
+
+  @override
+  String get labExperimentBitDepthDesc =>
+      'Reduce one version to fewer bits with dither.';
+
+  @override
+  String get labExperimentEq => 'Gentle bass boost';
+
+  @override
+  String get labExperimentEqDesc =>
+      'Compare the original with a subtle low-shelf boost.';
+
+  @override
+  String get labExperimentLoudness => 'Loudness bias';
+
+  @override
+  String get labExperimentLoudnessDesc =>
+      'Make one version quieter and notice which one you prefer.';
+
+  @override
+  String get labExperimentUnavailable => 'Not available for this song';
+
+  @override
+  String get labUnavailableLossy =>
+      'This experiment needs a lossless source file.';
+
+  @override
+  String get labUnavailableSampleRate =>
+      'This song has no known higher sample rate to reduce.';
+
+  @override
+  String get labUnavailableBitDepth =>
+      'This song has no known bit depth to reduce.';
+
+  @override
+  String get labBitrate => 'Bitrate';
+
+  @override
+  String get labSampleRateSetting => 'Target sample rate';
+
+  @override
+  String get labBitDepthSetting => 'Target bit depth';
+
+  @override
+  String get labEqSetting => 'Boost';
+
+  @override
+  String get labLoudnessSetting => 'Level difference';
+
+  @override
+  String labKbps(int kbps) {
+    return '$kbps kbps';
+  }
+
+  @override
+  String labKhz(String rate) {
+    return '$rate kHz';
+  }
+
+  @override
+  String labBits(int bits) {
+    return '$bits-bit';
+  }
+
+  @override
+  String labDb(int db) {
+    return '$db dB';
+  }
+
+  @override
+  String get labStartPosition => 'Start position';
+
+  @override
+  String get labPreview => 'Preview';
+
+  @override
+  String get labPreviewA => 'Play A';
+
+  @override
+  String get labPreviewB => 'Play B';
+
+  @override
+  String get labPreviewStop => 'Stop preview';
+
+  @override
+  String get labStartPreference => 'Start preference listen';
+
+  @override
+  String get labPreferenceHint =>
+      'Listen to A and B as often as you like, then choose which one you prefer. There is no right answer.';
+
+  @override
+  String get labPreferA => 'Prefer A';
+
+  @override
+  String get labPreferB => 'Prefer B';
+
+  @override
+  String labPreferenceResult(String choice) {
+    return 'You preferred $choice.';
+  }
+
+  @override
+  String labPreferenceReveal(int db) {
+    return 'Keeping it neutral: A was the original and B was turned down by $db dB. Louder often sounds better at first, which is why matching loudness matters.';
+  }
+
+  @override
+  String get labWhatCompared => 'What was compared';
+
+  @override
+  String get labOriginal => 'A — original';
+
+  @override
+  String get labTransformed => 'B — comparison version';
+
+  @override
+  String labLoudnessMatched(String lufs) {
+    return 'Both versions were matched to the same loudness (about $lufs LUFS).';
+  }
+
+  @override
+  String labLoudnessBiasInfo(int db) {
+    return 'Loudness was not matched in this experiment; B was made $db dB quieter on purpose.';
+  }
+
+  @override
+  String get labOpenInsight => 'Read the related insight';
+
+  @override
+  String get labErrorParameter =>
+      'This setting isn\'t possible for the current output rate. Choose a different value and try again.';
+
+  @override
+  String get labErrorNetwork =>
+      'Network songs aren\'t available offline in Listening Lab.';
+
+  @override
+  String get labErrorFile => 'Could not open this song\'s local file.';
+
+  @override
+  String get labUseLibrary => 'Choose from library';
+
+  @override
+  String get labPickFileFromDevice => 'Choose file from device';
+
+  @override
+  String get labSuggestedVersions => 'Possible versions in your library';
+
+  @override
+  String get labExperimentWithSong => 'Experiment in Listening Lab';
 }

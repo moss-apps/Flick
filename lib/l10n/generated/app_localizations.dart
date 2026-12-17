@@ -478,7 +478,7 @@ abstract class AppLocalizations {
   /// No description provided for @lockScreenVisualizerOpenFailed.
   ///
   /// In en, this message translates to:
-  /// **'Could not open. Keep Flick unlocked, use Standard or High Quality PCM, and allow microphone access if requested.'**
+  /// **'Could not open. Keep Flick unlocked, use Standard or Flick Audio Engine PCM, and allow microphone access if requested.'**
   String get lockScreenVisualizerOpenFailed;
 
   /// No description provided for @lockScreenVisualizerSimulatedTitle.
@@ -670,7 +670,7 @@ abstract class AppLocalizations {
   /// No description provided for @tourDspBody.
   ///
   /// In en, this message translates to:
-  /// **'The equalizer and other DSP tools are optional. Processing changes the signal and can conflict with bit-perfect goals. Explore the controls without enabling anything, and check the manual before changing your audio path.'**
+  /// **'The equalizer and other DSP tools are optional. Processing changes the signal and is bypassed in bit-perfect mode. Explore the controls without enabling anything, and adjust to taste.'**
   String get tourDspBody;
 
   /// No description provided for @tourNotNow.
@@ -1234,7 +1234,7 @@ abstract class AppLocalizations {
   /// lib/features/settings/screens/audio_settings_screen.dart:63
   ///
   /// In en, this message translates to:
-  /// **'Adjust audio frequencies'**
+  /// **'Adjust sound to suit your headphones, hearing, and preferences'**
   String get adjustAudioFrequencies;
 
   /// lib/features/manual/data/manual_data.dart
@@ -2107,6 +2107,126 @@ abstract class AppLocalizations {
   /// **'Audio Format is disabled'**
   String get audioFormatIsDisabled;
 
+  /// No description provided for @audioPathSummaryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your audio path'**
+  String get audioPathSummaryTitle;
+
+  /// No description provided for @audioPathProcessing.
+  ///
+  /// In en, this message translates to:
+  /// **'Processing'**
+  String get audioPathProcessing;
+
+  /// No description provided for @audioProcessingBypassed.
+  ///
+  /// In en, this message translates to:
+  /// **'Supported processing bypassed'**
+  String get audioProcessingBypassed;
+
+  /// No description provided for @audioProcessingResampling.
+  ///
+  /// In en, this message translates to:
+  /// **'Resampling active'**
+  String get audioProcessingResampling;
+
+  /// No description provided for @audioProcessingDsdToPcm.
+  ///
+  /// In en, this message translates to:
+  /// **'DSD converted to PCM'**
+  String get audioProcessingDsdToPcm;
+
+  /// No description provided for @audioProcessingFallback.
+  ///
+  /// In en, this message translates to:
+  /// **'Fallback route active'**
+  String get audioProcessingFallback;
+
+  /// No description provided for @audioProcessingNotReported.
+  ///
+  /// In en, this message translates to:
+  /// **'Not reported by this route'**
+  String get audioProcessingNotReported;
+
+  /// No description provided for @pcmConversion.
+  ///
+  /// In en, this message translates to:
+  /// **'PCM conversion'**
+  String get pcmConversion;
+
+  /// No description provided for @audioPathChecksIncomplete.
+  ///
+  /// In en, this message translates to:
+  /// **'Playback checks incomplete'**
+  String get audioPathChecksIncomplete;
+
+  /// No description provided for @audioPathExplanationDirectUsbPassed.
+  ///
+  /// In en, this message translates to:
+  /// **'Direct USB playback is active. Passing checks cover configuration, format/clock lock, payload health, and transport continuity — not source-to-wire byte identity.'**
+  String get audioPathExplanationDirectUsbPassed;
+
+  /// No description provided for @audioPathExplanationDirectUsbIncomplete.
+  ///
+  /// In en, this message translates to:
+  /// **'Direct USB is selected, but not all playback checks have passed. Details below show what was observed.'**
+  String get audioPathExplanationDirectUsbIncomplete;
+
+  /// No description provided for @audioPathExplanationResampling.
+  ///
+  /// In en, this message translates to:
+  /// **'This route is resampling the track. Resampling can be intentional, but this stream is not bit-perfect.'**
+  String get audioPathExplanationResampling;
+
+  /// No description provided for @audioPathExplanationDsdNative.
+  ///
+  /// In en, this message translates to:
+  /// **'Native DSD is being sent over the active path. Passing checks do not measure source-to-wire byte identity.'**
+  String get audioPathExplanationDsdNative;
+
+  /// No description provided for @audioPathExplanationDsdDop.
+  ///
+  /// In en, this message translates to:
+  /// **'DSD is being sent as DSD over PCM (DoP). Passing checks do not measure source-to-wire byte identity.'**
+  String get audioPathExplanationDsdDop;
+
+  /// No description provided for @audioPathExplanationDsdToPcm.
+  ///
+  /// In en, this message translates to:
+  /// **'DSD is converted to PCM for this route. This may be needed for multichannel or device compatibility.'**
+  String get audioPathExplanationDsdToPcm;
+
+  /// No description provided for @audioPathExplanationFallback.
+  ///
+  /// In en, this message translates to:
+  /// **'Flick is using a fallback output path. Details below show why.'**
+  String get audioPathExplanationFallback;
+
+  /// No description provided for @audioPathExplanationManaged.
+  ///
+  /// In en, this message translates to:
+  /// **'This route is managed by Android or the device. Flick can report the selected configuration, but these checks do not cover USB payload health or source-to-wire byte identity.'**
+  String get audioPathExplanationManaged;
+
+  /// No description provided for @audioPathExplanationAndroidShared.
+  ///
+  /// In en, this message translates to:
+  /// **'This route is managed by Android. Flick can describe the selected configuration, but cannot observe the USB payload or verify source-to-wire byte identity.'**
+  String get audioPathExplanationAndroidShared;
+
+  /// No description provided for @audioPathExplanationNoDiagnostics.
+  ///
+  /// In en, this message translates to:
+  /// **'No playback diagnostics are available yet. This summary will update when playback starts.'**
+  String get audioPathExplanationNoDiagnostics;
+
+  /// No description provided for @audioPathChecksPassed.
+  ///
+  /// In en, this message translates to:
+  /// **'Checks passed'**
+  String get audioPathChecksPassed;
+
   /// lib/features/player/widgets/bit_perfect_indicator.dart:480
   ///
   /// In en, this message translates to:
@@ -2410,7 +2530,7 @@ abstract class AppLocalizations {
   /// lib/features/settings/screens/bluetooth_settings_screen.dart:505
   ///
   /// In en, this message translates to:
-  /// **'Balanced quality and stability'**
+  /// **'Balanced bitrate (660 kbps)'**
   String get balancedQualityAndStability;
 
   /// lib/widgets/equalizer/interactive_eq_graph.dart:211
@@ -2602,7 +2722,7 @@ abstract class AppLocalizations {
   /// lib/features/player/widgets/bit_perfect_indicator.dart:420
   ///
   /// In en, this message translates to:
-  /// **'Bit-perfect'**
+  /// **'Bit-perfect mode'**
   String get bitPerfect2;
 
   /// lib/features/settings/screens/player_layout_settings_screen.dart:366
@@ -2620,13 +2740,13 @@ abstract class AppLocalizations {
   /// lib/features/settings/screens/uac2_preferences_screen.dart:474
   ///
   /// In en, this message translates to:
-  /// **'Bit-perfect (DAP Internal) disabled — software effects active.'**
+  /// **'Bit-perfect (DAP Internal) is off — Flick’s processing is active.'**
   String get bitPerfectDapInternalDisabledSoftware;
 
   /// lib/features/settings/screens/uac2_preferences_screen.dart:473
   ///
   /// In en, this message translates to:
-  /// **'Bit-perfect (DAP Internal) enabled — all DSP bypassed.'**
+  /// **'Bit-perfect (DAP Internal) is on — supported processing is bypassed.'**
   String get bitPerfectDapInternalEnabledAll;
 
   /// lib/features/settings/screens/uac2_preferences_screen.dart:437
@@ -2662,7 +2782,7 @@ abstract class AppLocalizations {
   /// lib/features/player/widgets/bit_perfect_indicator.dart:490
   ///
   /// In en, this message translates to:
-  /// **'Bit-perfect verified'**
+  /// **'Playback checks passed'**
   String get bitPerfectVerified;
 
   /// No description provided for @verificationStage.
@@ -2956,7 +3076,7 @@ abstract class AppLocalizations {
   /// lib/features/settings/screens/uac2_preferences_screen.dart:461
   ///
   /// In en, this message translates to:
-  /// **'Bypass all DSP (EQ, dynamics, crossfade, speed) on the native DAP internal high-res path. Disable to use software effects. Turning off Bit-perfect (USB DAC) also disables this.'**
+  /// **'Send supported audio through the native DAP internal path without Flick’s EQ, dynamics, crossfade, or speed processing. Turn off to use those tools. Turning off Bit-perfect (USB DAC) also disables this.'**
   String get bypassAllDspEqDynamicsCrossfade;
 
   /// lib/features/settings/screens/uac2_preferences_screen.dart:1773
@@ -3166,7 +3286,7 @@ abstract class AppLocalizations {
   /// lib/features/settings/screens/uac2_preferences_screen.dart:1234
   ///
   /// In en, this message translates to:
-  /// **'Changing sample rate, bit depth, or channel handling can resample songs and may affect playback quality, pitch, speed, or stability on some devices.'**
+  /// **'Changing sample rate, bit depth, or channel handling can resample songs and may affect pitch, speed, or stability on some devices.'**
   String get changingSampleRateBitDepthOr;
 
   /// lib/features/player/widgets/bit_perfect_indicator.dart:620
@@ -5554,7 +5674,7 @@ abstract class AppLocalizations {
   /// lib/features/settings/screens/uac2_preferences_screen.dart:830
   ///
   /// In en, this message translates to:
-  /// **'Direct libusb isochronous USB engine. Best paired with Bit-perfect (USB DAC) for verified external DAC playback.'**
+  /// **'Direct libusb isochronous USB engine. Works with Bit-perfect (USB DAC) to send supported audio directly to an external DAC.'**
   String get directLibusbIsochronousUsbEngineBest;
 
   /// lib/widgets/uac2/uac2_player_status.dart:224
@@ -7432,19 +7552,19 @@ abstract class AppLocalizations {
   /// lib/features/menu/screens/menu_screen.dart:497
   ///
   /// In en, this message translates to:
-  /// **'High Quality'**
+  /// **'Flick Audio Engine'**
   String get highQuality;
 
   /// lib/features/menu/screens/menu_screen.dart:390
   ///
   /// In en, this message translates to:
-  /// **'High Quality Engine'**
+  /// **'Flick Audio Engine'**
   String get highQualityEngine;
 
   /// lib/features/settings/screens/bluetooth_settings_screen.dart:487
   ///
   /// In en, this message translates to:
-  /// **'High quality, widely supported'**
+  /// **'Efficient, widely supported'**
   String get highQualityWidelySupported;
 
   /// lib/features/settings/screens/bluetooth_settings_screen.dart:489
@@ -7468,7 +7588,7 @@ abstract class AppLocalizations {
   /// lib/features/settings/screens/uac2_preferences_screen.dart:1211
   ///
   /// In en, this message translates to:
-  /// **'Highest Quality'**
+  /// **'Highest supported rate'**
   String get highestQuality;
 
   /// lib/features/recently_played/screens/recently_played_screen.dart:208
@@ -7954,7 +8074,7 @@ abstract class AppLocalizations {
   /// lib/features/settings/screens/audio_settings_screen.dart:206
   ///
   /// In en, this message translates to:
-  /// **'Keep relative levels inside each album'**
+  /// **'Keep an album’s relative loudness while reducing volume adjustments'**
   String get keepRelativeLevelsInsideEachAlbum;
 
   /// lib/features/menu/screens/menu_screen.dart:1313
@@ -8697,7 +8817,7 @@ abstract class AppLocalizations {
   /// lib/widgets/alac_conversion_indicator.dart:158
   ///
   /// In en, this message translates to:
-  /// **'Lossless quality preserved during conversion'**
+  /// **'Lossless data preserved during conversion'**
   String get losslessQualityPreservedDuringConversion;
 
   /// lib/features/settings/screens/orbit_settings_screen.dart:142
@@ -8721,7 +8841,7 @@ abstract class AppLocalizations {
   /// lib/features/settings/screens/bluetooth_settings_screen.dart:488
   ///
   /// In en, this message translates to:
-  /// **'Low latency, good quality'**
+  /// **'Low latency, efficient bitrate'**
   String get lowLatencyGoodQuality;
 
   /// lib/features/settings/screens/bluetooth_settings_screen.dart:432
@@ -9021,7 +9141,7 @@ abstract class AppLocalizations {
   /// lib/features/settings/screens/bluetooth_settings_screen.dart:506
   ///
   /// In en, this message translates to:
-  /// **'Maximum audio quality'**
+  /// **'Highest LDAC bitrate (990 kbps)'**
   String get maximumAudioQuality;
 
   /// lib/features/settings/screens/interface_settings_screen.dart:236
@@ -10095,7 +10215,7 @@ abstract class AppLocalizations {
   /// lib/features/settings/screens/audio_settings_screen.dart:198
   ///
   /// In en, this message translates to:
-  /// **'Normalize each track to match loudness'**
+  /// **'Keep songs at more consistent perceived loudness, reducing volume adjustments'**
   String get normalizeEachTrackToMatchLoudness;
 
   /// lib/widgets/alac_conversion_indicator.dart:112
@@ -10521,7 +10641,7 @@ abstract class AppLocalizations {
   /// lib/features/menu/screens/menu_screen.dart:499
   ///
   /// In en, this message translates to:
-  /// **'Our Rust-powered engine. Cleaner sound and smoother playback — recommended for daily listening.'**
+  /// **'Rust-powered engine with DSP and crossfade support. A good fit for daily listening with effects.'**
   String get ourRustPoweredEngineCleanerSound;
 
   /// lib/features/settings/widgets/mini_player_customization.dart:209
@@ -10803,7 +10923,7 @@ abstract class AppLocalizations {
   /// lib/features/settings/screens/audio_settings_screen.dart:190
   ///
   /// In en, this message translates to:
-  /// **'Play at the recorded level'**
+  /// **'Keep the recorded loudness without adjustment'**
   String get playAtTheRecordedLevel;
 
   /// lib/features/recap/screens/replay_studio_screen.dart:679
@@ -11871,7 +11991,7 @@ abstract class AppLocalizations {
   /// lib/features/settings/screens/player_layout_settings_screen.dart:368
   ///
   /// In en, this message translates to:
-  /// **'Replace album name with a verified bit-perfect capsule when streaming bit-perfect'**
+  /// **'Replace the album name with a bit-perfect capsule while bit-perfect output is active'**
   String get replaceAlbumNameWithAVerified;
 
   /// lib/features/recap/widgets/replay_poster.dart:15
@@ -14487,7 +14607,7 @@ abstract class AppLocalizations {
   /// lib/features/menu/screens/menu_screen.dart:514
   ///
   /// In en, this message translates to:
-  /// **'Studio-grade output for external DACs and headphone amps. Bypasses Android\'s audio processing for pure sound.'**
+  /// **'Direct output for external DACs and headphone amps. Bypasses Android audio processing when the connected device supports it.'**
   String get studioGradeOutputForExternalDacs;
 
   /// lib/features/settings/screens/equalizer_screen.dart:1887
@@ -14835,7 +14955,7 @@ abstract class AppLocalizations {
   /// lib/features/menu/screens/menu_screen.dart:473
   ///
   /// In en, this message translates to:
-  /// **'The audio engine determines how your music is played back. Each option balances reliability, quality, and compatibility differently.'**
+  /// **'The audio engine determines how your music is played back. Each option balances features, compatibility, and reliability differently.'**
   String get theAudioEngineDeterminesHowYour;
 
   /// lib/features/settings/screens/uac2_preferences_screen.dart:541
@@ -15889,7 +16009,7 @@ abstract class AppLocalizations {
   /// lib/features/settings/screens/uac2_preferences_screen.dart:399
   ///
   /// In en, this message translates to:
-  /// **'Use the verified direct USB path and disable software DSP controls that would break bit-perfect playback on an external USB DAC.'**
+  /// **'Bypass supported software processing and request the direct USB path, preserving the original digital signal for an external DAC.'**
   String get useTheVerifiedDirectUsbPath;
 
   /// lib/features/settings/widgets/listenbrainz_settings_tile.dart:740
@@ -15949,7 +16069,7 @@ abstract class AppLocalizations {
   /// lib/features/player/widgets/bit_perfect_indicator.dart:704
   ///
   /// In en, this message translates to:
-  /// **'Verified'**
+  /// **'Check result'**
   String get verified;
 
   /// lib/features/settings/screens/app_info_settings_screen.dart:454
@@ -16057,13 +16177,13 @@ abstract class AppLocalizations {
   /// No description provided for @visualizerUnavailableBitPerfectBody.
   ///
   /// In en, this message translates to:
-  /// **'Bit-perfect sends the original audio directly to your DAC, so Flick has no processed stream to analyze. Switch to High Quality Engine to use the live visualizer.'**
+  /// **'Bit-perfect mode bypasses processing on the direct USB path, so there is no processed stream to analyze. Switch to the Flick Audio Engine to use the live visualizer.'**
   String get visualizerUnavailableBitPerfectBody;
 
   /// No description provided for @visualizerSwitchToHighQuality.
   ///
   /// In en, this message translates to:
-  /// **'Switch to High Quality Engine'**
+  /// **'Switch to Flick Audio Engine'**
   String get visualizerSwitchToHighQuality;
 
   /// No description provided for @visualizerKeepBitPerfect.
@@ -16081,7 +16201,7 @@ abstract class AppLocalizations {
   /// No description provided for @visualizerSourceRustBody.
   ///
   /// In en, this message translates to:
-  /// **'Computed from the High Quality engine\'s PCM stream. No microphone permission is needed.'**
+  /// **'Computed from the Flick Audio Engine PCM stream. No microphone permission is needed.'**
   String get visualizerSourceRustBody;
 
   /// No description provided for @visualizerSourceLiveAndroid.
@@ -16111,7 +16231,7 @@ abstract class AppLocalizations {
   /// No description provided for @visualizerStandardMicBody.
   ///
   /// In en, this message translates to:
-  /// **'Android\'s visualizer reads the Standard Engine\'s output mix. Flick does not record or store audio. High Quality Engine uses Flick\'s own FFT and does not need this permission.'**
+  /// **'Android\'s visualizer reads the Standard Engine\'s output mix. Flick does not record or store audio. The Flick Audio Engine uses Flick\'s own FFT and does not need this permission.'**
   String get visualizerStandardMicBody;
 
   /// No description provided for @visualizerUnavailableDsdTitle.
@@ -16135,7 +16255,7 @@ abstract class AppLocalizations {
   /// No description provided for @visualizerPausedBitPerfect.
   ///
   /// In en, this message translates to:
-  /// **'Visualizer paused for bit-perfect output.'**
+  /// **'Visualizer paused in bit-perfect mode.'**
   String get visualizerPausedBitPerfect;
 
   /// No description provided for @visualizerPausedDsd.
@@ -17925,6 +18045,966 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Double-tap the left or right third to change tracks, or the center to toggle the CD player.'**
   String get artworkDoubleTapNavigateDescription;
+
+  /// No description provided for @progressiveSweep.
+  ///
+  /// In en, this message translates to:
+  /// **'Progressive sweep'**
+  String get progressiveSweep;
+
+  /// No description provided for @progressiveSweepDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'A soft highlight sweeps through each word as it is sung.'**
+  String get progressiveSweepDescription;
+
+  /// No description provided for @smoothWordByWord.
+  ///
+  /// In en, this message translates to:
+  /// **'Smooth word-by-word'**
+  String get smoothWordByWord;
+
+  /// No description provided for @smoothWordByWordDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Each word smoothly lights up as it is sung.'**
+  String get smoothWordByWordDescription;
+
+  /// No description provided for @flickInsights.
+  ///
+  /// In en, this message translates to:
+  /// **'Flick Insights'**
+  String get flickInsights;
+
+  /// No description provided for @flickInsightsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Plain-language audio explanations, available offline.'**
+  String get flickInsightsSubtitle;
+
+  /// No description provided for @insightsIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Short, evidence-based explanations of common audio questions. Everything here works offline, with no scores and no interruptions — just context for your own ears.'**
+  String get insightsIntro;
+
+  /// No description provided for @insightShortAnswer.
+  ///
+  /// In en, this message translates to:
+  /// **'Short answer'**
+  String get insightShortAnswer;
+
+  /// No description provided for @insightHowItWorks.
+  ///
+  /// In en, this message translates to:
+  /// **'How it works'**
+  String get insightHowItWorks;
+
+  /// No description provided for @insightInPractice.
+  ///
+  /// In en, this message translates to:
+  /// **'What matters in practice'**
+  String get insightInPractice;
+
+  /// No description provided for @insightEvidence.
+  ///
+  /// In en, this message translates to:
+  /// **'Evidence and sources'**
+  String get insightEvidence;
+
+  /// No description provided for @insightLosslessTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Lossless and lossy formats'**
+  String get insightLosslessTitle;
+
+  /// No description provided for @insightLosslessShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Lossless files keep the complete audio data; lossy files discard some detail to save space. For most listeners, a well-made high-quality lossy file can be very difficult to tell apart from lossless.'**
+  String get insightLosslessShort;
+
+  /// No description provided for @insightLosslessHow.
+  ///
+  /// In en, this message translates to:
+  /// **'Lossless codecs such as FLAC store samples so they can be reconstructed exactly. Lossy codecs such as AAC, MP3 and Opus use perceptual coding to remove components that are considered less audible, and usually need more care at low bitrates or with difficult material.'**
+  String get insightLosslessHow;
+
+  /// No description provided for @insightLosslessPractice.
+  ///
+  /// In en, this message translates to:
+  /// **'Bitrate, encoder quality and the recording matter more than the label alone. Choose lossless when you want a stable archive or exact transcoding source; choose lossy when space or streaming makes it practical. Let your ears decide without assuming one format always wins.'**
+  String get insightLosslessPractice;
+
+  /// No description provided for @insightLosslessEvidence.
+  ///
+  /// In en, this message translates to:
+  /// **'Perceptual coding is based on psychoacoustic research, and published blind tests commonly use ABX methods to check whether listeners can distinguish two versions. Results vary with the listener, sample, encoder and bitrate, so they do not support a universal ranking.'**
+  String get insightLosslessEvidence;
+
+  /// No description provided for @insightHiResTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Hi-Res audio'**
+  String get insightHiResTitle;
+
+  /// No description provided for @insightHiResShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Hi-Res audio means sample rates or bit depths above the CD format. It can preserve a high-resolution master faithfully, but it does not automatically sound better than a well-made CD-quality release.'**
+  String get insightHiResShort;
+
+  /// No description provided for @insightHiResHow.
+  ///
+  /// In en, this message translates to:
+  /// **'A recording’s audible detail is limited by the original microphones, mix and mastering as well as by the delivery format. Higher sample rates move the Nyquist frequency upward, and greater bit depth lowers the theoretical noise floor; neither recovers detail that was not captured or was removed earlier.'**
+  String get insightHiResHow;
+
+  /// No description provided for @insightHiResPractice.
+  ///
+  /// In en, this message translates to:
+  /// **'Use Hi-Res files when you have a genuine high-resolution master and your output path can carry it. If a release is remastered differently, compare the mastering rather than assuming the higher number is the better version. A good recording at CD quality can be fully satisfying.'**
+  String get insightHiResPractice;
+
+  /// No description provided for @insightHiResEvidence.
+  ///
+  /// In en, this message translates to:
+  /// **'The terms are defined around sample rate and bit depth (commonly above 44.1 kHz or 16-bit). Listening research has not shown a consistent audible advantage across listeners and material; differences that are heard may come from different masters or level matching as much as from bandwidth.'**
+  String get insightHiResEvidence;
+
+  /// No description provided for @insightBitPerfectTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Bit-perfect playback'**
+  String get insightBitPerfectTitle;
+
+  /// No description provided for @insightBitPerfectShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Bit-perfect mode asks the audio path to deliver the decoded source samples without resampling, mixing or volume changes. Passing checks describe the configured path, not proof of what an external DAC receives.'**
+  String get insightBitPerfectShort;
+
+  /// No description provided for @insightBitPerfectHow.
+  ///
+  /// In en, this message translates to:
+  /// **'Flick’s path checks cover the active route, format and clock lock, payload health and transport continuity. Flick does not measure source-to-wire identity end to end, and external DAC receipt or analogue output is not established by these checks.'**
+  String get insightBitPerfectHow;
+
+  /// No description provided for @insightBitPerfectPractice.
+  ///
+  /// In en, this message translates to:
+  /// **'Use bit-perfect mode when you want the path kept simple and unprocessed, such as with an EQ bypassed and a compatible USB DAC. If a check is incomplete or a fallback is reported, the summary tells you what was observed without treating every non-bit-perfect route as a failure. DSP and volume features still have a place when you want them.'**
+  String get insightBitPerfectPractice;
+
+  /// No description provided for @insightBitPerfectEvidence.
+  ///
+  /// In en, this message translates to:
+  /// **'Standards such as USB Audio Class 2.0 define transport and clock behavior, and diagnostics can report configuration and stream health. Confirming every bit from a file to an external device would require measurement at the device itself, which Flick does not claim.'**
+  String get insightBitPerfectEvidence;
+
+  /// No description provided for @insightSampleRatesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sample rates'**
+  String get insightSampleRatesTitle;
+
+  /// No description provided for @insightSampleRatesShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Higher sample rates capture or reproduce higher frequencies, but 44.1 kHz already covers the usual range of human hearing. A higher rate is not automatically a better-sounding file or setting.'**
+  String get insightSampleRatesShort;
+
+  /// No description provided for @insightSampleRatesHow.
+  ///
+  /// In en, this message translates to:
+  /// **'The Nyquist–Shannon theorem says a band-limited signal can be reconstructed from samples taken at more than twice its highest frequency. In practice, converters need filters near the top of the band, and moving to 96 kHz or 192 kHz gives those filters more room rather than adding audible content by itself.'**
+  String get insightSampleRatesHow;
+
+  /// No description provided for @insightSampleRatesPractice.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep the source rate when your path supports it, or let output match the device for convenience. Avoid unnecessary conversions back and forth between rates. When comparing rates, match loudness first and check whether the files are actually different masters.'**
+  String get insightSampleRatesPractice;
+
+  /// No description provided for @insightSampleRatesEvidence.
+  ///
+  /// In en, this message translates to:
+  /// **'Sampling theory is well established, and human hearing sensitivity falls at high frequencies with age and varies between people. Controlled listening studies have not established a general audible benefit from higher rates for ordinary playback; filter design and mastering often explain more.'**
+  String get insightSampleRatesEvidence;
+
+  /// No description provided for @insightBitDepthTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Bit depth'**
+  String get insightBitDepthTitle;
+
+  /// No description provided for @insightBitDepthShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Bit depth sets the resolution of each sample and, with it, the available dynamic range. 16-bit is enough for most listening, while 24-bit gives more headroom for recording, mixing and quiet passages.'**
+  String get insightBitDepthShort;
+
+  /// No description provided for @insightBitDepthHow.
+  ///
+  /// In en, this message translates to:
+  /// **'Each extra bit adds about 6 dB of theoretical dynamic range. A 16-bit signal has roughly 96 dB between the loudest and quietest representable levels; 24-bit gives roughly 144 dB, though real hardware noise floor usually limits what is achieved.'**
+  String get insightBitDepthHow;
+
+  /// No description provided for @insightBitDepthPractice.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep 24-bit sources when you have them, especially for recordings with a wide dynamic range or when processing might change gain. For quiet listening, real-world noise from the room, headphones and amplifier usually matters more than the last bits of the file; use the volume control comfortably.'**
+  String get insightBitDepthPractice;
+
+  /// No description provided for @insightBitDepthEvidence.
+  ///
+  /// In en, this message translates to:
+  /// **'Quantization and dither are well-understood parts of digital audio design, and standard formats define 16-bit and 24-bit PCM precisely. The theoretical numbers are fixed; the audible difference between them depends on noise floor, gain staging and listening level, not on bit depth alone.'**
+  String get insightBitDepthEvidence;
+
+  /// No description provided for @insightEqTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Equalization and DSP'**
+  String get insightEqTitle;
+
+  /// No description provided for @insightEqShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Equalization and other DSP tools let you shape sound to fit your headphones, room or taste. Used with care, they can improve your listening; they are tools, not a sign that playback is compromised.'**
+  String get insightEqShort;
+
+  /// No description provided for @insightEqHow.
+  ///
+  /// In en, this message translates to:
+  /// **'A parametric equalizer adjusts level over frequency bands, while dynamic processing changes gain over time and convolution adds a measured spatial or correction response. Each changes the signal in a controlled way, which is expected when processing is enabled.'**
+  String get insightEqHow;
+
+  /// No description provided for @insightEqPractice.
+  ///
+  /// In en, this message translates to:
+  /// **'Adjust in small steps, cut broad peaks before pushing narrow boosts, and lower preamp gain to prevent clipping. Bypass processing when you want an unprocessed path or are troubleshooting. The best setting is the one that sounds right to you and protects your hearing.'**
+  String get insightEqPractice;
+
+  /// No description provided for @insightEqEvidence.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter design, equalization and convolution are standard audio engineering techniques with predictable behavior. Blind comparisons and in-ear measurements show that preference depends on the listener, transducer and recording; there is no universal target that suits every setup.'**
+  String get insightEqEvidence;
+
+  /// No description provided for @insightBluetoothTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Bluetooth codecs'**
+  String get insightBluetoothTitle;
+
+  /// No description provided for @insightBluetoothShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Bluetooth audio re-encodes and compresses music for wireless transmission. Codec, phone and headphone support, signal conditions and implementation all affect the experience more than the codec name alone.'**
+  String get insightBluetoothShort;
+
+  /// No description provided for @insightBluetoothHow.
+  ///
+  /// In en, this message translates to:
+  /// **'Bluetooth transports a compressed bitstream and typically synchronizes the link to a fixed sample rate. Lossy codecs such as SBC, AAC, aptX and LDAC differ in bitrate and algorithm, and connection quality can cause re-encoding, dropouts or fallback to a lower mode.'**
+  String get insightBluetoothHow;
+
+  /// No description provided for @insightBluetoothPractice.
+  ///
+  /// In en, this message translates to:
+  /// **'Check what both the phone and headphones actually support, keep the device close, and treat codec choice as one factor among many. A stable connection with a well-implemented codec is often better than chasing a high-bitrate mode through a weak link. Bluetooth cannot be bit-perfect in the wired sense because the audio is compressed.'**
+  String get insightBluetoothPractice;
+
+  /// No description provided for @insightBluetoothEvidence.
+  ///
+  /// In en, this message translates to:
+  /// **'Codec specifications describe bitrate and coding behavior, not a complete listening outcome. Blind tests and real-world measurements show performance depends on implementation and conditions; Bluetooth SIG and codec documentation define the formats, but do not establish a universal sound-quality ranking.'**
+  String get insightBluetoothEvidence;
+
+  /// No description provided for @insightDacsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'DACs and amplifiers'**
+  String get insightDacsTitle;
+
+  /// No description provided for @insightDacsShort.
+  ///
+  /// In en, this message translates to:
+  /// **'A DAC converts digital samples to analogue, and an amplifier supplies the power your headphones need. Price is not a reliable guide to audible performance; matching the output to the headphones matters more.'**
+  String get insightDacsShort;
+
+  /// No description provided for @insightDacsHow.
+  ///
+  /// In en, this message translates to:
+  /// **'DACs differ in noise, distortion, clocking and output filtering, while amplifiers differ in power, output impedance, noise and gain. With sensitive headphones, too much noise or output impedance can affect frequency response and hiss; with demanding headphones, insufficient power can limit dynamics and headroom.'**
+  String get insightDacsHow;
+
+  /// No description provided for @insightDacsPractice.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose enough clean power for your headphones, keep gain and volume sensible, and match levels carefully when comparing gear. A transparent source and amp are usually a good foundation. Measure or read reliable specifications rather than judging by price or appearance alone.'**
+  String get insightDacsPractice;
+
+  /// No description provided for @insightDacsEvidence.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio engineering standards and measurement techniques for output impedance, distortion and level are well established. Blind listening tests often find that competent devices at matched levels are difficult to distinguish; differences that remain depend on the transducer, output conditions and interaction, not price.'**
+  String get insightDacsEvidence;
+
+  /// No description provided for @insightDsdTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'DSD and PCM'**
+  String get insightDsdTitle;
+
+  /// No description provided for @insightDsdShort.
+  ///
+  /// In en, this message translates to:
+  /// **'DSD and PCM are two ways to represent digital audio. Neither format guarantees a better-sounding result; the recording, mastering and playback chain matter more than the format label.'**
+  String get insightDsdShort;
+
+  /// No description provided for @insightDsdHow.
+  ///
+  /// In en, this message translates to:
+  /// **'PCM stores measured sample values at a fixed rate and bit depth. DSD uses very high-rate 1-bit sigma-delta modulation, with quantization noise shaped toward ultrasonic frequencies. DSD64 has a lower base sample rate than many PCM releases, while higher DSD rates increase bandwidth and data size.'**
+  String get insightDsdHow;
+
+  /// No description provided for @insightDsdPractice.
+  ///
+  /// In en, this message translates to:
+  /// **'Flick can pass native DSD to supported USB DACs or use DoP where the device supports DSD over PCM; some routes require conversion to PCM. Use the path your device handles cleanly, and do not assume a DSD version of the same master will sound different if the mastering is equivalent.'**
+  String get insightDsdPractice;
+
+  /// No description provided for @insightDsdEvidence.
+  ///
+  /// In en, this message translates to:
+  /// **'The formats and their noise-shaping behavior are mathematically documented. Comparisons must account for the master, conversion and filters; not all DACs handle DSD natively, and DSD-to-PCM conversion is a normal compatibility step rather than a defect.'**
+  String get insightDsdEvidence;
+
+  /// No description provided for @insightLoudnessTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Loudness bias'**
+  String get insightLoudnessTitle;
+
+  /// No description provided for @insightLoudnessShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Louder usually sounds better at first, even when two recordings are otherwise similar. Matching loudness is the simplest way to make comparisons fair and protect your hearing.'**
+  String get insightLoudnessShort;
+
+  /// No description provided for @insightLoudnessHow.
+  ///
+  /// In en, this message translates to:
+  /// **'Human hearing is not equally sensitive across frequencies or levels, and the ear’s response changes with loudness. A small level difference can be perceived as clearer detail or more bass, which is why unleveled comparisons tend to favor the louder option.'**
+  String get insightLoudnessHow;
+
+  /// No description provided for @insightLoudnessPractice.
+  ///
+  /// In en, this message translates to:
+  /// **'Before comparing formats, devices or EQ settings, match loudness by ear or with a meter and switch quickly between options. Use replay or loudness normalization for everyday listening if it helps, while knowing that it changes gain, not the audio path’s processing state. Keep overall volume comfortable.'**
+  String get insightLoudnessPractice;
+
+  /// No description provided for @insightLoudnessEvidence.
+  ///
+  /// In en, this message translates to:
+  /// **'Loudness measurement and normalization are standardized in ITU-R BS.1770 and EBU R128, which describe how to measure perceived loudness and program loudness. Listening research consistently shows level differences bias preference, so level-matched blind comparisons are the standard approach for audio evaluation.'**
+  String get insightLoudnessEvidence;
+
+  /// No description provided for @listeningLab.
+  ///
+  /// In en, this message translates to:
+  /// **'Listening Lab'**
+  String get listeningLab;
+
+  /// No description provided for @labSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Try controlled listening experiments with music on your device and read a neutral explanation.'**
+  String get labSubtitle;
+
+  /// No description provided for @labIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a song from your library and listen for a controlled difference. Flick prepares two versions at the same output rate, switches at the same sample position, and keeps the comparison neutral.'**
+  String get labIntro;
+
+  /// No description provided for @labFileA.
+  ///
+  /// In en, this message translates to:
+  /// **'Version A'**
+  String get labFileA;
+
+  /// No description provided for @labFileB.
+  ///
+  /// In en, this message translates to:
+  /// **'Version B'**
+  String get labFileB;
+
+  /// No description provided for @labStartSeconds.
+  ///
+  /// In en, this message translates to:
+  /// **'Start time (seconds)'**
+  String get labStartSeconds;
+
+  /// No description provided for @labLength.
+  ///
+  /// In en, this message translates to:
+  /// **'Excerpt length'**
+  String get labLength;
+
+  /// No description provided for @labSeconds.
+  ///
+  /// In en, this message translates to:
+  /// **'{seconds} seconds'**
+  String labSeconds(int seconds);
+
+  /// No description provided for @labPrepare.
+  ///
+  /// In en, this message translates to:
+  /// **'Prepare comparison'**
+  String get labPrepare;
+
+  /// No description provided for @labPreparing.
+  ///
+  /// In en, this message translates to:
+  /// **'Decoding and matching loudness…'**
+  String get labPreparing;
+
+  /// No description provided for @labStartTest.
+  ///
+  /// In en, this message translates to:
+  /// **'Start ABX test'**
+  String get labStartTest;
+
+  /// No description provided for @labReadyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Comparison ready'**
+  String get labReadyTitle;
+
+  /// No description provided for @labReadyDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Both versions are decoded at the same sample rate and use the same playback path. The louder version is turned down to match the quieter one, with no boosts applied.'**
+  String get labReadyDetail;
+
+  /// No description provided for @labChangeFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Change files'**
+  String get labChangeFiles;
+
+  /// No description provided for @labTrialLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Trial {trial} of {total}'**
+  String labTrialLabel(int trial, int total);
+
+  /// No description provided for @labTestHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch freely between A, B, and X at any point. X is randomly assigned to A or B for each trial.'**
+  String get labTestHint;
+
+  /// No description provided for @labListenHint.
+  ///
+  /// In en, this message translates to:
+  /// **'You can replay the excerpt as often as you like before answering.'**
+  String get labListenHint;
+
+  /// No description provided for @labButtonA.
+  ///
+  /// In en, this message translates to:
+  /// **'A'**
+  String get labButtonA;
+
+  /// No description provided for @labButtonB.
+  ///
+  /// In en, this message translates to:
+  /// **'B'**
+  String get labButtonB;
+
+  /// No description provided for @labButtonX.
+  ///
+  /// In en, this message translates to:
+  /// **'X'**
+  String get labButtonX;
+
+  /// No description provided for @labReplay.
+  ///
+  /// In en, this message translates to:
+  /// **'Replay excerpt'**
+  String get labReplay;
+
+  /// No description provided for @labAnswerPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Which version is X?'**
+  String get labAnswerPrompt;
+
+  /// No description provided for @labXWasA.
+  ///
+  /// In en, this message translates to:
+  /// **'X was A'**
+  String get labXWasA;
+
+  /// No description provided for @labXWasB.
+  ///
+  /// In en, this message translates to:
+  /// **'X was B'**
+  String get labXWasB;
+
+  /// No description provided for @labNextTrial.
+  ///
+  /// In en, this message translates to:
+  /// **'Next trial'**
+  String get labNextTrial;
+
+  /// No description provided for @labTrialAnswered.
+  ///
+  /// In en, this message translates to:
+  /// **'Answer saved. The result is shown after all ten trials.'**
+  String get labTrialAnswered;
+
+  /// No description provided for @labResultIdentified.
+  ///
+  /// In en, this message translates to:
+  /// **'You identified {identified} of {total} samples.'**
+  String labResultIdentified(int identified, int total);
+
+  /// No description provided for @labResultStrong.
+  ///
+  /// In en, this message translates to:
+  /// **'That is strong evidence you could hear a difference under these conditions. It only describes this excerpt and setup, not your hearing in general.'**
+  String get labResultStrong;
+
+  /// No description provided for @labResultMixed.
+  ///
+  /// In en, this message translates to:
+  /// **'This suggests you may sometimes notice a difference, but ten trials are limited evidence. You can repeat the test or try another excerpt.'**
+  String get labResultMixed;
+
+  /// No description provided for @labResultNoStrong.
+  ///
+  /// In en, this message translates to:
+  /// **'This doesn\'t provide strong evidence you could distinguish these versions under these conditions. Enjoy whichever version you prefer.'**
+  String get labResultNoStrong;
+
+  /// No description provided for @labResultNote.
+  ///
+  /// In en, this message translates to:
+  /// **'This is an educational demonstration, not a hearing test. No score is saved.'**
+  String get labResultNote;
+
+  /// No description provided for @labTryAnother.
+  ///
+  /// In en, this message translates to:
+  /// **'Try another comparison'**
+  String get labTryAnother;
+
+  /// No description provided for @labDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get labDone;
+
+  /// No description provided for @labErrorAudioBusy.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop casting or other audio sharing before starting Listening Lab.'**
+  String get labErrorAudioBusy;
+
+  /// No description provided for @labErrorUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'This file isn\'t supported in the lab yet. Choose a standard lossless or lossy file.'**
+  String get labErrorUnsupported;
+
+  /// No description provided for @labErrorPrepare.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not prepare this comparison. Check the files and excerpt length, then try again.'**
+  String get labErrorPrepare;
+
+  /// No description provided for @labErrorPlayback.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not start playback for this comparison.'**
+  String get labErrorPlayback;
+
+  /// No description provided for @labErrorAnswer.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save that answer. Try again.'**
+  String get labErrorAnswer;
+
+  /// No description provided for @labModeSong.
+  ///
+  /// In en, this message translates to:
+  /// **'Experiment with a song'**
+  String get labModeSong;
+
+  /// No description provided for @labModeVersions.
+  ///
+  /// In en, this message translates to:
+  /// **'Compare two versions'**
+  String get labModeVersions;
+
+  /// No description provided for @labSong.
+  ///
+  /// In en, this message translates to:
+  /// **'Song'**
+  String get labSong;
+
+  /// No description provided for @labChooseSong.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a song'**
+  String get labChooseSong;
+
+  /// No description provided for @labChangeSong.
+  ///
+  /// In en, this message translates to:
+  /// **'Change song'**
+  String get labChangeSong;
+
+  /// No description provided for @labPickSongTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose from your library'**
+  String get labPickSongTitle;
+
+  /// No description provided for @labSongSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search songs, artists, or albums'**
+  String get labSongSearchHint;
+
+  /// No description provided for @labSongSearchEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching songs'**
+  String get labSongSearchEmpty;
+
+  /// No description provided for @labLibraryEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No songs in your library yet.'**
+  String get labLibraryEmpty;
+
+  /// No description provided for @labSongUnavailableNetwork.
+  ///
+  /// In en, this message translates to:
+  /// **'Network songs aren\'t available offline in Listening Lab.'**
+  String get labSongUnavailableNetwork;
+
+  /// No description provided for @labSongUnavailableDsd.
+  ///
+  /// In en, this message translates to:
+  /// **'DSD files aren\'t supported in Listening Lab yet.'**
+  String get labSongUnavailableDsd;
+
+  /// No description provided for @labSongUnavailableWavPack.
+  ///
+  /// In en, this message translates to:
+  /// **'WavPack files aren\'t supported in Listening Lab yet.'**
+  String get labSongUnavailableWavPack;
+
+  /// No description provided for @labSongUnavailableMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'This song has no local file to open.'**
+  String get labSongUnavailableMissing;
+
+  /// No description provided for @labExperiment.
+  ///
+  /// In en, this message translates to:
+  /// **'Experiment'**
+  String get labExperiment;
+
+  /// No description provided for @labExperimentLossy.
+  ///
+  /// In en, this message translates to:
+  /// **'Lossy compression'**
+  String get labExperimentLossy;
+
+  /// No description provided for @labExperimentLossyDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Encode one version with Opus, then compare it with the original.'**
+  String get labExperimentLossyDesc;
+
+  /// No description provided for @labExperimentSampleRate.
+  ///
+  /// In en, this message translates to:
+  /// **'Sample rate'**
+  String get labExperimentSampleRate;
+
+  /// No description provided for @labExperimentSampleRateDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Resample one version to a lower rate and back to the output rate.'**
+  String get labExperimentSampleRateDesc;
+
+  /// No description provided for @labExperimentBitDepth.
+  ///
+  /// In en, this message translates to:
+  /// **'Bit depth'**
+  String get labExperimentBitDepth;
+
+  /// No description provided for @labExperimentBitDepthDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Reduce one version to fewer bits with dither.'**
+  String get labExperimentBitDepthDesc;
+
+  /// No description provided for @labExperimentEq.
+  ///
+  /// In en, this message translates to:
+  /// **'Gentle bass boost'**
+  String get labExperimentEq;
+
+  /// No description provided for @labExperimentEqDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Compare the original with a subtle low-shelf boost.'**
+  String get labExperimentEqDesc;
+
+  /// No description provided for @labExperimentLoudness.
+  ///
+  /// In en, this message translates to:
+  /// **'Loudness bias'**
+  String get labExperimentLoudness;
+
+  /// No description provided for @labExperimentLoudnessDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Make one version quieter and notice which one you prefer.'**
+  String get labExperimentLoudnessDesc;
+
+  /// No description provided for @labExperimentUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Not available for this song'**
+  String get labExperimentUnavailable;
+
+  /// No description provided for @labUnavailableLossy.
+  ///
+  /// In en, this message translates to:
+  /// **'This experiment needs a lossless source file.'**
+  String get labUnavailableLossy;
+
+  /// No description provided for @labUnavailableSampleRate.
+  ///
+  /// In en, this message translates to:
+  /// **'This song has no known higher sample rate to reduce.'**
+  String get labUnavailableSampleRate;
+
+  /// No description provided for @labUnavailableBitDepth.
+  ///
+  /// In en, this message translates to:
+  /// **'This song has no known bit depth to reduce.'**
+  String get labUnavailableBitDepth;
+
+  /// No description provided for @labBitrate.
+  ///
+  /// In en, this message translates to:
+  /// **'Bitrate'**
+  String get labBitrate;
+
+  /// No description provided for @labSampleRateSetting.
+  ///
+  /// In en, this message translates to:
+  /// **'Target sample rate'**
+  String get labSampleRateSetting;
+
+  /// No description provided for @labBitDepthSetting.
+  ///
+  /// In en, this message translates to:
+  /// **'Target bit depth'**
+  String get labBitDepthSetting;
+
+  /// No description provided for @labEqSetting.
+  ///
+  /// In en, this message translates to:
+  /// **'Boost'**
+  String get labEqSetting;
+
+  /// No description provided for @labLoudnessSetting.
+  ///
+  /// In en, this message translates to:
+  /// **'Level difference'**
+  String get labLoudnessSetting;
+
+  /// No description provided for @labKbps.
+  ///
+  /// In en, this message translates to:
+  /// **'{kbps} kbps'**
+  String labKbps(int kbps);
+
+  /// No description provided for @labKhz.
+  ///
+  /// In en, this message translates to:
+  /// **'{rate} kHz'**
+  String labKhz(String rate);
+
+  /// No description provided for @labBits.
+  ///
+  /// In en, this message translates to:
+  /// **'{bits}-bit'**
+  String labBits(int bits);
+
+  /// No description provided for @labDb.
+  ///
+  /// In en, this message translates to:
+  /// **'{db} dB'**
+  String labDb(int db);
+
+  /// No description provided for @labStartPosition.
+  ///
+  /// In en, this message translates to:
+  /// **'Start position'**
+  String get labStartPosition;
+
+  /// No description provided for @labPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview'**
+  String get labPreview;
+
+  /// No description provided for @labPreviewA.
+  ///
+  /// In en, this message translates to:
+  /// **'Play A'**
+  String get labPreviewA;
+
+  /// No description provided for @labPreviewB.
+  ///
+  /// In en, this message translates to:
+  /// **'Play B'**
+  String get labPreviewB;
+
+  /// No description provided for @labPreviewStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop preview'**
+  String get labPreviewStop;
+
+  /// No description provided for @labStartPreference.
+  ///
+  /// In en, this message translates to:
+  /// **'Start preference listen'**
+  String get labStartPreference;
+
+  /// No description provided for @labPreferenceHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Listen to A and B as often as you like, then choose which one you prefer. There is no right answer.'**
+  String get labPreferenceHint;
+
+  /// No description provided for @labPreferA.
+  ///
+  /// In en, this message translates to:
+  /// **'Prefer A'**
+  String get labPreferA;
+
+  /// No description provided for @labPreferB.
+  ///
+  /// In en, this message translates to:
+  /// **'Prefer B'**
+  String get labPreferB;
+
+  /// No description provided for @labPreferenceResult.
+  ///
+  /// In en, this message translates to:
+  /// **'You preferred {choice}.'**
+  String labPreferenceResult(String choice);
+
+  /// No description provided for @labPreferenceReveal.
+  ///
+  /// In en, this message translates to:
+  /// **'Keeping it neutral: A was the original and B was turned down by {db} dB. Louder often sounds better at first, which is why matching loudness matters.'**
+  String labPreferenceReveal(int db);
+
+  /// No description provided for @labWhatCompared.
+  ///
+  /// In en, this message translates to:
+  /// **'What was compared'**
+  String get labWhatCompared;
+
+  /// No description provided for @labOriginal.
+  ///
+  /// In en, this message translates to:
+  /// **'A — original'**
+  String get labOriginal;
+
+  /// No description provided for @labTransformed.
+  ///
+  /// In en, this message translates to:
+  /// **'B — comparison version'**
+  String get labTransformed;
+
+  /// No description provided for @labLoudnessMatched.
+  ///
+  /// In en, this message translates to:
+  /// **'Both versions were matched to the same loudness (about {lufs} LUFS).'**
+  String labLoudnessMatched(String lufs);
+
+  /// No description provided for @labLoudnessBiasInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Loudness was not matched in this experiment; B was made {db} dB quieter on purpose.'**
+  String labLoudnessBiasInfo(int db);
+
+  /// No description provided for @labOpenInsight.
+  ///
+  /// In en, this message translates to:
+  /// **'Read the related insight'**
+  String get labOpenInsight;
+
+  /// No description provided for @labErrorParameter.
+  ///
+  /// In en, this message translates to:
+  /// **'This setting isn\'t possible for the current output rate. Choose a different value and try again.'**
+  String get labErrorParameter;
+
+  /// No description provided for @labErrorNetwork.
+  ///
+  /// In en, this message translates to:
+  /// **'Network songs aren\'t available offline in Listening Lab.'**
+  String get labErrorNetwork;
+
+  /// No description provided for @labErrorFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open this song\'s local file.'**
+  String get labErrorFile;
+
+  /// No description provided for @labUseLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose from library'**
+  String get labUseLibrary;
+
+  /// No description provided for @labPickFileFromDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose file from device'**
+  String get labPickFileFromDevice;
+
+  /// No description provided for @labSuggestedVersions.
+  ///
+  /// In en, this message translates to:
+  /// **'Possible versions in your library'**
+  String get labSuggestedVersions;
+
+  /// No description provided for @labExperimentWithSong.
+  ///
+  /// In en, this message translates to:
+  /// **'Experiment in Listening Lab'**
+  String get labExperimentWithSong;
 }
 
 class _AppLocalizationsDelegate
