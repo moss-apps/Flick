@@ -9,6 +9,7 @@
 import 'api/alac_converter_api.dart';
 import 'api/audio_analysis.dart';
 import 'api/audio_api.dart';
+import 'api/lab_api.dart';
 import 'api/logging.dart';
 import 'api/metadata_editor.dart';
 import 'api/replaygain.dart';
@@ -165,6 +166,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   double dco_decode_box_autoadd_f_64(dynamic raw);
 
   @protected
+  LabResult dco_decode_box_autoadd_lab_result(dynamic raw);
+
+  @protected
   (bool, double, CrossfadeCurve)
   dco_decode_box_autoadd_record_bool_f_32_crossfade_curve(dynamic raw);
 
@@ -241,6 +245,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlatformInt64 dco_decode_i_64(dynamic raw);
 
   @protected
+  LabPrepareInfo dco_decode_lab_prepare_info(dynamic raw);
+
+  @protected
+  LabProgress dco_decode_lab_progress(dynamic raw);
+
+  @protected
+  LabResult dco_decode_lab_result(dynamic raw);
+
+  @protected
   List<String> dco_decode_list_String(dynamic raw);
 
   @protected
@@ -314,6 +327,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   double? dco_decode_opt_box_autoadd_f_64(dynamic raw);
+
+  @protected
+  LabResult? dco_decode_opt_box_autoadd_lab_result(dynamic raw);
 
   @protected
   (bool, double, CrossfadeCurve)?
@@ -603,6 +619,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   double sse_decode_box_autoadd_f_64(SseDeserializer deserializer);
 
   @protected
+  LabResult sse_decode_box_autoadd_lab_result(SseDeserializer deserializer);
+
+  @protected
   (bool, double, CrossfadeCurve)
   sse_decode_box_autoadd_record_bool_f_32_crossfade_curve(
     SseDeserializer deserializer,
@@ -695,6 +714,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlatformInt64 sse_decode_i_64(SseDeserializer deserializer);
 
   @protected
+  LabPrepareInfo sse_decode_lab_prepare_info(SseDeserializer deserializer);
+
+  @protected
+  LabProgress sse_decode_lab_progress(SseDeserializer deserializer);
+
+  @protected
+  LabResult sse_decode_lab_result(SseDeserializer deserializer);
+
+  @protected
   List<String> sse_decode_list_String(SseDeserializer deserializer);
 
   @protected
@@ -782,6 +810,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   double? sse_decode_opt_box_autoadd_f_64(SseDeserializer deserializer);
+
+  @protected
+  LabResult? sse_decode_opt_box_autoadd_lab_result(
+    SseDeserializer deserializer,
+  );
 
   @protected
   (bool, double, CrossfadeCurve)?
@@ -1124,6 +1157,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_box_autoadd_f_64(double self, SseSerializer serializer);
 
   @protected
+  void sse_encode_box_autoadd_lab_result(
+    LabResult self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_record_bool_f_32_crossfade_curve(
     (bool, double, CrossfadeCurve) self,
     SseSerializer serializer,
@@ -1227,6 +1266,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_i_64(PlatformInt64 self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_lab_prepare_info(
+    LabPrepareInfo self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_lab_progress(LabProgress self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_lab_result(LabResult self, SseSerializer serializer);
 
   @protected
   void sse_encode_list_String(List<String> self, SseSerializer serializer);
@@ -1347,6 +1398,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_opt_box_autoadd_f_64(double? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_opt_box_autoadd_lab_result(
+    LabResult? self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_opt_box_autoadd_record_bool_f_32_crossfade_curve(
