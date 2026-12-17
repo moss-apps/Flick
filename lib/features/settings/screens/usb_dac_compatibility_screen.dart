@@ -78,7 +78,12 @@ class UsbDacCompatibilityScreen extends StatelessWidget {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(l10n.usbDacCompatibilityScope, style: bodyStyle),
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppConstants.spacingXs,
+            ),
+            child: Text(l10n.usbDacCompatibilityScope, style: bodyStyle),
+          ),
           const SizedBox(height: AppConstants.spacingXl),
           SettingsSectionHeader(l10n.usbDacCompatibilityReportedWorking),
           SettingsCard(
@@ -100,7 +105,15 @@ class UsbDacCompatibilityScreen extends StatelessWidget {
           ),
           const SizedBox(height: AppConstants.spacingXl),
           SettingsSectionHeader(l10n.usbDacCompatibilityShareResult),
-          Text(l10n.usbDacCompatibilityReportDetails, style: detailStyle),
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppConstants.spacingXs,
+            ),
+            child: Text(
+              l10n.usbDacCompatibilityReportDetails,
+              style: detailStyle,
+            ),
+          ),
           const SizedBox(height: AppConstants.spacingMd),
           SettingsCard(
             children: [

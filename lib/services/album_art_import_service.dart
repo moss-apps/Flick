@@ -15,6 +15,8 @@ import 'player_service.dart';
 import 'sources/network_source_service.dart';
 import 'package:flick/l10n/english_l10n.dart';
 
+enum AlbumArtMatchQuality { exact, edition, broader }
+
 class AlbumArtImportException implements Exception {
   const AlbumArtImportException(this.message);
 
@@ -32,6 +34,7 @@ class AlbumArtCandidate {
     required this.artist,
     required this.sourceLabel,
     this.releaseDate,
+    this.matchQuality = AlbumArtMatchQuality.exact,
   });
 
   final String previewUrl;
@@ -40,6 +43,7 @@ class AlbumArtCandidate {
   final String artist;
   final String sourceLabel;
   final String? releaseDate;
+  final AlbumArtMatchQuality matchQuality;
 }
 
 enum AlbumArtScope { wholeAlbum, songOnly }
@@ -71,7 +75,8 @@ class AlbumArtImportService {
 
   final SongRepository _songRepository;
   final http.Client _client;
-  final _cache = <(String, String), List<AlbumArtCandidate>>{};
+  final _cache =
+      <(String, String, String, String, int?), List<AlbumArtCandidate>>{};
   final _cooldowns = <String, DateTime>{};
   DateTime? _nextMusicBrainzRequest;
 
@@ -91,70 +96,120 @@ class AlbumArtImportService {
     required String artist,
     required void Function(List<AlbumArtCandidate>) onResults,
     required bool Function() isCurrent,
+    String? title,
+    String? trackArtist,
+    int? year,
   }) async {
     if (album.isEmpty) return;
-    final key = (album.toLowerCase(), artist.toLowerCase());
+    final key = (
+      _normalizeForSearch(album),
+      _normalizeForSearch(artist),
+      _normalizeForSearch(title ?? ''),
+      _normalizeForSearch(trackArtist ?? ''),
+      year,
+    );
     final cached = _cache[key] ?? const <AlbumArtCandidate>[];
     if (cached.isNotEmpty) onResults(cached);
-    final fresh = <String, AlbumArtCandidate>{};
+    final fresh = <String, _ScoredCandidate>{};
     Object? failure;
+    var hadSuccess = false;
 
-    int score(AlbumArtCandidate c) => _matchScore(
-      title: c.title,
-      artist: c.artist,
-      album: album,
-      expectedArtist: artist,
-    );
+    _ScoredCandidate? evaluate(
+      AlbumArtCandidate candidate, {
+      bool trustedTrack = false,
+    }) {
+      return _evaluateCandidate(
+        candidate,
+        expectedAlbum: album,
+        expectedArtist: artist,
+        trustedArtist: trustedTrack && trackArtist != null ? trackArtist : null,
+        expectedYear: year,
+        trustedTrack: trustedTrack,
+      );
+    }
+
+    bool hasExactMatch() =>
+        fresh.values.any((item) => item.quality == AlbumArtMatchQuality.exact);
 
     void publish({bool includeCache = true}) {
       if (!isCurrent()) return;
-      final merged = {
+      final merged = <String, _ScoredCandidate>{
         if (includeCache)
-          for (final c in cached) c.imageUrl: c,
-        ...fresh,
+          for (final c in cached)
+            _artworkIdentity(c.imageUrl): _ScoredCandidate(
+              c,
+              _qualityPriority(c.matchQuality) * 100,
+            ),
       };
-      final ranked = merged.values.toList()
-        ..sort((a, b) {
-          final byScore = score(b).compareTo(score(a));
-          return byScore != 0 ? byScore : a.imageUrl.compareTo(b.imageUrl);
-        });
-      final snapshot = List<AlbumArtCandidate>.unmodifiable(ranked.take(12));
+      for (final item in fresh.values) {
+        final identity = _artworkIdentity(item.candidate.imageUrl);
+        final previous = merged[identity];
+        if (previous == null || item.compareTo(previous) > 0) {
+          merged[identity] = item;
+        }
+      }
+      final ranked = merged.values.toList()..sort((a, b) => b.compareTo(a));
+      final primary = ranked
+          .where((item) => item.quality != AlbumArtMatchQuality.broader)
+          .take(12);
+      final broader = ranked
+          .where((item) => item.quality == AlbumArtMatchQuality.broader)
+          .take(12);
+      final snapshot = List<AlbumArtCandidate>.unmodifiable([
+        for (final item in primary) item.candidate,
+        for (final item in broader) item.candidate,
+      ]);
       if (snapshot.isNotEmpty) {
         _cache.remove(key);
         _cache[key] = snapshot;
-        if (_cache.length > 32) _cache.remove(_cache.keys.first);
+        if (_cache.length > 64) _cache.remove(_cache.keys.first);
       }
-      onResults(snapshot);
+      if (snapshot.isNotEmpty || cached.isNotEmpty) onResults(snapshot);
     }
 
-    Future<void> collect(Future<List<AlbumArtCandidate>> request) async {
+    Future<void> collect(
+      Future<List<AlbumArtCandidate>> request, {
+      bool trustedTrack = false,
+    }) async {
       try {
         final items = await request;
-        if (!isCurrent() || items.isEmpty) return;
+        hadSuccess = true;
+        if (!isCurrent()) return;
         for (final item in items) {
-          final previous = fresh[item.imageUrl];
-          if (previous == null || score(item) > score(previous)) {
-            fresh[item.imageUrl] = item;
+          final evaluated = evaluate(item, trustedTrack: trustedTrack);
+          if (evaluated == null) continue;
+          final identity = _artworkIdentity(item.imageUrl);
+          final previous = fresh[identity];
+          if (previous == null || evaluated.compareTo(previous) > 0) {
+            fresh[identity] = evaluated;
           }
         }
-        publish();
+        if (items.isNotEmpty) publish();
       } catch (error) {
         failure ??= error;
       }
     }
 
-    Future<void> archive() async {
+    Future<void> archive(String queryAlbum, String queryArtist) async {
       for (final group in [true, false]) {
         if (!isCurrent() ||
-            fresh.values.where((c) => score(c) >= 120).length >= 12) {
+            fresh.values
+                    .where(
+                      (item) => item.quality != AlbumArtMatchQuality.broader,
+                    )
+                    .length >=
+                12) {
           return;
         }
         try {
           final matches = await _searchMusicBrainz(
             entityType: group ? 'release-group' : 'release',
             titleField: group ? 'releasegroup' : 'release',
-            album: album,
-            artist: artist,
+            album: queryAlbum,
+            artist: queryArtist,
+            expectedAlbum: album,
+            expectedArtist: artist,
+            expectedYear: year,
             isCurrent: isCurrent,
           );
           if (!isCurrent()) return;
@@ -175,25 +230,76 @@ class AlbumArtImportService {
       }
     }
 
-    Future<void> stores() async {
+    final executedQueries = <String>{};
+
+    Future<void> runAlbumWave(
+      String queryAlbum,
+      String queryArtist, {
+      bool includeArchive = true,
+    }) async {
+      if (!isCurrent()) return;
+      final signature =
+          'album:${_normalizeForSearch(queryAlbum)}:'
+          '${_normalizeForSearch(queryArtist)}:${includeArchive ? 1 : 0}';
+      if (!executedQueries.add(signature)) return;
       await Future.wait([
-        collect(_searchITunes(album: album, artist: artist)),
-        collect(_searchDeezer(album: album, artist: artist)),
+        if (includeArchive) archive(queryAlbum, queryArtist),
+        collect(_searchITunes(album: queryAlbum, artist: queryArtist)),
+        collect(_searchDeezer(album: queryAlbum, artist: queryArtist)),
       ]);
-      // A compilation or incorrect artist tag can exclude the right album.
-      if (isCurrent() &&
-          artist.isNotEmpty &&
-          !fresh.values.any((c) => score(c) >= 70)) {
-        await collect(_searchITunes(album: album, artist: ''));
-      }
     }
 
-    await Future.wait([archive(), stores()]);
+    Future<void> runTrackWave(String queryTitle, String queryArtist) async {
+      if (!isCurrent() || queryTitle.trim().isEmpty) return;
+      final signature =
+          'track:${_normalizeForSearch(queryTitle)}:'
+          '${_normalizeForSearch(queryArtist)}';
+      if (!executedQueries.add(signature)) return;
+      await Future.wait([
+        collect(
+          _searchITunesTracks(title: queryTitle, artist: queryArtist),
+          trustedTrack: true,
+        ),
+        collect(
+          _searchDeezerTracks(title: queryTitle, artist: queryArtist),
+          trustedTrack: true,
+        ),
+      ]);
+    }
+
+    await runAlbumWave(album, artist);
     if (!isCurrent()) return;
-    if (fresh.isEmpty && failure != null) throw _asImportException(failure!);
+
+    final cleanedAlbum = _cleanAlbumForSearch(album);
+    final cleanedArtist = _cleanArtistForSearch(artist);
+    final trackSearchArtist = (trackArtist?.trim().isNotEmpty ?? false)
+        ? _cleanArtistForSearch(trackArtist!.trim())
+        : cleanedArtist;
+    if (!hasExactMatch() &&
+        (cleanedAlbum != album || cleanedArtist != artist)) {
+      await runAlbumWave(cleanedAlbum, cleanedArtist);
+    }
+    if (!isCurrent()) return;
+
+    if (!hasExactMatch() && title != null && title.trim().isNotEmpty) {
+      await runTrackWave(_cleanTrackForSearch(title), trackSearchArtist);
+    }
+    if (!isCurrent()) return;
+
+    // A compilation or incorrect artist tag can exclude the right album. Only
+    // relax the artist constraint after the precise searches have failed.
+    if (!hasExactMatch() && cleanedArtist.isNotEmpty) {
+      await runAlbumWave(cleanedAlbum, '', includeArchive: false);
+    }
+    if (!isCurrent()) return;
+    if (fresh.isEmpty && failure != null && !hadSuccess) {
+      throw _asImportException(failure!);
+    }
     if (cached.isNotEmpty && failure == null) {
       if (fresh.isEmpty) _cache.remove(key);
       publish(includeCache: false);
+    } else if (fresh.isEmpty) {
+      publish();
     }
   }
 
@@ -391,6 +497,9 @@ class AlbumArtImportService {
     required String titleField,
     required String album,
     required String artist,
+    required String expectedAlbum,
+    required String expectedArtist,
+    required int? expectedYear,
     required bool Function() isCurrent,
   }) async {
     // Serialize MusicBrainz starts, including searches from reopened sheets.
@@ -438,13 +547,15 @@ class AlbumArtImportService {
       final releaseDate =
           ((entry['first-release-date'] ?? entry['date']) as String?)?.trim();
       final primaryType = (entry['primary-type'] as String?)?.trim();
-      final score = _matchScore(
-        title: title,
-        artist: resultArtist,
-        album: album,
-        expectedArtist: artist,
-        primaryType: primaryType,
+      final evaluation = _evaluateFields(
+        albumTitle: title,
+        candidateArtist: resultArtist,
+        candidateDate: releaseDate,
+        expectedAlbum: expectedAlbum,
+        expectedArtist: expectedArtist,
+        expectedYear: expectedYear,
       );
+      if (evaluation == null) continue;
 
       matches.add(
         _MusicBrainzMatch(
@@ -453,7 +564,9 @@ class AlbumArtImportService {
           title: title,
           artist: resultArtist,
           releaseDate: releaseDate,
-          score: score,
+          score:
+              evaluation.score +
+              (primaryType?.toLowerCase() == 'album' ? 5 : 0),
         ),
       );
     }
@@ -578,6 +691,91 @@ class AlbumArtImportService {
       );
     }
 
+    return candidates;
+  }
+
+  Future<List<AlbumArtCandidate>> _searchITunesTracks({
+    required String title,
+    required String artist,
+  }) async {
+    final response = await _getJson(
+      Uri.https('itunes.apple.com', '/search', {
+        'term': '$title $artist'.trim(),
+        'entity': 'song',
+        'limit': '10',
+        'country': 'US',
+      }),
+    );
+    final results = response['results'];
+    if (results is! List) return const [];
+    final candidates = <AlbumArtCandidate>[];
+    for (final result in results.take(8)) {
+      if (result is! Map<String, dynamic>) continue;
+      final trackName = (result['trackName'] as String?)?.trim() ?? '';
+      if (!_sameTrackTitle(title, trackName)) continue;
+      final album = (result['collectionName'] as String?)?.trim() ?? '';
+      final artworkUrl = (result['artworkUrl100'] as String?)?.trim() ?? '';
+      if (album.isEmpty || artworkUrl.isEmpty) continue;
+      candidates.add(
+        AlbumArtCandidate(
+          previewUrl: artworkUrl.replaceAll('100x100bb', '600x600bb'),
+          imageUrl: artworkUrl.replaceAll('100x100bb', '3000x3000bb'),
+          title: album,
+          artist: (result['artistName'] as String?)?.trim() ?? '',
+          sourceLabel: 'iTunes',
+          releaseDate: (result['releaseDate'] as String?)?.trim(),
+        ),
+      );
+    }
+    return candidates;
+  }
+
+  Future<List<AlbumArtCandidate>> _searchDeezerTracks({
+    required String title,
+    required String artist,
+  }) async {
+    final query = [
+      'track:"${_escapeQueryValue(title)}"',
+      if (artist.isNotEmpty) 'artist:"${_escapeQueryValue(artist)}"',
+    ].join(' ');
+    final response = await _getJson(
+      Uri.https('api.deezer.com', '/search', {'q': query, 'limit': '10'}),
+    );
+    if (response['error'] != null) {
+      throw AlbumArtImportException(l10n.failedToSearchAlbumArtOnline);
+    }
+    final data = response['data'];
+    if (data is! List) return const [];
+    final candidates = <AlbumArtCandidate>[];
+    for (final item in data.take(8)) {
+      if (item is! Map<String, dynamic>) continue;
+      if (!_sameTrackTitle(title, (item['title'] as String?)?.trim() ?? '')) {
+        continue;
+      }
+      final album = item['album'];
+      if (album is! Map<String, dynamic>) continue;
+      final albumTitle = (album['title'] as String?)?.trim() ?? '';
+      final coverUrl =
+          (album['cover_big'] as String?)?.trim() ??
+          (album['cover_medium'] as String?)?.trim() ??
+          '';
+      if (albumTitle.isEmpty || coverUrl.isEmpty) continue;
+      final resultArtist = item['artist'];
+      candidates.add(
+        AlbumArtCandidate(
+          previewUrl: coverUrl,
+          imageUrl: coverUrl,
+          title: albumTitle,
+          artist: resultArtist is Map<String, dynamic>
+              ? (resultArtist['name'] as String?)?.trim() ?? ''
+              : '',
+          sourceLabel: 'Deezer',
+          releaseDate:
+              (item['release_date'] as String?)?.trim() ??
+              (album['release_date'] as String?)?.trim(),
+        ),
+      );
+    }
     return candidates;
   }
 
@@ -792,48 +990,371 @@ class AlbumArtImportService {
     return parts.join();
   }
 
-  int _matchScore({
-    required String title,
-    required String artist,
-    required String album,
+  _ScoredCandidate? _evaluateCandidate(
+    AlbumArtCandidate candidate, {
+    required String expectedAlbum,
     required String expectedArtist,
-    String? primaryType,
+    String? trustedArtist,
+    int? expectedYear,
+    bool trustedTrack = false,
   }) {
-    final normalizedTitle = _normalize(title);
-    final normalizedAlbum = _normalize(album);
-    final normalizedArtist = _normalize(artist);
-    final normalizedExpectedArtist = _normalize(expectedArtist);
+    final evaluation = _evaluateFields(
+      albumTitle: candidate.title,
+      candidateArtist: candidate.artist,
+      candidateDate: candidate.releaseDate,
+      expectedAlbum: expectedAlbum,
+      expectedArtist: trustedTrack && trustedArtist != null
+          ? trustedArtist
+          : expectedArtist,
+      expectedYear: expectedYear,
+      trustedTrack: trustedTrack,
+    );
+    if (evaluation == null) return null;
+    return _ScoredCandidate(
+      AlbumArtCandidate(
+        previewUrl: candidate.previewUrl,
+        imageUrl: candidate.imageUrl,
+        title: candidate.title,
+        artist: candidate.artist,
+        sourceLabel: candidate.sourceLabel,
+        releaseDate: candidate.releaseDate,
+        matchQuality: evaluation.quality,
+      ),
+      evaluation.score,
+    );
+  }
 
-    var score = 0;
-    if (normalizedAlbum.isEmpty || normalizedTitle.isEmpty) return 0;
-    if (normalizedTitle == normalizedAlbum) {
-      score += 120;
-    } else if (normalizedTitle.contains(normalizedAlbum) ||
-        normalizedAlbum.contains(normalizedTitle)) {
-      score += 70;
+  _MatchEvaluation? _evaluateFields({
+    required String albumTitle,
+    required String candidateArtist,
+    required String? candidateDate,
+    required String expectedAlbum,
+    required String expectedArtist,
+    required int? expectedYear,
+    bool trustedTrack = false,
+  }) {
+    final album = _albumRelation(expectedAlbum, albumTitle);
+    final artist = _artistRelation(expectedArtist, candidateArtist);
+    if (album == null) {
+      if (trustedTrack &&
+          expectedArtist.trim().isNotEmpty &&
+          (artist == _ArtistRelation.exact ||
+              artist == _ArtistRelation.compatible)) {
+        return _MatchEvaluation(
+          AlbumArtMatchQuality.exact,
+          9500 + (artist == _ArtistRelation.exact ? 120 : 60),
+        );
+      }
+      if (artist == _ArtistRelation.exact ||
+          artist == _ArtistRelation.compatible) {
+        return _MatchEvaluation(
+          AlbumArtMatchQuality.broader,
+          1000 + (artist == _ArtistRelation.exact ? 120 : 60),
+        );
+      }
+      return null;
     }
 
-    if (normalizedExpectedArtist.isNotEmpty && normalizedArtist.isNotEmpty) {
-      if (normalizedArtist == normalizedExpectedArtist) {
-        score += 60;
-      } else if (normalizedArtist.contains(normalizedExpectedArtist) ||
-          normalizedExpectedArtist.contains(normalizedArtist)) {
-        score += 30;
+    final AlbumArtMatchQuality quality;
+    var score = album.score;
+    if (expectedArtist.trim().isEmpty) {
+      quality = album.relation == _AlbumRelation.exact
+          ? AlbumArtMatchQuality.exact
+          : AlbumArtMatchQuality.edition;
+      score += 10000;
+    } else if (artist == _ArtistRelation.exact ||
+        artist == _ArtistRelation.compatible) {
+      quality = album.relation == _AlbumRelation.exact
+          ? AlbumArtMatchQuality.exact
+          : AlbumArtMatchQuality.edition;
+      score += quality == AlbumArtMatchQuality.exact ? 10000 : 7000;
+      score += artist == _ArtistRelation.exact ? 120 : 60;
+    } else {
+      quality = AlbumArtMatchQuality.broader;
+      score += 1000;
+    }
+
+    final candidateYear = _parseYear(candidateDate);
+    if (expectedYear != null && candidateYear != null) {
+      final difference = (candidateYear - expectedYear).abs();
+      if (difference == 0) {
+        score += 20;
+      } else if (difference <= 1) {
+        score += 10;
       }
     }
+    return _MatchEvaluation(quality, score);
+  }
 
-    if ((primaryType ?? '').toLowerCase() == 'album') {
-      score += 10;
+  ({_AlbumRelation relation, int score})? _albumRelation(
+    String expected,
+    String candidate,
+  ) {
+    final expectedRaw = _normalizeText(expected);
+    final candidateRaw = _normalizeText(candidate);
+    if (expectedRaw.isEmpty || candidateRaw.isEmpty) return null;
+    if (expectedRaw == candidateRaw) {
+      return (relation: _AlbumRelation.exact, score: 50);
     }
 
-    return score;
+    final expectedClean = _normalizeText(_cleanAlbumForSearch(expected));
+    final candidateClean = _normalizeText(_cleanAlbumForSearch(candidate));
+    if (expectedClean.isEmpty || candidateClean.isEmpty) return null;
+    if (expectedClean == candidateClean) {
+      return (relation: _AlbumRelation.edition, score: 35);
+    }
+
+    final expectedTokens = expectedClean.split(' ');
+    final candidateTokens = candidateClean.split(' ');
+    if (expectedTokens.length > candidateTokens.length &&
+        _containsPhrase(expectedTokens, candidateTokens) &&
+        _onlyEditionTokens(_difference(expectedTokens, candidateTokens))) {
+      return (relation: _AlbumRelation.edition, score: 20);
+    }
+    if (candidateTokens.length > expectedTokens.length &&
+        _containsPhrase(candidateTokens, expectedTokens) &&
+        _onlyEditionTokens(_difference(candidateTokens, expectedTokens))) {
+      return (relation: _AlbumRelation.edition, score: 20);
+    }
+    return null;
   }
 
-  String _normalize(String value) {
-    return value.toLowerCase().replaceAll(_punctuation, ' ').trim();
+  // Returns tokens in [outer] that are not present in [inner] in order.
+  List<String> _difference(List<String> outer, List<String> inner) {
+    final result = <String>[];
+    var innerIndex = 0;
+    for (final token in outer) {
+      if (innerIndex < inner.length && token == inner[innerIndex]) {
+        innerIndex++;
+      } else {
+        result.add(token);
+      }
+    }
+    return innerIndex == inner.length ? result : outer;
   }
 
-  static final _punctuation = RegExp(r'[^\p{L}\p{M}\p{N}]+', unicode: true);
+  bool _containsPhrase(List<String> haystack, List<String> needle) {
+    if (needle.isEmpty || needle.length > haystack.length) return false;
+    for (var start = 0; start <= haystack.length - needle.length; start++) {
+      var matches = true;
+      for (var i = 0; i < needle.length; i++) {
+        if (haystack[start + i] != needle[i]) {
+          matches = false;
+          break;
+        }
+      }
+      if (matches) return true;
+    }
+    return false;
+  }
+
+  bool _onlyEditionTokens(List<String> tokens) {
+    if (tokens.isEmpty) return false;
+    return tokens.every(_editionTokens.contains);
+  }
+
+  _ArtistRelation _artistRelation(String expected, String candidate) {
+    final expectedNormalized = _normalizeArtist(expected);
+    final candidateNormalized = _normalizeArtist(candidate);
+    if (expectedNormalized.isEmpty || candidateNormalized.isEmpty) {
+      return _ArtistRelation.unknown;
+    }
+    if (expectedNormalized == candidateNormalized) {
+      return _ArtistRelation.exact;
+    }
+    if (_isArtistCompatible(expectedNormalized, candidateNormalized) ||
+        _isArtistCompatible(candidateNormalized, expectedNormalized)) {
+      return _ArtistRelation.compatible;
+    }
+    return _ArtistRelation.mismatch;
+  }
+
+  bool _isArtistCompatible(String longer, String shorter) {
+    if (longer.startsWith('$shorter and ') ||
+        longer.startsWith('$shorter with ')) {
+      return true;
+    }
+    if (longer.contains(' $shorter ') &&
+        shorter.length / longer.length >= 0.7) {
+      return true;
+    }
+    return false;
+  }
+
+  String _normalizeArtist(String value) {
+    var normalized = _normalizeText(_cleanArtistForSearch(value));
+    if (normalized.startsWith('the ')) {
+      normalized = normalized.substring(4);
+    }
+    return normalized;
+  }
+
+  String _cleanArtistForSearch(String value) {
+    var result = value.replaceAll(
+      RegExp(
+        r'\s*[\(\[][^\)\]]*(?:feat\.?|ft\.?|featuring|with)[^\)\]]*[\)\]]',
+        caseSensitive: false,
+        unicode: true,
+      ),
+      ' ',
+    );
+    result = result.replaceAll(
+      RegExp(
+        r'\s+(?:feat\.?|ft\.?|featuring)\s+.*$',
+        caseSensitive: false,
+        unicode: true,
+      ),
+      '',
+    );
+    return result.replaceAll(RegExp(r'\s+'), ' ').trim();
+  }
+
+  String _cleanTrackForSearch(String value) {
+    return _cleanArtistForSearch(_cleanAlbumForSearch(value));
+  }
+
+  bool _sameTrackTitle(String expected, String candidate) {
+    final a = _normalizeText(_cleanTrackForSearch(expected));
+    final b = _normalizeText(_cleanTrackForSearch(candidate));
+    return a.isNotEmpty && a == b;
+  }
+
+  String _cleanAlbumForSearch(String value) {
+    var result = value.replaceAllMapped(_bracketed, (match) {
+      final inside = match.group(1) ?? '';
+      return _isEditionDecoration(inside) ? ' ' : match.group(0)!;
+    });
+    final suffix = RegExp(r'\s+[-–—]\s+.*$', unicode: true).firstMatch(result);
+    if (suffix != null && _isEditionDecoration(suffix.group(0)!)) {
+      result = result.substring(0, suffix.start);
+    }
+    return result.replaceAll(RegExp(r'\s+'), ' ').trim();
+  }
+
+  bool _isEditionDecoration(String value) {
+    return _editionPattern.hasMatch(value.toLowerCase());
+  }
+
+  int? _parseYear(String? value) {
+    if (value == null) return null;
+    final match = RegExp(r'\b(19|20)\d{2}\b').firstMatch(value);
+    return match == null ? null : int.tryParse(match.group(0)!);
+  }
+
+  String _normalizeForSearch(String value) => _normalizeText(value);
+
+  String _normalizeText(String value) {
+    var result = value.toLowerCase();
+    result = result.replaceAll('&', ' and ');
+    for (final entry in _accentReplacements.entries) {
+      result = result.replaceAll(entry.key, entry.value);
+    }
+    result = result.replaceAll(_combiningMarks, '');
+    return result.replaceAll(_punctuation, ' ').replaceAll(_spaces, ' ').trim();
+  }
+
+  String _artworkIdentity(String imageUrl) {
+    var result = imageUrl.trim();
+    if (result.contains('mzstatic.com') ||
+        result.contains('itunes.apple.com')) {
+      result = result.replaceAll(
+        RegExp(r'/\d+x\d+bb\.', caseSensitive: false),
+        '/bb.',
+      );
+    }
+    if (result.contains('dzcdn.net')) {
+      result = result.replaceAll(
+        RegExp(r'(/images/cover/[^/]+/)[^/]+$', caseSensitive: false),
+        r'$1cover',
+      );
+    }
+    return result;
+  }
+
+  static const _editionTokens = {
+    'deluxe',
+    'edition',
+    'standard',
+    'remaster',
+    'remastered',
+    'bonus',
+    'expanded',
+    'anniversary',
+    'special',
+    'collector',
+    'collectors',
+    'explicit',
+    'clean',
+    'japanese',
+    'international',
+    'mono',
+    'stereo',
+    'disc',
+    'reissue',
+    'limited',
+    'tour',
+    'soundtrack',
+    'live',
+    'acoustic',
+    'instrumental',
+    'karaoke',
+    'version',
+    'flac',
+    'dsd',
+    'bit',
+    'khz',
+    'resolution',
+  };
+  static final _bracketed = RegExp(r'[\(\[\{]([^\)\]\}]*)[\)\]\}]');
+  static final _editionPattern = RegExp(
+    r"\b(?:deluxe|edition|standard|remaster(?:ed)?|bonus|expanded|anniversary|"
+    r"special|collector'?s?|explicit|clean|japan(?:ese)?|international|mono|"
+    r"stereo|disc|reissue|limited|tour|soundtrack|motion picture|live|"
+    r"acoustic|instrumental|karaoke|version|flac|hi[- ]?res|dsd|"
+    r"\d+\s?bit|\d+(?:\.\d+)?\s?khz)\b",
+    caseSensitive: false,
+    unicode: true,
+  );
+  static final _combiningMarks = RegExp(r'\p{M}+', unicode: true);
+  static final _punctuation = RegExp(r'[^\p{L}\p{N}]+', unicode: true);
+  static final _spaces = RegExp(r'\s+');
+  static const _accentReplacements = <String, String>{
+    'á': 'a',
+    'à': 'a',
+    'â': 'a',
+    'ä': 'a',
+    'ã': 'a',
+    'å': 'a',
+    'ā': 'a',
+    'é': 'e',
+    'è': 'e',
+    'ê': 'e',
+    'ë': 'e',
+    'ē': 'e',
+    'í': 'i',
+    'ì': 'i',
+    'î': 'i',
+    'ï': 'i',
+    'ī': 'i',
+    'ó': 'o',
+    'ò': 'o',
+    'ô': 'o',
+    'ö': 'o',
+    'õ': 'o',
+    'ø': 'o',
+    'ō': 'o',
+    'ú': 'u',
+    'ù': 'u',
+    'û': 'u',
+    'ü': 'u',
+    'ū': 'u',
+    'ñ': 'n',
+    'ç': 'c',
+    'ý': 'y',
+    'ÿ': 'y',
+    'ł': 'l',
+    'ß': 'ss',
+  };
 
   bool _looksLikeImage(Uint8List bytes) {
     if (bytes.isEmpty) {
@@ -896,6 +1417,47 @@ class AlbumArtImportService {
       );
     }
     return AlbumArtImportException(l10n.failedToSearchAlbumArtOnline);
+  }
+}
+
+enum _AlbumRelation { exact, edition }
+
+enum _ArtistRelation { exact, compatible, mismatch, unknown }
+
+class _MatchEvaluation {
+  const _MatchEvaluation(this.quality, this.score);
+
+  final AlbumArtMatchQuality quality;
+  final int score;
+}
+
+class _ScoredCandidate {
+  const _ScoredCandidate(this.candidate, this.score);
+
+  final AlbumArtCandidate candidate;
+  final int score;
+
+  AlbumArtMatchQuality get quality => candidate.matchQuality;
+
+  int compareTo(_ScoredCandidate other) {
+    final qualityCompare = _qualityPriority(
+      quality,
+    ).compareTo(_qualityPriority(other.quality));
+    if (qualityCompare != 0) return qualityCompare;
+    final scoreCompare = score.compareTo(other.score);
+    if (scoreCompare != 0) return scoreCompare;
+    return other.candidate.imageUrl.compareTo(candidate.imageUrl);
+  }
+}
+
+int _qualityPriority(AlbumArtMatchQuality quality) {
+  switch (quality) {
+    case AlbumArtMatchQuality.exact:
+      return 3;
+    case AlbumArtMatchQuality.edition:
+      return 2;
+    case AlbumArtMatchQuality.broader:
+      return 1;
   }
 }
 
