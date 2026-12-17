@@ -7,6 +7,7 @@ import 'package:flick/core/constants/app_constants.dart';
 import 'package:flick/l10n/l10n.dart';
 import 'package:flick/providers/music_folder_import_provider.dart';
 import 'package:flick/providers/songs_provider.dart';
+import 'package:flick/services/library_scan_preferences_service.dart';
 import 'package:flick/services/library_scanner_service.dart';
 import 'package:flick/services/scan_session_controller.dart';
 import 'package:flick/widgets/common/scan_progress_dashboard.dart';
@@ -135,8 +136,7 @@ class MusicFolderImportPanel extends ConsumerWidget {
               if (progress.availableTracks != null &&
                   progress.availableTracks! > 0)
                 Text(
-                  state.scanProgress != null ||
-                          progress.isEnrichmentRunning
+                  state.scanProgress != null || progress.isEnrichmentRunning
                       ? l10n.scanTracksAvailableEnriching(
                           progress.availableTracks!,
                         )
@@ -162,6 +162,19 @@ class MusicFolderImportPanel extends ConsumerWidget {
                       style: buttonStyle,
                       onPressed: notifier.retry,
                       child: Text(l10n.retry),
+                    ),
+                  if (!isAutomaticLibraryFolderUri(state.folderUri))
+                    TextButton(
+                      style: buttonStyle,
+                      onPressed: notifier.discoverAutomatically,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(LucideIcons.scanSearch, size: 18),
+                          const SizedBox(width: 8),
+                          Flexible(child: Text(l10n.findMusicAutomatically)),
+                        ],
+                      ),
                     ),
                   FilledButton(
                     style: chooseStyle,
@@ -244,7 +257,9 @@ Future<_ImportSheetResult> _showImportSheet(
         MusicFolderImportStatus.empty,
         MusicFolderImportStatus.imported,
       }.contains(state.status)) {
-    unawaited(container.read(musicFolderImportProvider.notifier).chooseFolder());
+    unawaited(
+      container.read(musicFolderImportProvider.notifier).chooseFolder(),
+    );
   }
   return await sheet ?? _ImportSheetResult.dismissed;
 }
@@ -324,8 +339,7 @@ Future<MusicFolderImportStatus?> _showImportScanDashboard(
     barrierDismissible: false,
     barrierColor: Colors.black.withValues(alpha: 0.55),
     transitionDuration: const Duration(milliseconds: 250),
-    pageBuilder: (_, __, ___) =>
-        _ImportScanDashboard(folderName: folderName),
+    pageBuilder: (_, __, ___) => _ImportScanDashboard(folderName: folderName),
   );
 }
 
@@ -339,8 +353,7 @@ class _ImportScanDashboard extends ConsumerStatefulWidget {
       _ImportScanDashboardState();
 }
 
-class _ImportScanDashboardState
-    extends ConsumerState<_ImportScanDashboard> {
+class _ImportScanDashboardState extends ConsumerState<_ImportScanDashboard> {
   bool _closing = false;
 
   void _pop([MusicFolderImportStatus? status]) {
