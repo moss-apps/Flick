@@ -843,7 +843,7 @@ List<SettingsSearchPage> buildSettingsSearchCatalog({
       LucideIcons.ear,
       (_) => const ListeningLabScreen(),
       keywords:
-          'listening lab abx blind test compare comparison audio test lossless lossy loudness matched',
+          'listening lab abx blind test compare comparison audio test lossless lossy loudness matched song music library experiment bitrate sample rate bit depth equalizer',
     ),
     page(
       'flick_insights',

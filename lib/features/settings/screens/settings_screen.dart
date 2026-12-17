@@ -22,6 +22,8 @@ import 'package:flick/features/settings/widgets/settings_widgets.dart';
 import 'package:flick/features/settings/widgets/donation_coffee_icon.dart';
 import 'package:flick/features/milestone/screens/milestones_screen.dart';
 import 'package:flick/features/manual/screens/manual_screen.dart';
+import 'package:flick/features/insights/screens/insights_screen.dart';
+import 'package:flick/features/lab/screens/listening_lab_screen.dart';
 import 'package:flick/services/milestone_service.dart';
 import 'package:flick/services/uac2_preferences_service.dart';
 import 'package:flick/l10n/settings_l10n.dart';
@@ -302,6 +304,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                       SettingsCard(
                         children: [
+                          _CategoryTile(
+                            icon: LucideIcons.ear,
+                            iconBg: const Color(0xFF2A4038),
+                            iconFg: const Color(0xFF8FD4B8),
+                            title: l10n.englishForFilipino.listeningLab,
+                            subtitle: l10n.englishForFilipino.labSubtitle,
+                            onTap: () =>
+                                _navigate(context, const ListeningLabScreen()),
+                          ),
+                          const SettingsDivider(),
+                          _CategoryTile(
+                            icon: LucideIcons.lightbulb,
+                            iconBg: const Color(0xFF3A3320),
+                            iconFg: const Color(0xFFD4B265),
+                            title: l10n.englishForFilipino.flickInsights,
+                            subtitle: l10n.flickInsightsSubtitle,
+                            onTap: () =>
+                                _navigate(context, const InsightsScreen()),
+                          ),
+                          const SettingsDivider(),
                           _CategoryTile(
                             icon: LucideIcons.bookOpen,
                             iconBg: const Color(0xFF2D4A6F),

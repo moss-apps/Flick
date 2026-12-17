@@ -8,6 +8,8 @@ import 'package:flick/core/theme/app_colors.dart';
 import 'package:flick/widgets/common/flick_snackbar.dart';
 import 'package:flick/core/theme/adaptive_color_provider.dart';
 import 'package:flick/core/constants/app_constants.dart';
+import 'package:flick/features/lab/lab_song_support.dart';
+import 'package:flick/features/lab/screens/listening_lab_screen.dart';
 import 'package:flick/features/songs/widgets/album_art_picker_bottom_sheet.dart';
 import 'package:flick/features/songs/widgets/metadata_editor_bottom_sheet.dart';
 import 'package:flick/widgets/common/flick_artwork_placeholder.dart';
@@ -139,6 +141,20 @@ class SongActionsBottomSheet extends ConsumerWidget {
               _showAddToPlaylistSheet(context);
             },
           ),
+          if (labSongEligible(song))
+            _buildActionTile(
+              context: context,
+              icon: LucideIcons.ear,
+              label: l10n.labExperimentWithSong,
+              onTap: () {
+                Navigator.pop(context);
+                Navigator.of(rootContext, rootNavigator: true).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => ListeningLabScreen(initialSong: song),
+                  ),
+                );
+              },
+            ),
           _buildActionTile(
             context: context,
             icon: LucideIcons.image,
@@ -443,7 +459,8 @@ class SongActionsBottomSheet extends ConsumerWidget {
                                   l10n.noPlaylistsYet,
                                   style: Theme.of(context).textTheme.titleMedium
                                       ?.copyWith(
-                color: sheetContext.adaptiveTextSecondary,
+                                        color:
+                                            sheetContext.adaptiveTextSecondary,
                                       ),
                                 ),
                                 const SizedBox(height: AppConstants.spacingLg),
@@ -493,13 +510,21 @@ class SongActionsBottomSheet extends ConsumerWidget {
                                 onTap: () async {
                                   await sheetRef
                                       .read(playlistsProvider.notifier)
-                                      .addSongToPlaylist(playlist.id, song.id, song: song);
+                                      .addSongToPlaylist(
+                                        playlist.id,
+                                        song.id,
+                                        song: song,
+                                      );
                                   if (context.mounted) {
                                     Navigator.pop(context);
-                                    ScaffoldMessenger.of(context).showFlickSnackBar(
+                                    ScaffoldMessenger.of(
+                                      context,
+                                    ).showFlickSnackBar(
                                       SnackBar(
                                         content: Text(
-                                          l10n.englishForFilipino.addedTo(playlist.name),
+                                          l10n.englishForFilipino.addedTo(
+                                            playlist.name,
+                                          ),
                                         ),
                                       ),
                                     );
@@ -545,7 +570,9 @@ class SongActionsBottomSheet extends ConsumerWidget {
         if (playlist == null) {
           messenger.showFlickSnackBar(
             SnackBar(
-              content: Text(l10n.englishForFilipino.aPlaylistWithThisNameAlready),
+              content: Text(
+                l10n.englishForFilipino.aPlaylistWithThisNameAlready,
+              ),
             ),
           );
           return;
@@ -556,7 +583,11 @@ class SongActionsBottomSheet extends ConsumerWidget {
             .addSongToPlaylist(playlist.id, song.id, song: song);
 
         messenger.showFlickSnackBar(
-          SnackBar(content: Text(l10n.englishForFilipino.createdAndAddedSong(playlist.name))),
+          SnackBar(
+            content: Text(
+              l10n.englishForFilipino.createdAndAddedSong(playlist.name),
+            ),
+          ),
         );
       }),
     );
@@ -605,7 +636,11 @@ class SongActionsBottomSheet extends ConsumerWidget {
                       _buildMetadataRow(sheetContext, l10n.title, song.title),
                       _buildMetadataRow(sheetContext, l10n.artist, song.artist),
                       if (song.album != null)
-                        _buildMetadataRow(sheetContext, l10n.album, song.album!),
+                        _buildMetadataRow(
+                          sheetContext,
+                          l10n.album,
+                          song.album!,
+                        ),
                       SongNetworkSourceRow(song: song),
                       if (song.albumArtist != null)
                         _buildMetadataRow(
@@ -681,9 +716,8 @@ class SongActionsBottomSheet extends ConsumerWidget {
     BuildContext sheetContext,
     WidgetRef ref,
   ) async {
-    final canDeleteFile = song.filePath != null &&
-        song.filePath!.isNotEmpty &&
-        !song.isExternal;
+    final canDeleteFile =
+        song.filePath != null && song.filePath!.isNotEmpty && !song.isExternal;
 
     final action = await showFlickDialog<String>(
       context: sheetContext,
