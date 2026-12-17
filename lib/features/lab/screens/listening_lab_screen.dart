@@ -900,19 +900,24 @@ class _ListeningLabScreenState extends ConsumerState<ListeningLabScreen> {
   Widget build(BuildContext context) {
     return SettingsScaffold(
       title: l10n.listeningLab,
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _buildIntro(context),
-          const SizedBox(height: AppConstants.spacingLg),
-          switch (_phase) {
-            _LabPhase.setup => _buildSetup(context),
-            _LabPhase.prepared => _buildPrepared(context),
-            _LabPhase.testing => _buildTesting(context),
-            _LabPhase.result => _buildResult(context),
-          },
-          const SizedBox(height: AppConstants.navBarHeight + 40),
-        ],
+      body: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: _phase == _LabPhase.setup ? 960 : 600,
+          ),
+          child: Padding(
+            padding: const EdgeInsets.only(
+              bottom: AppConstants.navBarHeight + 40,
+            ),
+            child: switch (_phase) {
+              _LabPhase.setup => _buildSetup(context),
+              _LabPhase.prepared => _buildPrepared(context),
+              _LabPhase.testing => _buildTesting(context),
+              _LabPhase.result => _buildResult(context),
+            },
+          ),
+        ),
       ),
     );
   }
@@ -931,23 +936,57 @@ class _ListeningLabScreenState extends ConsumerState<ListeningLabScreen> {
   }
 
   Widget _buildModeSelector(BuildContext context) {
-    return Wrap(
-      spacing: AppConstants.spacingSm,
-      runSpacing: AppConstants.spacingSm,
-      children: [
-        ChoiceChip(
-          key: const ValueKey('lab-mode-song'),
-          label: Text(l10n.labModeSong),
-          selected: _mode == _LabMode.song,
-          onSelected: _busy ? null : (_) => _setMode(_LabMode.song),
+    final colors = Theme.of(context).colorScheme;
+    return Material(
+      color: colors.onSurface.withValues(alpha: 0.06),
+      borderRadius: BorderRadius.circular(AppConstants.radiusLg),
+      child: Padding(
+        padding: const EdgeInsets.all(4),
+        child: IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final mode in _LabMode.values)
+                Expanded(
+                  child: Semantics(
+                    selected: _mode == mode,
+                    button: true,
+                    child: Material(
+                      color: _mode == mode
+                          ? colors.primary
+                          : Colors.transparent,
+                      borderRadius: BorderRadius.circular(
+                        AppConstants.radiusMd,
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        key: ValueKey('lab-mode-${mode.name}'),
+                        onTap: _busy ? null : () => _setMode(mode),
+                        child: Container(
+                          constraints: const BoxConstraints(minHeight: 48),
+                          alignment: Alignment.center,
+                          padding: const EdgeInsets.all(8),
+                          child: Text(
+                            mode == _LabMode.song
+                                ? l10n.labModeSong
+                                : l10n.labModeVersions,
+                            textAlign: TextAlign.center,
+                            style: Theme.of(context).textTheme.labelLarge
+                                ?.copyWith(
+                                  color: _mode == mode
+                                      ? colors.onPrimary
+                                      : context.adaptiveTextSecondary,
+                                ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
-        ChoiceChip(
-          key: const ValueKey('lab-mode-versions'),
-          label: Text(l10n.labModeVersions),
-          selected: _mode == _LabMode.versions,
-          onSelected: _busy ? null : (_) => _setMode(_LabMode.versions),
-        ),
-      ],
+      ),
     );
   }
 
@@ -959,7 +998,7 @@ class _ListeningLabScreenState extends ConsumerState<ListeningLabScreen> {
         key: const ValueKey('lab-song-tile'),
         onTap: _busy ? null : _chooseSong,
         child: Padding(
-          padding: const EdgeInsets.all(AppConstants.spacingLg),
+          padding: const EdgeInsets.all(AppConstants.spacingMd),
           child: Row(
             children: [
               const SettingsIcon(icon: LucideIcons.music),
@@ -1021,7 +1060,7 @@ class _ListeningLabScreenState extends ConsumerState<ListeningLabScreen> {
         key: ValueKey(isA ? 'lab-version-a-tile' : 'lab-version-b-tile'),
         onTap: _busy ? null : () => _chooseVersionSong(isA: isA),
         child: Padding(
-          padding: const EdgeInsets.all(AppConstants.spacingLg),
+          padding: const EdgeInsets.all(AppConstants.spacingMd),
           child: Row(
             children: [
               SettingsIcon(
@@ -1070,7 +1109,9 @@ class _ListeningLabScreenState extends ConsumerState<ListeningLabScreen> {
     final available = _isExperimentAvailable(experiment);
     final selected = _experiment == experiment;
     return Material(
-      color: Colors.transparent,
+      color: selected
+          ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.10)
+          : Colors.transparent,
       child: InkWell(
         key: ValueKey('lab-experiment-${experiment.name}'),
         onTap: available && !_busy
@@ -1084,14 +1125,19 @@ class _ListeningLabScreenState extends ConsumerState<ListeningLabScreen> {
           opacity: available ? 1.0 : 0.55,
           child: Padding(
             padding: const EdgeInsets.symmetric(
-              horizontal: AppConstants.spacingLg,
-              vertical: AppConstants.spacingMd,
+              horizontal: AppConstants.spacingMd,
+              vertical: AppConstants.spacingSm,
             ),
             child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                SettingsIcon(icon: _experimentIcon(experiment)),
-                const SizedBox(width: AppConstants.spacingMd),
+                Icon(
+                  _experimentIcon(experiment),
+                  size: 21,
+                  color: selected
+                      ? Theme.of(context).colorScheme.primary
+                      : context.adaptiveTextSecondary,
+                ),
+                const SizedBox(width: AppConstants.spacingSm),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -1108,13 +1154,14 @@ class _ListeningLabScreenState extends ConsumerState<ListeningLabScreen> {
                             : _experimentUnavailableReason(experiment) ??
                                   l10n.labExperimentUnavailable,
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: context.adaptiveTextTertiary,
+                          color: context.adaptiveTextSecondary,
                           height: 1.35,
                         ),
                       ),
                     ],
                   ),
                 ),
+                const SizedBox(width: AppConstants.spacingSm),
                 if (selected)
                   Icon(
                     LucideIcons.circleCheck,
@@ -1140,7 +1187,6 @@ class _ListeningLabScreenState extends ConsumerState<ListeningLabScreen> {
     if (_song == null || available.isEmpty) {
       return const SizedBox.shrink();
     }
-    final options = _experimentParameterOptions(_experiment);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1149,20 +1195,29 @@ class _ListeningLabScreenState extends ConsumerState<ListeningLabScreen> {
         SettingsCard(
           children: [
             for (var i = 0; i < _LabExperiment.values.length; i++) ...[
-              if (i > 0) const SettingsDivider(),
+              if (i > 0) const Divider(height: 1, indent: 49, endIndent: 16),
               _buildExperimentRow(context, _LabExperiment.values[i]),
             ],
           ],
         ),
-        const SizedBox(height: AppConstants.spacingLg),
+      ],
+    );
+  }
+
+  Widget _buildParameters(BuildContext context) {
+    final options = _experimentParameterOptions(_experiment);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
         SettingsSectionHeader(_experimentSettingTitle(_experiment)),
         Wrap(
-          spacing: AppConstants.spacingSm,
-          runSpacing: AppConstants.spacingSm,
+          spacing: AppConstants.spacingXs,
+          runSpacing: 4,
           children: [
             for (final option in options)
               ChoiceChip(
                 key: ValueKey('lab-param-$option'),
+                showCheckmark: false,
                 label: Text(_parameterLabel(_experiment, option)),
                 selected: _currentParameter == option,
                 onSelected: _busy
@@ -1178,29 +1233,25 @@ class _ListeningLabScreenState extends ConsumerState<ListeningLabScreen> {
   Widget _buildStartControl(BuildContext context) {
     if (_hasStartSlider) {
       final max = _maxStartSeconds;
-      return SettingsCard(
-        children: [
-          SliderSetting(
-            key: const ValueKey('lab-start-slider'),
-            icon: LucideIcons.play,
-            title: l10n.labStartPosition,
-            subtitle: _formatTime(max),
-            value: math.min(_startSeconds, max).toDouble(),
-            displayValue: _formatTime(_startSeconds),
-            min: 0,
-            max: math.max(1, max).toDouble(),
-            divisions: math.max(1, max),
-            onChanged: _busy || max <= 0
-                ? null
-                : (value) => setState(() {
-                    _startSeconds = value.round().clamp(0, max);
-                  }),
-          ),
-        ],
+      return SliderSetting(
+        key: const ValueKey('lab-start-slider'),
+        icon: LucideIcons.play,
+        title: l10n.labStartPosition,
+        subtitle: _formatTime(max),
+        value: math.min(_startSeconds, max).toDouble(),
+        displayValue: _formatTime(_startSeconds),
+        min: 0,
+        max: math.max(1, max).toDouble(),
+        divisions: math.max(1, max),
+        onChanged: _busy || max <= 0
+            ? null
+            : (value) => setState(() {
+                _startSeconds = value.round().clamp(0, max);
+              }),
       );
     }
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppConstants.spacingXs),
+      padding: const EdgeInsets.all(AppConstants.spacingMd),
       child: TextField(
         controller: _startController,
         enabled: !_busy,
@@ -1209,6 +1260,8 @@ class _ListeningLabScreenState extends ConsumerState<ListeningLabScreen> {
           context,
         ).textTheme.bodyLarge?.copyWith(color: context.adaptiveTextPrimary),
         decoration: InputDecoration(
+          border: const OutlineInputBorder(),
+          prefixIcon: const Icon(LucideIcons.play, size: 18),
           labelText: l10n.labStartSeconds,
           labelStyle: TextStyle(color: context.adaptiveTextSecondary),
         ),
@@ -1217,12 +1270,9 @@ class _ListeningLabScreenState extends ConsumerState<ListeningLabScreen> {
   }
 
   Widget _buildSetup(BuildContext context) {
-    final showStart = _mode == _LabMode.song ? _song != null : true;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    final source = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _buildModeSelector(context),
-        const SizedBox(height: AppConstants.spacingLg),
         if (_mode == _LabMode.song)
           SettingsCard(children: [_buildSongTile(context)])
         else
@@ -1234,14 +1284,23 @@ class _ListeningLabScreenState extends ConsumerState<ListeningLabScreen> {
             ],
           ),
         if (_mode == _LabMode.song) _buildExperimentSection(context),
-        if (showStart) ...[
-          const SizedBox(height: AppConstants.spacingLg),
-          if (_hasStartSlider) SettingsSectionHeader(l10n.labStartPosition),
-          _buildStartControl(context),
+      ],
+    );
+    final controls = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (_mode == _LabMode.song &&
+            _song != null &&
+            _availableExperiments().isNotEmpty) ...[
+          _buildParameters(context),
+          const SizedBox(height: AppConstants.spacingMd),
         ],
-        const SizedBox(height: AppConstants.spacingLg),
         SettingsCard(
           children: [
+            if (_mode == _LabMode.versions || _song != null) ...[
+              _buildStartControl(context),
+              const SettingsDivider(),
+            ],
             SliderSetting(
               key: const ValueKey('lab-length-slider'),
               icon: LucideIcons.timer,
@@ -1266,6 +1325,7 @@ class _ListeningLabScreenState extends ConsumerState<ListeningLabScreen> {
         SizedBox(
           width: double.infinity,
           child: FilledButton.icon(
+            style: FilledButton.styleFrom(minimumSize: const Size(0, 52)),
             onPressed: _canPrepare ? _prepare : null,
             icon: _busy
                 ? const SizedBox(
@@ -1276,6 +1336,37 @@ class _ListeningLabScreenState extends ConsumerState<ListeningLabScreen> {
                 : const Icon(LucideIcons.ear),
             label: Text(_busy ? l10n.labPreparing : l10n.labPrepare),
           ),
+        ),
+      ],
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _buildIntro(context),
+        const SizedBox(height: AppConstants.spacingMd),
+        _buildModeSelector(context),
+        const SizedBox(height: AppConstants.spacingMd),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            if (constraints.maxWidth < 720) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  source,
+                  const SizedBox(height: AppConstants.spacingMd),
+                  controls,
+                ],
+              );
+            }
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: source),
+                const SizedBox(width: AppConstants.spacingLg),
+                Expanded(child: controls),
+              ],
+            );
+          },
         ),
       ],
     );
@@ -1353,7 +1444,6 @@ class _ListeningLabScreenState extends ConsumerState<ListeningLabScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SettingsSectionHeader(l10n.labReadyTitle),
         SettingsCard(
           children: [
             Padding(
@@ -1447,6 +1537,12 @@ class _ListeningLabScreenState extends ConsumerState<ListeningLabScreen> {
         onPressed: _answered || _busy ? null : () => _select(value),
         style: OutlinedButton.styleFrom(
           padding: const EdgeInsets.symmetric(vertical: AppConstants.spacingLg),
+          textStyle: Theme.of(
+            context,
+          ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w600),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppConstants.radiusLg),
+          ),
           backgroundColor: selected
               ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.2)
               : null,
@@ -1578,6 +1674,24 @@ class _ListeningLabScreenState extends ConsumerState<ListeningLabScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SettingsSectionHeader(l10n.labTrialLabel(_trial, 10)),
+        Row(
+          spacing: 4,
+          children: [
+            for (var i = 1; i <= 10; i++)
+              Expanded(
+                child: Container(
+                  height: 5,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(3),
+                    color: i <= _trial
+                        ? Theme.of(context).colorScheme.primary
+                        : context.adaptiveTextTertiary.withValues(alpha: 0.25),
+                  ),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: AppConstants.spacingMd),
         Text(
           l10n.labTestHint,
           style: Theme.of(context).textTheme.bodyMedium?.copyWith(
@@ -1853,6 +1967,12 @@ class _ListeningLabScreenState extends ConsumerState<ListeningLabScreen> {
                       style: Theme.of(context).textTheme.titleLarge?.copyWith(
                         color: context.adaptiveTextPrimary,
                       ),
+                    ),
+                    const SizedBox(height: AppConstants.spacingMd),
+                    LinearProgressIndicator(
+                      value: ratio,
+                      minHeight: 6,
+                      borderRadius: BorderRadius.circular(3),
                     ),
                     const SizedBox(height: AppConstants.spacingSm),
                     Text(

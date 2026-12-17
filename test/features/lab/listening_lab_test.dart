@@ -143,6 +143,36 @@ void main() {
     expect(_sliderInside(tester, 'lab-length-slider').value, 30);
   });
 
+  testWidgets('setup reflows without losing the selected excerpt', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 640);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      _host(const Locale('en'), ListeningLabScreen(initialSong: _song)),
+    );
+    await tester.pumpAndSettle();
+
+    final experiment = find.byKey(const ValueKey('lab-experiment-loudness'));
+    final start = find.byKey(const ValueKey('lab-start-slider'));
+    expect(
+      tester.getTopLeft(start).dy,
+      greaterThan(tester.getBottomLeft(experiment).dy),
+    );
+    _sliderInside(tester, 'lab-length-slider').onChanged!(30);
+    await tester.pump();
+
+    tester.view.physicalSize = const Size(1024, 768);
+    await tester.pumpAndSettle();
+    expect(
+      tester.getTopLeft(start).dx,
+      greaterThan(tester.getTopRight(experiment).dx),
+    );
+    expect(_sliderInside(tester, 'lab-length-slider').value, 30);
+  });
+
   testWidgets('offers experiments adapted to the chosen song', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(411, 3200);
