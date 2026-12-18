@@ -286,23 +286,32 @@ class _PlayerActionButtonRowState extends ConsumerState<PlayerActionButtonRow> {
           )
         : null;
 
-    Widget buildStackedFileInfo() {
-      return Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          ?rateBadge,
-          if (rateBadge != null && hasBadges)
-            SizedBox(height: verticalBadgeGap),
-          if (hasBadges)
-            Wrap(
+    Widget buildStackedFileInfo({bool badgesFirst = false}) {
+      final badges = hasBadges
+          ? Wrap(
               alignment: WrapAlignment.center,
               crossAxisAlignment: WrapCrossAlignment.center,
               spacing: horizontalBadgeGap,
               runSpacing: 2,
               children: [?formatBadge, ?playbackIndicator, ?experimentalBadge],
-            ),
-        ],
+            )
+          : null;
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: badgesFirst
+            ? [
+                ?badges,
+                if (badges != null && rateBadge != null)
+                  SizedBox(height: verticalBadgeGap),
+                ?rateBadge,
+              ]
+            : [
+                ?rateBadge,
+                if (rateBadge != null && badges != null)
+                  SizedBox(height: verticalBadgeGap),
+                ?badges,
+              ],
       );
     }
 
@@ -394,13 +403,15 @@ class _PlayerActionButtonRowState extends ConsumerState<PlayerActionButtonRow> {
         const fitEpsilon = 0.5;
         final available = width - sideWidth;
         final prefersInline = arrangement == PlayerFileInfoArrangement.inline;
+        final stackedBadgesFirst =
+            arrangement == PlayerFileInfoArrangement.stackedFlipped;
         final inlineFits =
             prefersInline && inlineWidth <= available + fitEpsilon;
         final stackedFits = stackedWidth <= available + fitEpsilon;
         if (inlineFits || stackedFits) {
           final fileInfo = inlineFits
               ? buildInlineFileInfo()
-              : buildStackedFileInfo();
+              : buildStackedFileInfo(badgesFirst: stackedBadgesFirst);
           return Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -415,7 +426,7 @@ class _PlayerActionButtonRowState extends ConsumerState<PlayerActionButtonRow> {
         final fullInline = prefersInline && inlineWidth <= width + fitEpsilon;
         final fileInfo = fullInline
             ? buildInlineFileInfo()
-            : buildStackedFileInfo();
+            : buildStackedFileInfo(badgesFirst: stackedBadgesFirst);
         final buttons = Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [leftButtons, rightButtons],

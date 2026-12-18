@@ -768,6 +768,17 @@ class _PreviewLivePlayerState extends State<_PreviewLivePlayer> {
             if (showRate) Flexible(child: rateText),
           ],
         );
+      } else if (profile.fileInfoArrangement ==
+          PlayerFileInfoArrangement.stackedFlipped) {
+        info = Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            if (showFormat) formatBadge,
+            if (showRate && showFormat) const SizedBox(height: 4),
+            if (showRate) rateText,
+          ],
+        );
       } else {
         info = Column(
           mainAxisSize: MainAxisSize.min,
