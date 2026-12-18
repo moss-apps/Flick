@@ -17,28 +17,10 @@ if (keystoreFile.exists()) {
     keystoreFile.inputStream().use { keystoreProperties.load(it) }
 }
 
-// Optional, proprietary Discord Social SDK. Presence is disabled when the AAR
-// is absent; see docs/DISCORD_RICH_PRESENCE.md.
+// Optional, proprietary Discord Social SDK. The SDK is packaged only when both
+// the AAR is present and a valid application ID is configured; see
+// docs/DISCORD_RICH_PRESENCE.md.
 val discordSdkAar = file("libs/discord_partner_sdk.aar")
-
-// The AAR only ships native libraries for some ABIs (currently the ARM ones).
-// Restrict Flutter's ABIs to those the SDK provides so a universal build does
-// not fail trying to link the Discord bridge for an unsupported architecture.
-val discordSdkAbis: Set<String> = run {
-    if (!discordSdkAar.exists()) return@run emptySet()
-    try {
-        ZipFile(discordSdkAar).use { zip ->
-            zip.entries().asSequence()
-                .map { it.name }
-                .filter { it.startsWith("jni/") && it.endsWith(".so") }
-                .map { it.split('/')[1] }
-                .toSet()
-        }
-    } catch (e: Exception) {
-        logger.warn("Could not inspect Discord SDK ABIs: ${e.message}")
-        emptySet()
-    }
-}
 
 // Discord Rich Presence is opt-in and needs an application ID from the Discord
 // Developer Portal. Set `discord.application.id` in android/local.properties or
@@ -57,8 +39,34 @@ val discordApplicationId: String = run {
     // of failing the Kotlin compile.
     val parsed = raw.toLongOrNull()
     if (parsed != null && parsed > 0L) parsed.toString() else {
-        logger.warn("Ignoring invalid discord.application.id '$raw'; using 0")
+        logger.warn("Ignoring invalid discord.application.id; using 0")
         "0"
+    }
+}
+val discordSdkEnabled = discordApplicationId != "0" && discordSdkAar.isFile
+if (discordApplicationId != "0" && !discordSdkAar.isFile) {
+    logger.warn(
+        "discord.application.id is configured but android/app/libs/" +
+            "discord_partner_sdk.aar is missing; building without Discord support",
+    )
+}
+
+// The AAR only ships native libraries for some ABIs. Restrict Flutter's ABIs
+// to those the SDK provides so a universal build does not fail trying to link
+// the Discord bridge for an unsupported architecture.
+val discordSdkAbis: Set<String> = run {
+    if (!discordSdkEnabled) return@run emptySet()
+    try {
+        ZipFile(discordSdkAar).use { zip ->
+            zip.entries().asSequence()
+                .map { it.name }
+                .filter { it.startsWith("jni/") && it.endsWith(".so") }
+                .map { it.split('/')[1] }
+                .toSet()
+        }
+    } catch (e: Exception) {
+        logger.warn("Could not inspect Discord SDK ABIs: ${e.message}")
+        emptySet()
     }
 }
 
@@ -103,6 +111,7 @@ android {
         externalNativeBuild {
             cmake {
                 arguments += "-DANDROID_STL=c++_shared"
+                arguments += "-DFLICK_DISCORD_SDK_ENABLED=$discordSdkEnabled"
             }
         }
 
@@ -146,8 +155,12 @@ android {
     buildTypes {
         release {
             signingConfig = signingConfigs.getByName("release")
-            isMinifyEnabled = false
-            isShrinkResources = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
         }
     }
 }
@@ -338,7 +351,7 @@ dependencies {
 
     testImplementation("junit:junit:4.13.2")
 
-    if (discordSdkAar.exists()) {
+    if (discordSdkEnabled) {
         implementation(files(discordSdkAar))
     }
 }

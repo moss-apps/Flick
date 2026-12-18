@@ -839,10 +839,9 @@ packages:
   lucide_icons_flutter:
     dependency: "direct main"
     description:
-      name: lucide_icons_flutter
-      sha256: "7c5dc01a32a9905ae34e2d84224e92d6d0c42acf8926df9e01c35a1446bf1b69"
-      url: "https://pub.dev"
-    source: hosted
+      path: "packages/lucide_icons_flutter"
+      relative: true
+    source: path
     version: "3.1.14+2"
   markdown:
     dependency: transitive

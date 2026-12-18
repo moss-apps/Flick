@@ -56,7 +56,8 @@ dependencies:
   isar_community_flutter_libs: ^3.3.2
   json_annotation: ^4.9.0
   just_audio: ^0.10.6
-  lucide_icons_flutter: ^3.1.8
+  lucide_icons_flutter:
+    path: packages/lucide_icons_flutter
   native_toolchain_rust: ^1.0.7
   path: ^1.9.1
   path_provider: ^2.1.6

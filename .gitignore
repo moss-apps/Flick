@@ -70,6 +70,7 @@ rust/vendor/*/Cargo.lock
 # Gradle
 .gradle/
 android/local.properties
+android/.kotlin/
 
 # Node
 node_modules/
