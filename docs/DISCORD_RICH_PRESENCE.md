@@ -49,6 +49,11 @@ publishes its headers and `libdiscord_partner_sdk.so` through Prefab;
 `find_package(discord_partner_sdk REQUIRED CONFIG)`. No header copying is
 needed.
 
+The SDK is packaged only when **both** the AAR is present and a valid
+application ID is configured. Otherwise Gradle omits the AAR and its native
+libraries, and CMake builds the no-op bridge. Official `full` and `play`
+builds should keep both configured so Discord Rich Presence remains available.
+
 ### 3. Add the application ID
 
 Put the public application ID in `android/local.properties` (also gitignored):
@@ -64,8 +69,9 @@ flutter run --release --flavor full \
   --android-project-arg=discord.application.id=123456789012345678
 ```
 
-With no ID, or an invalid one, the native bridge is a no-op and presence stays
-unavailable.
+With no ID, or an invalid one, the Discord SDK is not packaged, the native
+bridge is a no-op, and presence stays unavailable. If an ID is configured but
+the AAR is missing, the build logs a warning and falls back to the no-op bridge.
 
 ### 4. Rebuild
 
@@ -86,9 +92,9 @@ starts. Pausing or stopping playback clears the presence.
 
 ## If presence does not appear
 
-- Confirm the APK actually contains the SDK. With the AAR present, a release
-  APK should contain `libdiscord_partner_sdk.so`; without it, only the
-  `libflick_discord.so` stub is packaged:
+- Confirm the APK actually contains the SDK. With both the AAR and an
+  application ID configured, a release APK contains `libdiscord_partner_sdk.so`;
+  otherwise only the `libflick_discord.so` stub is packaged:
 
   ```
   unzip -l build/app/outputs/flutter-apk/app-full-release.apk | grep discord
@@ -100,8 +106,8 @@ starts. Pausing or stopping playback clears the presence.
   adb logcat -s DiscordPresence
   ```
 
-  - `Discord Social SDK is not present` means the AAR was not packaged or the
-    app was not rebuilt.
+  - `Discord Social SDK is not present` means the SDK was not packaged (missing
+    AAR or application ID) or the app was not rebuilt.
   - `Discord native bridge unavailable` usually means the AAR and target ABI do
     not match, or the native build was cached. Run `flutter clean` and rebuild.
   - Silence is normal on success: this bridge logs only warnings and errors.
@@ -156,7 +162,7 @@ starts. Pausing or stopping playback clears the presence.
 - Android only, same as Flick.
 - Discord requires `details` and `state` to be 2–128 characters; short or empty
   values are padded or replaced.
-- The AAR can ship only a subset of Android ABIs. When it is present,
+- The AAR can ship only a subset of Android ABIs. When the SDK is enabled,
   `android/app/build.gradle.kts` trims Flutter's ABI list to the ABIs the AAR
   actually contains, so the build does not try to link the bridge for an ABI
   the SDK does not support.
