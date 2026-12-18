@@ -1597,6 +1597,33 @@ class AppLocalizationsTl extends AppLocalizations {
   String get bitPerfect => 'BIT-PERFECT';
 
   @override
+  String get bitPerfectBadge => 'Bit-perfect';
+
+  @override
+  String get processedBadge => 'Naproseso';
+
+  @override
+  String get fileInfoLayout => 'Layout ng impormasyon ng file';
+
+  @override
+  String get fileInfoStacked => 'Naka-stack';
+
+  @override
+  String get fileInfoInline => 'Naka-inline';
+
+  @override
+  String get fileBadgeSize => 'Laki ng badge';
+
+  @override
+  String get formatBadge => 'Badge ng format';
+
+  @override
+  String get rateBadge => 'Badge ng rate';
+
+  @override
+  String get playbackStatusBadge => 'Katayuan ng playback';
+
+  @override
   String get bitPerfect2 => 'Bit-perfect mode';
 
   @override

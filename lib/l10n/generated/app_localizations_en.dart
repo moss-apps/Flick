@@ -1581,6 +1581,33 @@ class AppLocalizationsEn extends AppLocalizations {
   String get bitPerfect => 'BIT-PERFECT';
 
   @override
+  String get bitPerfectBadge => 'Bit-Perfect';
+
+  @override
+  String get processedBadge => 'Processed';
+
+  @override
+  String get fileInfoLayout => 'File info layout';
+
+  @override
+  String get fileInfoStacked => 'Stacked';
+
+  @override
+  String get fileInfoInline => 'Inline';
+
+  @override
+  String get fileBadgeSize => 'Badge size';
+
+  @override
+  String get formatBadge => 'Format badge';
+
+  @override
+  String get rateBadge => 'Rate badge';
+
+  @override
+  String get playbackStatusBadge => 'Playback status';
+
+  @override
   String get bitPerfect2 => 'Bit-perfect mode';
 
   @override

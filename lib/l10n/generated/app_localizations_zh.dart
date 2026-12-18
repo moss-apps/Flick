@@ -1457,6 +1457,33 @@ class AppLocalizationsZh extends AppLocalizations {
   String get bitPerfect => '位完美';
 
   @override
+  String get bitPerfectBadge => '位完美';
+
+  @override
+  String get processedBadge => '已处理';
+
+  @override
+  String get fileInfoLayout => '文件信息布局';
+
+  @override
+  String get fileInfoStacked => '堆叠';
+
+  @override
+  String get fileInfoInline => '单行';
+
+  @override
+  String get fileBadgeSize => '徽章大小';
+
+  @override
+  String get formatBadge => '格式徽章';
+
+  @override
+  String get rateBadge => '采样率徽章';
+
+  @override
+  String get playbackStatusBadge => '播放状态';
+
+  @override
   String get bitPerfect2 => '位完美模式';
 
   @override
