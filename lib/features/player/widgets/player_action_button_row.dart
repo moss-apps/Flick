@@ -131,65 +131,201 @@ class _PlayerActionButtonRowState extends ConsumerState<PlayerActionButtonRow> {
         : Colors.white.withValues(alpha: 0.08);
 
     final badgeScale = profile?.fileBadgeScale ?? 1.0;
+    final diagnostics = ref.watch(audioOutputDiagnosticsProvider);
+    final replaceAlbumWithBitPerfectCapsule = ref.watch(
+      appPreferencesProvider.select(
+        (prefs) => prefs.replaceAlbumWithBitPerfectCapsule,
+      ),
+    );
     final badgeFontSize =
         (metrics?.badgeSize ??
             (widget.compact
                 ? 9.0
                 : context.responsive<double>(9.0, 10.0, 11.0))) *
         badgeScale;
+    final arrangement =
+        profile?.fileInfoArrangement ?? PlayerFileInfoArrangement.stacked;
+    final showFormatBadge =
+        (profile?.showFileTypeBadge ?? true) && song.fileType.trim().isNotEmpty;
     final rate = song.isDsd && song.dsdRateLabel.isNotEmpty
         ? song.dsdRateLabel
         : song.resolution;
-    final badges = [
-      if (profile?.showFileTypeBadge ?? true)
-        _buildPlayerBadge(context, song.fileType.toUpperCase(), badgeFontSize),
-      if ((profile?.showRateBadge ?? true) && rate != null)
-        Text(
-          rate,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontFamily: 'GoogleSansFlex',
-            fontSize: badgeFontSize,
-            color: Colors.white.withValues(alpha: 0.7),
-          ),
-        ),
-      if (song.isExperimentalDsd)
-        ExperimentalDsdBadge(
-          fontSize: badgeFontSize,
-          onTap: () {
-            showExperimentalDsdDialog(
-              context,
-              rateLabel: song.dsdRateLabel,
-              confirmPlayback: false,
-            );
-          },
-        ),
-      if (profile?.showQualityBadge ?? true)
-        BitPerfectIndicator(
-          song: song,
-          playerService: widget.playerService,
-          badgeScale: badgeScale,
-          onTap: () {
-            final diagnostics = ref.read(audioOutputDiagnosticsProvider);
-            final deviceStatus = ref.read(uac2DeviceStatusProvider);
-            BitPerfectIndicator.showInfoSheet(
-              context,
-              song: song,
-              diagnostics: diagnostics,
-              deviceStatus: deviceStatus,
-              playerService: widget.playerService,
-            );
-          },
-        ),
-    ];
-    final fileInfo = Wrap(
-      alignment: WrapAlignment.center,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: widget.compact ? 4 : context.responsive(5.0, 6.0, 7.0),
-      runSpacing: 2,
-      children: badges,
+    final rateLabel =
+        (profile?.showRateBadge ?? true) && rate != null && rate.isNotEmpty
+        ? rate
+        : null;
+    final showRateBadge = rateLabel != null;
+    final showExperimentalDsd = song.isExperimentalDsd;
+    final playbackBadge = (profile?.showQualityBadge ?? true)
+        ? BitPerfectIndicator.resolveBadge(
+            song: song,
+            diagnostics: diagnostics,
+            replaceAlbumWithBitPerfectCapsule:
+                replaceAlbumWithBitPerfectCapsule,
+          )
+        : null;
+    final showPlaybackBadge = playbackBadge != null;
+    final hasBadges =
+        showFormatBadge || showExperimentalDsd || showPlaybackBadge;
+    final hasFileInfo = hasBadges || showRateBadge;
+    final horizontalBadgeGap = widget.compact
+        ? 4.0
+        : context.responsive(5.0, 6.0, 7.0);
+    final verticalBadgeGap = widget.compact
+        ? 3.0
+        : context.responsive(4.0, 5.0, 6.0);
+    final formatLabel = song.fileType.toUpperCase();
+    final formatStyle = TextStyle(
+      fontFamily: 'GoogleSansFlex',
+      fontSize: badgeFontSize,
+      fontWeight: FontWeight.w600,
+      color: Colors.white,
     );
+    final rateStyle = TextStyle(
+      fontFamily: 'GoogleSansFlex',
+      fontSize: badgeFontSize,
+      color: Colors.white.withValues(alpha: 0.7),
+    );
+    final formatHorizontalPadding =
+        (widget.compact ? 3.0 : context.responsive(4.0, 5.0, 6.0)) * badgeScale;
+    final double formatWidth = showFormatBadge
+        ? formatHorizontalPadding * 2 +
+              2 +
+              _measureTextWidth(context, formatLabel, formatStyle)
+        : 0;
+    final double rateWidth = rateLabel != null
+        ? _measureTextWidth(context, rateLabel, rateStyle)
+        : 0;
+    final double experimentalWidth = showExperimentalDsd
+        ? badgeFontSize * 0.55 * 2 +
+              2 +
+              (badgeFontSize + 1) +
+              2 +
+              _measureTextWidth(
+                context,
+                l10n.experimentalDsdBadge,
+                TextStyle(
+                  fontFamily: 'GoogleSansFlex',
+                  fontSize: badgeFontSize,
+                  fontWeight: FontWeight.w600,
+                ),
+              )
+        : 0;
+    final double playbackWidth = playbackBadge == null
+        ? 0
+        : BitPerfectIndicator.measureWidth(
+            context,
+            badge: playbackBadge,
+            badgeScale: badgeScale,
+            fontSize: badgeFontSize,
+          );
+    double joinedWidth(List<double> widths) {
+      if (widths.isEmpty) return 0;
+      return widths.fold<double>(0, (sum, width) => sum + width) +
+          horizontalBadgeGap * (widths.length - 1);
+    }
+
+    final badgeWidths = [
+      if (showFormatBadge) formatWidth,
+      if (showPlaybackBadge) playbackWidth,
+      if (showExperimentalDsd) experimentalWidth,
+    ];
+    final badgeRowWidth = joinedWidth(badgeWidths);
+    final inlineWidth = joinedWidth([
+      if (showFormatBadge) formatWidth,
+      if (showRateBadge) rateWidth,
+      if (showPlaybackBadge) playbackWidth,
+      if (showExperimentalDsd) experimentalWidth,
+    ]);
+    final stackedWidth = math.max(
+      showRateBadge ? rateWidth : 0.0,
+      hasBadges ? badgeRowWidth : 0.0,
+    );
+
+    final Widget? formatBadge = showFormatBadge
+        ? _buildPlayerBadge(context, formatLabel, badgeFontSize)
+        : null;
+    final Widget? rateBadge = rateLabel != null
+        ? Text(
+            rateLabel,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: rateStyle,
+          )
+        : null;
+    final Widget? experimentalBadge = showExperimentalDsd
+        ? ExperimentalDsdBadge(
+            fontSize: badgeFontSize,
+            onTap: () {
+              showExperimentalDsdDialog(
+                context,
+                rateLabel: song.dsdRateLabel,
+                confirmPlayback: false,
+              );
+            },
+          )
+        : null;
+    final Widget? playbackIndicator = showPlaybackBadge
+        ? BitPerfectIndicator(
+            song: song,
+            playerService: widget.playerService,
+            badgeScale: badgeScale,
+            fontSize: badgeFontSize,
+            onTap: () {
+              final diagnostics = ref.read(audioOutputDiagnosticsProvider);
+              final deviceStatus = ref.read(uac2DeviceStatusProvider);
+              BitPerfectIndicator.showInfoSheet(
+                context,
+                song: song,
+                diagnostics: diagnostics,
+                deviceStatus: deviceStatus,
+                playerService: widget.playerService,
+              );
+            },
+          )
+        : null;
+
+    Widget buildStackedFileInfo() {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          ?rateBadge,
+          if (rateBadge != null && hasBadges)
+            SizedBox(height: verticalBadgeGap),
+          if (hasBadges)
+            Wrap(
+              alignment: WrapAlignment.center,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: horizontalBadgeGap,
+              runSpacing: 2,
+              children: [?formatBadge, ?playbackIndicator, ?experimentalBadge],
+            ),
+        ],
+      );
+    }
+
+    Widget buildInlineFileInfo() {
+      final children = <Widget>[];
+      void add(Widget child) {
+        if (children.isNotEmpty) {
+          children.add(SizedBox(width: horizontalBadgeGap));
+        }
+        children.add(child);
+      }
+
+      if (formatBadge != null) add(formatBadge);
+      if (rateBadge != null) add(Flexible(child: rateBadge));
+      if (playbackIndicator != null) add(Flexible(child: playbackIndicator));
+      if (experimentalBadge != null) add(experimentalBadge);
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: children,
+      );
+    }
+
     final left = [
       leftTopAction,
       leftAction,
@@ -249,33 +385,63 @@ class _PlayerActionButtonRowState extends ConsumerState<PlayerActionButtonRow> {
         final sideWidth = horizontal
             ? actionWidth * (left + right) + spacing * gapCount
             : actionWidth * ((left > 0 ? 1 : 0) + (right > 0 ? 1 : 0));
-        final badgeRoom = MediaQuery.textScalerOf(
-          context,
-        ).scale(32.0 * badgeScale * badges.length);
-        if (badges.isNotEmpty && width - sideWidth < badgeRoom) {
-          final buttons = Row(
+        if (!hasFileInfo) {
+          return Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [leftButtons, rightButtons],
           );
-          return Column(
-            mainAxisSize: MainAxisSize.min,
+        }
+        const fitEpsilon = 0.5;
+        final available = width - sideWidth;
+        final prefersInline = arrangement == PlayerFileInfoArrangement.inline;
+        final inlineFits =
+            prefersInline && inlineWidth <= available + fitEpsilon;
+        final stackedFits = stackedWidth <= available + fitEpsilon;
+        if (inlineFits || stackedFits) {
+          final fileInfo = inlineFits
+              ? buildInlineFileInfo()
+              : buildStackedFileInfo();
+          return Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              if (metrics == null) buttons else fileInfo,
-              const SizedBox(height: 4),
-              if (metrics == null) fileInfo else buttons,
+              leftButtons,
+              Flexible(child: fileInfo),
+              rightButtons,
             ],
           );
         }
-        return Row(
+        // Put the file info on its own centered row so the badges stay
+        // symmetric and the action buttons keep their touch targets.
+        final fullInline = prefersInline && inlineWidth <= width + fitEpsilon;
+        final fileInfo = fullInline
+            ? buildInlineFileInfo()
+            : buildStackedFileInfo();
+        final buttons = Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [leftButtons, rightButtons],
+        );
+        return Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            leftButtons,
-            if (badges.isNotEmpty) Flexible(child: fileInfo),
-            rightButtons,
+            if (metrics == null) buttons else fileInfo,
+            const SizedBox(height: 4),
+            if (metrics == null) fileInfo else buttons,
           ],
         );
       },
     );
+  }
+
+  double _measureTextWidth(BuildContext context, String text, TextStyle style) {
+    final painter = TextPainter(
+      text: TextSpan(text: text, style: style),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final width = painter.width;
+    painter.dispose();
+    return width;
   }
 
   Widget _buildPlayerBadge(
@@ -294,6 +460,7 @@ class _PlayerActionButtonRowState extends ConsumerState<PlayerActionButtonRow> {
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.2),
         borderRadius: BorderRadius.circular(3),
+        border: Border.all(color: Colors.transparent, width: 1),
       ),
       child: Text(
         label,

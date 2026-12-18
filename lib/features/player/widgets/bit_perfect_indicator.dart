@@ -6,6 +6,7 @@ import 'package:flick/core/theme/adaptive_color_provider.dart';
 import 'package:flick/core/utils/responsive.dart';
 import 'package:flick/models/album_color_mode.dart';
 import 'package:flick/models/audio_output_diagnostics.dart';
+import 'package:flick/models/audio_path_summary.dart';
 import 'package:flick/models/song.dart';
 import 'package:flick/providers/providers.dart';
 import 'package:flick/services/app_preferences_service.dart';
@@ -20,16 +21,20 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flick/widgets/common/glass_bottom_sheet.dart';
 import 'package:flick/l10n/english_l10n.dart';
 
-/// Compact audio-path indicator capsule for the player file-info row.
+/// Compact playback-status capsule for the player file-info row.
 ///
-/// Shows the file's format/DSD rate and an operational status based on the
-/// active audio path — never an HQ/SD quality grade.
-/// Tapping opens a detailed bottom sheet with diagnostics.
+/// Shows the active audio path's operational status — never the file format
+/// or an HQ/SD quality grade. Tapping opens a detailed bottom sheet with
+/// diagnostics.
 class BitPerfectIndicator extends ConsumerWidget {
   final Song song;
   final PlayerService playerService;
   final VoidCallback? onTap;
   final double badgeScale;
+
+  /// Optional font size override used by the action row so every badge shares
+  /// one size and height. Defaults to the responsive player badge size.
+  final double? fontSize;
 
   const BitPerfectIndicator({
     super.key,
@@ -37,6 +42,7 @@ class BitPerfectIndicator extends ConsumerWidget {
     required this.playerService,
     this.onTap,
     this.badgeScale = 1.0,
+    this.fontSize,
   });
 
   @override
@@ -48,23 +54,29 @@ class BitPerfectIndicator extends ConsumerWidget {
       ),
     );
 
-    final state = _resolveState(
-      diagnostics,
-      suppressVerified: replaceAlbumWithBitPerfectCapsule,
+    final badge = _resolveBadgeDetails(
+      song: song,
+      diagnostics: diagnostics,
+      replaceAlbumWithBitPerfectCapsule: replaceAlbumWithBitPerfectCapsule,
     );
-    final label = _getSongFormatLabel(song);
+    if (badge == null) return const SizedBox.shrink();
+
+    final state = _stateForBadge(badge.info, checksPassed: badge.checksPassed);
+    final effectiveFontSize =
+        fontSize ?? context.responsive(9.0, 10.0, 11.0) * badgeScale;
+    final textStyle = _badgeTextStyle(effectiveFontSize, state.textColor);
 
     return GestureDetector(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
       child: Container(
         padding: EdgeInsets.symmetric(
-          horizontal: context.responsive(4.0, 5.0, 6.0) * badgeScale,
+          horizontal: context.responsive(5.0, 6.0, 7.0) * badgeScale,
           vertical: 2 * badgeScale,
         ),
         decoration: BoxDecoration(
           color: state.bgColor,
-          borderRadius: BorderRadius.circular(3),
+          borderRadius: BorderRadius.circular(999),
           border: state.borderColor != null
               ? Border.all(color: state.borderColor!, width: 1)
               : null,
@@ -84,22 +96,17 @@ class BitPerfectIndicator extends ConsumerWidget {
             if (state.icon != null) ...[
               Icon(
                 state.icon!,
-                size: context.responsive(8.0, 9.0, 10.0) * badgeScale,
+                size: effectiveFontSize,
                 color: state.textColor,
               ),
-              SizedBox(width: context.responsive(2.0, 2.5, 3.0) * badgeScale),
+              SizedBox(width: context.responsive(2.5, 3.0, 3.5) * badgeScale),
             ],
             Flexible(
               child: Text(
-                label,
+                badge.info.label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontFamily: 'GoogleSansFlex',
-                  fontSize: context.responsive(9.0, 10.0, 11.0) * badgeScale,
-                  fontWeight: FontWeight.w600,
-                  color: state.textColor,
-                ),
+                style: textStyle,
               ),
             ),
           ],
@@ -108,11 +115,12 @@ class BitPerfectIndicator extends ConsumerWidget {
     );
   }
 
-  static String _getSongFormatLabel(Song song) {
-    if (song.isDsd) return song.dsdRateLabel;
-    final fileType = song.fileType.trim().toUpperCase();
-    return fileType.isEmpty ? l10n.unknown : fileType;
-  }
+  static TextStyle _badgeTextStyle(double fontSize, Color color) => TextStyle(
+    fontFamily: 'GoogleSansFlex',
+    fontSize: fontSize,
+    fontWeight: FontWeight.w600,
+    color: color,
+  );
 
   static bool isVerified(AudioOutputDiagnostics? diagnostics) =>
       diagnostics?.capabilityFlags.supportsVerifiedBitPerfect == true &&
@@ -121,27 +129,179 @@ class BitPerfectIndicator extends ConsumerWidget {
   static bool isDirectUsb(AudioOutputDiagnostics? diagnostics) =>
       diagnostics?.pathManagement == AudioPathManagement.directUsbExperimental;
 
-  static _IndicatorState _resolveState(
-    AudioOutputDiagnostics? diagnostics, {
-    bool suppressVerified = false,
+  /// Whether the separate bit-perfect capsule already conveys this badge.
+  static bool isSupersededByCapsule({
+    required Song song,
+    required AudioOutputDiagnostics? diagnostics,
+    required bool replaceAlbumWithBitPerfectCapsule,
   }) {
-    final isVerified = BitPerfectIndicator.isVerified(diagnostics);
+    if (!replaceAlbumWithBitPerfectCapsule || diagnostics == null) {
+      return false;
+    }
+    final summary = AudioPathSummaryResolver.resolve(
+      song: song,
+      diagnostics: diagnostics,
+    );
+    return _resolveStatus(summary) == _PlaybackStatus.bitPerfect;
+  }
 
-    final isLocked =
-        diagnostics != null &&
-        diagnostics.capabilityFlags.supportsVerifiedBitPerfect == true &&
-        diagnostics.resamplerActive == true;
+  /// Resolves the badge label and kind shown for the current diagnostics.
+  ///
+  /// When the bit-perfect capsule already communicates verified bit-perfect
+  /// playback, the right-hand badge instead shows the truthful output route.
+  /// Returns null when there is nothing honest to show.
+  static PlaybackBadge? resolveBadge({
+    required Song song,
+    required AudioOutputDiagnostics? diagnostics,
+    required bool replaceAlbumWithBitPerfectCapsule,
+  }) {
+    return _resolveBadgeDetails(
+      song: song,
+      diagnostics: diagnostics,
+      replaceAlbumWithBitPerfectCapsule: replaceAlbumWithBitPerfectCapsule,
+    )?.info;
+  }
 
-    if (isVerified && !suppressVerified) {
-      return _IndicatorState.verified();
+  static _ResolvedBadge? _resolveBadgeDetails({
+    required Song song,
+    required AudioOutputDiagnostics? diagnostics,
+    required bool replaceAlbumWithBitPerfectCapsule,
+  }) {
+    if (diagnostics == null) return null;
+    final summary = AudioPathSummaryResolver.resolve(
+      song: song,
+      diagnostics: diagnostics,
+    );
+    final status = _resolveStatus(summary);
+    if (replaceAlbumWithBitPerfectCapsule &&
+        status == _PlaybackStatus.bitPerfect) {
+      final route = _resolveRouteLabel(diagnostics, summary);
+      if (route == null) return null;
+      return _ResolvedBadge(
+        info: PlaybackBadge(
+          kind: PlaybackBadgeKind.route,
+          label: route,
+          directUsbRoute: isDirectUsb(diagnostics),
+        ),
+        checksPassed: summary.checksPassed,
+      );
     }
-    if (isVerified && suppressVerified) {
-      return _IndicatorState.standard();
+    return _ResolvedBadge(
+      info: PlaybackBadge(
+        kind: _kindForStatus(status),
+        label: _labelForStatus(status),
+      ),
+      checksPassed: summary.checksPassed,
+    );
+  }
+
+  static String? _resolveRouteLabel(
+    AudioOutputDiagnostics diagnostics,
+    AudioPathSummary summary,
+  ) {
+    if (isDirectUsb(diagnostics)) return l10n.directUsb;
+    final route = summary.outputRouteLabel?.trim();
+    if (route != null && route.isNotEmpty) return route;
+    final device = summary.outputDeviceLabel?.trim();
+    if (device != null && device.isNotEmpty) return device;
+    return null;
+  }
+
+  /// Intrinsic width of the capsule at the same style/size as [build], used
+  /// by the action row to choose between inline and stacked arrangements.
+  static double measureWidth(
+    BuildContext context, {
+    required PlaybackBadge badge,
+    required double badgeScale,
+    double? fontSize,
+  }) {
+    final effectiveFontSize =
+        fontSize ?? context.responsive(9.0, 10.0, 11.0) * badgeScale;
+    final painter = TextPainter(
+      text: TextSpan(
+        text: badge.label,
+        style: _badgeTextStyle(effectiveFontSize, Colors.white),
+      ),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final textWidth = painter.width;
+    painter.dispose();
+    final horizontalPadding = context.responsive(5.0, 6.0, 7.0) * badgeScale;
+    final iconGap = context.responsive(2.5, 3.0, 3.5) * badgeScale;
+    // Horizontal padding, 1dp border on both sides, icon, gap, label.
+    return horizontalPadding * 2 + 2 + effectiveFontSize + iconGap + textWidth;
+  }
+
+  static PlaybackBadgeKind _kindForStatus(_PlaybackStatus status) {
+    switch (status) {
+      case _PlaybackStatus.bitPerfect:
+        return PlaybackBadgeKind.bitPerfect;
+      case _PlaybackStatus.nativeDsd:
+        return PlaybackBadgeKind.nativeDsd;
+      case _PlaybackStatus.dop:
+        return PlaybackBadgeKind.dop;
+      case _PlaybackStatus.processed:
+        return PlaybackBadgeKind.processed;
+      case _PlaybackStatus.standard:
+        return PlaybackBadgeKind.standard;
     }
-    if (isLocked) {
-      return _IndicatorState.locked();
+  }
+
+  static _PlaybackStatus _resolveStatus(AudioPathSummary summary) {
+    final processing = summary.processing;
+    if (processing == AudioPathProcessingState.dsdNative) {
+      return _PlaybackStatus.nativeDsd;
     }
-    return _IndicatorState.standard();
+    if (processing == AudioPathProcessingState.dsdDop) {
+      return _PlaybackStatus.dop;
+    }
+    if (processing == AudioPathProcessingState.resampling ||
+        processing == AudioPathProcessingState.dsdToPcm) {
+      return _PlaybackStatus.processed;
+    }
+    if (summary.checksPassed) {
+      return _PlaybackStatus.bitPerfect;
+    }
+    return _PlaybackStatus.standard;
+  }
+
+  static String _labelForStatus(_PlaybackStatus status) {
+    switch (status) {
+      case _PlaybackStatus.bitPerfect:
+        return l10n.bitPerfectBadge;
+      case _PlaybackStatus.nativeDsd:
+        return l10n.nativeDsd;
+      case _PlaybackStatus.dop:
+        return l10n.dop;
+      case _PlaybackStatus.processed:
+        return l10n.processedBadge;
+      case _PlaybackStatus.standard:
+        return l10n.standard;
+    }
+  }
+
+  static _IndicatorState _stateForBadge(
+    PlaybackBadge badge, {
+    required bool checksPassed,
+  }) {
+    switch (badge.kind) {
+      case PlaybackBadgeKind.bitPerfect:
+        return _IndicatorState.verified();
+      case PlaybackBadgeKind.nativeDsd:
+        return checksPassed
+            ? _IndicatorState.verified()
+            : _IndicatorState.nativeDsd();
+      case PlaybackBadgeKind.dop:
+        return _IndicatorState.dop();
+      case PlaybackBadgeKind.processed:
+        return _IndicatorState.processed();
+      case PlaybackBadgeKind.standard:
+        return _IndicatorState.standard();
+      case PlaybackBadgeKind.route:
+        return _IndicatorState.route(directUsb: badge.directUsbRoute);
+    }
   }
 
   /// Opens a sleek bottom sheet with full audio diagnostics.
@@ -170,6 +330,37 @@ class BitPerfectIndicator extends ConsumerWidget {
   }
 }
 
+enum _PlaybackStatus { bitPerfect, nativeDsd, dop, processed, standard }
+
+/// Public presentation of the compact playback badge.
+enum PlaybackBadgeKind {
+  bitPerfect,
+  nativeDsd,
+  dop,
+  processed,
+  standard,
+  route,
+}
+
+class PlaybackBadge {
+  final PlaybackBadgeKind kind;
+  final String label;
+  final bool directUsbRoute;
+
+  const PlaybackBadge({
+    required this.kind,
+    required this.label,
+    this.directUsbRoute = false,
+  });
+}
+
+class _ResolvedBadge {
+  final PlaybackBadge info;
+  final bool checksPassed;
+
+  const _ResolvedBadge({required this.info, required this.checksPassed});
+}
+
 class _IndicatorState {
   final Color bgColor;
   final Color textColor;
@@ -186,24 +377,47 @@ class _IndicatorState {
   });
 
   factory _IndicatorState.verified() => _IndicatorState(
-    bgColor: Colors.green.withValues(alpha: 0.22),
+    bgColor: Colors.green.withValues(alpha: 0.2),
     textColor: Colors.green.shade400,
-    borderColor: Colors.green.withValues(alpha: 0.5),
-    glowColor: Colors.green.withValues(alpha: 0.12),
+    borderColor: Colors.green.withValues(alpha: 0.48),
+    glowColor: Colors.green.withValues(alpha: 0.1),
     icon: Icons.check_rounded,
   );
 
-  factory _IndicatorState.locked() => _IndicatorState(
+  factory _IndicatorState.nativeDsd() => _IndicatorState(
+    bgColor: Colors.teal.withValues(alpha: 0.18),
+    textColor: Colors.teal.shade300,
+    borderColor: Colors.teal.withValues(alpha: 0.4),
+    icon: LucideIcons.audioWaveform,
+  );
+
+  factory _IndicatorState.dop() => _IndicatorState(
+    bgColor: Colors.cyan.withValues(alpha: 0.16),
+    textColor: Colors.cyan.shade300,
+    borderColor: Colors.cyan.withValues(alpha: 0.38),
+    icon: Icons.swap_horiz_rounded,
+  );
+
+  factory _IndicatorState.processed() => _IndicatorState(
     bgColor: Colors.amber.withValues(alpha: 0.18),
     textColor: Colors.amber.shade400,
     borderColor: Colors.amber.withValues(alpha: 0.4),
     glowColor: Colors.amber.withValues(alpha: 0.08),
-    icon: Icons.lock_rounded,
+    icon: LucideIcons.audioWaveform,
   );
 
   factory _IndicatorState.standard() => _IndicatorState(
-    bgColor: Colors.white.withValues(alpha: 0.2),
-    textColor: Colors.white,
+    bgColor: Colors.white.withValues(alpha: 0.14),
+    textColor: Colors.white.withValues(alpha: 0.82),
+    borderColor: Colors.white.withValues(alpha: 0.22),
+    icon: Icons.music_note_rounded,
+  );
+
+  factory _IndicatorState.route({required bool directUsb}) => _IndicatorState(
+    bgColor: Colors.white.withValues(alpha: 0.14),
+    textColor: Colors.white.withValues(alpha: 0.86),
+    borderColor: Colors.white.withValues(alpha: 0.24),
+    icon: directUsb ? Icons.usb_rounded : Icons.alt_route_rounded,
   );
 }
 

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flick/features/player/widgets/bit_perfect_indicator.dart';
 import 'package:flick/models/audio_output_diagnostics.dart';
 import 'package:flick/l10n/english_l10n.dart';
 
@@ -38,8 +39,7 @@ class _BitPerfectCapsuleState extends State<BitPerfectCapsule>
 
   _CapsulePhase _phase = _CapsulePhase.hidden;
 
-  bool get _isVerified =>
-      widget.diagnostics.capabilityFlags.supportsVerifiedBitPerfect == true;
+  bool get _isVerified => BitPerfectIndicator.isVerified(widget.diagnostics);
 
   @override
   void initState() {
@@ -50,9 +50,10 @@ class _BitPerfectCapsuleState extends State<BitPerfectCapsule>
       duration: const Duration(milliseconds: 2000),
     );
 
-    _pixelBuildAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic),
-    );
+    _pixelBuildAnimation = Tween<double>(
+      begin: 0.0,
+      end: 1.0,
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic));
 
     _controller.addStatusListener(_onAnimationStatus);
 
@@ -65,9 +66,7 @@ class _BitPerfectCapsuleState extends State<BitPerfectCapsule>
   @override
   void didUpdateWidget(covariant BitPerfectCapsule oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final wasVerified = oldWidget.diagnostics.capabilityFlags
-        .supportsVerifiedBitPerfect ==
-        true;
+    final wasVerified = BitPerfectIndicator.isVerified(oldWidget.diagnostics);
 
     if (wasVerified && !_isVerified) {
       _phase = _CapsulePhase.exiting;
