@@ -1611,6 +1611,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get fileInfoStacked => 'Empilé';
 
   @override
+  String get fileInfoStackedFlipped => 'Empilé (inversé)';
+
+  @override
   String get fileInfoInline => 'En ligne';
 
   @override

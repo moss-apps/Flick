@@ -1609,6 +1609,9 @@ class AppLocalizationsTl extends AppLocalizations {
   String get fileInfoStacked => 'Naka-stack';
 
   @override
+  String get fileInfoStackedFlipped => 'Naka-stack (baligtad)';
+
+  @override
   String get fileInfoInline => 'Naka-inline';
 
   @override

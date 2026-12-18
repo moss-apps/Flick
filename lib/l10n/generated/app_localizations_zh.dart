@@ -1469,6 +1469,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get fileInfoStacked => '堆叠';
 
   @override
+  String get fileInfoStackedFlipped => '堆叠（反转）';
+
+  @override
   String get fileInfoInline => '单行';
 
   @override

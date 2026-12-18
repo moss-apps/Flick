@@ -472,6 +472,7 @@
   "processedBadge": "已处理",
   "fileInfoLayout": "文件信息布局",
   "fileInfoStacked": "堆叠",
+  "fileInfoStackedFlipped": "堆叠（反转）",
   "fileInfoInline": "单行",
   "fileBadgeSize": "徽章大小",
   "formatBadge": "格式徽章",

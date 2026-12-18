@@ -232,6 +232,13 @@ void main() {
         mode,
         landscape,
         defaults.copyWith(
+          fileInfoArrangement: PlayerFileInfoArrangement.stackedFlipped,
+        ),
+      );
+      await notifier.setPlayerLayoutProfile(
+        mode,
+        portrait,
+        defaults.copyWith(
           fileInfoArrangement: PlayerFileInfoArrangement.inline,
         ),
       );
@@ -241,11 +248,11 @@ void main() {
       final prefs = restored.read(appPreferencesProvider);
       expect(
         prefs.playerLayoutProfileFor(mode, portrait).fileInfoArrangement,
-        PlayerFileInfoArrangement.stacked,
+        PlayerFileInfoArrangement.inline,
       );
       expect(
         prefs.playerLayoutProfileFor(mode, landscape).fileInfoArrangement,
-        PlayerFileInfoArrangement.inline,
+        PlayerFileInfoArrangement.stackedFlipped,
       );
     },
   );

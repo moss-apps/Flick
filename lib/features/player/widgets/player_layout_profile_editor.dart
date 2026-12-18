@@ -278,6 +278,10 @@ class PlayerLayoutProfileEditor extends StatelessWidget {
           profile.fileInfoArrangement,
           [
             (PlayerFileInfoArrangement.stacked, l10n.fileInfoStacked),
+            (
+              PlayerFileInfoArrangement.stackedFlipped,
+              l10n.fileInfoStackedFlipped,
+            ),
             (PlayerFileInfoArrangement.inline, l10n.fileInfoInline),
           ],
           (value) => _update(profile.copyWith(fileInfoArrangement: value)),
