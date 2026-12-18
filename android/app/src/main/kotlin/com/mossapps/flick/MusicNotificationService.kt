@@ -61,7 +61,7 @@ class MusicNotificationService : Service() {
     private var methodChannel: MethodChannel? = null
     private var isForegroundServiceStarted = false
     private var preparationId = 0
-    private var wakeLock: PowerManager.WakeLock? = null
+    private var playbackWakeLock: PlaybackWakeLock? = null
 
     private var currentTitle: String = "Unknown"
     private var currentArtist: String = "Unknown Artist"
@@ -108,6 +108,7 @@ class MusicNotificationService : Service() {
                     isPlaying = !isPlaying
                     val notification = buildNotification()
                     notificationManager.notify(NOTIFICATION_ID, notification)
+                    updateWakeLock()
                     android.util.Log.d("MusicNotification", "Optimistically updated to isPlaying=$isPlaying")
                 }
                 ACTION_NEXT -> {
@@ -121,6 +122,10 @@ class MusicNotificationService : Service() {
                 ACTION_STOP -> {
                     android.util.Log.d("MusicNotification", "Stop action triggered")
                     sendCommandToFlutter("stop")
+                    isPlaying = false
+                    val notification = buildNotification()
+                    notificationManager.notify(NOTIFICATION_ID, notification)
+                    updateWakeLock()
                 }
                 ACTION_SHUFFLE -> {
                     android.util.Log.d("MusicNotification", "Shuffle action triggered")
@@ -368,10 +373,7 @@ class MusicNotificationService : Service() {
             unregisterReceiver(noisyReceiver)
         } catch (e: Exception) {
         }
-        if (wakeLock?.isHeld == true) {
-            wakeLock?.release()
-        }
-        wakeLock = null
+        releaseWakeLock()
         if (DacVolumeKeys.onChange === dacVolumeListener) DacVolumeKeys.onChange = null
         detachCastVolume()
         detachDacVolume()
@@ -400,10 +402,7 @@ class MusicNotificationService : Service() {
         } catch (_: Exception) {
         }
 
-        if (wakeLock?.isHeld == true) {
-            wakeLock?.release()
-        }
-        wakeLock = null
+        releaseWakeLock()
 
         try {
             FlutterEngineCache.getInstance().remove("main_engine")
@@ -633,31 +632,70 @@ class MusicNotificationService : Service() {
     }
 
     private fun updateWakeLock() {
-        val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
-        if (pm == null) {
+        val controller = playbackWakeLock() ?: run {
             android.util.Log.w("MusicNotification", "[WakeLock] PowerManager unavailable")
             return
         }
+        controller.update(isPlaying)
+    }
 
-        if (isPlaying) {
-            if (wakeLock == null) {
-                wakeLock = pm.newWakeLock(
+    private fun releaseWakeLock() {
+        playbackWakeLock?.release()
+        playbackWakeLock = null
+    }
+
+    private fun playbackWakeLock(): PlaybackWakeLock? {
+        playbackWakeLock?.let { return it }
+        val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return null
+        val handle = object : PlaybackWakeLockHandle {
+            private var lock: PowerManager.WakeLock? = null
+
+            override val isHeld: Boolean
+                get() = lock?.isHeld == true
+
+            override fun acquire(timeoutMillis: Long) {
+                val wakeLock = lock ?: pm.newWakeLock(
                     PowerManager.PARTIAL_WAKE_LOCK,
                     "Flick:audio_playback"
                 ).apply {
                     setReferenceCounted(false)
+                }.also { lock = it }
+                wakeLock.acquire(timeoutMillis)
+            }
+
+            override fun renew(timeoutMillis: Long) {
+                val wakeLock = lock
+                if (wakeLock == null) {
+                    acquire(timeoutMillis)
+                } else {
+                    // Non-reference-counted acquire() refreshes the timeout.
+                    wakeLock.acquire(timeoutMillis)
                 }
             }
-            if (wakeLock?.isHeld != true) {
-                wakeLock?.acquire(/* 1 hour max, auto-renewed on each notification update */)
-                android.util.Log.d("MusicNotification", "[WakeLock] Acquired PARTIAL_WAKE_LOCK")
-            }
-        } else {
-            if (wakeLock?.isHeld == true) {
-                wakeLock?.release()
-                android.util.Log.d("MusicNotification", "[WakeLock] Released PARTIAL_WAKE_LOCK")
+
+            override fun release() {
+                val wakeLock = lock
+                if (wakeLock?.isHeld == true) wakeLock.release()
             }
         }
+        val handler = Handler(Looper.getMainLooper())
+        val controller = PlaybackWakeLock(
+            handle = handle,
+            scheduleRenewal = { delayMillis, action ->
+                val runnable = Runnable { action() }
+                handler.postDelayed(runnable, delayMillis)
+                object : WakeLockRenewal {
+                    override fun cancel() {
+                        handler.removeCallbacks(runnable)
+                    }
+                }
+            },
+            log = { message ->
+                android.util.Log.d("MusicNotification", "[WakeLock] $message")
+            },
+        )
+        playbackWakeLock = controller
+        return controller
     }
 
     private fun syncAudioFocusState() {
