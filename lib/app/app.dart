@@ -704,6 +704,9 @@ class _MainShellState extends ConsumerState<MainShell>
     if (state == AppLifecycleState.resumed) {
       _startIdleTimer();
       unawaited(ref.read(playerServiceProvider).onAppResumed());
+      // One on-demand enumeration on resume; while visible, USB broadcasts
+      // drive updates and there is no periodic polling.
+      ref.invalidate(uac2DevicesProvider);
       ref.read(updateCheckProvider.notifier).refreshIfOnline();
       ref.read(lastFmScrobbleQueueProvider).flush().catchError((e) {
         devLog('[LastFm] queue flush on resume failed: $e');

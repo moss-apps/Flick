@@ -48,7 +48,7 @@ class CastingService {
   CastDevice? _activeDevice;
   Song? _currentSong;
   Timer? _pollTimer;
-  Timer? _discoverCooldown;
+  Future<void>? _discoverInFlight;
   StreamSubscription<Map<String, dynamic>>? _ccEventsSub;
   bool _wasPlayingBeforeCast = false;
   bool _tearingDown = false;
@@ -58,7 +58,22 @@ class CastingService {
   CastDevice? get activeDevice => _activeDevice;
   Song? get currentSong => _currentSong;
 
-  Future<void> discover({Duration timeout = const Duration(seconds: 4)}) async {
+  /// Discover cast targets on demand (picker opened or manual refresh).
+  ///
+  /// Discovery never runs on a timer: overlapping requests share the
+  /// in-flight scan instead of starting a second network sweep.
+  Future<void> discover({Duration timeout = const Duration(seconds: 4)}) {
+    final inFlight = _discoverInFlight;
+    if (inFlight != null) return inFlight;
+    late final Future<void> tracked;
+    tracked = _discoverInternal(timeout: timeout).whenComplete(() {
+      if (identical(_discoverInFlight, tracked)) _discoverInFlight = null;
+    });
+    _discoverInFlight = tracked;
+    return tracked;
+  }
+
+  Future<void> _discoverInternal({required Duration timeout}) async {
     isDiscoveringNotifier.value = true;
     try {
       final results = await Future.wait<dynamic>([
@@ -72,20 +87,6 @@ class CastingService {
     } finally {
       isDiscoveringNotifier.value = false;
     }
-  }
-
-  void startContinuousDiscovery() {
-    if (_discoverCooldown != null) return;
-    discover();
-    _discoverCooldown = Timer.periodic(
-      const Duration(seconds: 10),
-      (_) => discover(),
-    );
-  }
-
-  void stopContinuousDiscovery() {
-    _discoverCooldown?.cancel();
-    _discoverCooldown = null;
   }
 
   Future<void> connect(CastDevice device) async {
