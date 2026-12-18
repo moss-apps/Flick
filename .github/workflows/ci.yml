@@ -129,3 +129,13 @@ jobs:
 
       - name: flutter test
         run: flutter test
+
+  tool-tests:
+    name: Tooling tests (Python)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: APK size reporter tests
+        run: python3 -m unittest discover -s tool/tests -v
