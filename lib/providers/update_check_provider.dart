@@ -8,6 +8,7 @@ import 'package:in_app_update/in_app_update.dart';
 
 import '../core/constants/app_constants.dart';
 import '../models/update_channel.dart';
+import '../services/build_info_service.dart';
 import '../services/github_release_service.dart';
 import 'connectivity_provider.dart';
 import 'package:flick/l10n/l10n.dart';
@@ -236,7 +237,12 @@ class UpdateCheckNotifier extends Notifier<UpdateCheckState> {
         throw const FormatException();
       }
 
-      final updates = GitHubReleaseService.selectUpdates(data, kAppVersion);
+      final supportedAbis = await BuildInfoService().getSupportedAbis();
+      final updates = GitHubReleaseService.selectUpdates(
+        data,
+        kAppVersion,
+        supportedAbis: supportedAbis,
+      );
 
       state = state.copyWith(
         isChecking: false,

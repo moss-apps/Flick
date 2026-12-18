@@ -90,3 +90,10 @@ notify = "8.2"
 
 [dev-dependencies]
 hound = "3.5"
+
+# Optimize release builds for size/code layout. Do not set `strip` here:
+# Android's packaging step strips the library, so keep the unstripped Rust
+# build output for native crash symbolication (see docs/RELEASING.md).
+[profile.release]
+lto = "thin"
+codegen-units = 1

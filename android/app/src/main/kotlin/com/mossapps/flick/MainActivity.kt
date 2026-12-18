@@ -1372,6 +1372,7 @@ class MainActivity: FlutterActivity() {
             when (call.method) {
                 "getProcessExitInfo" -> result.success(getProcessExitInfo())
                 "getBuildFlavor" -> result.success(BuildConfig.FLAVOR)
+                "getSupportedAbis" -> result.success(android.os.Build.SUPPORTED_ABIS.toList())
                 else -> result.notImplemented()
             }
         }

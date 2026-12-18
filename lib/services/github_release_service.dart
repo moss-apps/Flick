@@ -132,10 +132,16 @@ class GitHubReleaseService {
 
   /// Picks the newest stable and pre-release builds newer than
   /// [currentVersion]. Releases without an attached APK are ignored.
+  ///
+  /// When [supportedAbis] is supplied, arm64-capable devices prefer the
+  /// arm64-only APK and everything else falls back to the universal APK. A
+  /// null or empty set is treated like an unknown ABI and selects only the
+  /// universal APK.
   static LatestReleaseUpdates selectUpdates(
     List<dynamic> releases,
-    String currentVersion,
-  ) {
+    String currentVersion, {
+    Set<String>? supportedAbis,
+  }) {
     final current = SemVer.tryParse(currentVersion);
     if (current == null) return const LatestReleaseUpdates();
 
@@ -154,7 +160,7 @@ class GitHubReleaseService {
       final version = SemVer.tryParse(tag);
       if (version == null || version.compareTo(current) <= 0) continue;
 
-      final asset = _selectApkAsset(release['assets']);
+      final asset = _selectApkAsset(release['assets'], supportedAbis);
       if (asset == null) continue;
 
       final isPrerelease =
@@ -192,7 +198,10 @@ class GitHubReleaseService {
     return LatestReleaseUpdates(stable: stable, beta: beta);
   }
 
-  static Map<String, dynamic>? _selectApkAsset(dynamic assets) {
+  static Map<String, dynamic>? _selectApkAsset(
+    dynamic assets,
+    Set<String>? supportedAbis,
+  ) {
     if (assets is! List) return null;
 
     final candidates = <Map<String, dynamic>>[];
@@ -208,10 +217,75 @@ class GitHubReleaseService {
     }
 
     if (candidates.isEmpty) return null;
-    for (final candidate in candidates) {
-      final name = candidate['name'] as String;
-      if (name.toLowerCase().contains('full')) return candidate;
+
+    final arm64Candidates = candidates
+        .where((asset) => _isArm64OnlyName(asset['name'] as String))
+        .toList();
+    final universalCandidates = candidates.where((asset) {
+      final name = asset['name'] as String;
+      return !_isArm64OnlyName(name) && _isUniversalOrFullName(name);
+    }).toList();
+
+    final arm64Device =
+        supportedAbis != null &&
+        supportedAbis.any((abi) {
+          final normalized = abi.toLowerCase();
+          return normalized == 'arm64-v8a' || normalized == 'aarch64';
+        });
+
+    if (arm64Device) {
+      final arm64 = _pickDeterministic(arm64Candidates);
+      if (arm64 != null) return arm64;
+      final universal = _pickUniversal(universalCandidates);
+      if (universal != null) return universal;
+    } else {
+      final universal = _pickUniversal(universalCandidates);
+      if (universal != null) return universal;
+      // A release that only ships an explicit arm64-only APK must not be
+      // offered to devices (or callers) that cannot use it.
+      if (arm64Candidates.isNotEmpty) return null;
     }
-    return candidates.first;
+
+    if (supportedAbis == null || supportedAbis.isEmpty) return null;
+    return _pickDeterministic(candidates);
+  }
+
+  static Map<String, dynamic>? _pickUniversal(
+    List<Map<String, dynamic>> candidates,
+  ) {
+    if (candidates.isEmpty) return null;
+    final sorted = [...candidates]
+      ..sort((a, b) {
+        final aName = (a['name'] as String).toLowerCase();
+        final bName = (b['name'] as String).toLowerCase();
+        final aFull = aName.contains('full') ? 0 : 1;
+        final bFull = bName.contains('full') ? 0 : 1;
+        final byKind = aFull.compareTo(bFull);
+        return byKind != 0 ? byKind : aName.compareTo(bName);
+      });
+    return sorted.first;
+  }
+
+  static Map<String, dynamic>? _pickDeterministic(
+    List<Map<String, dynamic>> candidates,
+  ) {
+    if (candidates.isEmpty) return null;
+    final sorted = [...candidates]
+      ..sort(
+        (a, b) => (a['name'] as String).toLowerCase().compareTo(
+          (b['name'] as String).toLowerCase(),
+        ),
+      );
+    return sorted.first;
+  }
+
+  static bool _isArm64OnlyName(String name) {
+    final lower = name.toLowerCase();
+    return lower.contains('arm64') || lower.contains('aarch64');
+  }
+
+  static bool _isUniversalOrFullName(String name) {
+    final lower = name.toLowerCase();
+    return lower.contains('universal') || lower.contains('full');
   }
 }

@@ -146,5 +146,101 @@ void main() {
         'https://example.com/flick_0.24.0-release-official-full.apk',
       );
     });
+
+    List<Map<String, dynamic>> splitAssets() => [
+      _apk('flick_0.24.0-official-full-universal.apk'),
+      _apk('flick_0.24.0-official-arm64-v8a.apk'),
+    ];
+
+    test('prefers the arm64 APK on arm64 devices regardless of order', () {
+      for (final assets in [splitAssets(), splitAssets().reversed.toList()]) {
+        final updates = GitHubReleaseService.selectUpdates(
+          [_release(tag: '0.24.0', assets: assets)],
+          '0.23.3',
+          supportedAbis: {'arm64-v8a', 'armeabi-v7a', 'armeabi'},
+        );
+
+        expect(
+          updates.stable?.downloadUrl,
+          'https://example.com/flick_0.24.0-official-arm64-v8a.apk',
+        );
+      }
+    });
+
+    test('falls back to the universal APK when arm64 is missing', () {
+      final updates = GitHubReleaseService.selectUpdates(
+        [
+          _release(
+            tag: '0.24.0',
+            assets: [_apk('flick_0.24.0-official-full-universal.apk')],
+          ),
+        ],
+        '0.23.3',
+        supportedAbis: {'arm64-v8a'},
+      );
+
+      expect(
+        updates.stable?.downloadUrl,
+        'https://example.com/flick_0.24.0-official-full-universal.apk',
+      );
+    });
+
+    test('uses the universal APK on non-arm64 devices', () {
+      final updates = GitHubReleaseService.selectUpdates(
+        [_release(tag: '0.24.0', assets: splitAssets().reversed.toList())],
+        '0.23.3',
+        supportedAbis: {'x86_64', 'armeabi-v7a'},
+      );
+
+      expect(
+        updates.stable?.downloadUrl,
+        'https://example.com/flick_0.24.0-official-full-universal.apk',
+      );
+    });
+
+    test('uses the universal APK when ABI detection fails', () {
+      final updates = GitHubReleaseService.selectUpdates([
+        _release(tag: '0.24.0', assets: splitAssets()),
+      ], '0.23.3');
+
+      expect(
+        updates.stable?.downloadUrl,
+        'https://example.com/flick_0.24.0-official-full-universal.apk',
+      );
+    });
+
+    test('keeps legacy single full APKs selectable', () {
+      final updates = GitHubReleaseService.selectUpdates(
+        [
+          _release(
+            tag: '0.24.0',
+            assets: [_apk('flick_0.24.0-release-official-full.apk')],
+          ),
+        ],
+        '0.23.3',
+        supportedAbis: {'arm64-v8a'},
+      );
+
+      expect(
+        updates.stable?.downloadUrl,
+        'https://example.com/flick_0.24.0-release-official-full.apk',
+      );
+    });
+
+    test('does not offer arm64-only releases to unsupported devices', () {
+      final updates = GitHubReleaseService.selectUpdates(
+        [
+          _release(
+            tag: '0.24.0',
+            assets: [_apk('flick_0.24.0-official-arm64-v8a.apk')],
+          ),
+        ],
+        '0.23.3',
+        supportedAbis: {'armeabi-v7a'},
+      );
+
+      expect(updates.hasUpdates, isFalse);
+      expect(updates.stable, isNull);
+    });
   });
 }
