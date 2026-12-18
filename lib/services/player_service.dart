@@ -531,6 +531,16 @@ bool shouldLogAudioPathTransition({
       logsInWindow < _audioPathTransitionLogMaxPerWindow;
 }
 
+/// Progress-only notification refresh cadence. Track/play/pause/seek/artwork
+/// changes still update the notification immediately. Screen-off/background
+/// playback uses a slower cadence so the background progress poll is not
+/// echoed to the notification service every 2 seconds.
+@visibleForTesting
+Duration notificationProgressIntervalForVisibility(bool appVisible) =>
+    appVisible
+        ? const Duration(seconds: 2)
+        : const Duration(seconds: 5);
+
 @visibleForTesting
 bool shouldSyncNotificationForRepeatOneLoop({
   required LoopMode loopMode,
@@ -1716,6 +1726,7 @@ class PlayerService {
   Future<void> onAppPaused() async {
     if (!Platform.isAndroid) return;
     _appInForeground = false;
+    _rustAudioService.setAppVisible(false);
     final enabled = await _appPreferencesService.getFloatingPlayerEnabled();
     if (!enabled) return;
     await _activateFloatingPlayer();
@@ -1723,6 +1734,7 @@ class PlayerService {
 
   Future<void> onAppResumed() async {
     _appInForeground = true;
+    _rustAudioService.setAppVisible(true);
     if (_floatingPlayerActive) {
       await _deactivateFloatingPlayer();
     }
@@ -4866,7 +4878,8 @@ class PlayerService {
       final now = DateTime.now();
       if (currentSongNotifier.value != null &&
           isPlayingNotifier.value &&
-          now.difference(_lastNotificationUpdate).inSeconds >= 2) {
+          now.difference(_lastNotificationUpdate) >=
+              notificationProgressIntervalForVisibility(_appInForeground)) {
         _lastNotificationUpdate = now;
         _updateNotificationState();
       }

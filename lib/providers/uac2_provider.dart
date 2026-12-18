@@ -18,6 +18,18 @@ final uac2AvailableProvider = Provider<bool>((ref) {
 
 final uac2DevicesProvider = FutureProvider<List<Uac2DeviceInfo>>((ref) async {
   final service = ref.watch(uac2ServiceProvider);
+  // USB attach/detach broadcasts already drive native cache invalidation and
+  // channel events. Refresh the list from those events instead of polling.
+  final attached = service.deviceAttachedEvents.listen(
+    (_) => ref.invalidateSelf(),
+  );
+  final detached = service.deviceDetachedEvents.listen(
+    (_) => ref.invalidateSelf(),
+  );
+  ref.onDispose(() {
+    attached.cancel();
+    detached.cancel();
+  });
   return service.listDevices();
 });
 

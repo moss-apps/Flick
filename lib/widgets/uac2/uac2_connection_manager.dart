@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'package:flick/widgets/common/flick_snackbar.dart';
 import 'package:flutter/material.dart';
 import 'package:flick/core/theme/flick_outline.dart';
@@ -21,27 +20,17 @@ class Uac2ConnectionManager extends ConsumerStatefulWidget {
 }
 
 class _Uac2ConnectionManagerState extends ConsumerState<Uac2ConnectionManager> {
-  Timer? _updateTimer;
   rust_uac2.Uac2ConnectionState? _connectionState;
   bool _autoReconnect = false;
 
   @override
   void initState() {
     super.initState();
-    _startUpdating();
-  }
-
-  @override
-  void dispose() {
-    _updateTimer?.cancel();
-    super.dispose();
-  }
-
-  void _startUpdating() {
-    _updateTimer = Timer.periodic(const Duration(seconds: 2), (_) {
-      _loadConnectionState();
-    });
     _loadConnectionState();
+    ref.listenManual<Uac2DeviceStatus?>(
+      uac2DeviceStatusProvider,
+      (_, _) => _loadConnectionState(),
+    );
   }
 
   Future<void> _loadConnectionState() async {

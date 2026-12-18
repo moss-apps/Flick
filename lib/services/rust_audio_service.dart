@@ -58,6 +58,13 @@ class RustAudioService {
 
   static const _activeEventPollInterval = Duration(milliseconds: 50);
   static const _idleEventPollInterval = Duration(milliseconds: 500);
+  static const _activeProgressPollInterval = Duration(milliseconds: 50);
+  static const _pausedProgressPollInterval = Duration(milliseconds: 250);
+
+  /// While the app is not visible the separate progress and event timers are
+  /// replaced by one shared 500 ms timer (2 callbacks/s), or suspended when
+  /// the engine is paused/idle. Resuming visibility resynchronizes immediately.
+  static const _backgroundPollInterval = Duration(milliseconds: 500);
 
   /// Slow safety net for a dropped `stateChanged` event. Normal state updates
   /// arrive through the event poll; this only rereads the engine after no
@@ -65,15 +72,35 @@ class RustAudioService {
   static const _stateRefreshFallbackInterval = Duration(seconds: 2);
 
   Timer? _progressTimer;
+  Duration? _progressInterval;
   Timer? _eventPollTimer;
   Duration? _eventPollInterval;
+  Timer? _backgroundPollTimer;
   final Stopwatch _stateRefreshClock = Stopwatch();
   bool _initialized = false;
   bool _outputReleased = false;
   bool _highResModeEnabled = false;
+  bool _appVisible = true;
   BigInt? _acceptedPlaybackId;
   bool _repeatOne = false;
   bool _labMode = false;
+
+  /// Whether the app is currently visible to the user (false while backgrounded
+  /// or the screen is off). PlayerService drives this from app lifecycle.
+  bool get appVisible => _appVisible;
+
+  /// Switch between foreground cadence (50 ms progress/event polling) and the
+  /// coalesced screen-off profile. Resuming visibility performs an immediate
+  /// state/progress/event resync before foreground timers restart.
+  void setAppVisible(bool visible) {
+    if (_appVisible == visible) return;
+    _appVisible = visible;
+    if (visible) {
+      _resyncAfterVisibilityChange();
+    } else {
+      _syncPolling();
+    }
+  }
 
   /// Check if native audio engine is available on this platform.
   bool get isNativeAvailable => rust_audio.audioIsNativeAvailable();
@@ -338,7 +365,7 @@ class RustAudioService {
     _outputReleased = false;
     _startProgressUpdates(fast: true);
     _updateState();
-    _syncEventPolling();
+    _syncPolling();
   }
 
   /// Play a remote audio stream directly over HTTP (range-based, no cache
@@ -369,7 +396,7 @@ class RustAudioService {
     _outputReleased = false;
     _startProgressUpdates(fast: true);
     _updateState();
-    _syncEventPolling();
+    _syncPolling();
   }
 
   /// Enable/disable Repeat One at the native engine.
@@ -488,8 +515,7 @@ class RustAudioService {
   void beginLabMode() {
     if (!_initialized) return;
     _labMode = true;
-    _stopProgressUpdates();
-    _stopEventPolling();
+    _cancelAllPollingTimers();
   }
 
   /// Return the engine to the normal player after Listening Lab finishes.
@@ -498,7 +524,7 @@ class RustAudioService {
     _labMode = false;
     if (!_initialized || _outputReleased) return;
     while (rust_audio.audioPollEvent() != null) {}
-    _stopProgressUpdates();
+    _cancelAllPollingTimers();
     _updateState(stopProgressWhenInactive: true);
   }
 
@@ -656,8 +682,7 @@ class RustAudioService {
     final ticket = await rust_audio.audioReleasePausedUsbOutput();
     if (ticket == null) return null;
     _outputReleased = true;
-    _stopProgressUpdates();
-    _stopEventPolling();
+    _cancelAllPollingTimers();
     _acceptedPlaybackId = null;
     return ticket;
   }
@@ -672,8 +697,7 @@ class RustAudioService {
   Future<void> shutdown() async {
     if (!_initialized) return;
 
-    _stopProgressUpdates();
-    _stopEventPolling();
+    _cancelAllPollingTimers();
     _stateRefreshClock
       ..stop()
       ..reset();
@@ -689,22 +713,14 @@ class RustAudioService {
   /// Each tick reads only audioGetProgress(); playback state changes arrive
   /// as audioPollEvent stateChanged events, with a slow fallback refresh.
   void _startProgressUpdates({bool fast = true}) {
-    _stopProgressUpdates();
-
-    // Update progress every 50ms for smooth UI updates when playing
-    // Update slower (250ms) when paused to keep UI in sync without waste
-    final interval = fast
-        ? const Duration(milliseconds: 50)
-        : const Duration(milliseconds: 250);
-    _progressTimer = Timer.periodic(interval, (_) {
-      _updateProgress();
-    });
+    _syncPolling();
   }
 
   /// Stop progress updates.
   void _stopProgressUpdates() {
     _progressTimer?.cancel();
     _progressTimer = null;
+    _progressInterval = null;
   }
 
   /// Update progress from the Rust engine.
@@ -781,12 +797,12 @@ class RustAudioService {
     _updateState(stopProgressWhenInactive: true);
   }
 
-  /// Update the public state and keep the event-poll cadence in sync.
+  /// Update the public state and keep the polling cadence in sync.
   void _setPlaybackState(RustPlaybackState nextState) {
     if (stateNotifier.value != nextState) {
       stateNotifier.value = nextState;
     }
-    _syncEventPolling();
+    _syncPolling();
   }
 
   /// Parse state string to enum.
@@ -805,6 +821,41 @@ class RustAudioService {
       default:
         return RustPlaybackState.idle;
     }
+  }
+
+  bool get _pollingSuspended =>
+      !_initialized || _outputReleased || _labMode;
+
+  @visibleForTesting
+  static bool isPlaybackPipelineActive(RustPlaybackState state) {
+    return switch (state) {
+      RustPlaybackState.playing ||
+      RustPlaybackState.buffering ||
+      RustPlaybackState.crossfading => true,
+      RustPlaybackState.paused ||
+      RustPlaybackState.idle ||
+      RustPlaybackState.stopped => false,
+    };
+  }
+
+  /// Progress polling cadence while the app is visible. Progress polling is
+  /// intentionally skipped for idle/stopped states.
+  @visibleForTesting
+  static Duration? progressPollIntervalForState(RustPlaybackState state) {
+    return switch (state) {
+      RustPlaybackState.playing ||
+      RustPlaybackState.buffering ||
+      RustPlaybackState.crossfading => _activeProgressPollInterval,
+      RustPlaybackState.paused => _pausedProgressPollInterval,
+      RustPlaybackState.idle || RustPlaybackState.stopped => null,
+    };
+  }
+
+  /// Shared progress/event cadence while the app is not visible. Paused and
+  /// idle background playback stop polling entirely (no periodic callbacks).
+  @visibleForTesting
+  static Duration? backgroundPollIntervalForState(RustPlaybackState state) {
+    return isPlaybackPipelineActive(state) ? _backgroundPollInterval : null;
   }
 
   /// Event polling cadence for a playback state.
@@ -826,30 +877,103 @@ class RustAudioService {
 
   /// Start polling for events from the Rust engine.
   void _startEventPolling() {
-    _stopEventPolling();
-    _syncEventPolling();
+    _cancelAllPollingTimers();
+    _syncPolling();
   }
 
-  /// Reschedule event polling when the playback state changes cadence.
-  void _syncEventPolling() {
-    if (!_initialized || _outputReleased || _labMode) return;
+  /// Reconcile all timers with visibility and playback state.
+  void _syncPolling() {
+    if (_pollingSuspended) {
+      _cancelAllPollingTimers();
+      return;
+    }
 
-    final interval = eventPollIntervalForState(stateNotifier.value);
-    if (_eventPollTimer != null && _eventPollInterval == interval) return;
+    if (!_appVisible) {
+      _progressTimer?.cancel();
+      _progressTimer = null;
+      _progressInterval = null;
+      _stopEventTimer();
+      if (isPlaybackPipelineActive(stateNotifier.value)) {
+        _backgroundPollTimer ??= Timer.periodic(
+          _backgroundPollInterval,
+          (_) => _onBackgroundPollTick(),
+        );
+      } else {
+        _stopBackgroundTimer();
+      }
+      return;
+    }
 
-    _eventPollTimer?.cancel();
-    _eventPollInterval = interval;
-    _eventPollTimer = Timer.periodic(interval, (_) {
-      _pollEvents();
-      _refreshStateIfFallbackDue();
+    _stopBackgroundTimer();
+    _syncProgressTimer();
+    if (_eventPollTimer == null ||
+        _eventPollInterval !=
+            eventPollIntervalForState(stateNotifier.value)) {
+      _stopEventTimer();
+      final interval = eventPollIntervalForState(stateNotifier.value);
+      _eventPollInterval = interval;
+      _eventPollTimer = Timer.periodic(interval, (_) {
+        _pollEvents();
+        _refreshStateIfFallbackDue();
+      });
+    }
+  }
+
+  void _syncProgressTimer() {
+    final interval = progressPollIntervalForState(stateNotifier.value);
+    if (interval == null) {
+      _stopProgressUpdates();
+      return;
+    }
+    if (_progressTimer != null && _progressInterval == interval) return;
+    _stopProgressUpdates();
+    _progressInterval = interval;
+    _progressTimer = Timer.periodic(interval, (_) {
+      _updateProgress();
     });
   }
 
-  /// Stop event polling.
-  void _stopEventPolling() {
+  void _onBackgroundPollTick() {
+    if (_pollingSuspended ||
+        _appVisible ||
+        !isPlaybackPipelineActive(stateNotifier.value)) {
+      _syncPolling();
+      return;
+    }
+    _pollEvents();
+    if (isPlaybackPipelineActive(stateNotifier.value)) {
+      _updateProgress();
+    }
+    _refreshStateIfFallbackDue();
+  }
+
+  void _resyncAfterVisibilityChange() {
+    if (_pollingSuspended) {
+      _cancelAllPollingTimers();
+      return;
+    }
+    _stopBackgroundTimer();
+    _updateState(stopProgressWhenInactive: true);
+    _pollEvents();
+    _updateProgress();
+    _syncPolling();
+  }
+
+  void _stopEventTimer() {
     _eventPollTimer?.cancel();
     _eventPollTimer = null;
     _eventPollInterval = null;
+  }
+
+  void _stopBackgroundTimer() {
+    _backgroundPollTimer?.cancel();
+    _backgroundPollTimer = null;
+  }
+
+  void _cancelAllPollingTimers() {
+    _stopProgressUpdates();
+    _stopEventTimer();
+    _stopBackgroundTimer();
   }
 
   /// Poll for events from the Rust engine.
@@ -913,8 +1037,7 @@ class RustAudioService {
 
   /// Dispose resources.
   void dispose() {
-    _stopProgressUpdates();
-    _stopEventPolling();
+    _cancelAllPollingTimers();
     _stateRefreshClock
       ..stop()
       ..reset();

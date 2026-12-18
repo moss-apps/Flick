@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'package:flick/widgets/common/flick_snackbar.dart';
 import 'package:flutter/material.dart';
 import 'package:flick/core/theme/flick_outline.dart';
@@ -8,6 +7,7 @@ import 'package:flick/core/theme/app_colors.dart';
 import 'package:flick/core/theme/adaptive_color_provider.dart';
 import 'package:flick/core/constants/app_constants.dart';
 import 'package:flick/providers/providers.dart';
+import 'package:flick/services/uac2_service.dart';
 import 'package:flick/src/rust/api/uac2_api.dart' as rust_uac2;
 import 'package:flick/l10n/l10n.dart';
 
@@ -20,26 +20,16 @@ class Uac2FallbackManager extends ConsumerStatefulWidget {
 }
 
 class _Uac2FallbackManagerState extends ConsumerState<Uac2FallbackManager> {
-  Timer? _updateTimer;
   rust_uac2.Uac2FallbackInfo? _fallbackInfo;
 
   @override
   void initState() {
     super.initState();
-    _startUpdating();
-  }
-
-  @override
-  void dispose() {
-    _updateTimer?.cancel();
-    super.dispose();
-  }
-
-  void _startUpdating() {
-    _updateTimer = Timer.periodic(const Duration(seconds: 2), (_) {
-      _loadFallbackInfo();
-    });
     _loadFallbackInfo();
+    ref.listenManual<Uac2DeviceStatus?>(
+      uac2DeviceStatusProvider,
+      (_, _) => _loadFallbackInfo(),
+    );
   }
 
   Future<void> _loadFallbackInfo() async {

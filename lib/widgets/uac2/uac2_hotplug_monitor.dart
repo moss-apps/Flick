@@ -16,46 +16,49 @@ class Uac2HotplugMonitor extends ConsumerStatefulWidget {
 }
 
 class _Uac2HotplugMonitorState extends ConsumerState<Uac2HotplugMonitor> {
-  Timer? _pollTimer;
-  int _lastDeviceCount = 0;
+  StreamSubscription<void>? _attachSubscription;
+  StreamSubscription<String?>? _detachSubscription;
+  Timer? _hideTimer;
+  bool _lastEventConnected = false;
   String? _lastEventMessage;
   DateTime? _lastEventTime;
 
   @override
   void initState() {
     super.initState();
-    _startPolling();
+    final service = ref.read(uac2ServiceProvider);
+    _attachSubscription = service.deviceAttachedEvents.listen((_) {
+      _showEvent(connected: true);
+    });
+    _detachSubscription = service.deviceDetachedEvents.listen((_) {
+      _showEvent(connected: false);
+    });
   }
 
   @override
   void dispose() {
-    _pollTimer?.cancel();
+    _attachSubscription?.cancel();
+    _detachSubscription?.cancel();
+    _hideTimer?.cancel();
     super.dispose();
   }
 
-  void _startPolling() {
-    _pollTimer = Timer.periodic(const Duration(seconds: 2), (_) {
-      _checkDevices();
+  void _showEvent({required bool connected}) {
+    if (!mounted) return;
+    _hideTimer?.cancel();
+    setState(() {
+      _lastEventConnected = connected;
+      _lastEventMessage = connected
+          ? l10n.deviceConnected
+          : l10n.deviceDisconnected;
+      _lastEventTime = DateTime.now();
     });
-  }
-
-  Future<void> _checkDevices() async {
-    final devicesAsync = ref.read(uac2DevicesProvider);
-    devicesAsync.whenData((devices) {
-      if (devices.length != _lastDeviceCount) {
-        final isConnected = devices.length > _lastDeviceCount;
-        setState(() {
-          _lastEventMessage = isConnected
-              ? l10n.deviceConnected
-              : l10n.deviceDisconnected;
-          _lastEventTime = DateTime.now();
-          _lastDeviceCount = devices.length;
-        });
-
-        if (isConnected) {
-          ref.invalidate(uac2DevicesProvider);
-        }
-      }
+    _hideTimer = Timer(const Duration(seconds: 5), () {
+      if (!mounted) return;
+      setState(() {
+        _lastEventMessage = null;
+        _lastEventTime = null;
+      });
     });
   }
 
@@ -70,7 +73,7 @@ class _Uac2HotplugMonitorState extends ConsumerState<Uac2HotplugMonitor> {
       return const SizedBox.shrink();
     }
 
-    final isConnected = _lastEventMessage!.contains('connected');
+    final isConnected = _lastEventConnected;
 
     return Container(
       margin: const EdgeInsets.only(bottom: AppConstants.spacingMd),

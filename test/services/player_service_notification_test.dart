@@ -46,6 +46,22 @@ void main() {
     },
   );
 
+  group('notificationProgressIntervalForVisibility', () {
+    test('keeps 2s progress updates while the app is visible', () {
+      expect(
+        notificationProgressIntervalForVisibility(true),
+        const Duration(seconds: 2),
+      );
+    });
+
+    test('slows progress updates to 5s while backgrounded or screen-off', () {
+      expect(
+        notificationProgressIntervalForVisibility(false),
+        const Duration(seconds: 5),
+      );
+    });
+  });
+
   group('shouldSyncNotificationForRepeatOneLoop', () {
     test('returns true when repeat-one wraps from the end to the start', () {
       expect(
