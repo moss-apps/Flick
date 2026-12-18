@@ -273,6 +273,15 @@ class PlayerLayoutProfileEditor extends StatelessWidget {
           profile.showFileInfo,
           (value) => _update(profile.copyWith(showFileInfo: value)),
         ),
+        _choiceRow<PlayerFileInfoArrangement>(
+          l10n.fileInfoLayout,
+          profile.fileInfoArrangement,
+          [
+            (PlayerFileInfoArrangement.stacked, l10n.fileInfoStacked),
+            (PlayerFileInfoArrangement.inline, l10n.fileInfoInline),
+          ],
+          (value) => _update(profile.copyWith(fileInfoArrangement: value)),
+        ),
         if (inlineActionChips) ...[
           _slotChips(
             l10n.leftTop,
@@ -345,7 +354,7 @@ class PlayerLayoutProfileEditor extends StatelessWidget {
           (value) => _update(profile.copyWith(actionSpacing: value)),
         ),
         _sliderRow(
-          'Badge size',
+          l10n.fileBadgeSize,
           profile.fileBadgeScale,
           0.6,
           1.5,
@@ -354,17 +363,17 @@ class PlayerLayoutProfileEditor extends StatelessWidget {
           (value) => _update(profile.copyWith(fileBadgeScale: value)),
         ),
         _toggleRow(
-          'Format badge',
+          l10n.formatBadge,
           profile.showFileTypeBadge,
           (value) => _update(profile.copyWith(showFileTypeBadge: value)),
         ),
         _toggleRow(
-          'Rate badge',
+          l10n.rateBadge,
           profile.showRateBadge,
           (value) => _update(profile.copyWith(showRateBadge: value)),
         ),
         _toggleRow(
-          'Audio path badge',
+          l10n.playbackStatusBadge,
           profile.showQualityBadge,
           (value) => _update(profile.copyWith(showQualityBadge: value)),
         ),

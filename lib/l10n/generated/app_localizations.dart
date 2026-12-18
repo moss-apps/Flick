@@ -2719,6 +2719,60 @@ abstract class AppLocalizations {
   /// **'BIT-PERFECT'**
   String get bitPerfect;
 
+  /// Compact player playback status badge for verified bit-perfect output
+  ///
+  /// In en, this message translates to:
+  /// **'Bit-Perfect'**
+  String get bitPerfectBadge;
+
+  /// Compact player playback status badge for active resampling or DSD-to-PCM conversion
+  ///
+  /// In en, this message translates to:
+  /// **'Processed'**
+  String get processedBadge;
+
+  /// File info layout
+  ///
+  /// In en, this message translates to:
+  /// **'File info layout'**
+  String get fileInfoLayout;
+
+  /// Stacked
+  ///
+  /// In en, this message translates to:
+  /// **'Stacked'**
+  String get fileInfoStacked;
+
+  /// Inline
+  ///
+  /// In en, this message translates to:
+  /// **'Inline'**
+  String get fileInfoInline;
+
+  /// Badge size
+  ///
+  /// In en, this message translates to:
+  /// **'Badge size'**
+  String get fileBadgeSize;
+
+  /// Format badge
+  ///
+  /// In en, this message translates to:
+  /// **'Format badge'**
+  String get formatBadge;
+
+  /// Rate badge
+  ///
+  /// In en, this message translates to:
+  /// **'Rate badge'**
+  String get rateBadge;
+
+  /// Playback status
+  ///
+  /// In en, this message translates to:
+  /// **'Playback status'**
+  String get playbackStatusBadge;
+
   /// lib/features/player/widgets/bit_perfect_indicator.dart:420
   ///
   /// In en, this message translates to:

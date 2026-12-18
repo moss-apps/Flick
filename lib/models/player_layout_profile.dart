@@ -25,6 +25,9 @@ enum PlayerDurationFormatMode { auto, compact, alwaysHours }
 
 enum PlayerControlsAlignment { adaptive, left, center, right, spread }
 
+/// Arrangement of the file format, rate and playback status in the player action row.
+enum PlayerFileInfoArrangement { stacked, inline }
+
 /// Customization for one player style in one orientation.
 ///
 /// A profile is deliberately self-contained: the full player resolves the
@@ -66,6 +69,7 @@ class PlayerLayoutProfile {
   final bool showFileTypeBadge;
   final bool showRateBadge;
   final bool showQualityBadge;
+  final PlayerFileInfoArrangement fileInfoArrangement;
 
   final double progressWidthScale;
   final double timeTextScale;
@@ -116,6 +120,7 @@ class PlayerLayoutProfile {
     this.showFileTypeBadge = true,
     this.showRateBadge = true,
     this.showQualityBadge = true,
+    this.fileInfoArrangement = PlayerFileInfoArrangement.stacked,
     this.progressWidthScale = 1.0,
     this.timeTextScale = 1.0,
     this.timeMode = PlayerTimeMode.elapsedTotal,
@@ -240,6 +245,7 @@ class PlayerLayoutProfile {
     bool? showFileTypeBadge,
     bool? showRateBadge,
     bool? showQualityBadge,
+    PlayerFileInfoArrangement? fileInfoArrangement,
     double? progressWidthScale,
     double? timeTextScale,
     PlayerTimeMode? timeMode,
@@ -287,6 +293,7 @@ class PlayerLayoutProfile {
       'showFileTypeBadge': ?showFileTypeBadge,
       'showRateBadge': ?showRateBadge,
       'showQualityBadge': ?showQualityBadge,
+      'fileInfoArrangement': ?fileInfoArrangement?.name,
       'progressWidthScale': ?progressWidthScale,
       'timeTextScale': ?timeTextScale,
       'timeMode': ?timeMode?.name,
@@ -336,6 +343,7 @@ class PlayerLayoutProfile {
     'showFileTypeBadge': showFileTypeBadge,
     'showRateBadge': showRateBadge,
     'showQualityBadge': showQualityBadge,
+    'fileInfoArrangement': fileInfoArrangement.name,
     'progressWidthScale': progressWidthScale,
     'timeTextScale': timeTextScale,
     'timeMode': timeMode.name,
@@ -440,6 +448,11 @@ class PlayerLayoutProfile {
       showFileTypeBadge: flag('showFileTypeBadge', true),
       showRateBadge: flag('showRateBadge', true),
       showQualityBadge: flag('showQualityBadge', true),
+      fileInfoArrangement: choice(
+        'fileInfoArrangement',
+        PlayerFileInfoArrangement.values,
+        PlayerFileInfoArrangement.stacked,
+      ),
       progressWidthScale: number('progressWidthScale', 1.0, 0.35, 1.0),
       timeTextScale: number('timeTextScale', 1.0, 0.6, 1.8),
       timeMode: choice(

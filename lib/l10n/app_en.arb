@@ -1532,6 +1532,28 @@
   "@bitPerfect": {
     "description": "lib/features/player/widgets/bit_perfect_capsule.dart:144"
   },
+  "bitPerfectBadge": "Bit-Perfect",
+  "@bitPerfectBadge": {
+    "description": "Compact player playback status badge for verified bit-perfect output"
+  },
+  "processedBadge": "Processed",
+  "@processedBadge": {
+    "description": "Compact player playback status badge for active resampling or DSD-to-PCM conversion"
+  },
+  "fileInfoLayout": "File info layout",
+  "@fileInfoLayout": {"description": "File info layout"},
+  "fileInfoStacked": "Stacked",
+  "@fileInfoStacked": {"description": "Stacked"},
+  "fileInfoInline": "Inline",
+  "@fileInfoInline": {"description": "Inline"},
+  "fileBadgeSize": "Badge size",
+  "@fileBadgeSize": {"description": "Badge size"},
+  "formatBadge": "Format badge",
+  "@formatBadge": {"description": "Format badge"},
+  "rateBadge": "Rate badge",
+  "@rateBadge": {"description": "Rate badge"},
+  "playbackStatusBadge": "Playback status",
+  "@playbackStatusBadge": {"description": "Playback status"},
   "bitPerfect2": "Bit-perfect mode",
   "@bitPerfect2": {
     "description": "lib/features/player/widgets/bit_perfect_indicator.dart:420"

@@ -526,7 +526,9 @@ class SongStage extends ConsumerWidget {
     final providers = ProviderScope.containerOf(context);
     final diagnostics = providers.read(audioOutputDiagnosticsProvider);
     final prefs = providers.read(appPreferencesProvider);
-    if (diagnostics == null || !prefs.replaceAlbumWithBitPerfectCapsule) {
+    if (diagnostics == null ||
+        !prefs.replaceAlbumWithBitPerfectCapsule ||
+        !BitPerfectIndicator.isVerified(diagnostics)) {
       return const SizedBox.shrink();
     }
     return Padding(
@@ -1046,7 +1048,8 @@ class SongStage extends ConsumerWidget {
     ).read(appPreferencesProvider);
     final hasAlbum = song.album != null && song.album!.trim().isNotEmpty;
     final showCapsule =
-        appPrefs.replaceAlbumWithBitPerfectCapsule && diagnostics != null;
+        appPrefs.replaceAlbumWithBitPerfectCapsule &&
+        BitPerfectIndicator.isVerified(diagnostics);
     return profile.showAlbum && (hasAlbum || showCapsule);
   }
 
@@ -1122,7 +1125,8 @@ class SongStage extends ConsumerWidget {
               width,
             )
           : 0.0;
-      if (appPrefs.replaceAlbumWithBitPerfectCapsule && diagnostics != null) {
+      if (appPrefs.replaceAlbumWithBitPerfectCapsule &&
+          BitPerfectIndicator.isVerified(diagnostics)) {
         final capsuleSize = _galleryCapsuleFontSize(context, profile);
         final capsuleHeight =
             capsuleSize + 4 + (2 * _galleryCapsuleVerticalPadding(context)) + 2;
@@ -1145,8 +1149,7 @@ class SongStage extends ConsumerWidget {
     final appPrefs = ProviderScope.containerOf(
       context,
     ).read(appPreferencesProvider);
-    final isBitPerfectVerified =
-        diagnostics?.capabilityFlags.supportsVerifiedBitPerfect == true;
+    final isBitPerfectVerified = BitPerfectIndicator.isVerified(diagnostics);
     final hasAlbum = song.album != null && song.album!.trim().isNotEmpty;
     final showTitle = profile.showTitle;
     final showArtist = profile.showArtist;
@@ -1194,7 +1197,9 @@ class SongStage extends ConsumerWidget {
                     : 0) +
                 profile.albumTopSpacing,
           ),
-          if (diagnostics != null && appPrefs.replaceAlbumWithBitPerfectCapsule)
+          if (diagnostics != null &&
+              appPrefs.replaceAlbumWithBitPerfectCapsule &&
+              isBitPerfectVerified)
             Stack(
               alignment: _alignment(profile.albumAlignment),
               children: [
@@ -1836,8 +1841,7 @@ class SongStage extends ConsumerWidget {
     final appPrefs = ProviderScope.containerOf(
       context,
     ).read(appPreferencesProvider);
-    final isBitPerfectVerified =
-        diagnostics?.capabilityFlags.supportsVerifiedBitPerfect == true;
+    final isBitPerfectVerified = BitPerfectIndicator.isVerified(diagnostics);
     final showBitPerfectCapsule =
         appPrefs.replaceAlbumWithBitPerfectCapsule &&
         diagnostics != null &&
@@ -1922,7 +1926,9 @@ class SongStage extends ConsumerWidget {
                 ((showTitle || showArtist) ? artistToAlbumSpacing : 0) +
                 (profile?.albumTopSpacing ?? 0),
           ),
-          if (diagnostics != null && appPrefs.replaceAlbumWithBitPerfectCapsule)
+          if (diagnostics != null &&
+              appPrefs.replaceAlbumWithBitPerfectCapsule &&
+              isBitPerfectVerified)
             alignAlbum(
               Stack(
                 alignment: profile != null
@@ -2049,8 +2055,7 @@ class SongStage extends ConsumerWidget {
     final appPrefs = ProviderScope.containerOf(
       context,
     ).read(appPreferencesProvider);
-    final isBitPerfectVerified =
-        diagnostics?.capabilityFlags.supportsVerifiedBitPerfect == true;
+    final isBitPerfectVerified = BitPerfectIndicator.isVerified(diagnostics);
     final showBitPerfectCapsule =
         appPrefs.replaceAlbumWithBitPerfectCapsule &&
         diagnostics != null &&

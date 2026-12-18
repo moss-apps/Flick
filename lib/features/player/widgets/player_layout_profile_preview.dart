@@ -721,6 +721,66 @@ class _PreviewLivePlayerState extends State<_PreviewLivePlayer> {
       );
     }
 
+    final fontSize = (9 * profile.fileBadgeScale).clamp(7.0, 14.0);
+    final rate =
+        (song.dsdRateLabel.isNotEmpty ? song.dsdRateLabel : song.resolution) ??
+        '';
+    final showFormat = profile.showFileTypeBadge && song.fileType.isNotEmpty;
+    final showRate = profile.showRateBadge && rate.isNotEmpty;
+    Widget? info;
+    if (showFormat || showRate) {
+      final rateText = Text(
+        rate,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          fontFamily: 'GoogleSansFlex',
+          fontSize: fontSize,
+          color: Colors.white.withValues(alpha: 0.7),
+        ),
+      );
+      final formatBadge = Container(
+        padding: EdgeInsets.symmetric(
+          horizontal: 4 * profile.fileBadgeScale,
+          vertical: 2 * profile.fileBadgeScale,
+        ),
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.2),
+          borderRadius: BorderRadius.circular(3),
+        ),
+        child: Text(
+          song.fileType.toUpperCase(),
+          maxLines: 1,
+          style: TextStyle(
+            fontFamily: 'GoogleSansFlex',
+            fontSize: fontSize,
+            fontWeight: FontWeight.w600,
+            color: Colors.white,
+          ),
+        ),
+      );
+      if (profile.fileInfoArrangement == PlayerFileInfoArrangement.inline) {
+        info = Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (showFormat) formatBadge,
+            if (showFormat && showRate) const SizedBox(width: 5),
+            if (showRate) Flexible(child: rateText),
+          ],
+        );
+      } else {
+        info = Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            if (showRate) rateText,
+            if (showRate && showFormat) const SizedBox(height: 4),
+            if (showFormat) formatBadge,
+          ],
+        );
+      }
+    }
+
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
@@ -728,26 +788,7 @@ class _PreviewLivePlayerState extends State<_PreviewLivePlayer> {
           mainAxisSize: MainAxisSize.min,
           children: [icon(profile.leftTopAction), icon(profile.leftAction)],
         ),
-        if (profile.showFileTypeBadge || profile.showRateBadge)
-          Flexible(
-            child: Text(
-              [
-                if (profile.showFileTypeBadge) song.fileType.toUpperCase(),
-                if (profile.showRateBadge)
-                  song.dsdRateLabel.isNotEmpty
-                      ? song.dsdRateLabel
-                      : (song.resolution ?? ''),
-              ].where((value) => value.isNotEmpty).join(' · '),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontFamily: 'GoogleSansFlex',
-                fontSize: (9 * profile.fileBadgeScale).clamp(7.0, 14.0),
-                color: Colors.white.withValues(alpha: 0.7),
-              ),
-            ),
-          ),
+        if (info != null) Flexible(child: info),
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [icon(profile.rightTopAction), icon(profile.rightAction)],

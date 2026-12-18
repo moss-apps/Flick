@@ -207,6 +207,50 @@ void main() {
   );
 
   test(
+    'File info arrangement defaults to stacked and persists per profile',
+    () async {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final notifier = container.read(appPreferencesProvider.notifier);
+      await notifier.loaded;
+      const mode = PlayerScreenMode.immersive;
+      const portrait = PlayerLayoutOrientation.portrait;
+      const landscape = PlayerLayoutOrientation.landscape;
+
+      final defaults = container
+          .read(appPreferencesProvider)
+          .playerLayoutProfileFor(mode, portrait);
+      expect(defaults.fileInfoArrangement, PlayerFileInfoArrangement.stacked);
+      expect(
+        PlayerLayoutProfile.fromJson(
+          defaults.toJson()..remove('fileInfoArrangement'),
+        ).fileInfoArrangement,
+        PlayerFileInfoArrangement.stacked,
+      );
+
+      await notifier.setPlayerLayoutProfile(
+        mode,
+        landscape,
+        defaults.copyWith(
+          fileInfoArrangement: PlayerFileInfoArrangement.inline,
+        ),
+      );
+      final restored = ProviderContainer();
+      addTearDown(restored.dispose);
+      await restored.read(appPreferencesProvider.notifier).loaded;
+      final prefs = restored.read(appPreferencesProvider);
+      expect(
+        prefs.playerLayoutProfileFor(mode, portrait).fileInfoArrangement,
+        PlayerFileInfoArrangement.stacked,
+      );
+      expect(
+        prefs.playerLayoutProfileFor(mode, landscape).fileInfoArrangement,
+        PlayerFileInfoArrangement.inline,
+      );
+    },
+  );
+
+  test(
     'CD toggle keeps the legacy storage key and persists track navigation',
     () async {
       final container = ProviderContainer();

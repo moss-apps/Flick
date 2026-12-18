@@ -22,6 +22,16 @@ const _song = Song(
   bitDepth: 24,
 );
 
+const _dsdSong = Song(
+  id: 'dsd-track',
+  title: 'DSD Track',
+  artist: 'Artist',
+  duration: Duration(minutes: 3),
+  fileType: 'DSF',
+  sampleRate: 11289600,
+  bitDepth: 1,
+);
+
 AudioOutputDiagnostics _diagnostics({
   required bool direct,
   required bool verified,
@@ -35,6 +45,8 @@ AudioOutputDiagnostics _diagnostics({
   List<String> verificationReasons = const [],
   String? sourceToWireIdentity = 'not_measured',
   AudioPathManagement? pathManagement,
+  String? dsdEffectiveMode,
+  String? dsdTransport,
 }) {
   final mode = direct
       ? AudioEngineType.usbDacExperimental
@@ -79,6 +91,8 @@ AudioOutputDiagnostics _diagnostics({
     verificationStage: verificationStage,
     verificationReasons: verificationReasons,
     sourceToWireIdentity: sourceToWireIdentity,
+    dsdEffectiveMode: dsdEffectiveMode,
+    dsdTransport: dsdTransport,
   );
 }
 
@@ -108,6 +122,14 @@ class _FakePlayer extends Fake implements PlayerService {
 class _TestPreferences extends AppPreferencesNotifier {
   @override
   AppPreferences build() => const AppPreferences(visualizerEnabled: false);
+}
+
+class _CapsulePreferences extends AppPreferencesNotifier {
+  @override
+  AppPreferences build() => const AppPreferences(
+    visualizerEnabled: false,
+    replaceAlbumWithBitPerfectCapsule: true,
+  );
 }
 
 class _TestAlbumColorMode extends AlbumColorModeNotifier {
@@ -184,31 +206,162 @@ Finder _rowChild(String label, Finder child) {
   return find.descendant(of: row, matching: child);
 }
 
+Future<void> _pumpBadge(
+  WidgetTester tester, {
+  required _FakePlayer player,
+  Song song = _song,
+  AppPreferencesNotifier Function()? preferences,
+}) async {
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        playerServiceProvider.overrideWithValue(player),
+        appPreferencesProvider.overrideWith(
+          preferences ?? _TestPreferences.new,
+        ),
+        albumColorModeProvider.overrideWith(_TestAlbumColorMode.new),
+        albumDominantColorSyncProvider.overrideWithValue(null),
+      ],
+      child: MaterialApp(
+        home: Scaffold(
+          body: BitPerfectIndicator(song: song, playerService: player),
+        ),
+      ),
+    ),
+  );
+  await tester.pump();
+}
+
 void main() {
-  testWidgets('compact badge shows format instead of an HQ/SD grade', (
+  testWidgets(
+    'compact badge shows playback status instead of duplicating format',
+    (tester) async {
+      final player = _FakePlayer();
+      await _pumpBadge(tester, player: player);
+
+      expect(find.text(l10n.bitPerfectBadge), findsOneWidget);
+      expect(find.byIcon(Icons.check_rounded), findsOneWidget);
+      expect(find.text('FLAC'), findsNothing);
+      expect(find.text('HQ'), findsNothing);
+      expect(find.text('SD'), findsNothing);
+    },
+  );
+
+  testWidgets('status follows live playback diagnostics', (tester) async {
+    final player = _FakePlayer();
+    await _pumpBadge(tester, player: player);
+
+    player.audioOutputDiagnosticsNotifier.value = _diagnostics(
+      direct: true,
+      verified: false,
+      requestedRate: 48000,
+      reportedRate: 48000,
+      trackSampleRate: 44100,
+      resamplerActive: true,
+      passthroughAllowed: false,
+    );
+    await tester.pump();
+    expect(find.text(l10n.processedBadge), findsOneWidget);
+    expect(find.text(l10n.bitPerfectBadge), findsNothing);
+
+    player.audioOutputDiagnosticsNotifier.value = _androidShared;
+    await tester.pump();
+    expect(find.text(l10n.standard), findsOneWidget);
+    expect(find.text(l10n.processedBadge), findsNothing);
+
+    player.audioOutputDiagnosticsNotifier.value = null;
+    await tester.pump();
+    expect(find.text(l10n.standard), findsNothing);
+    expect(find.text(l10n.processedBadge), findsNothing);
+  });
+
+  testWidgets('DSD status distinguishes native, DoP, and PCM conversion', (
     tester,
   ) async {
     final player = _FakePlayer();
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          playerServiceProvider.overrideWithValue(player),
-          appPreferencesProvider.overrideWith(_TestPreferences.new),
-          albumColorModeProvider.overrideWith(_TestAlbumColorMode.new),
-          albumDominantColorSyncProvider.overrideWithValue(null),
-        ],
-        child: MaterialApp(
-          home: Scaffold(
-            body: BitPerfectIndicator(song: _song, playerService: player),
-          ),
-        ),
-      ),
+    player.audioOutputDiagnosticsNotifier.value = _diagnostics(
+      direct: true,
+      verified: true,
+      trackSampleRate: 11289600,
+      requestedRate: 1411200,
+      reportedRate: 1411200,
+      dsdEffectiveMode: 'native',
+    );
+    await _pumpBadge(tester, player: player, song: _dsdSong);
+    expect(find.text(l10n.nativeDsd), findsOneWidget);
+    expect(find.byIcon(Icons.check_rounded), findsOneWidget);
+
+    player.audioOutputDiagnosticsNotifier.value = _diagnostics(
+      direct: true,
+      verified: true,
+      trackSampleRate: 11289600,
+      requestedRate: 705600,
+      reportedRate: 705600,
+      dsdEffectiveMode: 'dop',
     );
     await tester.pump();
+    expect(find.text(l10n.dop), findsOneWidget);
+    expect(find.text(l10n.nativeDsd), findsNothing);
 
-    expect(find.text('FLAC'), findsOneWidget);
-    expect(find.text('HQ'), findsNothing);
-    expect(find.text('SD'), findsNothing);
+    player.audioOutputDiagnosticsNotifier.value = _diagnostics(
+      direct: true,
+      verified: false,
+      trackSampleRate: 11289600,
+      dsdEffectiveMode: 'pcm',
+    );
+    await tester.pump();
+    expect(find.text(l10n.processedBadge), findsOneWidget);
+    expect(find.text(l10n.dop), findsNothing);
+  });
+
+  testWidgets('capsule only hides the redundant bit-perfect badge', (
+    tester,
+  ) async {
+    final player = _FakePlayer();
+    await _pumpBadge(
+      tester,
+      player: player,
+      preferences: _CapsulePreferences.new,
+    );
+
+    expect(find.text(l10n.bitPerfectBadge), findsNothing);
+    expect(find.text(l10n.directUsb), findsOneWidget);
+    expect(
+      BitPerfectIndicator.isSupersededByCapsule(
+        song: _song,
+        diagnostics: _verifiedUsb,
+        replaceAlbumWithBitPerfectCapsule: true,
+      ),
+      isTrue,
+    );
+    expect(
+      BitPerfectIndicator.isSupersededByCapsule(
+        song: _song,
+        diagnostics: _verifiedUsb,
+        replaceAlbumWithBitPerfectCapsule: false,
+      ),
+      isFalse,
+    );
+
+    player.audioOutputDiagnosticsNotifier.value = _diagnostics(
+      direct: false,
+      verified: true,
+    );
+    await tester.pump();
+    expect(find.text(l10n.bitPerfectBadge), findsNothing);
+    expect(find.text('USB DAC'), findsOneWidget);
+
+    player.audioOutputDiagnosticsNotifier.value = _diagnostics(
+      direct: true,
+      verified: false,
+      requestedRate: 48000,
+      reportedRate: 48000,
+      trackSampleRate: 44100,
+      resamplerActive: true,
+      passthroughAllowed: false,
+    );
+    await tester.pump();
+    expect(find.text(l10n.processedBadge), findsOneWidget);
   });
 
   testWidgets('plain-language summary stays available on every route', (

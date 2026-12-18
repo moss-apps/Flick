@@ -273,10 +273,13 @@ class AnimatedSongScene extends ConsumerWidget {
     // lyric text keeps contrast. Follows the album color mode — flat black
     // when off, increasingly album-hued toward vibrant, but always lerped
     // from black so the tint stays dark enough to read text over.
-    final scrimColor =
-        hasAlbumTint
-            ? Color.lerp(Colors.black, albumColor!, (bgBlend * 1.2).clamp(0.0, 0.35))!
-            : Colors.black;
+    final scrimColor = hasAlbumTint
+        ? Color.lerp(
+            Colors.black,
+            albumColor!,
+            (bgBlend * 1.2).clamp(0.0, 0.35),
+          )!
+        : Colors.black;
 
     return Stack(
       children: [
@@ -484,7 +487,8 @@ class AnimatedSongScene extends ConsumerWidget {
                       BaybayinText(
                         label: BaybayinLabel.playing,
                         fallback: context.l10n.isFilipino
-                            ? context.l10n.playingLabel : l10n.nowPlaying,
+                            ? context.l10n.playingLabel
+                            : l10n.nowPlaying,
                         style: TextStyle(
                           fontFamily: 'GoogleSansFlex',
                           fontSize: context.responsive(12.0, 13.0, 14.0),
@@ -584,7 +588,11 @@ class AnimatedSongScene extends ConsumerWidget {
         decoration: BoxDecoration(
           color: const Color(0xFF121212).withValues(alpha: 0.76),
           borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: context.flickOutlineColor(Colors.white.withValues(alpha: 0.1))),
+          border: Border.all(
+            color: context.flickOutlineColor(
+              Colors.white.withValues(alpha: 0.1),
+            ),
+          ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -751,7 +759,10 @@ class AnimatedSongScene extends ConsumerWidget {
                               children: [
                                 if (diagnostics != null &&
                                     appPrefs
-                                        .replaceAlbumWithBitPerfectCapsule) ...[
+                                        .replaceAlbumWithBitPerfectCapsule &&
+                                    BitPerfectIndicator.isVerified(
+                                      diagnostics,
+                                    )) ...[
                                   SizedBox(
                                     height: context.responsive(6.0, 8.0, 10.0),
                                   ),
@@ -1260,8 +1271,7 @@ class AnimatedSongScene extends ConsumerWidget {
     final appPrefs = ProviderScope.containerOf(
       context,
     ).read(appPreferencesProvider);
-    final isBitPerfectVerified =
-        diagnostics?.capabilityFlags.supportsVerifiedBitPerfect == true;
+    final isBitPerfectVerified = BitPerfectIndicator.isVerified(diagnostics);
     final showBitPerfectCapsule =
         appPrefs.replaceAlbumWithBitPerfectCapsule &&
         diagnostics != null &&
@@ -1306,7 +1316,7 @@ class AnimatedSongScene extends ConsumerWidget {
             (artworkCardShowTitle || artworkCardShowArtist) &&
             (hasAlbum || showBitPerfectCapsule)) ...[
           SizedBox(height: artistToAlbumSpacing),
-          if (diagnostics != null && appPrefs.replaceAlbumWithBitPerfectCapsule)
+          if (showBitPerfectCapsule)
             Stack(
               alignment: Alignment.center,
               children: [
@@ -1323,7 +1333,9 @@ class AnimatedSongScene extends ConsumerWidget {
                         color: Colors.white.withValues(alpha: 0.06),
                         borderRadius: BorderRadius.circular(999),
                         border: Border.all(
-                          color: context.flickOutlineColor(Colors.white.withValues(alpha: 0.1)),
+                          color: context.flickOutlineColor(
+                            Colors.white.withValues(alpha: 0.1),
+                          ),
                         ),
                       ),
                       child: GestureDetector(
@@ -1373,7 +1385,9 @@ class AnimatedSongScene extends ConsumerWidget {
                   color: Colors.white.withValues(alpha: 0.06),
                   borderRadius: BorderRadius.circular(999),
                   border: Border.all(
-                    color: context.flickOutlineColor(Colors.white.withValues(alpha: 0.1)),
+                    color: context.flickOutlineColor(
+                      Colors.white.withValues(alpha: 0.1),
+                    ),
                   ),
                 ),
                 child: Text(
