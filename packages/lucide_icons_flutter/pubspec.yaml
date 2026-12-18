@@ -1,0 +1,17 @@
+name: lucide_icons_flutter
+description: Focused copy of the Lucide icon set for Flick (default Lucide font family only).
+version: 3.1.14+2
+publish_to: none
+
+environment:
+  sdk: ^3.0.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+flutter:
+  fonts:
+    - family: Lucide
+      fonts:
+        - asset: assets/lucide.ttf
