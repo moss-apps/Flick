@@ -2743,6 +2743,12 @@ abstract class AppLocalizations {
   /// **'Stacked'**
   String get fileInfoStacked;
 
+  /// Stacked (flipped)
+  ///
+  /// In en, this message translates to:
+  /// **'Stacked (flipped)'**
+  String get fileInfoStackedFlipped;
+
   /// Inline
   ///
   /// In en, this message translates to:

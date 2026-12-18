@@ -454,6 +454,7 @@
   "processedBadge": "Naproseso",
   "fileInfoLayout": "Layout ng impormasyon ng file",
   "fileInfoStacked": "Naka-stack",
+  "fileInfoStackedFlipped": "Naka-stack (baligtad)",
   "fileInfoInline": "Naka-inline",
   "fileBadgeSize": "Laki ng badge",
   "formatBadge": "Badge ng format",

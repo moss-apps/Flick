@@ -1536,6 +1536,8 @@
   "@fileInfoLayout": {"description": "File info layout"},
   "fileInfoStacked": "Apilado",
   "@fileInfoStacked": {"description": "Stacked"},
+  "fileInfoStackedFlipped": "Apilado (invertido)",
+  "@fileInfoStackedFlipped": {"description": "Stacked (flipped)"},
   "fileInfoInline": "En línea",
   "@fileInfoInline": {"description": "Inline"},
   "fileBadgeSize": "Tamaño de la insignia",

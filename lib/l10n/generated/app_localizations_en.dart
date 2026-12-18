@@ -1593,6 +1593,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get fileInfoStacked => 'Stacked';
 
   @override
+  String get fileInfoStackedFlipped => 'Stacked (flipped)';
+
+  @override
   String get fileInfoInline => 'Inline';
 
   @override
