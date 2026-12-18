@@ -191,6 +191,38 @@ void main() {
     );
   });
 
+  testWidgets('flipped stacked layout puts badges above resolution', (
+    tester,
+  ) async {
+    final player = _FakePlayer();
+    await _pumpRow(
+      tester,
+      player: player,
+      profile: _baseProfile.copyWith(
+        fileInfoArrangement: PlayerFileInfoArrangement.stackedFlipped,
+      ),
+    );
+
+    final rate = find.text('24-bit / 96 kHz');
+    final format = find.text('FLAC');
+    final status = find.text(l10n.bitPerfectBadge);
+    expect(rate, findsOneWidget);
+    expect(format, findsOneWidget);
+    expect(status, findsOneWidget);
+
+    final rateRect = tester.getRect(rate);
+    final formatRect = tester.getRect(format);
+    final statusRect = tester.getRect(status);
+    expect(rateRect.top, greaterThanOrEqualTo(formatRect.bottom));
+    expect((formatRect.center.dy - statusRect.center.dy).abs(), lessThan(1));
+    final rowCenter = tester.getCenter(find.byType(PlayerActionButtonRow)).dx;
+    expect((rateRect.center.dx - rowCenter).abs(), lessThan(1.5));
+    expect(
+      ((formatRect.left + statusRect.right) / 2 - rowCenter).abs(),
+      lessThan(1.5),
+    );
+  });
+
   testWidgets('inline layout puts resolution and badges on one line', (
     tester,
   ) async {

@@ -26,7 +26,7 @@ enum PlayerDurationFormatMode { auto, compact, alwaysHours }
 enum PlayerControlsAlignment { adaptive, left, center, right, spread }
 
 /// Arrangement of the file format, rate and playback status in the player action row.
-enum PlayerFileInfoArrangement { stacked, inline }
+enum PlayerFileInfoArrangement { stacked, stackedFlipped, inline }
 
 /// Customization for one player style in one orientation.
 ///
