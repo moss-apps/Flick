@@ -32,6 +32,63 @@ void main() {
     });
   });
 
+  group('RustAudioService visibility polling profile', () {
+    test('keeps 50ms progress polling while visible and active', () {
+      for (final state in [
+        RustPlaybackState.playing,
+        RustPlaybackState.buffering,
+        RustPlaybackState.crossfading,
+      ]) {
+        expect(
+          RustAudioService.progressPollIntervalForState(state),
+          const Duration(milliseconds: 50),
+        );
+      }
+      expect(
+        RustAudioService.progressPollIntervalForState(RustPlaybackState.paused),
+        const Duration(milliseconds: 250),
+      );
+      expect(
+        RustAudioService.progressPollIntervalForState(RustPlaybackState.idle),
+        isNull,
+      );
+      expect(
+        RustAudioService.progressPollIntervalForState(RustPlaybackState.stopped),
+        isNull,
+      );
+    });
+
+    test('coalesces screen-off polling to at most two callbacks per second', () {
+      for (final state in [
+        RustPlaybackState.playing,
+        RustPlaybackState.buffering,
+        RustPlaybackState.crossfading,
+      ]) {
+        final interval =
+            RustAudioService.backgroundPollIntervalForState(state);
+        expect(interval, const Duration(milliseconds: 500));
+        expect(
+          Duration(seconds: 1).inMicroseconds ~/ interval!.inMicroseconds,
+          lessThanOrEqualTo(2),
+        );
+      }
+    });
+
+    test('suspends periodic polling for paused and idle background states', () {
+      for (final state in [
+        RustPlaybackState.paused,
+        RustPlaybackState.idle,
+        RustPlaybackState.stopped,
+      ]) {
+        expect(
+          RustAudioService.backgroundPollIntervalForState(state),
+          isNull,
+          reason: '$state should not schedule background polling',
+        );
+      }
+    });
+  });
+
   group('RustAudioService state refresh fallback', () {
     test('waits for the slow interval before rereading engine state', () {
       expect(
