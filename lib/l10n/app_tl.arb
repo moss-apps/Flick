@@ -3429,5 +3429,18 @@
   "excludedFolders": "Excluded folders",
   "excludedFoldersSubtitle": "Folders skipped by automatic discovery",
   "excludedFolderPathUnavailable": "Could not resolve a folder path. Try another folder.",
-  "scanIssueAutomaticPermission": "Flick needs access to audio files to find music automatically. Allow audio access, then retry."
+  "scanIssueAutomaticPermission": "Flick needs access to audio files to find music automatically. Allow audio access, then retry.",
+  "batterySaver": "Battery saver",
+    "batterySaverDescription": "Reduces motion and visual effects to save battery. Audio playback and output quality are unchanged.",
+    "batterySaverActiveStatus": "Battery saver is active",
+    "batterySaverInactiveStatus": "Battery saver is off",
+    "batterySaverSystemOn": "Android Battery Saver is on",
+    "batterySaverSystemOff": "Android Battery Saver is off",
+    "batterySaverFollowSystem": "Follow system default",
+    "batterySaverFollowSystemDescription": "Turn on automatically when Android Battery Saver turns on",
+    "batterySaverAlwaysOn": "Always on",
+    "batterySaverAlwaysOnDescription": "Use reduced effects whenever Flick is open",
+    "batterySaverOff": "Off",
+    "batterySaverOffDescription": "Keep all visual effects and animations",
+  "visualizerDisabledByBatterySaver": "Audio visualizer is off while battery saver is active."
 }

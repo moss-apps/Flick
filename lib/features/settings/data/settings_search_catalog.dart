@@ -444,6 +444,11 @@ List<SettingsSearchPage> buildSettingsSearchCatalog({
       LucideIcons.palette,
       (id) => UiCustomizationSettingsScreen(initialSection: id),
       sections: [
+        _section('batterySaver', l10n.batterySaver, [
+          ('batterySaverFollowSystem', l10n.batterySaverFollowSystem),
+          ('batterySaverAlwaysOn', l10n.batterySaverAlwaysOn),
+          ('batterySaverOff', l10n.batterySaverOff),
+        ], keywords: 'adaptive power saving animations visualizer motion'),
         _section('homeScreenSections', l10n.homeScreenSections, [
           ('quickAccess', l10n.quickAccess),
           ('madeForYou', l10n.madeForYou),

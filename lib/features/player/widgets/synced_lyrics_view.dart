@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollCacheExtent, ScrollDirection;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:flick/core/rendering/adaptive_rendering_scope.dart';
 import 'package:flick/core/theme/app_theme.dart';
 import 'package:flick/features/player/widgets/album_color_helpers.dart';
 import 'package:flick/features/player/widgets/karaoke_lyric_line.dart';
@@ -604,8 +605,10 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView> {
   @override
   Widget build(BuildContext context) {
     final preferences = ref.watch(appPreferencesProvider);
+    final renderingPolicy = AdaptiveRenderingScope.of(context);
     final alignment = resolveLyricsAlignment(preferences.lyricsTextAlign);
-    final karaokeEnabled = preferences.karaokeEnabled;
+    final karaokeEnabled =
+        preferences.karaokeEnabled && renderingPolicy.karaokeMotionEnabled;
     final karaokeEffect = KaraokeEffect.fromStorage(preferences.karaokeEffect);
     final romanizationEnabled = preferences.lyricsRomanizationEnabled;
 

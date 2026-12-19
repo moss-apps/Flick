@@ -1,4 +1,6 @@
+import 'package:flick/core/rendering/adaptive_rendering_scope.dart';
 import 'package:flick/features/player/widgets/diffuse_wallpaper_background.dart';
+import 'package:flick/models/adaptive_rendering_policy.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -6,8 +8,11 @@ import 'package:flutter_test/flutter_test.dart';
 const _channel = MethodChannel('com.mossapps.flick/diffuse_wallpaper');
 const _fallbackKey = ValueKey('local-fluid');
 
-Widget _background({bool reduceMotion = false}) {
-  return MediaQuery(
+Widget _background({
+  bool reduceMotion = false,
+  AdaptiveRenderingPolicy? policy,
+}) {
+  final background = MediaQuery(
     data: MediaQueryData(devicePixelRatio: 3, disableAnimations: reduceMotion),
     child: const Center(
       child: SizedBox(
@@ -19,6 +24,8 @@ Widget _background({bool reduceMotion = false}) {
       ),
     ),
   );
+  if (policy == null) return background;
+  return AdaptiveRenderingScope(policy: policy, child: background);
 }
 
 void main() {
@@ -103,5 +110,37 @@ void main() {
     expect(find.byType(Texture), findsNothing);
     expect(find.byKey(_fallbackKey), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('battery saver keeps the static fallback and stops the stream', (
+    tester,
+  ) async {
+    final messenger = tester.binding.defaultBinaryMessenger;
+    final calls = <MethodCall>[];
+    messenger.setMockMethodCallHandler(_channel, (call) async {
+      calls.add(call);
+      return call.method == 'start' ? true : null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(_channel, null));
+
+    final saver = AdaptiveRenderingPolicy.fromBatterySaver(true);
+    await tester.pumpWidget(_background(policy: saver));
+    expect(calls, isEmpty);
+    expect(find.byType(Texture), findsNothing);
+    expect(find.byKey(_fallbackKey), findsOneWidget);
+
+    await tester.pumpWidget(_background());
+    expect(calls.single.method, 'start');
+    expect(find.byKey(_fallbackKey), findsOneWidget);
+
+    await tester.pumpWidget(_background(policy: saver));
+    expect(calls.last.method, 'stop');
+    expect(find.byType(Texture), findsNothing);
+    expect(find.byKey(_fallbackKey), findsOneWidget);
+
+    await tester.pumpWidget(_background());
+    expect(calls.last.method, 'start');
+    await tester.pumpWidget(const SizedBox.shrink());
+    expect(calls.last.method, 'stop');
   });
 }

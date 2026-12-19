@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flick/core/constants/app_constants.dart';
 import 'package:flick/models/album_color_mode.dart';
+import 'package:flick/models/battery_saver_mode.dart';
 import 'package:flick/models/progress_bar_size.dart';
 import 'package:flick/models/progress_bar_style.dart';
 import 'package:flick/models/song_tile_thumbnail_mode.dart';
@@ -19,6 +20,10 @@ class UiCustomizationSettingsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final appPreferences = ref.watch(appPreferencesProvider);
+    final batterySaverMode = ref.watch(batterySaverModeProvider);
+    final systemBatterySaverActive =
+        ref.watch(systemBatterySaverProvider).value ?? false;
+    final batterySaverActive = ref.watch(effectiveBatterySaverActiveProvider);
     final progressBarStyle = ref.watch(progressBarStyleProvider);
     final progressBarSizes = ref.watch(progressBarSizeProvider);
     final isWaveform = progressBarStyle == ProgressBarStyle.waveform;
@@ -42,6 +47,67 @@ class UiCustomizationSettingsScreen extends ConsumerWidget {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          SettingsSectionHeader(
+            l10n.englishForFilipino.batterySaver,
+            sectionId: 'batterySaver',
+          ),
+          SettingsCard(
+            children: [
+              SelectionSetting(
+                key: const ValueKey('batterySaverFollowSystem'),
+                icon: LucideIcons.smartphone,
+                title: l10n.englishForFilipino.batterySaverFollowSystem,
+                subtitle:
+                    l10n.englishForFilipino.batterySaverFollowSystemDescription,
+                selected: batterySaverMode == BatterySaverMode.followSystem,
+                onTap: () {
+                  ref
+                      .read(batterySaverModeProvider.notifier)
+                      .setMode(BatterySaverMode.followSystem);
+                },
+              ),
+              const SettingsDivider(),
+              SelectionSetting(
+                key: const ValueKey('batterySaverAlwaysOn'),
+                icon: LucideIcons.batteryWarning,
+                title: l10n.englishForFilipino.batterySaverAlwaysOn,
+                subtitle:
+                    l10n.englishForFilipino.batterySaverAlwaysOnDescription,
+                selected: batterySaverMode == BatterySaverMode.alwaysOn,
+                onTap: () {
+                  ref
+                      .read(batterySaverModeProvider.notifier)
+                      .setMode(BatterySaverMode.alwaysOn);
+                },
+              ),
+              const SettingsDivider(),
+              SelectionSetting(
+                key: const ValueKey('batterySaverOff'),
+                icon: LucideIcons.powerOff,
+                title: l10n.englishForFilipino.batterySaverOff,
+                subtitle: l10n.englishForFilipino.batterySaverOffDescription,
+                selected: batterySaverMode == BatterySaverMode.off,
+                onTap: () {
+                  ref
+                      .read(batterySaverModeProvider.notifier)
+                      .setMode(BatterySaverMode.off);
+                },
+              ),
+              const SettingsDivider(),
+              InfoSetting(
+                icon: batterySaverActive
+                    ? LucideIcons.batteryWarning
+                    : LucideIcons.info,
+                title: batterySaverActive
+                    ? l10n.englishForFilipino.batterySaverActiveStatus
+                    : l10n.englishForFilipino.batterySaverInactiveStatus,
+                subtitle:
+                    '${l10n.englishForFilipino.batterySaverDescription} '
+                    '${systemBatterySaverActive ? l10n.englishForFilipino.batterySaverSystemOn : l10n.englishForFilipino.batterySaverSystemOff}.',
+              ),
+            ],
+          ),
+          const SizedBox(height: AppConstants.spacingLg),
           SettingsSectionHeader(l10n.englishForFilipino.homeScreenSections, sectionId: 'homeScreenSections'),
           SettingsCard(
             children: [

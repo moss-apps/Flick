@@ -19161,6 +19161,84 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Flick needs access to audio files to find music automatically. Allow audio access, then retry.'**
   String get scanIssueAutomaticPermission;
+
+  /// No description provided for @batterySaver.
+  ///
+  /// In en, this message translates to:
+  /// **'Battery saver'**
+  String get batterySaver;
+
+  /// No description provided for @batterySaverDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Reduces motion and visual effects to save battery. Audio playback and output quality are unchanged.'**
+  String get batterySaverDescription;
+
+  /// No description provided for @batterySaverActiveStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Battery saver is active'**
+  String get batterySaverActiveStatus;
+
+  /// No description provided for @batterySaverInactiveStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Battery saver is off'**
+  String get batterySaverInactiveStatus;
+
+  /// No description provided for @batterySaverSystemOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Android Battery Saver is on'**
+  String get batterySaverSystemOn;
+
+  /// No description provided for @batterySaverSystemOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Android Battery Saver is off'**
+  String get batterySaverSystemOff;
+
+  /// No description provided for @batterySaverFollowSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'Follow system default'**
+  String get batterySaverFollowSystem;
+
+  /// No description provided for @batterySaverFollowSystemDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on automatically when Android Battery Saver turns on'**
+  String get batterySaverFollowSystemDescription;
+
+  /// No description provided for @batterySaverAlwaysOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Always on'**
+  String get batterySaverAlwaysOn;
+
+  /// No description provided for @batterySaverAlwaysOnDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Use reduced effects whenever Flick is open'**
+  String get batterySaverAlwaysOnDescription;
+
+  /// No description provided for @batterySaverOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get batterySaverOff;
+
+  /// No description provided for @batterySaverOffDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep all visual effects and animations'**
+  String get batterySaverOffDescription;
+
+  /// No description provided for @visualizerDisabledByBatterySaver.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio visualizer is off while battery saver is active.'**
+  String get visualizerDisabledByBatterySaver;
 }
 
 class _AppLocalizationsDelegate

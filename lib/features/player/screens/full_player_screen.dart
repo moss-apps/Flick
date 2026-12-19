@@ -28,6 +28,7 @@ import 'package:flick/features/player/widgets/landscape_player_layout.dart';
 import 'package:flick/features/player/widgets/lyrics_mode_waveform_strip.dart';
 import 'package:flick/features/player/widgets/inline_lyrics_panel.dart';
 import 'package:flick/features/player/widgets/album_color_helpers.dart';
+import 'package:flick/models/adaptive_rendering_policy.dart';
 import 'package:flick/models/album_color_mode.dart';
 import 'package:flick/models/audio_engine_type.dart';
 import 'package:flick/models/immersive_background_style.dart';
@@ -92,7 +93,7 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
   double _dragOffset = 0.0;
   DateTime _lastDragUpdate = DateTime.now();
   static const double _backGestureEdgeWidth = 32.0;
-  static const Duration _positionThrottleInterval = Duration(milliseconds: 250);
+  late Duration _positionThrottleInterval;
 
   late final ValueNotifier<Duration> _throttledPositionNotifier;
   final ValueNotifier<Duration> _zeroPosition = ValueNotifier(Duration.zero);
@@ -132,14 +133,10 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
     _throttledPositionNotifier = ValueNotifier(
       _playerService.positionNotifier.value,
     );
-    _positionThrottleTimer = Timer.periodic(_positionThrottleInterval, (timer) {
-      if (mounted) {
-        final newPosition = _playerService.positionNotifier.value;
-        if (_throttledPositionNotifier.value != newPosition) {
-          _throttledPositionNotifier.value = newPosition;
-        }
-      }
-    });
+    _positionThrottleInterval = ref
+        .read(adaptiveRenderingPolicyProvider)
+        .fullPlayerProgressInterval;
+    _startPositionThrottleTimer();
     _playerService.currentSongNotifier.addListener(_handleCurrentSongChanged);
     _playerService.initializedPlaybackModeNotifier.addListener(
       _handleVisualizerAvailabilityChanged,
@@ -155,6 +152,18 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
     );
     _loadPlayerScreenMode();
     _refreshImmersiveFullViewTimer();
+  }
+
+  void _startPositionThrottleTimer() {
+    _positionThrottleTimer?.cancel();
+    _positionThrottleTimer = Timer.periodic(_positionThrottleInterval, (timer) {
+      if (mounted) {
+        final newPosition = _playerService.positionNotifier.value;
+        if (_throttledPositionNotifier.value != newPosition) {
+          _throttledPositionNotifier.value = newPosition;
+        }
+      }
+    });
   }
 
   @override
@@ -320,6 +329,12 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
   Future<void> _handleToggleVisualization(bool value) async {
     if (!value) {
       _setVisualizationMode(false);
+      return;
+    }
+    if (!ref.read(adaptiveRenderingPolicyProvider).visualizerEnabled) {
+      _showVisualizerSnack(
+        context.l10n.englishForFilipino.visualizerDisabledByBatterySaver,
+      );
       return;
     }
     final source = ref.read(visualizerSourceProvider);
@@ -1710,8 +1725,21 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
     ref.listen(appPreferencesProvider, (previous, next) {
       _setImmersiveAutoFullViewDelaySeconds(next.immersiveAutoFullViewSeconds);
     });
+    ref.listen<AdaptiveRenderingPolicy>(adaptiveRenderingPolicyProvider, (
+      previous,
+      next,
+    ) {
+      if (!next.visualizerEnabled && _isVisualizationMode) {
+        setState(() => _isVisualizationMode = false);
+      }
+      final nextInterval = next.fullPlayerProgressInterval;
+      if (nextInterval == _positionThrottleInterval) return;
+      _positionThrottleInterval = nextInterval;
+      _startPositionThrottleTimer();
+    });
 
     final appPrefs = ref.watch(appPreferencesProvider);
+    final renderingPolicy = ref.watch(adaptiveRenderingPolicyProvider);
     final visStyle = appPrefs.visualizerAnimationStyle;
     final visFreq = appPrefs.visualizerFrequencyMode;
     final visMove = appPrefs.visualizerMovementMode;
@@ -1754,6 +1782,7 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
             final showVisualizerOnly =
                 _isVisualizationMode &&
                 appPrefs.visualizerEnabled &&
+                renderingPolicy.visualizerEnabled &&
                 showImmersiveFullView;
 
             // Outer vertical-dismiss gesture (kept). Horizontal is now inside carousel.
@@ -1820,6 +1849,7 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
                   showVisualizerOnly,
                   immersiveBackgroundStyle,
                   appPrefs.artworkCardFluidEnabled,
+                  renderingPolicy.visualizerEnabled,
                 ),
               ),
             );
@@ -1842,6 +1872,7 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
     bool showVisualizerOnly,
     ImmersiveBackgroundStyle backgroundStyle,
     bool artworkCardFluidEnabled,
+    bool visualizerAllowed,
   ) {
     final size = MediaQuery.sizeOf(context);
     final profile = appPrefs.playerLayoutProfileFor(
@@ -1869,7 +1900,7 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
         ? footerSpacingBudget / footerSpacing
         : 1.0;
     final visualizationMode =
-        _isVisualizationMode && appPrefs.visualizerEnabled;
+        _isVisualizationMode && appPrefs.visualizerEnabled && visualizerAllowed;
     final visualizerMode = ref.watch(
       visualizerSourceProvider.select((source) => source.mode),
     );

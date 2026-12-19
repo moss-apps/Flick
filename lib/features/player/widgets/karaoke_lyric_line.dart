@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flick/core/rendering/adaptive_rendering_scope.dart';
 import 'package:flick/services/lyrics_service.dart';
 import 'package:flick/services/player_service.dart';
 
@@ -65,6 +66,7 @@ class _KaraokeLyricLineState extends State<KaraokeLyricLine>
   Duration _reportedAtElapsed = Duration.zero;
   Duration _lastFrameElapsed = Duration.zero;
   bool _isPlaying = false;
+  bool _motionAllowed = true;
   Ticker? _ticker;
   final ValueNotifier<int> _repaint = ValueNotifier<int>(0);
 
@@ -92,6 +94,13 @@ class _KaraokeLyricLineState extends State<KaraokeLyricLine>
     _positionNotifier.addListener(_onPositionTick);
     widget.playerService.isPlayingNotifier.addListener(_onPlayingChanged);
     _resolveSegments();
+    _updateTicker();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _motionAllowed = AdaptiveRenderingScope.of(context).karaokeMotionEnabled;
     _updateTicker();
   }
 
@@ -136,7 +145,7 @@ class _KaraokeLyricLineState extends State<KaraokeLyricLine>
     if (!mounted) return;
     final position = _positionNotifier.value;
     _reportedPosition = position;
-    if (!_isPlaying || _ticker == null || !widget.active) {
+    if (!_isPlaying || _ticker == null || !widget.active || !_motionAllowed) {
       _visualPosition = position;
       _notifyRepaint();
     } else {
@@ -167,7 +176,11 @@ class _KaraokeLyricLineState extends State<KaraokeLyricLine>
 
   void _updateTicker() {
     final shouldRun =
-        widget.active && _isPlaying && _segments.isNotEmpty && mounted;
+        widget.active &&
+        _motionAllowed &&
+        _isPlaying &&
+        _segments.isNotEmpty &&
+        mounted;
     if (shouldRun && _ticker == null) {
       _lastFrameElapsed = Duration.zero;
       _reportedPosition = _positionNotifier.value;
@@ -281,6 +294,17 @@ class _KaraokeLyricLineState extends State<KaraokeLyricLine>
     final effectiveStyle = DefaultTextStyle.of(
       context,
     ).style.merge(widget.style);
+    if (!_motionAllowed) {
+      // Battery saver keeps the active line highlighted without a moving
+      // sweep or per-frame ticker.
+      return Text(
+        widget.lyrics.lines[widget.lineIndex].text,
+        maxLines: widget.maxLines,
+        overflow: TextOverflow.fade,
+        textAlign: widget.textAlign,
+        style: effectiveStyle.copyWith(color: widget.sungColor),
+      );
+    }
     final textScaler = MediaQuery.textScalerOf(context);
     final textDirection = Directionality.of(context);
     final text = [for (final segment in _segments) segment.text].join();
