@@ -365,9 +365,13 @@ class SubsonicService implements NetworkSourceService {
     var songsFound = 0;
     var filesProcessed = 0;
     for (final album in albums) {
-      final albumName = album['album'] as String? ?? '';
-      final albumArtist = album['artist'] as String? ?? '';
-      final coverArt = album['coverArt'] as String?;
+      final albumName = _nonEmpty(album['name']) ??
+          _nonEmpty(album['album']) ??
+          _nonEmpty(album['title']);
+      final albumArtist = _nonEmpty(album['artist']) ??
+          _nonEmpty(album['displayArtist']) ??
+          _nonEmpty(album['albumArtist']);
+      final coverArt = _nonEmpty(album['coverArt']);
       final year = _toInt(album['year']);
 
       try {
@@ -386,7 +390,7 @@ class SubsonicService implements NetworkSourceService {
       } catch (e) {
         // One bad album shouldn't abort the whole sync: log and move on.
         AppLog.instance.add(
-          'Subsonic sync skipped album "$albumName" on ${server.label}: $e',
+          'Subsonic sync skipped album "${albumName ?? album['id']}" on ${server.label}: $e',
         );
       }
 
@@ -396,7 +400,7 @@ class SubsonicService implements NetworkSourceService {
         totalFiles: albums.length,
         filesProcessed: filesProcessed,
         phase: 'Syncing ${server.label}',
-        currentFile: albumName,
+        currentFile: albumName ?? '',
       );
     }
 
@@ -541,14 +545,16 @@ class SubsonicService implements NetworkSourceService {
     int? year,
   }) {
     final remoteId = s['id'] as String;
-    final songCoverArt = s['coverArt'] as String? ?? coverArt;
+    final songCoverArt = _nonEmpty(s['coverArt']) ?? _nonEmpty(coverArt);
     final durationSec = _toInt(s['duration']);
     return SongEntity()
       ..filePath = 'subsonic://${server.id}/$remoteId'
       ..title = (s['title'] as String?) ?? 'Unknown'
       ..artist = (s['artist'] as String?) ?? 'Unknown'
-      ..album = albumName ?? (s['album'] as String?)
-      ..albumArtist = albumArtist ?? (s['albumArtist'] as String?)
+      ..album = _nonEmpty(albumName) ?? _nonEmpty(s['album'])
+      ..albumArtist = _nonEmpty(albumArtist) ??
+          _nonEmpty(s['albumArtist']) ??
+          _nonEmpty(s['displayAlbumArtist'])
       ..durationMs = durationSec != null ? durationSec * 1000 : null
       ..trackNumber = _toInt(s['track'])
       ..discNumber = _toInt(s['discNumber'])
@@ -573,6 +579,12 @@ class SubsonicService implements NetworkSourceService {
 /// ponytail: Subsonic spec says these are integers, but some servers emit
 /// floats; this keeps a single off-spec field from aborting the whole sync.
 int? _toInt(dynamic v) => v == null ? null : (v as num).toInt();
+
+String? _nonEmpty(dynamic v) {
+  if (v is! String) return null;
+  final trimmed = v.trim();
+  return trimmed.isEmpty ? null : trimmed;
+}
 
 /// Marker scheme for network cover art ids stored in [SongEntity.albumArtPath].
 const String networkCoverArtScheme = 'subsonic-cover://';
