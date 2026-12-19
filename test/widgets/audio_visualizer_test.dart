@@ -3,7 +3,9 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flick/core/rendering/adaptive_rendering_scope.dart';
 import 'package:flick/features/player/widgets/audio_visualizer.dart';
+import 'package:flick/models/adaptive_rendering_policy.dart';
 import 'package:flick/models/audio_engine_type.dart';
 import 'package:flick/models/song.dart';
 import 'package:flick/providers/album_color_provider.dart';
@@ -217,37 +219,43 @@ Future<void> _mount(
   bool enabled = true,
   bool ticking = true,
   bool simulationFallback = true,
-}) => tester.pumpWidget(
-  UncontrolledProviderScope(
-    container: container,
-    child: MediaQuery(
-      data: MediaQueryData(disableAnimations: reducedMotion),
-      child: Directionality(
-        textDirection: TextDirection.ltr,
-        child: TickerMode(
-          enabled: ticking,
-          child: Center(
-            child: RepaintBoundary(
-              key: _boundaryKey,
-              child: SizedBox.fromSize(
-                size: size,
-                child: AudioVisualizer(
-                  playerService: player,
-                  animationStyle: style,
-                  frequencyMode: frequencyMode,
-                  movementMode: movementMode,
-                  colorMode: colorMode,
-                  enabled: enabled,
-                  simulationFallback: simulationFallback,
-                ),
+  AdaptiveRenderingPolicy? policy,
+}) {
+  final content = MediaQuery(
+    data: MediaQueryData(disableAnimations: reducedMotion),
+    child: Directionality(
+      textDirection: TextDirection.ltr,
+      child: TickerMode(
+        enabled: ticking,
+        child: Center(
+          child: RepaintBoundary(
+            key: _boundaryKey,
+            child: SizedBox.fromSize(
+              size: size,
+              child: AudioVisualizer(
+                playerService: player,
+                animationStyle: style,
+                frequencyMode: frequencyMode,
+                movementMode: movementMode,
+                colorMode: colorMode,
+                enabled: enabled,
+                simulationFallback: simulationFallback,
               ),
             ),
           ),
         ),
       ),
     ),
-  ),
-);
+  );
+  return tester.pumpWidget(
+    UncontrolledProviderScope(
+      container: container,
+      child: policy == null
+          ? content
+          : AdaptiveRenderingScope(policy: policy, child: content),
+    ),
+  );
+}
 
 Future<({int colored, Set<int> hues})> _pixelColors(WidgetTester tester) async {
   final boundary = tester.renderObject<RenderRepaintBoundary>(
@@ -1022,6 +1030,79 @@ void main() {
         expect(heights.every((height) => height == 0.04), isTrue);
       }
     }
+    await tester.pumpWidget(const SizedBox());
+    expect(source.acquires, source.releases);
+    player.dispose();
+    container.dispose();
+  });
+
+  testWidgets('battery saver releases capture and hides the visualizer', (
+    tester,
+  ) async {
+    final player = _Player();
+    final source = _FakeVisualizerSource(List.filled(48, 0.8));
+    final container = ProviderContainer(
+      overrides: [visualizerSourceProvider.overrideWith((ref) => source)],
+    );
+    final saver = AdaptiveRenderingPolicy.fromBatterySaver(true);
+
+    await _mount(
+      tester,
+      player,
+      container,
+      style: 'blocks',
+      colorMode: 'monochrome',
+      simulationFallback: false,
+    );
+    expect(source.acquires - source.releases, 1);
+    expect(
+      find.descendant(
+        of: find.byType(AudioVisualizer),
+        matching: find.byType(CustomPaint),
+      ),
+      findsOneWidget,
+    );
+
+    await _mount(
+      tester,
+      player,
+      container,
+      style: 'blocks',
+      colorMode: 'monochrome',
+      simulationFallback: false,
+      policy: saver,
+    );
+    expect(source.acquires, source.releases);
+    expect(tester.binding.transientCallbackCount, 0);
+    expect(
+      find.descendant(
+        of: find.byType(AudioVisualizer),
+        matching: find.byType(CustomPaint),
+      ),
+      findsNothing,
+    );
+    source.emit(List.filled(48, 0.9));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(tester.binding.transientCallbackCount, 0);
+
+    await _mount(
+      tester,
+      player,
+      container,
+      style: 'blocks',
+      colorMode: 'monochrome',
+      simulationFallback: false,
+      policy: AdaptiveRenderingPolicy.normal,
+    );
+    expect(source.acquires - source.releases, 1);
+    expect(
+      find.descendant(
+        of: find.byType(AudioVisualizer),
+        matching: find.byType(CustomPaint),
+      ),
+      findsOneWidget,
+    );
+
     await tester.pumpWidget(const SizedBox());
     expect(source.acquires, source.releases);
     player.dispose();

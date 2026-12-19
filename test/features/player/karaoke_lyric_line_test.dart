@@ -1,4 +1,6 @@
+import 'package:flick/core/rendering/adaptive_rendering_scope.dart';
 import 'package:flick/features/player/widgets/karaoke_lyric_line.dart';
+import 'package:flick/models/adaptive_rendering_policy.dart';
 import 'package:flick/services/lyrics_service.dart';
 import 'package:flick/services/player_service.dart';
 import 'package:flutter/material.dart';
@@ -16,8 +18,9 @@ Widget _app({
   required PlayerService player,
   required LyricsData lyrics,
   required KaraokeEffect effect,
+  AdaptiveRenderingPolicy? policy,
 }) {
-  return MaterialApp(
+  final app = MaterialApp(
     home: Scaffold(
       backgroundColor: Colors.black,
       body: Center(
@@ -42,6 +45,8 @@ Widget _app({
       ),
     ),
   );
+  if (policy == null) return app;
+  return AdaptiveRenderingScope(policy: policy, child: app);
 }
 
 void main() {
@@ -128,4 +133,46 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: SizedBox()));
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'battery saver shows a static highlighted line without a ticker',
+    (tester) async {
+      final player = _FakePlayerService();
+      addTearDown(player.isPlayingNotifier.dispose);
+      addTearDown(player.positionNotifier.dispose);
+      player.positionNotifier.value = const Duration(seconds: 10);
+      player.isPlayingNotifier.value = true;
+
+      await tester.pumpWidget(
+        _app(
+          player: player,
+          lyrics: lyrics,
+          effect: KaraokeEffect.sweep,
+          policy: AdaptiveRenderingPolicy.fromBatterySaver(true),
+        ),
+      );
+      await tester.pump();
+
+      expect(
+        find.descendant(
+          of: find.byType(KaraokeLyricLine),
+          matching: find.byType(CustomPaint),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: find.byType(KaraokeLyricLine),
+          matching: find.text('Hello wide world'),
+        ),
+        findsOneWidget,
+      );
+      expect(tester.binding.transientCallbackCount, 0);
+
+      player.positionNotifier.value = const Duration(seconds: 12);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(tester.binding.transientCallbackCount, 0);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

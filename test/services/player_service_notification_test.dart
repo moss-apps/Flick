@@ -60,6 +60,30 @@ void main() {
         const Duration(seconds: 5),
       );
     });
+
+    test('slows visible progress updates to 5s in battery saver', () {
+      expect(
+        notificationProgressIntervalForVisibility(
+          true,
+          batterySaverActive: true,
+        ),
+        const Duration(seconds: 5),
+      );
+      expect(
+        notificationProgressIntervalForVisibility(
+          false,
+          batterySaverActive: true,
+        ),
+        const Duration(seconds: 5),
+      );
+      expect(
+        notificationProgressIntervalForVisibility(
+          true,
+          batterySaverActive: false,
+        ),
+        const Duration(seconds: 2),
+      );
+    });
   });
 
   group('shouldSyncNotificationForRepeatOneLoop', () {
