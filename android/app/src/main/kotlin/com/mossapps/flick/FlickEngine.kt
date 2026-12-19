@@ -43,6 +43,7 @@ object FlickEngine {
         try {
             engine.plugins.add(FlickVisualizerPlugin())
             engine.plugins.add(FlickDiffuseWallpaperPlugin())
+            BatterySaverBridge.attach(appContext, engine)
             registerNetworkCredentialChannel(appContext, engine)
             PlaybackStaging(appContext).attach(engine.dartExecutor.binaryMessenger)
             registerPlayerChannel(appContext, engine)
