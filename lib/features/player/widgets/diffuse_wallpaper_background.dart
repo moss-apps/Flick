@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flick/core/constants/app_constants.dart';
+import 'package:flick/core/rendering/adaptive_rendering_scope.dart';
 import 'package:flick/services/diffuse_wallpaper_service.dart';
 
 /// Shows Diffuse's rendered frames once its optional Android service is ready.
@@ -24,6 +25,9 @@ class DiffuseWallpaperBackground extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (!AdaptiveRenderingScope.of(context).fluidMotionEnabled) {
+      return fallback;
+    }
     final pixelRatio = MediaQuery.devicePixelRatioOf(context);
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -72,6 +76,7 @@ class _DiffuseTextureState extends State<_DiffuseTexture>
 
   late bool _resumed;
   bool _motionAllowed = false;
+  bool _fluidMotionEnabled = true;
   int? _request;
   int? _textureId;
 
@@ -89,7 +94,8 @@ class _DiffuseTextureState extends State<_DiffuseTexture>
     super.didChangeDependencies();
     final tickerEnabled = TickerMode.valuesOf(context).enabled;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    _motionAllowed = tickerEnabled && !reduceMotion;
+    _fluidMotionEnabled = AdaptiveRenderingScope.of(context).fluidMotionEnabled;
+    _motionAllowed = tickerEnabled && !reduceMotion && _fluidMotionEnabled;
     _syncStream();
   }
 
@@ -181,6 +187,7 @@ class _DiffuseTextureState extends State<_DiffuseTexture>
 
   @override
   Widget build(BuildContext context) {
+    if (!_fluidMotionEnabled) return widget.fallback;
     final textureId = _textureId;
     if (textureId == null) return widget.fallback;
     return ExcludeSemantics(

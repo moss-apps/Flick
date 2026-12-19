@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flick/core/rendering/adaptive_rendering_scope.dart';
 import 'package:flick/core/utils/app_haptics.dart';
 import 'package:flick/core/utils/responsive.dart';
 import 'package:flick/features/player/widgets/cd_player_view.dart';
@@ -86,6 +87,7 @@ class _AlbumArtBoxState extends ConsumerState<AlbumArtBox>
 
   bool _visible = false;
   bool _motionEnabled = false;
+  bool _motionArtAllowed = true;
   bool _rotationEnabled = false;
   bool _dragging = false;
   bool _committingSeek = false;
@@ -119,6 +121,7 @@ class _AlbumArtBoxState extends ConsumerState<AlbumArtBox>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _motionArtAllowed = AdaptiveRenderingScope.of(context).motionArtEnabled;
     _visible =
         TickerMode.valuesOf(context).enabled &&
         !MediaQuery.disableAnimationsOf(context);
@@ -428,7 +431,7 @@ class _AlbumArtBoxState extends ConsumerState<AlbumArtBox>
       errorWidget: placeholder,
       decodeScale: 1.12, // Match AnimatedAlbumArt's fixed decode target.
     );
-    if (disc || !_motionEnabled) return staticArt;
+    if (disc || !_motionEnabled || !_motionArtAllowed) return staticArt;
     final album = song.album;
     final albumArtist = song.albumArtist;
     final useAlbum = album != null && album.trim().isNotEmpty;

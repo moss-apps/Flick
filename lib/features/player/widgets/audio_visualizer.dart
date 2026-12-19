@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flick/core/rendering/adaptive_rendering_scope.dart';
 import 'package:flick/core/utils/dev_log.dart';
 import 'package:flick/providers/album_color_provider.dart';
 import 'package:flick/providers/app_preferences_provider.dart';
@@ -54,6 +55,7 @@ class _AudioVisualizerState extends ConsumerState<AudioVisualizer>
   late VisualizerSource _source;
   bool _sourceAcquired = false;
   bool _motionEnabled = false;
+  bool _policyVisualizerEnabled = true;
   bool _simulating = false;
 
   // These buffers belong to the paint layer, not to a rebuilt widget per frame.
@@ -122,6 +124,9 @@ class _AudioVisualizerState extends ConsumerState<AudioVisualizer>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _policyVisualizerEnabled = AdaptiveRenderingScope.of(
+      context,
+    ).visualizerEnabled;
     _updateControllerState();
   }
 
@@ -362,6 +367,13 @@ class _AudioVisualizerState extends ConsumerState<AudioVisualizer>
     final reducedMotion = MediaQuery.disableAnimationsOf(context);
     if (!widget.enabled) {
       _logMotionState('still: visualizer disabled in settings');
+      _motionEnabled = false;
+      _setSourceAcquired(false);
+      _resetAnimation();
+      return;
+    }
+    if (!_policyVisualizerEnabled) {
+      _logMotionState('still: battery saver active');
       _motionEnabled = false;
       _setSourceAcquired(false);
       _resetAnimation();
@@ -634,7 +646,7 @@ class _AudioVisualizerState extends ConsumerState<AudioVisualizer>
         (value) => (mode: value.mode, available: value.isAvailable),
       ),
     );
-    if (!widget.enabled) {
+    if (!widget.enabled || !_policyVisualizerEnabled) {
       return const SizedBox.shrink();
     }
     if (!widget.simulationFallback &&

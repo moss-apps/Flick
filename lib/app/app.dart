@@ -12,6 +12,8 @@ import 'package:flick/core/theme/app_theme.dart';
 import 'package:flick/core/theme/app_colors.dart';
 import 'package:flick/core/theme/app_system_ui.dart';
 import 'package:flick/core/theme/adaptive_color_provider.dart';
+import 'package:flick/core/rendering/adaptive_rendering_scope.dart';
+import 'package:flick/models/adaptive_rendering_policy.dart';
 import 'package:flick/features/songs/screens/songs_screen.dart';
 import 'package:flick/features/menu/screens/menu_screen.dart';
 import 'package:flick/features/settings/screens/settings_screen.dart';
@@ -81,6 +83,18 @@ class FlickPlayerApp extends ConsumerWidget {
         (preferences) => preferences.showOutlineBorders,
       ),
     );
+    final renderingPolicy = ref.watch(adaptiveRenderingPolicyProvider);
+    ref.listen<AdaptiveRenderingPolicy>(adaptiveRenderingPolicyProvider, (
+      _,
+      next,
+    ) {
+      ref
+          .read(playerServiceProvider)
+          .setBatterySaverActive(next.batterySaverActive);
+    });
+    ref
+        .read(playerServiceProvider)
+        .setBatterySaverActive(renderingPolicy.batterySaverActive);
     return ValueListenableBuilder<Locale?>(
       valueListenable: LocaleController.instance,
       builder: (context, selectedLocale, _) {
@@ -107,8 +121,9 @@ class FlickPlayerApp extends ConsumerWidget {
             return Consumer(
               builder: (context, ref, _) {
                 ref.watch(lockScreenVisualizerProvider);
-                final tutorial = TutorialHost(
-                  child: child ?? const SizedBox.shrink(),
+                final tutorial = AdaptiveRenderingScope(
+                  policy: renderingPolicy,
+                  child: TutorialHost(child: child ?? const SizedBox.shrink()),
                 );
                 return AnnotatedRegion<SystemUiOverlayStyle>(
                   // App-wide fallback. A route that paints a light surface

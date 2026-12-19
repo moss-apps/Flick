@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flick/core/constants/app_constants.dart';
+import 'package:flick/core/rendering/adaptive_rendering_scope.dart';
 import 'package:flick/core/theme/app_colors.dart';
 import 'package:flick/features/player/widgets/ambient_background.dart';
 import 'package:flick/models/song.dart';
@@ -60,6 +61,7 @@ class _FluidBackgroundState extends State<FluidBackground>
   bool _tickerMode = true;
   bool _reduceMotion = false;
   bool _animationsEnabled = true;
+  bool _fluidMotionEnabled = true;
 
   late _FluidPalette _paletteFrom;
   late _FluidPalette _paletteTo;
@@ -93,6 +95,7 @@ class _FluidBackgroundState extends State<FluidBackground>
     _tickerMode = TickerMode.valuesOf(context).enabled;
     _reduceMotion = MediaQuery.disableAnimationsOf(context);
     _animationsEnabled = AppConstants.animationNormal != Duration.zero;
+    _fluidMotionEnabled = AdaptiveRenderingScope.of(context).fluidMotionEnabled;
     _syncTicker();
   }
 
@@ -190,6 +193,7 @@ class _FluidBackgroundState extends State<FluidBackground>
       _appResumed &&
       _tickerMode &&
       _animationsEnabled &&
+      _fluidMotionEnabled &&
       !_reduceMotion;
 
   void _syncTicker() {
@@ -251,7 +255,7 @@ class _FluidBackgroundState extends State<FluidBackground>
   Widget build(BuildContext context) {
     final fallback = AmbientBackground(song: widget.song);
 
-    if (!_animationsEnabled || _reduceMotion) {
+    if (!_animationsEnabled || _reduceMotion || !_fluidMotionEnabled) {
       return fallback;
     }
 
