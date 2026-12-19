@@ -13,6 +13,7 @@
 ### Library
 
 - **Multi-artist support** — collaborations appear under each credited artist in the Artists tab, Search, and Android Auto. Flick recognises repeated artist tags and splits single credits on semicolons by default. Enable commas, `feat.`/`ft.`, `&`, `/`, `+`, or custom separators under Settings → Library → Metadata → Multi-artist support, where you can also protect names such as `Tyler, The Creator`. Existing credits regroup without a rescan or changes to your music files.
+- **Subsonic/Navidrome sync** — album titles and artists are read from server album metadata (`name`/`artist`), fixing Navidrome libraries where every track appeared in one unknown album. Missing album metadata falls back to each song's own tags instead of storing empty values.
 
 ### Audio
 
