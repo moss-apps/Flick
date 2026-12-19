@@ -17,6 +17,11 @@ class AlacConverterService {
   // --- persistent WAV cache (survives app restarts) ---
   static const _cacheDirName = 'wav_cache';
   static const _manifestName = 'manifest.json';
+
+  /// Bump when the converted WAV layout changes so older cached files are
+  /// reconverted instead of reused. Version 2 preserves ALAC bit depth.
+  @visibleForTesting
+  static const int wavCacheFormatVersion = 2;
   static Map<String, _WavCacheEntry>? _manifest;
   static bool _manifestLoaded = false;
   static String? _cacheRootOverride;
@@ -94,6 +99,7 @@ class AlacConverterService {
           wavPath: entry.value.wavPath,
           sourceSize: entry.value.sourceSize,
           lastUsedAt: mtime.millisecondsSinceEpoch,
+          formatVersion: entry.value.formatVersion,
         );
       } catch (_) {
         // Missing file: entry gets evicted on the next cap pass anyway.
@@ -133,6 +139,7 @@ class AlacConverterService {
     await _ensureManifest();
     final entry = _manifest?[sourcePath];
     if (entry == null) return null;
+    if (entry.formatVersion != wavCacheFormatVersion) return null;
     try {
       final srcFile = File(sourcePath);
       if (!await srcFile.exists()) return null;
@@ -143,6 +150,7 @@ class AlacConverterService {
         wavPath: entry.wavPath,
         sourceSize: entry.sourceSize,
         lastUsedAt: DateTime.now().millisecondsSinceEpoch,
+        formatVersion: entry.formatVersion,
       );
       await _persistManifestThrottled();
       return entry.wavPath;
@@ -172,6 +180,7 @@ class AlacConverterService {
       wavPath: wavPath,
       sourceSize: await File(sourcePath).length(),
       lastUsedAt: DateTime.now().millisecondsSinceEpoch,
+      formatVersion: wavCacheFormatVersion,
     );
     await _persistManifest();
     final cap = await _prefs.getMaxCacheBytes();
@@ -370,22 +379,28 @@ class _WavCacheEntry {
   /// Zero for manifests predating LRU (backfilled from file mtime on load).
   final int lastUsedAt;
 
+  /// WAV layout version; legacy manifests have no field and default to 0.
+  final int formatVersion;
+
   _WavCacheEntry({
     required this.wavPath,
     required this.sourceSize,
     this.lastUsedAt = 0,
+    this.formatVersion = 0,
   });
 
   Map<String, dynamic> toJson() => {
         'wavPath': wavPath,
         'sourceSize': sourceSize,
         'lastUsedAt': lastUsedAt,
+        'formatVersion': formatVersion,
       };
 
   factory _WavCacheEntry.fromJson(Map<String, dynamic> json) => _WavCacheEntry(
         wavPath: json['wavPath'] as String,
         sourceSize: json['sourceSize'] as int,
         lastUsedAt: (json['lastUsedAt'] as num?)?.toInt() ?? 0,
+        formatVersion: (json['formatVersion'] as num?)?.toInt() ?? 0,
       );
 }
 
