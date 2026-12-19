@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:flick/core/rendering/adaptive_rendering_scope.dart';
 import 'package:flick/features/player/widgets/motion_art_widget.dart';
 import 'package:flick/widgets/common/cached_image_widget.dart';
 
@@ -56,14 +57,26 @@ class _AnimatedAlbumArtState extends State<AnimatedAlbumArt>
       vsync: this,
       duration: const Duration(seconds: 18),
     );
-    // Deferred so the system reduced-motion flag is available before
-    // deciding whether to keep animating.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      if (!MediaQuery.of(context).disableAnimations) {
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final policy = AdaptiveRenderingScope.of(context);
+    final animateKenBurns =
+        policy.kenBurnsEnabled && !MediaQuery.disableAnimationsOf(context);
+    if (animateKenBurns) {
+      if (!_controller.isAnimating) {
         _controller.repeat(reverse: true);
       }
-    });
+    } else {
+      if (_controller.isAnimating) {
+        _controller.stop();
+      }
+      if (_controller.value != 0.0) {
+        _controller.value = 0.0;
+      }
+    }
   }
 
   @override
@@ -74,6 +87,8 @@ class _AnimatedAlbumArtState extends State<AnimatedAlbumArt>
 
   @override
   Widget build(BuildContext context) {
+    final policy = AdaptiveRenderingScope.of(context);
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final image = CachedImageWidget(
       imagePath: widget.imagePath,
       audioSourcePath: widget.audioSourcePath,
@@ -84,6 +99,9 @@ class _AnimatedAlbumArtState extends State<AnimatedAlbumArt>
       // through the animation without decoding a new variant per frame.
       decodeScale: 1.12,
     );
+    if (!policy.kenBurnsEnabled) {
+      return image;
+    }
     final kenBurns = ClipRect(
       child: AnimatedBuilder(
         animation: _controller,
@@ -121,7 +139,10 @@ class _AnimatedAlbumArtState extends State<AnimatedAlbumArt>
 
     final album = widget.albumName?.trim() ?? '';
     final artist = widget.artistName?.trim() ?? '';
-    if (album.isEmpty || artist.isEmpty || !widget.motionEnabled) {
+    if (album.isEmpty ||
+        artist.isEmpty ||
+        !widget.motionEnabled ||
+        !policy.motionArtEnabled) {
       return kenBurns;
     }
 
@@ -132,7 +153,7 @@ class _AnimatedAlbumArtState extends State<AnimatedAlbumArt>
       albumMode: true,
       representativeSongTitle: widget.representativeSongTitle,
       preferVertical: widget.preferVertical,
-      enabled: !MediaQuery.of(context).disableAnimations,
+      enabled: !reduceMotion,
       loadingFallback: image,
       fallback: kenBurns,
     );

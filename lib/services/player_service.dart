@@ -536,10 +536,12 @@ bool shouldLogAudioPathTransition({
 /// playback uses a slower cadence so the background progress poll is not
 /// echoed to the notification service every 2 seconds.
 @visibleForTesting
-Duration notificationProgressIntervalForVisibility(bool appVisible) =>
-    appVisible
-        ? const Duration(seconds: 2)
-        : const Duration(seconds: 5);
+Duration notificationProgressIntervalForVisibility(
+  bool appVisible, {
+  bool batterySaverActive = false,
+}) => appVisible && !batterySaverActive
+    ? const Duration(seconds: 2)
+    : const Duration(seconds: 5);
 
 @visibleForTesting
 bool shouldSyncNotificationForRepeatOneLoop({
@@ -659,6 +661,7 @@ class PlayerService {
   final FloatingPlayerService _floatingPlayerService = FloatingPlayerService();
   bool _floatingPlayerActive = false;
   bool _appInForeground = true;
+  bool _batterySaverActive = false;
   final LastPlayedService _lastPlayedService = LastPlayedService();
   final FavoritesService _favoritesService = FavoritesService();
   final Uac2PreferencesService _preferencesService = Uac2PreferencesService();
@@ -1721,6 +1724,12 @@ class PlayerService {
       duration: durationNotifier.value,
       position: positionNotifier.value,
     );
+  }
+
+  /// Updates the notification progress cadence for adaptive battery saver.
+  /// Audio engine timers and audio output are not affected.
+  void setBatterySaverActive(bool value) {
+    _batterySaverActive = value;
   }
 
   Future<void> onAppPaused() async {
@@ -4879,7 +4888,10 @@ class PlayerService {
       if (currentSongNotifier.value != null &&
           isPlayingNotifier.value &&
           now.difference(_lastNotificationUpdate) >=
-              notificationProgressIntervalForVisibility(_appInForeground)) {
+              notificationProgressIntervalForVisibility(
+                _appInForeground,
+                batterySaverActive: _batterySaverActive,
+              )) {
         _lastNotificationUpdate = now;
         _updateNotificationState();
       }
