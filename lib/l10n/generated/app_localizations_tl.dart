@@ -11445,6 +11445,50 @@ class AppLocalizationsTl extends AppLocalizations {
   @override
   String get scanIssueAutomaticPermission =>
       'Flick needs access to audio files to find music automatically. Allow audio access, then retry.';
+
+  @override
+  String get batterySaver => 'Battery saver';
+
+  @override
+  String get batterySaverDescription =>
+      'Reduces motion and visual effects to save battery. Audio playback and output quality are unchanged.';
+
+  @override
+  String get batterySaverActiveStatus => 'Battery saver is active';
+
+  @override
+  String get batterySaverInactiveStatus => 'Battery saver is off';
+
+  @override
+  String get batterySaverSystemOn => 'Android Battery Saver is on';
+
+  @override
+  String get batterySaverSystemOff => 'Android Battery Saver is off';
+
+  @override
+  String get batterySaverFollowSystem => 'Follow system default';
+
+  @override
+  String get batterySaverFollowSystemDescription =>
+      'Turn on automatically when Android Battery Saver turns on';
+
+  @override
+  String get batterySaverAlwaysOn => 'Always on';
+
+  @override
+  String get batterySaverAlwaysOnDescription =>
+      'Use reduced effects whenever Flick is open';
+
+  @override
+  String get batterySaverOff => 'Off';
+
+  @override
+  String get batterySaverOffDescription =>
+      'Keep all visual effects and animations';
+
+  @override
+  String get visualizerDisabledByBatterySaver =>
+      'Audio visualizer is off while battery saver is active.';
 }
 
 /// The translations for Tagalog, using the Tagalog Baybayin Alibata script (`tl_Tglg`).

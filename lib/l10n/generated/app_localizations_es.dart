@@ -11453,4 +11453,51 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get scanIssueAutomaticPermission =>
       'Flick necesita acceso a los archivos de audio para buscar música automáticamente. Permite el acceso y reintenta.';
+
+  @override
+  String get batterySaver => 'Ahorro de batería';
+
+  @override
+  String get batterySaverDescription =>
+      'Reduce el movimiento y los efectos visuales para ahorrar batería. La reproducción y la calidad de salida de audio no cambian.';
+
+  @override
+  String get batterySaverActiveStatus => 'El ahorro de batería está activo';
+
+  @override
+  String get batterySaverInactiveStatus =>
+      'El ahorro de batería está desactivado';
+
+  @override
+  String get batterySaverSystemOn =>
+      'El ahorro de batería de Android está activado';
+
+  @override
+  String get batterySaverSystemOff =>
+      'El ahorro de batería de Android está desactivado';
+
+  @override
+  String get batterySaverFollowSystem => 'Seguir el ajuste del sistema';
+
+  @override
+  String get batterySaverFollowSystemDescription =>
+      'Activar automáticamente cuando se active el ahorro de batería de Android';
+
+  @override
+  String get batterySaverAlwaysOn => 'Siempre activado';
+
+  @override
+  String get batterySaverAlwaysOnDescription =>
+      'Usar efectos reducidos siempre que Flick esté abierto';
+
+  @override
+  String get batterySaverOff => 'Desactivado';
+
+  @override
+  String get batterySaverOffDescription =>
+      'Mantener todos los efectos visuales y animaciones';
+
+  @override
+  String get visualizerDisabledByBatterySaver =>
+      'El visualizador de audio está desactivado mientras el ahorro de batería está activo.';
 }

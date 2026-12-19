@@ -10508,4 +10508,43 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get scanIssueAutomaticPermission =>
       'Flick 需要访问音频文件才能自动查找音乐。请允许音频访问后重试。';
+
+  @override
+  String get batterySaver => '省电模式';
+
+  @override
+  String get batterySaverDescription => '减少动态效果和视觉特效以节省电量。音频播放和输出质量保持不变。';
+
+  @override
+  String get batterySaverActiveStatus => '省电模式已开启';
+
+  @override
+  String get batterySaverInactiveStatus => '省电模式已关闭';
+
+  @override
+  String get batterySaverSystemOn => 'Android 省电模式已开启';
+
+  @override
+  String get batterySaverSystemOff => 'Android 省电模式已关闭';
+
+  @override
+  String get batterySaverFollowSystem => '跟随系统设置';
+
+  @override
+  String get batterySaverFollowSystemDescription => '当 Android 省电模式开启时自动开启';
+
+  @override
+  String get batterySaverAlwaysOn => '始终开启';
+
+  @override
+  String get batterySaverAlwaysOnDescription => 'Flick 打开时始终使用精简特效';
+
+  @override
+  String get batterySaverOff => '关闭';
+
+  @override
+  String get batterySaverOffDescription => '保留所有视觉特效和动画';
+
+  @override
+  String get visualizerDisabledByBatterySaver => '省电模式开启时，音频可视化已关闭。';
 }

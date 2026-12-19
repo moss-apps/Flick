@@ -13251,5 +13251,18 @@
   "excludedFolders": "Carpetas excluidas",
   "excludedFoldersSubtitle": "Carpetas omitidas por el descubrimiento automático",
   "excludedFolderPathUnavailable": "No se pudo resolver la ruta de la carpeta. Prueba con otra.",
-  "scanIssueAutomaticPermission": "Flick necesita acceso a los archivos de audio para buscar música automáticamente. Permite el acceso y reintenta."
+  "scanIssueAutomaticPermission": "Flick necesita acceso a los archivos de audio para buscar música automáticamente. Permite el acceso y reintenta.",
+  "batterySaver": "Ahorro de batería",
+    "batterySaverDescription": "Reduce el movimiento y los efectos visuales para ahorrar batería. La reproducción y la calidad de salida de audio no cambian.",
+    "batterySaverActiveStatus": "El ahorro de batería está activo",
+    "batterySaverInactiveStatus": "El ahorro de batería está desactivado",
+    "batterySaverSystemOn": "El ahorro de batería de Android está activado",
+    "batterySaverSystemOff": "El ahorro de batería de Android está desactivado",
+    "batterySaverFollowSystem": "Seguir el ajuste del sistema",
+    "batterySaverFollowSystemDescription": "Activar automáticamente cuando se active el ahorro de batería de Android",
+    "batterySaverAlwaysOn": "Siempre activado",
+    "batterySaverAlwaysOnDescription": "Usar efectos reducidos siempre que Flick esté abierto",
+    "batterySaverOff": "Desactivado",
+    "batterySaverOffDescription": "Mantener todos los efectos visuales y animaciones",
+  "visualizerDisabledByBatterySaver": "El visualizador de audio está desactivado mientras el ahorro de batería está activo."
 }

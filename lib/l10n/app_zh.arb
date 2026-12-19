@@ -3437,5 +3437,18 @@
   "excludedFolders": "排除的文件夹",
   "excludedFoldersSubtitle": "自动发现时跳过的文件夹",
   "excludedFolderPathUnavailable": "无法解析文件夹路径。请尝试其他文件夹。",
-  "scanIssueAutomaticPermission": "Flick 需要访问音频文件才能自动查找音乐。请允许音频访问后重试。"
+  "scanIssueAutomaticPermission": "Flick 需要访问音频文件才能自动查找音乐。请允许音频访问后重试。",
+  "batterySaver": "省电模式",
+    "batterySaverDescription": "减少动态效果和视觉特效以节省电量。音频播放和输出质量保持不变。",
+    "batterySaverActiveStatus": "省电模式已开启",
+    "batterySaverInactiveStatus": "省电模式已关闭",
+    "batterySaverSystemOn": "Android 省电模式已开启",
+    "batterySaverSystemOff": "Android 省电模式已关闭",
+    "batterySaverFollowSystem": "跟随系统设置",
+    "batterySaverFollowSystemDescription": "当 Android 省电模式开启时自动开启",
+    "batterySaverAlwaysOn": "始终开启",
+    "batterySaverAlwaysOnDescription": "Flick 打开时始终使用精简特效",
+    "batterySaverOff": "关闭",
+    "batterySaverOffDescription": "保留所有视觉特效和动画",
+  "visualizerDisabledByBatterySaver": "省电模式开启时，音频可视化已关闭。"
 }
