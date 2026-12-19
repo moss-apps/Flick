@@ -1,7 +1,7 @@
 //! ALAC/M4A/AIFF to WAV/PCM real-time converter
 //!
 //! This module provides lossless conversion of ALAC, M4A, and AIFF files to WAV/PCM format
-//! while preserving the original bit depth (16/24/32-bit).
+//! while preserving the original ALAC bit depth (16/20/24/32-bit).
 //!
 //! # Architecture
 //!
@@ -14,7 +14,7 @@ use anyhow::{Context, Result};
 use std::fs::File;
 use std::io::Cursor;
 use std::path::Path;
-use symphonia::core::audio::{Audio, GenericAudioBufferRef};
+use symphonia::core::audio::{Audio, AudioBuffer, GenericAudioBufferRef};
 use symphonia::core::codecs::audio::{
     well_known, AudioDecoder, AudioDecoderOptions, CODEC_ID_NULL_AUDIO,
 };
@@ -44,6 +44,8 @@ pub struct ConversionSession {
     decoder: Box<dyn AudioDecoder>,
     track_id: u32,
     metadata: AudioMetadata,
+    /// Original ALAC precision when the decoder returns left-aligned S32 samples.
+    alac_bit_depth: Option<u16>,
     /// Track time base, used to map container timestamps back to PCM frames.
     time_base: Option<TimeBase>,
     /// Index of the next frame that [`Self::decode_next_chunk`] will emit.
@@ -75,6 +77,7 @@ impl ConversionSession {
         let sample_rate_hint;
         let duration_samples;
         let time_base;
+        let alac_bit_depth;
         {
             // Find the first audio track
             let track = format_reader
@@ -102,9 +105,11 @@ impl ConversionSession {
             sample_rate_hint = codec_params.sample_rate.context("No sample rate")?;
             duration_samples = track.num_frames.unwrap_or(0);
 
-            if codec_params.codec == well_known::CODEC_ID_ALAC {
-                validate_alac_extra_data(codec_params.extra_data.as_deref())?;
-            }
+            alac_bit_depth = if codec_params.codec == well_known::CODEC_ID_ALAC {
+                validate_alac_extra_data(codec_params.extra_data.as_deref())?
+            } else {
+                None
+            };
 
             decoder = symphonia::default::get_codecs()
                 .make_audio_decoder(codec_params, &AudioDecoderOptions::default())
@@ -125,7 +130,13 @@ impl ConversionSession {
             sample_rate_hint
         };
         let channels = decoded.spec().channels().count() as u16;
-        let (bit_depth, is_float) = sample_format_from_buffer(&decoded);
+        let (decoded_bit_depth, decoded_is_float) = sample_format_from_buffer(&decoded);
+        let (bit_depth, is_float, alac_bit_depth) = match (alac_bit_depth, &decoded) {
+            (Some(source_bits), GenericAudioBufferRef::S32(_)) => {
+                (alac_output_bit_depth(source_bits), false, Some(source_bits))
+            }
+            _ => (decoded_bit_depth, decoded_is_float, None),
+        };
         decoder.reset();
         format_reader
             .seek(
@@ -158,6 +169,7 @@ impl ConversionSession {
             decoder,
             track_id,
             metadata,
+            alac_bit_depth,
             time_base,
             current_frame: 0,
             pending: Vec::new(),
@@ -232,7 +244,8 @@ impl ConversionSession {
             .context("Failed to decode packet")?;
 
         // Convert to interleaved PCM bytes
-        let pcm_bytes = audio_buffer_to_pcm_bytes(decoded, self.metadata.bit_depth)?;
+        let pcm_bytes =
+            audio_buffer_to_pcm_bytes(decoded, self.metadata.bit_depth, self.alac_bit_depth)?;
 
         Ok(Some(pcm_bytes))
     }
@@ -438,12 +451,12 @@ where
 /// `frameLength`-sized allocation), so reject implausible values before the
 /// codec is constructed. A bad cookie would otherwise abort the process on
 /// allocation failure, which `catch_unwind` cannot recover from.
-fn validate_alac_extra_data(extra_data: Option<&[u8]>) -> Result<()> {
+fn validate_alac_extra_data(extra_data: Option<&[u8]>) -> Result<Option<u16>> {
     let Some(data) = extra_data else {
-        return Ok(());
+        return Ok(None);
     };
     if data.len() < 24 {
-        return Ok(());
+        return Ok(None);
     }
 
     let frame_length = u32::from_be_bytes([data[0], data[1], data[2], data[3]]);
@@ -472,11 +485,23 @@ fn validate_alac_extra_data(extra_data: Option<&[u8]>) -> Result<()> {
         sample_rate
     );
 
-    Ok(())
+    Ok(Some(u16::from(bit_depth)))
+}
+
+/// WAV container width for a decoded ALAC source. Symphonia returns left-aligned
+/// S32 samples, so 20-bit ALAC fits in a 24-bit container with four zero LSBs.
+fn alac_output_bit_depth(source_bits: u16) -> u16 {
+    match source_bits {
+        16 => 16,
+        20 | 24 => 24,
+        32 => 32,
+        _ => unreachable!("ALAC bit depth validated before decoding"),
+    }
 }
 
 /// Bit depth + float flag matching how we pack samples into the WAV body.
-fn sample_format_from_buffer(buffer: &GenericAudioBufferRef<'_>) -> (u16, bool) {    match buffer {
+fn sample_format_from_buffer(buffer: &GenericAudioBufferRef<'_>) -> (u16, bool) {
+    match buffer {
         GenericAudioBufferRef::S8(_) | GenericAudioBufferRef::U8(_) => (8, false),
         GenericAudioBufferRef::S16(_) | GenericAudioBufferRef::U16(_) => (16, false),
         GenericAudioBufferRef::S24(_) | GenericAudioBufferRef::U24(_) => (24, false),
@@ -486,8 +511,20 @@ fn sample_format_from_buffer(buffer: &GenericAudioBufferRef<'_>) -> (u16, bool) 
     }
 }
 
-/// Convert GenericAudioBufferRef to interleaved PCM bytes preserving bit depth
-fn audio_buffer_to_pcm_bytes(buffer: GenericAudioBufferRef, _bit_depth: u16) -> Result<Vec<u8>> {
+/// Convert GenericAudioBufferRef to interleaved PCM bytes preserving bit depth.
+///
+/// ALAC is the only path with a source-precision override: its decoder always
+/// returns full-scale-left-aligned S32, which must be narrowed back to the
+/// container width recorded in the magic cookie.
+fn audio_buffer_to_pcm_bytes(
+    buffer: GenericAudioBufferRef,
+    output_bit_depth: u16,
+    alac_bit_depth: Option<u16>,
+) -> Result<Vec<u8>> {
+    if let (Some(_), GenericAudioBufferRef::S32(buf)) = (alac_bit_depth, &buffer) {
+        return Ok(pack_alac_samples(buf, output_bit_depth));
+    }
+
     match buffer {
         // 8-bit signed integer
         GenericAudioBufferRef::S8(buf) => {
@@ -638,6 +675,27 @@ fn audio_buffer_to_pcm_bytes(buffer: GenericAudioBufferRef, _bit_depth: u16) -> 
     }
 }
 
+/// Narrow left-aligned ALAC S32 samples to the WAV container width.
+///
+/// Symphonia shifts the decoder's native integers up by `32 - source_bits`.
+/// Shifting down by `32 - output_bits` keeps the meaningful MSBs aligned while
+/// preserving 20-bit ALAC as 24-bit PCM with four zero LSBs.
+fn pack_alac_samples(buf: &AudioBuffer<i32>, output_bit_depth: u16) -> Vec<u8> {
+    let channels = buf.spec().channels().count();
+    let bytes_per_sample = (output_bit_depth / 8) as usize;
+    let shift = 32 - u32::from(output_bit_depth);
+    let mut output = Vec::with_capacity(buf.frames() * channels * bytes_per_sample);
+
+    for frame_idx in 0..buf.frames() {
+        for ch_idx in 0..channels {
+            let sample = buf.plane(ch_idx).expect("audio plane")[frame_idx] >> shift;
+            let bytes = sample.to_le_bytes();
+            output.extend_from_slice(&bytes[..bytes_per_sample]);
+        }
+    }
+    output
+}
+
 /// Generate WAV file header
 fn generate_wav_header(metadata: &AudioMetadata) -> Vec<u8> {
     let mut header = Vec::with_capacity(44);
@@ -690,6 +748,42 @@ fn update_wav_header_sizes(wav_data: &mut [u8]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use symphonia::core::audio::{layouts, AudioSpec};
+
+    const FIXTURE_FRAMES: u64 = 512;
+
+    fn decode_hex(hex: &str) -> Vec<u8> {
+        let hex: String = hex.split_whitespace().collect();
+        (0..hex.len())
+            .step_by(2)
+            .map(|i| u8::from_str_radix(&hex[i..i + 2], 16).unwrap())
+            .collect()
+    }
+
+    fn expected_pcm(bits: u16) -> Vec<u8> {
+        let mut out = Vec::new();
+        for frame in 0..FIXTURE_FRAMES {
+            let value: i32 = if bits == 16 {
+                ((frame * 197) % 60_000) as i32 - 30_000
+            } else {
+                ((frame * 1739) % 16_000_000) as i32 - 8_000_000
+            };
+            for sample in [value, -value - 1] {
+                let bytes = sample.to_le_bytes();
+                out.extend_from_slice(&bytes[..(bits / 8) as usize]);
+            }
+        }
+        out
+    }
+
+    fn alac_session(bits: u16) -> ConversionSession {
+        let bytes = if bits == 16 {
+            decode_hex(include_str!("../../test_fixtures/alac_ramp_16bit.m4a.hex"))
+        } else {
+            decode_hex(include_str!("../../test_fixtures/alac_ramp_24bit.m4a.hex"))
+        };
+        ConversionSession::new(bytes).unwrap()
+    }
 
     #[test]
     fn test_wav_header_generation() {
@@ -707,5 +801,56 @@ mod tests {
         assert_eq!(&header[0..4], b"RIFF");
         assert_eq!(&header[8..12], b"WAVE");
         assert_eq!(&header[12..16], b"fmt ");
+    }
+
+    #[test]
+    fn alac_preserves_16_bit_samples() {
+        let mut session = alac_session(16);
+        assert_eq!(session.metadata().bit_depth, 16);
+        assert!(!session.metadata().is_float);
+        assert_eq!(session.block_align(), 4);
+        let header = session.wav_header();
+        assert_eq!(u16::from_le_bytes([header[32], header[33]]), 4);
+        assert_eq!(u16::from_le_bytes([header[34], header[35]]), 16);
+
+        let pcm = session.read_pcm(0, FIXTURE_FRAMES).unwrap();
+        assert_eq!(pcm, expected_pcm(16));
+    }
+
+    #[test]
+    fn alac_preserves_24_bit_samples_in_converted_wav() {
+        let mut session = alac_session(24);
+        assert_eq!(session.metadata().bit_depth, 24);
+        assert!(!session.metadata().is_float);
+        assert_eq!(session.block_align(), 6);
+        let header = session.wav_header();
+        assert_eq!(u16::from_le_bytes([header[32], header[33]]), 6);
+        assert_eq!(u16::from_le_bytes([header[34], header[35]]), 24);
+
+        let wav = session.convert_to_wav().unwrap();
+        assert_eq!(&wav[44..], expected_pcm(24));
+    }
+
+    #[test]
+    fn alac_20_bit_samples_are_padded_to_24_bit_left_aligned() {
+        let source = [-524_288, -1, 0, 1, 524_287, -262_144];
+        let mut buffer = AudioBuffer::<i32>::new(
+            AudioSpec::new(44_100, layouts::CHANNEL_LAYOUT_MONO),
+            source.len(),
+        );
+        for &sample in &source {
+            buffer.render(Some(1), &[sample << 12]);
+        }
+
+        let packed = pack_alac_samples(&buffer, 24);
+        let expected: Vec<u8> = source
+            .iter()
+            .flat_map(|sample| {
+                let padded = sample << 4;
+                let bytes = padded.to_le_bytes();
+                [bytes[0], bytes[1], bytes[2]]
+            })
+            .collect();
+        assert_eq!(packed, expected);
     }
 }
