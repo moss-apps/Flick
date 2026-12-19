@@ -544,10 +544,48 @@ void main() {
       _rowChild(l10n.passthrough, find.text(l10n.blocked)),
       findsOneWidget,
     );
+    final resampledRow = find.ancestor(
+      of: find.text('source was resampled before USB'),
+      matching: find.byType(Row),
+    );
+    expect(resampledRow, findsOneWidget);
     expect(
-      _rowChild(l10n.fallback, find.text('source was resampled before USB')),
+      find.descendant(
+        of: resampledRow,
+        matching: find.text(l10n.audioPathChecksIncomplete),
+      ),
       findsOneWidget,
     );
+    expect(find.text(l10n.verified), findsNothing);
+  });
+
+  testWidgets('unverified carrier is checks incomplete, not a fallback', (
+    tester,
+  ) async {
+    final player = await _openSheet(tester);
+    const reason =
+        '32-bit integer/float carrier is not exact through the f32 path';
+    player.audioOutputDiagnosticsNotifier.value = _diagnostics(
+      direct: true,
+      verified: false,
+      reportedRate: 96000,
+      verificationReason: reason,
+    );
+    await tester.pumpAndSettle();
+
+    final verificationRow = find.ancestor(
+      of: find.text(reason),
+      matching: find.byType(Row),
+    );
+    expect(verificationRow, findsOneWidget);
+    expect(
+      find.descendant(
+        of: verificationRow,
+        matching: find.text(l10n.audioPathChecksIncomplete),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text(l10n.fallback), findsNothing);
     expect(find.text(l10n.verified), findsNothing);
   });
 }
