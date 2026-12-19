@@ -2,12 +2,22 @@ import 'dart:convert';
 
 import 'package:flick/data/entities/network_server_entity.dart';
 import 'package:flick/data/entities/song_entity.dart';
+import 'package:flick/data/repositories/song_repository.dart';
 import 'package:flick/services/sources/subsonic_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 import 'network_credential_fixture.dart';
+
+class _RecordingSongRepository extends Fake implements SongRepository {
+  final List<SongEntity> upserted = [];
+
+  @override
+  Future<void> upsertSongs(List<SongEntity> entities) async {
+    upserted.addAll(entities);
+  }
+}
 
 NetworkServerEntity _server() => withCredential(
   NetworkServerEntity()
@@ -182,5 +192,152 @@ void main() {
 
     // Composite-key uniqueness: filePaths are distinct across albums.
     expect(songs.map((e) => e.filePath).toSet().length, songs.length);
+  });
+
+  test('syncLibrary reads AlbumID3 name and keeps song fallback metadata',
+      () async {
+    final client = MockClient((request) async {
+      final method = request.url.pathSegments.last;
+      if (method == 'getAlbumList2.view') {
+        return http.Response(
+          jsonEncode({
+            'subsonic-response': {
+              'status': 'ok',
+              'albumList2': {
+                'album': [
+                  {
+                    'id': 'al-1',
+                    'name': 'Kind of Blue',
+                    'artist': 'Miles Davis',
+                    'coverArt': 'al-1',
+                    'year': 1959,
+                  },
+                  {
+                    'id': 'al-2',
+                    'name': 'A Love Supreme',
+                    'displayArtist': 'John Coltrane',
+                    'coverArt': 'al-2',
+                    'year': 1965,
+                  },
+                  {
+                    'id': 'al-3',
+                    'name': '',
+                    'artist': '',
+                  },
+                ],
+              },
+            },
+          }),
+          200,
+        );
+      }
+      if (method == 'getAlbum.view') {
+        final id = request.url.queryParameters['id'];
+        final songsByAlbum = {
+          'al-1': [
+            {
+              'id': 's-1',
+              'title': 'So What',
+              'artist': 'Miles Davis',
+              'album': 'Kind of Blue',
+              'albumArtist': 'Miles Davis',
+            },
+            {
+              'id': 's-2',
+              'title': 'Freddie Freeloader',
+              'artist': 'Miles Davis',
+            },
+          ],
+          'al-2': [
+            {
+              'id': 's-3',
+              'title': 'Acknowledgement',
+              'artist': 'John Coltrane',
+              'album': 'A Love Supreme',
+            },
+          ],
+          'al-3': [
+            {
+              'id': 's-4',
+              'title': 'Nardis',
+              'artist': 'Bill Evans',
+              'album': 'Explorations',
+              'displayAlbumArtist': 'Bill Evans Trio',
+            },
+          ],
+        };
+        return http.Response(
+          jsonEncode({
+            'subsonic-response': {
+              'status': 'ok',
+              'album': {'song': songsByAlbum[id] ?? const []},
+            },
+          }),
+          200,
+        );
+      }
+      return http.Response('', 404);
+    });
+    final repo = _RecordingSongRepository();
+    final service = SubsonicService.create(
+      client: client,
+      songRepository: repo,
+    );
+
+    final progress = await service.syncLibrary(_server()).take(3).toList();
+
+    expect(progress.map((p) => p.currentFile).toList(), [
+      'Kind of Blue',
+      'A Love Supreme',
+      '',
+    ]);
+    expect(repo.upserted, hasLength(4));
+
+    final s1 = repo.upserted.firstWhere((e) => e.remoteId == 's-1');
+    expect(s1.album, 'Kind of Blue');
+    expect(s1.albumArtist, 'Miles Davis');
+
+    final s2 = repo.upserted.firstWhere((e) => e.remoteId == 's-2');
+    expect(s2.album, 'Kind of Blue');
+    expect(s2.albumArtist, 'Miles Davis');
+
+    final s3 = repo.upserted.firstWhere((e) => e.remoteId == 's-3');
+    expect(s3.album, 'A Love Supreme');
+    expect(s3.albumArtist, 'John Coltrane');
+
+    final s4 = repo.upserted.firstWhere((e) => e.remoteId == 's-4');
+    expect(s4.album, 'Explorations');
+    expect(s4.albumArtist, 'Bill Evans Trio');
+  });
+
+  test('buildSongEntity ignores empty albumName and albumArtist overrides', () {
+    final server = _server();
+    final withFallback = SubsonicService.buildSongEntity(
+      server,
+      {
+        'id': 's-10',
+        'title': 'So What',
+        'artist': 'Miles Davis',
+        'album': 'Kind of Blue',
+        'albumArtist': 'Miles Davis',
+      },
+      albumName: '',
+      albumArtist: '   ',
+    );
+    expect(withFallback.album, 'Kind of Blue');
+    expect(withFallback.albumArtist, 'Miles Davis');
+
+    final untagged = SubsonicService.buildSongEntity(
+      server,
+      {
+        'id': 's-11',
+        'title': 'Untitled Track',
+        'artist': 'Miles Davis',
+      },
+      albumName: '',
+      albumArtist: '',
+    );
+    expect(untagged.album, isNull);
+    expect(untagged.albumArtist, isNull);
   });
 }
