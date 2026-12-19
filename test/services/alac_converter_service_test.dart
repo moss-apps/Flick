@@ -56,6 +56,7 @@ void main() {
     required int wavBytes,
     DateTime? wavMtime,
     int lastUsedAt = 0,
+    int formatVersion = AlacConverterService.wavCacheFormatVersion,
   }) async {
     final source = await writeSource('$key.m4a', sourceBytes);
     final wav = await writeWav('$key.wav', wavBytes, mtime: wavMtime);
@@ -66,6 +67,7 @@ void main() {
       'wavPath': wav.path,
       'sourceSize': sourceBytes,
       'lastUsedAt': lastUsedAt,
+      'formatVersion': formatVersion,
     };
     await writeManifest(manifest);
     return source.path;
@@ -93,6 +95,43 @@ void main() {
     final manifest = await readManifest();
     final refreshed = (manifest[sourcePath] as Map)['lastUsedAt'] as int;
     expect(refreshed, greaterThan(1000));
+  });
+
+  test('tryGetCachedWav rejects caches from older WAV layouts', () async {
+    final legacySource = await writeSource('legacy.m4a', 10);
+    final legacyWav = await writeWav('legacy.wav', 100);
+    await writeManifest({
+      legacySource.path: {
+        'wavPath': legacyWav.path,
+        'sourceSize': 10,
+        'lastUsedAt': 1000,
+      },
+    });
+    expect(
+      await AlacConverterService.tryGetCachedWav(legacySource.path),
+      isNull,
+    );
+
+    final previousVersion = await seedEntry(
+      'previous',
+      sourceBytes: 10,
+      wavBytes: 100,
+      formatVersion: AlacConverterService.wavCacheFormatVersion - 1,
+    );
+    expect(await AlacConverterService.tryGetCachedWav(previousVersion), isNull);
+  });
+
+  test('backfilled manifest entries keep their WAV layout version', () async {
+    final sourcePath = await seedEntry(
+      'backfilled',
+      sourceBytes: 10,
+      wavBytes: 100,
+      wavMtime: base,
+    );
+    expect(
+      await AlacConverterService.tryGetCachedWav(sourcePath),
+      '${cacheDir.path}/backfilled.wav',
+    );
   });
 
   test('tryGetCachedWav rejects stale, missing, and unknown entries',
