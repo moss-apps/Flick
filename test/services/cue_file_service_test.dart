@@ -199,5 +199,80 @@ FILE "two.flac" WAVE
       expect(sheet.audioFile, 'album.flac');
       expect(sheet.tracks.map((track) => track.trackNumber), [1, 2]);
     });
+
+    test('keeps tracks whose INDEX 00 pregap appears in the previous FILE', () {
+      const cue = '''
+PERFORMER "Artist"
+TITLE "Album"
+REM DATE "2024"
+FILE "01. One.flac" WAVE
+  TRACK 01 AUDIO
+    TITLE "One"
+    PERFORMER "Artist"
+    INDEX 01 00:00:00
+  TRACK 02 AUDIO
+    TITLE "Two"
+    PERFORMER "Guest"
+    INDEX 00 03:18:00
+FILE "02. Two.flac" WAVE
+    INDEX 01 00:00:00
+  TRACK 03 AUDIO
+    TITLE "Three"
+    INDEX 00 04:05:00
+FILE "03. Three.flac" WAVE
+    INDEX 01 00:00:00
+''';
+
+      final sheets = service.parseCueSheets(
+        cue,
+        cueFilePath: '/music/album.cue',
+      );
+
+      expect(sheets, hasLength(3));
+      expect(sheets.map((sheet) => sheet.audioFile), [
+        '01. One.flac',
+        '02. Two.flac',
+        '03. Three.flac',
+      ]);
+      expect(sheets.first.date, '2024');
+      expect(sheets[0].tracks.single.trackNumber, 1);
+      expect(sheets[0].tracks.single.title, 'One');
+      expect(sheets[1].tracks.single.trackNumber, 2);
+      expect(sheets[1].tracks.single.title, 'Two');
+      expect(sheets[1].tracks.single.performer, 'Guest');
+      expect(sheets[1].tracks.single.startOffsetMs, 0);
+      expect(sheets[2].tracks.single.trackNumber, 3);
+      expect(sheets[2].tracks.single.title, 'Three');
+      expect(sheets[2].tracks.single.performer, 'Artist');
+      expect(sheets[2].tracks.single.startOffsetMs, 0);
+    });
+
+    test('ignores non-AUDIO data tracks without corrupting previous or global metadata', () {
+      const cue = '''
+PERFORMER "Band"
+TITLE "Enhanced Album"
+FILE "album.flac" WAVE
+  TRACK 01 AUDIO
+    TITLE "Opening"
+    PERFORMER "Band"
+    INDEX 01 00:00:00
+  TRACK 02 MODE1/2352
+    TITLE "Bonus Data"
+    PERFORMER "Publisher"
+    INDEX 01 04:10:00
+''';
+
+      final sheet = service.parseCueSheet(cue, cueFilePath: '/music/album.cue');
+
+      expect(sheet, isNotNull);
+      expect(sheet!.title, 'Enhanced Album');
+      expect(sheet.performer, 'Band');
+      expect(sheet.tracks, hasLength(1));
+      expect(sheet.tracks.single.trackNumber, 1);
+      expect(sheet.tracks.single.title, 'Opening');
+      expect(sheet.tracks.single.performer, 'Band');
+      expect(sheet.tracks.single.startOffsetMs, 0);
+      expect(sheet.tracks.single.endOffsetMs, isNull);
+    });
   });
 }
