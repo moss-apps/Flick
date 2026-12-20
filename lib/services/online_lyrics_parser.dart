@@ -342,6 +342,11 @@ class OnlineLyricsParser {
         '${centiseconds.toString().padLeft(2, '0')}';
   }
 
+  static Duration? _durationFromMilliseconds(double ms) {
+    if (!ms.isFinite || ms < 0) return null;
+    return Duration(milliseconds: ms.round());
+  }
+
   static Duration? _parseTime(String? value) {
     if (value == null) return null;
     final raw = value.trim().toLowerCase();
@@ -349,34 +354,30 @@ class OnlineLyricsParser {
 
     if (raw.endsWith('ms')) {
       final amount = double.tryParse(raw.substring(0, raw.length - 2));
-      return amount == null ? null : Duration(milliseconds: amount.round());
+      return amount == null ? null : _durationFromMilliseconds(amount);
     }
     if (raw.endsWith('s')) {
       final amount = double.tryParse(raw.substring(0, raw.length - 1));
-      return amount == null
-          ? null
-          : Duration(milliseconds: (amount * 1000).round());
+      return amount == null ? null : _durationFromMilliseconds(amount * 1000);
     }
     if (raw.endsWith('m')) {
       final amount = double.tryParse(raw.substring(0, raw.length - 1));
-      return amount == null
-          ? null
-          : Duration(milliseconds: (amount * 60000).round());
+      return amount == null ? null : _durationFromMilliseconds(amount * 60000);
     }
     if (raw.endsWith('h')) {
       final amount = double.tryParse(raw.substring(0, raw.length - 1));
       return amount == null
           ? null
-          : Duration(milliseconds: (amount * 3600000).round());
+          : _durationFromMilliseconds(amount * 3600000);
     }
 
     final parts = raw.split(':');
     if (parts.length > 3) return null;
     final values = <double>[];
     for (final part in parts) {
-      final value = double.tryParse(part.replaceAll(',', '.'));
-      if (value == null) return null;
-      values.add(value);
+      final parsed = double.tryParse(part.replaceAll(',', '.'));
+      if (parsed == null || !parsed.isFinite || parsed < 0) return null;
+      values.add(parsed);
     }
     if (values.isEmpty) return null;
 
@@ -388,7 +389,7 @@ class OnlineLyricsParser {
     } else {
       seconds = values[0];
     }
-    return Duration(milliseconds: (seconds * 1000).round());
+    return _durationFromMilliseconds(seconds * 1000);
   }
 }
 

@@ -65,6 +65,20 @@ void main() {
       final parsed = OnlineLyricsParser.parseTtml('<tt><body>');
       expect(parsed.isEmpty, isTrue);
     });
+
+    test('ignores non-finite or overflowing TTML timestamps instead of throwing', () {
+      final parsed = OnlineLyricsParser.parseTtml('''
+<tt><body><div>
+  <p begin="NaN">First</p>
+  <p begin="Infinity">Second</p>
+  <p begin="1e308s">Third</p>
+  <p begin="2s">Fourth</p>
+</div></body></tt>
+''');
+
+      expect(parsed.plainLyrics, 'First\nSecond\nThird\nFourth');
+      expect(parsed.syncedLyrics, contains('[00:02.00]Fourth'));
+    });
   });
 
   group('OnlineLyricsParser QRC', () {
