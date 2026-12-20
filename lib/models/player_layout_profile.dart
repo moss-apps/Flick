@@ -36,6 +36,8 @@ enum PlayerFileInfoArrangement { stacked, stackedFlipped, inline }
 class PlayerLayoutProfile {
   static const defaultActionSpacing = 6.0;
   static const defaultControlsSpacing = 16.0;
+  static const double _defaultLayoutScale = 0.85;
+  static const int _currentSizingVersion = 3;
 
   final int sizingVersion;
   bool get usesAdaptiveSizing => sizingVersion >= 2;
@@ -143,17 +145,39 @@ class PlayerLayoutProfile {
   /// Factory visibility and neutral adjustments for the selected layout.
   factory PlayerLayoutProfile.defaultsFor(PlayerScreenMode mode) =>
       PlayerLayoutProfile(
-        sizingVersion: 2,
+        sizingVersion: _currentSizingVersion,
         showAlbum: mode == PlayerScreenMode.artworkCard,
+        titleScale: _defaultLayoutScale,
+        artistScale: _defaultLayoutScale,
+        albumScale: _defaultLayoutScale,
         titleAlignment: PlayerTextAlignment.center,
         artistAlignment: PlayerTextAlignment.center,
         albumAlignment: PlayerTextAlignment.center,
+        artworkScale: _defaultLayoutScale,
+        actionIconScale: _defaultLayoutScale,
+        fileBadgeScale: _defaultLayoutScale,
+        progressWidthScale: _defaultLayoutScale,
+        timeTextScale: _defaultLayoutScale,
+        sideButtonScale: _defaultLayoutScale,
+        playButtonScale: _defaultLayoutScale,
       );
 
   /// Upgrade untouched layouts without reinterpreting any saved adjustments.
   PlayerLayoutProfile resolveDefaults(PlayerScreenMode mode) {
-    if (this ==
-        PlayerLayoutProfile(showAlbum: mode == PlayerScreenMode.artworkCard)) {
+    final showAlbum = mode == PlayerScreenMode.artworkCard;
+    if (sizingVersion == 1 &&
+        this == PlayerLayoutProfile(showAlbum: showAlbum)) {
+      return PlayerLayoutProfile.defaultsFor(mode);
+    }
+    if (sizingVersion == 2 &&
+        this ==
+            PlayerLayoutProfile(
+              sizingVersion: 2,
+              showAlbum: showAlbum,
+              titleAlignment: PlayerTextAlignment.center,
+              artistAlignment: PlayerTextAlignment.center,
+              albumAlignment: PlayerTextAlignment.center,
+            )) {
       return PlayerLayoutProfile.defaultsFor(mode);
     }
     return this;
@@ -400,7 +424,11 @@ class PlayerLayoutProfile {
     }
 
     return PlayerLayoutProfile(
-      sizingVersion: json['sizingVersion'] == 2 ? 2 : 1,
+      sizingVersion: switch (json['sizingVersion']) {
+        2 => 2,
+        3 => _currentSizingVersion,
+        _ => 1,
+      },
       showTitle: flag('showTitle', true),
       showArtist: flag('showArtist', true),
       showAlbum: flag('showAlbum', false),
