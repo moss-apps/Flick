@@ -332,7 +332,7 @@ class AppPreferences {
     final profile =
         playerLayoutProfiles[PlayerLayoutProfile.keyFor(mode, orientation)] ??
         seedPlayerLayoutProfile(mode, orientation);
-    return profile.usesAdaptiveSizing ? profile : profile.resolveDefaults(mode);
+    return profile.resolveDefaults(mode);
   }
 
   Map<String, PlayerLayoutProfile> withPlayerLayoutProfile(
