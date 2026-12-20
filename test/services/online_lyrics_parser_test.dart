@@ -66,18 +66,28 @@ void main() {
       expect(parsed.isEmpty, isTrue);
     });
 
-    test('ignores non-finite or overflowing TTML timestamps instead of throwing', () {
+    test('ignores non-finite, negative, or overflowing TTML timestamps', () {
       final parsed = OnlineLyricsParser.parseTtml('''
 <tt><body><div>
   <p begin="NaN">First</p>
   <p begin="Infinity">Second</p>
   <p begin="1e308s">Third</p>
+  <p begin="-1.5s">Negative</p>
+  <p begin="00:-01.00">Negative clock</p>
+  <p begin="1e18s">Overflowing</p>
   <p begin="2s">Fourth</p>
 </div></body></tt>
 ''');
 
-      expect(parsed.plainLyrics, 'First\nSecond\nThird\nFourth');
-      expect(parsed.syncedLyrics, contains('[00:02.00]Fourth'));
+      expect(
+        parsed.plainLyrics,
+        'First\nSecond\nThird\nNegative\nNegative clock\nOverflowing\nFourth',
+      );
+      expect(
+        parsed.syncedLyrics,
+        'First\nSecond\nThird\nNegative\nNegative clock\nOverflowing\n'
+        '[00:02.00]Fourth',
+      );
     });
   });
 

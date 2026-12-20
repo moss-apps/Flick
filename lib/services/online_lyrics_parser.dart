@@ -342,9 +342,14 @@ class OnlineLyricsParser {
         '${centiseconds.toString().padLeft(2, '0')}';
   }
 
+  // Duration stores microseconds in a 64-bit int; values above this wrap.
+  static const int _maxDurationMilliseconds = 9223372036854775;
+
   static Duration? _durationFromMilliseconds(double ms) {
     if (!ms.isFinite || ms < 0) return null;
-    return Duration(milliseconds: ms.round());
+    final milliseconds = ms.round();
+    if (milliseconds > _maxDurationMilliseconds) return null;
+    return Duration(milliseconds: milliseconds);
   }
 
   static Duration? _parseTime(String? value) {
