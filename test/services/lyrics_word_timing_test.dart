@@ -195,6 +195,63 @@ void main() {
       expect(reparsed.lines.single.words!, hasLength(2));
       expect(reparsed.lines.single.text, 'Hello world');
     });
+
+    test('round-trips timestamps at or above 100 minutes', () {
+      final service = LyricsService();
+      const start = Duration(minutes: 105, seconds: 12, milliseconds: 340);
+      const secondWord = Duration(minutes: 105, seconds: 13);
+      final content = service.buildLrcContent(
+        lines: const [
+          LyricsLine(
+            timestamp: Duration(seconds: 10),
+            text: 'Opening',
+          ),
+          LyricsLine(
+            timestamp: start,
+            text: 'Final encore',
+            words: [
+              LyricsWord(start: start, end: secondWord, text: 'Final '),
+              LyricsWord(
+                start: secondWord,
+                end: Duration(minutes: 105, seconds: 14),
+                text: 'encore',
+              ),
+            ],
+          ),
+        ],
+      );
+
+      final reparsed = service.parseLyricsText(content);
+      expect(reparsed.isSynchronized, isTrue);
+      expect(reparsed.lines, hasLength(2));
+      expect(reparsed.lines.first.text, 'Opening');
+      expect(reparsed.lines.last.timestamp, start);
+      expect(reparsed.lines.last.text, 'Final encore');
+      expect(reparsed.lines.last.words, hasLength(2));
+      expect(reparsed.lines.last.words!.first.start, start);
+      expect(reparsed.lines.last.words!.last.start, secondWord);
+      expect(service.parseTimestamp('105:12.34'), start);
+    });
+
+    test('parses comma fractional separators in line and word timestamps', () {
+      final service = LyricsService();
+      final lyrics = service.parseLyricsText(
+        '[01:02,50]<01:02,50>Hello <01:03,25>world\n',
+      );
+
+      expect(lyrics.isSynchronized, isTrue);
+      expect(lyrics.lines, hasLength(1));
+      expect(
+        lyrics.lines.single.timestamp,
+        const Duration(minutes: 1, seconds: 2, milliseconds: 500),
+      );
+      expect(lyrics.lines.single.text, 'Hello world');
+      expect(lyrics.lines.single.words, hasLength(2));
+      expect(
+        lyrics.lines.single.words!.last.start,
+        const Duration(minutes: 1, seconds: 3, milliseconds: 250),
+      );
+    });
   });
 
   group('KaraokeEffect', () {
