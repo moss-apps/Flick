@@ -51,7 +51,7 @@ class CueFileService {
     caseSensitive: false,
   );
   static final RegExp _trackPattern = RegExp(
-    r'^TRACK\s+(\d+)\s+AUDIO',
+    r'^TRACK\s+(\d+)\s+(\S+)',
     caseSensitive: false,
   );
   static final RegExp _indexPattern = RegExp(
@@ -67,7 +67,7 @@ class CueFileService {
     caseSensitive: false,
   );
   static final RegExp _remDatePattern = RegExp(
-    r'^REM\s+DATE\s+(\d+)',
+    r'^REM\s+DATE\s+"?(\d+)"?',
     caseSensitive: false,
   );
   static final RegExp _remGenrePattern = RegExp(
@@ -102,6 +102,7 @@ class CueFileService {
     String? currentTrackPerformer;
     int? currentTrackNumber;
     int? currentTrackIndexMs;
+    var inNonAudioTrack = false;
 
     void finishTrack() {
       final block = currentFile;
@@ -124,8 +125,10 @@ class CueFileService {
       currentTrackIndexMs = null;
     }
 
-    void finishFile() {
-      finishTrack();
+    void finishFile({bool keepPendingTrack = false}) {
+      if (!keepPendingTrack || currentTrackIndexMs != null) {
+        finishTrack();
+      }
       final block = currentFile;
       if (block != null && block.tracks.isNotEmpty) {
         sheets.add(
@@ -148,7 +151,7 @@ class CueFileService {
 
       final fileMatch = _filePattern.firstMatch(line);
       if (fileMatch != null) {
-        finishFile();
+        finishFile(keepPendingTrack: true);
         currentFile = _CueFileBlock(fileMatch.group(1)!);
         continue;
       }
@@ -175,7 +178,7 @@ class CueFileService {
       if (titleMatch != null) {
         if (currentTrackNumber != null) {
           currentTrackTitle = titleMatch.group(1);
-        } else {
+        } else if (!inNonAudioTrack) {
           globalTitle = titleMatch.group(1);
         }
         continue;
@@ -185,7 +188,7 @@ class CueFileService {
       if (performerMatch != null) {
         if (currentTrackNumber != null) {
           currentTrackPerformer = performerMatch.group(1);
-        } else {
+        } else if (!inNonAudioTrack) {
           globalPerformer = performerMatch.group(1);
         }
         continue;
@@ -194,7 +197,12 @@ class CueFileService {
       final trackMatch = _trackPattern.firstMatch(line);
       if (trackMatch != null) {
         finishTrack();
-        currentTrackNumber = int.tryParse(trackMatch.group(1) ?? '');
+        if (trackMatch.group(2)!.toUpperCase() == 'AUDIO') {
+          currentTrackNumber = int.tryParse(trackMatch.group(1) ?? '');
+          inNonAudioTrack = false;
+        } else {
+          inNonAudioTrack = true;
+        }
         continue;
       }
 
