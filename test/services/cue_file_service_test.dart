@@ -274,5 +274,36 @@ FILE "album.flac" WAVE
       expect(sheet.tracks.single.startOffsetMs, 0);
       expect(sheet.tracks.single.endOffsetMs, isNull);
     });
+
+    test('resets non-AUDIO state at FILE boundaries and ignores data-track REM lines', () {
+      const cue = '''
+FILE "disc.bin" BINARY
+  TRACK 01 MODE1/2352
+    REM DATE 1999
+    REM GENRE "Data"
+    TITLE "Bonus Data"
+    PERFORMER "Publisher"
+    INDEX 01 00:00:00
+FILE "audio.flac" WAVE
+  TITLE "Real Album"
+  PERFORMER "Real Artist"
+  TRACK 02 AUDIO
+    TITLE "Opening"
+    INDEX 01 00:00:00
+''';
+
+      final sheet = service.parseCueSheet(cue, cueFilePath: '/music/album.cue');
+
+      expect(sheet, isNotNull);
+      expect(sheet!.audioFile, 'audio.flac');
+      expect(sheet.title, 'Real Album');
+      expect(sheet.performer, 'Real Artist');
+      expect(sheet.date, isNull);
+      expect(sheet.genre, isNull);
+      expect(sheet.tracks.single.trackNumber, 2);
+      expect(sheet.tracks.single.title, 'Opening');
+      expect(sheet.tracks.single.performer, 'Real Artist');
+      expect(sheet.tracks.single.startOffsetMs, 0);
+    });
   });
 }

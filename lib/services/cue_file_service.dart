@@ -143,6 +143,7 @@ class CueFileService {
         );
       }
       currentFile = null;
+      inNonAudioTrack = false;
     }
 
     for (var raw in lines) {
@@ -158,19 +159,25 @@ class CueFileService {
 
       final dateMatch = _remDatePattern.firstMatch(line);
       if (dateMatch != null) {
-        globalDate = dateMatch.group(1);
+        if (!inNonAudioTrack) {
+          globalDate = dateMatch.group(1);
+        }
         continue;
       }
 
       final genreMatch = _remGenrePattern.firstMatch(line);
       if (genreMatch != null) {
-        globalGenre = genreMatch.group(1);
+        if (!inNonAudioTrack) {
+          globalGenre = genreMatch.group(1);
+        }
         continue;
       }
 
       final genreBareMatch = _remGenreBarePattern.firstMatch(line);
       if (genreBareMatch != null) {
-        globalGenre = genreBareMatch.group(1);
+        if (!inNonAudioTrack) {
+          globalGenre = genreBareMatch.group(1);
+        }
         continue;
       }
 
