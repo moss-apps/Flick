@@ -590,7 +590,7 @@ void main() {
         }
 
         final artworkRect = tester.getRect(artwork);
-        expect(artworkRect.height, greaterThan(300));
+        expect(artworkRect.height, greaterThan(240));
         expect(tester.getRect(close).top, insets.top);
         expect(artworkRect.top, lessThan(tester.getRect(close).bottom));
         expect(tester.getRect(close).left, greaterThan(artworkRect.right));

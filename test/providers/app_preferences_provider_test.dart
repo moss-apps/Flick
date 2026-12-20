@@ -206,6 +206,80 @@ void main() {
     },
   );
 
+  test('Adaptive defaults use 85 percent sizing in both player modes', () {
+    for (final mode in PlayerScreenMode.values) {
+      final profile = PlayerLayoutProfile.defaultsFor(mode);
+      expect(profile.sizingVersion, 3);
+      expect(profile.usesAdaptiveSizing, isTrue);
+      expect(profile.showAlbum, mode == PlayerScreenMode.artworkCard);
+      expect(profile.titleAlignment, PlayerTextAlignment.center);
+      expect(profile.artistAlignment, PlayerTextAlignment.center);
+      expect(profile.albumAlignment, PlayerTextAlignment.center);
+      for (final scale in [
+        profile.titleScale,
+        profile.artistScale,
+        profile.albumScale,
+        profile.artworkScale,
+        profile.actionIconScale,
+        profile.fileBadgeScale,
+        profile.progressWidthScale,
+        profile.timeTextScale,
+        profile.sideButtonScale,
+        profile.playButtonScale,
+      ]) {
+        expect(scale, closeTo(0.85, 1e-9));
+      }
+      expect(profile.immersiveFullViewScale, 1.0);
+      expect(PlayerLayoutProfile.fromJson(profile.toJson()), profile);
+    }
+  });
+
+  test('Previous adaptive defaults migrate while customized profiles stay', () async {
+    const artwork = PlayerScreenMode.artworkCard;
+    const immersive = PlayerScreenMode.immersive;
+    const portrait = PlayerLayoutOrientation.portrait;
+    const landscape = PlayerLayoutOrientation.landscape;
+    PlayerLayoutProfile previousDefaults(PlayerScreenMode mode) =>
+        PlayerLayoutProfile(
+          sizingVersion: 2,
+          showAlbum: mode == PlayerScreenMode.artworkCard,
+          titleAlignment: PlayerTextAlignment.center,
+          artistAlignment: PlayerTextAlignment.center,
+          albumAlignment: PlayerTextAlignment.center,
+        );
+    final customArtwork = previousDefaults(
+      artwork,
+    ).copyWith(titleScale: 1.1, artworkScale: 0.9);
+    final customImmersive = previousDefaults(
+      immersive,
+    ).copyWith(sideButtonScale: 0.9, controlsSpacing: 20);
+    SharedPreferences.setMockInitialValues({
+      'player_layout_profile_${PlayerLayoutProfile.keyFor(artwork, portrait)}':
+          jsonEncode(previousDefaults(artwork).toJson()),
+      'player_layout_profile_${PlayerLayoutProfile.keyFor(artwork, landscape)}':
+          jsonEncode(customArtwork.toJson()),
+      'player_layout_profile_${PlayerLayoutProfile.keyFor(immersive, portrait)}':
+          jsonEncode(previousDefaults(immersive).toJson()),
+      'player_layout_profile_${PlayerLayoutProfile.keyFor(immersive, landscape)}':
+          jsonEncode(customImmersive.toJson()),
+    });
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final notifier = container.read(appPreferencesProvider.notifier);
+    await notifier.loaded;
+    final prefs = container.read(appPreferencesProvider);
+    expect(
+      prefs.playerLayoutProfileFor(artwork, portrait),
+      PlayerLayoutProfile.defaultsFor(artwork),
+    );
+    expect(prefs.playerLayoutProfileFor(artwork, landscape), customArtwork);
+    expect(
+      prefs.playerLayoutProfileFor(immersive, portrait),
+      PlayerLayoutProfile.defaultsFor(immersive),
+    );
+    expect(prefs.playerLayoutProfileFor(immersive, landscape), customImmersive);
+  });
+
   test(
     'File info arrangement defaults to stacked and persists per profile',
     () async {
