@@ -307,6 +307,62 @@ pub async fn smb_list_share(
     Ok(())
 }
 
+/// List the disk shares available on a server for the onboarding browser.
+/// The underlying `smb2` helper already filters administrative shares.
+pub async fn smb_list_shares(
+    host: String,
+    port: u16,
+    user: String,
+    pass: String,
+) -> anyhow::Result<Vec<String>> {
+    let mut client = connect(&host, port, &user, &pass).await?;
+    let shares = client
+        .list_shares()
+        .await
+        .map_err(|e| failure("browse", e))?;
+    Ok(shares.into_iter().map(|share| share.name).collect())
+}
+
+/// List one directory level inside a share. Used by the SMB folder picker
+/// so choosing a sync folder never has to recursively walk the share.
+pub async fn smb_list_directory(
+    host: String,
+    port: u16,
+    share: String,
+    path: String,
+    user: String,
+    pass: String,
+) -> anyhow::Result<Vec<SmbEntry>> {
+    let mut client = connect(&host, port, &user, &pass).await?;
+    let mut tree = client
+        .connect_share(&share)
+        .await
+        .map_err(|e| failure("share", e))?;
+    let entries = client
+        .list_directory(&mut tree, &path)
+        .await
+        .map_err(|e| failure("browse", e))?;
+    let parent = path.trim_end_matches('/');
+    Ok(entries
+        .into_iter()
+        .filter(|entry| entry.name != "." && entry.name != "..")
+        .map(|entry| {
+            let child_path = if parent.is_empty() {
+                entry.name.clone()
+            } else {
+                format!("{parent}/{}", entry.name)
+            };
+            SmbEntry {
+                name: entry.name,
+                path: child_path,
+                size: entry.size,
+                is_dir: entry.is_directory,
+                event_kind: "entry".to_string(),
+            }
+        })
+        .collect())
+}
+
 /// Read a full (small) file into memory — cover art and tiny sidecars.
 ///
 /// Uses the pipelined reader rather than `read_file`: the latter is a single
