@@ -6,7 +6,11 @@ import 'package:path_provider/path_provider.dart';
 
 import 'entities/artist_entity.dart';
 import 'entities/folder_entity.dart';
+import 'entities/network_playlist_entity.dart';
 import 'entities/network_server_entity.dart';
+import 'entities/network_sync_checkpoint_entity.dart';
+import 'entities/network_sync_entry_entity.dart';
+import 'entities/network_sync_job_entity.dart';
 import 'entities/recently_played_entity.dart';
 import 'entities/scan_index_entity.dart';
 import 'entities/song_audio_cache_entity.dart';
@@ -14,7 +18,11 @@ import 'entities/song_entity.dart';
 
 export 'entities/artist_entity.dart';
 export 'entities/folder_entity.dart';
+export 'entities/network_playlist_entity.dart';
 export 'entities/network_server_entity.dart';
+export 'entities/network_sync_checkpoint_entity.dart';
+export 'entities/network_sync_entry_entity.dart';
+export 'entities/network_sync_job_entity.dart';
 export 'entities/recently_played_entity.dart';
 export 'entities/scan_index_entity.dart';
 export 'entities/song_audio_cache_entity.dart';
@@ -54,6 +62,10 @@ class Database {
       ArtistEntitySchema,
       SongAudioCacheEntitySchema,
       NetworkServerEntitySchema,
+      NetworkSyncJobEntitySchema,
+      NetworkSyncCheckpointEntitySchema,
+      NetworkSyncEntryEntitySchema,
+      NetworkPlaylistEntitySchema,
       ScanRootEntitySchema,
       ScanDirectoryEntitySchema,
     ];
@@ -173,4 +185,16 @@ class Database {
   /// Get the network server collection.
   static IsarCollection<NetworkServerEntity> get networkServers =>
       _instance!.networkServerEntitys;
+
+  static IsarCollection<NetworkSyncJobEntity> get networkSyncJobs =>
+      _instance!.networkSyncJobEntitys;
+
+  static IsarCollection<NetworkSyncCheckpointEntity> get networkSyncCheckpoints =>
+      _instance!.networkSyncCheckpointEntitys;
+
+  static IsarCollection<NetworkSyncEntryEntity> get networkSyncEntries =>
+      _instance!.networkSyncEntryEntitys;
+
+  static IsarCollection<NetworkPlaylistEntity> get networkPlaylists =>
+      _instance!.networkPlaylistEntitys;
 }

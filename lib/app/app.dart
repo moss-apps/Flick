@@ -1209,8 +1209,28 @@ class _MainShellState extends ConsumerState<MainShell>
                     // Floating island mini-player (draggable pill)
                     const FloatingMiniPlayer(),
 
-                    // Pinned scan/preload progress bubble (overlay minimized)
-                    const Positioned.fill(child: FloatingScanProgress()),
+                    // Pinned scan/preload/network-sync progress bubble
+                    Positioned.fill(
+                      child: Consumer(
+                        builder: (context, ref, _) {
+                          final syncState = ref.watch(networkSyncProvider);
+                          final active =
+                              syncState.activeJob ??
+                              syncState.jobs.values
+                                  .where((j) => j.status.isActive)
+                                  .firstOrNull;
+                          return FloatingScanProgress(
+                            networkSyncJob: active,
+                            onCancelNetworkSync:
+                                active?.canCancel == true
+                                ? () => ref
+                                      .read(networkSyncProvider.notifier)
+                                      .cancel(active!.serverId)
+                                : null,
+                          );
+                        },
+                      ),
+                    ),
 
                     // USB DAC attach → auto bit-perfect switch (decline-aware)
                     const UsbBitPerfectPrompt(),

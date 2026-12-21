@@ -583,16 +583,16 @@ class PlaylistsScreen extends ConsumerWidget {
 
   Future<void> _syncServerPlaylists(BuildContext context, WidgetRef ref) async {
     try {
-      final synced = await ref
+      final queued = await ref
           .read(playlistsProvider.notifier)
           .syncServerPlaylists();
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showFlickSnackBar(
         SnackBar(
           content: Text(
-            synced == 0
+            queued == 0
                 ? l10n.englishForFilipino.noServerPlaylistsFound
-                : l10n.englishForFilipino.syncedPlaylistFromServers(synced),
+                : l10n.englishForFilipino.syncing,
           ),
         ),
       );

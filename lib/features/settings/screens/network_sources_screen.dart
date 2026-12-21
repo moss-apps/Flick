@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flick/core/theme/flick_outline.dart';
-import 'package:flick/widgets/common/flick_snackbar.dart';
-import 'package:isar_community/isar.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/constants/app_constants.dart';
@@ -10,50 +9,51 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/app_haptics.dart';
 import '../../../data/database.dart';
 import '../../../data/repositories/song_repository.dart';
-import '../../../services/library_scanner_service.dart' show ScanProgress;
+import '../../../l10n/l10n.dart';
+import '../../../providers/playlist_provider.dart';
+import '../../../providers/network_sync_provider.dart';
+import '../../../providers/songs_provider.dart';
+import '../../../services/network_sync/network_sync_models.dart';
 import '../../../services/sources/network_source_service.dart';
 import '../../../widgets/common/brand_icon.dart';
+import '../widgets/network_sync_details_sheet.dart';
+import '../widgets/network_sync_status.dart';
 import '../widgets/settings_info_sheet.dart';
 import '../widgets/settings_widgets.dart';
 import 'network_server_edit_screen.dart';
-import 'package:flick/l10n/settings_l10n.dart';
 
 /// Manage configured network music servers (Subsonic, Jellyfin, WebDAV,
 /// UPnP/DLNA, SMB).
-class NetworkSourcesScreen extends StatefulWidget {
+class NetworkSourcesScreen extends ConsumerStatefulWidget {
   const NetworkSourcesScreen({super.key});
 
   @override
-  State<NetworkSourcesScreen> createState() => _NetworkSourcesScreenState();
+  ConsumerState<NetworkSourcesScreen> createState() =>
+      _NetworkSourcesScreenState();
 }
 
-class _NetworkSourcesScreenState extends State<NetworkSourcesScreen> {
-  List<NetworkServerEntity> _servers = [];
+class _NetworkSourcesScreenState extends ConsumerState<NetworkSourcesScreen> {
   final _songCounts = <int, int>{};
-  int? _syncingId;
-  ScanProgress? _syncProgress;
+  bool _countsLoading = false;
 
-  @override
-  void initState() {
-    super.initState();
-    _loadServers();
-  }
-
-  Future<void> _loadServers() async {
-    final servers = await Database.networkServers.where().findAll();
-    servers.sort((a, b) => a.label.toLowerCase().compareTo(b.label.toLowerCase()));
-    final repo = SongRepository();
-    final counts = <int, int>{};
-    for (final s in servers) {
-      counts[s.id] = await repo.countSongsByRemoteServer(s.id);
+  Future<void> _loadCounts(List<NetworkServerEntity> servers) async {
+    if (_countsLoading) return;
+    _countsLoading = true;
+    try {
+      final repo = SongRepository();
+      final counts = <int, int>{};
+      for (final s in servers) {
+        counts[s.id] = await repo.countSongsByRemoteServer(s.id);
+      }
+      if (!mounted) return;
+      setState(() {
+        _songCounts
+          ..clear()
+          ..addAll(counts);
+      });
+    } finally {
+      _countsLoading = false;
     }
-    if (!mounted) return;
-    setState(() {
-      _servers = servers;
-      _songCounts
-        ..clear()
-        ..addAll(counts);
-    });
   }
 
   Future<void> _openEditor({NetworkServerEntity? server}) async {
@@ -62,66 +62,34 @@ class _NetworkSourcesScreenState extends State<NetworkSourcesScreen> {
         builder: (_) => NetworkServerEditScreen(server: server),
       ),
     );
-    if (changed == true) {
-      await _loadServers();
+    if (changed == true && mounted) {
+      ref.invalidate(networkServersProvider);
+      ref.invalidate(songsProvider);
+      ref.invalidate(playlistsProvider);
+      final servers = await ref.read(networkServersProvider.future);
+      await _loadCounts(servers);
     }
   }
 
-  // ponytail: string sniffing across the per-protocol exception types; a
-  // shared AuthException hierarchy is the upgrade path.
-  bool _isAuthFailure(Object e) {
-    final s = e.toString();
-    return s.contains('401') ||
-        s.contains('has no stored credentials') ||
-        s.contains('Authentication failed') ||
-        s.contains('session expired');
-  }
-
-  Future<void> _syncServer(NetworkServerEntity server) async {
-    if (_syncingId != null) return;
-    setState(() {
-      _syncingId = server.id;
-      _syncProgress = null;
-    });
-    try {
-      await for (final progress
-          in networkSourceServiceFor(server.protocol).syncLibrary(server)) {
-        if (mounted && _syncingId == server.id) {
-          setState(() => _syncProgress = progress);
-        }
-      }
-    } catch (e) {
-      if (mounted) {
-        final authFailure = _isAuthFailure(e);
-        ScaffoldMessenger.of(context).showFlickSnackBar(
-          SnackBar(
-            duration: const Duration(seconds: 6),
-            content: Text(
-              authFailure
-                  ? l10n.credentialsRejectedByReEnterThe(server.label)
-                  : l10n.syncFailed(e),
-            ),
-            action: authFailure
-                ? SnackBarAction(
-                    label: l10n.englishForFilipino.fix,
-                    onPressed: () => _openEditor(server: server),
-                  )
-                : null,
-          ),
-        );
-      }
+  void _handleServerTap(NetworkServerEntity server, NetworkSyncJobSnapshot? job) {
+    if (job != null && job.isActive) {
+      showNetworkSyncDetailsSheet(context, server: server);
+      return;
     }
-    if (mounted) {
-      setState(() {
-        _syncingId = null;
-        _syncProgress = null;
-      });
-      await _loadServers();
-    }
+    _openEditor(server: server);
   }
 
   @override
   Widget build(BuildContext context) {
+    final serversAsync = ref.watch(networkServersProvider);
+    final syncState = ref.watch(networkSyncProvider);
+    final servers = [...?serversAsync.value]
+      ..sort((a, b) => a.label.toLowerCase().compareTo(b.label.toLowerCase()));
+    if (servers.isNotEmpty &&
+        servers.any((s) => !_songCounts.containsKey(s.id))) {
+      Future.microtask(() => _loadCounts(servers));
+    }
+
     return SettingsScaffold(
       title: l10n.englishForFilipino.networkSources,
       body: Column(
@@ -163,18 +131,41 @@ class _NetworkSourcesScreenState extends State<NetworkSourcesScreen> {
             ),
           ),
           const SizedBox(height: AppConstants.spacingLg),
-          if (_servers.isEmpty)
+          if (serversAsync.isLoading && serversAsync.value == null)
+            const Padding(
+              padding: EdgeInsets.all(AppConstants.spacingXl),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else if (serversAsync.hasError && serversAsync.value == null)
+            Padding(
+              padding: const EdgeInsets.all(AppConstants.spacingLg),
+              child: Text(
+                l10n.networkSyncFailureUnknown,
+                style: TextStyle(color: context.adaptiveTextTertiary),
+              ),
+            )
+          else if (servers.isEmpty)
             _buildEmptyState(context)
           else ...[
             SettingsCard(
               children: [
-                for (var i = 0; i < _servers.length; i++) ...[
+                for (var i = 0; i < servers.length; i++) ...[
                   if (i > 0) const SettingsDivider(),
-                  _buildServerRow(context, _servers[i]),
+                  _buildServerRow(context, servers[i], syncState),
                 ],
               ],
             ),
             const SizedBox(height: AppConstants.spacingMd),
+            ActionButton(
+                icon: LucideIcons.refreshCw,
+                title: l10n.networkSyncSyncAll,
+                subtitle: l10n.syncNow,
+                onTap: () {
+                  AppHaptics.tap();
+                  ref.read(networkSyncProvider.notifier).syncAll();
+                },
+              ),
+            const SizedBox(height: AppConstants.spacingSm),
             ActionButton(
               icon: LucideIcons.plus,
               title: l10n.englishForFilipino.addServer,
@@ -260,14 +251,21 @@ class _NetworkSourcesScreenState extends State<NetworkSourcesScreen> {
     _ => null,
   };
 
-  Widget _buildServerRow(BuildContext context, NetworkServerEntity server) {
-    final isSyncing = _syncingId == server.id;
+  Widget _buildServerRow(
+    BuildContext context,
+    NetworkServerEntity server,
+    NetworkSyncState syncState,
+  ) {
+    final job = syncState.jobFor(server.id);
+    final active = job?.isActive ?? false;
+    final running = job?.status == NetworkSyncStatus.running;
     final songCount = _songCounts[server.id] ?? 0;
+    final coordinator = ref.read(networkSyncProvider.notifier);
 
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        onTap: isSyncing ? null : () => _openEditor(server: server),
+        onTap: () => _handleServerTap(server, job),
         child: Padding(
           padding: const EdgeInsets.all(AppConstants.spacingMd),
           child: Column(
@@ -316,12 +314,12 @@ class _NetworkSourcesScreenState extends State<NetworkSourcesScreen> {
                       ],
                     ),
                   ),
-                  if (!isSyncing)
+                  if (!active)
                     IconButton(
                       tooltip: l10n.syncNow,
                       onPressed: () {
                         AppHaptics.tap();
-                        _syncServer(server);
+                        coordinator.enqueue(server.id);
                       },
                       icon: Icon(
                         LucideIcons.refreshCw,
@@ -329,16 +327,113 @@ class _NetworkSourcesScreenState extends State<NetworkSourcesScreen> {
                         color: context.adaptiveTextSecondary,
                       ),
                     ),
+                  if (active && running && job!.canCancel)
+                    IconButton(
+                      tooltip: l10n.cancel,
+                      onPressed: () => coordinator.cancel(server.id),
+                      icon: Icon(
+                        LucideIcons.x,
+                        size: 18,
+                        color: context.adaptiveTextSecondary,
+                      ),
+                    ),
+                  if (job != null)
+                    IconButton(
+                      tooltip: l10n.networkSyncDetails,
+                      onPressed: () => showNetworkSyncDetailsSheet(
+                        context,
+                        server: server,
+                      ),
+                      icon: Icon(
+                        LucideIcons.info,
+                        size: 18,
+                        color: context.adaptiveTextSecondary,
+                      ),
+                    ),
                 ],
               ),
               const SizedBox(height: AppConstants.spacingSm),
-              if (isSyncing)
-                _buildSyncPanel(context)
-              else
+              if (job != null && active)
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    NetworkSyncProgressSummary(job: job, compact: true),
+                    if (job.status == NetworkSyncStatus.queued)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton.icon(
+                            onPressed: job.canCancel
+                                ? () => coordinator.cancel(server.id)
+                                : null,
+                            icon: const Icon(LucideIcons.x, size: 14),
+                            label: Text(l10n.cancel),
+                          ),
+                        ),
+                      ),
+                  ],
+                )
+              else ...[
+                if (job != null) _buildFinishedStatus(context, server, job),
                 _buildMetaRow(context, server, songCount),
+              ],
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildFinishedStatus(
+    BuildContext context,
+    NetworkServerEntity server,
+    NetworkSyncJobSnapshot job,
+  ) {
+    final coordinator = ref.read(networkSyncProvider.notifier);
+    final color = networkSyncStatusColor(context, job.status);
+    final failure = job.failureCode == null
+        ? null
+        : networkSyncFailureLabel(job.failureCode);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppConstants.spacingXs),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(networkSyncStatusIcon(job.status), size: 14, color: color),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  networkSyncStatusLabel(job.status),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: color,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                if (failure != null)
+                  Text(
+                    failure,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: context.adaptiveTextTertiary,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          if (!job.status.isActive)
+            TextButton.icon(
+              onPressed: () => coordinator.retry(server.id),
+              icon: const Icon(LucideIcons.refreshCw, size: 14),
+              label: Text(l10n.retry),
+              style: TextButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -373,78 +468,6 @@ class _NetworkSourcesScreenState extends State<NetworkSourcesScreen> {
             ),
           ),
         ),
-      ],
-    );
-  }
-
-  Widget _buildSyncPanel(BuildContext context) {
-    final p = _syncProgress;
-    final fraction = p?.progressFraction ?? 0.0;
-    final total = p?.totalFiles ?? 0;
-    final done = p?.filesProcessed ?? 0;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            SizedBox(
-              width: 12,
-              height: 12,
-              child: CircularProgressIndicator(
-                strokeWidth: 1.5,
-                valueColor: AlwaysStoppedAnimation(context.adaptiveAccent),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                p?.phase ?? l10n.syncing,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: context.adaptiveAccent,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ),
-            if (total > 0)
-              Text(
-                '$done / $total',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: context.adaptiveTextTertiary,
-                ),
-              ),
-          ],
-        ),
-        if (p?.currentFile != null && p!.currentFile!.isNotEmpty) ...[
-          const SizedBox(height: 4),
-          Text(
-            p.currentFile!,
-            overflow: TextOverflow.ellipsis,
-            maxLines: 1,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: context.adaptiveTextTertiary,
-            ),
-          ),
-        ],
-        const SizedBox(height: AppConstants.spacingXs),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(AppConstants.radiusRound),
-          child: LinearProgressIndicator(
-            value: fraction,
-            minHeight: 4,
-            backgroundColor: AppColors.glassBackground,
-            valueColor: AlwaysStoppedAnimation(context.adaptiveAccent),
-          ),
-        ),
-        if ((p?.songsFound ?? 0) > 0) ...[
-          const SizedBox(height: 4),
-          Text(
-            l10n.songsFound(p!.songsFound),
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: context.adaptiveTextTertiary,
-            ),
-          ),
-        ],
       ],
     );
   }

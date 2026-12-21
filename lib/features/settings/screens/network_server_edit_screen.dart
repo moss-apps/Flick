@@ -15,6 +15,7 @@ import '../../../core/utils/responsive.dart';
 
 // Database, widgets, and service configurations
 import '../../../data/database.dart';
+import '../../../data/repositories/network_sync_repository.dart';
 import '../../../data/repositories/song_repository.dart';
 import '../../../providers/providers.dart';
 import '../../../services/playlist_service.dart';
@@ -290,12 +291,21 @@ class _NetworkServerEditScreenState extends ConsumerState<NetworkServerEditScree
     setState(() => _saving = true);
     final old = widget.server;
     final providers = ProviderScope.containerOf(context, listen: false);
+    final coordinator = providers.read(networkSyncProvider.notifier);
     String? stagedRef;
     try {
       final credential = await _prepareCredential(draft, password);
       if (credential != null) {
         stagedRef = await _credentials.stage(credential);
         draft.credentialRef = stagedRef;
+      }
+      final configChanged =
+          old != null &&
+          (old.credentialRef != draft.credentialRef ||
+              NetworkSyncRepository.configFingerprint(old) !=
+                  NetworkSyncRepository.configFingerprint(draft));
+      if (configChanged) {
+        await coordinator.onServerConfigurationChanged(old.id);
       }
       await Database.instance.writeTxn(() async {
         if (old != null) {
@@ -306,7 +316,7 @@ class _NetworkServerEditScreenState extends ConsumerState<NetworkServerEditScree
               !NetworkCredentialStore.sameDestination(current, old)) {
             throw NetworkCredentialException(l10n.credentialSaveConflict);
           }
-          draft.lastSyncedAt = current.lastSyncedAt;
+          draft.lastSyncedAt = configChanged ? null : current.lastSyncedAt;
         }
         await Database.networkServers.put(draft);
       });
@@ -325,6 +335,8 @@ class _NetworkServerEditScreenState extends ConsumerState<NetworkServerEditScree
       await _credentials.deleteRef(old?.credentialRef);
     }
     providers.invalidate(networkServersProvider);
+    providers.invalidate(playlistsProvider);
+    providers.invalidate(songsProvider);
     if (!mounted) return;
     Navigator.of(context).pop(true);
   }
@@ -354,6 +366,9 @@ class _NetworkServerEditScreenState extends ConsumerState<NetworkServerEditScree
     setState(() => _saving = true);
     final providers = ProviderScope.containerOf(context, listen: false);
     try {
+      await providers
+          .read(networkSyncProvider.notifier)
+          .prepareServerRemoval(server.id);
       final removed = await Database.instance.writeTxn(() async {
         final current = await Database.networkServers.get(server.id);
         await Database.networkServers.delete(server.id);
@@ -376,6 +391,8 @@ class _NetworkServerEditScreenState extends ConsumerState<NetworkServerEditScree
       return;
     } finally {
       providers.invalidate(networkServersProvider);
+      providers.invalidate(playlistsProvider);
+      providers.invalidate(songsProvider);
     }
     if (!mounted) return;
     Navigator.of(context).pop(true);

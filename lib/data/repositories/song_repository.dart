@@ -255,13 +255,35 @@ class SongRepository {
 
     await _isar.writeTxn(() async {
       final existingByKey = await _findExistingByCompositeKey(unique);
+      final toPut = <SongEntity>[];
       for (final entity in unique) {
         final existing = existingByKey[(entity.filePath, entity.startOffsetMs)];
         if (existing != null) {
+          final sameNetworkSource =
+              existing.sourceType != null &&
+              entity.sourceType != null &&
+              existing.sourceType == entity.sourceType &&
+              existing.remoteServerId == entity.remoteServerId &&
+              existing.remoteId == entity.remoteId;
+          if (sameNetworkSource) {
+            final contentChanged =
+                existing.fileSize != null &&
+                entity.fileSize != null &&
+                existing.fileSize != entity.fileSize;
+            final merged = mergeNetworkListing(
+              entity,
+              existing,
+              contentChanged: contentChanged,
+            );
+            merged.id = existing.id;
+            toPut.add(merged);
+            continue;
+          }
           entity.id = existing.id;
         }
+        toPut.add(entity);
       }
-      await _isar.songEntitys.putAll(unique);
+      await _isar.songEntitys.putAll(toPut);
     });
   }
 
@@ -304,33 +326,80 @@ class SongRepository {
     });
   }
 
-  static SongEntity mergeSmbListing(SongEntity listing, SongEntity? existing) {
+  static SongEntity mergeSmbListing(SongEntity listing, SongEntity? existing) =>
+      mergeNetworkListing(listing, existing);
+
+  /// Merge a network listing over an existing row while preserving stable
+  /// identity, local edits and audio metadata learned from cached bytes.
+  ///
+  /// [contentChanged] is true when the server confirmed the underlying file
+  /// was replaced (size/ETag/revision change). In that case learned audio
+  /// fields are invalidated before the new listing is applied.
+  static SongEntity mergeNetworkListing(
+    SongEntity listing,
+    SongEntity? existing, {
+    bool contentChanged = false,
+  }) {
     if (existing == null) return listing;
-    // Do not merge unrelated sources just because a caller supplied a bad key.
-    if (existing.sourceType != 'smb' ||
-        listing.sourceType != 'smb' ||
+    // Never merge unrelated sources just because a caller supplied a bad key.
+    if (existing.sourceType == null ||
+        listing.sourceType == null ||
+        existing.sourceType != listing.sourceType ||
         existing.remoteServerId != listing.remoteServerId ||
         existing.remoteId != listing.remoteId ||
         existing.filePath != listing.filePath) {
       return listing;
     }
-    if (existing.fileSize != listing.fileSize) {
-      existing.durationMs = null;
-      existing.sampleRate = null;
-      existing.bitDepth = null;
-      existing.bitrate = null;
+
+    final changed =
+        contentChanged ||
+        (existing.fileSize != null &&
+            listing.fileSize != null &&
+            existing.fileSize != listing.fileSize);
+
+    if (changed) {
+      existing
+        ..durationMs = null
+        ..sampleRate = null
+        ..bitDepth = null
+        ..bitrate = null
+        ..channels = null
+        ..replaygainTrackGain = null
+        ..replaygainTrackPeak = null
+        ..replaygainAlbumGain = null
+        ..replaygainAlbumPeak = null;
     }
+
     if (!existing.hasLocalEdits) {
-      existing.title = listing.title;
-      existing.artist = listing.artist;
-      existing.nativeArtists = listing.nativeArtists;
-      existing.album = listing.album;
+      existing
+        ..title = listing.title
+        ..artist = listing.artist
+        ..nativeArtists = listing.nativeArtists
+        ..album = listing.album
+        ..albumArtist = listing.albumArtist
+        ..genre = listing.genre
+        ..year = listing.year
+        ..trackNumber = listing.trackNumber
+        ..trackTotal = listing.trackTotal
+        ..discNumber = listing.discNumber
+        ..discTotal = listing.discTotal;
     }
-    return existing
+
+    // Listing metadata wins when present; learned fields survive when the
+    // listing carries no value and the content revision is unchanged.
+    existing
+      ..durationMs = listing.durationMs ?? existing.durationMs
+      ..sampleRate = listing.sampleRate ?? existing.sampleRate
+      ..bitDepth = listing.bitDepth ?? existing.bitDepth
+      ..bitrate = listing.bitrate ?? existing.bitrate
+      ..channels = listing.channels ?? existing.channels
       ..fileSize = listing.fileSize
       ..fileType = listing.fileType
       ..albumArtPath = listing.albumArtPath
-      ..lastModified = listing.lastModified;
+      ..lastModified = listing.lastModified
+      ..metadataComplete = existing.metadataComplete || listing.metadataComplete;
+
+    return existing;
   }
 
   /// Persist ReplayGain metadata for a path (written by the ReplayGain
