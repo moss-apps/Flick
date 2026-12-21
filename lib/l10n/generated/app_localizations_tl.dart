@@ -3262,7 +3262,7 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String deleteAndAllSongsAndPlaylists(Object arg1) {
-    return 'Burahin ang \"$arg1\" at lahat ng kanta at talaang na-sync mula rito? Ititira ang mga naka-cache na download.';
+    return 'Burahin ang \"$arg1\" at alisin ang mga na-sync na kanta at talaan, naka-cache na audio, at naka-save na sign-in? Hindi na ito maibabalik.';
   }
 
   @override
@@ -11625,6 +11625,150 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get networkSyncStage => 'Yugto';
+
+  @override
+  String get networkServerOnline => 'Online';
+
+  @override
+  String get networkServerUnreachable => 'Hindi maabot';
+
+  @override
+  String get networkServerNeedsAttention => 'Kailangan ng pansin';
+
+  @override
+  String get networkConnectionDiagnostics => 'Diagnostiko ng koneksyon';
+
+  @override
+  String get networkDiagnosticsEndpoint => 'Address ng server';
+
+  @override
+  String get networkDiagnosticsConnecting => 'Naabot ang server';
+
+  @override
+  String get networkDiagnosticsAuthenticating => 'Pag-sign in';
+
+  @override
+  String get networkDiagnosticsLibraryAccess => 'Access sa library';
+
+  @override
+  String get networkDiagnosticsLastChecked => 'Huling pagsusuri';
+
+  @override
+  String get networkDiagnosticsNote =>
+      'Direktang tumatakbo ang mga pagsusuri mula sa teleponong ito. Nananatili sa secure storage ang sign-in at hindi ipinapakita rito.';
+
+  @override
+  String get networkCachedAudio => 'Naka-cache na audio';
+
+  @override
+  String get networkPermanentDownloads => 'Permanenteng download';
+
+  @override
+  String get networkNoOfflineDownloads =>
+      'Hindi na-download para sa offline na paggamit';
+
+  @override
+  String get networkSyncSettings => 'Mga setting ng sync';
+
+  @override
+  String get networkCheckConnections => 'Suriin ang mga koneksyon';
+
+  @override
+  String get networkChooseServerType => 'Pumili ng uri ng server';
+
+  @override
+  String get networkChooseServerTypeSubtitle =>
+      'Piliin kung paano a-access ang iyong music server. Susunod ang pagsubok ng koneksyon at pag-set up ng sync.';
+
+  @override
+  String get networkScanLocalNetwork => 'Mag-scan sa lokal na network';
+
+  @override
+  String get networkNoServersFound => 'Walang nahanap na server';
+
+  @override
+  String get networkNoServersFoundSubtitle =>
+      'Subukan muli, o i-set up nang manu-mano ang server.';
+
+  @override
+  String get networkScanHint =>
+      'Siguraduhing pareho ang telepono at server sa Wi-Fi network.';
+
+  @override
+  String get networkManualSetup => 'Manu-manong i-set up';
+
+  @override
+  String get networkSaveAndSync => 'I-save at i-sync';
+
+  @override
+  String get networkServerRemovalFailed =>
+      'Hindi matanggal ang server. Subukan muli.';
+
+  @override
+  String get networkDiscoveryTapToContinue =>
+      'I-tap ang nahanap na server para i-set up.';
+
+  @override
+  String get networkSmbHost => 'Host';
+
+  @override
+  String get networkSmbPort => 'Port';
+
+  @override
+  String get networkSmbShare => 'Share';
+
+  @override
+  String get networkSmbFolder => 'Folder (opsyonal)';
+
+  @override
+  String get networkSmbHostHint => '192.168.1.20 o nas.local';
+
+  @override
+  String get networkSmbShareHint => 'musika';
+
+  @override
+  String get networkSmbFolderHint => 'Musika/Mga Album';
+
+  @override
+  String get networkCheckConnectionsSubtitle =>
+      'Muling subukan ang koneksyon, pag-sign in, at access sa library.';
+
+  @override
+  String get networkBrowseLibrary => 'I-browse ang library';
+
+  @override
+  String get networkBrowseEmpty => 'Wala pang na-sync na kanta';
+
+  @override
+  String get networkSongsLabel => 'Mga Kanta';
+
+  @override
+  String get networkSmbBrowse => 'I-browse ang mga share at folder';
+
+  @override
+  String get networkSmbBrowseSubtitle =>
+      'Pumili ng share at folder na ise-sync';
+
+  @override
+  String get networkSmbChooserTitle => 'Pumili ng folder';
+
+  @override
+  String get networkSmbChooseShare => 'Pumili ng share';
+
+  @override
+  String get networkSmbUseFolder => 'Gamitin ang folder na ito';
+
+  @override
+  String get networkSmbNoFolders => 'Walang subfolder dito';
+
+  @override
+  String get networkSmbParentFolder => 'Umakyat ng isang antas';
+
+  @override
+  String get networkSmbBrowseFailed => 'Hindi ma-load ang folder na ito.';
+
+  @override
+  String get networkSmbNoShares => 'Walang nahanap na share';
 }
 
 /// The translations for Tagalog, using the Tagalog Baybayin Alibata script (`tl_Tglg`).

@@ -3105,7 +3105,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String deleteAndAllSongsAndPlaylists(Object arg1) {
-    return '「$arg1」を削除すると、そこから同期されたすべての曲やプレイリストも削除されますか？ キャッシュされたダウンロードデータは残ります。';
+    return '「$arg1」を削除し、同期された曲、プレイリスト、キャッシュされた音声、保存されたサインインも削除しますか？ この操作は元に戻せません。';
   }
 
   @override
@@ -10969,4 +10969,141 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get networkSyncStage => '段階';
+
+  @override
+  String get networkServerOnline => 'オンライン';
+
+  @override
+  String get networkServerUnreachable => '接続不可';
+
+  @override
+  String get networkServerNeedsAttention => '要確認';
+
+  @override
+  String get networkConnectionDiagnostics => '接続診断';
+
+  @override
+  String get networkDiagnosticsEndpoint => 'サーバーアドレス';
+
+  @override
+  String get networkDiagnosticsConnecting => 'サーバーに到達可能';
+
+  @override
+  String get networkDiagnosticsAuthenticating => 'サインイン';
+
+  @override
+  String get networkDiagnosticsLibraryAccess => 'ライブラリへのアクセス';
+
+  @override
+  String get networkDiagnosticsLastChecked => '最終確認';
+
+  @override
+  String get networkDiagnosticsNote =>
+      '確認はこの端末から直接実行されます。サインイン情報は安全な領域に保存され、ここには表示されません。';
+
+  @override
+  String get networkCachedAudio => 'キャッシュされた音声';
+
+  @override
+  String get networkPermanentDownloads => '永続ダウンロード';
+
+  @override
+  String get networkNoOfflineDownloads => 'オフライン用にダウンロードされていません';
+
+  @override
+  String get networkSyncSettings => '同期設定';
+
+  @override
+  String get networkCheckConnections => '接続を確認';
+
+  @override
+  String get networkChooseServerType => 'サーバーの種類を選択';
+
+  @override
+  String get networkChooseServerTypeSubtitle =>
+      '音楽サーバーへの接続方法を選びます。次に接続をテストして同期を設定します。';
+
+  @override
+  String get networkScanLocalNetwork => 'ローカルネットワークを検索';
+
+  @override
+  String get networkNoServersFound => 'サーバーが見つかりません';
+
+  @override
+  String get networkNoServersFoundSubtitle => '再試行するか、サーバーを手動で設定してください。';
+
+  @override
+  String get networkScanHint => 'スマートフォンとサーバーが同じ Wi-Fi ネットワークにあることを確認してください。';
+
+  @override
+  String get networkManualSetup => '手動で設定';
+
+  @override
+  String get networkSaveAndSync => '保存して同期';
+
+  @override
+  String get networkServerRemovalFailed => 'サーバーを削除できませんでした。もう一度お試しください。';
+
+  @override
+  String get networkDiscoveryTapToContinue => '見つかったサーバーをタップして設定します。';
+
+  @override
+  String get networkSmbHost => 'ホスト';
+
+  @override
+  String get networkSmbPort => 'ポート';
+
+  @override
+  String get networkSmbShare => '共有';
+
+  @override
+  String get networkSmbFolder => 'フォルダー（任意）';
+
+  @override
+  String get networkSmbHostHint => '192.168.1.20 または nas.local';
+
+  @override
+  String get networkSmbShareHint => 'ミュージック';
+
+  @override
+  String get networkSmbFolderHint => '音楽/アルバム';
+
+  @override
+  String get networkCheckConnectionsSubtitle => '接続、サインイン、ライブラリへのアクセスを再確認します。';
+
+  @override
+  String get networkBrowseLibrary => 'ライブラリを閲覧';
+
+  @override
+  String get networkBrowseEmpty => '同期された曲はまだありません';
+
+  @override
+  String get networkSongsLabel => '曲';
+
+  @override
+  String get networkSmbBrowse => '共有とフォルダを参照';
+
+  @override
+  String get networkSmbBrowseSubtitle => '同期する共有とフォルダを選択します';
+
+  @override
+  String get networkSmbChooserTitle => 'フォルダを選択';
+
+  @override
+  String get networkSmbChooseShare => '共有を選択';
+
+  @override
+  String get networkSmbUseFolder => 'このフォルダを使用';
+
+  @override
+  String get networkSmbNoFolders => 'サブフォルダはありません';
+
+  @override
+  String get networkSmbParentFolder => '1 つ上の階層へ';
+
+  @override
+  String get networkSmbBrowseFailed => 'このフォルダを読み込めませんでした。';
+
+  @override
+  String get networkSmbNoShares => '共有が見つかりません';
 }

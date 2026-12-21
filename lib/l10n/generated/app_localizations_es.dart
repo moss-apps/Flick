@@ -3261,7 +3261,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String deleteAndAllSongsAndPlaylists(Object arg1) {
-    return '¿Eliminar «$arg1» y todas las canciones y listas sincronizadas desde ahí? Se conservarán las descargas en caché.';
+    return '¿Eliminar «$arg1» y quitar sus canciones y listas sincronizadas, el audio en caché y el inicio de sesión guardado? Esta acción no se puede deshacer.';
   }
 
   @override
@@ -11639,4 +11639,147 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get networkSyncStage => 'Fase';
+
+  @override
+  String get networkServerOnline => 'En línea';
+
+  @override
+  String get networkServerUnreachable => 'Inaccesible';
+
+  @override
+  String get networkServerNeedsAttention => 'Requiere atención';
+
+  @override
+  String get networkConnectionDiagnostics => 'Diagnóstico de conexión';
+
+  @override
+  String get networkDiagnosticsEndpoint => 'Dirección del servidor';
+
+  @override
+  String get networkDiagnosticsConnecting => 'Servidor accesible';
+
+  @override
+  String get networkDiagnosticsAuthenticating => 'Inicio de sesión';
+
+  @override
+  String get networkDiagnosticsLibraryAccess => 'Acceso a la biblioteca';
+
+  @override
+  String get networkDiagnosticsLastChecked => 'Última comprobación';
+
+  @override
+  String get networkDiagnosticsNote =>
+      'Las comprobaciones se realizan directamente desde este teléfono. Los datos de acceso permanecen en el almacenamiento seguro y nunca se muestran aquí.';
+
+  @override
+  String get networkCachedAudio => 'Audio en caché';
+
+  @override
+  String get networkPermanentDownloads => 'Descargas permanentes';
+
+  @override
+  String get networkNoOfflineDownloads => 'No descargado para uso sin conexión';
+
+  @override
+  String get networkSyncSettings => 'Ajustes de sincronización';
+
+  @override
+  String get networkCheckConnections => 'Comprobar conexiones';
+
+  @override
+  String get networkChooseServerType => 'Elige un tipo de servidor';
+
+  @override
+  String get networkChooseServerTypeSubtitle =>
+      'Elige cómo se accede a tu servidor de música. Después probarás la conexión y configurarás la sincronización.';
+
+  @override
+  String get networkScanLocalNetwork => 'Buscar en la red local';
+
+  @override
+  String get networkNoServersFound => 'No se encontraron servidores';
+
+  @override
+  String get networkNoServersFoundSubtitle =>
+      'Inténtalo de nuevo o configura tu servidor manualmente.';
+
+  @override
+  String get networkScanHint =>
+      'Asegúrate de que el teléfono y el servidor estén en la misma red Wi-Fi.';
+
+  @override
+  String get networkManualSetup => 'Configurar manualmente';
+
+  @override
+  String get networkSaveAndSync => 'Guardar y sincronizar';
+
+  @override
+  String get networkServerRemovalFailed =>
+      'No se pudo eliminar el servidor. Inténtalo de nuevo.';
+
+  @override
+  String get networkDiscoveryTapToContinue =>
+      'Toca un servidor descubierto para configurarlo.';
+
+  @override
+  String get networkSmbHost => 'Servidor';
+
+  @override
+  String get networkSmbPort => 'Puerto';
+
+  @override
+  String get networkSmbShare => 'Recurso compartido';
+
+  @override
+  String get networkSmbFolder => 'Carpeta (opcional)';
+
+  @override
+  String get networkSmbHostHint => '192.168.1.20 o nas.local';
+
+  @override
+  String get networkSmbShareHint => 'música';
+
+  @override
+  String get networkSmbFolderHint => 'Música/Álbumes';
+
+  @override
+  String get networkCheckConnectionsSubtitle =>
+      'Vuelve a comprobar la conexión, el inicio de sesión y el acceso a la biblioteca.';
+
+  @override
+  String get networkBrowseLibrary => 'Explorar biblioteca';
+
+  @override
+  String get networkBrowseEmpty => 'Aún no hay canciones sincronizadas';
+
+  @override
+  String get networkSongsLabel => 'Canciones';
+
+  @override
+  String get networkSmbBrowse => 'Explorar recursos compartidos y carpetas';
+
+  @override
+  String get networkSmbBrowseSubtitle =>
+      'Elige un recurso compartido y la carpeta que se sincronizará';
+
+  @override
+  String get networkSmbChooserTitle => 'Elegir una carpeta';
+
+  @override
+  String get networkSmbChooseShare => 'Elige un recurso compartido';
+
+  @override
+  String get networkSmbUseFolder => 'Usar esta carpeta';
+
+  @override
+  String get networkSmbNoFolders => 'No hay subcarpetas aquí';
+
+  @override
+  String get networkSmbParentFolder => 'Subir un nivel';
+
+  @override
+  String get networkSmbBrowseFailed => 'No se pudo cargar esta carpeta.';
+
+  @override
+  String get networkSmbNoShares => 'No se encontraron recursos compartidos';
 }

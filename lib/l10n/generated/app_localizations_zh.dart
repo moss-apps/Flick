@@ -2984,7 +2984,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String deleteAndAllSongsAndPlaylists(Object arg1) {
-    return '删除「$arg1」以及从它同步的全部歌曲和播放列表？已缓存的下载内容会保留。';
+    return '删除「$arg1」并移除已同步的歌曲、播放列表、缓存音频和保存的登录信息？此操作无法撤销。';
   }
 
   @override
@@ -10673,4 +10673,139 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get networkSyncStage => '阶段';
+
+  @override
+  String get networkServerOnline => '在线';
+
+  @override
+  String get networkServerUnreachable => '无法连接';
+
+  @override
+  String get networkServerNeedsAttention => '需要处理';
+
+  @override
+  String get networkConnectionDiagnostics => '连接诊断';
+
+  @override
+  String get networkDiagnosticsEndpoint => '服务器地址';
+
+  @override
+  String get networkDiagnosticsConnecting => '可访问服务器';
+
+  @override
+  String get networkDiagnosticsAuthenticating => '登录';
+
+  @override
+  String get networkDiagnosticsLibraryAccess => '媒体库访问';
+
+  @override
+  String get networkDiagnosticsLastChecked => '上次检查';
+
+  @override
+  String get networkDiagnosticsNote => '检查直接从本机执行。登录信息保存在安全存储中，绝不会在此显示。';
+
+  @override
+  String get networkCachedAudio => '已缓存音频';
+
+  @override
+  String get networkPermanentDownloads => '永久下载';
+
+  @override
+  String get networkNoOfflineDownloads => '未下载以供离线使用';
+
+  @override
+  String get networkSyncSettings => '同步设置';
+
+  @override
+  String get networkCheckConnections => '检查连接';
+
+  @override
+  String get networkChooseServerType => '选择服务器类型';
+
+  @override
+  String get networkChooseServerTypeSubtitle => '选择访问音乐服务器的方式。接下来会测试连接并设置同步。';
+
+  @override
+  String get networkScanLocalNetwork => '扫描本地网络';
+
+  @override
+  String get networkNoServersFound => '未发现服务器';
+
+  @override
+  String get networkNoServersFoundSubtitle => '请重试或手动设置服务器。';
+
+  @override
+  String get networkScanHint => '请确保手机和服务器连接到同一 Wi-Fi 网络。';
+
+  @override
+  String get networkManualSetup => '手动设置';
+
+  @override
+  String get networkSaveAndSync => '保存并同步';
+
+  @override
+  String get networkServerRemovalFailed => '无法删除服务器，请重试。';
+
+  @override
+  String get networkDiscoveryTapToContinue => '点按发现的服务器以进行设置。';
+
+  @override
+  String get networkSmbHost => '主机';
+
+  @override
+  String get networkSmbPort => '端口';
+
+  @override
+  String get networkSmbShare => '共享';
+
+  @override
+  String get networkSmbFolder => '文件夹（可选）';
+
+  @override
+  String get networkSmbHostHint => '192.168.1.20 或 nas.local';
+
+  @override
+  String get networkSmbShareHint => '音乐';
+
+  @override
+  String get networkSmbFolderHint => '音乐/专辑';
+
+  @override
+  String get networkCheckConnectionsSubtitle => '重新检查连通性、登录和音乐库访问权限。';
+
+  @override
+  String get networkBrowseLibrary => '浏览音乐库';
+
+  @override
+  String get networkBrowseEmpty => '尚未同步任何歌曲';
+
+  @override
+  String get networkSongsLabel => '歌曲';
+
+  @override
+  String get networkSmbBrowse => '浏览共享和文件夹';
+
+  @override
+  String get networkSmbBrowseSubtitle => '选择要同步的共享和文件夹';
+
+  @override
+  String get networkSmbChooserTitle => '选择文件夹';
+
+  @override
+  String get networkSmbChooseShare => '选择共享';
+
+  @override
+  String get networkSmbUseFolder => '使用此文件夹';
+
+  @override
+  String get networkSmbNoFolders => '此处没有子文件夹';
+
+  @override
+  String get networkSmbParentFolder => '向上一级';
+
+  @override
+  String get networkSmbBrowseFailed => '无法加载此文件夹。';
+
+  @override
+  String get networkSmbNoShares => '未找到共享';
 }

@@ -5544,7 +5544,7 @@ abstract class AppLocalizations {
   /// lib/features/settings/screens/network_server_edit_screen.dart:329
   ///
   /// In en, this message translates to:
-  /// **'Delete \"{arg1}\" and all songs and playlists synced from it? Cached downloads are kept.'**
+  /// **'Delete \"{arg1}\" and remove its synced songs, playlists, cached audio, and saved sign-in? This cannot be undone.'**
   String deleteAndAllSongsAndPlaylists(Object arg1);
 
   /// lib/features/songs/widgets/song_actions_bottom_sheet.dart:753
@@ -19481,6 +19481,276 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Stage'**
   String get networkSyncStage;
+
+  /// No description provided for @networkServerOnline.
+  ///
+  /// In en, this message translates to:
+  /// **'Online'**
+  String get networkServerOnline;
+
+  /// No description provided for @networkServerUnreachable.
+  ///
+  /// In en, this message translates to:
+  /// **'Unreachable'**
+  String get networkServerUnreachable;
+
+  /// No description provided for @networkServerNeedsAttention.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs attention'**
+  String get networkServerNeedsAttention;
+
+  /// No description provided for @networkConnectionDiagnostics.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection diagnostics'**
+  String get networkConnectionDiagnostics;
+
+  /// No description provided for @networkDiagnosticsEndpoint.
+  ///
+  /// In en, this message translates to:
+  /// **'Server address'**
+  String get networkDiagnosticsEndpoint;
+
+  /// No description provided for @networkDiagnosticsConnecting.
+  ///
+  /// In en, this message translates to:
+  /// **'Server reachable'**
+  String get networkDiagnosticsConnecting;
+
+  /// No description provided for @networkDiagnosticsAuthenticating.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign-in'**
+  String get networkDiagnosticsAuthenticating;
+
+  /// No description provided for @networkDiagnosticsLibraryAccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Library access'**
+  String get networkDiagnosticsLibraryAccess;
+
+  /// No description provided for @networkDiagnosticsLastChecked.
+  ///
+  /// In en, this message translates to:
+  /// **'Last checked'**
+  String get networkDiagnosticsLastChecked;
+
+  /// No description provided for @networkDiagnosticsNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Checks run directly from this phone. Sign-in details stay in secure storage and are never shown here.'**
+  String get networkDiagnosticsNote;
+
+  /// No description provided for @networkCachedAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Cached audio'**
+  String get networkCachedAudio;
+
+  /// No description provided for @networkPermanentDownloads.
+  ///
+  /// In en, this message translates to:
+  /// **'Permanent downloads'**
+  String get networkPermanentDownloads;
+
+  /// No description provided for @networkNoOfflineDownloads.
+  ///
+  /// In en, this message translates to:
+  /// **'Not downloaded for offline use'**
+  String get networkNoOfflineDownloads;
+
+  /// No description provided for @networkSyncSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync settings'**
+  String get networkSyncSettings;
+
+  /// No description provided for @networkCheckConnections.
+  ///
+  /// In en, this message translates to:
+  /// **'Check connections'**
+  String get networkCheckConnections;
+
+  /// No description provided for @networkChooseServerType.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a server type'**
+  String get networkChooseServerType;
+
+  /// No description provided for @networkChooseServerTypeSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick how your music server is accessed. You test the connection and set up sync next.'**
+  String get networkChooseServerTypeSubtitle;
+
+  /// No description provided for @networkScanLocalNetwork.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan local network'**
+  String get networkScanLocalNetwork;
+
+  /// No description provided for @networkNoServersFound.
+  ///
+  /// In en, this message translates to:
+  /// **'No servers found'**
+  String get networkNoServersFound;
+
+  /// No description provided for @networkNoServersFoundSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again, or set up your server manually.'**
+  String get networkNoServersFoundSubtitle;
+
+  /// No description provided for @networkScanHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Make sure your phone and server are on the same Wi-Fi network.'**
+  String get networkScanHint;
+
+  /// No description provided for @networkManualSetup.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up manually'**
+  String get networkManualSetup;
+
+  /// No description provided for @networkSaveAndSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Save & Sync'**
+  String get networkSaveAndSync;
+
+  /// No description provided for @networkServerRemovalFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not remove the server. Try again.'**
+  String get networkServerRemovalFailed;
+
+  /// No description provided for @networkDiscoveryTapToContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap a discovered server to set it up.'**
+  String get networkDiscoveryTapToContinue;
+
+  /// No description provided for @networkSmbHost.
+  ///
+  /// In en, this message translates to:
+  /// **'Host'**
+  String get networkSmbHost;
+
+  /// No description provided for @networkSmbPort.
+  ///
+  /// In en, this message translates to:
+  /// **'Port'**
+  String get networkSmbPort;
+
+  /// No description provided for @networkSmbShare.
+  ///
+  /// In en, this message translates to:
+  /// **'Share'**
+  String get networkSmbShare;
+
+  /// No description provided for @networkSmbFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder (optional)'**
+  String get networkSmbFolder;
+
+  /// No description provided for @networkSmbHostHint.
+  ///
+  /// In en, this message translates to:
+  /// **'192.168.1.20 or nas.local'**
+  String get networkSmbHostHint;
+
+  /// No description provided for @networkSmbShareHint.
+  ///
+  /// In en, this message translates to:
+  /// **'music'**
+  String get networkSmbShareHint;
+
+  /// No description provided for @networkSmbFolderHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Music/Albums'**
+  String get networkSmbFolderHint;
+
+  /// No description provided for @networkCheckConnectionsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Re-test reachability, sign-in, and library access.'**
+  String get networkCheckConnectionsSubtitle;
+
+  /// No description provided for @networkBrowseLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'Browse library'**
+  String get networkBrowseLibrary;
+
+  /// No description provided for @networkBrowseEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No songs synced yet'**
+  String get networkBrowseEmpty;
+
+  /// No description provided for @networkSongsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Songs'**
+  String get networkSongsLabel;
+
+  /// No description provided for @networkSmbBrowse.
+  ///
+  /// In en, this message translates to:
+  /// **'Browse shares and folders'**
+  String get networkSmbBrowse;
+
+  /// No description provided for @networkSmbBrowseSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a share and the folder to sync'**
+  String get networkSmbBrowseSubtitle;
+
+  /// No description provided for @networkSmbChooserTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a folder'**
+  String get networkSmbChooserTitle;
+
+  /// No description provided for @networkSmbChooseShare.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a share'**
+  String get networkSmbChooseShare;
+
+  /// No description provided for @networkSmbUseFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Use this folder'**
+  String get networkSmbUseFolder;
+
+  /// No description provided for @networkSmbNoFolders.
+  ///
+  /// In en, this message translates to:
+  /// **'No subfolders here'**
+  String get networkSmbNoFolders;
+
+  /// No description provided for @networkSmbParentFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Up one level'**
+  String get networkSmbParentFolder;
+
+  /// No description provided for @networkSmbBrowseFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load this folder.'**
+  String get networkSmbBrowseFailed;
+
+  /// No description provided for @networkSmbNoShares.
+  ///
+  /// In en, this message translates to:
+  /// **'No shares found'**
+  String get networkSmbNoShares;
 }
 
 class _AppLocalizationsDelegate

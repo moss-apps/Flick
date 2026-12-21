@@ -3264,7 +3264,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String deleteAndAllSongsAndPlaylists(Object arg1) {
-    return 'Supprimer « $arg1 » et toutes les chansons et listes de lecture synchronisées ? Les téléchargements mis en cache sont conservés.';
+    return 'Supprimer « $arg1 » et effacer ses chansons et listes synchronisées, l’audio en cache et la connexion enregistrée ? Cette action est irréversible.';
   }
 
   @override
@@ -11650,4 +11650,148 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get networkSyncStage => 'Étape';
+
+  @override
+  String get networkServerOnline => 'En ligne';
+
+  @override
+  String get networkServerUnreachable => 'Inaccessible';
+
+  @override
+  String get networkServerNeedsAttention => 'À vérifier';
+
+  @override
+  String get networkConnectionDiagnostics => 'Diagnostic de connexion';
+
+  @override
+  String get networkDiagnosticsEndpoint => 'Adresse du serveur';
+
+  @override
+  String get networkDiagnosticsConnecting => 'Serveur joignable';
+
+  @override
+  String get networkDiagnosticsAuthenticating => 'Connexion';
+
+  @override
+  String get networkDiagnosticsLibraryAccess => 'Accès à la bibliothèque';
+
+  @override
+  String get networkDiagnosticsLastChecked => 'Dernière vérification';
+
+  @override
+  String get networkDiagnosticsNote =>
+      'Les vérifications se font directement depuis ce téléphone. Les identifiants restent dans le stockage sécurisé et ne s’affichent jamais ici.';
+
+  @override
+  String get networkCachedAudio => 'Audio en cache';
+
+  @override
+  String get networkPermanentDownloads => 'Téléchargements permanents';
+
+  @override
+  String get networkNoOfflineDownloads =>
+      'Non téléchargé pour une utilisation hors ligne';
+
+  @override
+  String get networkSyncSettings => 'Paramètres de synchronisation';
+
+  @override
+  String get networkCheckConnections => 'Vérifier les connexions';
+
+  @override
+  String get networkChooseServerType => 'Choisissez un type de serveur';
+
+  @override
+  String get networkChooseServerTypeSubtitle =>
+      'Choisissez comment accéder à votre serveur de musique. Vous testez ensuite la connexion et configurez la synchronisation.';
+
+  @override
+  String get networkScanLocalNetwork => 'Rechercher sur le réseau local';
+
+  @override
+  String get networkNoServersFound => 'Aucun serveur trouvé';
+
+  @override
+  String get networkNoServersFoundSubtitle =>
+      'Réessayez ou configurez votre serveur manuellement.';
+
+  @override
+  String get networkScanHint =>
+      'Assurez-vous que le téléphone et le serveur sont sur le même réseau Wi-Fi.';
+
+  @override
+  String get networkManualSetup => 'Configurer manuellement';
+
+  @override
+  String get networkSaveAndSync => 'Enregistrer et synchroniser';
+
+  @override
+  String get networkServerRemovalFailed =>
+      'Impossible de supprimer le serveur. Réessayez.';
+
+  @override
+  String get networkDiscoveryTapToContinue =>
+      'Touchez un serveur découvert pour le configurer.';
+
+  @override
+  String get networkSmbHost => 'Hôte';
+
+  @override
+  String get networkSmbPort => 'Port';
+
+  @override
+  String get networkSmbShare => 'Partage';
+
+  @override
+  String get networkSmbFolder => 'Dossier (facultatif)';
+
+  @override
+  String get networkSmbHostHint => '192.168.1.20 ou nas.local';
+
+  @override
+  String get networkSmbShareHint => 'musique';
+
+  @override
+  String get networkSmbFolderHint => 'Musique/Albums';
+
+  @override
+  String get networkCheckConnectionsSubtitle =>
+      'Vérifiez à nouveau la connexion, la connexion du compte et l’accès à la bibliothèque.';
+
+  @override
+  String get networkBrowseLibrary => 'Parcourir la bibliothèque';
+
+  @override
+  String get networkBrowseEmpty => 'Aucune chanson synchronisée pour l’instant';
+
+  @override
+  String get networkSongsLabel => 'Chansons';
+
+  @override
+  String get networkSmbBrowse => 'Parcourir les partages et dossiers';
+
+  @override
+  String get networkSmbBrowseSubtitle =>
+      'Choisissez un partage et le dossier à synchroniser';
+
+  @override
+  String get networkSmbChooserTitle => 'Choisir un dossier';
+
+  @override
+  String get networkSmbChooseShare => 'Choisissez un partage';
+
+  @override
+  String get networkSmbUseFolder => 'Utiliser ce dossier';
+
+  @override
+  String get networkSmbNoFolders => 'Aucun sous-dossier ici';
+
+  @override
+  String get networkSmbParentFolder => 'Remonter d’un niveau';
+
+  @override
+  String get networkSmbBrowseFailed => 'Impossible de charger ce dossier.';
+
+  @override
+  String get networkSmbNoShares => 'Aucun partage trouvé';
 }
