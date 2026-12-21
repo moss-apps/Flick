@@ -17,6 +17,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:flick/features/settings/data/language_options.dart';
 import 'package:flick/l10n/l10n.dart';
 import 'package:flick/services/app_preferences_service.dart';
 
@@ -144,6 +145,83 @@ void main() {
     expect(l10n.language, 'Language');
     expect(find.text('Language'), findsOneWidget);
     expect(find.text('Langue'), findsNothing);
+  });
+
+  testWidgets('Japanese switches widgets, global copy and built-in controls', (
+    tester,
+  ) async {
+    await LocaleController.instance.select(const Locale('en'));
+    await tester.pumpWidget(_app());
+    expect(find.text('Language'), findsOneWidget);
+
+    await LocaleController.instance.select(const Locale('ja'));
+    await tester.pumpAndSettle();
+    expect(l10n.localeName, 'ja');
+    expect(l10n.language, '言語');
+    expect(l10n.englishForFilipino.language, '言語');
+    expect(find.text('言語'), findsOneWidget);
+    expect(find.text('Language'), findsNothing);
+    final context = tester.element(find.text('言語'));
+    expect(Localizations.localeOf(context), const Locale('ja'));
+    expect(MaterialLocalizations.of(context).cancelButtonLabel, 'キャンセル');
+
+    await LocaleController.instance.select(const Locale('en'));
+    await tester.pumpAndSettle();
+    expect(l10n.language, 'Language');
+    expect(find.text('Language'), findsOneWidget);
+    expect(find.text('言語'), findsNothing);
+  });
+
+  test('Japanese regional locales use the Japanese resource', () {
+    for (final requested in const [
+      Locale('ja'),
+      Locale('ja', 'JP'),
+      Locale.fromSubtags(languageCode: 'ja', scriptCode: 'Jpan'),
+    ]) {
+      expect(resolveSupportedLocale(requested), const Locale('ja'));
+      expect(
+        resolveAppLocale(requested, kSupportedLocales),
+        const Locale('ja'),
+      );
+      expect(lookupFlickLocalizations(requested).language, '言語');
+    }
+    expect(kSupportedLocales, contains(const Locale('ja')));
+  });
+
+  test(
+    'Japanese selection persists and restores without enabling Baybayin',
+    () async {
+      final controller = LocaleController.instance;
+      final preferences = AppPreferencesService();
+      await controller.select(const Locale('ja', 'JP'));
+      expect(controller.value, const Locale('ja'));
+      expect(await preferences.getAppLocale(), 'ja');
+
+      controller.value = null;
+      await controller.load();
+      expect(controller.value, const Locale('ja'));
+      expect(controller.baybayinHeadings, isFalse);
+      controller.bindLocale(controller.effectiveLocale);
+      expect(l10n.language, '言語');
+    },
+  );
+
+  test('Japanese appears in the language picker with a draft notice', () {
+    final english = lookupAppLocalizations(const Locale('en'));
+    final japanese = lookupAppLocalizations(const Locale('ja'));
+    final option = kLanguageOptions.firstWhere(
+      (option) => option.locale.languageCode == 'ja',
+    );
+    expect(option.autonym, '日本語');
+    expect(
+      languageSubtitle(english, option),
+      contains('pending native-speaker review'),
+    );
+    expect(languageSubtitle(japanese, option), contains('ネイティブスピーカー'));
+    for (final query in const ['japanese', '日本語', 'japonais', 'ja']) {
+      expect(languageOptionMatches(option, query, english), isTrue);
+    }
+    expect(languageSystemMatches('言語', japanese), isTrue);
   });
 
   test('French regional locales use the French resource', () {
@@ -315,6 +393,9 @@ void main() {
         'fr': Locale('fr'),
         'fr_CA': Locale('fr'),
         'fr-FR': Locale('fr'),
+        'ja': Locale('ja'),
+        'ja_JP': Locale('ja'),
+        'ja-JP': Locale('ja'),
         'tl_Tglg': kFilipinoLocale,
         'tl-Tglg-PH': kFilipinoLocale,
         'TL_tglg_ph': kFilipinoLocale,
@@ -417,6 +498,31 @@ void main() {
       expect(
         Localizations.localeOf(tester.element(find.text('Langue'))),
         const Locale('fr'),
+      );
+      expect(LocaleController.instance.followsSystem, isTrue);
+      expect(LocaleController.instance.baybayinHeadings, isFalse);
+    }
+  });
+
+  testWidgets('system Japanese regional locales reach startup and widgets', (
+    tester,
+  ) async {
+    final dispatcher = tester.binding.platformDispatcher;
+    addTearDown(dispatcher.clearLocalesTestValue);
+    for (final deviceLocale in const [Locale('ja'), Locale('ja', 'JP')]) {
+      dispatcher.localesTestValue = [deviceLocale];
+      LocaleController.instance.value = null;
+      LocaleController.instance.bindLocale(
+        LocaleController.instance.effectiveLocale,
+      );
+      expect(l10n.language, '言語');
+      await tester.pumpWidget(_app());
+      await tester.pumpAndSettle();
+      expect(l10n.localeName, 'ja');
+      expect(find.text('言語'), findsOneWidget);
+      expect(
+        Localizations.localeOf(tester.element(find.text('言語'))),
+        const Locale('ja'),
       );
       expect(LocaleController.instance.followsSystem, isTrue);
       expect(LocaleController.instance.baybayinHeadings, isFalse);
