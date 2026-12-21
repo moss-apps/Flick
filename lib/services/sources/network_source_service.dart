@@ -1,6 +1,9 @@
 import '../../data/database.dart';
 import '../../data/repositories/song_repository.dart';
 import '../library_scanner_service.dart' show ScanProgress;
+import '../network_connection/connection_result.dart';
+import '../network_sync/context.dart';
+import '../network_sync/failure.dart';
 import 'jellyfin_service.dart';
 import 'smb_service.dart';
 import 'subsonic_service.dart';
@@ -39,6 +42,29 @@ abstract class NetworkSourceService {
   /// on expected auth/network failures so the edit screen can show a banner.
   Future<bool> ping(NetworkServerEntity server);
 
+  /// Structured connection check covering transport, credentials and library
+  /// access. Protocols override this to report the failing stage and typed
+  /// category; the default wraps [ping] for compatibility with test doubles.
+  Future<NetworkConnectionResult> diagnoseConnection(
+    NetworkServerEntity server,
+  ) async {
+    final clock = Stopwatch()..start();
+    final ok = await ping(server);
+    if (ok) {
+      return NetworkConnectionResult(
+        checkedAt: DateTime.now(),
+        elapsed: clock.elapsed,
+      );
+    }
+    return NetworkConnectionResult(
+      checkedAt: DateTime.now(),
+      elapsed: clock.elapsed,
+      failureCode: NetworkSyncFailureCode.unreachable,
+      failedStage: NetworkConnectionStage.connecting,
+      detail: lastPingError,
+    );
+  }
+
   /// Human-readable detail for the last false return from [ping], when the
   /// implementation can provide one (SMB does; others do not). The edit screen
   /// shows it in the failure banner; null keeps the generic fallback copy.
@@ -69,7 +95,10 @@ abstract class NetworkSourceService {
 
   /// Pull the full server library into the local DB as [SongEntity]s,
   /// upserting new/changed rows and deleting stale ones, yielding progress.
-  Stream<ScanProgress> syncLibrary(NetworkServerEntity server);
+  Stream<ScanProgress> syncLibrary(
+    NetworkServerEntity server, {
+    NetworkSyncContext? context,
+  });
 }
 
 /// Protocol ids supported by the app.

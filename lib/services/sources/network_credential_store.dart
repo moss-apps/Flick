@@ -7,7 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../../data/entities/network_server_entity.dart';
-import '../../l10n/l10n.dart';
+import '../../l10n/english_l10n.dart';
 
 /// A protocol credential bundle stored in the Android Keystore-backed secure
 /// storage. [secret] keeps the protocol-specific representation already used by

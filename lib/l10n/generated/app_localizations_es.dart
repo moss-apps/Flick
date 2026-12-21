@@ -3261,7 +3261,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String deleteAndAllSongsAndPlaylists(Object arg1) {
-    return '¿Eliminar «$arg1» y todas las canciones y listas sincronizadas desde ahí? Se conservarán las descargas en caché.';
+    return '¿Eliminar «$arg1» y quitar sus canciones y listas sincronizadas, el audio en caché y el inicio de sesión guardado? Esta acción no se puede deshacer.';
   }
 
   @override
@@ -11500,4 +11500,286 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get visualizerDisabledByBatterySaver =>
       'El visualizador de audio está desactivado mientras el ahorro de batería está activo.';
+
+  @override
+  String get japaneseDraftDescription =>
+      'Japonés. Traducción preliminar pendiente de revisión por hablantes nativos.';
+
+  @override
+  String get networkSyncQueued => 'En cola';
+
+  @override
+  String get networkSyncRunning => 'Sincronizando';
+
+  @override
+  String get networkSyncSuccess => 'Sincronizado';
+
+  @override
+  String get networkSyncPartial => 'Sincronización parcial';
+
+  @override
+  String get networkSyncCancelled => 'Cancelado';
+
+  @override
+  String get networkSyncFailed => 'Error de sincronización';
+
+  @override
+  String get networkSyncDetails => 'Detalles de sincronización';
+
+  @override
+  String get networkSyncSyncAll => 'Sincronizar todos los servidores';
+
+  @override
+  String get networkSyncFailureAuth =>
+      'No se pudo iniciar sesión. Revisa tus credenciales.';
+
+  @override
+  String get networkSyncFailurePermissionDenied =>
+      'El servidor denegó el acceso.';
+
+  @override
+  String get networkSyncFailureUnreachable =>
+      'No se pudo conectar con el servidor.';
+
+  @override
+  String get networkSyncFailureTimeout =>
+      'El servidor tardó demasiado en responder.';
+
+  @override
+  String get networkSyncFailureRateLimited =>
+      'El servidor está ocupado. Inténtalo de nuevo pronto.';
+
+  @override
+  String get networkSyncFailureServerError =>
+      'El servidor informó de un error.';
+
+  @override
+  String get networkSyncFailureInvalidResponse =>
+      'El servidor devolvió una respuesta inesperada.';
+
+  @override
+  String get networkSyncFailureIncomplete =>
+      'El análisis quedó incompleto. Se conservaron las canciones existentes.';
+
+  @override
+  String get networkSyncFailureStorage =>
+      'No se pudieron guardar los datos sincronizados.';
+
+  @override
+  String get networkSyncFailureConfigurationChanged =>
+      'La configuración del servidor cambió durante la sincronización. Vuelve a ejecutarla.';
+
+  @override
+  String get networkSyncFailureInterrupted =>
+      'La sincronización se interrumpió. Puedes reanudarla.';
+
+  @override
+  String get networkSyncFailureEmptyLibrary =>
+      'El servidor no devolvió canciones. Vuelve a sincronizar para confirmarlo.';
+
+  @override
+  String get networkSyncFailureUnknown => 'Error de sincronización.';
+
+  @override
+  String get networkSyncStageConnecting => 'Conectando';
+
+  @override
+  String get networkSyncStageAuthenticating => 'Iniciando sesión';
+
+  @override
+  String get networkSyncStageDiscovering => 'Descubriendo';
+
+  @override
+  String get networkSyncStageFetchingTracks => 'Obteniendo pistas';
+
+  @override
+  String get networkSyncStageFetchingPlaylists => 'Obteniendo listas';
+
+  @override
+  String get networkSyncStageReconciling => 'Actualizando biblioteca';
+
+  @override
+  String get networkSyncStageFinalizing => 'Finalizando';
+
+  @override
+  String networkSyncProgressCount(int done, int total) {
+    return '$done / $total';
+  }
+
+  @override
+  String networkSyncSongsCount(int count) {
+    return '$count canciones';
+  }
+
+  @override
+  String networkSyncItemsProcessed(int count) {
+    return '$count procesados';
+  }
+
+  @override
+  String get networkSyncModeAutomatic => 'Sincronización automática';
+
+  @override
+  String get networkSyncModeFull => 'Sincronización completa';
+
+  @override
+  String get networkSyncModeIncremental => 'Sincronización incremental';
+
+  @override
+  String get networkSyncModePlaylistsOnly => 'Solo listas';
+
+  @override
+  String get networkSyncLastAttempt => 'Último intento';
+
+  @override
+  String get networkSyncServerLabel => 'Servidor';
+
+  @override
+  String get networkSyncMode => 'Modo';
+
+  @override
+  String get networkSyncStage => 'Fase';
+
+  @override
+  String get networkServerOnline => 'En línea';
+
+  @override
+  String get networkServerUnreachable => 'Inaccesible';
+
+  @override
+  String get networkServerNeedsAttention => 'Requiere atención';
+
+  @override
+  String get networkConnectionDiagnostics => 'Diagnóstico de conexión';
+
+  @override
+  String get networkDiagnosticsEndpoint => 'Dirección del servidor';
+
+  @override
+  String get networkDiagnosticsConnecting => 'Servidor accesible';
+
+  @override
+  String get networkDiagnosticsAuthenticating => 'Inicio de sesión';
+
+  @override
+  String get networkDiagnosticsLibraryAccess => 'Acceso a la biblioteca';
+
+  @override
+  String get networkDiagnosticsLastChecked => 'Última comprobación';
+
+  @override
+  String get networkDiagnosticsNote =>
+      'Las comprobaciones se realizan directamente desde este teléfono. Los datos de acceso permanecen en el almacenamiento seguro y nunca se muestran aquí.';
+
+  @override
+  String get networkCachedAudio => 'Audio en caché';
+
+  @override
+  String get networkPermanentDownloads => 'Descargas permanentes';
+
+  @override
+  String get networkNoOfflineDownloads => 'No descargado para uso sin conexión';
+
+  @override
+  String get networkSyncSettings => 'Ajustes de sincronización';
+
+  @override
+  String get networkCheckConnections => 'Comprobar conexiones';
+
+  @override
+  String get networkChooseServerType => 'Elige un tipo de servidor';
+
+  @override
+  String get networkChooseServerTypeSubtitle =>
+      'Elige cómo se accede a tu servidor de música. Después probarás la conexión y configurarás la sincronización.';
+
+  @override
+  String get networkScanLocalNetwork => 'Buscar en la red local';
+
+  @override
+  String get networkNoServersFound => 'No se encontraron servidores';
+
+  @override
+  String get networkNoServersFoundSubtitle =>
+      'Inténtalo de nuevo o configura tu servidor manualmente.';
+
+  @override
+  String get networkScanHint =>
+      'Asegúrate de que el teléfono y el servidor estén en la misma red Wi-Fi.';
+
+  @override
+  String get networkManualSetup => 'Configurar manualmente';
+
+  @override
+  String get networkSaveAndSync => 'Guardar y sincronizar';
+
+  @override
+  String get networkServerRemovalFailed =>
+      'No se pudo eliminar el servidor. Inténtalo de nuevo.';
+
+  @override
+  String get networkDiscoveryTapToContinue =>
+      'Toca un servidor descubierto para configurarlo.';
+
+  @override
+  String get networkSmbHost => 'Servidor';
+
+  @override
+  String get networkSmbPort => 'Puerto';
+
+  @override
+  String get networkSmbShare => 'Recurso compartido';
+
+  @override
+  String get networkSmbFolder => 'Carpeta (opcional)';
+
+  @override
+  String get networkSmbHostHint => '192.168.1.20 o nas.local';
+
+  @override
+  String get networkSmbShareHint => 'música';
+
+  @override
+  String get networkSmbFolderHint => 'Música/Álbumes';
+
+  @override
+  String get networkCheckConnectionsSubtitle =>
+      'Vuelve a comprobar la conexión, el inicio de sesión y el acceso a la biblioteca.';
+
+  @override
+  String get networkBrowseLibrary => 'Explorar biblioteca';
+
+  @override
+  String get networkBrowseEmpty => 'Aún no hay canciones sincronizadas';
+
+  @override
+  String get networkSongsLabel => 'Canciones';
+
+  @override
+  String get networkSmbBrowse => 'Explorar recursos compartidos y carpetas';
+
+  @override
+  String get networkSmbBrowseSubtitle =>
+      'Elige un recurso compartido y la carpeta que se sincronizará';
+
+  @override
+  String get networkSmbChooserTitle => 'Elegir una carpeta';
+
+  @override
+  String get networkSmbChooseShare => 'Elige un recurso compartido';
+
+  @override
+  String get networkSmbUseFolder => 'Usar esta carpeta';
+
+  @override
+  String get networkSmbNoFolders => 'No hay subcarpetas aquí';
+
+  @override
+  String get networkSmbParentFolder => 'Subir un nivel';
+
+  @override
+  String get networkSmbBrowseFailed => 'No se pudo cargar esta carpeta.';
+
+  @override
+  String get networkSmbNoShares => 'No se encontraron recursos compartidos';
 }

@@ -2,9 +2,11 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
+import 'package:isar_community/isar.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flick/data/database.dart';
+import 'package:flick/data/repositories/network_sync_repository.dart';
 import 'package:flick/data/repositories/song_repository.dart';
 import 'package:flick/models/playlist.dart';
 import 'package:flick/models/song.dart';
@@ -87,15 +89,65 @@ class PlaylistService {
 
     final prefs = await SharedPreferences.getInstance();
     final jsonString = prefs.getString(_playlistsKey);
-
+    var loaded = <Playlist>[];
     if (jsonString != null) {
       final List<dynamic> jsonList = json.decode(jsonString);
-      _playlists = jsonList
+      loaded = jsonList
           .map((item) => Playlist.fromJson(item as Map<String, dynamic>))
           .toList();
     }
 
+    if (!Database.isOpen) {
+      _playlists = loaded;
+      _isLoaded = true;
+      return;
+    }
+
+    final isar = Database.instance;
+    final repo = NetworkSyncRepository(isar: isar);
+    final legacyNetwork = loaded.where((p) => p.isNetworkSource).toList();
+    final local = loaded.where((p) => !p.isNetworkSource).toList();
+
+    // Idempotently migrate legacy prefs network mirrors into Isar.
+    if (legacyNetwork.isNotEmpty) {
+      await isar.writeTxn(() async {
+        for (final playlist in legacyNetwork) {
+          final serverId = playlist.networkServerId;
+          final remoteId = playlist.networkRemoteId;
+          if (serverId == null || remoteId == null) continue;
+          final existing = await isar.networkPlaylistEntitys
+              .getByServerIdRemoteId(serverId, remoteId);
+          if (existing != null) continue;
+          final entity = NetworkPlaylistEntity()
+            ..serverId = serverId
+            ..remoteId = remoteId
+            ..playlistId = playlist.id
+            ..name = playlist.name
+            ..songIds = List<String>.of(playlist.songIds)
+            ..coverPath = playlist.coverPath
+            ..sourcePath = playlist.sourcePath
+            ..songAddedAtJson = _encodeSongAddedAt(playlist.songAddedAt)
+            ..createdAt = playlist.createdAt
+            ..updatedAt = playlist.updatedAt;
+          await isar.networkPlaylistEntitys.put(entity);
+        }
+      });
+      await prefs.setString(
+        _playlistsKey,
+        json.encode(local.map((p) => p.toJson()).toList()),
+      );
+    }
+
+    final network = await repo.getNetworkPlaylists();
+    _playlists = [...local, ...network];
     _isLoaded = true;
+  }
+
+  /// Reloads network mirrors after an atomic coordinator finalization commit.
+  Future<void> reloadFromDatabase() async {
+    if (!Database.isOpen) return;
+    _isLoaded = false;
+    await _ensureLoaded();
   }
 
   Future<List<Playlist>> getPlaylists() async {
@@ -1201,8 +1253,72 @@ class PlaylistService {
 
   Future<void> _savePlaylists() async {
     final prefs = await SharedPreferences.getInstance();
-    final jsonString = json.encode(_playlists.map((p) => p.toJson()).toList());
-    await prefs.setString(_playlistsKey, jsonString);
+    if (!Database.isOpen) {
+      final jsonString = json.encode(
+        _playlists.map((p) => p.toJson()).toList(),
+      );
+      await prefs.setString(_playlistsKey, jsonString);
+      return;
+    }
+
+    final local = _playlists.where((p) => !p.isNetworkSource).toList();
+    await prefs.setString(
+      _playlistsKey,
+      json.encode(local.map((p) => p.toJson()).toList()),
+    );
+    await _persistNetworkPlaylistsToIsar();
+  }
+
+  Future<void> _persistNetworkPlaylistsToIsar() async {
+    final isar = Database.instance;
+    final network = _playlists.where((p) => p.isNetworkSource).toList();
+    await isar.writeTxn(() async {
+      final existing = await isar.networkPlaylistEntitys.where().findAll();
+      final byKey = {
+        for (final entity in existing) '${entity.serverId}/${entity.remoteId}': entity,
+      };
+      final keep = <String>{};
+      final toPut = <NetworkPlaylistEntity>[];
+      for (final playlist in network) {
+        final serverId = playlist.networkServerId;
+        final remoteId = playlist.networkRemoteId;
+        if (serverId == null || remoteId == null) continue;
+        final key = '$serverId/$remoteId';
+        keep.add(key);
+        final previous = byKey[key];
+        final entity = NetworkPlaylistEntity()
+          ..id = previous?.id ?? Isar.autoIncrement
+          ..serverId = serverId
+          ..remoteId = remoteId
+          ..playlistId = playlist.id
+          ..name = playlist.name
+          ..songIds = List<String>.of(playlist.songIds)
+          ..coverPath = playlist.coverPath
+          ..sourcePath = playlist.sourcePath
+          ..songAddedAtJson = _encodeSongAddedAt(playlist.songAddedAt)
+          ..createdAt = previous?.createdAt ?? playlist.createdAt
+          ..updatedAt = playlist.updatedAt;
+        toPut.add(entity);
+      }
+      final deleteIds = existing
+          .where((entity) => !keep.contains('${entity.serverId}/${entity.remoteId}'))
+          .map((entity) => entity.id)
+          .toList();
+      if (deleteIds.isNotEmpty) {
+        await isar.networkPlaylistEntitys.deleteAll(deleteIds);
+      }
+      if (toPut.isNotEmpty) {
+        await isar.networkPlaylistEntitys.putAll(toPut);
+      }
+    });
+  }
+
+  static String? _encodeSongAddedAt(Map<String, DateTime> map) {
+    if (map.isEmpty) return null;
+    return json.encode({
+      for (final entry in map.entries)
+        entry.key: entry.value.toIso8601String(),
+    });
   }
 
   Future<void> clearAll() async {

@@ -53,6 +53,38 @@ Stream<SmbEntry> smbListShare({
   rootPath: rootPath,
 );
 
+/// List the disk shares available on a server for the onboarding browser.
+/// The underlying `smb2` helper already filters administrative shares.
+Future<List<String>> smbListShares({
+  required String host,
+  required int port,
+  required String user,
+  required String pass,
+}) => RustLib.instance.api.crateApiSmbApiSmbListShares(
+  host: host,
+  port: port,
+  user: user,
+  pass: pass,
+);
+
+/// List one directory level inside a share. Used by the SMB folder picker
+/// so choosing a sync folder never has to recursively walk the share.
+Future<List<SmbEntry>> smbListDirectory({
+  required String host,
+  required int port,
+  required String share,
+  required String path,
+  required String user,
+  required String pass,
+}) => RustLib.instance.api.crateApiSmbApiSmbListDirectory(
+  host: host,
+  port: port,
+  share: share,
+  path: path,
+  user: user,
+  pass: pass,
+);
+
 /// Read a full (small) file into memory — cover art and tiny sidecars.
 ///
 /// Uses the pipelined reader rather than `read_file`: the latter is a single
@@ -100,16 +132,26 @@ class SmbEntry {
   final BigInt size;
   final bool isDir;
 
+  /// "entry" for files/directories, "directoryComplete" after a directory
+  /// was listed successfully, "skipped" when a subtree was not traversed,
+  /// and "done" once the whole walk finished cleanly.
+  final String eventKind;
+
   const SmbEntry({
     required this.name,
     required this.path,
     required this.size,
     required this.isDir,
+    required this.eventKind,
   });
 
   @override
   int get hashCode =>
-      name.hashCode ^ path.hashCode ^ size.hashCode ^ isDir.hashCode;
+      name.hashCode ^
+      path.hashCode ^
+      size.hashCode ^
+      isDir.hashCode ^
+      eventKind.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -119,7 +161,8 @@ class SmbEntry {
           name == other.name &&
           path == other.path &&
           size == other.size &&
-          isDir == other.isDir;
+          isDir == other.isDir &&
+          eventKind == other.eventKind;
 }
 
 class SmbProgress {

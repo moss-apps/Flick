@@ -135,4 +135,38 @@ void main() {
       expect(await File(other).exists(), isTrue);
     },
   );
+
+  test('usageForServer counts only published audio files', () async {
+    await service.stash(1, 'songA', List.filled(10, 1), extension: 'flac');
+    await service.stash(1, 'songB', List.filled(20, 2), extension: 'mp3');
+    await service.stash(2, 'otherServer', List.filled(30, 3));
+    final dest = await service.pathFor(1, 'pending');
+    final hidden = File(
+      '${File(dest).parent.path}/.hidden.part',
+    );
+    await hidden.writeAsBytes(List.filled(50, 4));
+    final oldStylePart = File('$dest.part');
+    await oldStylePart.writeAsBytes(List.filled(50, 5));
+
+    final usage = await service.usageForServer(1);
+    expect(usage.files, 2);
+    expect(usage.bytes, 30);
+
+    final missing = await service.usageForServer(999);
+    expect(missing.files, 0);
+    expect(missing.bytes, 0);
+  });
+
+  test('purgeServer removes one server and is idempotent', () async {
+    await service.stash(1, 'songA', List.filled(10, 1), extension: 'flac');
+    await service.stash(2, 'songB', List.filled(20, 2), extension: 'flac');
+
+    await service.purgeServer(1);
+    await service.purgeServer(1);
+
+    expect(await service.getPath(1, 'songA', extension: 'flac'), isNull);
+    expect((await service.usageForServer(1)).files, 0);
+    expect(await service.pathFor(2, 'songB', extension: 'flac'), isNotNull);
+    expect((await service.usageForServer(2)).files, 1);
+  });
 }

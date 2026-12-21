@@ -128,7 +128,8 @@
     "targetMs": "unused in lib/ before this guard was added",
     "test": "unused in lib/ before this guard was added",
     "underruns": "unused in lib/ before this guard was added",
-    "urbPacket": "unused in lib/ before this guard was added"
+    "urbPacket": "unused in lib/ before this guard was added",
+    "syncedPlaylistFromServers": "playlist sync is queued asynchronously through the network sync coordinator; completion is surfaced by job status UI"
   },
   "source_guard": {}
 }

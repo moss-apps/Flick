@@ -11,10 +11,14 @@ import '../../data/entities/song_entity.dart';
 import '../../data/repositories/song_repository.dart';
 import '../library_scanner_service.dart' show ScanProgress;
 import '../network_cache_service.dart';
+import '../network_connection/connection_result.dart';
+import '../network_sync/context.dart';
+import '../network_sync/failure.dart';
+import '../network_sync/network_sync_models.dart';
 import 'network_credential_store.dart';
 import 'network_endpoint_policy.dart';
 import 'network_source_service.dart';
-import 'package:flick/l10n/l10n.dart';
+import 'package:flick/l10n/english_l10n.dart';
 
 /// Jellyfin / Emby REST client (JSON).
 ///
@@ -191,6 +195,62 @@ class JellyfinService implements NetworkSourceService {
     }
   }
 
+  @override
+  Future<NetworkConnectionResult> diagnoseConnection(
+    NetworkServerEntity server,
+  ) async {
+    final clock = Stopwatch()..start();
+    _JellyfinCredentials? creds;
+    try {
+      creds = await _credsFor(server);
+    } on NetworkCredentialException catch (e) {
+      return connectionFailureFrom(
+        e,
+        clock: clock,
+        stage: NetworkConnectionStage.authenticating,
+        detail: e.message,
+      );
+    }
+    if (creds == null) {
+      return NetworkConnectionResult(
+        checkedAt: DateTime.now(),
+        elapsed: clock.elapsed,
+        failureCode: NetworkSyncFailureCode.auth,
+        failedStage: NetworkConnectionStage.authenticating,
+        detail: l10n.credentialMissing(server.label),
+      );
+    }
+    try {
+      await _getJson(server, '/system/Info', accessToken: creds.token);
+    } catch (e) {
+      AppLog.instance.add('Jellyfin connection check failed (${e.runtimeType})');
+      return connectionFailureFrom(
+        e,
+        clock: clock,
+        stage: NetworkConnectionStage.connecting,
+      );
+    }
+    try {
+      await _getJson(
+        server,
+        '/Users/${Uri.encodeComponent(creds.userId)}/Items',
+        query: const {'Limit': '1', 'Recursive': 'true'},
+        accessToken: creds.token,
+      );
+    } catch (e) {
+      AppLog.instance.add('Jellyfin library check failed (${e.runtimeType})');
+      return connectionFailureFrom(
+        e,
+        clock: clock,
+        stage: NetworkConnectionStage.library,
+      );
+    }
+    return NetworkConnectionResult(
+      checkedAt: DateTime.now(),
+      elapsed: clock.elapsed,
+    );
+  }
+
   // --- Library ------------------------------------------------------------
 
   Future<Map<String, dynamic>> _getJson(
@@ -217,7 +277,9 @@ class JellyfinService implements NetworkSourceService {
         } on FormatException {
           // The response can contain credentials, even if decoding failed.
         }
-        throw JellyfinNetworkException(l10n.couldNotReachTheServer);
+        throw const NetworkSyncFailure(
+          NetworkSyncFailureCode.invalidResponse,
+        );
       }
       if (response.statusCode == 401 && attempt == 0) {
         final fresh = await _reauth(server, token);
@@ -226,26 +288,34 @@ class JellyfinService implements NetworkSourceService {
           continue;
         }
       }
-      throw JellyfinNetworkException('HTTP ${response.statusCode} for $path');
+      final status = response.statusCode;
+      if (status == 401) {
+        throw const NetworkSyncFailure(NetworkSyncFailureCode.auth);
+      }
+      if (status == 403) {
+        throw const NetworkSyncFailure(
+          NetworkSyncFailureCode.permissionDenied,
+        );
+      }
+      if (status == 408) {
+        throw const NetworkSyncFailure(NetworkSyncFailureCode.timeout);
+      }
+      if (status == 429) {
+        throw NetworkSyncFailure(
+          NetworkSyncFailureCode.rateLimited,
+          statusCode: status,
+          retryAfter: retryAfterFromHeaders(response.headers),
+        );
+      }
+      if (status >= 500) {
+        throw NetworkSyncFailure(
+          NetworkSyncFailureCode.serverError,
+          statusCode: status,
+          retryAfter: retryAfterFromHeaders(response.headers),
+        );
+      }
+      throw const NetworkSyncFailure(NetworkSyncFailureCode.invalidResponse);
     }
-  }
-
-  Future<List<Map<String, dynamic>>> _allAudio(
-    NetworkServerEntity server,
-    _JellyfinCredentials creds,
-  ) async {
-    final payload = await _getJson(
-      server,
-      '/Users/${creds.userId}/Items',
-      query: {
-        'Recursive': 'true',
-        'IncludeItemTypes': 'Audio',
-        'Fields': 'MediaSources,Genres,ProductionYear',
-      },
-      accessToken: creds.token,
-    );
-    return ((payload['Items'] as List<dynamic>?) ?? const [])
-        .cast<Map<String, dynamic>>();
   }
 
   // --- Cover art + stream -------------------------------------------------
@@ -341,55 +411,273 @@ class JellyfinService implements NetworkSourceService {
 
   // --- Sync ---------------------------------------------------------------
 
+  static const int _syncPageSize = 500;
+
   @override
-  Stream<ScanProgress> syncLibrary(NetworkServerEntity server) async* {
+  Stream<ScanProgress> syncLibrary(
+    NetworkServerEntity server, {
+    NetworkSyncContext? context,
+  }) async* {
+    final ctx = _resolveContext(server, context);
     final creds = await _credsFor(server);
     if (creds == null) {
       throw NetworkCredentialException(l10n.credentialMissing(server.label));
     }
 
+    await ctx.checkCancelled();
+    ctx.reportProgress(
+      const NetworkSyncProgressUpdate(stage: NetworkSyncStage.fetchingTracks),
+    );
+
+    var startIndex = 0;
+    int? totalExpected;
+    int itemsProcessed = 0;
+    int songsFound = 0;
+    var incompletePageBreak = false;
+    Set<String> previousPageIds = const {};
+
     // Query every Audio item directly. Iterating MusicAlbum containers misses
     // loose tracks (root-level files, singles) that Jellyfin indexes but never
     // groups into an album entity — their AlbumId is null despite having tags.
-    final tracks = await _allAudio(server, creds);
-    final entities = <SongEntity>[];
-    for (final s in tracks) {
+    while (totalExpected == null || startIndex < totalExpected) {
+      await ctx.checkCancelled();
+      final pageStart = startIndex;
+      final Map<String, dynamic> payload;
       try {
-        entities.add(_songEntityFromTrack(server, s));
+        payload = await ctx.runWithRetry(() async {
+          await ctx.checkCancelled();
+          return _getJson(
+            server,
+            '/Users/${creds.userId}/Items',
+            query: {
+              'Recursive': 'true',
+              'IncludeItemTypes': 'Audio',
+              'Fields': 'MediaSources,Genres,ProductionYear',
+              'SortBy': 'SortName',
+              'SortOrder': 'Ascending',
+              'StartIndex': '$pageStart',
+              'Limit': '$_syncPageSize',
+            },
+            accessToken: creds.token,
+          );
+        });
+      } on NetworkSyncCancelledException {
+        rethrow;
       } catch (e) {
-        AppLog.instance.add(
-          'Jellyfin sync skipped a track (${e.runtimeType})',
+        final failure = classifyNetworkSyncFailure(e);
+        if (pageStart == 0 ||
+            failure.code == NetworkSyncFailureCode.auth ||
+            failure.code == NetworkSyncFailureCode.permissionDenied) {
+          if (failure.code == NetworkSyncFailureCode.auth ||
+              failure.code == NetworkSyncFailureCode.permissionDenied) {
+            ctx.markIncomplete(failure);
+          }
+          rethrow;
+        }
+        ctx.markIncomplete(failure);
+        incompletePageBreak = true;
+        break;
+      }
+
+      final rawTotal = payload['TotalRecordCount'];
+      final rawItems = payload['Items'];
+      if (rawTotal is! num || rawItems is! List) {
+        const failure = NetworkSyncFailure(
+          NetworkSyncFailureCode.invalidResponse,
+        );
+        if (pageStart == 0) throw failure;
+        ctx.markIncomplete(failure);
+        incompletePageBreak = true;
+        break;
+      }
+      final total = rawTotal.toInt();
+      if (total < 0 || (totalExpected != null && total != totalExpected)) {
+        const failure = NetworkSyncFailure(
+          NetworkSyncFailureCode.invalidResponse,
+        );
+        if (pageStart == 0) throw failure;
+        ctx.markIncomplete(failure);
+        incompletePageBreak = true;
+        break;
+      }
+      totalExpected ??= total;
+      if (rawItems.isEmpty) {
+        if (startIndex < total) {
+          ctx.markIncomplete(
+            const NetworkSyncFailure(
+              NetworkSyncFailureCode.incompleteTraversal,
+            ),
+          );
+          incompletePageBreak = true;
+        }
+        break;
+      }
+      if (rawItems.length > _syncPageSize ||
+          pageStart + rawItems.length > total + _syncPageSize) {
+        ctx.markIncomplete(
+          const NetworkSyncFailure(NetworkSyncFailureCode.invalidResponse),
+        );
+        incompletePageBreak = true;
+        break;
+      }
+
+      final pageIds = <String>{};
+      final observations = <NetworkSongObservation>[];
+      var newIdsOnPage = 0;
+      var pageMalformed = false;
+      for (final raw in rawItems) {
+        await ctx.checkCancelled();
+        if (raw is! Map<String, dynamic>) {
+          pageMalformed = true;
+          continue;
+        }
+        final rawId = raw['Id'];
+        if (rawId is! String || rawId.isEmpty) {
+          pageMalformed = true;
+          continue;
+        }
+        if (!pageIds.add(rawId) || previousPageIds.contains(rawId)) {
+          pageMalformed = true;
+          continue;
+        }
+        newIdsOnPage++;
+        try {
+          final entity = _songEntityFromTrack(server, raw);
+          observations.add(NetworkSongObservation(
+            entity: entity,
+            revision: _revisionFromTrack(raw),
+          ));
+        } catch (e) {
+          pageMalformed = true;
+          AppLog.instance.add(
+            'Jellyfin sync skipped a track (${e.runtimeType})',
+          );
+        }
+      }
+      if (pageMalformed) {
+        ctx.markIncomplete(
+          const NetworkSyncFailure(NetworkSyncFailureCode.invalidResponse),
         );
       }
+      if (newIdsOnPage == 0 && rawItems.isNotEmpty) {
+        // Server repeated an identical/stale page; keep imported rows and
+        // refuse to reconcile.
+        ctx.markIncomplete(
+          const NetworkSyncFailure(NetworkSyncFailureCode.incompleteTraversal),
+        );
+        incompletePageBreak = true;
+        break;
+      }
+
+      if (observations.isNotEmpty) {
+        await ctx.writeSongs(observations);
+        songsFound += observations.length;
+      }
+      previousPageIds = pageIds;
+      startIndex = pageStart + rawItems.length;
+      itemsProcessed = startIndex;
+      ctx.reportProgress(NetworkSyncProgressUpdate(
+        stage: NetworkSyncStage.fetchingTracks,
+        currentItem: '${server.label}: $itemsProcessed/$total',
+        songsFoundDelta: observations.length,
+        itemsProcessedDelta: rawItems.length,
+        totalItems: total,
+      ));
+      yield ScanProgress(
+        songsFound: songsFound,
+        totalFiles: total,
+        filesProcessed: itemsProcessed,
+        currentFile: '${server.label}: $itemsProcessed/$total',
+        phase: 'Syncing ${server.label}',
+      );
     }
 
-    await _repo.upsertSongs(entities);
-    await purgeAndStampNetworkSync(
-      server,
-      entities.map((e) => e.remoteId!).toSet(),
-    );
+    await ctx.flushSongs();
+    if (!incompletePageBreak &&
+        !ctx.incomplete &&
+        totalExpected != null &&
+        startIndex < totalExpected) {
+      ctx.markIncomplete(
+        const NetworkSyncFailure(NetworkSyncFailureCode.incompleteTraversal),
+      );
+    }
 
+    if (!ctx.incomplete) {
+      ctx.reportProgress(
+        const NetworkSyncProgressUpdate(stage: NetworkSyncStage.reconciling),
+      );
+      await ctx.checkCancelled();
+    }
     yield ScanProgress(
-      songsFound: entities.length,
-      totalFiles: tracks.length,
-      filesProcessed: tracks.length,
+      songsFound: songsFound,
+      totalFiles: totalExpected ?? songsFound,
+      filesProcessed: itemsProcessed,
       phase: 'Syncing ${server.label}',
       isComplete: true,
     );
+    if (context == null) {
+      ctx.directPurgeAndStamp = () => purgeAndStampNetworkSync(
+            server,
+            ctx.directObservedIds,
+            repo: _repo,
+          );
+      await ctx.finishDirectSync();
+    }
+  }
+
+  NetworkSyncContext _resolveContext(
+    NetworkServerEntity server,
+    NetworkSyncContext? context,
+  ) {
+    if (context != null) return context;
+    return NetworkSyncContext.direct(
+      server: server,
+      protocol: protocol,
+      repo: _repo,
+    );
+  }
+
+  String? _revisionFromTrack(Map<String, dynamic> s) {
+    final etag = s['Etag'];
+    if (etag is String && etag.isNotEmpty) return etag;
+    final sources = s['MediaSources'];
+    if (sources is List && sources.isNotEmpty) {
+      final first = sources.first;
+      if (first is Map) {
+        final sourceEtag = first['Etag'];
+        if (sourceEtag is String && sourceEtag.isNotEmpty) return sourceEtag;
+      }
+    }
+    final size = s['Size'];
+    if (size is num) return 'size:${size.toInt()}';
+    return null;
   }
 
   SongEntity _songEntityFromTrack(
     NetworkServerEntity server,
     Map<String, dynamic> s,
   ) {
-    final remoteId = s['Id'] as String;
+    final rawId = s['Id'];
+    if (rawId is! String || rawId.isEmpty) {
+      throw StateError('malformedJellyfinTrackId');
+    }
+    final remoteId = rawId;
     final runTimeTicks = _toInt(s['RunTimeTicks']);
-    final mediaSources = s['MediaSources'] as List<dynamic>?;
-    final mediaSource = mediaSources != null && mediaSources.isNotEmpty
-        ? mediaSources.first as Map<String, dynamic>
+    final rawMediaSources = s['MediaSources'];
+    final mediaSources =
+        rawMediaSources is List<dynamic> ? rawMediaSources : null;
+    final mediaSource = mediaSources != null && mediaSources.isNotEmpty &&
+            mediaSources.first is Map
+        ? Map<String, dynamic>.from(mediaSources.first as Map)
         : null;
-    final artists = (s['Artists'] as List<dynamic>?)?.cast<String?>();
-    final genres = (s['Genres'] as List<dynamic>?)?.cast<String?>();
+    final rawArtists = s['Artists'];
+    final artists = rawArtists is List
+        ? rawArtists.map((e) => e is String ? e : null).toList()
+        : null;
+    final rawGenres = s['Genres'];
+    final genres = rawGenres is List
+        ? rawGenres.map((e) => e is String ? e : null).toList()
+        : null;
     final bitrateBps = _toInt(mediaSource?['Bitrate']);
     final albumName = (s['Album'] as String?) ?? '';
     final albumId = (s['AlbumId'] as String?) ?? '';
@@ -424,7 +712,11 @@ class JellyfinService implements NetworkSourceService {
   }
 }
 
-int? _toInt(dynamic v) => v == null ? null : (v as num).toInt();
+int? _toInt(dynamic v) {
+  if (v == null) return null;
+  if (v is num) return v.toInt();
+  throw FormatException('malformedJellyfinNumericField');
+}
 
 class _JellyfinCredentials {
   const _JellyfinCredentials(this.userId, this.token);

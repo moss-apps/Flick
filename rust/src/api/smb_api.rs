@@ -154,6 +154,10 @@ pub struct SmbEntry {
     pub path: String,
     pub size: u64,
     pub is_dir: bool,
+    /// "entry" for files/directories, "directoryComplete" after a directory
+    /// was listed successfully, "skipped" when a subtree was not traversed,
+    /// and "done" once the whole walk finished cleanly.
+    pub event_kind: String,
 }
 
 #[derive(Debug, Clone)]
@@ -231,6 +235,14 @@ pub async fn smb_list_share(
             Ok(entries) => entries,
             Err(e) if should_skip_directory_error(root_listed, &e) => {
                 skipped += 1;
+                sink.add(SmbEntry {
+                    name: String::new(),
+                    path: dir,
+                    size: 0,
+                    is_dir: true,
+                    event_kind: "skipped".to_string(),
+                })
+                .map_err(|_| anyhow::anyhow!("SMB stage=root code=cancelled"))?;
                 continue;
             }
             Err(e) => {
@@ -252,22 +264,103 @@ pub async fn smb_list_share(
                 path: child_path.clone(),
                 size: e.size,
                 is_dir: e.is_directory,
+                event_kind: "entry".to_string(),
             })
             .map_err(|_| anyhow::anyhow!("SMB stage=root code=cancelled"))?;
             if e.is_directory {
                 if depth >= MAX_DIRECTORY_DEPTH || !visited.insert(child_path.clone()) {
                     skipped += 1;
+                    sink.add(SmbEntry {
+                        name: e.name.clone(),
+                        path: child_path,
+                        size: e.size,
+                        is_dir: true,
+                        event_kind: "skipped".to_string(),
+                    })
+                    .map_err(|_| anyhow::anyhow!("SMB stage=root code=cancelled"))?;
                     continue;
                 }
                 queue.push_back((child_path, depth + 1));
             }
         }
+        sink.add(SmbEntry {
+            name: String::new(),
+            path: dir,
+            size: 0,
+            is_dir: true,
+            event_kind: "directoryComplete".to_string(),
+        })
+        .map_err(|_| anyhow::anyhow!("SMB stage=root code=cancelled"))?;
     }
+    sink.add(SmbEntry {
+        name: String::new(),
+        path: String::new(),
+        size: u64::from(skipped),
+        is_dir: false,
+        event_kind: "done".to_string(),
+    })
+    .map_err(|_| anyhow::anyhow!("SMB stage=root code=cancelled"))?;
     if skipped > 0 {
         // Numeric only: never log share, directory or file names.
         log::info!("SMB stage=root result=partial skipped={skipped}");
     }
     Ok(())
+}
+
+/// List the disk shares available on a server for the onboarding browser.
+/// The underlying `smb2` helper already filters administrative shares.
+pub async fn smb_list_shares(
+    host: String,
+    port: u16,
+    user: String,
+    pass: String,
+) -> anyhow::Result<Vec<String>> {
+    let mut client = connect(&host, port, &user, &pass).await?;
+    let shares = client
+        .list_shares()
+        .await
+        .map_err(|e| failure("browse", e))?;
+    Ok(shares.into_iter().map(|share| share.name).collect())
+}
+
+/// List one directory level inside a share. Used by the SMB folder picker
+/// so choosing a sync folder never has to recursively walk the share.
+pub async fn smb_list_directory(
+    host: String,
+    port: u16,
+    share: String,
+    path: String,
+    user: String,
+    pass: String,
+) -> anyhow::Result<Vec<SmbEntry>> {
+    let mut client = connect(&host, port, &user, &pass).await?;
+    let mut tree = client
+        .connect_share(&share)
+        .await
+        .map_err(|e| failure("share", e))?;
+    let entries = client
+        .list_directory(&mut tree, &path)
+        .await
+        .map_err(|e| failure("browse", e))?;
+    let parent = path.trim_end_matches('/');
+    Ok(entries
+        .into_iter()
+        .filter(|entry| entry.name != "." && entry.name != "..")
+        .map(|entry| {
+            let child_path = if parent.is_empty() {
+                entry.name.clone()
+            } else {
+                format!("{parent}/{}", entry.name)
+            };
+            SmbEntry {
+                name: entry.name,
+                path: child_path,
+                size: entry.size,
+                is_dir: entry.is_directory,
+                event_kind: "entry".to_string(),
+            }
+        })
+        .collect())
 }
 
 /// Read a full (small) file into memory — cover art and tiny sidecars.

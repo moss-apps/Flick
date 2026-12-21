@@ -81,6 +81,20 @@ const List<LanguageOption> kLanguageOptions = <LanguageOption>[
     ],
   ),
   LanguageOption(
+    locale: Locale('ja'),
+    autonym: '日本語',
+    aliases: <String>[
+      'japanese',
+      'japonais',
+      'japonés',
+      'japones',
+      '日语',
+      '日本語',
+      'ja',
+      'jpn',
+    ],
+  ),
+  LanguageOption(
     locale: kFilipinoLocale,
     autonym: 'Taglish',
     aliases: <String>[
@@ -113,6 +127,7 @@ String languageSubtitle(AppLocalizations l10n, LanguageOption option) {
     'zh' => l10n.simplifiedChinese,
     'es' => l10n.spanishDraftDescription,
     'fr' => l10n.french,
+    'ja' => l10n.japaneseDraftDescription,
     'tl' => l10n.baybayinPilotDescription,
     _ => option.autonym,
   };
@@ -188,7 +203,8 @@ bool languageSystemMatches(String query, AppLocalizations l10n) {
     '${l10n.languageSystemDefault} '
     '${l10n.languageSystemDefaultDescription('')} '
     'system default device automatic auto language '
-    'sistema predeterminado appareil système 系统 默认 自动',
+    'sistema predeterminado appareil système 系统 默认 自动 '
+    'システム デフォルト 自動 言語',
   );
   return haystack.contains(needle);
 }

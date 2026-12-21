@@ -1,7 +1,7 @@
 import 'package:http/http.dart' as http;
 
 import '../../data/entities/network_server_entity.dart';
-import '../../l10n/l10n.dart';
+import '../../l10n/english_l10n.dart';
 import 'network_credential_store.dart';
 
 /// Endpoint rules for protocols that send reusable credentials.

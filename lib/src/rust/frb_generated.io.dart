@@ -288,6 +288,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<(String, String)> dco_decode_list_record_string_string(dynamic raw);
 
   @protected
+  List<SmbEntry> dco_decode_list_smb_entry(dynamic raw);
+
+  @protected
   List<Uac2DeviceInfo> dco_decode_list_uac_2_device_info(dynamic raw);
 
   @protected
@@ -763,6 +766,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<(String, String)> sse_decode_list_record_string_string(
     SseDeserializer deserializer,
   );
+
+  @protected
+  List<SmbEntry> sse_decode_list_smb_entry(SseDeserializer deserializer);
 
   @protected
   List<Uac2DeviceInfo> sse_decode_list_uac_2_device_info(
@@ -1342,6 +1348,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     List<(String, String)> self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_list_smb_entry(List<SmbEntry> self, SseSerializer serializer);
 
   @protected
   void sse_encode_list_uac_2_device_info(

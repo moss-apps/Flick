@@ -10,11 +10,15 @@ import '../../data/entities/song_entity.dart';
 import '../../data/repositories/song_repository.dart';
 import '../library_scanner_service.dart' show ScanProgress;
 import '../network_cache_service.dart';
+import '../network_connection/connection_result.dart';
+import '../network_sync/context.dart';
+import '../network_sync/failure.dart';
+import '../network_sync/network_sync_models.dart';
 import '../../src/rust/api/smb_api.dart';
 import 'network_credential_store.dart';
 import 'network_source_service.dart';
 import 'smb_failure.dart';
-import 'package:flick/l10n/l10n.dart';
+import 'package:flick/l10n/english_l10n.dart';
 
 /// SMB2/3 client backed by the pure-Rust `smb2` crate (via flutter_rust_bridge).
 ///
@@ -47,17 +51,51 @@ typedef SmbConnectionTest =
       required String rootPath,
     });
 
+typedef SmbLister =
+    Stream<SmbEntry> Function({
+      required String host,
+      required int port,
+      required String share,
+      required String user,
+      required String pass,
+      required String rootPath,
+    });
+
+typedef SmbShareLister =
+    Future<List<String>> Function({
+      required String host,
+      required int port,
+      required String user,
+      required String pass,
+    });
+
+typedef SmbDirectoryLister =
+    Future<List<SmbEntry>> Function({
+      required String host,
+      required int port,
+      required String share,
+      required String path,
+      required String user,
+      required String pass,
+    });
+
 class SmbService implements NetworkSourceService {
   SmbService._({
     SongRepository? songRepository,
     NetworkCacheService? networkCache,
     SmbDownloader? downloader,
     SmbConnectionTest? connectionTest,
+    SmbLister? lister,
+    SmbShareLister? shareLister,
+    SmbDirectoryLister? directoryLister,
     NetworkCredentialStore? credentialStore,
   }) : _songRepository = songRepository,
        _networkCache = networkCache,
        _downloader = downloader ?? smbDownloadFile,
        _connectionTest = connectionTest ?? smbPing,
+       _lister = lister ?? smbListShare,
+       _shareLister = shareLister ?? smbListShares,
+       _directoryLister = directoryLister ?? smbListDirectory,
        _credentials = credentialStore ?? NetworkCredentialStore.instance;
 
   static SmbService instance = SmbService._();
@@ -67,16 +105,27 @@ class SmbService implements NetworkSourceService {
     required NetworkCacheService networkCache,
     required SmbDownloader downloader,
     SmbConnectionTest? connectionTest,
+    SmbLister? lister,
+    SmbShareLister? shareLister,
+    SmbDirectoryLister? directoryLister,
     NetworkCredentialStore? credentialStore,
+    SongRepository? songRepository,
   }) => SmbService._(
+    songRepository: songRepository,
     networkCache: networkCache,
     downloader: downloader,
     connectionTest: connectionTest,
+    lister: lister,
+    shareLister: shareLister,
+    directoryLister: directoryLister,
     credentialStore: credentialStore,
   );
 
   final SmbDownloader _downloader;
   final SmbConnectionTest _connectionTest;
+  final SmbLister _lister;
+  final SmbShareLister _shareLister;
+  final SmbDirectoryLister _directoryLister;
   final NetworkCredentialStore _credentials;
   final _downloads = <(int, String), _SmbDownload>{};
 
@@ -134,6 +183,64 @@ class SmbService implements NetworkSourceService {
       return utf8.decode(base64Decode(stored));
     } on FormatException {
       throw NetworkCredentialException(l10n.credentialStorageUnreadable);
+    }
+  }
+
+  /// Recover the saved SMB password for an edit-screen folder browse when the
+  /// password field was left empty.
+  Future<String> storedPassword(NetworkServerEntity server) =>
+      _password(server);
+
+  /// List disk shares on a server for the onboarding browser.
+  Future<List<String>> listShares({
+    required String host,
+    required int port,
+    required String user,
+    required String password,
+  }) async {
+    try {
+      final names = await _shareLister(
+        host: host,
+        port: port,
+        user: user,
+        pass: password,
+      );
+      names.sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+      return names;
+    } catch (e) {
+      final failure = SmbFailure.from(e, stage: 'browse');
+      AppLog.instance.add('$failure result=failed');
+      throw failure;
+    }
+  }
+
+  /// List directories one level below [path] inside [share].
+  Future<List<SmbEntry>> listDirectories({
+    required String host,
+    required int port,
+    required String share,
+    required String path,
+    required String user,
+    required String password,
+  }) async {
+    try {
+      final entries = await _directoryLister(
+        host: host,
+        port: port,
+        share: share,
+        path: path,
+        user: user,
+        pass: password,
+      );
+      final directories = entries.where((entry) => entry.isDir).toList();
+      directories.sort(
+        (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+      );
+      return directories;
+    } catch (e) {
+      final failure = SmbFailure.from(e, stage: 'browse');
+      AppLog.instance.add('$failure result=failed');
+      throw failure;
     }
   }
 
@@ -214,6 +321,55 @@ class SmbService implements NetworkSourceService {
         '$failure result=failed elapsed_ms=${clock.elapsedMilliseconds}',
       );
       return false;
+    }
+  }
+
+  @override
+  Future<NetworkConnectionResult> diagnoseConnection(
+    NetworkServerEntity server,
+  ) async {
+    final clock = Stopwatch()..start();
+    try {
+      final s = _parseServer(server);
+      await _connectionTest(
+        host: s.host,
+        port: s.port,
+        share: s.share,
+        user: server.username ?? '',
+        pass: await _password(server),
+        rootPath: s.rootPath,
+      );
+      return NetworkConnectionResult(
+        checkedAt: DateTime.now(),
+        elapsed: clock.elapsed,
+      );
+    } catch (e) {
+      final detail = e is _SmbUrlException
+          ? e.message
+          : describePingError(e);
+      if (e is _SmbUrlException || e is FormatException) {
+        return NetworkConnectionResult(
+          checkedAt: DateTime.now(),
+          elapsed: clock.elapsed,
+          failureCode: NetworkSyncFailureCode.invalidResponse,
+          failedStage: NetworkConnectionStage.endpoint,
+          detail: detail,
+        );
+      }
+      if (e is NetworkCredentialException) {
+        return connectionFailureFrom(
+          e,
+          clock: clock,
+          stage: NetworkConnectionStage.authenticating,
+          detail: detail,
+        );
+      }
+      return connectionFailureFrom(
+        SmbFailure.from(e, stage: 'connect'),
+        clock: clock,
+        stage: NetworkConnectionStage.connecting,
+        detail: detail,
+      );
     }
   }
 
@@ -413,10 +569,18 @@ class SmbService implements NetworkSourceService {
   // --- Library walk -------------------------------------------------------
 
   @override
-  Stream<ScanProgress> syncLibrary(NetworkServerEntity server) async* {
-    final s = _parseServer(server);
+  Stream<ScanProgress> syncLibrary(
+    NetworkServerEntity server, {
+    NetworkSyncContext? context,
+  }) async* {
+    final ctx = _resolveContext(server, context);
+    _parseServer(server);
     final user = server.username ?? '';
     final pass = await _password(server);
+    await ctx.checkCancelled();
+    ctx.reportProgress(
+      const NetworkSyncProgressUpdate(stage: NetworkSyncStage.fetchingTracks),
+    );
 
     // Remember the sizes of already-listed rows so a replaced file invalidates
     // its cached bytes as well as its metadata. SMB listings expose size only.
@@ -427,109 +591,192 @@ class SmbService implements NetworkSourceService {
       if (remoteId != null && size != null) previousSizes[remoteId] = size;
     }
 
-    // Collect file entries grouped by parent directory (for per-folder
-    // cover/audio classification), yielding progress as the walk streams in.
-    final byDir = <String, List<SmbEntry>>{};
+    final pendingByDir = <String, List<SmbEntry>>{};
     var totalEntries = 0;
-    Object? walkError;
-    StackTrace? walkStackTrace;
+    var songsFound = 0;
+    var completedDirs = 0;
+    var sawDone = false;
+    var skippedCount = 0;
+    String? streamFailureCode;
+
     try {
-      await for (final entry in smbListShare(
-        host: s.host,
-        port: s.port,
-        share: s.share,
+      await for (final event in _lister(
+        host: _parseServer(server).host,
+        port: _parseServer(server).port,
+        share: _parseServer(server).share,
         user: user,
         pass: pass,
-        rootPath: s.rootPath,
+        rootPath: _parseServer(server).rootPath,
       )) {
-        totalEntries++;
-        if (!entry.isDir) {
-          final parent = _parentDir(entry.path);
-          (byDir[parent] ??= <SmbEntry>[]).add(entry);
-        }
-        if (totalEntries % 500 == 0) {
-          yield ScanProgress(
-            songsFound: 0,
-            totalFiles: totalEntries,
-            filesProcessed: totalEntries,
-            phase: 'Syncing ${server.label}',
-            currentFile: entry.name,
-          );
-        }
-      }
-    } catch (e, stackTrace) {
-      // A connection drop halfway through the tree must not throw away the
-      // entries already collected. Import them below, but never purge rows we
-      // simply did not reach, then surface the incomplete scan to the caller.
-      walkError = e;
-      walkStackTrace = stackTrace;
-      final failure = SmbFailure.from(e);
-      AppLog.instance.add('$failure result=partial entries=$totalEntries');
-    }
-
-    final syncedRemoteIds = <String>{};
-    var songsFound = 0;
-    for (final dirPath in byDir.keys) {
-      final entries = byDir[dirPath]!;
-      String? coverPath;
-      final songEntries = <SmbEntry>[];
-      for (final e in entries) {
-        if (_isCoverName(e.name)) {
-          coverPath ??= e.path;
-        } else if (_isAudio(e.name)) {
-          songEntries.add(e);
-        }
-      }
-      if (songEntries.isEmpty) continue;
-
-      final album = _lastPathSegment(dirPath);
-      final artist = _grandparentSegment(dirPath);
-      final entities = songEntries
-          .map(
-            (e) => _songEntity(
+        await ctx.checkCancelled();
+        switch (event.eventKind) {
+          case 'entry':
+            totalEntries++;
+            if (!event.isDir) {
+              final parent = _parentDir(event.path);
+              (pendingByDir[parent] ??= <SmbEntry>[]).add(event);
+            }
+          case 'directoryComplete':
+            final dirPath = event.path;
+            final entries = pendingByDir.remove(dirPath) ?? const <SmbEntry>[];
+            final added = await _writeSmbDirectory(
               server: server,
-              entry: e,
-              remoteId: e.path,
-              album: album,
-              artist: artist,
-              coverPath: coverPath,
-            ),
-          )
-          .toList();
-      // Drop bytes cached for a file whose size changed so playback cannot
-      // serve the previous version. Do this before persisting the new size:
-      // if the process stops in between, the next sync still sees the old
-      // listing size and repeats the cleanup instead of accepting stale bytes.
-      for (final e in songEntries) {
-        final previous = previousSizes[e.path];
-        if (previous != null && previous != e.size.toInt()) {
-          try {
-            await _cache.remove(server.id, 'smb-v2:${e.path}');
-          } catch (_) {
-            AppLog.instance.add('SMB stage=cache code=storage result=failed');
-          }
+              dirPath: dirPath,
+              entries: entries,
+              ctx: ctx,
+              previousSizes: previousSizes,
+            );
+            songsFound += added;
+            completedDirs++;
+            ctx.reportProgress(NetworkSyncProgressUpdate(
+              stage: NetworkSyncStage.fetchingTracks,
+              currentItem: _lastPathSegment(dirPath),
+              songsFoundDelta: added,
+              itemsProcessedDelta: entries.length,
+              totalItems: totalEntries,
+            ));
+            yield ScanProgress(
+              songsFound: songsFound,
+              totalFiles: totalEntries,
+              filesProcessed: completedDirs,
+              currentFile: _lastPathSegment(dirPath),
+              phase: 'Syncing ${server.label}',
+            );
+          case 'skipped':
+            skippedCount++;
+            ctx.markIncomplete(
+              const NetworkSyncFailure(
+                NetworkSyncFailureCode.incompleteTraversal,
+              ),
+            );
+          case 'done':
+            sawDone = true;
+            final skippedFromDone = event.size.toInt();
+            if (skippedFromDone > 0) {
+              skippedCount = skippedFromDone;
+              ctx.markIncomplete(
+                const NetworkSyncFailure(
+                  NetworkSyncFailureCode.incompleteTraversal,
+                ),
+              );
+            }
+          default:
+            // Tolerate an entry-shaped event without a marker from older
+            // bridge payloads; the missing 'done' marker still marks the
+            // traversal incomplete.
+            totalEntries++;
+            if (!event.isDir) {
+              final parent = _parentDir(event.path);
+              (pendingByDir[parent] ??= <SmbEntry>[]).add(event);
+            }
         }
       }
-      await _repo.upsertSmbSongs(entities);
-      syncedRemoteIds.addAll(entities.map((e) => e.remoteId!));
-      songsFound += entities.length;
+    } on NetworkSyncCancelledException {
+      rethrow;
+    } catch (e) {
+      final failure = classifyNetworkSyncFailure(e, protocol: protocol);
+      streamFailureCode = failure.code.name;
+      ctx.markIncomplete(failure);
+      AppLog.instance.add(
+        'SMB stage=root result=partial skipped=$skippedCount code=$streamFailureCode',
+      );
     }
 
-    if (walkError != null) {
-      // Imported rows stay; no purge or lastSyncedAt stamp for an incomplete
-      // walk, because unseen files are not stale.
-      Error.throwWithStackTrace(walkError, walkStackTrace!);
+    await ctx.checkCancelled();
+    await ctx.flushSongs();
+    if (!sawDone && !ctx.incomplete) {
+      ctx.markIncomplete(
+        const NetworkSyncFailure(
+          NetworkSyncFailureCode.incompleteTraversal,
+        ),
+      );
     }
-
-    await purgeAndStampNetworkSync(server, syncedRemoteIds);
-
+    if (skippedCount > 0) {
+      AppLog.instance.add(
+        'SMB stage=root result=partial skipped=$skippedCount',
+      );
+    }
+    if (!ctx.incomplete) {
+      ctx.reportProgress(
+        const NetworkSyncProgressUpdate(stage: NetworkSyncStage.reconciling),
+      );
+      await ctx.checkCancelled();
+    }
     yield ScanProgress(
       songsFound: songsFound,
       totalFiles: totalEntries,
-      filesProcessed: totalEntries,
+      filesProcessed: completedDirs,
       phase: 'Syncing ${server.label}',
       isComplete: true,
     );
+    if (context == null) {
+      ctx.directPurgeAndStamp = () => purgeAndStampNetworkSync(
+        server,
+        ctx.directObservedIds,
+        repo: _repo,
+      );
+      await ctx.finishDirectSync();
+    }
+  }
+
+  NetworkSyncContext _resolveContext(
+    NetworkServerEntity server,
+    NetworkSyncContext? context,
+  ) {
+    if (context != null) return context;
+    return NetworkSyncContext.direct(
+      server: server,
+      protocol: protocol,
+      repo: _repo,
+    );
+  }
+
+  Future<int> _writeSmbDirectory({
+    required NetworkServerEntity server,
+    required String dirPath,
+    required List<SmbEntry> entries,
+    required NetworkSyncContext ctx,
+    required Map<String, int> previousSizes,
+  }) async {
+    if (entries.isEmpty) return 0;
+    String? coverPath;
+    final songEntries = <SmbEntry>[];
+    for (final e in entries) {
+      if (_isCoverName(e.name)) {
+        coverPath ??= e.path;
+      } else if (_isAudio(e.name)) {
+        songEntries.add(e);
+      }
+    }
+    if (songEntries.isEmpty) return 0;
+
+    final album = _lastPathSegment(dirPath);
+    final artist = _grandparentSegment(dirPath);
+    final observations = <NetworkSongObservation>[];
+    for (final e in songEntries) {
+      final size = e.size.toInt();
+      final previous = previousSizes[e.path];
+      if (previous != null && previous != size) {
+        try {
+          await _cache.remove(server.id, 'smb-v2:${e.path}');
+        } catch (_) {
+          AppLog.instance.add('SMB stage=cache code=storage result=failed');
+        }
+      }
+      observations.add(NetworkSongObservation(
+        entity: _songEntity(
+          server: server,
+          entry: e,
+          remoteId: e.path,
+          album: album,
+          artist: artist,
+          coverPath: coverPath,
+        ),
+        revision: 'size:$size',
+      ));
+    }
+    await ctx.writeSongs(observations);
+    return observations.length;
   }
 
   SongEntity _songEntity({

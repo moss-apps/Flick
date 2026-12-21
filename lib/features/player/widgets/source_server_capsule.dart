@@ -31,42 +31,46 @@ class SourceServerCapsule extends ConsumerWidget {
 
     return Padding(
       padding: EdgeInsets.only(top: topSpacing),
-      child: Semantics(
-        container: true,
-        label: '${l10n.source}: $name',
-        child: ExcludeSemantics(
-          child: Container(
-            constraints: BoxConstraints(maxWidth: maxWidth),
-            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.06),
-              borderRadius: BorderRadius.circular(999),
-              border: Border.all(color: context.flickOutlineColor(Colors.white.withValues(alpha: 0.1))),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  LucideIcons.server,
-                  size: 11,
-                  color: Colors.white.withValues(alpha: 0.5),
-                ),
-                const SizedBox(width: 5),
-                Flexible(
-                  child: Text(
-                    name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontFamily: 'GoogleSansFlex',
-                      fontSize: 11,
-                      fontWeight: FontWeight.w500,
-                      color: Colors.white.withValues(alpha: 0.64),
-                      height: 1.15,
+      child: Align(
+        alignment: Alignment.center,
+        heightFactor: 1,
+        child: Semantics(
+          container: true,
+          label: '${l10n.source}: $name',
+          child: ExcludeSemantics(
+            child: Container(
+              constraints: BoxConstraints(maxWidth: maxWidth),
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.06),
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: context.flickOutlineColor(Colors.white.withValues(alpha: 0.1))),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    LucideIcons.server,
+                    size: 11,
+                    color: Colors.white.withValues(alpha: 0.5),
+                  ),
+                  const SizedBox(width: 5),
+                  Flexible(
+                    child: Text(
+                      name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontFamily: 'GoogleSansFlex',
+                        fontSize: 11,
+                        fontWeight: FontWeight.w500,
+                        color: Colors.white.withValues(alpha: 0.64),
+                        height: 1.15,
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
