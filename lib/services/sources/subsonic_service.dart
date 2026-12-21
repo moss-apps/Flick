@@ -10,10 +10,11 @@ import 'package:http/http.dart' as http;
 import '../../core/utils/app_log.dart';
 import '../../data/database.dart';
 import '../../data/repositories/song_repository.dart';
-import '../../l10n/l10n.dart';
+import '../../l10n/english_l10n.dart';
 import '../../models/playlist.dart';
 import '../library_scanner_service.dart' show ScanProgress;
 import '../network_cache_service.dart';
+import '../network_connection/connection_result.dart';
 import '../network_sync/context.dart';
 import '../network_sync/failure.dart';
 import '../network_sync/network_sync_models.dart';
@@ -216,6 +217,43 @@ class SubsonicService implements NetworkSourceService {
       AppLog.instance.add('Subsonic ping failed (${e.runtimeType})');
       return false;
     }
+  }
+
+  @override
+  Future<NetworkConnectionResult> diagnoseConnection(
+    NetworkServerEntity server,
+  ) async {
+    final clock = Stopwatch()..start();
+    try {
+      await _getJson(server, 'ping');
+    } catch (e) {
+      AppLog.instance.add('Subsonic connection check failed (${e.runtimeType})');
+      return connectionFailureFrom(
+        e,
+        clock: clock,
+        stage: NetworkConnectionStage.connecting,
+        detail: e is NetworkCredentialException ? e.message : null,
+      );
+    }
+    // ping validates transport and credentials; getMusicFolders confirms the
+    // signed-in account can actually read the music library.
+    try {
+      await _getJson(server, 'getMusicFolders');
+    } catch (e) {
+      AppLog.instance.add(
+        'Subsonic library check failed (${e.runtimeType})',
+      );
+      return connectionFailureFrom(
+        e,
+        clock: clock,
+        stage: NetworkConnectionStage.library,
+        detail: e is NetworkCredentialException ? e.message : null,
+      );
+    }
+    return NetworkConnectionResult(
+      checkedAt: DateTime.now(),
+      elapsed: clock.elapsed,
+    );
   }
 
   /// All albums from getAlbumList2, paginated over the whole library.

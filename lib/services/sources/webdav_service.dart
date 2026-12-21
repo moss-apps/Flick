@@ -10,9 +10,10 @@ import '../../core/utils/app_log.dart';
 import '../../data/entities/network_server_entity.dart';
 import '../../data/entities/song_entity.dart';
 import '../../data/repositories/song_repository.dart';
-import '../../l10n/l10n.dart';
+import '../../l10n/english_l10n.dart';
 import '../library_scanner_service.dart' show ScanProgress;
 import '../network_cache_service.dart';
+import '../network_connection/connection_result.dart';
 import '../network_sync/context.dart';
 import '../network_sync/failure.dart';
 import '../network_sync/network_sync_models.dart';
@@ -341,6 +342,43 @@ class WebdavService implements NetworkSourceService {
       AppLog.instance.add('WebDAV ping failed (${e.runtimeType})');
       return false;
     }
+  }
+
+  @override
+  Future<NetworkConnectionResult> diagnoseConnection(
+    NetworkServerEntity server,
+  ) async {
+    final clock = Stopwatch()..start();
+    Uri endpoint;
+    try {
+      endpoint = NetworkEndpointPolicy.requireAllowed(server);
+    } on NetworkCredentialException catch (e) {
+      return connectionFailureFrom(
+        e,
+        clock: clock,
+        stage: NetworkConnectionStage.endpoint,
+        detail: e.message,
+      );
+    }
+    try {
+      final response = await _propfind(server, endpoint, depth: 0);
+      final status = response.statusCode;
+      if (status != 200 && status != 207) {
+        throw _statusFailure(status, response.headers);
+      }
+    } catch (e) {
+      AppLog.instance.add('WebDAV connection check failed (${e.runtimeType})');
+      return connectionFailureFrom(
+        e,
+        clock: clock,
+        stage: NetworkConnectionStage.connecting,
+        detail: e is NetworkCredentialException ? e.message : null,
+      );
+    }
+    return NetworkConnectionResult(
+      checkedAt: DateTime.now(),
+      elapsed: clock.elapsed,
+    );
   }
 
   // --- Cover art + stream -------------------------------------------------

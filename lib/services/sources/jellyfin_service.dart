@@ -11,13 +11,14 @@ import '../../data/entities/song_entity.dart';
 import '../../data/repositories/song_repository.dart';
 import '../library_scanner_service.dart' show ScanProgress;
 import '../network_cache_service.dart';
+import '../network_connection/connection_result.dart';
 import '../network_sync/context.dart';
 import '../network_sync/failure.dart';
 import '../network_sync/network_sync_models.dart';
 import 'network_credential_store.dart';
 import 'network_endpoint_policy.dart';
 import 'network_source_service.dart';
-import 'package:flick/l10n/l10n.dart';
+import 'package:flick/l10n/english_l10n.dart';
 
 /// Jellyfin / Emby REST client (JSON).
 ///
@@ -192,6 +193,62 @@ class JellyfinService implements NetworkSourceService {
       AppLog.instance.add('Jellyfin ping failed (${e.runtimeType})');
       return false;
     }
+  }
+
+  @override
+  Future<NetworkConnectionResult> diagnoseConnection(
+    NetworkServerEntity server,
+  ) async {
+    final clock = Stopwatch()..start();
+    _JellyfinCredentials? creds;
+    try {
+      creds = await _credsFor(server);
+    } on NetworkCredentialException catch (e) {
+      return connectionFailureFrom(
+        e,
+        clock: clock,
+        stage: NetworkConnectionStage.authenticating,
+        detail: e.message,
+      );
+    }
+    if (creds == null) {
+      return NetworkConnectionResult(
+        checkedAt: DateTime.now(),
+        elapsed: clock.elapsed,
+        failureCode: NetworkSyncFailureCode.auth,
+        failedStage: NetworkConnectionStage.authenticating,
+        detail: l10n.credentialMissing(server.label),
+      );
+    }
+    try {
+      await _getJson(server, '/system/Info', accessToken: creds.token);
+    } catch (e) {
+      AppLog.instance.add('Jellyfin connection check failed (${e.runtimeType})');
+      return connectionFailureFrom(
+        e,
+        clock: clock,
+        stage: NetworkConnectionStage.connecting,
+      );
+    }
+    try {
+      await _getJson(
+        server,
+        '/Users/${Uri.encodeComponent(creds.userId)}/Items',
+        query: const {'Limit': '1', 'Recursive': 'true'},
+        accessToken: creds.token,
+      );
+    } catch (e) {
+      AppLog.instance.add('Jellyfin library check failed (${e.runtimeType})');
+      return connectionFailureFrom(
+        e,
+        clock: clock,
+        stage: NetworkConnectionStage.library,
+      );
+    }
+    return NetworkConnectionResult(
+      checkedAt: DateTime.now(),
+      elapsed: clock.elapsed,
+    );
   }
 
   // --- Library ------------------------------------------------------------

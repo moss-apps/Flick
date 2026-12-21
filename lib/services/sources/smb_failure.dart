@@ -1,4 +1,4 @@
-import '../../l10n/l10n.dart';
+import '../../l10n/english_l10n.dart';
 
 /// A privacy-safe error. Never retain native exceptions or server input here.
 class SmbFailure implements Exception {
@@ -11,6 +11,7 @@ class SmbFailure implements Exception {
     'connect',
     'share',
     'root',
+    'browse',
     'read',
     'download',
     'cache',

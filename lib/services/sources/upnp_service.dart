@@ -11,11 +11,12 @@ import '../../data/entities/song_entity.dart';
 import '../../data/repositories/song_repository.dart';
 import '../library_scanner_service.dart' show ScanProgress;
 import '../network_cache_service.dart';
+import '../network_connection/connection_result.dart';
 import '../network_sync/context.dart';
 import '../network_sync/failure.dart';
 import '../network_sync/network_sync_models.dart';
 import 'network_source_service.dart';
-import 'package:flick/l10n/l10n.dart';
+import 'package:flick/l10n/english_l10n.dart';
 
 /// UPnP / DLNA MediaServer client (ContentDirectory:1 over SOAP).
 ///
@@ -85,41 +86,109 @@ class UpnpService implements NetworkSourceService {
   /// null if it can't be found / the server is unreachable.
   Future<String?> resolveControlUrl(NetworkServerEntity server) async {
     try {
-      final response = await _client
-          .get(Uri.parse(server.baseUrl))
-          .timeout(const Duration(seconds: 15));
-      if (response.statusCode != 200) return null;
-      final doc = XmlDocument.parse(response.body);
-      // Find the ContentDirectory service element (case varies across servers).
-      XmlNode? serviceNode;
-      for (final svc in doc.findAllElements('service', namespace: '*')) {
-        final st = svc
-            .findElements('serviceType', namespace: '*')
-            .firstOrNull
-            ?.innerText;
-        if (st != null && st.contains('ContentDirectory')) {
-          serviceNode = svc;
-          break;
-        }
-      }
-      if (serviceNode == null) return null;
-      final controlUrl = serviceNode
-          .findElements('controlURL', namespace: '*')
-          .firstOrNull
-          ?.innerText
-          .trim();
-      if (controlUrl == null || controlUrl.isEmpty) return null;
-      return Uri.parse(server.baseUrl).resolveUri(Uri.parse(controlUrl)).toString();
+      return await _resolveControlUrlRequired(server);
     } catch (e) {
-      AppLog.instance.add('UPnP description fetch failed: $e');
+      AppLog.instance.add(
+        'UPnP description fetch failed (${e.runtimeType})',
+      );
       return null;
     }
+  }
+
+  Future<String> _resolveControlUrlRequired(NetworkServerEntity server) async {
+    final base = Uri.tryParse(server.baseUrl.trim());
+    if (base == null ||
+        !base.hasScheme ||
+        base.host.isEmpty ||
+        (base.scheme != 'http' && base.scheme != 'https')) {
+      throw const NetworkSyncFailure(NetworkSyncFailureCode.invalidResponse);
+    }
+    final response = await _client
+        .get(base)
+        .timeout(const Duration(seconds: 15));
+    if (response.statusCode != 200) {
+      throw _upnpStatusFailure(response.statusCode, response.headers);
+    }
+    final XmlDocument doc;
+    try {
+      doc = XmlDocument.parse(response.body);
+    } catch (_) {
+      throw const NetworkSyncFailure(NetworkSyncFailureCode.invalidResponse);
+    }
+    // Find the ContentDirectory service element (case varies across servers).
+    XmlNode? serviceNode;
+    for (final svc in doc.findAllElements('service', namespace: '*')) {
+      final st = svc
+          .findElements('serviceType', namespace: '*')
+          .firstOrNull
+          ?.innerText;
+      if (st != null && st.contains('ContentDirectory')) {
+        serviceNode = svc;
+        break;
+      }
+    }
+    if (serviceNode == null) {
+      throw const NetworkSyncFailure(NetworkSyncFailureCode.invalidResponse);
+    }
+    final controlUrl = serviceNode
+        .findElements('controlURL', namespace: '*')
+        .firstOrNull
+        ?.innerText
+        .trim();
+    if (controlUrl == null || controlUrl.isEmpty) {
+      throw const NetworkSyncFailure(NetworkSyncFailureCode.invalidResponse);
+    }
+    final parsedControl = Uri.tryParse(controlUrl);
+    if (parsedControl == null) {
+      throw const NetworkSyncFailure(NetworkSyncFailureCode.invalidResponse);
+    }
+    return base.resolveUri(parsedControl).toString();
   }
 
   @override
   Future<bool> ping(NetworkServerEntity server) async {
     final controlUrl = await resolveControlUrl(server);
     return controlUrl != null;
+  }
+
+  @override
+  Future<NetworkConnectionResult> diagnoseConnection(
+    NetworkServerEntity server,
+  ) async {
+    final clock = Stopwatch()..start();
+    String controlUrl;
+    try {
+      controlUrl = await _resolveControlUrlRequired(server);
+    } catch (e) {
+      AppLog.instance.add('UPnP description check failed (${e.runtimeType})');
+      return connectionFailureFrom(
+        e,
+        clock: clock,
+        stage: NetworkConnectionStage.connecting,
+      );
+    }
+    // Browse the root container to confirm the ContentDirectory service can
+    // answer queries, not just that the description XML exists.
+    try {
+      await _browsePage(
+        controlUrl,
+        '0',
+        startingIndex: 0,
+        requestedCount: 1,
+        timeoutSeconds: 15,
+      );
+    } catch (e) {
+      AppLog.instance.add('UPnP library check failed (${e.runtimeType})');
+      return connectionFailureFrom(
+        e,
+        clock: clock,
+        stage: NetworkConnectionStage.library,
+      );
+    }
+    return NetworkConnectionResult(
+      checkedAt: DateTime.now(),
+      elapsed: clock.elapsed,
+    );
   }
 
   // --- SOAP Browse --------------------------------------------------------

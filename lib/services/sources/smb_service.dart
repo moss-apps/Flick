@@ -10,6 +10,7 @@ import '../../data/entities/song_entity.dart';
 import '../../data/repositories/song_repository.dart';
 import '../library_scanner_service.dart' show ScanProgress;
 import '../network_cache_service.dart';
+import '../network_connection/connection_result.dart';
 import '../network_sync/context.dart';
 import '../network_sync/failure.dart';
 import '../network_sync/network_sync_models.dart';
@@ -17,7 +18,7 @@ import '../../src/rust/api/smb_api.dart';
 import 'network_credential_store.dart';
 import 'network_source_service.dart';
 import 'smb_failure.dart';
-import 'package:flick/l10n/l10n.dart';
+import 'package:flick/l10n/english_l10n.dart';
 
 /// SMB2/3 client backed by the pure-Rust `smb2` crate (via flutter_rust_bridge).
 ///
@@ -60,6 +61,24 @@ typedef SmbLister =
       required String rootPath,
     });
 
+typedef SmbShareLister =
+    Future<List<String>> Function({
+      required String host,
+      required int port,
+      required String user,
+      required String pass,
+    });
+
+typedef SmbDirectoryLister =
+    Future<List<SmbEntry>> Function({
+      required String host,
+      required int port,
+      required String share,
+      required String path,
+      required String user,
+      required String pass,
+    });
+
 class SmbService implements NetworkSourceService {
   SmbService._({
     SongRepository? songRepository,
@@ -67,12 +86,16 @@ class SmbService implements NetworkSourceService {
     SmbDownloader? downloader,
     SmbConnectionTest? connectionTest,
     SmbLister? lister,
+    SmbShareLister? shareLister,
+    SmbDirectoryLister? directoryLister,
     NetworkCredentialStore? credentialStore,
   }) : _songRepository = songRepository,
        _networkCache = networkCache,
        _downloader = downloader ?? smbDownloadFile,
        _connectionTest = connectionTest ?? smbPing,
        _lister = lister ?? smbListShare,
+       _shareLister = shareLister ?? smbListShares,
+       _directoryLister = directoryLister ?? smbListDirectory,
        _credentials = credentialStore ?? NetworkCredentialStore.instance;
 
   static SmbService instance = SmbService._();
@@ -83,6 +106,8 @@ class SmbService implements NetworkSourceService {
     required SmbDownloader downloader,
     SmbConnectionTest? connectionTest,
     SmbLister? lister,
+    SmbShareLister? shareLister,
+    SmbDirectoryLister? directoryLister,
     NetworkCredentialStore? credentialStore,
     SongRepository? songRepository,
   }) => SmbService._(
@@ -91,12 +116,16 @@ class SmbService implements NetworkSourceService {
     downloader: downloader,
     connectionTest: connectionTest,
     lister: lister,
+    shareLister: shareLister,
+    directoryLister: directoryLister,
     credentialStore: credentialStore,
   );
 
   final SmbDownloader _downloader;
   final SmbConnectionTest _connectionTest;
   final SmbLister _lister;
+  final SmbShareLister _shareLister;
+  final SmbDirectoryLister _directoryLister;
   final NetworkCredentialStore _credentials;
   final _downloads = <(int, String), _SmbDownload>{};
 
@@ -154,6 +183,64 @@ class SmbService implements NetworkSourceService {
       return utf8.decode(base64Decode(stored));
     } on FormatException {
       throw NetworkCredentialException(l10n.credentialStorageUnreadable);
+    }
+  }
+
+  /// Recover the saved SMB password for an edit-screen folder browse when the
+  /// password field was left empty.
+  Future<String> storedPassword(NetworkServerEntity server) =>
+      _password(server);
+
+  /// List disk shares on a server for the onboarding browser.
+  Future<List<String>> listShares({
+    required String host,
+    required int port,
+    required String user,
+    required String password,
+  }) async {
+    try {
+      final names = await _shareLister(
+        host: host,
+        port: port,
+        user: user,
+        pass: password,
+      );
+      names.sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+      return names;
+    } catch (e) {
+      final failure = SmbFailure.from(e, stage: 'browse');
+      AppLog.instance.add('$failure result=failed');
+      throw failure;
+    }
+  }
+
+  /// List directories one level below [path] inside [share].
+  Future<List<SmbEntry>> listDirectories({
+    required String host,
+    required int port,
+    required String share,
+    required String path,
+    required String user,
+    required String password,
+  }) async {
+    try {
+      final entries = await _directoryLister(
+        host: host,
+        port: port,
+        share: share,
+        path: path,
+        user: user,
+        pass: password,
+      );
+      final directories = entries.where((entry) => entry.isDir).toList();
+      directories.sort(
+        (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+      );
+      return directories;
+    } catch (e) {
+      final failure = SmbFailure.from(e, stage: 'browse');
+      AppLog.instance.add('$failure result=failed');
+      throw failure;
     }
   }
 
@@ -234,6 +321,55 @@ class SmbService implements NetworkSourceService {
         '$failure result=failed elapsed_ms=${clock.elapsedMilliseconds}',
       );
       return false;
+    }
+  }
+
+  @override
+  Future<NetworkConnectionResult> diagnoseConnection(
+    NetworkServerEntity server,
+  ) async {
+    final clock = Stopwatch()..start();
+    try {
+      final s = _parseServer(server);
+      await _connectionTest(
+        host: s.host,
+        port: s.port,
+        share: s.share,
+        user: server.username ?? '',
+        pass: await _password(server),
+        rootPath: s.rootPath,
+      );
+      return NetworkConnectionResult(
+        checkedAt: DateTime.now(),
+        elapsed: clock.elapsed,
+      );
+    } catch (e) {
+      final detail = e is _SmbUrlException
+          ? e.message
+          : describePingError(e);
+      if (e is _SmbUrlException || e is FormatException) {
+        return NetworkConnectionResult(
+          checkedAt: DateTime.now(),
+          elapsed: clock.elapsed,
+          failureCode: NetworkSyncFailureCode.invalidResponse,
+          failedStage: NetworkConnectionStage.endpoint,
+          detail: detail,
+        );
+      }
+      if (e is NetworkCredentialException) {
+        return connectionFailureFrom(
+          e,
+          clock: clock,
+          stage: NetworkConnectionStage.authenticating,
+          detail: detail,
+        );
+      }
+      return connectionFailureFrom(
+        SmbFailure.from(e, stage: 'connect'),
+        clock: clock,
+        stage: NetworkConnectionStage.connecting,
+        detail: detail,
+      );
     }
   }
 
