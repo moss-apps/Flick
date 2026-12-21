@@ -8,6 +8,7 @@ import 'package:intl/intl.dart' as intl;
 import 'app_localizations_en.dart';
 import 'app_localizations_es.dart';
 import 'app_localizations_fr.dart';
+import 'app_localizations_ja.dart';
 import 'app_localizations_tl.dart';
 import 'app_localizations_zh.dart';
 
@@ -100,6 +101,7 @@ abstract class AppLocalizations {
     Locale('en'),
     Locale('es'),
     Locale('fr'),
+    Locale('ja'),
     Locale('tl'),
     Locale.fromSubtags(languageCode: 'tl', scriptCode: 'Tglg'),
     Locale('zh'),
@@ -19239,6 +19241,246 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Audio visualizer is off while battery saver is active.'**
   String get visualizerDisabledByBatterySaver;
+
+  /// Language picker subtitle for the Japanese draft translation.
+  ///
+  /// In en, this message translates to:
+  /// **'Japanese. Draft translation pending native-speaker review.'**
+  String get japaneseDraftDescription;
+
+  /// No description provided for @networkSyncQueued.
+  ///
+  /// In en, this message translates to:
+  /// **'Queued'**
+  String get networkSyncQueued;
+
+  /// No description provided for @networkSyncRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Syncing'**
+  String get networkSyncRunning;
+
+  /// No description provided for @networkSyncSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Synced'**
+  String get networkSyncSuccess;
+
+  /// No description provided for @networkSyncPartial.
+  ///
+  /// In en, this message translates to:
+  /// **'Partially synced'**
+  String get networkSyncPartial;
+
+  /// No description provided for @networkSyncCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled'**
+  String get networkSyncCancelled;
+
+  /// No description provided for @networkSyncFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync failed'**
+  String get networkSyncFailed;
+
+  /// No description provided for @networkSyncDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync details'**
+  String get networkSyncDetails;
+
+  /// No description provided for @networkSyncSyncAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync all servers'**
+  String get networkSyncSyncAll;
+
+  /// No description provided for @networkSyncFailureAuth.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign-in failed. Check your credentials.'**
+  String get networkSyncFailureAuth;
+
+  /// No description provided for @networkSyncFailurePermissionDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Access was denied by the server.'**
+  String get networkSyncFailurePermissionDenied;
+
+  /// No description provided for @networkSyncFailureUnreachable.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not reach the server.'**
+  String get networkSyncFailureUnreachable;
+
+  /// No description provided for @networkSyncFailureTimeout.
+  ///
+  /// In en, this message translates to:
+  /// **'The server took too long to respond.'**
+  String get networkSyncFailureTimeout;
+
+  /// No description provided for @networkSyncFailureRateLimited.
+  ///
+  /// In en, this message translates to:
+  /// **'The server is busy. Try again shortly.'**
+  String get networkSyncFailureRateLimited;
+
+  /// No description provided for @networkSyncFailureServerError.
+  ///
+  /// In en, this message translates to:
+  /// **'The server reported an error.'**
+  String get networkSyncFailureServerError;
+
+  /// No description provided for @networkSyncFailureInvalidResponse.
+  ///
+  /// In en, this message translates to:
+  /// **'The server returned an unexpected response.'**
+  String get networkSyncFailureInvalidResponse;
+
+  /// No description provided for @networkSyncFailureIncomplete.
+  ///
+  /// In en, this message translates to:
+  /// **'The scan was incomplete. Existing songs were kept.'**
+  String get networkSyncFailureIncomplete;
+
+  /// No description provided for @networkSyncFailureStorage.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save synced data.'**
+  String get networkSyncFailureStorage;
+
+  /// No description provided for @networkSyncFailureConfigurationChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Server settings changed during sync. Run it again.'**
+  String get networkSyncFailureConfigurationChanged;
+
+  /// No description provided for @networkSyncFailureInterrupted.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync was interrupted. You can resume it.'**
+  String get networkSyncFailureInterrupted;
+
+  /// No description provided for @networkSyncFailureEmptyLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'The server returned no songs. Run sync again to confirm.'**
+  String get networkSyncFailureEmptyLibrary;
+
+  /// No description provided for @networkSyncFailureUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync failed.'**
+  String get networkSyncFailureUnknown;
+
+  /// No description provided for @networkSyncStageConnecting.
+  ///
+  /// In en, this message translates to:
+  /// **'Connecting'**
+  String get networkSyncStageConnecting;
+
+  /// No description provided for @networkSyncStageAuthenticating.
+  ///
+  /// In en, this message translates to:
+  /// **'Signing in'**
+  String get networkSyncStageAuthenticating;
+
+  /// No description provided for @networkSyncStageDiscovering.
+  ///
+  /// In en, this message translates to:
+  /// **'Discovering'**
+  String get networkSyncStageDiscovering;
+
+  /// No description provided for @networkSyncStageFetchingTracks.
+  ///
+  /// In en, this message translates to:
+  /// **'Fetching tracks'**
+  String get networkSyncStageFetchingTracks;
+
+  /// No description provided for @networkSyncStageFetchingPlaylists.
+  ///
+  /// In en, this message translates to:
+  /// **'Fetching playlists'**
+  String get networkSyncStageFetchingPlaylists;
+
+  /// No description provided for @networkSyncStageReconciling.
+  ///
+  /// In en, this message translates to:
+  /// **'Updating library'**
+  String get networkSyncStageReconciling;
+
+  /// No description provided for @networkSyncStageFinalizing.
+  ///
+  /// In en, this message translates to:
+  /// **'Finishing'**
+  String get networkSyncStageFinalizing;
+
+  /// Network sync UI text
+  ///
+  /// In en, this message translates to:
+  /// **'{done} / {total}'**
+  String networkSyncProgressCount(int done, int total);
+
+  /// Network sync UI text
+  ///
+  /// In en, this message translates to:
+  /// **'{count} songs'**
+  String networkSyncSongsCount(int count);
+
+  /// Network sync UI text
+  ///
+  /// In en, this message translates to:
+  /// **'{count} processed'**
+  String networkSyncItemsProcessed(int count);
+
+  /// No description provided for @networkSyncModeAutomatic.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic sync'**
+  String get networkSyncModeAutomatic;
+
+  /// No description provided for @networkSyncModeFull.
+  ///
+  /// In en, this message translates to:
+  /// **'Full sync'**
+  String get networkSyncModeFull;
+
+  /// No description provided for @networkSyncModeIncremental.
+  ///
+  /// In en, this message translates to:
+  /// **'Incremental sync'**
+  String get networkSyncModeIncremental;
+
+  /// No description provided for @networkSyncModePlaylistsOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Playlists only'**
+  String get networkSyncModePlaylistsOnly;
+
+  /// No description provided for @networkSyncLastAttempt.
+  ///
+  /// In en, this message translates to:
+  /// **'Last attempt'**
+  String get networkSyncLastAttempt;
+
+  /// No description provided for @networkSyncServerLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Server'**
+  String get networkSyncServerLabel;
+
+  /// No description provided for @networkSyncMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Mode'**
+  String get networkSyncMode;
+
+  /// No description provided for @networkSyncStage.
+  ///
+  /// In en, this message translates to:
+  /// **'Stage'**
+  String get networkSyncStage;
 }
 
 class _AppLocalizationsDelegate
@@ -19251,8 +19493,14 @@ class _AppLocalizationsDelegate
   }
 
   @override
-  bool isSupported(Locale locale) =>
-      <String>['en', 'es', 'fr', 'tl', 'zh'].contains(locale.languageCode);
+  bool isSupported(Locale locale) => <String>[
+    'en',
+    'es',
+    'fr',
+    'ja',
+    'tl',
+    'zh',
+  ].contains(locale.languageCode);
 
   @override
   bool shouldReload(_AppLocalizationsDelegate old) => false;
@@ -19279,6 +19527,8 @@ AppLocalizations lookupAppLocalizations(Locale locale) {
       return AppLocalizationsEs();
     case 'fr':
       return AppLocalizationsFr();
+    case 'ja':
+      return AppLocalizationsJa();
     case 'tl':
       return AppLocalizationsTl();
     case 'zh':

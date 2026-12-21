@@ -11,6 +11,7 @@ import 'package:flick/models/floating_scan_indicator_side.dart';
 import 'package:flick/services/audio_preload_service.dart';
 import 'package:flick/services/floating_scan_indicator_preference_service.dart';
 import 'package:flick/services/scan_session_controller.dart';
+import 'package:flick/services/network_sync/network_sync_models.dart';
 import 'package:flick/l10n/l10n.dart';
 
 /// Pinned bubble (plus anchored details card) that keeps scan/preload progress
@@ -28,6 +29,8 @@ class FloatingScanProgress extends StatefulWidget {
     super.key,
     this.autoPreloadProgress,
     this.onCancelAutoPreload,
+    this.networkSyncJob,
+    this.onCancelNetworkSync,
   });
 
   /// Progress notifier for the silent post-scan auto preload pass. Defaults to
@@ -39,6 +42,14 @@ class FloatingScanProgress extends StatefulWidget {
   /// [AudioPreloadService.cancel]; tests inject a stub so the database-backed
   /// singleton is never constructed.
   final VoidCallback? onCancelAutoPreload;
+
+  /// Active network sync job, if any. Passed by the app-level bridge so tests
+  /// can pump this widget without a ProviderScope.
+  final NetworkSyncJobSnapshot? networkSyncJob;
+
+  /// Cooperative cancel callback for the active network sync job. Null when
+  /// cancellation is unavailable (e.g. atomic finalization started).
+  final VoidCallback? onCancelNetworkSync;
 
   @override
   State<FloatingScanProgress> createState() => _FloatingScanProgressState();
@@ -94,7 +105,12 @@ class _FloatingScanProgressState extends State<FloatingScanProgress>
       !_autoStopped &&
       !_autoSuppressedAfterCompletion;
 
-  bool get _visible => _sessionVisible || _autoVisible || _completionOutro;
+  NetworkSyncJobSnapshot? get _networkJob => widget.networkSyncJob;
+
+  bool get _networkVisible => _networkJob?.status.isActive ?? false;
+
+  bool get _visible =>
+      _sessionVisible || _autoVisible || _networkVisible || _completionOutro;
 
   @override
   void initState() {
@@ -120,6 +136,17 @@ class _FloatingScanProgressState extends State<FloatingScanProgress>
     if (_autoVisible) _autoPreloadSince = DateTime.now();
     _syncTimer();
     unawaited(_loadPosition());
+  }
+
+  @override
+  void didUpdateWidget(covariant FloatingScanProgress oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.networkSyncJob != widget.networkSyncJob ||
+        oldWidget.onCancelNetworkSync != widget.onCancelNetworkSync) {
+      if (!_visible) _expanded = false;
+      _syncVisibility();
+      _syncTimer();
+    }
   }
 
   @override
@@ -416,28 +443,49 @@ class _FloatingScanProgressState extends State<FloatingScanProgress>
                 ? _autoPreloadProgress.value
                 : null;
 
-            final title = session?.title ?? l10n.preloadingAudio3;
-            final fraction = session != null
+            final networkJob = _networkJob;
+            final usingNetwork =
+                networkJob != null &&
+                networkJob.status.isActive &&
+                session == null &&
+                !_autoVisible;
+            final title = usingNetwork
+                ? '${_networkSyncStatusLabel(networkJob.status)} · ${networkJob.protocol.toUpperCase()}'
+                : (session?.title ?? l10n.preloadingAudio3);
+            final fraction = usingNetwork
+                ? (networkJob.progressFraction ?? 0.0)
+                : session != null
                 ? (scanProgress?.progressFraction ?? 0.0)
                 : (preloadProgress?.fraction ?? 0.0);
-            final processed = session != null
+            final processed = usingNetwork
+                ? (networkJob.itemsProcessed > 0
+                    ? networkJob.itemsProcessed
+                    : networkJob.songsProcessed)
+                : session != null
                 ? (scanProgress?.filesProcessed ?? 0)
                 : (preloadProgress?.completed ?? 0);
-            final total = session != null
+            final total = usingNetwork
+                ? networkJob.totalItems
+                : session != null
                 ? (scanProgress?.totalFiles ?? 0)
                 : (preloadProgress?.total ?? 0);
             final currentFile = _basename(
-              session != null
+              usingNetwork
+                  ? networkJob.currentItem
+                  : session != null
                   ? scanProgress?.currentFile
                   : preloadProgress?.currentFile,
             );
-            final startedAt =
-                session?.startedAt ?? _autoPreloadSince ?? DateTime.now();
-            final icon = switch (session?.kind) {
-              ScanSessionKind.scan => LucideIcons.scanSearch,
-              ScanSessionKind.replayGain => LucideIcons.audioWaveform,
-              ScanSessionKind.preload || null => LucideIcons.activity,
-            };
+            final startedAt = usingNetwork
+                ? (networkJob.startedAt ?? networkJob.queuedAt)
+                : (session?.startedAt ?? _autoPreloadSince ?? DateTime.now());
+            final icon = usingNetwork
+                ? LucideIcons.refreshCw
+                : switch (session?.kind) {
+                    ScanSessionKind.scan => LucideIcons.scanSearch,
+                    ScanSessionKind.replayGain => LucideIcons.audioWaveform,
+                    ScanSessionKind.preload || null => LucideIcons.activity,
+                  };
             final foldersTotal = scanProgress?.foldersTotal ?? 0;
             final folderStatus = foldersTotal > 1
                 ? l10n.folderOf2(
@@ -490,7 +538,8 @@ class _FloatingScanProgressState extends State<FloatingScanProgress>
                     ),
                     // The bubble can outlive its progress source, but the
                     // card must not fade out with unrelated preload details.
-                    if (!_completionOutro && (_sessionVisible || _autoVisible))
+                    if (!_completionOutro &&
+                        (_sessionVisible || _autoVisible || _networkVisible))
                       _buildCard(
                         size: size,
                         padding: padding,
@@ -507,6 +556,23 @@ class _FloatingScanProgressState extends State<FloatingScanProgress>
                         loadingArtwork: loadingArtwork,
                         tracksAvailable: tracksAvailable,
                         enrichmentRunning: enrichmentRunning,
+                        statusOverride: usingNetwork
+                            ? (total > 0
+                                  ? l10n.networkSyncProgressCount(
+                                      processed,
+                                      total,
+                                    )
+                                  : _networkSyncStageLabel(networkJob.stage))
+                            : null,
+                        actionOverride: usingNetwork
+                            ? (networkJob.canCancel
+                                  ? widget.onCancelNetworkSync
+                                  : null)
+                            : _stop,
+                        actionLabelOverride: usingNetwork
+                            ? l10n.cancel
+                            : (loadingArtwork ? l10n.skip : l10n.stop),
+                        disableAction: usingNetwork && !networkJob.canCancel,
                       ),
                   ],
                 ),
@@ -639,6 +705,10 @@ class _FloatingScanProgressState extends State<FloatingScanProgress>
     bool loadingArtwork = false,
     int tracksAvailable = 0,
     bool enrichmentRunning = false,
+    String? statusOverride,
+    VoidCallback? actionOverride,
+    String? actionLabelOverride,
+    bool disableAction = false,
   }) {
     final cardWidth = math.min(_cardMaxWidth, size.width - _edgeMargin * 2);
     final bubbleTop = _resolvedPosition.dy;
@@ -689,6 +759,10 @@ class _FloatingScanProgressState extends State<FloatingScanProgress>
                   loadingArtwork: loadingArtwork,
                   tracksAvailable: tracksAvailable,
                   enrichmentRunning: enrichmentRunning,
+                  statusOverride: statusOverride,
+                  actionOverride: actionOverride,
+                  actionLabelOverride: actionLabelOverride,
+                  disableAction: disableAction,
                 ),
               ),
             ),
@@ -712,6 +786,10 @@ class _FloatingScanProgressState extends State<FloatingScanProgress>
     bool loadingArtwork = false,
     int tracksAvailable = 0,
     bool enrichmentRunning = false,
+    String? statusOverride,
+    VoidCallback? actionOverride,
+    String? actionLabelOverride,
+    bool disableAction = false,
   }) {
     return Container(
       decoration: BoxDecoration(
@@ -780,13 +858,14 @@ class _FloatingScanProgressState extends State<FloatingScanProgress>
             ),
             const SizedBox(height: 6),
             Text(
-              total > 0
-                  ? '$processed / $total ${loadingArtwork ? 'covers' : 'files'}${finishingUp ? ' · Finishing up…' : ''}${folderStatus != null ? ' · $folderStatus' : ''}${failed > 0 ? ' · $failed failed' : ''}'
-                  : loadingArtwork
-                  ? l10n.loadingArtwork2
-                  : processed > 0
-                  ? l10n.filesChecked(processed)
-                  : l10n.countingFiles,
+              statusOverride ??
+                  (total > 0
+                      ? '$processed / $total ${loadingArtwork ? 'covers' : 'files'}${finishingUp ? ' · Finishing up…' : ''}${folderStatus != null ? ' · $folderStatus' : ''}${failed > 0 ? ' · $failed failed' : ''}'
+                      : loadingArtwork
+                      ? l10n.loadingArtwork2
+                      : processed > 0
+                      ? l10n.filesChecked(processed)
+                      : l10n.countingFiles),
               style: const TextStyle(
                 fontFamily: 'GoogleSansFlex',
                 fontSize: 12,
@@ -825,7 +904,9 @@ class _FloatingScanProgressState extends State<FloatingScanProgress>
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
                 TextButton(
-                  onPressed: _stop,
+                  onPressed: disableAction
+                      ? null
+                      : (actionOverride ?? _stop),
                   style: TextButton.styleFrom(
                     foregroundColor: AppColors.textSecondary,
                     padding: const EdgeInsets.symmetric(
@@ -834,7 +915,8 @@ class _FloatingScanProgressState extends State<FloatingScanProgress>
                     ),
                   ),
                   child: Text(
-                    loadingArtwork ? l10n.skip : l10n.stop,
+                    actionLabelOverride ??
+                        (loadingArtwork ? l10n.skip : l10n.stop),
                     style: const TextStyle(
                       fontFamily: 'GoogleSansFlex',
                       fontWeight: FontWeight.w500,
@@ -856,4 +938,24 @@ class _FloatingScanProgressState extends State<FloatingScanProgress>
       ),
     );
   }
+
+String _networkSyncStatusLabel(NetworkSyncStatus status) => switch (status) {
+  NetworkSyncStatus.queued => l10n.networkSyncQueued,
+  NetworkSyncStatus.running => l10n.networkSyncRunning,
+  NetworkSyncStatus.success => l10n.networkSyncSuccess,
+  NetworkSyncStatus.partial => l10n.networkSyncPartial,
+  NetworkSyncStatus.failed => l10n.networkSyncFailed,
+  NetworkSyncStatus.cancelled => l10n.networkSyncCancelled,
+};
+
+String _networkSyncStageLabel(NetworkSyncStage stage) => switch (stage) {
+  NetworkSyncStage.connecting => l10n.networkSyncStageConnecting,
+  NetworkSyncStage.authenticating => l10n.networkSyncStageAuthenticating,
+  NetworkSyncStage.discovering => l10n.networkSyncStageDiscovering,
+  NetworkSyncStage.fetchingTracks => l10n.networkSyncStageFetchingTracks,
+  NetworkSyncStage.fetchingPlaylists => l10n.networkSyncStageFetchingPlaylists,
+  NetworkSyncStage.reconciling => l10n.networkSyncStageReconciling,
+  NetworkSyncStage.finalizing => l10n.networkSyncStageFinalizing,
+};
+
 }

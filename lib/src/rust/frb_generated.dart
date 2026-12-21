@@ -6316,13 +6316,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   SmbEntry dco_decode_smb_entry(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 4)
-      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    if (arr.length != 5)
+      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
     return SmbEntry(
       name: dco_decode_String(arr[0]),
       path: dco_decode_String(arr[1]),
       size: dco_decode_u_64(arr[2]),
       isDir: dco_decode_bool(arr[3]),
+      eventKind: dco_decode_String(arr[4]),
     );
   }
 
@@ -7809,11 +7810,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_path = sse_decode_String(deserializer);
     var var_size = sse_decode_u_64(deserializer);
     var var_isDir = sse_decode_bool(deserializer);
+    var var_eventKind = sse_decode_String(deserializer);
     return SmbEntry(
       name: var_name,
       path: var_path,
       size: var_size,
       isDir: var_isDir,
+      eventKind: var_eventKind,
     );
   }
 
@@ -9248,6 +9251,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_String(self.path, serializer);
     sse_encode_u_64(self.size, serializer);
     sse_encode_bool(self.isDir, serializer);
+    sse_encode_String(self.eventKind, serializer);
   }
 
   @protected

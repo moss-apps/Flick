@@ -11489,6 +11489,142 @@ class AppLocalizationsTl extends AppLocalizations {
   @override
   String get visualizerDisabledByBatterySaver =>
       'Audio visualizer is off while battery saver is active.';
+
+  @override
+  String get japaneseDraftDescription =>
+      'Japanese. Draft copy para sa review ng native speaker.';
+
+  @override
+  String get networkSyncQueued => 'Nakapila';
+
+  @override
+  String get networkSyncRunning => 'Sini-sync';
+
+  @override
+  String get networkSyncSuccess => 'Na-sync';
+
+  @override
+  String get networkSyncPartial => 'Bahagyang na-sync';
+
+  @override
+  String get networkSyncCancelled => 'Kinansela';
+
+  @override
+  String get networkSyncFailed => 'Nabigo ang sync';
+
+  @override
+  String get networkSyncDetails => 'Mga detalye ng sync';
+
+  @override
+  String get networkSyncSyncAll => 'I-sync lahat ng server';
+
+  @override
+  String get networkSyncFailureAuth =>
+      'Hindi makapag-sign in. Suriin ang iyong mga kredensyal.';
+
+  @override
+  String get networkSyncFailurePermissionDenied =>
+      'Tinanggihan ng server ang access.';
+
+  @override
+  String get networkSyncFailureUnreachable => 'Hindi maabot ang server.';
+
+  @override
+  String get networkSyncFailureTimeout =>
+      'Masyadong matagal tumugon ang server.';
+
+  @override
+  String get networkSyncFailureRateLimited =>
+      'Abala ang server. Subukang muli mamaya.';
+
+  @override
+  String get networkSyncFailureServerError => 'Nag-ulat ng error ang server.';
+
+  @override
+  String get networkSyncFailureInvalidResponse =>
+      'Nagbalik ang server ng hindi inaasahang tugon.';
+
+  @override
+  String get networkSyncFailureIncomplete =>
+      'Hindi kumpleto ang pag-scan. Napanatili ang mga dating kanta.';
+
+  @override
+  String get networkSyncFailureStorage => 'Hindi ma-save ang na-sync na data.';
+
+  @override
+  String get networkSyncFailureConfigurationChanged =>
+      'Nagbago ang setting ng server habang nagsi-sync. Patakbuhin muli.';
+
+  @override
+  String get networkSyncFailureInterrupted =>
+      'Naantala ang sync. Maaari mong ipagpatuloy.';
+
+  @override
+  String get networkSyncFailureEmptyLibrary =>
+      'Walang ibinalik na kanta ang server. Mag-sync muli para kumpirmahin.';
+
+  @override
+  String get networkSyncFailureUnknown => 'Nabigo ang sync.';
+
+  @override
+  String get networkSyncStageConnecting => 'Kumokonekta';
+
+  @override
+  String get networkSyncStageAuthenticating => 'Nag-sign in';
+
+  @override
+  String get networkSyncStageDiscovering => 'Nagtutuklas';
+
+  @override
+  String get networkSyncStageFetchingTracks => 'Kinukuha ang mga track';
+
+  @override
+  String get networkSyncStageFetchingPlaylists => 'Kinukuha ang mga playlist';
+
+  @override
+  String get networkSyncStageReconciling => 'Ina-update ang library';
+
+  @override
+  String get networkSyncStageFinalizing => 'Tinatapos';
+
+  @override
+  String networkSyncProgressCount(int done, int total) {
+    return '$done / $total';
+  }
+
+  @override
+  String networkSyncSongsCount(int count) {
+    return '$count kanta';
+  }
+
+  @override
+  String networkSyncItemsProcessed(int count) {
+    return '$count naproseso';
+  }
+
+  @override
+  String get networkSyncModeAutomatic => 'Awtomatikong sync';
+
+  @override
+  String get networkSyncModeFull => 'Buong sync';
+
+  @override
+  String get networkSyncModeIncremental => 'Incremental na sync';
+
+  @override
+  String get networkSyncModePlaylistsOnly => 'Mga playlist lamang';
+
+  @override
+  String get networkSyncLastAttempt => 'Huling pagtatangka';
+
+  @override
+  String get networkSyncServerLabel => 'Server';
+
+  @override
+  String get networkSyncMode => 'Paraan';
+
+  @override
+  String get networkSyncStage => 'Yugto';
 }
 
 /// The translations for Tagalog, using the Tagalog Baybayin Alibata script (`tl_Tglg`).

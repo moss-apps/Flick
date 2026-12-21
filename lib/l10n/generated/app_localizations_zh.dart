@@ -10547,4 +10547,130 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get visualizerDisabledByBatterySaver => '省电模式开启时，音频可视化已关闭。';
+
+  @override
+  String get japaneseDraftDescription => '日语。翻译草稿待母语使用者审核。';
+
+  @override
+  String get networkSyncQueued => '已排队';
+
+  @override
+  String get networkSyncRunning => '正在同步';
+
+  @override
+  String get networkSyncSuccess => '已同步';
+
+  @override
+  String get networkSyncPartial => '部分同步';
+
+  @override
+  String get networkSyncCancelled => '已取消';
+
+  @override
+  String get networkSyncFailed => '同步失败';
+
+  @override
+  String get networkSyncDetails => '同步详情';
+
+  @override
+  String get networkSyncSyncAll => '同步所有服务器';
+
+  @override
+  String get networkSyncFailureAuth => '登录失败，请检查凭据。';
+
+  @override
+  String get networkSyncFailurePermissionDenied => '服务器拒绝了访问。';
+
+  @override
+  String get networkSyncFailureUnreachable => '无法连接服务器。';
+
+  @override
+  String get networkSyncFailureTimeout => '服务器响应超时。';
+
+  @override
+  String get networkSyncFailureRateLimited => '服务器繁忙，请稍后重试。';
+
+  @override
+  String get networkSyncFailureServerError => '服务器报告错误。';
+
+  @override
+  String get networkSyncFailureInvalidResponse => '服务器返回了意外的响应。';
+
+  @override
+  String get networkSyncFailureIncomplete => '扫描不完整，已保留现有歌曲。';
+
+  @override
+  String get networkSyncFailureStorage => '无法保存同步数据。';
+
+  @override
+  String get networkSyncFailureConfigurationChanged => '同步期间服务器设置已更改，请重新运行。';
+
+  @override
+  String get networkSyncFailureInterrupted => '同步已中断，可以继续。';
+
+  @override
+  String get networkSyncFailureEmptyLibrary => '服务器未返回歌曲，请再次同步以确认。';
+
+  @override
+  String get networkSyncFailureUnknown => '同步失败。';
+
+  @override
+  String get networkSyncStageConnecting => '正在连接';
+
+  @override
+  String get networkSyncStageAuthenticating => '正在登录';
+
+  @override
+  String get networkSyncStageDiscovering => '正在发现';
+
+  @override
+  String get networkSyncStageFetchingTracks => '正在获取曲目';
+
+  @override
+  String get networkSyncStageFetchingPlaylists => '正在获取播放列表';
+
+  @override
+  String get networkSyncStageReconciling => '正在更新媒体库';
+
+  @override
+  String get networkSyncStageFinalizing => '正在完成';
+
+  @override
+  String networkSyncProgressCount(int done, int total) {
+    return '已完成 $done / $total';
+  }
+
+  @override
+  String networkSyncSongsCount(int count) {
+    return '$count 首歌曲';
+  }
+
+  @override
+  String networkSyncItemsProcessed(int count) {
+    return '已处理 $count 项';
+  }
+
+  @override
+  String get networkSyncModeAutomatic => '自动同步';
+
+  @override
+  String get networkSyncModeFull => '完全同步';
+
+  @override
+  String get networkSyncModeIncremental => '增量同步';
+
+  @override
+  String get networkSyncModePlaylistsOnly => '仅播放列表';
+
+  @override
+  String get networkSyncLastAttempt => '上次尝试';
+
+  @override
+  String get networkSyncServerLabel => '服务器';
+
+  @override
+  String get networkSyncMode => '模式';
+
+  @override
+  String get networkSyncStage => '阶段';
 }

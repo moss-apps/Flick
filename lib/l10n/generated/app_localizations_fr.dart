@@ -11511,4 +11511,143 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get visualizerDisabledByBatterySaver =>
       'Le visualiseur audio est désactivé lorsque l’économie de batterie est active.';
+
+  @override
+  String get japaneseDraftDescription =>
+      'Japonais. Traduction provisoire en attente de relecture par des locuteurs natifs.';
+
+  @override
+  String get networkSyncQueued => 'En attente';
+
+  @override
+  String get networkSyncRunning => 'Synchronisation';
+
+  @override
+  String get networkSyncSuccess => 'Synchronisé';
+
+  @override
+  String get networkSyncPartial => 'Synchronisation partielle';
+
+  @override
+  String get networkSyncCancelled => 'Annulé';
+
+  @override
+  String get networkSyncFailed => 'Échec de la synchronisation';
+
+  @override
+  String get networkSyncDetails => 'Détails de la synchronisation';
+
+  @override
+  String get networkSyncSyncAll => 'Synchroniser tous les serveurs';
+
+  @override
+  String get networkSyncFailureAuth =>
+      'Connexion impossible. Vérifiez vos identifiants.';
+
+  @override
+  String get networkSyncFailurePermissionDenied =>
+      'L’accès a été refusé par le serveur.';
+
+  @override
+  String get networkSyncFailureUnreachable =>
+      'Impossible de joindre le serveur.';
+
+  @override
+  String get networkSyncFailureTimeout =>
+      'Le serveur met trop de temps à répondre.';
+
+  @override
+  String get networkSyncFailureRateLimited =>
+      'Le serveur est occupé. Réessayez bientôt.';
+
+  @override
+  String get networkSyncFailureServerError =>
+      'Le serveur a signalé une erreur.';
+
+  @override
+  String get networkSyncFailureInvalidResponse =>
+      'Le serveur a renvoyé une réponse inattendue.';
+
+  @override
+  String get networkSyncFailureIncomplete =>
+      'L’analyse est incomplète. Les morceaux existants ont été conservés.';
+
+  @override
+  String get networkSyncFailureStorage =>
+      'Impossible d’enregistrer les données synchronisées.';
+
+  @override
+  String get networkSyncFailureConfigurationChanged =>
+      'Les paramètres du serveur ont changé pendant la synchronisation. Relancez-la.';
+
+  @override
+  String get networkSyncFailureInterrupted =>
+      'La synchronisation a été interrompue. Vous pouvez la reprendre.';
+
+  @override
+  String get networkSyncFailureEmptyLibrary =>
+      'Le serveur n’a renvoyé aucun morceau. Relancez la synchronisation pour confirmer.';
+
+  @override
+  String get networkSyncFailureUnknown => 'Échec de la synchronisation.';
+
+  @override
+  String get networkSyncStageConnecting => 'Connexion';
+
+  @override
+  String get networkSyncStageAuthenticating => 'Connexion au compte';
+
+  @override
+  String get networkSyncStageDiscovering => 'Découverte';
+
+  @override
+  String get networkSyncStageFetchingTracks => 'Récupération des pistes';
+
+  @override
+  String get networkSyncStageFetchingPlaylists => 'Récupération des playlists';
+
+  @override
+  String get networkSyncStageReconciling => 'Mise à jour de la bibliothèque';
+
+  @override
+  String get networkSyncStageFinalizing => 'Finalisation';
+
+  @override
+  String networkSyncProgressCount(int done, int total) {
+    return '$done / $total';
+  }
+
+  @override
+  String networkSyncSongsCount(int count) {
+    return '$count morceaux';
+  }
+
+  @override
+  String networkSyncItemsProcessed(int count) {
+    return '$count traités';
+  }
+
+  @override
+  String get networkSyncModeAutomatic => 'Synchronisation automatique';
+
+  @override
+  String get networkSyncModeFull => 'Synchronisation complète';
+
+  @override
+  String get networkSyncModeIncremental => 'Synchronisation incrémentielle';
+
+  @override
+  String get networkSyncModePlaylistsOnly => 'Playlists uniquement';
+
+  @override
+  String get networkSyncLastAttempt => 'Dernière tentative';
+
+  @override
+  String get networkSyncServerLabel => 'Serveur';
+
+  @override
+  String get networkSyncMode => 'Mode';
+
+  @override
+  String get networkSyncStage => 'Étape';
 }

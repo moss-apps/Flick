@@ -48,6 +48,7 @@ const List<Locale> kSupportedLocales = <Locale>[
   Locale('zh', 'CN'),
   Locale('es'),
   Locale('fr'),
+  Locale('ja'),
   kFilipinoLocale,
 ];
 
