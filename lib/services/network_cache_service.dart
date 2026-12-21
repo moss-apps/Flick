@@ -10,6 +10,13 @@ import 'package:path_provider/path_provider.dart';
 /// Layout: `<appCache>/network_cache/<serverId>/<md5(serverId:remoteId)>.<ext>`.
 /// LRU by file mtime; eviction runs after each [stash] or [completeDownload] once the total exceeds
 /// [sizeCapBytes].
+class NetworkCacheUsage {
+  const NetworkCacheUsage({required this.bytes, required this.files});
+
+  final int bytes;
+  final int files;
+}
+
 class NetworkCacheService {
   NetworkCacheService({
     this.sizeCapBytes = defaultSizeCapBytes,
@@ -70,6 +77,35 @@ class NetworkCacheService {
       return null;
     }
     return file.path;
+  }
+
+  /// Current cached audio size and file count for [remoteServerId]. Staging
+  /// (`.part`/dot) files are excluded, matching lookup and eviction rules.
+  Future<NetworkCacheUsage> usageForServer(int remoteServerId) async {
+    final serverDir = Directory(
+      p.join((await _root()).path, '$remoteServerId'),
+    );
+    if (!await serverDir.exists()) {
+      return const NetworkCacheUsage(bytes: 0, files: 0);
+    }
+    var bytes = 0;
+    var files = 0;
+    try {
+      await for (final entry in serverDir.list()) {
+        if (entry is! File) continue;
+        final name = p.basename(entry.path);
+        if (name.startsWith('.') || name.endsWith('.part')) continue;
+        try {
+          bytes += await entry.length();
+          files++;
+        } on FileSystemException {
+          // A concurrent eviction can remove a file mid-scan; skip it.
+        }
+      }
+    } on FileSystemException {
+      return const NetworkCacheUsage(bytes: 0, files: 0);
+    }
+    return NetworkCacheUsage(bytes: bytes, files: files);
   }
 
   /// Delete every cached download for [remoteServerId].
