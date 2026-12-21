@@ -118,6 +118,9 @@ subsequently turning them off survives a restart.
 - Settings uses English for its section names, titles, options and descriptions.
   The only Taglish line is the page tagline:
   **Dito mo ayusin mga configuration ng settings mo.**
+- Network server management is fully English in Taglish: server list, add/edit
+  forms, discovery, browse, diagnostics, sync status/details, errors and the
+  floating sync progress card.
 - The **Manual** title, section/entry headings and search controls are English.
   Its instructions and tips are conversational Taglish, not literal Filipino
   translations. Manual search matches the displayed English headings and
