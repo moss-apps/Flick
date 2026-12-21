@@ -85,4 +85,24 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text('A very long living room music server'), findsOneWidget);
   });
+
+  testWidgets('stays a compact centered capsule under tight width', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _host(_song(sourceType: 'jellyfin', remoteServerId: 7), [_server()]),
+    );
+    await tester.pumpAndSettle();
+
+    final capsule = tester.getRect(
+      find
+          .descendant(
+            of: find.byType(SourceServerCapsule),
+            matching: find.byType(Container),
+          )
+          .first,
+    );
+    expect(capsule.width, lessThan(320));
+    expect(capsule.center.dx, closeTo(160, 0.5));
+  });
 }
