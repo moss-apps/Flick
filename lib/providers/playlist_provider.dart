@@ -7,8 +7,7 @@ import 'package:flick/models/playlist.dart';
 import 'package:flick/models/song.dart';
 import 'package:flick/services/player_service.dart';
 import 'package:flick/services/playlist_service.dart';
-import 'package:flick/services/sources/network_source_service.dart';
-import 'package:flick/services/sources/subsonic_service.dart';
+import 'network_sync_provider.dart';
 
 final playlistServiceProvider = Provider<PlaylistService>((ref) {
   return PlaylistService.instance;
@@ -73,18 +72,13 @@ class PlaylistsNotifier extends AsyncNotifier<PlaylistsState> {
     return playlist;
   }
 
-  /// Re-pull playlists from every Subsonic server. Returns the synced count.
+  /// Queue playlist-only sync jobs for every Subsonic server through the app
+  /// coordinator. Returns the number of servers queued.
   Future<int> syncServerPlaylists() async {
-    final servers = await Database.networkServers.where().findAll();
-    var synced = 0;
-    for (final server
-        in servers.where((s) => s.protocol == NetworkProtocol.subsonic)) {
-      synced += await SubsonicService.instance.syncPlaylists(server);
-    }
-    if (ref.mounted) {
-      ref.invalidateSelf();
-    }
-    return synced;
+    final queued = await ref
+        .read(networkSyncProvider.notifier)
+        .syncAllPlaylists();
+    return queued;
   }
 
   Future<bool> deletePlaylist(String id) async {

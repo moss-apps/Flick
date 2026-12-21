@@ -11,6 +11,9 @@ import '../../data/entities/song_entity.dart';
 import '../../data/repositories/song_repository.dart';
 import '../library_scanner_service.dart' show ScanProgress;
 import '../network_cache_service.dart';
+import '../network_sync/context.dart';
+import '../network_sync/failure.dart';
+import '../network_sync/network_sync_models.dart';
 import 'network_source_service.dart';
 import 'package:flick/l10n/l10n.dart';
 
@@ -121,9 +124,13 @@ class UpnpService implements NetworkSourceService {
 
   // --- SOAP Browse --------------------------------------------------------
 
-  Future<String> _browse(
+  static const int _browsePageSize = 200;
+
+  Future<_UpnpBrowsePage> _browsePage(
     String controlUrl,
     String objectId, {
+    required int startingIndex,
+    int requestedCount = _browsePageSize,
     int timeoutSeconds = 30,
   }) async {
     final body = '<?xml version="1.0" encoding="utf-8"?>'
@@ -134,8 +141,8 @@ class UpnpService implements NetworkSourceService {
         '<ObjectID>${_escape(objectId)}</ObjectID>'
         '<BrowseFlag>BrowseDirectChildren</BrowseFlag>'
         '<Filter>*</Filter>'
-        '<StartingIndex>0</StartingIndex>'
-        '<RequestedCount>0</RequestedCount>'
+        '<StartingIndex>$startingIndex</StartingIndex>'
+        '<RequestedCount>$requestedCount</RequestedCount>'
         '<SortCriteria></SortCriteria>'
         '</u:Browse>'
         '</s:Body>'
@@ -148,17 +155,98 @@ class UpnpService implements NetworkSourceService {
         await _client.send(request).timeout(Duration(seconds: timeoutSeconds));
     final response = await http.Response.fromStream(streamed);
     if (response.statusCode != 200) {
-      throw UpnpNetworkException(
-          'HTTP ${response.statusCode} for Browse $objectId');
+      throw _upnpStatusFailure(response.statusCode, response.headers);
     }
-    final doc = XmlDocument.parse(response.body);
-    // The DIDL-Lite payload sits (escaped) inside the <Result> element.
-    final didl = doc
-        .findAllElements('Result', namespace: '*')
+    XmlDocument doc;
+    try {
+      doc = XmlDocument.parse(response.body);
+    } catch (_) {
+      throw const NetworkSyncFailure(NetworkSyncFailureCode.invalidResponse);
+    }
+    if (doc.rootElement.name.local != 'Envelope') {
+      throw const NetworkSyncFailure(NetworkSyncFailureCode.invalidResponse);
+    }
+    final resultElement =
+        doc.findAllElements('Result', namespace: '*').firstOrNull;
+    if (resultElement == null) {
+      throw const NetworkSyncFailure(NetworkSyncFailureCode.invalidResponse);
+    }
+    final didl = resultElement.innerText;
+    final numberReturned = _requiredBrowseInt(doc, 'NumberReturned');
+    final totalMatches = _requiredBrowseInt(doc, 'TotalMatches');
+    final updateIdText = doc
+        .findAllElements('UpdateID', namespace: '*')
         .firstOrNull
-        ?.innerText;
-    if (didl == null || didl.isEmpty) return '';
-    return didl;
+        ?.innerText
+        .trim();
+    int? updateId;
+    if (updateIdText != null && updateIdText.isNotEmpty) {
+      updateId = int.tryParse(updateIdText);
+      if (updateId == null || updateId < 0) {
+        throw const NetworkSyncFailure(
+          NetworkSyncFailureCode.invalidResponse,
+        );
+      }
+    }
+    if (numberReturned < 0 ||
+        totalMatches < 0 ||
+        numberReturned > requestedCount ||
+        startingIndex + numberReturned > totalMatches) {
+      throw const NetworkSyncFailure(NetworkSyncFailureCode.invalidResponse);
+    }
+    return _UpnpBrowsePage(
+      didl: didl,
+      numberReturned: numberReturned,
+      totalMatches: totalMatches,
+      updateId: updateId,
+    );
+  }
+
+  int _requiredBrowseInt(XmlDocument doc, String localName) {
+    final text = doc
+        .findAllElements(localName, namespace: '*')
+        .firstOrNull
+        ?.innerText
+        .trim();
+    final value = text == null ? null : int.tryParse(text);
+    if (value == null || value < 0) {
+      throw const NetworkSyncFailure(NetworkSyncFailureCode.invalidResponse);
+    }
+    return value;
+  }
+
+  NetworkSyncFailure _upnpStatusFailure(
+    int status, [
+    Map<String, String>? headers,
+  ]) {
+    if (status == 401) {
+      return const NetworkSyncFailure(NetworkSyncFailureCode.auth);
+    }
+    if (status == 403) {
+      return const NetworkSyncFailure(
+        NetworkSyncFailureCode.permissionDenied,
+      );
+    }
+    if (status == 408) {
+      return const NetworkSyncFailure(NetworkSyncFailureCode.timeout);
+    }
+    if (status == 429) {
+      return NetworkSyncFailure(
+        NetworkSyncFailureCode.rateLimited,
+        statusCode: status,
+        retryAfter:
+            headers == null ? null : retryAfterFromHeaders(headers),
+      );
+    }
+    if (status >= 500) {
+      return NetworkSyncFailure(
+        NetworkSyncFailureCode.serverError,
+        statusCode: status,
+        retryAfter:
+            headers == null ? null : retryAfterFromHeaders(headers),
+      );
+    }
+    return const NetworkSyncFailure(NetworkSyncFailureCode.invalidResponse);
   }
 
   String _escape(String s) => s
@@ -227,66 +315,275 @@ class UpnpService implements NetworkSourceService {
 
   // --- Library walk -------------------------------------------------------
 
+  static const int _maxContainers = 100000;
+
   @override
-  Stream<ScanProgress> syncLibrary(NetworkServerEntity server) async* {
+  Stream<ScanProgress> syncLibrary(
+    NetworkServerEntity server, {
+    NetworkSyncContext? context,
+  }) async* {
+    final ctx = _resolveContext(server, context);
+    await ctx.checkCancelled();
+    ctx.reportProgress(
+      const NetworkSyncProgressUpdate(stage: NetworkSyncStage.discovering),
+    );
     final controlUrl = await resolveControlUrl(server);
     if (controlUrl == null) {
-      throw StateError(
-          'UPnP server "${server.label}" has no ContentDirectory service');
+      throw const NetworkSyncFailure(
+        NetworkSyncFailureCode.unreachable,
+      );
     }
+    ctx.reportProgress(
+      const NetworkSyncProgressUpdate(stage: NetworkSyncStage.fetchingTracks),
+    );
 
-    final syncedRemoteIds = <String>{};
     var songsFound = 0;
-
-    // BFS over containers. Start at root "0"; some servers use different root
-    // ids but "0" is the UPnP convention.
-    final queue = <_UpnpContainer>[_UpnpContainer(id: '0', title: l10n.root)];
-    final allContainers = <_UpnpContainer>[_UpnpContainer(id: '0', title: l10n.root)];
     var filesProcessed = 0;
+    final rootTitle = l10n.root;
+    final queue = <_UpnpContainer>[
+      _UpnpContainer(id: '0', title: rootTitle),
+    ];
+    final visited = <String>{'0'};
+    var totalContainers = 1;
+    var queueIndex = 0;
+    var incompleteBreak = false;
+    int? rootUpdateId;
 
-    while (queue.isNotEmpty) {
-      final container = queue.removeAt(0);
-      final String didl;
-      try {
-        didl = await _browse(controlUrl, container.id);
-      } catch (e) {
-        AppLog.instance.add(
-          'UPnP sync skipped container "${container.title}" on ${server.label}: $e',
-        );
-        filesProcessed++;
-        yield _progress(server, songsFound, allContainers.length,
-            filesProcessed, container.title);
-        continue;
-      }
+    while (queueIndex < queue.length) {
+      await ctx.checkCancelled();
+      final container = queue[queueIndex++];
+      final isRoot = queueIndex == 1;
+      var startingIndex = 0;
+      int? totalMatches;
+      int? containerUpdateId;
+      final seenPageSignatures = <String>{};
 
-      final parsed = _parseDidl(didl);
-      if (parsed.items.isNotEmpty) {
-        final entities = parsed.items
-            .map((item) => _songEntity(server: server, item: item))
-            .toList();
-        await _repo.upsertSongs(entities);
-        syncedRemoteIds.addAll(entities.map((e) => e.remoteId!));
-        songsFound += entities.length;
-      }
-      for (final sub in parsed.containers) {
-        allContainers.add(sub);
-        queue.add(sub);
+      while (totalMatches == null || startingIndex < totalMatches) {
+        await ctx.checkCancelled();
+        final pageStart = startingIndex;
+        _UpnpBrowsePage page;
+        try {
+          page = await ctx.runWithRetry(() async {
+            await ctx.checkCancelled();
+            return _browsePage(
+              controlUrl,
+              container.id,
+              startingIndex: pageStart,
+              requestedCount: _browsePageSize,
+            );
+          });
+        } on NetworkSyncCancelledException {
+          rethrow;
+        } catch (e) {
+          final failure = classifyNetworkSyncFailure(e, protocol: protocol);
+          if (isRoot ||
+              failure.code == NetworkSyncFailureCode.auth ||
+              failure.code == NetworkSyncFailureCode.permissionDenied) {
+            ctx.markIncomplete(failure);
+            rethrow;
+          }
+          ctx.markIncomplete(failure);
+          incompleteBreak = true;
+          break;
+        }
+
+        if (totalMatches == null) {
+          totalMatches = page.totalMatches;
+          containerUpdateId = page.updateId;
+          if (isRoot) rootUpdateId = page.updateId;
+        } else {
+          if (page.totalMatches != totalMatches) {
+            ctx.markIncomplete(
+              const NetworkSyncFailure(
+                NetworkSyncFailureCode.incompleteTraversal,
+              ),
+            );
+            incompleteBreak = true;
+            break;
+          }
+          if (page.updateId != containerUpdateId) {
+            ctx.markIncomplete(
+              const NetworkSyncFailure(
+                NetworkSyncFailureCode.incompleteTraversal,
+              ),
+            );
+            incompleteBreak = true;
+            break;
+          }
+        }
+
+        _DidlParseResult parsed;
+        try {
+          parsed = _parseDidlPage(page.didl, page.numberReturned);
+        } on NetworkSyncFailure catch (e) {
+          if (isRoot) {
+            ctx.markIncomplete(e);
+            rethrow;
+          }
+          ctx.markIncomplete(e);
+          incompleteBreak = true;
+          break;
+        }
+
+        final objectIds = <String>[];
+        if (parsed.containers.isNotEmpty || parsed.items.isNotEmpty) {
+          // Raw object count in the DIDL payload must agree with the
+          // ContentDirectory page metadata.
+          final rawCount = _countDidlObjects(page.didl);
+          if (rawCount != page.numberReturned) {
+            final failure = const NetworkSyncFailure(
+              NetworkSyncFailureCode.invalidResponse,
+            );
+            if (isRoot) {
+              ctx.markIncomplete(failure);
+              throw failure;
+            }
+            ctx.markIncomplete(failure);
+            incompleteBreak = true;
+            break;
+          }
+          for (final c in parsed.containers) {
+            objectIds.add('c:${c.id}');
+          }
+          for (final it in parsed.items) {
+            objectIds.add('i:${it.resUrl}');
+          }
+        }
+        if (page.numberReturned == 0) {
+          if (startingIndex < page.totalMatches) {
+            ctx.markIncomplete(
+              const NetworkSyncFailure(
+                NetworkSyncFailureCode.incompleteTraversal,
+              ),
+            );
+            incompleteBreak = true;
+            break;
+          }
+          break;
+        }
+        final signature =
+            '${pageStart}:${page.numberReturned}:${objectIds.join('|')}';
+        if (!seenPageSignatures.add(signature)) {
+          ctx.markIncomplete(
+            const NetworkSyncFailure(
+              NetworkSyncFailureCode.incompleteTraversal,
+            ),
+          );
+          incompleteBreak = true;
+          break;
+        }
+
+        if (parsed.items.isNotEmpty) {
+          final observations = parsed.items
+              .map((item) => NetworkSongObservation(
+                    entity: _songEntity(server: server, item: item),
+                    revision: item.size?.toString(),
+                  ))
+              .toList();
+          await ctx.writeSongs(observations);
+          songsFound += observations.length;
+          ctx.reportProgress(NetworkSyncProgressUpdate(
+            stage: NetworkSyncStage.fetchingTracks,
+            currentItem: container.title,
+            songsFoundDelta: observations.length,
+            itemsProcessedDelta: page.numberReturned,
+            totalItems: totalContainers,
+          ));
+        } else {
+          ctx.reportProgress(NetworkSyncProgressUpdate(
+            stage: NetworkSyncStage.fetchingTracks,
+            currentItem: container.title,
+            itemsProcessedDelta: page.numberReturned,
+            totalItems: totalContainers,
+          ));
+        }
+
+        for (final sub in parsed.containers) {
+          if (!visited.add(sub.id)) continue;
+          if (visited.length > _maxContainers) {
+            ctx.markIncomplete(
+              const NetworkSyncFailure(
+                NetworkSyncFailureCode.incompleteTraversal,
+              ),
+            );
+            incompleteBreak = true;
+            break;
+          }
+          queue.add(sub);
+          totalContainers++;
+        }
+        if (incompleteBreak) break;
+
+        startingIndex = pageStart + page.numberReturned;
+        if (startingIndex >= page.totalMatches) break;
       }
 
       filesProcessed++;
-      yield _progress(server, songsFound, allContainers.length,
-          filesProcessed, container.title);
+      yield _progress(server, songsFound, totalContainers, filesProcessed,
+          container.title);
+      if (incompleteBreak) {
+        // Stop traversal once the server gave an invalid/incomplete page;
+        // entirely valid containers already imported remain without any
+        // destructive reconciliation.
+        break;
+      }
     }
 
-    await purgeAndStampNetworkSync(server, syncedRemoteIds);
-
+    await ctx.flushSongs();
+    if (!ctx.incomplete && totalContainers > 0) {
+      ctx.setRevision(rootUpdateId?.toString());
+      ctx.reportProgress(
+        const NetworkSyncProgressUpdate(stage: NetworkSyncStage.reconciling),
+      );
+      await ctx.checkCancelled();
+    }
     yield ScanProgress(
       songsFound: songsFound,
-      totalFiles: allContainers.length,
+      totalFiles: totalContainers,
       filesProcessed: filesProcessed,
       phase: 'Syncing ${server.label}',
       isComplete: true,
     );
+    if (context == null) {
+      ctx.directPurgeAndStamp = () => purgeAndStampNetworkSync(
+            server,
+            ctx.directObservedIds,
+            repo: _songRepository,
+          );
+      await ctx.finishDirectSync();
+    }
+  }
+
+  NetworkSyncContext _resolveContext(
+    NetworkServerEntity server,
+    NetworkSyncContext? context,
+  ) {
+    if (context != null) return context;
+    return NetworkSyncContext.direct(
+      server: server,
+      protocol: protocol,
+      repo: _repo,
+    );
+  }
+
+  int _countDidlObjects(String didl) {
+    if (didl.trim().isEmpty) return 0;
+    final doc = XmlDocument.parse(didl);
+    var count = 0;
+    for (final child in doc.rootElement.childElements) {
+      if (child.name.local == 'container' || child.name.local == 'item') {
+        count++;
+      }
+    }
+    return count;
+  }
+
+  _DidlParseResult _parseDidlPage(String didl, int numberReturned) {
+    if (didl.trim().isEmpty) {
+      if (numberReturned == 0) return const _DidlParseResult([], []);
+      throw const NetworkSyncFailure(NetworkSyncFailureCode.invalidResponse);
+    }
+    return _parseDidl(didl);
   }
 
   ScanProgress _progress(
@@ -308,18 +605,23 @@ class UpnpService implements NetworkSourceService {
   _DidlParseResult _parseDidl(String didl) {
     final containers = <_UpnpContainer>[];
     final items = <_DidlItem>[];
-    if (didl.isEmpty) return _DidlParseResult(containers, items);
+    if (didl.trim().isEmpty) {
+      throw const NetworkSyncFailure(NetworkSyncFailureCode.invalidResponse);
+    }
 
     XmlDocument doc;
     try {
       doc = XmlDocument.parse(didl);
     } catch (_) {
-      return _DidlParseResult(containers, items);
+      throw const NetworkSyncFailure(NetworkSyncFailureCode.invalidResponse);
+    }
+    if (doc.rootElement.name.local != 'DIDL-Lite') {
+      throw const NetworkSyncFailure(NetworkSyncFailureCode.invalidResponse);
     }
 
     for (final c in doc.findAllElements('container', namespace: '*')) {
       final id = c.getAttribute('id');
-      if (id == null) continue;
+      if (id == null || id.isEmpty) continue;
       final title = _text(c, 'title');
       final klass = _text(c, 'class');
       // Only recurse into containers that look like music navigation nodes;
@@ -338,6 +640,13 @@ class UpnpService implements NetworkSourceService {
       final protocolInfo = resElement.getAttribute('protocolInfo') ?? '';
       final ext = _audioExtensionFromProtocolInfo(protocolInfo) ??
           _audioExtensionFromUrl(resUrl);
+      final rawSize = resElement.getAttribute('size');
+      final size = rawSize == null ? null : int.tryParse(rawSize);
+      if (rawSize != null && size == null) {
+        throw const NetworkSyncFailure(
+          NetworkSyncFailureCode.invalidResponse,
+        );
+      }
       items.add(_DidlItem(
         title: _text(it, 'title').isEmpty
             ? 'Unknown'
@@ -349,7 +658,7 @@ class UpnpService implements NetworkSourceService {
         genre: _text(it, 'genre'),
         year: _yearFrom(_text(it, 'date')),
         durationMs: _parseDurationMs(resElement.getAttribute('duration')),
-        size: int.tryParse(resElement.getAttribute('size') ?? ''),
+        size: size,
         fileType: ext,
         resUrl: resUrl,
         coverUrl: _text(it, 'albumArtURI').isEmpty
@@ -516,6 +825,19 @@ class _DidlParseResult {
   const _DidlParseResult(this.containers, this.items);
   final List<_UpnpContainer> containers;
   final List<_DidlItem> items;
+}
+
+class _UpnpBrowsePage {
+  const _UpnpBrowsePage({
+    required this.didl,
+    required this.numberReturned,
+    required this.totalMatches,
+    required this.updateId,
+  });
+  final String didl;
+  final int numberReturned;
+  final int totalMatches;
+  final int? updateId;
 }
 
 class UpnpNetworkException implements Exception {

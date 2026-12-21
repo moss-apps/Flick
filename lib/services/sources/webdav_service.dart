@@ -13,6 +13,9 @@ import '../../data/repositories/song_repository.dart';
 import '../../l10n/l10n.dart';
 import '../library_scanner_service.dart' show ScanProgress;
 import '../network_cache_service.dart';
+import '../network_sync/context.dart';
+import '../network_sync/failure.dart';
+import '../network_sync/network_sync_models.dart';
 import 'network_credential_store.dart';
 import 'network_endpoint_policy.dart';
 import 'network_source_service.dart';
@@ -148,7 +151,7 @@ class WebdavService implements NetworkSourceService {
   static const _propfindBody = '<?xml version="1.0" encoding="utf-8"?>'
       '<D:propfind xmlns:D="DAV:"><D:prop>'
       '<D:resourcetype/><D:getcontentlength/><D:getlastmodified/>'
-      '<D:displayname/>'
+      '<D:getetag/><D:displayname/>'
       '</D:prop></D:propfind>';
 
   Future<http.Response> _propfind(
@@ -168,41 +171,131 @@ class WebdavService implements NetworkSourceService {
   }
 
   List<_DavEntry> _parseMultistatus(String body, String requestedHref) {
-    final results = <_DavEntry>[];
+    if (body.trim().isEmpty) {
+      throw const NetworkSyncFailure(NetworkSyncFailureCode.invalidResponse);
+    }
     XmlDocument doc;
     try {
       doc = XmlDocument.parse(body);
     } catch (_) {
-      return results;
+      throw const NetworkSyncFailure(NetworkSyncFailureCode.invalidResponse);
     }
-    for (final response
-        in doc.findAllElements('response', namespace: '*')) {
-      final href = response
-          .findElements('href', namespace: '*')
-          .firstOrNull
-          ?.innerText
-          .trim();
-      if (href == null) continue;
+    final root = doc.rootElement;
+    if (root.name.local != 'multistatus') {
+      throw const NetworkSyncFailure(NetworkSyncFailureCode.invalidResponse);
+    }
+    final results = <_DavEntry>[];
+    final responses = root
+        .childElements
+        .where((e) => e.name.local == 'response')
+        .toList(growable: false);
+    for (final response in responses) {
+      final directStatus = _childText(response, 'status');
+      if (directStatus != null && !_isAcceptableStatus(directStatus)) {
+        throw const NetworkSyncFailure(
+          NetworkSyncFailureCode.invalidResponse,
+        );
+      }
+      final href = _childText(response, 'href');
+      if (href == null || href.isEmpty) {
+        throw const NetworkSyncFailure(
+          NetworkSyncFailureCode.invalidResponse,
+        );
+      }
       final decoded = _tryDecode(href);
       // Skip the self entry (the requested collection itself).
       if (_samePath(decoded, requestedHref)) continue;
 
-      final isCollection = response
-              .findAllElements('collection', namespace: '*')
-              .isNotEmpty;
-      // ponytail: getcontentlength nests under propstat/prop; recursive find
-      // keeps this robust to both flattened and nested multistatus bodies.
-      final sizeText = response
-          .findAllElements('getcontentlength', namespace: '*')
-          .firstOrNull
-          ?.innerText;
+      var collectionFromProps = false;
+      int? size;
+      String? etag;
+      String? lastModified;
+      var sawUsablePropstat = false;
+      final propstats =
+          response.childElements.where((e) => e.name.local == 'propstat');
+      for (final propstat in propstats) {
+        final statusText = _childText(propstat, 'status');
+        if (statusText != null && !_isAcceptableStatus(statusText)) {
+          if (_statusCode(statusText) == 404) {
+            // One property group (e.g. unsupported getetag) missing is fine.
+            continue;
+          }
+          throw const NetworkSyncFailure(
+            NetworkSyncFailureCode.invalidResponse,
+          );
+        }
+        final prop = propstat.childElements
+            .where((e) => e.name.local == 'prop')
+            .firstOrNull;
+        if (prop == null) continue;
+        sawUsablePropstat = true;
+        if (prop.childElements
+            .any((e) => e.name.local == 'resourcetype' &&
+                e.childElements.any((c) => c.name.local == 'collection'))) {
+          collectionFromProps = true;
+        }
+        final sizeText =
+            prop.childElements.where((e) => e.name.local == 'getcontentlength')
+                .firstOrNull
+                ?.innerText
+                .trim();
+        if (sizeText != null && sizeText.isNotEmpty) {
+          final parsed = int.tryParse(sizeText);
+          if (parsed == null || parsed < 0) {
+            throw const NetworkSyncFailure(
+              NetworkSyncFailureCode.invalidResponse,
+            );
+          }
+          size = parsed;
+        }
+        final etagText = prop.childElements
+            .where((e) => e.name.local == 'getetag')
+            .firstOrNull
+            ?.innerText
+            .trim();
+        if (etagText != null && etagText.isNotEmpty) etag = etagText;
+        final modifiedText = prop.childElements
+            .where((e) => e.name.local == 'getlastmodified')
+            .firstOrNull
+            ?.innerText
+            .trim();
+        if (modifiedText != null && modifiedText.isNotEmpty) {
+          lastModified = modifiedText;
+        }
+      }
+      if (propstats.isEmpty) {
+        throw const NetworkSyncFailure(
+          NetworkSyncFailureCode.invalidResponse,
+        );
+      }
+      final isCollection =
+          collectionFromProps || (decoded.endsWith('/') && !sawUsablePropstat);
       results.add(_DavEntry(
         href: decoded,
         isCollection: isCollection,
-        size: sizeText == null ? null : int.tryParse(sizeText),
+        size: size,
+        revision: etag ?? lastModified,
       ));
     }
     return results;
+  }
+
+  String? _childText(XmlElement parent, String localName) {
+    final element = parent.childElements
+        .where((e) => e.name.local == localName)
+        .firstOrNull;
+    final text = element?.innerText.trim();
+    return text == null || text.isEmpty ? null : text;
+  }
+
+  int? _statusCode(String statusLine) {
+    final match = RegExp(r'\s(\d{3})(?:\s|$)').firstMatch(statusLine.trim());
+    return match == null ? null : int.tryParse(match[1]!);
+  }
+
+  bool _isAcceptableStatus(String statusLine) {
+    final code = _statusCode(statusLine);
+    return code != null && code >= 200 && code < 300;
   }
 
   bool _samePath(String a, String b) {
@@ -324,83 +417,246 @@ class WebdavService implements NetworkSourceService {
 
   // --- Library walk -------------------------------------------------------
 
+  static const int _maxDirectories = 100000;
+  static const int _directoryConcurrency = 2;
+
   @override
-  Stream<ScanProgress> syncLibrary(NetworkServerEntity server) async* {
+  Stream<ScanProgress> syncLibrary(
+    NetworkServerEntity server, {
+    NetworkSyncContext? context,
+  }) async* {
+    final ctx = _resolveContext(server, context);
     final endpoint = NetworkEndpointPolicy.requireAllowed(server);
-    final syncedRemoteIds = <String>{};
-    var songsFound = 0;
-
-    // Queue holds (absolutePath, depth). absolutePath is the server-relative
-    // path used both to build child URLs and to derive album/artist names.
-    final queue = <_DavDir>[];
-    final allDirs = <String>[];
-    final rootPath = _tryDecode(endpoint.path);
-    queue.add(_DavDir(uri: endpoint, path: rootPath));
-    allDirs.add(rootPath);
-
-    var filesProcessed = 0;
-    while (queue.isNotEmpty) {
-      final dir = queue.removeAt(0);
-      final response = await _propfind(server, dir.uri);
-      if (response.statusCode != 207 && response.statusCode != 200) {
-        // A partial walk must not delete the previously synced library.
-        throw WebdavNetworkException(
-          'WebDAV PROPFIND returned HTTP ${response.statusCode}',
-        );
-      }
-      final entries = _parseMultistatus(response.body, dir.path);
-
-      String? coverHref;
-      final songEntries = <_DavEntry>[];
-      for (final e in entries) {
-        if (e.isCollection) {
-          allDirs.add(e.href);
-          queue.add(_DavDir(uri: _requestUri(server, e.href), path: e.href));
-        } else if (_isCoverName(e.href)) {
-          coverHref ??= e.href;
-        } else if (_isAudio(e.href)) {
-          songEntries.add(e);
-        }
-      }
-
-      if (songEntries.isNotEmpty) {
-        final albumName = _lastPathSegment(dir.path);
-        final artist = _grandparentSegment(dir.path);
-        final entities = songEntries.map((e) {
-          final remoteId = Uri.encodeComponent(e.href);
-          return _songEntity(
-            server: server,
-            href: e.href,
-            remoteId: remoteId,
-            size: e.size,
-            album: albumName,
-            artist: artist,
-            coverHref: coverHref,
-          );
-        }).toList();
-        await _repo.upsertSongs(entities);
-        syncedRemoteIds.addAll(entities.map((e) => e.remoteId!));
-        songsFound += entities.length;
-      }
-
-      filesProcessed++;
-      yield _progress(
-          server, songsFound, allDirs.length, filesProcessed, dir.path);
-    }
-
-    await purgeAndStampNetworkSync(
-      server,
-      syncedRemoteIds,
-      repo: _songRepository,
+    await ctx.checkCancelled();
+    ctx.reportProgress(
+      const NetworkSyncProgressUpdate(stage: NetworkSyncStage.fetchingTracks),
     );
 
+    final existingSizes = <String, int?>{};
+    if (ctx.isDirect) {
+      final existing = await _repo.getSongsByRemoteServer(server.id);
+      for (final song in existing) {
+        final remoteId = song.remoteId;
+        if (remoteId != null) existingSizes[remoteId] = song.fileSize;
+      }
+    }
+
+    final rootPath = _tryDecode(endpoint.path);
+    final visited = <String>{};
+    String normDir(String path) {
+      var p = path;
+      while (p.endsWith('/') && p.length > 1) {
+        p = p.substring(0, p.length - 1);
+      }
+      return p.isEmpty ? '/' : p;
+    }
+
+    visited.add(normDir(rootPath));
+    final queue = <_DavDir>[
+      _DavDir(uri: endpoint, path: rootPath, isRoot: true),
+    ];
+    var queueIndex = 0;
+    var songsFound = 0;
+    var filesProcessed = 0;
+    var totalDirs = 1;
+
+    while (queueIndex < queue.length) {
+      await ctx.checkCancelled();
+      final batch = <_DavDir>[];
+      final end = (queueIndex + _directoryConcurrency).clamp(0, queue.length);
+      while (queueIndex < end) {
+        batch.add(queue[queueIndex++]);
+      }
+      final outcomes = await Future.wait(batch.map((dir) async {
+        try {
+          return await _processDavDir(server, dir, ctx);
+        } on NetworkSyncCancelledException {
+          rethrow;
+        } catch (e) {
+          final failure = classifyNetworkSyncFailure(e, protocol: protocol);
+          if (dir.isRoot ||
+              failure.code == NetworkSyncFailureCode.auth ||
+              failure.code == NetworkSyncFailureCode.permissionDenied) {
+            ctx.markIncomplete(failure);
+            rethrow;
+          }
+          ctx.markIncomplete(failure);
+          return _DavDirOutcome.failed(dir);
+        }
+      }));
+
+      for (final outcome in outcomes) {
+        if (outcome.failed) {
+          filesProcessed++;
+          yield _progress(server, songsFound, totalDirs, filesProcessed,
+              outcome.dir.path);
+          continue;
+        }
+        final entries = outcome.entries;
+        String? coverHref;
+        final songEntries = <_DavEntry>[];
+        for (final e in entries) {
+          if (e.isCollection) {
+            final key = normDir(e.href);
+            if (visited.add(key)) {
+              if (visited.length > _maxDirectories) {
+                ctx.markIncomplete(
+                  const NetworkSyncFailure(
+                    NetworkSyncFailureCode.incompleteTraversal,
+                  ),
+                );
+                continue;
+              }
+              queue.add(_DavDir(
+                uri: _requestUri(server, e.href),
+                path: e.href,
+                isRoot: false,
+              ));
+              totalDirs++;
+            }
+          } else if (_isCoverName(e.href)) {
+            coverHref ??= e.href;
+          } else if (_isAudio(e.href)) {
+            songEntries.add(e);
+          }
+        }
+
+        if (songEntries.isNotEmpty) {
+          final albumName = _lastPathSegment(outcome.dir.path);
+          final artist = _grandparentSegment(outcome.dir.path);
+          final observations = <NetworkSongObservation>[];
+          for (final e in songEntries) {
+            final remoteId = Uri.encodeComponent(e.href);
+            if (ctx.isDirect) {
+              final previousSize = existingSizes[remoteId];
+              if (existingSizes.containsKey(remoteId) &&
+                  previousSize != e.size) {
+                await _cache.remove(server.id, remoteId);
+              }
+            }
+            observations.add(NetworkSongObservation(
+              entity: _songEntity(
+                server: server,
+                href: e.href,
+                remoteId: remoteId,
+                size: e.size,
+                album: albumName,
+                artist: artist,
+                coverHref: coverHref,
+              ),
+              revision: e.revision,
+            ));
+          }
+          await ctx.writeSongs(observations);
+          songsFound += observations.length;
+          ctx.reportProgress(NetworkSyncProgressUpdate(
+            stage: NetworkSyncStage.fetchingTracks,
+            currentItem: _lastPathSegment(outcome.dir.path),
+            songsFoundDelta: observations.length,
+            itemsProcessedDelta: 1,
+            totalItems: totalDirs,
+          ));
+        } else {
+          ctx.reportProgress(NetworkSyncProgressUpdate(
+            stage: NetworkSyncStage.fetchingTracks,
+            currentItem: _lastPathSegment(outcome.dir.path),
+            itemsProcessedDelta: 1,
+            totalItems: totalDirs,
+          ));
+        }
+        filesProcessed++;
+        yield _progress(server, songsFound, totalDirs, filesProcessed,
+            outcome.dir.path);
+      }
+    }
+
+    await ctx.flushSongs();
+    if (!ctx.incomplete) {
+      ctx.reportProgress(
+        const NetworkSyncProgressUpdate(stage: NetworkSyncStage.reconciling),
+      );
+      await ctx.checkCancelled();
+    }
     yield ScanProgress(
       songsFound: songsFound,
-      totalFiles: allDirs.length,
+      totalFiles: totalDirs,
       filesProcessed: filesProcessed,
       phase: 'Syncing ${server.label}',
       isComplete: true,
     );
+    if (context == null) {
+      ctx.directPurgeAndStamp = () => purgeAndStampNetworkSync(
+            server,
+            ctx.directObservedIds,
+            repo: _songRepository,
+          );
+      await ctx.finishDirectSync();
+    }
+  }
+
+  NetworkSyncContext _resolveContext(
+    NetworkServerEntity server,
+    NetworkSyncContext? context,
+  ) {
+    if (context != null) return context;
+    return NetworkSyncContext.direct(
+      server: server,
+      protocol: protocol,
+      repo: _repo,
+    );
+  }
+
+  Future<_DavDirOutcome> _processDavDir(
+    NetworkServerEntity server,
+    _DavDir dir,
+    NetworkSyncContext ctx,
+  ) async {
+    await ctx.checkCancelled();
+    final response = await ctx.runWithRetry(() async {
+      await ctx.checkCancelled();
+      final result = await _propfind(server, dir.uri);
+      if (result.statusCode != 207 && result.statusCode != 200) {
+        throw _statusFailure(result.statusCode, result.headers);
+      }
+      return result;
+    });
+    await ctx.checkCancelled();
+    final entries = _parseMultistatus(response.body, dir.path);
+    return _DavDirOutcome.success(dir, entries);
+  }
+
+  NetworkSyncFailure _statusFailure(
+    int status, [
+    Map<String, String>? headers,
+  ]) {
+    if (status == 401) {
+      return const NetworkSyncFailure(NetworkSyncFailureCode.auth);
+    }
+    if (status == 403) {
+      return const NetworkSyncFailure(
+        NetworkSyncFailureCode.permissionDenied,
+      );
+    }
+    if (status == 408) {
+      return const NetworkSyncFailure(NetworkSyncFailureCode.timeout);
+    }
+    if (status == 429) {
+      return NetworkSyncFailure(
+        NetworkSyncFailureCode.rateLimited,
+        statusCode: status,
+        retryAfter:
+            headers == null ? null : retryAfterFromHeaders(headers),
+      );
+    }
+    if (status >= 500) {
+      return NetworkSyncFailure(
+        NetworkSyncFailureCode.serverError,
+        statusCode: status,
+        retryAfter:
+            headers == null ? null : retryAfterFromHeaders(headers),
+      );
+    }
+    return const NetworkSyncFailure(NetworkSyncFailureCode.invalidResponse);
   }
 
   ScanProgress _progress(
@@ -499,16 +755,30 @@ class _DavEntry {
     required this.href,
     required this.isCollection,
     this.size,
+    this.revision,
   });
   final String href;
   final bool isCollection;
   final int? size;
+  final String? revision;
 }
 
 class _DavDir {
-  const _DavDir({required this.uri, required this.path});
+  const _DavDir({required this.uri, required this.path, required this.isRoot});
   final Uri uri;
   final String path;
+  final bool isRoot;
+}
+
+class _DavDirOutcome {
+  _DavDirOutcome.success(this.dir, this.entries)
+      : failed = false;
+  _DavDirOutcome.failed(this.dir)
+      : entries = const [],
+        failed = true;
+  final _DavDir dir;
+  final List<_DavEntry> entries;
+  final bool failed;
 }
 
 class WebdavNetworkException implements Exception {

@@ -1,6 +1,7 @@
 import '../../data/database.dart';
 import '../../data/repositories/song_repository.dart';
 import '../library_scanner_service.dart' show ScanProgress;
+import '../network_sync/context.dart';
 import 'jellyfin_service.dart';
 import 'smb_service.dart';
 import 'subsonic_service.dart';
@@ -69,7 +70,10 @@ abstract class NetworkSourceService {
 
   /// Pull the full server library into the local DB as [SongEntity]s,
   /// upserting new/changed rows and deleting stale ones, yielding progress.
-  Stream<ScanProgress> syncLibrary(NetworkServerEntity server);
+  Stream<ScanProgress> syncLibrary(
+    NetworkServerEntity server, {
+    NetworkSyncContext? context,
+  });
 }
 
 /// Protocol ids supported by the app.
