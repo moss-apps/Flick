@@ -455,6 +455,14 @@ class SongRepository {
         .findAll();
   }
 
+  /// Synced songs for a network server as player-ready models, by title.
+  Future<List<Song>> getSongsForRemoteServer(int remoteServerId) async {
+    final entities = await getSongsByRemoteServer(remoteServerId);
+    final songs = entities.map(_entityToSong).toList();
+    songs.sort((a, b) => compareCaseInsensitive(a.title, b.title));
+    return songs;
+  }
+
   /// Count songs synced from a network server (cheaper than fetching).
   Future<int> countSongsByRemoteServer(int remoteServerId) async {
     return await _isar.songEntitys

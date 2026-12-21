@@ -6,7 +6,7 @@ import '../../../core/theme/adaptive_color_provider.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../services/network_sync/failure.dart';
 import '../../../services/network_sync/network_sync_models.dart';
-import '../../../l10n/l10n.dart';
+import '../../../l10n/settings_l10n.dart';
 
 String networkSyncStatusLabel(NetworkSyncStatus status) => switch (status) {
   NetworkSyncStatus.queued => l10n.networkSyncQueued,

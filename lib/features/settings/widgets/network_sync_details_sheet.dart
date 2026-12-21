@@ -7,7 +7,7 @@ import '../../../core/theme/adaptive_color_provider.dart';
 import '../../../core/theme/flick_outline.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../data/database.dart';
-import '../../../l10n/l10n.dart';
+import '../../../l10n/settings_l10n.dart';
 import '../../../providers/network_sync_provider.dart';
 import '../../../services/network_sync/failure.dart';
 import 'network_sync_status.dart';
