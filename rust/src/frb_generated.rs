@@ -6558,11 +6558,13 @@ impl SseDecode for crate::api::smb_api::SmbEntry {
         let mut var_path = <String>::sse_decode(deserializer);
         let mut var_size = <u64>::sse_decode(deserializer);
         let mut var_isDir = <bool>::sse_decode(deserializer);
+        let mut var_eventKind = <String>::sse_decode(deserializer);
         return crate::api::smb_api::SmbEntry {
             name: var_name,
             path: var_path,
             size: var_size,
             is_dir: var_isDir,
+            event_kind: var_eventKind,
         };
     }
 }
@@ -8159,6 +8161,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::smb_api::SmbEntry {
             self.path.into_into_dart().into_dart(),
             self.size.into_into_dart().into_dart(),
             self.is_dir.into_into_dart().into_dart(),
+            self.event_kind.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -9404,6 +9407,7 @@ impl SseEncode for crate::api::smb_api::SmbEntry {
         <String>::sse_encode(self.path, serializer);
         <u64>::sse_encode(self.size, serializer);
         <bool>::sse_encode(self.is_dir, serializer);
+        <String>::sse_encode(self.event_kind, serializer);
     }
 }
 
