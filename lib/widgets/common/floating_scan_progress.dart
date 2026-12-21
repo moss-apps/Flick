@@ -558,10 +558,11 @@ class _FloatingScanProgressState extends State<FloatingScanProgress>
                         enrichmentRunning: enrichmentRunning,
                         statusOverride: usingNetwork
                             ? (total > 0
-                                  ? l10n.networkSyncProgressCount(
-                                      processed,
-                                      total,
-                                    )
+                                  ? l10n.englishForFilipino
+                                        .networkSyncProgressCount(
+                                          processed,
+                                          total,
+                                        )
                                   : _networkSyncStageLabel(networkJob.stage))
                             : null,
                         actionOverride: usingNetwork
@@ -570,7 +571,7 @@ class _FloatingScanProgressState extends State<FloatingScanProgress>
                                   : null)
                             : _stop,
                         actionLabelOverride: usingNetwork
-                            ? l10n.cancel
+                            ? l10n.englishForFilipino.cancel
                             : (loadingArtwork ? l10n.skip : l10n.stop),
                         disableAction: usingNetwork && !networkJob.canCancel,
                       ),
@@ -940,22 +941,29 @@ class _FloatingScanProgressState extends State<FloatingScanProgress>
   }
 
 String _networkSyncStatusLabel(NetworkSyncStatus status) => switch (status) {
-  NetworkSyncStatus.queued => l10n.networkSyncQueued,
-  NetworkSyncStatus.running => l10n.networkSyncRunning,
-  NetworkSyncStatus.success => l10n.networkSyncSuccess,
-  NetworkSyncStatus.partial => l10n.networkSyncPartial,
-  NetworkSyncStatus.failed => l10n.networkSyncFailed,
-  NetworkSyncStatus.cancelled => l10n.networkSyncCancelled,
+  NetworkSyncStatus.queued => l10n.englishForFilipino.networkSyncQueued,
+  NetworkSyncStatus.running => l10n.englishForFilipino.networkSyncRunning,
+  NetworkSyncStatus.success => l10n.englishForFilipino.networkSyncSuccess,
+  NetworkSyncStatus.partial => l10n.englishForFilipino.networkSyncPartial,
+  NetworkSyncStatus.failed => l10n.englishForFilipino.networkSyncFailed,
+  NetworkSyncStatus.cancelled => l10n.englishForFilipino.networkSyncCancelled,
 };
 
 String _networkSyncStageLabel(NetworkSyncStage stage) => switch (stage) {
-  NetworkSyncStage.connecting => l10n.networkSyncStageConnecting,
-  NetworkSyncStage.authenticating => l10n.networkSyncStageAuthenticating,
-  NetworkSyncStage.discovering => l10n.networkSyncStageDiscovering,
-  NetworkSyncStage.fetchingTracks => l10n.networkSyncStageFetchingTracks,
-  NetworkSyncStage.fetchingPlaylists => l10n.networkSyncStageFetchingPlaylists,
-  NetworkSyncStage.reconciling => l10n.networkSyncStageReconciling,
-  NetworkSyncStage.finalizing => l10n.networkSyncStageFinalizing,
+  NetworkSyncStage.connecting =>
+    l10n.englishForFilipino.networkSyncStageConnecting,
+  NetworkSyncStage.authenticating =>
+    l10n.englishForFilipino.networkSyncStageAuthenticating,
+  NetworkSyncStage.discovering =>
+    l10n.englishForFilipino.networkSyncStageDiscovering,
+  NetworkSyncStage.fetchingTracks =>
+    l10n.englishForFilipino.networkSyncStageFetchingTracks,
+  NetworkSyncStage.fetchingPlaylists =>
+    l10n.englishForFilipino.networkSyncStageFetchingPlaylists,
+  NetworkSyncStage.reconciling =>
+    l10n.englishForFilipino.networkSyncStageReconciling,
+  NetworkSyncStage.finalizing =>
+    l10n.englishForFilipino.networkSyncStageFinalizing,
 };
 
 }
