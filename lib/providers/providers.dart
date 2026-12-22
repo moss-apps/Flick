@@ -5,6 +5,7 @@ library;
 
 export 'player_provider.dart';
 export 'songs_provider.dart';
+export 'library_source_provider.dart';
 export 'favorites_provider.dart';
 export 'library_scanner_provider.dart';
 export 'library_scan_preferences_provider.dart';

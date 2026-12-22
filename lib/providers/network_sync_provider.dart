@@ -12,7 +12,8 @@ import '../services/network_sync/runner.dart';
 import '../services/network_sync/writer.dart';
 import '../services/playlist_service.dart';
 import 'playlist_provider.dart';
-import 'songs_provider.dart' show songsProvider;
+import 'songs_provider.dart'
+    show libraryChangeRevisionProvider, songsProvider;
 
 class NetworkSyncState {
   const NetworkSyncState({
@@ -362,6 +363,34 @@ class NetworkSyncCoordinator extends Notifier<NetworkSyncState> {
     await repo.deleteCheckpoint(serverId);
   }
 
+  Future<NetworkSyncScopeEntity?> getScope(int serverId) async {
+    await _bootstrapFuture;
+    await _ensureInitialized();
+    final repo = _repository;
+    if (repo == null) return null;
+    return repo.getScopeEntity(serverId);
+  }
+
+  /// Persist a requested sync scope and run a full authoritative sync. The
+  /// current library visibility remains untouched until that sync commits.
+  Future<void> setSyncScope(
+    int serverId, {
+    required bool isEntire,
+    required List<String> rootIds,
+  }) async {
+    await _bootstrapFuture;
+    await _ensureInitialized();
+    final repo = _repository;
+    if (repo == null) return;
+    await waitForServerIdle(serverId);
+    await repo.setPendingScope(
+      serverId,
+      isEntire: isEntire,
+      rootIds: rootIds,
+    );
+    await enqueue(serverId, mode: NetworkSyncMode.full);
+  }
+
   /// Wait for an active run on [serverId] to finish (used before deleting a
   /// server so a late writer cannot recreate rows).
   Future<void> waitForServerIdle(int serverId) async {
@@ -450,6 +479,7 @@ class NetworkSyncCoordinator extends Notifier<NetworkSyncState> {
             ref.invalidate(playlistsProvider);
             ref.invalidate(networkServersProvider);
             ref.invalidate(songsProvider);
+            ref.invalidate(libraryChangeRevisionProvider);
           }
         }
         final deferred = _deferredRequests.remove(serverId);

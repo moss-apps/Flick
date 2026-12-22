@@ -18,6 +18,7 @@ import '../network_sync/context.dart';
 import '../network_sync/failure.dart';
 import '../network_sync/network_sync_models.dart';
 import 'network_credential_store.dart';
+import 'network_browse.dart';
 import 'network_endpoint_policy.dart';
 import 'network_source_service.dart';
 
@@ -31,7 +32,7 @@ import 'network_source_service.dart';
 /// derived from the filename, album from the parent folder, artist from the
 /// grandparent (or Unknown). Full tag extraction would require downloading each
 /// file, out of scope for the first cut.
-class WebdavService implements NetworkSourceService {
+class WebdavService implements NetworkSourceService, NetworkBrowseService {
   WebdavService._({
     http.Client? client,
     SongRepository? songRepository,
@@ -489,10 +490,32 @@ class WebdavService implements NetworkSourceService {
       return p.isEmpty ? '/' : p;
     }
 
-    visited.add(normDir(rootPath));
-    final queue = <_DavDir>[
-      _DavDir(uri: endpoint, path: rootPath, isRoot: true),
+    final selectedRoots = ctx.selectedRootIds;
+    final initialDirs = <_DavDir>[
+      if (selectedRoots == null || selectedRoots.isEmpty)
+        _DavDir(uri: endpoint, path: rootPath, isRoot: true)
+      else
+        for (final root in selectedRoots.toList()..sort())
+          _DavDir(
+            uri: _requestUri(
+              server,
+              _joinDavPath(
+                rootPath,
+                _normalizeBrowsePath(root).replaceAll(RegExp(r'^/+'), ''),
+              ),
+            ),
+            path: _joinDavPath(
+              rootPath,
+              _normalizeBrowsePath(root).replaceAll(RegExp(r'^/+'), ''),
+            ),
+            isRoot: true,
+            rootId: root,
+          ),
     ];
+    for (final dir in initialDirs) {
+      visited.add('${dir.rootId ?? ''}|${normDir(dir.path)}');
+    }
+    final queue = <_DavDir>[...initialDirs];
     var queueIndex = 0;
     var songsFound = 0;
     var filesProcessed = 0;
@@ -535,7 +558,7 @@ class WebdavService implements NetworkSourceService {
         final songEntries = <_DavEntry>[];
         for (final e in entries) {
           if (e.isCollection) {
-            final key = normDir(e.href);
+            final key = '${outcome.dir.rootId ?? ''}|${normDir(e.href)}';
             if (visited.add(key)) {
               if (visited.length > _maxDirectories) {
                 ctx.markIncomplete(
@@ -549,6 +572,7 @@ class WebdavService implements NetworkSourceService {
                 uri: _requestUri(server, e.href),
                 path: e.href,
                 isRoot: false,
+                rootId: outcome.dir.rootId,
               ));
               totalDirs++;
             }
@@ -583,6 +607,7 @@ class WebdavService implements NetworkSourceService {
                 coverHref: coverHref,
               ),
               revision: e.revision,
+              rootId: outcome.dir.rootId,
             ));
           }
           await ctx.writeSongs(observations);
@@ -642,6 +667,99 @@ class WebdavService implements NetworkSourceService {
       protocol: protocol,
       repo: _repo,
     );
+  }
+
+  @override
+  Future<NetworkBrowseCapabilities> browseCapabilities(
+    NetworkServerEntity server,
+  ) async => const NetworkBrowseCapabilities(
+    supportsRemoteBrowsing: true,
+    supportsSelectiveSync: true,
+    supportsFolderSelection: true,
+  );
+
+  @override
+  Future<NetworkBrowsePage> browse(
+    NetworkServerEntity server, {
+    String? parentId,
+    String? cursor,
+    int limit = 100,
+  }) async {
+    final endpoint = NetworkEndpointPolicy.requireAllowed(server);
+    final rootPath = _tryDecode(endpoint.path);
+    final rel = _normalizeBrowsePath(parentId);
+    final fullPath = _joinDavPath(rootPath, rel);
+    final response = await _propfind(server, _requestUri(server, fullPath));
+    if (response.statusCode != 207 && response.statusCode != 200) {
+      throw _statusFailure(response.statusCode, response.headers);
+    }
+    final entries = _parseMultistatus(response.body, fullPath);
+    final normalizedRoot = _normalizeDir(rootPath);
+    final sorted = [...entries]..sort((a, b) {
+        if (a.isCollection != b.isCollection) return a.isCollection ? -1 : 1;
+        return _lastPathSegment(a.href)
+            .toLowerCase()
+            .compareTo(_lastPathSegment(b.href).toLowerCase());
+      });
+    final offset = int.tryParse(cursor ?? '') ?? 0;
+    final page = sorted.skip(offset).take(limit).toList();
+    final items = <NetworkBrowseItem>[];
+    for (final e in page) {
+      final normalized = _normalizeDir(e.href);
+      String childRel;
+      if (normalizedRoot == '/' && normalized.startsWith('/')) {
+        childRel = normalized;
+      } else if (normalized.startsWith('$normalizedRoot/')) {
+        childRel = '/${normalized.substring(normalizedRoot.length + 1)}';
+      } else {
+        continue;
+      }
+      if (e.isCollection) {
+        items.add(NetworkBrowseItem(
+          id: childRel,
+          name: _lastPathSegment(e.href),
+          type: NetworkBrowseItemType.folder,
+          canBrowse: true,
+          selectableRootId: childRel,
+        ));
+      } else if (_isAudio(e.href)) {
+        items.add(NetworkBrowseItem(
+          id: childRel,
+          name: _lastPathSegment(e.href),
+          type: NetworkBrowseItemType.track,
+        ));
+      }
+    }
+    final next = offset + page.length;
+    return NetworkBrowsePage(
+      items: items,
+      nextCursor: next < sorted.length ? '$next' : null,
+    );
+  }
+
+  String _normalizeBrowsePath(String? value) {
+    if (value == null || value.isEmpty || value == '/') return '/';
+    final parts = value
+        .split('/')
+        .where((part) => part.isNotEmpty && part != '.' && part != '..')
+        .toList();
+    return parts.isEmpty ? '/' : '/${parts.join('/')}';
+  }
+
+  String _normalizeDir(String path) {
+    var p = path;
+    while (p.endsWith('/') && p.length > 1) {
+      p = p.substring(0, p.length - 1);
+    }
+    return p.isEmpty ? '/' : (p.startsWith('/') ? p : '/$p');
+  }
+
+  String _joinDavPath(String rootPath, String rel) {
+    final root = _normalizeDir(rootPath);
+    final child = rel.replaceAll(RegExp(r'^/+|/+$'), '');
+    if (child.isEmpty) return root;
+    if (root == '/') return '/$child';
+    return '$root/$child';
   }
 
   Future<_DavDirOutcome> _processDavDir(
@@ -802,10 +920,16 @@ class _DavEntry {
 }
 
 class _DavDir {
-  const _DavDir({required this.uri, required this.path, required this.isRoot});
+  const _DavDir({
+    required this.uri,
+    required this.path,
+    required this.isRoot,
+    this.rootId,
+  });
   final Uri uri;
   final String path;
   final bool isRoot;
+  final String? rootId;
 }
 
 class _DavDirOutcome {

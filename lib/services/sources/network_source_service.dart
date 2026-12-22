@@ -121,7 +121,7 @@ bool _seeded = false;
 void _ensureSeeded() {
   if (_seeded) return;
   _seeded = true;
-  for (final s in [
+  for (final NetworkSourceService s in <NetworkSourceService>[
     SubsonicService.instance,
     JellyfinService.instance,
     WebdavService.instance,

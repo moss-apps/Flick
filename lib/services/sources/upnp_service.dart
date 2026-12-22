@@ -15,6 +15,7 @@ import '../network_connection/connection_result.dart';
 import '../network_sync/context.dart';
 import '../network_sync/failure.dart';
 import '../network_sync/network_sync_models.dart';
+import 'network_browse.dart';
 import 'network_source_service.dart';
 import 'package:flick/l10n/english_l10n.dart';
 
@@ -26,7 +27,7 @@ import 'package:flick/l10n/english_l10n.dart';
 /// open on the LAN by convention.
 ///
 /// No token is stored; [NetworkServerEntity.token] stays null.
-class UpnpService implements NetworkSourceService {
+class UpnpService implements NetworkSourceService, NetworkBrowseService {
   UpnpService._({
     http.Client? client,
     SongRepository? songRepository,
@@ -382,6 +383,63 @@ class UpnpService implements NetworkSourceService {
     return (url: Uri.decodeFull(remoteId), headers: const <String, String>{});
   }
 
+  @override
+  Future<NetworkBrowseCapabilities> browseCapabilities(
+    NetworkServerEntity server,
+  ) async => const NetworkBrowseCapabilities(
+    supportsRemoteBrowsing: true,
+    supportsSelectiveSync: true,
+    supportsFolderSelection: true,
+  );
+
+  @override
+  Future<NetworkBrowsePage> browse(
+    NetworkServerEntity server, {
+    String? parentId,
+    String? cursor,
+    int limit = 100,
+  }) async {
+    final controlUrl = await resolveControlUrl(server);
+    if (controlUrl == null) {
+      throw const NetworkSyncFailure(NetworkSyncFailureCode.unreachable);
+    }
+    final start = int.tryParse(cursor ?? '') ?? 0;
+    final page = await _browsePage(
+      controlUrl,
+      parentId == null || parentId.isEmpty ? '0' : parentId,
+      startingIndex: start,
+      requestedCount: limit,
+    );
+    final parsed = _parseDidlPage(page.didl, page.numberReturned);
+    final items = <NetworkBrowseItem>[
+      for (final c in parsed.containers)
+        NetworkBrowseItem(
+          id: c.id,
+          name: c.title,
+          type: NetworkBrowseItemType.container,
+          canBrowse: true,
+          selectableRootId: c.id,
+        ),
+      for (final it in parsed.items)
+        NetworkBrowseItem(
+          id: it.resUrl,
+          name: it.title,
+          type: NetworkBrowseItemType.track,
+          artist: it.artist.isEmpty ? null : it.artist,
+          album: it.album.isEmpty ? null : it.album,
+          durationMs: it.durationMs,
+          artworkMarker: it.coverUrl,
+        ),
+    ];
+    final next = start + page.numberReturned;
+    return NetworkBrowsePage(
+      items: items,
+      nextCursor: page.numberReturned > 0 && next < page.totalMatches
+          ? '$next'
+          : null,
+    );
+  }
+
   // --- Library walk -------------------------------------------------------
 
   static const int _maxContainers = 100000;
@@ -409,10 +467,18 @@ class UpnpService implements NetworkSourceService {
     var songsFound = 0;
     var filesProcessed = 0;
     final rootTitle = l10n.root;
-    final queue = <_UpnpContainer>[
-      _UpnpContainer(id: '0', title: rootTitle),
+    final selectedRoots = ctx.selectedRootIds;
+    final initialContainers = <_UpnpContainer>[
+      if (selectedRoots == null || selectedRoots.isEmpty)
+        _UpnpContainer(id: '0', title: rootTitle, isRoot: true)
+      else
+        for (final root in selectedRoots.toList()..sort())
+          _UpnpContainer(id: root, title: root, isRoot: true, rootId: root),
     ];
-    final visited = <String>{'0'};
+    final queue = <_UpnpContainer>[...initialContainers];
+    final visited = <String>{
+      for (final c in initialContainers) '${c.rootId ?? ''}|${c.id}',
+    };
     var totalContainers = 1;
     var queueIndex = 0;
     var incompleteBreak = false;
@@ -421,7 +487,7 @@ class UpnpService implements NetworkSourceService {
     while (queueIndex < queue.length) {
       await ctx.checkCancelled();
       final container = queue[queueIndex++];
-      final isRoot = queueIndex == 1;
+      final isRoot = container.isRoot;
       var startingIndex = 0;
       int? totalMatches;
       int? containerUpdateId;
@@ -547,6 +613,7 @@ class UpnpService implements NetworkSourceService {
               .map((item) => NetworkSongObservation(
                     entity: _songEntity(server: server, item: item),
                     revision: item.size?.toString(),
+                    rootId: container.rootId,
                   ))
               .toList();
           await ctx.writeSongs(observations);
@@ -568,7 +635,8 @@ class UpnpService implements NetworkSourceService {
         }
 
         for (final sub in parsed.containers) {
-          if (!visited.add(sub.id)) continue;
+          final visitKey = '${container.rootId ?? ''}|${sub.id}';
+          if (!visited.add(visitKey)) continue;
           if (visited.length > _maxContainers) {
             ctx.markIncomplete(
               const NetworkSyncFailure(
@@ -578,7 +646,11 @@ class UpnpService implements NetworkSourceService {
             incompleteBreak = true;
             break;
           }
-          queue.add(sub);
+          queue.add(_UpnpContainer(
+            id: sub.id,
+            title: sub.title,
+            rootId: container.rootId,
+          ));
           totalContainers++;
         }
         if (incompleteBreak) break;
@@ -854,9 +926,16 @@ class UpnpService implements NetworkSourceService {
 }
 
 class _UpnpContainer {
-  const _UpnpContainer({required this.id, required this.title});
+  const _UpnpContainer({
+    required this.id,
+    required this.title,
+    this.rootId,
+    this.isRoot = false,
+  });
   final String id;
   final String title;
+  final String? rootId;
+  final bool isRoot;
 }
 
 class _DidlItem {

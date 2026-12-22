@@ -10,6 +10,8 @@ import '../models/song.dart';
 import '../data/repositories/song_repository.dart';
 import 'package:flick/l10n/l10n.dart';
 import 'artist_separation_provider.dart';
+import 'library_source_provider.dart';
+import '../models/library_source.dart';
 
 /// Provider for the SongRepository.
 final songRepositoryProvider = Provider<SongRepository>((ref) {
@@ -68,8 +70,17 @@ final libraryChangeRevisionProvider = StreamProvider.autoDispose<int>((ref) {
 /// Readiness must not depend on search, sorting, or the active file-type filter.
 final librarySongCountProvider = FutureProvider.autoDispose<int>((ref) {
   ref.watch(libraryChangeRevisionProvider);
-  return ref.watch(songRepositoryProvider).getSongCount();
+  return ref
+      .watch(songRepositoryProvider)
+      .countSongsForSource(const AllMusic());
 });
+
+/// Visible song count for a specific source selection.
+final librarySourceCountProvider = FutureProvider.autoDispose
+    .family<int, LibrarySource>((ref, source) {
+      ref.watch(libraryChangeRevisionProvider);
+      return ref.watch(songRepositoryProvider).countSongsForSource(source);
+    });
 
 /// Sort options for the song list.
 enum SongSortOption {
@@ -245,8 +256,12 @@ class SongsState {
     switch (sortOption) {
       case SongSortOption.albumArtist:
         result.sort((a, b) {
-          final artistA = a.albumArtist ?? a.artist;
-          final artistB = b.albumArtist ?? b.artist;
+          final artistA = a.albumArtist?.trim().isNotEmpty == true
+              ? a.albumArtist!.trim()
+              : a.artist;
+          final artistB = b.albumArtist?.trim().isNotEmpty == true
+              ? b.albumArtist!.trim()
+              : b.artist;
           final artistCompare = compareCaseInsensitive(artistA, artistB);
           if (artistCompare != 0) return artistCompare;
           final albumCompare = compareCaseInsensitive(
@@ -371,73 +386,12 @@ class SongsState {
     if (sortOption != SongSortOption.album) return [];
 
     var result = List<Song>.from(songs);
-
     if (fileTypeFilter != SongFileTypeFilter.all) {
       result = result
           .where((song) => fileTypeFilter.matches(song.fileType))
           .toList();
     }
-
-    final groupedSongs = <String, List<Song>>{};
-    final albumNames = <String, String>{};
-    final albumArtistsByKey = <String, Set<String>>{};
-
-    for (final song in result) {
-      final albumName = song.album?.trim().isNotEmpty == true
-          ? song.album!.trim()
-          : l10n.unknownAlbum;
-      final albumArtist = SongRepository.albumArtistForSong(song);
-      final key = albumName;
-
-      groupedSongs.putIfAbsent(key, () => []).add(song);
-      albumNames[key] = albumName;
-      albumArtistsByKey.putIfAbsent(key, () => <String>{}).add(albumArtist);
-    }
-
-    final groups = groupedSongs.entries.map((entry) {
-      final songsList = List<Song>.from(entry.value)
-        ..sort((a, b) {
-          final discA = (a.discNumber != null && a.discNumber! > 0)
-              ? a.discNumber!
-              : 1;
-          final discB = (b.discNumber != null && b.discNumber! > 0)
-              ? b.discNumber!
-              : 1;
-          final discCompare = discA.compareTo(discB);
-          if (discCompare != 0) return discCompare;
-
-          final trackA = (a.trackNumber != null && a.trackNumber! > 0)
-              ? a.trackNumber
-              : null;
-          final trackB = (b.trackNumber != null && b.trackNumber! > 0)
-              ? b.trackNumber
-              : null;
-          final hasTrackA = trackA != null;
-          final hasTrackB = trackB != null;
-          if (hasTrackA && hasTrackB) {
-            final trackCompare = trackA.compareTo(trackB);
-            if (trackCompare != 0) return trackCompare;
-          } else if (hasTrackA != hasTrackB) {
-            return hasTrackA ? -1 : 1;
-          }
-
-          final titleCompare = compareCaseInsensitive(a.title, b.title);
-          if (titleCompare != 0) return titleCompare;
-
-          return compareCaseInsensitive(a.artist, b.artist);
-        });
-
-      return AlbumGroup(
-        key: entry.key,
-        albumName: albumNames[entry.key] ?? l10n.unknownAlbum,
-        albumArtist: SongRepository.resolveGroupArtist(
-          albumArtistsByKey[entry.key] ?? const {},
-        ),
-        songs: songsList,
-        releaseYear: SongRepository.releaseYearForSongs(songsList),
-      );
-    }).toList();
-
+    final groups = SongRepository.groupAlbumSongs(result);
     groups.sort((a, b) {
       final artistCompare = compareCaseInsensitive(
         a.albumArtist,
@@ -446,9 +400,9 @@ class SongsState {
       if (artistCompare != 0) return artistCompare;
       return compareCaseInsensitive(a.albumName, b.albumName);
     });
-
     return groups;
   }
+
 
   static String extractRelativeSubfolder(String? folderUri, String? filePath) {
     if (folderUri == null || folderUri.isEmpty) return '';
@@ -633,6 +587,7 @@ class SongsNotifier extends AsyncNotifier<SongsState> {
   @override
   Future<SongsState> build() async {
     final repository = ref.watch(songRepositoryProvider);
+    final source = ref.watch(librarySourceProvider);
 
     _refresh?.dispose();
     _initialLoadInProgress = true;
@@ -656,7 +611,7 @@ class SongsNotifier extends AsyncNotifier<SongsState> {
       refresh.trigger();
     });
 
-    final songs = await repository.getAllSongs();
+    final songs = await repository.getSongsForSource(source);
     final result = SongsState(
       songs: songs,
       sortOption: _sortOption,
@@ -674,7 +629,8 @@ class SongsNotifier extends AsyncNotifier<SongsState> {
 
   Future<void> _reloadSongs() async {
     final repository = ref.read(songRepositoryProvider);
-    final songs = await repository.getAllSongs();
+    final source = ref.read(librarySourceProvider);
+    final songs = await repository.getSongsForSource(source);
     if (!ref.mounted) return;
     // Replace data in place: keeps the previous snapshot painted while the
     // query runs and avoids an AsyncLoading flicker on every enrichment batch.
@@ -740,7 +696,8 @@ class SongsNotifier extends AsyncNotifier<SongsState> {
     state = const AsyncLoading();
     state = await AsyncValue.guard(() async {
       final repository = ref.read(songRepositoryProvider);
-      final songs = await repository.getAllSongs();
+      final source = ref.read(librarySourceProvider);
+      final songs = await repository.getSongsForSource(source);
       return SongsState(
         songs: songs,
         sortOption: _sortOption,
@@ -775,9 +732,29 @@ final songsByAlbumProvider = FutureProvider.autoDispose<List<AlbumGroup>>((
   ref,
 ) async {
   ref.watch(libraryChangeRevisionProvider);
+  final source = ref.watch(librarySourceProvider);
   final repository = ref.watch(songRepositoryProvider);
-  return repository.getAlbumGroups();
+  return repository.getAlbumGroups(source: source);
 });
+
+/// Source-aware artist groups for the Artists library.
+final artistGroupsProvider =
+    FutureProvider.autoDispose<List<ArtistGroup>>((ref) async {
+      ref.watch(artistSeparationSettingsProvider);
+      ref.watch(libraryChangeRevisionProvider);
+      final source = ref.watch(librarySourceProvider);
+      final repository = ref.watch(songRepositoryProvider);
+      return repository.getArtistGroups(source: source);
+    });
+
+/// Source-aware genre groups for the Genres library.
+final genreGroupsProvider =
+    FutureProvider.autoDispose<List<GenreGroup>>((ref) async {
+      ref.watch(libraryChangeRevisionProvider);
+      final source = ref.watch(librarySourceProvider);
+      final repository = ref.watch(songRepositoryProvider);
+      return repository.getGenreGroups(source: source);
+    });
 
 /// Songs grouped by artist.
 final songsByArtistProvider =
@@ -819,6 +796,7 @@ final searchResultsProvider = FutureProvider.autoDispose<List<Song>>((
   final query = ref.watch(searchQueryProvider);
   if (query.isEmpty) return [];
 
+  final source = ref.watch(librarySourceProvider);
   final repository = ref.watch(songRepositoryProvider);
-  return repository.searchSongs(query);
+  return repository.searchSongs(query, source: source);
 });

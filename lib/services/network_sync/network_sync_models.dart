@@ -46,9 +46,28 @@ enum NetworkSyncMode {
 /// One remote song observed during a walk. [revision] is an optional
 /// protocol-provided content marker (WebDAV ETag, SMB size, ...).
 class NetworkSongObservation {
-  const NetworkSongObservation({required this.entity, this.revision});
+  const NetworkSongObservation({
+    required this.entity,
+    this.revision,
+    this.rootId,
+    this.rootIds = const [],
+  });
   final SongEntity entity;
   final String? revision;
+
+  /// Stable id of the selected library/folder that yielded this item.
+  final String? rootId;
+
+  /// Additional selected roots containing the same item (overlapping scopes).
+  final List<String> rootIds;
+
+  Iterable<String> get allRootIds sync* {
+    final first = rootId;
+    if (first != null && first.isNotEmpty) yield first;
+    for (final id in rootIds) {
+      if (id.isNotEmpty) yield id;
+    }
+  }
 }
 
 /// A playlist mirror staged in memory; only published by the atomic finalize

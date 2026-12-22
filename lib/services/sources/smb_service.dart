@@ -16,6 +16,7 @@ import '../network_sync/failure.dart';
 import '../network_sync/network_sync_models.dart';
 import '../../src/rust/api/smb_api.dart';
 import 'network_credential_store.dart';
+import 'network_browse.dart';
 import 'network_source_service.dart';
 import 'smb_failure.dart';
 import 'package:flick/l10n/english_l10n.dart';
@@ -79,7 +80,7 @@ typedef SmbDirectoryLister =
       required String pass,
     });
 
-class SmbService implements NetworkSourceService {
+class SmbService implements NetworkSourceService, NetworkBrowseService {
   SmbService._({
     SongRepository? songRepository,
     NetworkCacheService? networkCache,
@@ -591,100 +592,126 @@ class SmbService implements NetworkSourceService {
       if (remoteId != null && size != null) previousSizes[remoteId] = size;
     }
 
-    final pendingByDir = <String, List<SmbEntry>>{};
+    final parsedServer = _parseServer(server);
+    final selectedRoots = ctx.selectedRootIds;
+    final scopeRoots = <({String? rootId, String rootPath})>[
+      if (selectedRoots == null || selectedRoots.isEmpty)
+        (rootId: null, rootPath: parsedServer.rootPath)
+      else
+        for (final root in selectedRoots.toList()..sort())
+          (
+            rootId: root,
+            rootPath: _joinSharePath(
+              parsedServer.rootPath,
+              _normalizeBrowsePath(root).replaceAll(RegExp(r'^/+'), ''),
+            ),
+          ),
+    ];
     var totalEntries = 0;
     var songsFound = 0;
     var completedDirs = 0;
-    var sawDone = false;
     var skippedCount = 0;
     String? streamFailureCode;
+    var allRootsDone = true;
 
-    try {
-      await for (final event in _lister(
-        host: _parseServer(server).host,
-        port: _parseServer(server).port,
-        share: _parseServer(server).share,
-        user: user,
-        pass: pass,
-        rootPath: _parseServer(server).rootPath,
-      )) {
-        await ctx.checkCancelled();
-        switch (event.eventKind) {
-          case 'entry':
-            totalEntries++;
-            if (!event.isDir) {
-              final parent = _parentDir(event.path);
-              (pendingByDir[parent] ??= <SmbEntry>[]).add(event);
-            }
-          case 'directoryComplete':
-            final dirPath = event.path;
-            final entries = pendingByDir.remove(dirPath) ?? const <SmbEntry>[];
-            final added = await _writeSmbDirectory(
-              server: server,
-              dirPath: dirPath,
-              entries: entries,
-              ctx: ctx,
-              previousSizes: previousSizes,
-            );
-            songsFound += added;
-            completedDirs++;
-            ctx.reportProgress(NetworkSyncProgressUpdate(
-              stage: NetworkSyncStage.fetchingTracks,
-              currentItem: _lastPathSegment(dirPath),
-              songsFoundDelta: added,
-              itemsProcessedDelta: entries.length,
-              totalItems: totalEntries,
-            ));
-            yield ScanProgress(
-              songsFound: songsFound,
-              totalFiles: totalEntries,
-              filesProcessed: completedDirs,
-              currentFile: _lastPathSegment(dirPath),
-              phase: 'Syncing ${server.label}',
-            );
-          case 'skipped':
-            skippedCount++;
-            ctx.markIncomplete(
-              const NetworkSyncFailure(
-                NetworkSyncFailureCode.incompleteTraversal,
-              ),
-            );
-          case 'done':
-            sawDone = true;
-            final skippedFromDone = event.size.toInt();
-            if (skippedFromDone > 0) {
-              skippedCount = skippedFromDone;
+    for (final scopeRoot in scopeRoots) {
+      final pendingByDir = <String, List<SmbEntry>>{};
+      var rootEntries = 0;
+      var sawDone = false;
+      try {
+        await for (final event in _lister(
+          host: parsedServer.host,
+          port: parsedServer.port,
+          share: parsedServer.share,
+          user: user,
+          pass: pass,
+          rootPath: scopeRoot.rootPath,
+        )) {
+          await ctx.checkCancelled();
+          switch (event.eventKind) {
+            case 'entry':
+              rootEntries++;
+              if (!event.isDir) {
+                final parent = _parentDir(event.path);
+                (pendingByDir[parent] ??= <SmbEntry>[]).add(event);
+              }
+            case 'directoryComplete':
+              final dirPath = event.path;
+              final entries = pendingByDir.remove(dirPath) ?? const <SmbEntry>[];
+              final added = await _writeSmbDirectory(
+                server: server,
+                dirPath: dirPath,
+                entries: entries,
+                ctx: ctx,
+                previousSizes: previousSizes,
+                rootId: scopeRoot.rootId,
+              );
+              songsFound += added;
+              completedDirs++;
+              ctx.reportProgress(NetworkSyncProgressUpdate(
+                stage: NetworkSyncStage.fetchingTracks,
+                currentItem: _lastPathSegment(dirPath),
+                songsFoundDelta: added,
+                itemsProcessedDelta: entries.length,
+                totalItems: totalEntries + rootEntries,
+              ));
+              yield ScanProgress(
+                songsFound: songsFound,
+                totalFiles: totalEntries + rootEntries,
+                filesProcessed: completedDirs,
+                currentFile: _lastPathSegment(dirPath),
+                phase: 'Syncing ${server.label}',
+              );
+            case 'skipped':
+              skippedCount++;
               ctx.markIncomplete(
                 const NetworkSyncFailure(
                   NetworkSyncFailureCode.incompleteTraversal,
                 ),
               );
-            }
-          default:
-            // Tolerate an entry-shaped event without a marker from older
-            // bridge payloads; the missing 'done' marker still marks the
-            // traversal incomplete.
-            totalEntries++;
-            if (!event.isDir) {
-              final parent = _parentDir(event.path);
-              (pendingByDir[parent] ??= <SmbEntry>[]).add(event);
-            }
+            case 'done':
+              sawDone = true;
+              final skippedFromDone = event.size.toInt();
+              if (skippedFromDone > 0) {
+                skippedCount = skippedFromDone;
+                ctx.markIncomplete(
+                  const NetworkSyncFailure(
+                    NetworkSyncFailureCode.incompleteTraversal,
+                  ),
+                );
+              }
+            default:
+              rootEntries++;
+              if (!event.isDir) {
+                final parent = _parentDir(event.path);
+                (pendingByDir[parent] ??= <SmbEntry>[]).add(event);
+              }
+          }
         }
+      } on NetworkSyncCancelledException {
+        rethrow;
+      } catch (e) {
+        final failure = classifyNetworkSyncFailure(e, protocol: protocol);
+        streamFailureCode = failure.code.name;
+        ctx.markIncomplete(failure);
+        AppLog.instance.add(
+          'SMB stage=root result=partial skipped=$skippedCount code=$streamFailureCode',
+        );
       }
-    } on NetworkSyncCancelledException {
-      rethrow;
-    } catch (e) {
-      final failure = classifyNetworkSyncFailure(e, protocol: protocol);
-      streamFailureCode = failure.code.name;
-      ctx.markIncomplete(failure);
-      AppLog.instance.add(
-        'SMB stage=root result=partial skipped=$skippedCount code=$streamFailureCode',
-      );
+      totalEntries += rootEntries;
+      if (!sawDone) allRootsDone = false;
+      if (!sawDone && !ctx.incomplete) {
+        ctx.markIncomplete(
+          const NetworkSyncFailure(
+            NetworkSyncFailureCode.incompleteTraversal,
+          ),
+        );
+      }
     }
 
     await ctx.checkCancelled();
     await ctx.flushSongs();
-    if (!sawDone && !ctx.incomplete) {
+    if (!allRootsDone && !ctx.incomplete) {
       ctx.markIncomplete(
         const NetworkSyncFailure(
           NetworkSyncFailureCode.incompleteTraversal,
@@ -731,12 +758,89 @@ class SmbService implements NetworkSourceService {
     );
   }
 
+  @override
+  Future<NetworkBrowseCapabilities> browseCapabilities(
+    NetworkServerEntity server,
+  ) async => const NetworkBrowseCapabilities(
+    supportsRemoteBrowsing: true,
+    supportsSelectiveSync: true,
+    supportsFolderSelection: true,
+  );
+
+  @override
+  Future<NetworkBrowsePage> browse(
+    NetworkServerEntity server, {
+    String? parentId,
+    String? cursor,
+    int limit = 100,
+  }) async {
+    final s = _parseServer(server);
+    final user = server.username ?? '';
+    final pass = await _password(server);
+    final rel = _normalizeBrowsePath(parentId);
+    final sharePath = _joinSharePath(s.rootPath, rel);
+    final entries = await _directoryLister(
+      host: s.host,
+      port: s.port,
+      share: s.share,
+      path: sharePath,
+      user: user,
+      pass: pass,
+    );
+    final offset = int.tryParse(cursor ?? '') ?? 0;
+    final sorted = [...entries]..sort((a, b) {
+        if (a.isDir != b.isDir) return a.isDir ? -1 : 1;
+        return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+      });
+    final page = sorted.skip(offset).take(limit).toList();
+    final items = page.map((entry) {
+      final childRel = rel == '/' ? '/${entry.name}' : '$rel/${entry.name}';
+      if (entry.isDir) {
+        return NetworkBrowseItem(
+          id: childRel,
+          name: entry.name,
+          type: NetworkBrowseItemType.folder,
+          canBrowse: true,
+          selectableRootId: childRel,
+        );
+      }
+      return NetworkBrowseItem(
+        id: childRel,
+        name: entry.name,
+        type: NetworkBrowseItemType.track,
+      );
+    }).toList();
+    final next = offset + page.length;
+    return NetworkBrowsePage(
+      items: items,
+      nextCursor: next < sorted.length ? '$next' : null,
+    );
+  }
+
+  String _normalizeBrowsePath(String? value) {
+    if (value == null || value.isEmpty || value == '/') return '/';
+    final parts = value
+        .split('/')
+        .where((s) => s.isNotEmpty && s != '.' && s != '..')
+        .toList();
+    return parts.isEmpty ? '/' : '/${parts.join('/')}';
+  }
+
+  String _joinSharePath(String rootPath, String browsePath) {
+    final base = rootPath.replaceAll(RegExp(r'^/+|/+$'), '');
+    final rel = browsePath.replaceAll(RegExp(r'^/+|/+$'), '');
+    if (base.isEmpty) return rel;
+    if (rel.isEmpty) return base;
+    return '$base/$rel';
+  }
+
   Future<int> _writeSmbDirectory({
     required NetworkServerEntity server,
     required String dirPath,
     required List<SmbEntry> entries,
     required NetworkSyncContext ctx,
     required Map<String, int> previousSizes,
+    String? rootId,
   }) async {
     if (entries.isEmpty) return 0;
     String? coverPath;
@@ -773,6 +877,7 @@ class SmbService implements NetworkSourceService {
           coverPath: coverPath,
         ),
         revision: 'size:$size',
+        rootId: rootId,
       ));
     }
     await ctx.writeSongs(observations);

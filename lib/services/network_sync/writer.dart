@@ -5,6 +5,7 @@ import '../../data/entities/network_server_entity.dart';
 import '../../data/entities/network_sync_checkpoint_entity.dart';
 import '../../data/entities/network_sync_entry_entity.dart';
 import '../../data/entities/network_sync_job_entity.dart';
+import '../../data/entities/network_sync_scope_entity.dart';
 import '../../data/entities/song_entity.dart';
 import '../../data/repositories/network_sync_repository.dart';
 import '../../data/repositories/song_repository.dart';
@@ -67,14 +68,34 @@ class NetworkSyncWriter {
       return const NetworkSyncWriteResult(written: 0, changedContentIds: []);
     }
 
-    final deduped = <String, NetworkSongObservation>{};
+    final deduped =
+        <
+          String,
+          ({SongEntity entity, String? revision, List<String> rootIds})
+        >{};
     for (final observation in observations) {
       final entity = observation.entity;
       final remoteId = entity.remoteId;
       if (remoteId == null || remoteId.isEmpty) continue;
-      deduped[remoteId] = observation;
+      final previous = deduped[remoteId];
+      final roots = <String>{
+        ...?previous?.rootIds,
+        ...observation.allRootIds,
+      }.toList()..sort();
+      deduped[remoteId] = (
+        entity: entity,
+        revision: observation.revision,
+        rootIds: roots,
+      );
     }
-    final batch = deduped.values.toList(growable: false);
+    final batch = [
+      for (final entry in deduped.entries)
+        NetworkSongObservation(
+          entity: entry.value.entity,
+          revision: entry.value.revision,
+          rootIds: entry.value.rootIds,
+        ),
+    ];
     if (batch.isEmpty) {
       return const NetworkSyncWriteResult(written: 0, changedContentIds: []);
     }
@@ -143,11 +164,17 @@ class NetworkSyncWriter {
           final entry =
               previousEntry ??
               NetworkSyncEntryEntity()..serverId = server.id;
+          final roots = <String>{
+            if (previousEntry != null && previousEntry.generation == generation)
+              ...previousEntry.rootIds,
+            ...observation.allRootIds,
+          }.toList()..sort();
           entry
             ..remoteId = remoteId
             ..generation = generation
             ..contentRevision = observation.revision
-            ..observedAt = now;
+            ..observedAt = now
+            ..rootIds = roots;
           entriesToPut.add(entry);
           written++;
         }
@@ -263,6 +290,20 @@ class NetworkSyncWriter {
         );
       }
 
+      if (context.scopeTracking) {
+        final storedScope = await _isar.networkSyncScopeEntitys.getByServerId(
+          server.id,
+        );
+        if ((storedScope?.revision ?? 0) != context.scopeRevision) {
+          return const NetworkSyncFinalizeResult(
+            NetworkSyncFinalizeOutcome.configurationChanged,
+            failure: NetworkSyncFailure(
+              NetworkSyncFailureCode.configurationChanged,
+            ),
+          );
+        }
+      }
+
       if (!context.unchanged) {
         final observedCount = await _isar.networkSyncEntryEntitys
             .filter()
@@ -307,19 +348,19 @@ class NetworkSyncWriter {
           }
         }
 
-        await _deleteStaleSongs(server.id, generation);
-        await _isar.networkSyncEntryEntitys
-            .filter()
-            .serverIdEqualTo(server.id)
-            .and()
-            .generationLessThan(generation)
-            .deleteAll();
-        await _isar.networkSyncEntryEntitys
-            .filter()
-            .serverIdEqualTo(server.id)
-            .and()
-            .generationGreaterThan(generation)
-            .deleteAll();
+        final selectedRootSet = context.scopeRootIds.toSet();
+        await _deleteStaleSongs(
+          server.id,
+          generation,
+          scopeIsEntire: context.scopeIsEntire,
+          selectedRootIds: selectedRootSet,
+        );
+        await _deleteStaleEntries(
+          server.id,
+          generation,
+          scopeIsEntire: context.scopeIsEntire,
+          selectedRootIds: selectedRootSet,
+        );
         if (context.playlistsAuthoritative) {
           await _publishStagedPlaylists(
             serverId: server.id,
@@ -331,6 +372,15 @@ class NetworkSyncWriter {
         await _publishStagedPlaylists(
           serverId: server.id,
           staged: context.stagedPlaylists,
+          now: now,
+        );
+      }
+
+      if (context.scopeTracking && !context.unchanged) {
+        await _publishScopeVisibility(
+          serverId: server.id,
+          scopeIsEntire: context.scopeIsEntire,
+          scopeRootIds: context.scopeRootIds,
           now: now,
         );
       }
@@ -393,7 +443,12 @@ class NetworkSyncWriter {
     return checkpoint;
   }
 
-  Future<void> _deleteStaleSongs(int serverId, int generation) async {
+  Future<void> _deleteStaleSongs(
+    int serverId,
+    int generation, {
+    required bool scopeIsEntire,
+    required Set<String> selectedRootIds,
+  }) async {
     var afterId = 0;
     final staleIds = <Id>[];
     while (true) {
@@ -411,7 +466,7 @@ class NetworkSyncWriter {
       for (final row in rows) {
         final remoteId = row.remoteId;
         if (remoteId == null || remoteId.isEmpty) {
-          staleIds.add(row.id);
+          if (scopeIsEntire) staleIds.add(row.id);
           continue;
         }
         remoteIds.add(remoteId);
@@ -425,7 +480,17 @@ class NetworkSyncWriter {
             );
         for (var i = 0; i < entries.length; i++) {
           final entry = entries[i];
-          if (entry == null || entry.generation != generation) {
+          if (entry == null) {
+            if (scopeIsEntire) staleIds.add(rowIds[i]);
+            continue;
+          }
+          if (entry.generation == generation) continue;
+          if (scopeIsEntire) {
+            staleIds.add(rowIds[i]);
+          } else if (entry.rootIds.any(selectedRootIds.contains)) {
+            // The item lives in a root covered by this authoritative scan but
+            // was not observed, so it is genuinely stale. Rows outside the
+            // selected roots are retained (and hidden by the finalizer).
             staleIds.add(rowIds[i]);
           }
         }
@@ -435,6 +500,125 @@ class NetworkSyncWriter {
     if (staleIds.isNotEmpty) {
       await _isar.songEntitys.deleteAll(staleIds);
     }
+  }
+
+  Future<void> _deleteStaleEntries(
+    int serverId,
+    int generation, {
+    required bool scopeIsEntire,
+    required Set<String> selectedRootIds,
+  }) async {
+    await _isar.networkSyncEntryEntitys
+        .filter()
+        .serverIdEqualTo(serverId)
+        .and()
+        .generationGreaterThan(generation)
+        .deleteAll();
+    if (scopeIsEntire) {
+      await _isar.networkSyncEntryEntitys
+          .filter()
+          .serverIdEqualTo(serverId)
+          .and()
+          .generationLessThan(generation)
+          .deleteAll();
+      return;
+    }
+    // Retain entries for excluded roots: their root membership is needed to
+    // restore visibility if the user selects those roots again.
+    var afterId = 0;
+    while (true) {
+      final rows = await _isar.networkSyncEntryEntitys
+          .where()
+          .idGreaterThan(afterId)
+          .filter()
+          .serverIdEqualTo(serverId)
+          .and()
+          .generationLessThan(generation)
+          .limit(_lookupChunk)
+          .findAll();
+      if (rows.isEmpty) break;
+      afterId = rows.last.id;
+      final deleteIds = <Id>[
+        for (final row in rows)
+          if (row.rootIds.any(selectedRootIds.contains)) row.id,
+      ];
+      if (deleteIds.isNotEmpty) {
+        await _isar.networkSyncEntryEntitys.deleteAll(deleteIds);
+      }
+      if (rows.length < _lookupChunk) break;
+    }
+  }
+
+  Future<void> _publishScopeVisibility({
+    required int serverId,
+    required bool scopeIsEntire,
+    required List<String> scopeRootIds,
+    required DateTime now,
+  }) async {
+    final normalizedRoots = NetworkSyncRepository.normalizeRootIds(
+      scopeRootIds,
+    );
+    final rootSet = normalizedRoots.toSet();
+    var afterId = 0;
+    while (true) {
+      final rows = await _isar.songEntitys
+          .where()
+          .idGreaterThan(afterId)
+          .filter()
+          .remoteServerIdEqualTo(serverId)
+          .limit(_lookupChunk)
+          .findAll();
+      if (rows.isEmpty) break;
+      afterId = rows.last.id;
+      final remoteIds = <String>[];
+      final targets = <SongEntity>[];
+      for (final row in rows) {
+        final remoteId = row.remoteId;
+        if (remoteId == null || remoteId.isEmpty) continue;
+        remoteIds.add(remoteId);
+        targets.add(row);
+      }
+      if (remoteIds.isEmpty) continue;
+      final entries = await _isar.networkSyncEntryEntitys
+          .getAllByServerIdRemoteId(
+            List<int>.filled(remoteIds.length, serverId),
+            remoteIds,
+          );
+      final rootsByRemote = <String, List<String>>{};
+      for (var i = 0; i < remoteIds.length; i++) {
+        final entry = entries[i];
+        if (entry != null) rootsByRemote[remoteIds[i]] = entry.rootIds;
+      }
+      final toPut = <SongEntity>[];
+      for (final row in targets) {
+        final roots = rootsByRemote[row.remoteId] ?? const <String>[];
+        final visible = scopeIsEntire || roots.any(rootSet.contains);
+        final hidden = !visible;
+        if (row.hiddenBySourceScope != hidden) {
+          row.hiddenBySourceScope = hidden;
+          toPut.add(row);
+        }
+      }
+      if (toPut.isNotEmpty) {
+        await _isar.songEntitys.putAll(toPut);
+      }
+      if (rows.length < _lookupChunk) break;
+    }
+    final existing = await _isar.networkSyncScopeEntitys.getByServerId(serverId);
+    final scope =
+        existing ??
+        (NetworkSyncScopeEntity()
+          ..serverId = serverId
+          ..revision = 0);
+    scope
+      ..activeIsEntire = scopeIsEntire
+      ..activeRootIds = normalizedRoots
+      ..hasPendingScope = false
+      ..pendingIsEntire = scopeIsEntire
+      ..pendingRootIds = normalizedRoots
+      ..revision = scope.revision + 1
+      ..updatedAt = now;
+    await _isar.networkSyncScopeEntitys.put(scope);
   }
 
   Future<void> _publishStagedPlaylists({
