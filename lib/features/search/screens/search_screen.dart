@@ -9,6 +9,7 @@ import 'package:flick/core/constants/app_constants.dart';
 import 'package:flick/core/theme/app_colors.dart';
 import 'package:flick/core/theme/adaptive_color_provider.dart';
 import 'package:flick/data/repositories/song_repository.dart';
+import 'package:flick/features/library/widgets/library_source_selector.dart';
 import 'package:flick/models/nav_bar_config.dart';
 import 'package:flick/models/song.dart';
 import 'package:flick/providers/providers.dart';
@@ -146,6 +147,13 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                     onClear: _clearSearch,
                   ),
                 ),
+              ),
+            ),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: LibrarySourceSelector(),
               ),
             ),
             // Poweramp-style horizontal chip shelf.
@@ -428,10 +436,11 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             itemCount: visible.length,
             itemBuilder: (c, i) {
               final entry = visible[i];
+              final name = _displaySearchGroupName(entry.key);
               return _ArtistTile(
-                name: entry.key,
+                name: name,
                 songs: entry.value,
-                onTap: () => _openArtist(context, entry.key, entry.value),
+                onTap: () => _openArtist(context, name, entry.value),
               );
             },
           ),
@@ -475,11 +484,12 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             itemCount: visible.length,
             itemBuilder: (c, i) {
               final entry = visible[i];
+              final name = _displaySearchGroupName(entry.key);
               return _ArtistTile(
-                name: entry.key,
+                name: name,
                 songs: entry.value,
                 icon: LucideIcons.users,
-                onTap: () => _openArtist(context, entry.key, entry.value),
+                onTap: () => _openArtist(context, name, entry.value),
               );
             },
           ),
@@ -568,12 +578,19 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       final queueIndex = await notifier.addToQueue(song);
       await notifier.playFromQueueIndex(queueIndex);
     } else if (mode == 'library') {
-      final library = await _songRepository.getAllSongs();
+      final library = await _songRepository.getSongsForSource(
+        ref.read(librarySourceProvider),
+      );
       if (!mounted) return;
       await notifier.play(song, playlist: library);
     } else {
       await notifier.play(song, playlist: playlist);
     }
+  }
+
+  String _displaySearchGroupName(String key) {
+    final idx = key.indexOf('|');
+    return idx < 0 ? key : key.substring(idx + 1);
   }
 
   void _openArtist(BuildContext context, String name, List<Song> songs) {
