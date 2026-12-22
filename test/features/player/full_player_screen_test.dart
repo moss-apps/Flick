@@ -11,6 +11,7 @@ import 'package:flick/features/player/screens/full_player_screen.dart';
 import 'package:flick/features/player/widgets/adaptive_player_layout.dart';
 import 'package:flick/features/player/widgets/album_art_box.dart';
 import 'package:flick/features/player/widgets/ambient_background.dart';
+import 'package:flick/features/player/widgets/bit_perfect_capsule.dart';
 import 'package:flick/features/player/widgets/diffuse_wallpaper_background.dart';
 import 'package:flick/features/player/widgets/inline_lyrics_panel.dart';
 import 'package:flick/features/player/widgets/landscape_immersive_background.dart';
@@ -23,6 +24,8 @@ import 'package:flick/features/player/widgets/portrait_aperture_background.dart'
 import 'package:flick/features/player/widgets/song_stage_carousel.dart';
 import 'package:flick/features/player/widgets/waveform_seek_bar.dart';
 import 'package:flick/l10n/l10n.dart';
+import 'package:flick/models/audio_engine_type.dart';
+import 'package:flick/models/audio_output_diagnostics.dart';
 import 'package:flick/models/immersive_background_style.dart';
 import 'package:flick/models/player_action_button.dart';
 import 'package:flick/models/player_layout_profile.dart';
@@ -34,6 +37,7 @@ import 'package:flick/providers/connectivity_provider.dart';
 import 'package:flick/providers/equalizer_provider.dart';
 import 'package:flick/providers/onboarding_provider.dart';
 import 'package:flick/providers/progress_bar_style_provider.dart';
+import 'package:flick/providers/uac2_provider.dart';
 import 'package:flick/services/diffuse_wallpaper_service.dart';
 import 'package:flick/services/player_service.dart';
 import 'package:flick/services/widget_sync_service.dart';
@@ -60,6 +64,40 @@ class _OfflineConnectivity extends ConnectivityNotifier {
   @override
   ConnectivityStatus build() => ConnectivityStatus.offline;
 }
+
+const _verifiedUsbDiagnostics = AudioOutputDiagnostics(
+  selectedMode: AudioEngineType.usbDacExperimental,
+  initializedMode: AudioEngineType.usbDacExperimental,
+  detectedDap: false,
+  detectedDapBrand: null,
+  pathManagement: AudioPathManagement.directUsbExperimental,
+  outputStrategyLabel: 'Direct USB',
+  capabilityStateLabel: 'Direct USB',
+  backendDescription: 'Rust engine',
+  routeType: 'usb',
+  routeLabel: 'USB DAC',
+  outputDeviceLabel: 'DAC',
+  isMixerManaged: false,
+  audioFocusHeld: true,
+  directUsbRegistered: true,
+  usbInterfaceClaimed: true,
+  usbStreamStable: true,
+  trackSampleRate: 96000,
+  requestedOutputSampleRate: 96000,
+  reportedOutputSampleRate: 96000,
+  resamplerActive: false,
+  passthroughAllowed: true,
+  activeOutputSignature: null,
+  verificationReason: null,
+  fallbackReason: null,
+  capabilityFlags: AudioCapabilityFlags(
+    supportsExclusiveUsbOwnership: true,
+    supportsDirectSampleRateSwitching: true,
+    supportsVerifiedBitPerfect: true,
+    supportsAndroidManagedHighResOnly: false,
+    supportsInternalDapPathOnly: false,
+  ),
+);
 
 void main() {
   final binding = TestWidgetsFlutterBinding.ensureInitialized();
@@ -1202,6 +1240,232 @@ void main() {
       }
     });
   });
+
+  testWidgets(
+    'portrait aperture keeps immersive metadata clear of the Bit-Perfect capsule',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'player_screen_mode': 'immersive',
+        'progress_bar_style': 'line',
+        'album_animated_art': false,
+        'immersive_background_style': 'fluid',
+        'replace_album_with_bit_perfect_capsule': true,
+      });
+      const insets = FakeViewPadding(left: 12, top: 24, right: 4, bottom: 20);
+      const sizes = [
+        Size(320, 568),
+        Size(360, 640),
+        Size(360, 720),
+        Size(393, 873),
+        Size(500, 1100),
+      ];
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = sizes.first;
+      tester.view.padding = insets;
+      tester.view.viewPadding = insets;
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetPadding);
+      addTearDown(tester.view.resetViewPadding);
+      addTearDown(() => tester.platformDispatcher.textScaleFactorTestValue = 1);
+
+      await tester.runAsync(() async {
+        final cover = await _writeContrastCover(databaseDirectory!);
+        final player = PlayerService();
+        const song = Song(
+          id: 'aperture-capsule-track',
+          title: 'A very long portrait aperture track title that wraps',
+          artist: 'An artist with a long collaborator credit',
+          album: 'A long album name for the capsule',
+          duration: Duration(minutes: 4),
+          fileType: 'FLAC',
+          sampleRate: 96000,
+        );
+        player.currentSongNotifier.value = Song(
+          id: song.id,
+          title: song.title,
+          artist: song.artist,
+          album: song.album,
+          duration: song.duration,
+          fileType: song.fileType,
+          sampleRate: song.sampleRate,
+          albumArt: cover,
+        );
+        try {
+          await tester.pumpWidget(
+            ProviderScope(
+              overrides: [
+                uac2BitPerfectIndicatorProvider.overrideWithValue(false),
+                audioOutputDiagnosticsProvider.overrideWithValue(
+                  _verifiedUsbDiagnostics,
+                ),
+              ],
+              child: const MaterialApp(
+                locale: kFallbackLocale,
+                localizationsDelegates: kAppLocalizationsDelegates,
+                home: FullPlayerScreen(),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          final screen = tester.element(find.byType(FullPlayerScreen));
+          final preferences = ProviderScope.containerOf(
+            screen,
+          ).read(appPreferencesProvider.notifier);
+          await preferences.loaded;
+
+          final aperture = find.byType(PortraitApertureBackground);
+          final artworkPanel = find.byKey(
+            PortraitApertureBackground.artworkPanelKey,
+          );
+          final lowerPanel = find.byKey(
+            PortraitApertureBackground.lowerPanelKey,
+          );
+          final title = find.text(song.title);
+          final artist = find.text(song.artist);
+
+          Future<void> expectApertureClear(String label) async {
+            await tester.pumpAndSettle();
+            expect(tester.takeException(), isNull, reason: label);
+            expect(aperture, findsOneWidget, reason: label);
+            final background = tester.widget<PortraitApertureBackground>(
+              aperture,
+            );
+            final metadataTop = background.metadataTop;
+            expect(metadataTop, isNotNull, reason: label);
+            final windowSize = MediaQuery.sizeOf(screen);
+            final geometry = PortraitApertureGeometry.resolve(
+              windowSize,
+              metadataTop: metadataTop,
+            );
+            final artworkRect = tester.getRect(artworkPanel);
+            final lowerRect = tester.getRect(lowerPanel);
+            expect(
+              artworkRect.height,
+              closeTo(geometry.artworkHeight, 0.01),
+              reason: label,
+            );
+            expect(
+              lowerRect.top,
+              closeTo(geometry.lowerPanelTop, 0.01),
+              reason: label,
+            );
+            expect(
+              artworkRect.width,
+              closeTo(windowSize.width, 0.01),
+              reason: label,
+            );
+            final titleRect = tester.getRect(title.first);
+            final artistRect = tester.getRect(artist.first);
+            expect(
+              metadataTop!,
+              lessThanOrEqualTo(titleRect.top + 0.5),
+              reason: label,
+            );
+            expect(
+              titleRect.top,
+              greaterThanOrEqualTo(artworkRect.bottom + 15.5),
+              reason: label,
+            );
+            expect(
+              artistRect.top,
+              greaterThanOrEqualTo(titleRect.bottom - 0.5),
+              reason: label,
+            );
+            final capsule = find.byType(BitPerfectCapsule);
+            if (capsule.evaluate().isNotEmpty) {
+              final capsuleRect = tester.getRect(capsule.first);
+              expect(
+                capsuleRect.top,
+                greaterThanOrEqualTo(artistRect.bottom - 0.5),
+                reason: label,
+              );
+            }
+            expect(find.byType(PlayerControls), findsOneWidget, reason: label);
+          }
+
+          for (final scale in [1.0, 1.5]) {
+            tester.platformDispatcher.textScaleFactorTestValue = scale;
+            for (final size in sizes) {
+              tester.view.physicalSize = size;
+              await expectApertureClear('capsule @ $size scale $scale');
+            }
+          }
+
+          tester.view.physicalSize = const Size(360, 720);
+          tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+          await tester.pumpAndSettle();
+          expect(find.byType(BitPerfectCapsule), findsOneWidget);
+
+          final adjustedProfile =
+              PlayerLayoutProfile.defaultsFor(
+                PlayerScreenMode.immersive,
+              ).copyWith(
+                textVerticalOffset: -24,
+                actionsTopSpacing: 8,
+                bottomSpacing: 16,
+              );
+          await preferences.setPlayerLayoutProfile(
+            PlayerScreenMode.immersive,
+            PlayerLayoutOrientation.portrait,
+            adjustedProfile,
+          );
+          await expectApertureClear('custom spacing with capsule');
+
+          await preferences.setReplaceAlbumWithBitPerfectCapsule(false);
+          await expectApertureClear('capsule hidden');
+          expect(find.byType(BitPerfectCapsule), findsNothing);
+
+          await preferences.setReplaceAlbumWithBitPerfectCapsule(true);
+          await expectApertureClear('capsule restored');
+
+          final windowSize = MediaQuery.sizeOf(screen);
+          final background = tester.widget<PortraitApertureBackground>(
+            aperture,
+          );
+          final expectedGeometry = PortraitApertureGeometry.resolve(
+            windowSize,
+            metadataTop: background.metadataTop,
+          );
+          expect(
+            expectedGeometry.curveDepth,
+            lessThan(windowSize.height * 0.08),
+          );
+
+          final artworkTap = Offset(windowSize.width / 2, 120);
+          await tester.tapAt(artworkTap);
+          await Future<void>.delayed(const Duration(milliseconds: 150));
+          await tester.pump();
+          expect(find.byType(PortraitArtworkFlight), findsOneWidget);
+          final expandFlight = tester.widget<PortraitArtworkFlight>(
+            find.byType(PortraitArtworkFlight),
+          );
+          expect(expandFlight.from, expectedGeometry.artworkRect);
+          expect(expandFlight.curveDepth, expectedGeometry.curveDepth);
+          await tester.pumpAndSettle();
+          expect(find.byType(PortraitArtworkFlight), findsNothing);
+          expect(find.byType(PlayerControls), findsNothing);
+          expect(aperture, findsNothing);
+
+          await tester.tapAt(artworkTap);
+          await tester.pump();
+          expect(find.byType(PortraitArtworkFlight), findsOneWidget);
+          final collapseFlight = tester.widget<PortraitArtworkFlight>(
+            find.byType(PortraitArtworkFlight),
+          );
+          expect(collapseFlight.to, expectedGeometry.artworkRect);
+          expect(collapseFlight.curveDepth, expectedGeometry.curveDepth);
+          await tester.pumpAndSettle();
+          expect(find.byType(PortraitArtworkFlight), findsNothing);
+          await expectApertureClear('after collapse');
+        } finally {
+          await tester.pumpWidget(const SizedBox.shrink());
+          player.currentSongNotifier.value = null;
+        }
+      });
+    },
+  );
 
   testWidgets(
     'landscape immersive artwork expands while fluid background taps do not',
