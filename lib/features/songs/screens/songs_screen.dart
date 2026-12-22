@@ -25,6 +25,7 @@ import 'package:flick/features/songs/widgets/song_fast_index_overlay.dart';
 import 'package:flick/features/songs/widgets/song_actions_bottom_sheet.dart';
 import 'package:flick/features/songs/widgets/sort_filter_bottom_sheet.dart';
 import 'package:flick/features/onboarding/tutorial_targets.dart';
+import 'package:flick/features/library/widgets/library_source_selector.dart';
 import 'package:flick/data/repositories/song_repository.dart';
 import 'package:flick/features/albums/screens/album_detail_screen.dart';
 import 'package:flick/features/settings/screens/casting_settings_screen.dart';
@@ -79,8 +80,6 @@ class _SongsScreenState extends ConsumerState<SongsScreen>
   static const int _defaultAlbumGridPageSize = 8;
   static const int _minAlbumGridPageSize = 1;
   static const int _maxAlbumGridPageSize = 30;
-  static const int _listPageSize = 50;
-  static const double _listLoadMoreThreshold = 320;
   static const double _minAlbumGridScale = 0.5;
   static const double _maxAlbumGridScale = 3.0;
   static const int _minAlbumGridColumns = 1;
@@ -103,8 +102,6 @@ class _SongsScreenState extends ConsumerState<SongsScreen>
   int _totalAlbumCount = 0;
   String _albumPaginationSignature = '';
   bool _wasInAlbumMode = false;
-  int _visibleListCount = _listPageSize;
-  String _listPaginationSignature = '';
   bool _selectionMode = false;
   final Set<String> _selectedIds = {};
   _AlbumGridSortOption _albumSortOption = _AlbumGridSortOption.name;
@@ -191,6 +188,12 @@ class _SongsScreenState extends ConsumerState<SongsScreen>
                 ),
         ),
 
+        if (!_selectionMode)
+          const Padding(
+            padding: EdgeInsets.only(bottom: AppConstants.spacingSm),
+            child: LibrarySourceSelector(),
+          ),
+
         // Search Bar (hidden when Search tab is in the nav bar)
         if (!searchInNavBar) ...[
           Padding(
@@ -270,12 +273,6 @@ class _SongsScreenState extends ConsumerState<SongsScreen>
 
         if (!isAlbumMode) {
           _wasInAlbumMode = false;
-          final sig =
-              '${songs.length}:${songs.isNotEmpty ? songs.first.id : ''}';
-          if (sig != _listPaginationSignature) {
-            _listPaginationSignature = sig;
-            _resetListPagination();
-          }
         }
 
         if (songs.isEmpty && _searchQuery.isEmpty) {
@@ -600,7 +597,7 @@ class _SongsScreenState extends ConsumerState<SongsScreen>
               0,
               bottomPadding,
             ),
-            itemCount: _visibleListCount,
+            itemCount: songs.length,
             itemBuilder: (context, index) {
               if (index >= songs.length) return const SizedBox.shrink();
               final song = songs[index];
@@ -978,7 +975,10 @@ class _SongsScreenState extends ConsumerState<SongsScreen>
 
     switch (sortOption) {
       case SongSortOption.albumArtist:
-        text = song.albumArtist ?? song.artist;
+        final albumArtist = song.albumArtist?.trim();
+        text = albumArtist != null && albumArtist.isNotEmpty
+            ? albumArtist
+            : song.artist;
       case SongSortOption.artist:
         text = song.artist;
       case SongSortOption.title:
@@ -1233,11 +1233,6 @@ class _SongsScreenState extends ConsumerState<SongsScreen>
 
   void _onListScroll() {
     _showFastIndexOverlay();
-    if (!_listScrollController.hasClients) return;
-    final position = _listScrollController.position;
-    if (position.pixels >= position.maxScrollExtent - _listLoadMoreThreshold) {
-      _loadMoreListSongs();
-    }
   }
 
   void _onAlbumGridScroll() {}
@@ -1355,28 +1350,6 @@ class _SongsScreenState extends ConsumerState<SongsScreen>
         _totalAlbumCount,
       );
     });
-  }
-
-  void _loadMoreListSongs() {
-    if (!mounted || _visibleListCount >= _cachedDisplaySongs.length) {
-      return;
-    }
-    setState(() {
-      _visibleListCount = min(
-        _visibleListCount + _listPageSize,
-        _cachedDisplaySongs.length,
-      );
-    });
-  }
-
-  void _resetListPagination() {
-    final target = _listPageSize;
-    if (_visibleListCount != target ||
-        _visibleListCount > _cachedDisplaySongs.length) {
-      _visibleListCount = _cachedDisplaySongs.length < target
-          ? _cachedDisplaySongs.length
-          : target;
-    }
   }
 
   Future<void> _playSongAndOpenPlayer({

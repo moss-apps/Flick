@@ -19,13 +19,14 @@ void main() {
     fileType: 'FLAC',
   );
 
-  Widget host([String? cover]) {
+  Widget host([String? cover, double? metadataTop]) {
     return MaterialApp(
       home: Scaffold(
         body: PortraitApertureBackground(
           song: cover == null ? song : song.copyWith(albumArt: cover),
           albumColor: const Color(0xFF3A7BD5),
           backgroundBlend: 0.8,
+          metadataTop: metadataTop,
         ),
       ),
     );
@@ -90,6 +91,90 @@ void main() {
       isFalse,
     );
   });
+
+  test(
+    'metadata clearance shortens the curve without moving the fluid field',
+    () {
+      const size = Size(500, 1100);
+      final defaultValue = PortraitApertureGeometry.resolve(size);
+      expect(defaultValue.artworkHeight, closeTo(638, 0.01));
+      expect(defaultValue.lowerPanelTop, closeTo(550, 0.01));
+      expect(defaultValue.curveDepth, closeTo(88, 0.01));
+
+      final constrained = PortraitApertureGeometry.resolve(
+        size,
+        metadataTop: 600,
+      );
+      expect(constrained.artworkHeight, 584);
+      expect(constrained.lowerPanelTop, 550);
+      expect(constrained.curveDepth, 34);
+      expect(constrained.artworkRect, const Rect.fromLTWH(0, 0, 500, 584));
+      expect(constrained.containsArtwork(const Offset(250, 583)), isTrue);
+      expect(constrained.containsArtwork(const Offset(250, 585)), isFalse);
+      expect(constrained.containsArtwork(const Offset(2, 549)), isTrue);
+      expect(constrained.containsArtwork(const Offset(2, 556)), isFalse);
+      expect(
+        PortraitApertureBackground.isArtworkTap(
+          size,
+          const Offset(250, 583),
+          metadataTop: 600,
+        ),
+        isTrue,
+      );
+      expect(
+        PortraitApertureBackground.isArtworkTap(
+          size,
+          const Offset(250, 600),
+          metadataTop: 600,
+        ),
+        isFalse,
+      );
+
+      final tight = PortraitApertureGeometry.resolve(size, metadataTop: 500);
+      expect(tight.artworkHeight, 484);
+      expect(tight.lowerPanelTop, 484);
+      expect(tight.curveDepth, 0);
+    },
+  );
+
+  testWidgets(
+    'metadata top resizes the artwork while preserving lower fluid texture',
+    (tester) async {
+      tester.view.devicePixelRatio = 3;
+      tester.view.physicalSize = const Size(1500, 3300);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+
+      final messenger = tester.binding.defaultBinaryMessenger;
+      const channel = DiffuseWallpaperService.channel;
+      final calls = <MethodCall>[];
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        calls.add(call);
+        return call.method == 'start' ? true : null;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+      await tester.pumpWidget(host(null, 600));
+      await tester.pumpAndSettle();
+
+      final artwork = find.byKey(PortraitApertureBackground.artworkPanelKey);
+      final lowerPanel = find.byKey(PortraitApertureBackground.lowerPanelKey);
+      expect(tester.getSize(artwork).height, closeTo(584, 0.01));
+      expect(tester.getTopLeft(lowerPanel).dy, closeTo(550, 0.01));
+      expect(tester.getSize(lowerPanel).height, closeTo(550, 0.01));
+      expect(calls, hasLength(1));
+      expect(calls.single.arguments['width'], 382);
+      expect(calls.single.arguments['height'], 420);
+
+      await tester.pumpWidget(host(null, 610));
+      await tester.pumpAndSettle();
+
+      expect(tester.getSize(artwork).height, closeTo(594, 0.01));
+      expect(tester.getTopLeft(lowerPanel).dy, closeTo(550, 0.01));
+      expect(tester.getSize(lowerPanel).height, closeTo(550, 0.01));
+      expect(calls, hasLength(1));
+    },
+  );
 
   testWidgets('zoomed covers fill the aperture without distortion', (
     tester,

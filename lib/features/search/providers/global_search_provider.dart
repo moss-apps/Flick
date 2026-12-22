@@ -5,6 +5,7 @@ import 'package:flick/models/playlist.dart';
 import 'package:flick/models/song.dart';
 import 'package:flick/providers/artist_separation_provider.dart';
 import 'package:flick/providers/playlist_provider.dart';
+import 'package:flick/providers/library_source_provider.dart';
 import 'package:flick/providers/songs_provider.dart';
 import '../models/global_search_results.dart';
 import 'package:flick/l10n/l10n.dart';
@@ -19,7 +20,8 @@ final globalSearchResultsProvider =
   ref.watch(artistSeparationSettingsProvider);
   ref.watch(libraryChangeRevisionProvider);
   final repo = ref.watch(songRepositoryProvider);
-  final allSongs = await repo.getAllSongs();
+  final source = ref.watch(librarySourceProvider);
+  final allSongs = await repo.getSongsForSource(source);
 
   // Playlists – via service provider.
   List<Playlist> allPlaylists = const [];
@@ -38,57 +40,47 @@ final globalSearchResultsProvider =
       .toList()
     ..sort((a, b) => compareCaseInsensitive(a.title, b.title));
 
-  // --- Artists: distinct artist names where artist contains ---
-  final artists = SongRepository.groupSongsByArtist(allSongs).entries
-    .where((entry) => entry.key.toLowerCase().contains(lower))
-    .toList()
-    ..sort((a, b) => compareCaseInsensitive(a.key, b.key));
+  // --- Artists: distinct source-aware artist groups where name contains ---
+  final artists = SongRepository.groupSongsByArtistSource(allSongs)
+      .where((group) => group.name.toLowerCase().contains(lower))
+      .map((group) => MapEntry(group.key, group.songs))
+      .toList()
+    ..sort((a, b) => compareCaseInsensitive(
+          a.key.substring(a.key.indexOf('|') + 1),
+          b.key.substring(b.key.indexOf('|') + 1),
+        ));
 
-  // --- Album Artists: distinct resolved albumArtist ---
+  // --- Album Artists: distinct resolved albumArtist per source ---
   final albumArtistMap = <String, List<Song>>{};
+  final albumArtistNames = <String, String>{};
   for (final s in allSongs) {
     final resolved = SongRepository.albumArtistForSong(s);
     if (!resolved.toLowerCase().contains(lower)) continue;
-    albumArtistMap.putIfAbsent(resolved, () => []).add(s);
+    final key = s.sourceIdentity == 'local'
+        ? resolved
+        : '${s.sourceIdentity}|$resolved';
+    albumArtistNames[key] = resolved;
+    albumArtistMap.putIfAbsent(key, () => []).add(s);
   }
   for (final list in albumArtistMap.values) {
     list.sort((a, b) => compareCaseInsensitive(a.title, b.title));
   }
   final albumArtists = albumArtistMap.entries.toList()
-    ..sort((a, b) => compareCaseInsensitive(a.key, b.key));
+    ..sort((a, b) => compareCaseInsensitive(
+          albumArtistNames[a.key] ?? a.key,
+          albumArtistNames[b.key] ?? b.key,
+        ));
 
-  // --- Albums: grouped AlbumGroup where albumName contains ---
-  final albumGroupsRaw = <String, List<Song>>{};
-  final albumNames = <String, String>{};
-  final albumArtistsByKey = <String, Set<String>>{};
-  for (final s in allSongs) {
-    final albumName = s.album?.trim().isNotEmpty == true
-        ? s.album!.trim()
-        : l10n.unknownAlbum;
-    if (!albumName.toLowerCase().contains(lower)) continue;
-    final key = albumName;
-    albumGroupsRaw.putIfAbsent(key, () => []).add(s);
-    albumNames[key] = albumName;
-    albumArtistsByKey
-        .putIfAbsent(key, () => <String>{})
-        .add(SongRepository.albumArtistForSong(s));
-  }
-  final albums = albumGroupsRaw.entries.map((entry) {
-    final list = List<Song>.from(entry.value)..sort(_compareAlbumSongs);
-    return AlbumGroup(
-      key: entry.key,
-      albumName: albumNames[entry.key] ?? l10n.unknownAlbum,
-      albumArtist: SongRepository.resolveGroupArtist(
-        albumArtistsByKey[entry.key] ?? const {},
-      ),
-      songs: list,
-      releaseYear: SongRepository.releaseYearForSongs(list),
-    );
-  }).toList()
+  // --- Albums: source-aware grouped AlbumGroups where albumName contains ---
+  final albums = SongRepository.groupAlbumSongs(allSongs)
+      .where((album) => album.albumName.toLowerCase().contains(lower))
+      .toList()
     ..sort((a, b) {
       final c = compareCaseInsensitive(a.albumArtist, b.albumArtist);
       if (c != 0) return c;
-      return compareCaseInsensitive(a.albumName, b.albumName);
+      final n = compareCaseInsensitive(a.albumName, b.albumName);
+      if (n != 0) return n;
+      return compareCaseInsensitive(a.sourceIdentity, b.sourceIdentity);
     });
 
   // --- Folders: FolderGroup where folder display name contains ---
@@ -162,20 +154,3 @@ final globalSearchResultsProvider =
   );
 });
 
-int _compareAlbumSongs(Song a, Song b) {
-  final discA = (a.discNumber != null && a.discNumber! > 0) ? a.discNumber! : 1;
-  final discB = (b.discNumber != null && b.discNumber! > 0) ? b.discNumber! : 1;
-  final discCmp = discA.compareTo(discB);
-  if (discCmp != 0) return discCmp;
-  final trackA = (a.trackNumber != null && a.trackNumber! > 0) ? a.trackNumber : null;
-  final trackB = (b.trackNumber != null && b.trackNumber! > 0) ? b.trackNumber : null;
-  if (trackA != null && trackB != null) {
-    final c = trackA.compareTo(trackB);
-    if (c != 0) return c;
-  } else if (trackA != null || trackB != null) {
-    return trackA != null ? -1 : 1;
-  }
-  final t = compareCaseInsensitive(a.title, b.title);
-  if (t != 0) return t;
-  return compareCaseInsensitive(a.artist, b.artist);
-}

@@ -11106,4 +11106,73 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get networkSmbNoShares => '共有が見つかりません';
+
+  @override
+  String get unknownGenre => '不明なジャンル';
+
+  @override
+  String get librarySource => 'ソース';
+
+  @override
+  String get librarySourceAllMusic => 'すべての音楽';
+
+  @override
+  String get librarySourceOnDevice => 'このデバイス上';
+
+  @override
+  String get librarySourceServers => 'サーバー';
+
+  @override
+  String get librarySourceBrowseServer => 'サーバーを閲覧';
+
+  @override
+  String get librarySourceManageSources => 'ネットワークソースを管理';
+
+  @override
+  String get librarySourceSyncedServer => '同期済みサーバー';
+
+  @override
+  String get genreBrowserTitle => 'ジャンル';
+
+  @override
+  String get networkBrowseSyncedLibrary => '同期済みライブラリ';
+
+  @override
+  String get networkBrowseOnServer => 'サーバー上';
+
+  @override
+  String get networkBrowseChooseSync => '同期する項目を選択';
+
+  @override
+  String get networkBrowseScopeTitle => '同期する項目を選択';
+
+  @override
+  String get networkBrowseScopeEntire => 'サーバー全体';
+
+  @override
+  String get networkBrowseScopeSelected => '選択したライブラリとフォルダー';
+
+  @override
+  String get networkBrowseScopeHint =>
+      '選択解除した音楽は次回の正常な同期後に非表示になります。編集内容とプレイリストは保持されます。';
+
+  @override
+  String get networkBrowseSaveScope => '保存して同期';
+
+  @override
+  String get networkBrowseLoadMore => 'さらに読み込む';
+
+  @override
+  String get networkBrowseUnsupported => 'このサーバーはリモート閲覧に対応していません。';
+
+  @override
+  String get networkBrowseOpenFailed => 'サーバーからこのフォルダーを読み込めませんでした。';
+
+  @override
+  String get networkBrowseSyncNow => '今すぐ同期';
+
+  @override
+  String networkBrowseSelectedRoots(Object count) {
+    return '$count 件選択';
+  }
 }

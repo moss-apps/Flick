@@ -85,115 +85,120 @@ const SongEntitySchema = CollectionSchema(
       name: r'hasLocalEdits',
       type: IsarType.bool,
     ),
-    r'lastModified': PropertySchema(
+    r'hiddenBySourceScope': PropertySchema(
       id: 20,
+      name: r'hiddenBySourceScope',
+      type: IsarType.bool,
+    ),
+    r'lastModified': PropertySchema(
+      id: 21,
       name: r'lastModified',
       type: IsarType.dateTime,
     ),
     r'mediaStoreUri': PropertySchema(
-      id: 21,
+      id: 22,
       name: r'mediaStoreUri',
       type: IsarType.string,
     ),
     r'metadataComplete': PropertySchema(
-      id: 22,
+      id: 23,
       name: r'metadataComplete',
       type: IsarType.bool,
     ),
     r'metadataFailureCount': PropertySchema(
-      id: 23,
+      id: 24,
       name: r'metadataFailureCount',
       type: IsarType.long,
     ),
     r'metadataInspection': PropertySchema(
-      id: 24,
+      id: 25,
       name: r'metadataInspection',
       type: IsarType.long,
     ),
     r'metadataLastAttempt': PropertySchema(
-      id: 25,
+      id: 26,
       name: r'metadataLastAttempt',
       type: IsarType.dateTime,
     ),
     r'metadataVersion': PropertySchema(
-      id: 26,
+      id: 27,
       name: r'metadataVersion',
       type: IsarType.long,
     ),
     r'nativeArtists': PropertySchema(
-      id: 27,
+      id: 28,
       name: r'nativeArtists',
       type: IsarType.stringList,
     ),
     r'readMode': PropertySchema(
-      id: 28,
+      id: 29,
       name: r'readMode',
       type: IsarType.string,
     ),
     r'relativeFolderPath': PropertySchema(
-      id: 29,
+      id: 30,
       name: r'relativeFolderPath',
       type: IsarType.string,
     ),
     r'remoteId': PropertySchema(
-      id: 30,
+      id: 31,
       name: r'remoteId',
       type: IsarType.string,
     ),
     r'remoteServerId': PropertySchema(
-      id: 31,
+      id: 32,
       name: r'remoteServerId',
       type: IsarType.long,
     ),
     r'replaygainAlbumGain': PropertySchema(
-      id: 32,
+      id: 33,
       name: r'replaygainAlbumGain',
       type: IsarType.double,
     ),
     r'replaygainAlbumPeak': PropertySchema(
-      id: 33,
+      id: 34,
       name: r'replaygainAlbumPeak',
       type: IsarType.double,
     ),
     r'replaygainTrackGain': PropertySchema(
-      id: 34,
+      id: 35,
       name: r'replaygainTrackGain',
       type: IsarType.double,
     ),
     r'replaygainTrackPeak': PropertySchema(
-      id: 35,
+      id: 36,
       name: r'replaygainTrackPeak',
       type: IsarType.double,
     ),
-    r'ripper': PropertySchema(id: 36, name: r'ripper', type: IsarType.string),
+    r'ripper': PropertySchema(id: 37, name: r'ripper', type: IsarType.string),
     r'sampleRate': PropertySchema(
-      id: 37,
+      id: 38,
       name: r'sampleRate',
       type: IsarType.long,
     ),
     r'sourceType': PropertySchema(
-      id: 38,
+      id: 39,
       name: r'sourceType',
       type: IsarType.string,
     ),
     r'startOffsetMs': PropertySchema(
-      id: 39,
+      id: 40,
       name: r'startOffsetMs',
       type: IsarType.long,
     ),
-    r'testCrc': PropertySchema(id: 40, name: r'testCrc', type: IsarType.string),
-    r'title': PropertySchema(id: 41, name: r'title', type: IsarType.string),
+    r'testCrc': PropertySchema(id: 41, name: r'testCrc', type: IsarType.string),
+    r'title': PropertySchema(id: 42, name: r'title', type: IsarType.string),
     r'trackNumber': PropertySchema(
-      id: 42,
+      id: 43,
       name: r'trackNumber',
       type: IsarType.long,
     ),
     r'trackTotal': PropertySchema(
-      id: 43,
+      id: 44,
       name: r'trackTotal',
       type: IsarType.long,
     ),
-    r'year': PropertySchema(id: 44, name: r'year', type: IsarType.long),
+    r'year': PropertySchema(id: 45, name: r'year', type: IsarType.long),
   },
 
   estimateSize: _songEntityEstimateSize,
@@ -494,31 +499,32 @@ void _songEntitySerialize(
   writer.writeString(offsets[17], object.folderUri);
   writer.writeString(offsets[18], object.genre);
   writer.writeBool(offsets[19], object.hasLocalEdits);
-  writer.writeDateTime(offsets[20], object.lastModified);
-  writer.writeString(offsets[21], object.mediaStoreUri);
-  writer.writeBool(offsets[22], object.metadataComplete);
-  writer.writeLong(offsets[23], object.metadataFailureCount);
-  writer.writeLong(offsets[24], object.metadataInspection);
-  writer.writeDateTime(offsets[25], object.metadataLastAttempt);
-  writer.writeLong(offsets[26], object.metadataVersion);
-  writer.writeStringList(offsets[27], object.nativeArtists);
-  writer.writeString(offsets[28], object.readMode);
-  writer.writeString(offsets[29], object.relativeFolderPath);
-  writer.writeString(offsets[30], object.remoteId);
-  writer.writeLong(offsets[31], object.remoteServerId);
-  writer.writeDouble(offsets[32], object.replaygainAlbumGain);
-  writer.writeDouble(offsets[33], object.replaygainAlbumPeak);
-  writer.writeDouble(offsets[34], object.replaygainTrackGain);
-  writer.writeDouble(offsets[35], object.replaygainTrackPeak);
-  writer.writeString(offsets[36], object.ripper);
-  writer.writeLong(offsets[37], object.sampleRate);
-  writer.writeString(offsets[38], object.sourceType);
-  writer.writeLong(offsets[39], object.startOffsetMs);
-  writer.writeString(offsets[40], object.testCrc);
-  writer.writeString(offsets[41], object.title);
-  writer.writeLong(offsets[42], object.trackNumber);
-  writer.writeLong(offsets[43], object.trackTotal);
-  writer.writeLong(offsets[44], object.year);
+  writer.writeBool(offsets[20], object.hiddenBySourceScope);
+  writer.writeDateTime(offsets[21], object.lastModified);
+  writer.writeString(offsets[22], object.mediaStoreUri);
+  writer.writeBool(offsets[23], object.metadataComplete);
+  writer.writeLong(offsets[24], object.metadataFailureCount);
+  writer.writeLong(offsets[25], object.metadataInspection);
+  writer.writeDateTime(offsets[26], object.metadataLastAttempt);
+  writer.writeLong(offsets[27], object.metadataVersion);
+  writer.writeStringList(offsets[28], object.nativeArtists);
+  writer.writeString(offsets[29], object.readMode);
+  writer.writeString(offsets[30], object.relativeFolderPath);
+  writer.writeString(offsets[31], object.remoteId);
+  writer.writeLong(offsets[32], object.remoteServerId);
+  writer.writeDouble(offsets[33], object.replaygainAlbumGain);
+  writer.writeDouble(offsets[34], object.replaygainAlbumPeak);
+  writer.writeDouble(offsets[35], object.replaygainTrackGain);
+  writer.writeDouble(offsets[36], object.replaygainTrackPeak);
+  writer.writeString(offsets[37], object.ripper);
+  writer.writeLong(offsets[38], object.sampleRate);
+  writer.writeString(offsets[39], object.sourceType);
+  writer.writeLong(offsets[40], object.startOffsetMs);
+  writer.writeString(offsets[41], object.testCrc);
+  writer.writeString(offsets[42], object.title);
+  writer.writeLong(offsets[43], object.trackNumber);
+  writer.writeLong(offsets[44], object.trackTotal);
+  writer.writeLong(offsets[45], object.year);
 }
 
 SongEntity _songEntityDeserialize(
@@ -548,32 +554,33 @@ SongEntity _songEntityDeserialize(
   object.folderUri = reader.readStringOrNull(offsets[17]);
   object.genre = reader.readStringOrNull(offsets[18]);
   object.hasLocalEdits = reader.readBool(offsets[19]);
+  object.hiddenBySourceScope = reader.readBool(offsets[20]);
   object.id = id;
-  object.lastModified = reader.readDateTimeOrNull(offsets[20]);
-  object.mediaStoreUri = reader.readStringOrNull(offsets[21]);
-  object.metadataComplete = reader.readBool(offsets[22]);
-  object.metadataFailureCount = reader.readLong(offsets[23]);
-  object.metadataInspection = reader.readLong(offsets[24]);
-  object.metadataLastAttempt = reader.readDateTimeOrNull(offsets[25]);
-  object.metadataVersion = reader.readLong(offsets[26]);
-  object.nativeArtists = reader.readStringList(offsets[27]);
-  object.readMode = reader.readStringOrNull(offsets[28]);
-  object.relativeFolderPath = reader.readStringOrNull(offsets[29]);
-  object.remoteId = reader.readStringOrNull(offsets[30]);
-  object.remoteServerId = reader.readLongOrNull(offsets[31]);
-  object.replaygainAlbumGain = reader.readDoubleOrNull(offsets[32]);
-  object.replaygainAlbumPeak = reader.readDoubleOrNull(offsets[33]);
-  object.replaygainTrackGain = reader.readDoubleOrNull(offsets[34]);
-  object.replaygainTrackPeak = reader.readDoubleOrNull(offsets[35]);
-  object.ripper = reader.readStringOrNull(offsets[36]);
-  object.sampleRate = reader.readLongOrNull(offsets[37]);
-  object.sourceType = reader.readStringOrNull(offsets[38]);
-  object.startOffsetMs = reader.readLongOrNull(offsets[39]);
-  object.testCrc = reader.readStringOrNull(offsets[40]);
-  object.title = reader.readString(offsets[41]);
-  object.trackNumber = reader.readLongOrNull(offsets[42]);
-  object.trackTotal = reader.readLongOrNull(offsets[43]);
-  object.year = reader.readLongOrNull(offsets[44]);
+  object.lastModified = reader.readDateTimeOrNull(offsets[21]);
+  object.mediaStoreUri = reader.readStringOrNull(offsets[22]);
+  object.metadataComplete = reader.readBool(offsets[23]);
+  object.metadataFailureCount = reader.readLong(offsets[24]);
+  object.metadataInspection = reader.readLong(offsets[25]);
+  object.metadataLastAttempt = reader.readDateTimeOrNull(offsets[26]);
+  object.metadataVersion = reader.readLong(offsets[27]);
+  object.nativeArtists = reader.readStringList(offsets[28]);
+  object.readMode = reader.readStringOrNull(offsets[29]);
+  object.relativeFolderPath = reader.readStringOrNull(offsets[30]);
+  object.remoteId = reader.readStringOrNull(offsets[31]);
+  object.remoteServerId = reader.readLongOrNull(offsets[32]);
+  object.replaygainAlbumGain = reader.readDoubleOrNull(offsets[33]);
+  object.replaygainAlbumPeak = reader.readDoubleOrNull(offsets[34]);
+  object.replaygainTrackGain = reader.readDoubleOrNull(offsets[35]);
+  object.replaygainTrackPeak = reader.readDoubleOrNull(offsets[36]);
+  object.ripper = reader.readStringOrNull(offsets[37]);
+  object.sampleRate = reader.readLongOrNull(offsets[38]);
+  object.sourceType = reader.readStringOrNull(offsets[39]);
+  object.startOffsetMs = reader.readLongOrNull(offsets[40]);
+  object.testCrc = reader.readStringOrNull(offsets[41]);
+  object.title = reader.readString(offsets[42]);
+  object.trackNumber = reader.readLongOrNull(offsets[43]);
+  object.trackTotal = reader.readLongOrNull(offsets[44]);
+  object.year = reader.readLongOrNull(offsets[45]);
   return object;
 }
 
@@ -625,31 +632,31 @@ P _songEntityDeserializeProp<P>(
     case 19:
       return (reader.readBool(offset)) as P;
     case 20:
-      return (reader.readDateTimeOrNull(offset)) as P;
-    case 21:
-      return (reader.readStringOrNull(offset)) as P;
-    case 22:
       return (reader.readBool(offset)) as P;
+    case 21:
+      return (reader.readDateTimeOrNull(offset)) as P;
+    case 22:
+      return (reader.readStringOrNull(offset)) as P;
     case 23:
-      return (reader.readLong(offset)) as P;
+      return (reader.readBool(offset)) as P;
     case 24:
       return (reader.readLong(offset)) as P;
     case 25:
-      return (reader.readDateTimeOrNull(offset)) as P;
-    case 26:
       return (reader.readLong(offset)) as P;
+    case 26:
+      return (reader.readDateTimeOrNull(offset)) as P;
     case 27:
-      return (reader.readStringList(offset)) as P;
+      return (reader.readLong(offset)) as P;
     case 28:
-      return (reader.readStringOrNull(offset)) as P;
+      return (reader.readStringList(offset)) as P;
     case 29:
       return (reader.readStringOrNull(offset)) as P;
     case 30:
       return (reader.readStringOrNull(offset)) as P;
     case 31:
-      return (reader.readLongOrNull(offset)) as P;
+      return (reader.readStringOrNull(offset)) as P;
     case 32:
-      return (reader.readDoubleOrNull(offset)) as P;
+      return (reader.readLongOrNull(offset)) as P;
     case 33:
       return (reader.readDoubleOrNull(offset)) as P;
     case 34:
@@ -657,22 +664,24 @@ P _songEntityDeserializeProp<P>(
     case 35:
       return (reader.readDoubleOrNull(offset)) as P;
     case 36:
-      return (reader.readStringOrNull(offset)) as P;
+      return (reader.readDoubleOrNull(offset)) as P;
     case 37:
-      return (reader.readLongOrNull(offset)) as P;
+      return (reader.readStringOrNull(offset)) as P;
     case 38:
-      return (reader.readStringOrNull(offset)) as P;
+      return (reader.readLongOrNull(offset)) as P;
     case 39:
-      return (reader.readLongOrNull(offset)) as P;
-    case 40:
       return (reader.readStringOrNull(offset)) as P;
-    case 41:
-      return (reader.readString(offset)) as P;
-    case 42:
+    case 40:
       return (reader.readLongOrNull(offset)) as P;
+    case 41:
+      return (reader.readStringOrNull(offset)) as P;
+    case 42:
+      return (reader.readString(offset)) as P;
     case 43:
       return (reader.readLongOrNull(offset)) as P;
     case 44:
+      return (reader.readLongOrNull(offset)) as P;
+    case 45:
       return (reader.readLongOrNull(offset)) as P;
     default:
       throw IsarError('Unknown property with id $propertyId');
@@ -4077,6 +4086,15 @@ extension SongEntityQueryFilter
     });
   }
 
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  hiddenBySourceScopeEqualTo(bool value) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'hiddenBySourceScope', value: value),
+      );
+    });
+  }
+
   QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition> idEqualTo(
     Id value,
   ) {
@@ -7016,6 +7034,20 @@ extension SongEntityQuerySortBy
     });
   }
 
+  QueryBuilder<SongEntity, SongEntity, QAfterSortBy>
+  sortByHiddenBySourceScope() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'hiddenBySourceScope', Sort.asc);
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterSortBy>
+  sortByHiddenBySourceScopeDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'hiddenBySourceScope', Sort.desc);
+    });
+  }
+
   QueryBuilder<SongEntity, SongEntity, QAfterSortBy> sortByLastModified() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'lastModified', Sort.asc);
@@ -7566,6 +7598,20 @@ extension SongEntityQuerySortThenBy
     });
   }
 
+  QueryBuilder<SongEntity, SongEntity, QAfterSortBy>
+  thenByHiddenBySourceScope() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'hiddenBySourceScope', Sort.asc);
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterSortBy>
+  thenByHiddenBySourceScopeDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'hiddenBySourceScope', Sort.desc);
+    });
+  }
+
   QueryBuilder<SongEntity, SongEntity, QAfterSortBy> thenById() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'id', Sort.asc);
@@ -8026,6 +8072,13 @@ extension SongEntityQueryWhereDistinct
     });
   }
 
+  QueryBuilder<SongEntity, SongEntity, QDistinct>
+  distinctByHiddenBySourceScope() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'hiddenBySourceScope');
+    });
+  }
+
   QueryBuilder<SongEntity, SongEntity, QDistinct> distinctByLastModified() {
     return QueryBuilder.apply(this, (query) {
       return query.addDistinctBy(r'lastModified');
@@ -8331,6 +8384,13 @@ extension SongEntityQueryProperty
   QueryBuilder<SongEntity, bool, QQueryOperations> hasLocalEditsProperty() {
     return QueryBuilder.apply(this, (query) {
       return query.addPropertyName(r'hasLocalEdits');
+    });
+  }
+
+  QueryBuilder<SongEntity, bool, QQueryOperations>
+  hiddenBySourceScopeProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'hiddenBySourceScope');
     });
   }
 

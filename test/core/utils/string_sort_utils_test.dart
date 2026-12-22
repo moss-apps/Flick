@@ -85,6 +85,19 @@ void main() {
       expect(sorted.map((s) => s.id).toList(), ['2', '3', '1']);
     });
 
+    test('albumArtist sort falls back to artist when albumArtist is blank', () {
+      final songs = [
+        _song('1', 't1', 'Zed', album: 'X', albumArtist: '   '),
+        _song('2', 't2', 'X', album: 'Y', albumArtist: 'Aphex Twin'),
+      ];
+      final sorted = SongsState.computeSortedSongs(
+        songs,
+        SongSortOption.albumArtist,
+        SongFileTypeFilter.all,
+      );
+      expect(sorted.map((s) => s.id).toList(), ['2', '1']);
+    });
+
     test('album sort is case-insensitive', () {
       final songs = [
         _song('1', 't1', 'X', album: 'omega'),

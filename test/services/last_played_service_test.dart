@@ -12,7 +12,7 @@ class _FakeSongRepository extends Fake implements SongRepository {
   final List<Song> songs;
 
   @override
-  Future<List<Song>> getAllSongs() async => songs;
+  Future<List<Song>> getAllSongs({bool includeHidden = false}) async => songs;
 }
 
 const _songA = Song(

@@ -160,6 +160,15 @@ class SongEntity {
   @Index()
   int? remoteServerId;
 
+  /// Hidden from normal library browsing because its folder/library is outside
+  /// the selected sync scope. The row, edits and playlist references are kept.
+  ///
+  /// Deliberately not indexed and never queried through an Isar bool filter:
+  /// Isar does not backfill a property added to a legacy collection, so an
+  /// index or filter would silently omit every pre-existing local song. Scope
+  /// visibility is applied in Dart after reading rows instead.
+  bool hiddenBySourceScope = false;
+
   /// Artist tag values read from the file. Null means they have not been read;
   /// an empty list means there are no values or the artist was edited locally.
   List<String>? nativeArtists;

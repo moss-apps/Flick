@@ -502,6 +502,9 @@ class _NetworkServerEditScreenState
       }
       return;
     } finally {
+      providers
+          .read(librarySourceProvider.notifier)
+          .handleServerRemoved(server.id);
       providers.invalidate(networkServersProvider);
       providers.invalidate(playlistsProvider);
       providers.invalidate(songsProvider);

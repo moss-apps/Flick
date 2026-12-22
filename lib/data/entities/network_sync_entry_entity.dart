@@ -20,4 +20,8 @@ class NetworkSyncEntryEntity {
   String? contentRevision;
 
   DateTime? observedAt;
+
+  /// Sync roots/libraries that contained this item during the last scan.
+  /// Empty for full-server observations or legacy rows.
+  List<String> rootIds = [];
 }

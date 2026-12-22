@@ -20,6 +20,7 @@ import '../network_sync/failure.dart';
 import '../network_sync/network_sync_models.dart';
 import '../playlist_service.dart';
 import 'network_credential_store.dart';
+import 'network_browse.dart';
 import 'network_endpoint_policy.dart';
 import 'network_source_service.dart';
 
@@ -28,7 +29,7 @@ import 'network_source_service.dart';
 /// Auth: Subsonic token auth, `t = md5(password + salt)`, `s = salt`.
 /// The `salt:md5hex` pair lives in Keystore-backed secure storage, so the
 /// plaintext password is never persisted or transmitted.
-class SubsonicService implements NetworkSourceService {
+class SubsonicService implements NetworkSourceService, NetworkBrowseService {
   SubsonicService._({
     http.Client? client,
     SongRepository? songRepository,
@@ -448,6 +449,147 @@ class SubsonicService implements NetworkSourceService {
     return ctx;
   }
 
+  @override
+  Future<NetworkBrowseCapabilities> browseCapabilities(
+    NetworkServerEntity server,
+  ) async => const NetworkBrowseCapabilities(
+    supportsRemoteBrowsing: true,
+    supportsSelectiveSync: true,
+    supportsFolderSelection: true,
+  );
+
+  static List<Map<String, dynamic>> _asMapList(dynamic raw) {
+    if (raw is! List) return const [];
+    return [
+      for (final item in raw)
+        if (item is Map) Map<String, dynamic>.from(item),
+    ];
+  }
+
+  @override
+  Future<NetworkBrowsePage> browse(
+    NetworkServerEntity server, {
+    String? parentId,
+    String? cursor,
+    int limit = 100,
+  }) async {
+    final offset = int.tryParse(cursor ?? '') ?? 0;
+    if (parentId == null || parentId.isEmpty) {
+      final payload = await _getJson(server, 'getMusicFolders');
+      final folders = _asMapList(
+        (payload['musicFolders'] as Map?)?['musicFolder'],
+      );
+      final items = <NetworkBrowseItem>[];
+      for (final folder in folders) {
+        final id = folder['id']?.toString();
+        if (id == null || id.isEmpty) continue;
+        final rootId = 'folder:$id';
+        items.add(NetworkBrowseItem(
+          id: rootId,
+          name: _nonEmpty(folder['name']) ?? id,
+          type: NetworkBrowseItemType.library,
+          canBrowse: true,
+          selectableRootId: rootId,
+        ));
+      }
+      final page = items.skip(offset).take(limit).toList();
+      final next = offset + page.length;
+      return NetworkBrowsePage(
+        items: page,
+        nextCursor: next < items.length ? '$next' : null,
+      );
+    }
+
+    if (parentId.startsWith('folder:')) {
+      final folderId = parentId.substring('folder:'.length);
+      final payload = await _getJson(server, 'getIndexes', extra: {
+        'musicFolderId': folderId,
+        'ifModifiedSince': '0',
+      });
+      final indexes = layoutAudioIndexes(payload) ?? const [];
+      final items = <NetworkBrowseItem>[];
+      for (final index in indexes) {
+        for (final artist in _asMapList(index['artist'])) {
+          final id = artist['id']?.toString();
+          if (id == null || id.isEmpty) continue;
+          items.add(NetworkBrowseItem(
+            id: 'artist:$id',
+            name: _nonEmpty(artist['name']) ?? id,
+            type: NetworkBrowseItemType.folder,
+            canBrowse: true,
+          ));
+        }
+      }
+      final page = items.skip(offset).take(limit).toList();
+      final next = offset + page.length;
+      return NetworkBrowsePage(
+        items: page,
+        nextCursor: next < items.length ? '$next' : null,
+      );
+    }
+
+    if (parentId.startsWith('artist:')) {
+      final artistId = parentId.substring('artist:'.length);
+      final payload = await _getJson(server, 'getArtist', extra: {'id': artistId});
+      final artist = payload['artist'];
+      final albums = artist is Map ? _asMapList(artist['album']) : const [];
+      final items = <NetworkBrowseItem>[];
+      for (final album in albums) {
+        final id = album['id']?.toString();
+        if (id == null || id.isEmpty) continue;
+        items.add(NetworkBrowseItem(
+          id: 'album:$id',
+          name: _nonEmpty(album['name']) ?? _nonEmpty(album['title']) ?? id,
+          type: NetworkBrowseItemType.album,
+          canBrowse: true,
+          artist: _nonEmpty(album['artist']),
+          artworkMarker: _nonEmpty(album['coverArt']),
+        ));
+      }
+      final page = items.skip(offset).take(limit).toList();
+      final next = offset + page.length;
+      return NetworkBrowsePage(
+        items: page,
+        nextCursor: next < items.length ? '$next' : null,
+      );
+    }
+
+    final albumId = parentId.startsWith('album:')
+        ? parentId.substring('album:'.length)
+        : parentId;
+    final payload = await _getJson(server, 'getAlbum', extra: {'id': albumId});
+    final album = payload['album'];
+    final songs = album is Map ? _asMapList(album['song']) : const [];
+    final items = <NetworkBrowseItem>[];
+    for (final song in songs) {
+      final id = song['id']?.toString();
+      if (id == null || id.isEmpty) continue;
+      items.add(NetworkBrowseItem(
+        id: 'track:$id',
+        name: _nonEmpty(song['title']) ?? id,
+        type: NetworkBrowseItemType.track,
+        artist: _nonEmpty(song['artist']),
+        album: _nonEmpty(song['album']),
+        durationMs: (_toInt(song['duration']) ?? 0) * 1000,
+        artworkMarker: _nonEmpty(song['coverArt']),
+      ));
+    }
+    final page = items.skip(offset).take(limit).toList();
+    final next = offset + page.length;
+    return NetworkBrowsePage(
+      items: page,
+      nextCursor: next < items.length ? '$next' : null,
+    );
+  }
+
+  static List<Map<String, dynamic>>? layoutAudioIndexes(
+    Map<String, dynamic> payload,
+  ) {
+    final indexes = payload['indexes'];
+    if (indexes is! Map) return null;
+    return _asMapList(indexes['index']);
+  }
+
   /// Pull the server library into the local DB as SongEntitys.
   ///
   /// Album pages are streamed incrementally and albums are fetched with a
@@ -462,146 +604,166 @@ class SubsonicService implements NetworkSourceService {
     NetworkSyncContext? context,
   }) async* {
     final ctx = _resolveContext(server, context);
-    final seenAlbumIds = <String>{};
-    var offset = 0;
     var totalAlbums = 0;
     var filesProcessed = 0;
     var songsFound = 0;
-    var stall = false;
 
     ctx.reportProgress(
       const NetworkSyncProgressUpdate(stage: NetworkSyncStage.authenticating),
     );
 
-    while (true) {
-      await ctx.checkCancelled();
-      ctx.reportProgress(
-        const NetworkSyncProgressUpdate(stage: NetworkSyncStage.discovering),
-      );
-      List<dynamic> rawAlbums;
-      try {
-        final payload = await ctx.runWithRetry(
-          () => _getJson(server, 'getAlbumList2', extra: {
-            'type': 'alphabeticalByName',
-            'size': '$_pageSize',
-            'offset': '$offset',
-          }),
-        );
-        final list = payload['albumList2'];
-        if (list is! Map) {
-          throw const NetworkSyncFailure(
-            NetworkSyncFailureCode.invalidResponse,
-          );
-        }
-        final raw = list['album'];
-        if (raw == null) {
-          rawAlbums = const [];
-        } else if (raw is List) {
-          rawAlbums = raw;
-        } else {
-          throw const NetworkSyncFailure(
-            NetworkSyncFailureCode.invalidResponse,
-          );
-        }
-      } catch (e) {
-        if (e is NetworkSyncCancelledException) rethrow;
-        if (offset == 0) rethrow;
-        ctx.markIncomplete(classifyNetworkSyncFailure(e, protocol: protocol));
-        break;
-      }
-      if (rawAlbums.isEmpty) break;
+    final selectedRoots = ctx.selectedRootIds;
+    final scopeTargets = <({String? rootId, String? musicFolderId})>[
+      if (selectedRoots == null || selectedRoots.isEmpty)
+        (rootId: null, musicFolderId: null)
+      else
+        for (final root in selectedRoots.toList()..sort())
+          (
+            rootId: root,
+            musicFolderId: root.startsWith('folder:')
+                ? root.substring('folder:'.length)
+                : root,
+          ),
+    ];
 
-      final albums = <_SubsonicAlbum>[];
-      for (final raw in rawAlbums) {
-        if (raw is! Map) {
-          ctx.markIncomplete(
-            const NetworkSyncFailure(NetworkSyncFailureCode.invalidResponse),
+    for (final scope in scopeTargets) {
+      final seenAlbumIds = <String>{};
+      var offset = 0;
+      var stall = false;
+      while (true) {
+        await ctx.checkCancelled();
+        ctx.reportProgress(
+          const NetworkSyncProgressUpdate(stage: NetworkSyncStage.discovering),
+        );
+        List<dynamic> rawAlbums;
+        try {
+          final payload = await ctx.runWithRetry(
+            () => _getJson(server, 'getAlbumList2', extra: {
+              'type': 'alphabeticalByName',
+              'size': '$_pageSize',
+              'offset': '$offset',
+              if (scope.musicFolderId != null)
+                'musicFolderId': scope.musicFolderId!,
+            }),
           );
-          continue;
-        }
-        final map = Map<String, dynamic>.from(raw);
-        final idValue = map['id'];
-        if (idValue is! String || idValue.trim().isEmpty) {
-          ctx.markIncomplete(
-            const NetworkSyncFailure(NetworkSyncFailureCode.invalidResponse),
-          );
-          continue;
-        }
-        if (!seenAlbumIds.add(idValue)) {
-          ctx.markIncomplete(
-            const NetworkSyncFailure(NetworkSyncFailureCode.invalidResponse),
-          );
-          stall = true;
+          final list = payload['albumList2'];
+          if (list is! Map) {
+            throw const NetworkSyncFailure(
+              NetworkSyncFailureCode.invalidResponse,
+            );
+          }
+          final raw = list['album'];
+          if (raw == null) {
+            rawAlbums = const [];
+          } else if (raw is List) {
+            rawAlbums = raw;
+          } else {
+            throw const NetworkSyncFailure(
+              NetworkSyncFailureCode.invalidResponse,
+            );
+          }
+        } catch (e) {
+          if (e is NetworkSyncCancelledException) rethrow;
+          if (offset == 0) rethrow;
+          ctx.markIncomplete(classifyNetworkSyncFailure(e, protocol: protocol));
           break;
         }
-        int? year;
-        try {
-          year = _toInt(map['year']);
-        } catch (_) {
-          ctx.markIncomplete(
-            const NetworkSyncFailure(NetworkSyncFailureCode.invalidResponse),
-          );
-        }
-        albums.add(
-          _SubsonicAlbum(
-            id: idValue,
-            name: _nonEmpty(map['name']) ??
-                _nonEmpty(map['album']) ??
-                _nonEmpty(map['title']) ??
-                '',
-            albumArtist: _nonEmpty(map['artist']) ??
-                _nonEmpty(map['displayArtist']) ??
-                _nonEmpty(map['albumArtist']),
-            coverArt: _nonEmpty(map['coverArt']),
-            year: year,
-          ),
-        );
-      }
-      totalAlbums += rawAlbums.length;
-      ctx.reportProgress(
-        NetworkSyncProgressUpdate(
-          stage: NetworkSyncStage.fetchingTracks,
-          totalItems: totalAlbums,
-        ),
-      );
+        if (rawAlbums.isEmpty) break;
 
-      const albumConcurrency = 4;
-      for (
-        var start = 0;
-        start < albums.length;
-        start += albumConcurrency
-      ) {
-        await ctx.checkCancelled();
-        final end = (start + albumConcurrency).clamp(0, albums.length);
-        final chunk = albums.sublist(start, end);
-        final results = await Future.wait(
-          chunk.map((album) => _syncAlbum(server, album, ctx)),
-        );
-        for (final result in results) {
-          filesProcessed++;
-          songsFound += result.songCount;
-          ctx.reportProgress(
-            NetworkSyncProgressUpdate(
-              stage: NetworkSyncStage.fetchingTracks,
-              currentItem: result.albumName,
-              songsFoundDelta: result.songCount,
-              itemsProcessedDelta: 1,
-              totalItems: totalAlbums,
+        final albums = <_SubsonicAlbum>[];
+        for (final raw in rawAlbums) {
+          if (raw is! Map) {
+            ctx.markIncomplete(
+              const NetworkSyncFailure(NetworkSyncFailureCode.invalidResponse),
+            );
+            continue;
+          }
+          final map = Map<String, dynamic>.from(raw);
+          final idValue = map['id'];
+          if (idValue is! String || idValue.trim().isEmpty) {
+            ctx.markIncomplete(
+              const NetworkSyncFailure(NetworkSyncFailureCode.invalidResponse),
+            );
+            continue;
+          }
+          if (!seenAlbumIds.add(idValue)) {
+            ctx.markIncomplete(
+              const NetworkSyncFailure(NetworkSyncFailureCode.invalidResponse),
+            );
+            stall = true;
+            break;
+          }
+          int? year;
+          try {
+            year = _toInt(map['year']);
+          } catch (_) {
+            ctx.markIncomplete(
+              const NetworkSyncFailure(NetworkSyncFailureCode.invalidResponse),
+            );
+          }
+          albums.add(
+            _SubsonicAlbum(
+              id: idValue,
+              name: _nonEmpty(map['name']) ??
+                  _nonEmpty(map['album']) ??
+                  _nonEmpty(map['title']) ??
+                  '',
+              albumArtist: _nonEmpty(map['artist']) ??
+                  _nonEmpty(map['displayArtist']) ??
+                  _nonEmpty(map['albumArtist']),
+              coverArt: _nonEmpty(map['coverArt']),
+              year: year,
             ),
           );
-          yield ScanProgress(
-            songsFound: songsFound,
-            totalFiles: totalAlbums,
-            filesProcessed: filesProcessed,
-            phase: 'Syncing ${server.label}',
-            currentFile: result.albumName,
-          );
         }
-      }
+        totalAlbums += rawAlbums.length;
+        ctx.reportProgress(
+          NetworkSyncProgressUpdate(
+            stage: NetworkSyncStage.fetchingTracks,
+            totalItems: totalAlbums,
+          ),
+        );
 
-      if (stall) break;
-      if (rawAlbums.length < _pageSize) break;
-      offset += rawAlbums.length;
+        const albumConcurrency = 4;
+        for (
+          var start = 0;
+          start < albums.length;
+          start += albumConcurrency
+        ) {
+          await ctx.checkCancelled();
+          final end = (start + albumConcurrency).clamp(0, albums.length);
+          final chunk = albums.sublist(start, end);
+          final results = await Future.wait(
+            chunk.map(
+              (album) => _syncAlbum(server, album, ctx, rootId: scope.rootId),
+            ),
+          );
+          for (final result in results) {
+            filesProcessed++;
+            songsFound += result.songCount;
+            ctx.reportProgress(
+              NetworkSyncProgressUpdate(
+                stage: NetworkSyncStage.fetchingTracks,
+                currentItem: result.albumName,
+                songsFoundDelta: result.songCount,
+                itemsProcessedDelta: 1,
+                totalItems: totalAlbums,
+              ),
+            );
+            yield ScanProgress(
+              songsFound: songsFound,
+              totalFiles: totalAlbums,
+              filesProcessed: filesProcessed,
+              phase: 'Syncing ${server.label}',
+              currentFile: result.albumName,
+            );
+          }
+        }
+
+        if (stall) break;
+        if (rawAlbums.length < _pageSize) break;
+        offset += rawAlbums.length;
+      }
     }
 
     await ctx.flushSongs();
@@ -631,12 +793,20 @@ class SubsonicService implements NetworkSourceService {
     if (!ctx.incomplete) {
       final hasUnobserved = await ctx.hasUnobservedExistingSongs();
       if (hasUnobserved) {
-        try {
-          final extraFound = await _syncLooseCoverage(server, ctx);
-          songsFound += extraFound;
-        } catch (e) {
-          if (e is NetworkSyncCancelledException) rethrow;
-          ctx.markIncomplete(classifyNetworkSyncFailure(e, protocol: protocol));
+        for (final scope in scopeTargets) {
+          if (ctx.incomplete) break;
+          try {
+            final extraFound = await _syncLooseCoverage(
+              server,
+              ctx,
+              musicFolderId: scope.musicFolderId,
+              rootId: scope.rootId,
+            );
+            songsFound += extraFound;
+          } catch (e) {
+            if (e is NetworkSyncCancelledException) rethrow;
+            ctx.markIncomplete(classifyNetworkSyncFailure(e, protocol: protocol));
+          }
         }
       }
     }
@@ -660,8 +830,9 @@ class SubsonicService implements NetworkSourceService {
   Future<_AlbumSyncResult> _syncAlbum(
     NetworkServerEntity server,
     _SubsonicAlbum album,
-    NetworkSyncContext ctx,
-  ) async {
+    NetworkSyncContext ctx, {
+    String? rootId,
+  }) async {
     try {
       await ctx.checkCancelled();
       final payload = await ctx.runWithRetry(
@@ -714,6 +885,7 @@ class SubsonicService implements NetworkSourceService {
             NetworkSongObservation(
               entity: entity,
               revision: entity.fileSize?.toString(),
+              rootId: rootId,
             ),
           );
         } catch (_) {
@@ -742,8 +914,10 @@ class SubsonicService implements NetworkSourceService {
 
   Future<int> _syncLooseCoverage(
     NetworkServerEntity server,
-    NetworkSyncContext ctx,
-  ) async {
+    NetworkSyncContext ctx, {
+    String? musicFolderId,
+    String? rootId,
+  }) async {
     final seen = <String>{};
     var offset = 0;
     var found = 0;
@@ -756,6 +930,7 @@ class SubsonicService implements NetworkSourceService {
           'songOffset': '$offset',
           'albumCount': '0',
           'artistCount': '0',
+          if (musicFolderId != null) 'musicFolderId': musicFolderId,
         }),
       );
       final result = payload['searchResult3'];
@@ -796,6 +971,7 @@ class SubsonicService implements NetworkSourceService {
             NetworkSongObservation(
               entity: entity,
               revision: entity.fileSize?.toString(),
+              rootId: rootId,
             ),
           );
         } catch (_) {

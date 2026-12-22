@@ -13,6 +13,9 @@ class _Repository implements SongRepository {
   Future<int> getSongCount() async => count;
 
   @override
+  Future<int> countSongsForSource(dynamic source) async => count;
+
+  @override
   Stream<void> watchSongs() => changes.stream;
 
   @override

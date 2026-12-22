@@ -11769,6 +11769,77 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get networkSmbNoShares => 'Walang nahanap na share';
+
+  @override
+  String get unknownGenre => 'Hindi kilalang genre';
+
+  @override
+  String get librarySource => 'Pinagmulan';
+
+  @override
+  String get librarySourceAllMusic => 'Lahat ng musika';
+
+  @override
+  String get librarySourceOnDevice => 'Sa device na ito';
+
+  @override
+  String get librarySourceServers => 'Mga server';
+
+  @override
+  String get librarySourceBrowseServer => 'I-browse ang server';
+
+  @override
+  String get librarySourceManageSources => 'Pamahalaan ang mga network source';
+
+  @override
+  String get librarySourceSyncedServer => 'Na-sync na server';
+
+  @override
+  String get genreBrowserTitle => 'Mga genre';
+
+  @override
+  String get networkBrowseSyncedLibrary => 'Na-sync na library';
+
+  @override
+  String get networkBrowseOnServer => 'Sa server';
+
+  @override
+  String get networkBrowseChooseSync => 'Piliin ang ise-sync';
+
+  @override
+  String get networkBrowseScopeTitle => 'Piliin ang ise-sync';
+
+  @override
+  String get networkBrowseScopeEntire => 'Buong server';
+
+  @override
+  String get networkBrowseScopeSelected => 'Mga piling library at folder';
+
+  @override
+  String get networkBrowseScopeHint =>
+      'Itatago ang mga hindi piniling musika pagkatapos ng susunod na matagumpay na sync. Mananatili ang iyong mga pag-edit at playlist.';
+
+  @override
+  String get networkBrowseSaveScope => 'I-save at i-sync';
+
+  @override
+  String get networkBrowseLoadMore => 'Mag-load pa';
+
+  @override
+  String get networkBrowseUnsupported =>
+      'Hindi sinusuportahan ng server na ito ang remote browsing.';
+
+  @override
+  String get networkBrowseOpenFailed =>
+      'Hindi ma-load ang folder na ito mula sa server.';
+
+  @override
+  String get networkBrowseSyncNow => 'I-sync ngayon';
+
+  @override
+  String networkBrowseSelectedRoots(Object count) {
+    return '$count ang napili';
+  }
 }
 
 /// The translations for Tagalog, using the Tagalog Baybayin Alibata script (`tl_Tglg`).

@@ -11782,4 +11782,76 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get networkSmbNoShares => 'No se encontraron recursos compartidos';
+
+  @override
+  String get unknownGenre => 'Género desconocido';
+
+  @override
+  String get librarySource => 'Fuente';
+
+  @override
+  String get librarySourceAllMusic => 'Toda la música';
+
+  @override
+  String get librarySourceOnDevice => 'En este dispositivo';
+
+  @override
+  String get librarySourceServers => 'Servidores';
+
+  @override
+  String get librarySourceBrowseServer => 'Explorar servidor';
+
+  @override
+  String get librarySourceManageSources => 'Administrar fuentes de red';
+
+  @override
+  String get librarySourceSyncedServer => 'Servidor sincronizado';
+
+  @override
+  String get genreBrowserTitle => 'Géneros';
+
+  @override
+  String get networkBrowseSyncedLibrary => 'Biblioteca sincronizada';
+
+  @override
+  String get networkBrowseOnServer => 'En el servidor';
+
+  @override
+  String get networkBrowseChooseSync => 'Elige qué sincronizar';
+
+  @override
+  String get networkBrowseScopeTitle => 'Elige qué sincronizar';
+
+  @override
+  String get networkBrowseScopeEntire => 'Todo el servidor';
+
+  @override
+  String get networkBrowseScopeSelected =>
+      'Bibliotecas y carpetas seleccionadas';
+
+  @override
+  String get networkBrowseScopeHint =>
+      'La música deseleccionada se ocultará tras la próxima sincronización correcta. Tus ediciones y listas se conservan.';
+
+  @override
+  String get networkBrowseSaveScope => 'Guardar y sincronizar';
+
+  @override
+  String get networkBrowseLoadMore => 'Cargar más';
+
+  @override
+  String get networkBrowseUnsupported =>
+      'Este servidor no admite la exploración remota.';
+
+  @override
+  String get networkBrowseOpenFailed =>
+      'No se pudo cargar esta carpeta desde el servidor.';
+
+  @override
+  String get networkBrowseSyncNow => 'Sincronizar ahora';
+
+  @override
+  String networkBrowseSelectedRoots(Object count) {
+    return '$count seleccionados';
+  }
 }

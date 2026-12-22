@@ -123,11 +123,21 @@ class NetworkSyncRunner {
         checkpoint.protocol == server.protocol &&
         checkpoint.configFingerprint == fingerprint &&
         checkpoint.complete;
+    final scope = await _repository.getScopeEntity(serverId);
+    final pendingScope = scope?.hasPendingScope ?? false;
+    final targetIsEntire = pendingScope
+        ? scope!.pendingIsEntire
+        : (scope?.activeIsEntire ?? true);
+    final targetRootIds = pendingScope
+        ? scope!.pendingRootIds
+        : (scope?.activeRootIds ?? const <String>[]);
     final effectiveMode = switch (requestedMode) {
       NetworkSyncMode.playlistsOnly => NetworkSyncMode.playlistsOnly,
       NetworkSyncMode.full => NetworkSyncMode.full,
       NetworkSyncMode.automatic || NetworkSyncMode.incremental =>
-        validCheckpoint ? NetworkSyncMode.incremental : NetworkSyncMode.full,
+        (validCheckpoint && !pendingScope)
+            ? NetworkSyncMode.incremental
+            : NetworkSyncMode.full,
     };
 
     final context = NetworkSyncContext(
@@ -137,6 +147,10 @@ class NetworkSyncRunner {
       initialCursor: validCheckpoint ? checkpoint.cursor : null,
       initialRevision: validCheckpoint ? checkpoint.revision : null,
       hasCompletedCheckpoint: validCheckpoint,
+      scopeTracking: effectiveMode != NetworkSyncMode.playlistsOnly,
+      scopeIsEntire: targetIsEntire,
+      scopeRootIds: List<String>.unmodifiable(targetRootIds),
+      scopeRevision: scope?.revision ?? 0,
       retryPolicy: _retryPolicy,
       hasUnobservedExistingSongsCallback: () =>
           _repository.hasUnobservedSongs(serverId, generation),

@@ -14,6 +14,7 @@ import 'package:flick/core/utils/string_sort_utils.dart';
 import 'package:flick/models/album_completeness.dart';
 import 'package:flick/features/albums/widgets/album_completeness_status.dart';
 import 'package:flick/models/song.dart';
+import 'package:flick/features/library/widgets/library_source_selector.dart';
 import 'package:flick/data/repositories/song_repository.dart';
 import 'package:flick/features/albums/screens/album_detail_screen.dart';
 import 'package:flick/features/player/widgets/ambient_background.dart';
@@ -84,7 +85,9 @@ class _AlbumsScreenState extends ConsumerState<AlbumsScreen> {
 
   Future<void> _loadAlbums() async {
     final generation = ++_loadGeneration;
-    final albums = await _songRepository.getAlbumGroups();
+    final albums = await _songRepository.getAlbumGroups(
+      source: ref.read(librarySourceProvider),
+    );
     if (!mounted || generation != _loadGeneration) return;
     setState(() {
       _albums = albums;
@@ -203,6 +206,12 @@ class _AlbumsScreenState extends ConsumerState<AlbumsScreen> {
     ref.listen(libraryChangeRevisionProvider, (previous, next) {
       if (next.hasValue) _loadAlbums();
     });
+    ref.listen(librarySourceProvider, (previous, next) {
+      if (previous != next) {
+        setState(() => _isLoading = true);
+        _loadAlbums();
+      }
+    });
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -217,6 +226,7 @@ class _AlbumsScreenState extends ConsumerState<AlbumsScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 _buildHeader(context),
+                const LibrarySourceSelector(),
                 Expanded(
                   child: _isLoading
                       ? _buildLoadingState()

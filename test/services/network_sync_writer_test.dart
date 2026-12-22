@@ -60,6 +60,7 @@ void main() {
         NetworkSyncJobEntitySchema,
         NetworkSyncCheckpointEntitySchema,
         NetworkSyncEntryEntitySchema,
+        NetworkSyncScopeEntitySchema,
         NetworkPlaylistEntitySchema,
       ],
       directory: tempDir.path,

@@ -1541,21 +1541,37 @@
     "description": "Compact player playback status badge for active resampling or DSD-to-PCM conversion"
   },
   "fileInfoLayout": "File info layout",
-  "@fileInfoLayout": {"description": "File info layout"},
+  "@fileInfoLayout": {
+    "description": "File info layout"
+  },
   "fileInfoStacked": "Stacked",
-  "@fileInfoStacked": {"description": "Stacked"},
+  "@fileInfoStacked": {
+    "description": "Stacked"
+  },
   "fileInfoStackedFlipped": "Stacked (flipped)",
-  "@fileInfoStackedFlipped": {"description": "Stacked (flipped)"},
+  "@fileInfoStackedFlipped": {
+    "description": "Stacked (flipped)"
+  },
   "fileInfoInline": "Inline",
-  "@fileInfoInline": {"description": "Inline"},
+  "@fileInfoInline": {
+    "description": "Inline"
+  },
   "fileBadgeSize": "Badge size",
-  "@fileBadgeSize": {"description": "Badge size"},
+  "@fileBadgeSize": {
+    "description": "Badge size"
+  },
   "formatBadge": "Format badge",
-  "@formatBadge": {"description": "Format badge"},
+  "@formatBadge": {
+    "description": "Format badge"
+  },
   "rateBadge": "Rate badge",
-  "@rateBadge": {"description": "Rate badge"},
+  "@rateBadge": {
+    "description": "Rate badge"
+  },
   "playbackStatusBadge": "Playback status",
-  "@playbackStatusBadge": {"description": "Playback status"},
+  "@playbackStatusBadge": {
+    "description": "Playback status"
+  },
   "bitPerfect2": "Bit-perfect mode",
   "@bitPerfect2": {
     "description": "lib/features/player/widgets/bit_perfect_indicator.dart:420"
@@ -13253,17 +13269,17 @@
   "excludedFolderPathUnavailable": "Could not resolve a folder path. Try another folder.",
   "scanIssueAutomaticPermission": "Flick needs access to audio files to find music automatically. Allow audio access, then retry.",
   "batterySaver": "Battery saver",
-    "batterySaverDescription": "Reduces motion and visual effects to save battery. Audio playback and output quality are unchanged.",
-    "batterySaverActiveStatus": "Battery saver is active",
-    "batterySaverInactiveStatus": "Battery saver is off",
-    "batterySaverSystemOn": "Android Battery Saver is on",
-    "batterySaverSystemOff": "Android Battery Saver is off",
-    "batterySaverFollowSystem": "Follow system default",
-    "batterySaverFollowSystemDescription": "Turn on automatically when Android Battery Saver turns on",
-    "batterySaverAlwaysOn": "Always on",
-    "batterySaverAlwaysOnDescription": "Use reduced effects whenever Flick is open",
-    "batterySaverOff": "Off",
-    "batterySaverOffDescription": "Keep all visual effects and animations",
+  "batterySaverDescription": "Reduces motion and visual effects to save battery. Audio playback and output quality are unchanged.",
+  "batterySaverActiveStatus": "Battery saver is active",
+  "batterySaverInactiveStatus": "Battery saver is off",
+  "batterySaverSystemOn": "Android Battery Saver is on",
+  "batterySaverSystemOff": "Android Battery Saver is off",
+  "batterySaverFollowSystem": "Follow system default",
+  "batterySaverFollowSystemDescription": "Turn on automatically when Android Battery Saver turns on",
+  "batterySaverAlwaysOn": "Always on",
+  "batterySaverAlwaysOnDescription": "Use reduced effects whenever Flick is open",
+  "batterySaverOff": "Off",
+  "batterySaverOffDescription": "Keep all visual effects and animations",
   "visualizerDisabledByBatterySaver": "Audio visualizer is off while battery saver is active.",
   "japaneseDraftDescription": "Japanese. Draft translation pending native-speaker review.",
   "@japaneseDraftDescription": {
@@ -13298,11 +13314,35 @@
   "networkSyncStageReconciling": "Updating library",
   "networkSyncStageFinalizing": "Finishing",
   "networkSyncProgressCount": "{done} / {total}",
-  "@networkSyncProgressCount": {"description": "Network sync UI text", "placeholders": {"done": {"type": "int"}, "total": {"type": "int"}}},
+  "@networkSyncProgressCount": {
+    "description": "Network sync UI text",
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "networkSyncSongsCount": "{count} songs",
-  "@networkSyncSongsCount": {"description": "Network sync UI text", "placeholders": {"count": {"type": "int"}}},
+  "@networkSyncSongsCount": {
+    "description": "Network sync UI text",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "networkSyncItemsProcessed": "{count} processed",
-  "@networkSyncItemsProcessed": {"description": "Network sync UI text", "placeholders": {"count": {"type": "int"}}},
+  "@networkSyncItemsProcessed": {
+    "description": "Network sync UI text",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "networkSyncModeAutomatic": "Automatic sync",
   "networkSyncModeFull": "Full sync",
   "networkSyncModeIncremental": "Incremental sync",
@@ -13355,5 +13395,27 @@
   "networkSmbNoFolders": "No subfolders here",
   "networkSmbParentFolder": "Up one level",
   "networkSmbBrowseFailed": "Could not load this folder.",
-  "networkSmbNoShares": "No shares found"
+  "networkSmbNoShares": "No shares found",
+  "unknownGenre": "Unknown genre",
+  "librarySource": "Source",
+  "librarySourceAllMusic": "All music",
+  "librarySourceOnDevice": "On this device",
+  "librarySourceServers": "Servers",
+  "librarySourceBrowseServer": "Browse server",
+  "librarySourceManageSources": "Manage network sources",
+  "librarySourceSyncedServer": "Synced server",
+  "genreBrowserTitle": "Genres",
+  "networkBrowseSyncedLibrary": "Synced library",
+  "networkBrowseOnServer": "On server",
+  "networkBrowseChooseSync": "Choose what to sync",
+  "networkBrowseScopeTitle": "Choose what to sync",
+  "networkBrowseScopeEntire": "Entire server",
+  "networkBrowseScopeSelected": "Selected libraries and folders",
+  "networkBrowseScopeHint": "Deselected music is hidden after the next successful sync. Your edits and playlists are kept.",
+  "networkBrowseSaveScope": "Save & Sync",
+  "networkBrowseLoadMore": "Load more",
+  "networkBrowseUnsupported": "This server does not support remote browsing.",
+  "networkBrowseOpenFailed": "Could not load this folder from the server.",
+  "networkBrowseSyncNow": "Sync now",
+  "networkBrowseSelectedRoots": "{count} selected"
 }

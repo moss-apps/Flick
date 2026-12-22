@@ -17,6 +17,7 @@ import '../network_sync/failure.dart';
 import '../network_sync/network_sync_models.dart';
 import 'network_credential_store.dart';
 import 'network_endpoint_policy.dart';
+import 'network_browse.dart';
 import 'network_source_service.dart';
 import 'package:flick/l10n/english_l10n.dart';
 
@@ -27,7 +28,7 @@ import 'package:flick/l10n/english_l10n.dart';
 /// lives in Keystore-backed secure storage; [NetworkServerEntity] only holds
 /// its opaque `credentialRef`. A password entered in Flick is part of the
 /// same endpoint-bound bundle so a dead token can be renewed on the next 401.
-class JellyfinService implements NetworkSourceService {
+class JellyfinService implements NetworkSourceService, NetworkBrowseService {
   JellyfinService._({
     http.Client? client,
     SongRepository? songRepository,
@@ -409,6 +410,124 @@ class JellyfinService implements NetworkSourceService {
     );
   }
 
+  @override
+  Future<NetworkBrowseCapabilities> browseCapabilities(
+    NetworkServerEntity server,
+  ) async => const NetworkBrowseCapabilities(
+    supportsRemoteBrowsing: true,
+    supportsSelectiveSync: true,
+    supportsFolderSelection: true,
+  );
+
+  @override
+  Future<NetworkBrowsePage> browse(
+    NetworkServerEntity server, {
+    String? parentId,
+    String? cursor,
+    int limit = 100,
+  }) async {
+    final creds = await _credsFor(server);
+    if (creds == null) {
+      throw NetworkCredentialException(l10n.credentialMissing(server.label));
+    }
+    final offset = int.tryParse(cursor ?? '') ?? 0;
+    if (parentId == null || parentId.isEmpty) {
+      final payload = await _getJson(
+        server,
+        '/Users/${creds.userId}/Views',
+        accessToken: creds.token,
+      );
+      final rawItems = payload['Items'];
+      final items = <NetworkBrowseItem>[];
+      if (rawItems is List) {
+        for (final raw in rawItems) {
+          if (raw is! Map) continue;
+          final map = Map<String, dynamic>.from(raw);
+          final id = map['Id']?.toString();
+          if (id == null || id.isEmpty) continue;
+          final collectionType = map['CollectionType']?.toString();
+          if (collectionType != null &&
+              collectionType != 'music' &&
+              collectionType != 'folders') {
+            continue;
+          }
+          items.add(NetworkBrowseItem(
+            id: id,
+            name: map['Name']?.toString() ?? id,
+            type: NetworkBrowseItemType.library,
+            canBrowse: true,
+            selectableRootId: id,
+          ));
+        }
+      }
+      final page = items.skip(offset).take(limit).toList();
+      final next = offset + page.length;
+      return NetworkBrowsePage(
+        items: page,
+        nextCursor: next < items.length ? '$next' : null,
+      );
+    }
+
+    final payload = await _getJson(
+      server,
+      '/Users/${creds.userId}/Items',
+      query: {
+        'ParentId': parentId,
+        'Recursive': 'false',
+        'IncludeItemTypes': 'Audio,MusicAlbum,Folder,CollectionFolder,MusicArtist',
+        'Fields': 'MediaSources,Genres,ProductionYear',
+        'SortBy': 'SortName',
+        'SortOrder': 'Ascending',
+        'StartIndex': '$offset',
+        'Limit': '$limit',
+      },
+      accessToken: creds.token,
+    );
+    final rawItems = payload['Items'];
+    final rawTotal = payload['TotalRecordCount'];
+    final items = <NetworkBrowseItem>[];
+    if (rawItems is List) {
+      for (final raw in rawItems) {
+        if (raw is! Map) continue;
+        final map = Map<String, dynamic>.from(raw);
+        final id = map['Id']?.toString();
+        if (id == null || id.isEmpty) continue;
+        final type = map['Type']?.toString();
+        final name = map['Name']?.toString() ?? id;
+        if (type == 'Audio') {
+          final ticks = _toInt(map['RunTimeTicks']);
+          items.add(NetworkBrowseItem(
+            id: id,
+            name: name,
+            type: NetworkBrowseItemType.track,
+            artist: map['Artists'] is List && (map['Artists'] as List).isNotEmpty
+                ? (map['Artists'] as List).first?.toString()
+                : map['AlbumArtist']?.toString(),
+            album: map['Album']?.toString(),
+            durationMs: ticks == null ? null : ticks ~/ 10000,
+            artworkMarker: id,
+          ));
+        } else {
+          items.add(NetworkBrowseItem(
+            id: id,
+            name: name,
+            type: type == 'MusicAlbum'
+                ? NetworkBrowseItemType.album
+                : NetworkBrowseItemType.folder,
+            canBrowse: true,
+            selectableRootId: id,
+          ));
+        }
+      }
+    }
+    final total = rawTotal is num ? rawTotal.toInt() : items.length;
+    final next = offset + items.length;
+    return NetworkBrowsePage(
+      items: items,
+      nextCursor: next < total ? '$next' : null,
+    );
+  }
+
   // --- Sync ---------------------------------------------------------------
 
   static const int _syncPageSize = 500;
@@ -429,169 +548,179 @@ class JellyfinService implements NetworkSourceService {
       const NetworkSyncProgressUpdate(stage: NetworkSyncStage.fetchingTracks),
     );
 
+    final selectedRoots = ctx.selectedRootIds;
+    final scopeTargets = <({String? rootId})>[
+      if (selectedRoots == null || selectedRoots.isEmpty)
+        (rootId: null)
+      else
+        for (final root in selectedRoots.toList()..sort()) (rootId: root),
+    ];
     var startIndex = 0;
     int? totalExpected;
     int itemsProcessed = 0;
     int songsFound = 0;
     var incompletePageBreak = false;
-    Set<String> previousPageIds = const {};
 
-    // Query every Audio item directly. Iterating MusicAlbum containers misses
-    // loose tracks (root-level files, singles) that Jellyfin indexes but never
-    // groups into an album entity — their AlbumId is null despite having tags.
-    while (totalExpected == null || startIndex < totalExpected) {
-      await ctx.checkCancelled();
-      final pageStart = startIndex;
-      final Map<String, dynamic> payload;
-      try {
-        payload = await ctx.runWithRetry(() async {
-          await ctx.checkCancelled();
-          return _getJson(
-            server,
-            '/Users/${creds.userId}/Items',
-            query: {
-              'Recursive': 'true',
-              'IncludeItemTypes': 'Audio',
-              'Fields': 'MediaSources,Genres,ProductionYear',
-              'SortBy': 'SortName',
-              'SortOrder': 'Ascending',
-              'StartIndex': '$pageStart',
-              'Limit': '$_syncPageSize',
-            },
-            accessToken: creds.token,
-          );
-        });
-      } on NetworkSyncCancelledException {
-        rethrow;
-      } catch (e) {
-        final failure = classifyNetworkSyncFailure(e);
-        if (pageStart == 0 ||
-            failure.code == NetworkSyncFailureCode.auth ||
-            failure.code == NetworkSyncFailureCode.permissionDenied) {
-          if (failure.code == NetworkSyncFailureCode.auth ||
-              failure.code == NetworkSyncFailureCode.permissionDenied) {
-            ctx.markIncomplete(failure);
-          }
+    for (final scope in scopeTargets) {
+      startIndex = 0;
+      totalExpected = null;
+      incompletePageBreak = false;
+      Set<String> previousPageIds = const {};
+      while (totalExpected == null || startIndex < totalExpected) {
+        await ctx.checkCancelled();
+        final pageStart = startIndex;
+        final Map<String, dynamic> payload;
+        try {
+          payload = await ctx.runWithRetry(() async {
+            await ctx.checkCancelled();
+            return _getJson(
+              server,
+              '/Users/${creds.userId}/Items',
+              query: {
+                'Recursive': 'true',
+                if (scope.rootId != null) 'ParentId': scope.rootId!,
+                'IncludeItemTypes': 'Audio',
+                'Fields': 'MediaSources,Genres,ProductionYear',
+                'SortBy': 'SortName',
+                'SortOrder': 'Ascending',
+                'StartIndex': '$pageStart',
+                'Limit': '$_syncPageSize',
+              },
+              accessToken: creds.token,
+            );
+          });
+        } on NetworkSyncCancelledException {
           rethrow;
+        } catch (e) {
+          final failure = classifyNetworkSyncFailure(e);
+          if (pageStart == 0 ||
+              failure.code == NetworkSyncFailureCode.auth ||
+              failure.code == NetworkSyncFailureCode.permissionDenied) {
+            if (failure.code == NetworkSyncFailureCode.auth ||
+                failure.code == NetworkSyncFailureCode.permissionDenied) {
+              ctx.markIncomplete(failure);
+            }
+            rethrow;
+          }
+          ctx.markIncomplete(failure);
+          incompletePageBreak = true;
+          break;
         }
-        ctx.markIncomplete(failure);
-        incompletePageBreak = true;
-        break;
-      }
 
-      final rawTotal = payload['TotalRecordCount'];
-      final rawItems = payload['Items'];
-      if (rawTotal is! num || rawItems is! List) {
-        const failure = NetworkSyncFailure(
-          NetworkSyncFailureCode.invalidResponse,
-        );
-        if (pageStart == 0) throw failure;
-        ctx.markIncomplete(failure);
-        incompletePageBreak = true;
-        break;
-      }
-      final total = rawTotal.toInt();
-      if (total < 0 || (totalExpected != null && total != totalExpected)) {
-        const failure = NetworkSyncFailure(
-          NetworkSyncFailureCode.invalidResponse,
-        );
-        if (pageStart == 0) throw failure;
-        ctx.markIncomplete(failure);
-        incompletePageBreak = true;
-        break;
-      }
-      totalExpected ??= total;
-      if (rawItems.isEmpty) {
-        if (startIndex < total) {
+        final rawTotal = payload['TotalRecordCount'];
+        final rawItems = payload['Items'];
+        if (rawTotal is! num || rawItems is! List) {
+          const failure = NetworkSyncFailure(
+            NetworkSyncFailureCode.invalidResponse,
+          );
+          if (pageStart == 0) throw failure;
+          ctx.markIncomplete(failure);
+          incompletePageBreak = true;
+          break;
+        }
+        final total = rawTotal.toInt();
+        if (total < 0 || (totalExpected != null && total != totalExpected)) {
+          const failure = NetworkSyncFailure(
+            NetworkSyncFailureCode.invalidResponse,
+          );
+          if (pageStart == 0) throw failure;
+          ctx.markIncomplete(failure);
+          incompletePageBreak = true;
+          break;
+        }
+        totalExpected ??= total;
+        if (rawItems.isEmpty) {
+          if (startIndex < total) {
+            ctx.markIncomplete(
+              const NetworkSyncFailure(
+                NetworkSyncFailureCode.incompleteTraversal,
+              ),
+            );
+            incompletePageBreak = true;
+          }
+          break;
+        }
+        if (rawItems.length > _syncPageSize ||
+            pageStart + rawItems.length > total + _syncPageSize) {
           ctx.markIncomplete(
-            const NetworkSyncFailure(
-              NetworkSyncFailureCode.incompleteTraversal,
-            ),
+            const NetworkSyncFailure(NetworkSyncFailureCode.invalidResponse),
           );
           incompletePageBreak = true;
+          break;
         }
-        break;
-      }
-      if (rawItems.length > _syncPageSize ||
-          pageStart + rawItems.length > total + _syncPageSize) {
-        ctx.markIncomplete(
-          const NetworkSyncFailure(NetworkSyncFailureCode.invalidResponse),
-        );
-        incompletePageBreak = true;
-        break;
-      }
 
-      final pageIds = <String>{};
-      final observations = <NetworkSongObservation>[];
-      var newIdsOnPage = 0;
-      var pageMalformed = false;
-      for (final raw in rawItems) {
-        await ctx.checkCancelled();
-        if (raw is! Map<String, dynamic>) {
-          pageMalformed = true;
-          continue;
+        final pageIds = <String>{};
+        final observations = <NetworkSongObservation>[];
+        var newIdsOnPage = 0;
+        var pageMalformed = false;
+        for (final raw in rawItems) {
+          await ctx.checkCancelled();
+          if (raw is! Map<String, dynamic>) {
+            pageMalformed = true;
+            continue;
+          }
+          final rawId = raw['Id'];
+          if (rawId is! String || rawId.isEmpty) {
+            pageMalformed = true;
+            continue;
+          }
+          if (!pageIds.add(rawId) || previousPageIds.contains(rawId)) {
+            pageMalformed = true;
+            continue;
+          }
+          newIdsOnPage++;
+          try {
+            final entity = _songEntityFromTrack(server, raw);
+            observations.add(NetworkSongObservation(
+              entity: entity,
+              revision: _revisionFromTrack(raw),
+            ));
+          } catch (e) {
+            pageMalformed = true;
+            AppLog.instance.add(
+              'Jellyfin sync skipped a track (${e.runtimeType})',
+            );
+          }
         }
-        final rawId = raw['Id'];
-        if (rawId is! String || rawId.isEmpty) {
-          pageMalformed = true;
-          continue;
-        }
-        if (!pageIds.add(rawId) || previousPageIds.contains(rawId)) {
-          pageMalformed = true;
-          continue;
-        }
-        newIdsOnPage++;
-        try {
-          final entity = _songEntityFromTrack(server, raw);
-          observations.add(NetworkSongObservation(
-            entity: entity,
-            revision: _revisionFromTrack(raw),
-          ));
-        } catch (e) {
-          pageMalformed = true;
-          AppLog.instance.add(
-            'Jellyfin sync skipped a track (${e.runtimeType})',
+        if (pageMalformed) {
+          ctx.markIncomplete(
+            const NetworkSyncFailure(NetworkSyncFailureCode.invalidResponse),
           );
         }
-      }
-      if (pageMalformed) {
-        ctx.markIncomplete(
-          const NetworkSyncFailure(NetworkSyncFailureCode.invalidResponse),
+        if (newIdsOnPage == 0 && rawItems.isNotEmpty) {
+          // Server repeated an identical/stale page; keep imported rows and
+          // refuse to reconcile.
+          ctx.markIncomplete(
+            const NetworkSyncFailure(NetworkSyncFailureCode.incompleteTraversal),
+          );
+          incompletePageBreak = true;
+          break;
+        }
+
+        if (observations.isNotEmpty) {
+          await ctx.writeSongs(observations);
+          songsFound += observations.length;
+        }
+        previousPageIds = pageIds;
+        startIndex = pageStart + rawItems.length;
+        itemsProcessed = startIndex;
+        ctx.reportProgress(NetworkSyncProgressUpdate(
+          stage: NetworkSyncStage.fetchingTracks,
+          currentItem: '${server.label}: $itemsProcessed/$total',
+          songsFoundDelta: observations.length,
+          itemsProcessedDelta: rawItems.length,
+          totalItems: total,
+        ));
+        yield ScanProgress(
+          songsFound: songsFound,
+          totalFiles: total,
+          filesProcessed: itemsProcessed,
+          currentFile: '${server.label}: $itemsProcessed/$total',
+          phase: 'Syncing ${server.label}',
         );
-      }
-      if (newIdsOnPage == 0 && rawItems.isNotEmpty) {
-        // Server repeated an identical/stale page; keep imported rows and
-        // refuse to reconcile.
-        ctx.markIncomplete(
-          const NetworkSyncFailure(NetworkSyncFailureCode.incompleteTraversal),
-        );
-        incompletePageBreak = true;
-        break;
       }
 
-      if (observations.isNotEmpty) {
-        await ctx.writeSongs(observations);
-        songsFound += observations.length;
-      }
-      previousPageIds = pageIds;
-      startIndex = pageStart + rawItems.length;
-      itemsProcessed = startIndex;
-      ctx.reportProgress(NetworkSyncProgressUpdate(
-        stage: NetworkSyncStage.fetchingTracks,
-        currentItem: '${server.label}: $itemsProcessed/$total',
-        songsFoundDelta: observations.length,
-        itemsProcessedDelta: rawItems.length,
-        totalItems: total,
-      ));
-      yield ScanProgress(
-        songsFound: songsFound,
-        totalFiles: total,
-        filesProcessed: itemsProcessed,
-        currentFile: '${server.label}: $itemsProcessed/$total',
-        phase: 'Syncing ${server.label}',
-      );
     }
-
     await ctx.flushSongs();
     if (!incompletePageBreak &&
         !ctx.incomplete &&

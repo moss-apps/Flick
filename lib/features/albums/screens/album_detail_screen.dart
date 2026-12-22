@@ -114,8 +114,25 @@ class _AlbumDetailScreenState extends ConsumerState<AlbumDetailScreen>
     }
   }
 
+  String _sourceIdentity(Song song) =>
+      song.remoteServerId != null ? 'server:${song.remoteServerId}' : 'local';
+
+  String get _detailSourceIdentity => widget.songs.isEmpty
+      ? 'local'
+      : _sourceIdentity(widget.songs.first);
+
+  List<AlbumGroup> _sameSourceAlbums(List<AlbumGroup> albums) => albums
+      .where(
+        (a) =>
+            a.songs.isNotEmpty &&
+            _sourceIdentity(a.songs.first) == _detailSourceIdentity,
+      )
+      .toList();
+
   Future<void> _loadExtras() async {
-    final allAlbums = await _songRepository.getAlbumGroups();
+    final allAlbums = _sameSourceAlbums(
+      await _songRepository.getAlbumGroups(),
+    );
     final allArtists = await _songRepository.getSongsByArtist();
     final completeness = _completenessFor(allAlbums);
 
@@ -123,7 +140,9 @@ class _AlbumDetailScreenState extends ConsumerState<AlbumDetailScreen>
         allAlbums
             .where(
               (a) =>
-                  a.key != _albumKey(widget.albumName) &&
+                  !a.songs.any(
+                    (s) => widget.songs.any((w) => w.id == s.id),
+                  ) &&
                   (a.albumArtist.toLowerCase() ==
                       widget.albumArtist.toLowerCase()),
             )
@@ -145,7 +164,9 @@ class _AlbumDetailScreenState extends ConsumerState<AlbumDetailScreen>
 
   Future<void> _refreshCompleteness() async {
     try {
-      final allAlbums = await _songRepository.getAlbumGroups();
+      final allAlbums = _sameSourceAlbums(
+        await _songRepository.getAlbumGroups(),
+      );
       if (!mounted) return;
       setState(() {
         _completeness = _completenessFor(allAlbums);
@@ -163,10 +184,6 @@ class _AlbumDetailScreenState extends ConsumerState<AlbumDetailScreen>
       albumName: widget.albumName,
       albumArtist: widget.albumArtist,
     );
-  }
-
-  String _albumKey(String albumName) {
-    return albumName;
   }
 
   String? _getArt(List<Song> songs) {

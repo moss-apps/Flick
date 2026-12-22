@@ -121,6 +121,9 @@ class Song {
   /// [NetworkServerEntity.id] of the server this song was synced from.
   final int? remoteServerId;
 
+  /// Hidden from normal library browsing by a selective server sync scope.
+  final bool hiddenBySourceScope;
+
   const Song({
     required this.id,
     required this.title,
@@ -160,6 +163,7 @@ class Song {
     this.sourceType,
     this.remoteId,
     this.remoteServerId,
+    this.hiddenBySourceScope = false,
   });
 
   bool get isFromLocker => sourcePackage == 'com.mossapps.locker';
@@ -168,7 +172,12 @@ class Song {
   List<String> get resolvedArtists =>
       ArtistNameParser.resolve(artist: artist, nativeArtists: nativeArtists);
 
-  bool get isNetworkSource => sourceType != null;
+  bool get isNetworkSource =>
+      sourceType != null || remoteServerId != null;
+
+  /// Stable source group key used for source-aware album/artist identities.
+  String get sourceIdentity =>
+      remoteServerId != null ? 'server:$remoteServerId' : 'local';
 
   static const _dsdExtensions = {'dsf', 'dff'};
   static const _wavpackExtension = 'wv';

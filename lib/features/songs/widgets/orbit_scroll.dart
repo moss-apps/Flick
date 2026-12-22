@@ -58,6 +58,10 @@ class OrbitScroll extends StatefulWidget {
   /// Set of selected song IDs in multiselect mode.
   final Set<String> selectedIds;
 
+  /// Optional subset of IDs that should show a selection indicator. When null
+  /// every card shows the indicator during [isSelectionMode].
+  final Set<String>? selectionIndicatorIds;
+
   /// Controller for external jump-to-index actions.
   final OrbitScrollController? controller;
 
@@ -107,6 +111,7 @@ class OrbitScroll extends StatefulWidget {
     this.swipeActionsEnabled = false,
     this.isSelectionMode = false,
     this.selectedIds = const {},
+    this.selectionIndicatorIds,
     this.controller,
     this.scrollDirection = Axis.vertical,
     this.portraitOnRight = false,
@@ -850,7 +855,12 @@ class _OrbitScrollState extends State<OrbitScroll>
               swipeActionsEnabled:
                   widget.swipeActionsEnabled &&
                   widget.scrollDirection == Axis.vertical,
-              isSelectionMode: widget.isSelectionMode,
+              isSelectionMode:
+                  widget.isSelectionMode &&
+                  (widget.selectionIndicatorIds == null ||
+                      widget.selectionIndicatorIds!.contains(
+                        widget.songs[actualIndex].id,
+                      )),
               isMultiSelected: widget.selectedIds.contains(
                 widget.songs[actualIndex].id,
               ),

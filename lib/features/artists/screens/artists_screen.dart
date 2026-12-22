@@ -10,6 +10,7 @@ import 'package:flick/core/utils/responsive.dart';
 import 'package:flick/core/utils/navigation_helper.dart';
 import 'package:flick/core/utils/string_sort_utils.dart';
 import 'package:flick/models/song.dart';
+import 'package:flick/features/library/widgets/library_source_selector.dart';
 import 'package:flick/data/repositories/song_repository.dart';
 import 'package:flick/features/artists/screens/artist_detail_screen.dart';
 import 'package:flick/features/player/widgets/ambient_background.dart';
@@ -87,7 +88,11 @@ class _ArtistsScreenState extends ConsumerState<ArtistsScreen> {
 
   Future<void> _loadArtists() async {
     final generation = ++_loadGeneration;
-    final artists = await _songRepository.getSongsByArtist();
+    final source = ref.read(librarySourceProvider);
+    final groups = await _songRepository.getArtistGroups(source: source);
+    final artists = <String, List<Song>>{
+      for (final group in groups) group.key: group.songs,
+    };
     if (!mounted || generation != _loadGeneration) return;
     setState(() {
       _artists = artists;
@@ -101,7 +106,7 @@ class _ArtistsScreenState extends ConsumerState<ArtistsScreen> {
     switch (_sortOption) {
       case ArtistSortOption.name:
         _sortedArtists.sort(
-          (a, b) => compareCaseInsensitive(a.key, b.key),
+          (a, b) => compareCaseInsensitive(_displayName(a.key), _displayName(b.key)),
         );
       case ArtistSortOption.songs:
         _sortedArtists.sort(
@@ -121,8 +126,13 @@ class _ArtistsScreenState extends ConsumerState<ArtistsScreen> {
   List<MapEntry<String, List<Song>>> get _filteredArtists {
     if (_searchQuery.isEmpty) return _sortedArtists;
     return _sortedArtists
-        .where((e) => e.key.toLowerCase().contains(_searchQuery))
+        .where((e) => _displayName(e.key).toLowerCase().contains(_searchQuery))
         .toList();
+  }
+
+  String _displayName(String key) {
+    final idx = key.indexOf('|');
+    return idx < 0 ? key : key.substring(idx + 1);
   }
 
   int get _totalSongs =>
@@ -203,6 +213,12 @@ class _ArtistsScreenState extends ConsumerState<ArtistsScreen> {
     ref.listen(libraryChangeRevisionProvider, (previous, next) {
       if (next.hasValue) _loadArtists();
     });
+    ref.listen(librarySourceProvider, (previous, next) {
+      if (previous != next) {
+        setState(() => _isLoading = true);
+        _loadArtists();
+      }
+    });
     // Separator, custom-separator, and exception changes take effect from the
     // stored credits without a rescan; rebuild the grouped list in place.
     ref.listen(artistSeparationSettingsProvider, (previous, next) {
@@ -222,6 +238,7 @@ class _ArtistsScreenState extends ConsumerState<ArtistsScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 _buildHeader(context),
+                const LibrarySourceSelector(),
                 Expanded(
                   child: _isLoading
                       ? _buildLoadingState()
@@ -567,13 +584,13 @@ class _ArtistsScreenState extends ConsumerState<ArtistsScreen> {
                     itemBuilder: (context, index) {
                       final entry = filtered[index];
                       return _ArtistCard(
-                      artistName: entry.key,
+                      artistName: _displayName(entry.key),
                       songs: entry.value,
                       artistArt: _getArtistArt(entry.value),
                       artistArtSourcePath: _getArtworkSourcePath(entry.value),
                       artRevision: _artistArtRevision,
-                      initials: _getArtistInitials(entry.key),
-                      onTap: () => _openArtistDetail(entry.key, entry.value),
+                      initials: _getArtistInitials(_displayName(entry.key)),
+                      onTap: () => _openArtistDetail(_displayName(entry.key), entry.value),
                     );
                   },
                   ),

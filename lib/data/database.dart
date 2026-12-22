@@ -11,6 +11,7 @@ import 'entities/network_server_entity.dart';
 import 'entities/network_sync_checkpoint_entity.dart';
 import 'entities/network_sync_entry_entity.dart';
 import 'entities/network_sync_job_entity.dart';
+import 'entities/network_sync_scope_entity.dart';
 import 'entities/recently_played_entity.dart';
 import 'entities/scan_index_entity.dart';
 import 'entities/song_audio_cache_entity.dart';
@@ -23,6 +24,7 @@ export 'entities/network_server_entity.dart';
 export 'entities/network_sync_checkpoint_entity.dart';
 export 'entities/network_sync_entry_entity.dart';
 export 'entities/network_sync_job_entity.dart';
+export 'entities/network_sync_scope_entity.dart';
 export 'entities/recently_played_entity.dart';
 export 'entities/scan_index_entity.dart';
 export 'entities/song_audio_cache_entity.dart';
@@ -65,6 +67,7 @@ class Database {
       NetworkSyncJobEntitySchema,
       NetworkSyncCheckpointEntitySchema,
       NetworkSyncEntryEntitySchema,
+      NetworkSyncScopeEntitySchema,
       NetworkPlaylistEntitySchema,
       ScanRootEntitySchema,
       ScanDirectoryEntitySchema,

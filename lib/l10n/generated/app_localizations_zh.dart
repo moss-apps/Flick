@@ -10808,4 +10808,72 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get networkSmbNoShares => '未找到共享';
+
+  @override
+  String get unknownGenre => '未知流派';
+
+  @override
+  String get librarySource => '来源';
+
+  @override
+  String get librarySourceAllMusic => '所有音乐';
+
+  @override
+  String get librarySourceOnDevice => '本设备上';
+
+  @override
+  String get librarySourceServers => '服务器';
+
+  @override
+  String get librarySourceBrowseServer => '浏览服务器';
+
+  @override
+  String get librarySourceManageSources => '管理网络来源';
+
+  @override
+  String get librarySourceSyncedServer => '已同步服务器';
+
+  @override
+  String get genreBrowserTitle => '流派';
+
+  @override
+  String get networkBrowseSyncedLibrary => '已同步曲库';
+
+  @override
+  String get networkBrowseOnServer => '服务器上';
+
+  @override
+  String get networkBrowseChooseSync => '选择要同步的内容';
+
+  @override
+  String get networkBrowseScopeTitle => '选择要同步的内容';
+
+  @override
+  String get networkBrowseScopeEntire => '整个服务器';
+
+  @override
+  String get networkBrowseScopeSelected => '选定的曲库和文件夹';
+
+  @override
+  String get networkBrowseScopeHint => '取消选择的音乐将在下次成功同步后隐藏。你的编辑和播放列表会保留。';
+
+  @override
+  String get networkBrowseSaveScope => '保存并同步';
+
+  @override
+  String get networkBrowseLoadMore => '加载更多';
+
+  @override
+  String get networkBrowseUnsupported => '此服务器不支持远程浏览。';
+
+  @override
+  String get networkBrowseOpenFailed => '无法从服务器加载此文件夹。';
+
+  @override
+  String get networkBrowseSyncNow => '立即同步';
+
+  @override
+  String networkBrowseSelectedRoots(Object count) {
+    return '已选择 $count 项';
+  }
 }

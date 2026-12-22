@@ -405,6 +405,67 @@ class NetworkSyncRepository {
     });
   }
 
+  Future<NetworkSyncScopeEntity?> getScopeEntity(int serverId) =>
+      _isar.networkSyncScopeEntitys.getByServerId(serverId);
+
+  static List<String> normalizeRootIds(Iterable<String> rootIds) {
+    final unique = <String>{
+      for (final id in rootIds)
+        if (id.trim().isNotEmpty) id.trim(),
+    }.toList()..sort();
+    return unique;
+  }
+
+  /// Persists a requested sync scope as pending. The active scope and track
+  /// visibility stay unchanged until a complete, authoritative scoped scan
+  /// commits in the finalizer. Invalidates the checkpoint so the next run is a
+  /// full scan of the requested roots.
+  Future<NetworkSyncScopeEntity> setPendingScope(
+    int serverId, {
+    required bool isEntire,
+    required Iterable<String> rootIds,
+  }) async {
+    final normalized = normalizeRootIds(rootIds);
+    return _isar.writeTxn<NetworkSyncScopeEntity>(() async {
+      final existing = await _isar.networkSyncScopeEntitys.getByServerId(
+        serverId,
+      );
+      final scope = existing ?? (NetworkSyncScopeEntity()..serverId = serverId);
+      final now = DateTime.now();
+      if (scope.activeIsEntire == isEntire &&
+          _sameRoots(scope.activeRootIds, normalized)) {
+        scope
+          ..hasPendingScope = false
+          ..pendingIsEntire = scope.activeIsEntire
+          ..pendingRootIds = List<String>.of(scope.activeRootIds)
+          ..updatedAt = now;
+      } else {
+        scope
+          ..hasPendingScope = true
+          ..pendingIsEntire = isEntire
+          ..pendingRootIds = normalized
+          ..revision = scope.revision + 1
+          ..updatedAt = now;
+      }
+      await _isar.networkSyncScopeEntitys.put(scope);
+      final checkpoint = await _isar.networkSyncCheckpointEntitys.getByServerId(
+        serverId,
+      );
+      if (checkpoint != null) {
+        await _isar.networkSyncCheckpointEntitys.delete(checkpoint.id);
+      }
+      return scope;
+    });
+  }
+
+  static bool _sameRoots(List<String> a, List<String> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
   /// Removes every durable trace of a server. Used only after the coordinator
   /// has stopped/cancelled active work for that server.
   Future<void> deleteAllForServer(int serverId) async {
@@ -417,6 +478,8 @@ class NetworkSyncRepository {
       if (checkpoint != null) {
         await _isar.networkSyncCheckpointEntitys.delete(checkpoint.id);
       }
+      final scope = await _isar.networkSyncScopeEntitys.getByServerId(serverId);
+      if (scope != null) await _isar.networkSyncScopeEntitys.delete(scope.id);
       await _isar.networkSyncEntryEntitys
           .filter()
           .serverIdEqualTo(serverId)

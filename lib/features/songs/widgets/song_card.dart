@@ -213,7 +213,8 @@ class _SongCardState extends State<SongCard> {
       cardFace = _cardFace!;
     }
 
-    final cardWidth = widget.width ??
+    final cardWidth =
+        widget.width ??
         MediaQuery.sizeOf(context).width * widget.cardWidthRatio;
     final cardHeight = widget.height ?? 130.0;
 
@@ -298,7 +299,9 @@ class _SongCardState extends State<SongCard> {
       child: Transform.scale(
         scale: widget.scale.isFinite ? widget.scale : 1.0,
         child: Opacity(
-          opacity: widget.opacity.isFinite ? widget.opacity.clamp(0.0, 1.0) : 1.0,
+          opacity: widget.opacity.isFinite
+              ? widget.opacity.clamp(0.0, 1.0)
+              : 1.0,
           child: RepaintBoundary(
             child: SizedBox(
               width: cardWidth,
@@ -320,7 +323,9 @@ class _SongCardState extends State<SongCard> {
         (widget.artSizeLarge - widget.artSizeBase) * focusProgress;
     final background = _portraitBackground ??= _buildPortraitBackground();
     return ClipRRect(
-      borderRadius: const BorderRadius.all(Radius.circular(AppConstants.radiusLg)),
+      borderRadius: const BorderRadius.all(
+        Radius.circular(AppConstants.radiusLg),
+      ),
       child: Stack(
         children: [
           Positioned.fill(child: background),
@@ -474,38 +479,47 @@ class _SongCardState extends State<SongCard> {
         Positioned.fill(
           child: DecoratedBox(
             decoration: BoxDecoration(
-              borderRadius:
-                  const BorderRadius.all(Radius.circular(AppConstants.radiusLg)),
+              borderRadius: const BorderRadius.all(
+                Radius.circular(AppConstants.radiusLg),
+              ),
               gradient: LinearGradient(
                 begin: Alignment.centerLeft,
                 end: Alignment.centerRight,
                 colors: [
-                  Colors.redAccent
-                      .withValues(alpha: 0.14 + (favoriteProgress * 0.14)),
+                  Colors.redAccent.withValues(
+                    alpha: 0.14 + (favoriteProgress * 0.14),
+                  ),
                   AppColors.surface,
-                  AppColors.accent
-                      .withValues(alpha: 0.14 + (queueProgress * 0.14)),
+                  AppColors.accent.withValues(
+                    alpha: 0.14 + (queueProgress * 0.14),
+                  ),
                 ],
               ),
               border: Border.all(
                 color: Color.lerp(
-                  AppColors.accent
-                      .withValues(alpha: 0.18 + (queueProgress * 0.26)),
-                  Colors.redAccent
-                      .withValues(alpha: 0.18 + (favoriteProgress * 0.26)),
+                  AppColors.accent.withValues(
+                    alpha: 0.18 + (queueProgress * 0.26),
+                  ),
+                  Colors.redAccent.withValues(
+                    alpha: 0.18 + (favoriteProgress * 0.26),
+                  ),
                   favoriteProgress,
                 )!,
               ),
             ),
             child: Padding(
               padding: const EdgeInsets.symmetric(
-                  horizontal: AppConstants.spacingLg),
+                horizontal: AppConstants.spacingLg,
+              ),
               child: Row(
                 children: [
                   Opacity(
                     opacity: favoriteProgress,
-                    child: const Icon(Icons.favorite_rounded,
-                        color: Colors.redAccent, size: 22),
+                    child: const Icon(
+                      Icons.favorite_rounded,
+                      color: Colors.redAccent,
+                      size: 22,
+                    ),
                   ),
                   const Spacer(),
                   Opacity(
@@ -513,13 +527,19 @@ class _SongCardState extends State<SongCard> {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.queue_music_rounded,
-                            color: AppColors.accent, size: 20),
+                        Icon(
+                          Icons.queue_music_rounded,
+                          color: AppColors.accent,
+                          size: 20,
+                        ),
                         SizedBox(width: 8),
-                        Text(l10n.addToQueue2,
-                            style: TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w700)),
+                        Text(
+                          l10n.addToQueue2,
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -538,8 +558,9 @@ class _SongCardState extends State<SongCard> {
             child: AnimatedContainer(
               duration: AppConstants.animationFast,
               decoration: BoxDecoration(
-                borderRadius:
-                    const BorderRadius.all(Radius.circular(AppConstants.radiusLg)),
+                borderRadius: const BorderRadius.all(
+                  Radius.circular(AppConstants.radiusLg),
+                ),
                 boxShadow: isFlashing
                     ? [
                         BoxShadow(
@@ -807,9 +828,9 @@ class _SongCardState extends State<SongCard> {
         const SizedBox(height: AppConstants.spacingXs),
         Row(
           children: [
-            _buildMetadataBadge(widget.song.fileType),
+            Flexible(child: _buildMetadataBadge(widget.song.fileType)),
             const SizedBox(width: AppConstants.spacingXs),
-            _buildMetadataText(widget.song.formattedDuration),
+            Flexible(child: _buildMetadataText(widget.song.formattedDuration)),
             if (widget.song.resolution != null &&
                 widget.song.resolution != 'Unknown') ...[
               const SizedBox(width: AppConstants.spacingXs),
@@ -832,7 +853,10 @@ class _SongCardState extends State<SongCard> {
       decoration: BoxDecoration(
         color: Colors.white24,
         borderRadius: BorderRadius.circular(AppConstants.radiusXs),
-        border: Border.all(color: context.flickOutlineColor(Colors.white30), width: 0.5),
+        border: Border.all(
+          color: context.flickOutlineColor(Colors.white30),
+          width: 0.5,
+        ),
       ),
       child: Text(
         text,

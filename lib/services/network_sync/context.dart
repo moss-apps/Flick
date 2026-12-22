@@ -27,6 +27,10 @@ class NetworkSyncContext {
     this.initialCursor,
     this.initialRevision,
     this.hasCompletedCheckpoint = false,
+    this.scopeTracking = false,
+    this.scopeIsEntire = true,
+    this.scopeRootIds = const [],
+    this.scopeRevision = 0,
     NetworkSyncWriteSongs? writeSongsCallback,
     NetworkSyncCheckCancelled? checkCancelledCallback,
     NetworkSyncOnProgress? onProgress,
@@ -66,6 +70,12 @@ class NetworkSyncContext {
   final String? initialCursor;
   final String? initialRevision;
   final bool hasCompletedCheckpoint;
+
+  /// Whether the coordinator owns persisted scope publication for this run.
+  final bool scopeTracking;
+  final bool scopeIsEntire;
+  final List<String> scopeRootIds;
+  final int scopeRevision;
   final NetworkSyncWriteSongs? _writeSongsCallback;
   final NetworkSyncCheckCancelled? _checkCancelledCallback;
   final NetworkSyncOnProgress? _onProgress;
@@ -95,6 +105,12 @@ class NetworkSyncContext {
   int get serverId => server.id;
   String get protocol => server.protocol;
   bool get wasAuthoritative => authoritative;
+
+  /// Selected root ids for a scoped sync, or null when syncing the entire
+  /// server. Adapters use this to limit traversal and tag observations.
+  Set<String>? get selectedRootIds =>
+      scopeIsEntire ? null : scopeRootIds.toSet();
+  bool get isScoped => !scopeIsEntire;
   Set<String> get directObservedIds => Set.unmodifiable(_directObservedIds);
   List<StagedNetworkPlaylist> get stagedPlaylists =>
       _stagedPlaylists.values.toList(growable: false);
