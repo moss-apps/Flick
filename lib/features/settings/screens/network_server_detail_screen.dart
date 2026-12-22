@@ -9,6 +9,7 @@ import '../../../core/utils/app_haptics.dart';
 import '../../../data/database.dart';
 import '../../../l10n/settings_l10n.dart';
 import '../../../providers/network_server_provider.dart';
+import '../../../providers/library_source_provider.dart';
 import '../../../providers/network_sync_provider.dart';
 import '../../../providers/playlist_provider.dart';
 import '../../../providers/songs_provider.dart';
@@ -114,6 +115,7 @@ class _NetworkServerDetailScreenState
       }
       return;
     }
+    ref.read(librarySourceProvider.notifier).handleServerRemoved(_server.id);
     _invalidateAll();
     if (mounted) Navigator.of(context).pop(true);
   }
@@ -248,6 +250,20 @@ class _NetworkServerDetailScreenState
                   AppHaptics.tap();
                   coordinator.enqueue(_server.id);
                 },
+              ),
+              const SettingsDivider(),
+              ActionButton(
+                icon: LucideIcons.folderCog,
+                title: l10n.networkBrowseChooseSync,
+                subtitle: l10n.networkBrowseScopeTitle,
+                onTap: () => Navigator.of(context).push<void>(
+                  MaterialPageRoute(
+                    builder: (_) => NetworkServerBrowseScreen(
+                      server: _server,
+                      initialTabOnServer: true,
+                    ),
+                  ),
+                ),
               ),
               if (supportsPlaylists) ...[
                 const SettingsDivider(),
