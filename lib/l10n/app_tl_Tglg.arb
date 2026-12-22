@@ -1,6 +1,5 @@
 {
   "@@locale": "tl_Tglg",
-  "@@comment": "Resource-only curated Baybayin labels, rendered only by BaybayinText when opted in. Never use as the app locale or convert metadata. Modern U+1714 virama; shared da/ra, e/i and o/u. All spellings remain drafts.",
   "albums": "ᜋᜅ ᜀᜎ᜔ᜊᜓᜋ᜔",
   "@albums": {
     "description": "Albums library heading and menu browse shortcut.",

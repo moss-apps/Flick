@@ -11794,4 +11794,76 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get networkSmbNoShares => 'Aucun partage trouvé';
+
+  @override
+  String get unknownGenre => 'Genre inconnu';
+
+  @override
+  String get librarySource => 'Source';
+
+  @override
+  String get librarySourceAllMusic => 'Toute la musique';
+
+  @override
+  String get librarySourceOnDevice => 'Sur cet appareil';
+
+  @override
+  String get librarySourceServers => 'Serveurs';
+
+  @override
+  String get librarySourceBrowseServer => 'Parcourir le serveur';
+
+  @override
+  String get librarySourceManageSources => 'Gérer les sources réseau';
+
+  @override
+  String get librarySourceSyncedServer => 'Serveur synchronisé';
+
+  @override
+  String get genreBrowserTitle => 'Genres';
+
+  @override
+  String get networkBrowseSyncedLibrary => 'Bibliothèque synchronisée';
+
+  @override
+  String get networkBrowseOnServer => 'Sur le serveur';
+
+  @override
+  String get networkBrowseChooseSync => 'Choisir quoi synchroniser';
+
+  @override
+  String get networkBrowseScopeTitle => 'Choisir quoi synchroniser';
+
+  @override
+  String get networkBrowseScopeEntire => 'Tout le serveur';
+
+  @override
+  String get networkBrowseScopeSelected =>
+      'Bibliothèques et dossiers sélectionnés';
+
+  @override
+  String get networkBrowseScopeHint =>
+      'La musique désélectionnée est masquée après la prochaine synchronisation réussie. Vos modifications et playlists sont conservées.';
+
+  @override
+  String get networkBrowseSaveScope => 'Enregistrer et synchroniser';
+
+  @override
+  String get networkBrowseLoadMore => 'Charger plus';
+
+  @override
+  String get networkBrowseUnsupported =>
+      'Ce serveur ne prend pas en charge la navigation à distance.';
+
+  @override
+  String get networkBrowseOpenFailed =>
+      'Impossible de charger ce dossier depuis le serveur.';
+
+  @override
+  String get networkBrowseSyncNow => 'Synchroniser maintenant';
+
+  @override
+  String networkBrowseSelectedRoots(Object count) {
+    return '$count sélectionnés';
+  }
 }

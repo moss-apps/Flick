@@ -19751,6 +19751,138 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No shares found'**
   String get networkSmbNoShares;
+
+  /// No description provided for @unknownGenre.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown genre'**
+  String get unknownGenre;
+
+  /// No description provided for @librarySource.
+  ///
+  /// In en, this message translates to:
+  /// **'Source'**
+  String get librarySource;
+
+  /// No description provided for @librarySourceAllMusic.
+  ///
+  /// In en, this message translates to:
+  /// **'All music'**
+  String get librarySourceAllMusic;
+
+  /// No description provided for @librarySourceOnDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'On this device'**
+  String get librarySourceOnDevice;
+
+  /// No description provided for @librarySourceServers.
+  ///
+  /// In en, this message translates to:
+  /// **'Servers'**
+  String get librarySourceServers;
+
+  /// No description provided for @librarySourceBrowseServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Browse server'**
+  String get librarySourceBrowseServer;
+
+  /// No description provided for @librarySourceManageSources.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage network sources'**
+  String get librarySourceManageSources;
+
+  /// No description provided for @librarySourceSyncedServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Synced server'**
+  String get librarySourceSyncedServer;
+
+  /// No description provided for @genreBrowserTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Genres'**
+  String get genreBrowserTitle;
+
+  /// No description provided for @networkBrowseSyncedLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'Synced library'**
+  String get networkBrowseSyncedLibrary;
+
+  /// No description provided for @networkBrowseOnServer.
+  ///
+  /// In en, this message translates to:
+  /// **'On server'**
+  String get networkBrowseOnServer;
+
+  /// No description provided for @networkBrowseChooseSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose what to sync'**
+  String get networkBrowseChooseSync;
+
+  /// No description provided for @networkBrowseScopeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose what to sync'**
+  String get networkBrowseScopeTitle;
+
+  /// No description provided for @networkBrowseScopeEntire.
+  ///
+  /// In en, this message translates to:
+  /// **'Entire server'**
+  String get networkBrowseScopeEntire;
+
+  /// No description provided for @networkBrowseScopeSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected libraries and folders'**
+  String get networkBrowseScopeSelected;
+
+  /// No description provided for @networkBrowseScopeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Deselected music is hidden after the next successful sync. Your edits and playlists are kept.'**
+  String get networkBrowseScopeHint;
+
+  /// No description provided for @networkBrowseSaveScope.
+  ///
+  /// In en, this message translates to:
+  /// **'Save & Sync'**
+  String get networkBrowseSaveScope;
+
+  /// No description provided for @networkBrowseLoadMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Load more'**
+  String get networkBrowseLoadMore;
+
+  /// No description provided for @networkBrowseUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'This server does not support remote browsing.'**
+  String get networkBrowseUnsupported;
+
+  /// No description provided for @networkBrowseOpenFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load this folder from the server.'**
+  String get networkBrowseOpenFailed;
+
+  /// No description provided for @networkBrowseSyncNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync now'**
+  String get networkBrowseSyncNow;
+
+  /// No description provided for @networkBrowseSelectedRoots.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} selected'**
+  String networkBrowseSelectedRoots(Object count);
 }
 
 class _AppLocalizationsDelegate

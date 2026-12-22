@@ -11655,4 +11655,75 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get networkSmbNoShares => 'No shares found';
+
+  @override
+  String get unknownGenre => 'Unknown genre';
+
+  @override
+  String get librarySource => 'Source';
+
+  @override
+  String get librarySourceAllMusic => 'All music';
+
+  @override
+  String get librarySourceOnDevice => 'On this device';
+
+  @override
+  String get librarySourceServers => 'Servers';
+
+  @override
+  String get librarySourceBrowseServer => 'Browse server';
+
+  @override
+  String get librarySourceManageSources => 'Manage network sources';
+
+  @override
+  String get librarySourceSyncedServer => 'Synced server';
+
+  @override
+  String get genreBrowserTitle => 'Genres';
+
+  @override
+  String get networkBrowseSyncedLibrary => 'Synced library';
+
+  @override
+  String get networkBrowseOnServer => 'On server';
+
+  @override
+  String get networkBrowseChooseSync => 'Choose what to sync';
+
+  @override
+  String get networkBrowseScopeTitle => 'Choose what to sync';
+
+  @override
+  String get networkBrowseScopeEntire => 'Entire server';
+
+  @override
+  String get networkBrowseScopeSelected => 'Selected libraries and folders';
+
+  @override
+  String get networkBrowseScopeHint =>
+      'Deselected music is hidden after the next successful sync. Your edits and playlists are kept.';
+
+  @override
+  String get networkBrowseSaveScope => 'Save & Sync';
+
+  @override
+  String get networkBrowseLoadMore => 'Load more';
+
+  @override
+  String get networkBrowseUnsupported =>
+      'This server does not support remote browsing.';
+
+  @override
+  String get networkBrowseOpenFailed =>
+      'Could not load this folder from the server.';
+
+  @override
+  String get networkBrowseSyncNow => 'Sync now';
+
+  @override
+  String networkBrowseSelectedRoots(Object count) {
+    return '$count selected';
+  }
 }
