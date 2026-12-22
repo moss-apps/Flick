@@ -110,15 +110,17 @@ class _SongFastIndexOverlayState extends State<SongFastIndexOverlay> {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        const railPadding = AppConstants.spacingXs;
-        final usableHeight = (constraints.maxHeight - (railPadding * 2)).clamp(
-          0.0,
-          double.infinity,
-        );
+        const railVerticalPadding = AppConstants.spacingSm;
+        final usableHeight =
+            (constraints.maxHeight - (railVerticalPadding * 2)).clamp(
+              0.0,
+              double.infinity,
+            );
         final spacing = (usableHeight / tokens.length).clamp(8.0, 18.0);
 
         return Stack(
           clipBehavior: Clip.none,
+          alignment: Alignment.center,
           children: [
             GestureDetector(
               behavior: HitTestBehavior.opaque,
@@ -127,6 +129,7 @@ class _SongFastIndexOverlayState extends State<SongFastIndexOverlay> {
                   localDy: details.localPosition.dy,
                   tokens: tokens,
                   spacing: spacing,
+                  verticalPadding: railVerticalPadding,
                 );
                 if (token == null) return;
                 _activeToken = token;
@@ -141,6 +144,7 @@ class _SongFastIndexOverlayState extends State<SongFastIndexOverlay> {
                   localDy: details.localPosition.dy,
                   tokens: tokens,
                   spacing: spacing,
+                  verticalPadding: railVerticalPadding,
                 );
                 if (token == null) return;
                 if (_dragToken != token) {
@@ -154,6 +158,7 @@ class _SongFastIndexOverlayState extends State<SongFastIndexOverlay> {
                   localDy: details.localPosition.dy,
                   tokens: tokens,
                   spacing: spacing,
+                  verticalPadding: railVerticalPadding,
                 );
                 if (token == null || _dragToken == token) return;
                 _dragToken = token;
@@ -186,7 +191,7 @@ class _SongFastIndexOverlayState extends State<SongFastIndexOverlay> {
                   ),
                 ),
                 padding: const EdgeInsets.symmetric(
-                  vertical: AppConstants.spacingSm,
+                  vertical: railVerticalPadding,
                 ),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -275,10 +280,14 @@ class _SongFastIndexOverlayState extends State<SongFastIndexOverlay> {
     required double localDy,
     required List<String> tokens,
     required double spacing,
+    required double verticalPadding,
   }) {
     if (tokens.isEmpty || spacing <= 0) return null;
 
-    final adjusted = localDy.clamp(0.0, spacing * tokens.length - 0.01);
+    final adjusted = (localDy - verticalPadding).clamp(
+      0.0,
+      spacing * tokens.length - 0.01,
+    );
     final tokenIndex = (adjusted / spacing).floor().clamp(0, tokens.length - 1);
     return tokens[tokenIndex];
   }
