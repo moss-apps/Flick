@@ -92,7 +92,7 @@ class LyricsService {
   static const String _manualLyricsOverridesKey = 'lyrics_manual_overrides_v1';
   static const String _managedLyricsDirectoryName = 'lyrics';
   static final RegExp _wordTimestampPattern = RegExp(
-    r'<(\d{1,2}:\d{2}(?::\d{2})?(?:\.\d{1,3})?)>',
+    r'<(\d{1,3}:\d{2}(?::\d{2})?(?:[.,]\d{1,3})?)>',
   );
 
   /// Matches a single metadata row: `[tag:value]`. Tag keys are not limited
@@ -722,7 +722,9 @@ class LyricsService {
         .replaceFirst(RegExp(r'^\uFEFF'), '');
     final rows = normalized.split('\n');
 
-    final timestampPattern = RegExp(r'\[(\d{1,2}:\d{2}(?::\d{2})?(?:\.\d{1,3})?)\]');
+    final timestampPattern = RegExp(
+      r'\[(\d{1,3}:\d{2}(?::\d{2})?(?:[.,]\d{1,3})?)\]',
+    );
     final offsetPattern = RegExp(
       r'^\s*\[offset:([+-]?\d+)\]\s*$',
       caseSensitive: false,
@@ -850,7 +852,7 @@ class LyricsService {
     final trimmed = timestamp.trim();
 
     var match = RegExp(
-      r'^(\d{1,2}):(\d{2}):(\d{2})(?:\.(\d{1,3}))?$',
+      r'^(\d{1,3}):(\d{2}):(\d{2})(?:[.,](\d{1,3}))?$',
     ).firstMatch(trimmed);
     if (match != null) {
       final hours = int.tryParse(match.group(1) ?? '') ?? 0;
@@ -865,7 +867,7 @@ class LyricsService {
     }
 
     match = RegExp(
-      r'^(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?$',
+      r'^(\d{1,3}):(\d{2})(?:[.,](\d{1,3}))?$',
     ).firstMatch(trimmed);
     if (match == null) return null;
 
