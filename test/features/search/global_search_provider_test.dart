@@ -16,7 +16,10 @@ class _Songs implements SongRepository {
   final List<Song> songs;
 
   @override
-  Future<List<Song>> getAllSongs() async => songs;
+  Future<List<Song>> getAllSongs({bool includeHidden = false}) async => songs;
+
+  @override
+  Future<List<Song>> getSongsForSource(dynamic source) async => songs;
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
