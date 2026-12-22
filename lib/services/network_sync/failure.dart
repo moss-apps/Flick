@@ -188,14 +188,25 @@ NetworkSyncFailure classifyNetworkSyncFailure(
 }
 
 Duration? retryAfterFromHeaders(Map<String, String> headers) {
-  final raw = headers['retry-after']?.trim();
+  String? raw;
+  for (final entry in headers.entries) {
+    if (entry.key.toLowerCase() == 'retry-after') {
+      raw = entry.value.trim();
+      break;
+    }
+  }
   if (raw == null || raw.isEmpty) return null;
   final seconds = int.tryParse(raw);
   if (seconds != null && seconds >= 0) {
     return Duration(seconds: seconds);
   }
-  final date = DateTime.tryParse(raw);
+  DateTime? date;
+  try {
+    date = HttpDate.parse(raw);
+  } on FormatException {
+    date = DateTime.tryParse(raw);
+  }
   if (date == null) return null;
-  final diff = date.difference(DateTime.now());
+  final diff = date.difference(DateTime.now().toUtc());
   return diff.isNegative ? Duration.zero : diff;
 }
