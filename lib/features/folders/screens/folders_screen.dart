@@ -13,6 +13,8 @@ import 'package:flick/core/utils/navigation_helper.dart';
 import 'package:flick/core/utils/string_sort_utils.dart';
 import 'package:flick/core/utils/uri_display_utils.dart';
 import 'package:flick/models/song.dart';
+import 'package:flick/features/library/widgets/library_source_selector.dart';
+import 'package:flick/features/settings/screens/network_server_browse_screen.dart';
 import 'package:flick/services/library_scan_preferences_service.dart';
 import 'package:flick/services/music_folder_service.dart';
 import 'package:flick/providers/providers.dart';
@@ -263,6 +265,21 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
   }
 
   void _openRootFolder(MusicFolder folder) {
+    if (folder.uri.startsWith('network://')) {
+      final serverId = int.tryParse(folder.uri.substring('network://'.length));
+      final servers = ref.read(networkServersProvider).value ?? const [];
+      for (final server in servers) {
+        if (server.id == serverId) {
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => NetworkServerBrowseScreen(server: server),
+            ),
+          );
+          return;
+        }
+      }
+      return;
+    }
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => FolderBrowserScreen(
@@ -288,6 +305,7 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 _buildHeader(context),
+                const LibrarySourceSelector(),
                 Expanded(
                   child: _isLoading
                       ? const Center(
@@ -475,18 +493,31 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
   int _visibleFolderCount = 0;
 
   List<_RootFolderEntry> _resolveRootEntries(List<Song> allSongs) {
+    final servers = ref.watch(networkServersProvider).value ?? const [];
     if (_rootEntries != null &&
         identical(_rootEntriesForFolders, _folders) &&
         identical(_rootEntriesSongsId, allSongs)) {
       return _rootEntries!;
     }
 
-    final entries = [
+    final entries = <_RootFolderEntry>[
       for (final folder in _folders)
         _RootFolderEntry(
           folder: folder,
           songs: allSongs.where((s) => s.folderUri == folder.uri).toList(),
         ),
+      for (final server in servers)
+        if (allSongs.any((s) => s.remoteServerId == server.id))
+          _RootFolderEntry(
+            folder: MusicFolder(
+              uri: 'network://${server.id}',
+              displayName: server.label,
+              dateAdded: DateTime.fromMillisecondsSinceEpoch(0),
+            ),
+            songs: allSongs
+                .where((s) => s.remoteServerId == server.id)
+                .toList(),
+          ),
     ];
 
     _rootEntries = entries;
@@ -530,6 +561,24 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
       );
     }
 
+    final servers = ref.watch(networkServersProvider).value ?? const [];
+    for (final server in servers) {
+      final serverSongs = allSongs
+          .where((s) => s.remoteServerId == server.id)
+          .toList();
+      if (serverSongs.isEmpty) continue;
+      roots.add(
+        _FolderTreeNode(
+          folderUri: 'network://${server.id}',
+          key: '',
+          name: server.label,
+          songs: serverSongs,
+          children: const [],
+          songCount: serverSongs.length,
+        ),
+      );
+    }
+
     roots.sort((a, b) {
       switch (_sortOption) {
         case FolderRootSortOption.name:
@@ -549,6 +598,23 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
   }
 
   void _openTreeFolder(_FolderTreeNode node) {
+    if (node.folderUri.startsWith('network://')) {
+      final serverId = int.tryParse(
+        node.folderUri.substring('network://'.length),
+      );
+      final servers = ref.read(networkServersProvider).value ?? const [];
+      for (final server in servers) {
+        if (server.id == serverId) {
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => NetworkServerBrowseScreen(server: server),
+            ),
+          );
+          return;
+        }
+      }
+      return;
+    }
     final folder = _folders.firstWhere(
       (f) => f.uri == node.folderUri,
       orElse: () => MusicFolder(

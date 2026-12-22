@@ -18,6 +18,7 @@ import 'package:flick/data/repositories/song_repository.dart';
 import 'package:flick/features/albums/screens/albums_screen.dart';
 import 'package:flick/features/artists/screens/artist_detail_screen.dart';
 import 'package:flick/features/artists/screens/artists_screen.dart';
+import 'package:flick/features/genres/screens/genres_screen.dart';
 import 'package:flick/features/favorites/screens/favorites_screen.dart';
 import 'package:flick/features/folders/screens/folders_screen.dart';
 import 'package:flick/features/menu/screens/smart_mix_detail_screen.dart';
@@ -1183,7 +1184,7 @@ class _MenuScreenState extends ConsumerState<MenuScreen>
           horizontal: AppConstants.spacingLg,
         ),
         scrollDirection: Axis.horizontal,
-        itemCount: 6,
+        itemCount: 7,
         separatorBuilder: (_, _) => const SizedBox(
           width: AppConstants.spacingSm,
         ),
@@ -1224,6 +1225,11 @@ class _MenuScreenState extends ConsumerState<MenuScreen>
               label: l10n.flickReplay,
               highlighted: true,
               onTap: () => _navigateTo(context, const ListeningRecapScreen()),
+            ),
+            5 => _BrowseChip(
+              icon: LucideIcons.tags,
+              label: l10n.genreBrowserTitle,
+              onTap: () => _navigateTo(context, const GenresScreen()),
             ),
             _ => _BrowseChip(
               icon: LucideIcons.users,

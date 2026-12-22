@@ -114,7 +114,20 @@ class _ArtistDetailScreenState extends ConsumerState<ArtistDetailScreen>
     final mostPlayed = await _recentlyPlayedRepository
         .getMostPlayedSongsByArtist(widget.artistName, limit: 5);
 
-    final allAlbums = await _songRepository.getAlbumGroups();
+    final detailSource = widget.songs.isEmpty
+        ? 'local'
+        : (widget.songs.first.remoteServerId != null
+              ? 'server:${widget.songs.first.remoteServerId}'
+              : 'local');
+    String sourceOf(Song song) =>
+        song.remoteServerId != null ? 'server:${song.remoteServerId}' : 'local';
+    final allAlbums = (await _songRepository.getAlbumGroups())
+        .where(
+          (a) =>
+              a.songs.isNotEmpty &&
+              sourceOf(a.songs.first) == detailSource,
+        )
+        .toList();
     final normalizedArtist = widget.artistName.toLowerCase();
     final artistAlbums = allAlbums
         .where(
