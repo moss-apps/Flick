@@ -38,7 +38,12 @@ const NetworkSyncEntryEntitySchema = CollectionSchema(
       name: r'remoteId',
       type: IsarType.string,
     ),
-    r'serverId': PropertySchema(id: 4, name: r'serverId', type: IsarType.long),
+    r'rootIds': PropertySchema(
+      id: 4,
+      name: r'rootIds',
+      type: IsarType.stringList,
+    ),
+    r'serverId': PropertySchema(id: 5, name: r'serverId', type: IsarType.long),
   },
 
   estimateSize: _networkSyncEntryEntityEstimateSize,
@@ -88,6 +93,13 @@ int _networkSyncEntryEntityEstimateSize(
     }
   }
   bytesCount += 3 + object.remoteId.length * 3;
+  bytesCount += 3 + object.rootIds.length * 3;
+  {
+    for (var i = 0; i < object.rootIds.length; i++) {
+      final value = object.rootIds[i];
+      bytesCount += value.length * 3;
+    }
+  }
   return bytesCount;
 }
 
@@ -101,7 +113,8 @@ void _networkSyncEntryEntitySerialize(
   writer.writeLong(offsets[1], object.generation);
   writer.writeDateTime(offsets[2], object.observedAt);
   writer.writeString(offsets[3], object.remoteId);
-  writer.writeLong(offsets[4], object.serverId);
+  writer.writeStringList(offsets[4], object.rootIds);
+  writer.writeLong(offsets[5], object.serverId);
 }
 
 NetworkSyncEntryEntity _networkSyncEntryEntityDeserialize(
@@ -116,7 +129,8 @@ NetworkSyncEntryEntity _networkSyncEntryEntityDeserialize(
   object.id = id;
   object.observedAt = reader.readDateTimeOrNull(offsets[2]);
   object.remoteId = reader.readString(offsets[3]);
-  object.serverId = reader.readLong(offsets[4]);
+  object.rootIds = reader.readStringList(offsets[4]) ?? [];
+  object.serverId = reader.readLong(offsets[5]);
   return object;
 }
 
@@ -136,6 +150,8 @@ P _networkSyncEntryEntityDeserializeProp<P>(
     case 3:
       return (reader.readString(offset)) as P;
     case 4:
+      return (reader.readStringList(offset) ?? []) as P;
+    case 5:
       return (reader.readLong(offset)) as P;
     default:
       throw IsarError('Unknown property with id $propertyId');
@@ -1211,6 +1227,264 @@ extension NetworkSyncEntryEntityQueryFilter
     NetworkSyncEntryEntity,
     QAfterFilterCondition
   >
+  rootIdsElementEqualTo(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(
+          property: r'rootIds',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<
+    NetworkSyncEntryEntity,
+    NetworkSyncEntryEntity,
+    QAfterFilterCondition
+  >
+  rootIdsElementGreaterThan(
+    String value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'rootIds',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<
+    NetworkSyncEntryEntity,
+    NetworkSyncEntryEntity,
+    QAfterFilterCondition
+  >
+  rootIdsElementLessThan(
+    String value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'rootIds',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<
+    NetworkSyncEntryEntity,
+    NetworkSyncEntryEntity,
+    QAfterFilterCondition
+  >
+  rootIdsElementBetween(
+    String lower,
+    String upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'rootIds',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<
+    NetworkSyncEntryEntity,
+    NetworkSyncEntryEntity,
+    QAfterFilterCondition
+  >
+  rootIdsElementStartsWith(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.startsWith(
+          property: r'rootIds',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<
+    NetworkSyncEntryEntity,
+    NetworkSyncEntryEntity,
+    QAfterFilterCondition
+  >
+  rootIdsElementEndsWith(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.endsWith(
+          property: r'rootIds',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<
+    NetworkSyncEntryEntity,
+    NetworkSyncEntryEntity,
+    QAfterFilterCondition
+  >
+  rootIdsElementContains(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.contains(
+          property: r'rootIds',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<
+    NetworkSyncEntryEntity,
+    NetworkSyncEntryEntity,
+    QAfterFilterCondition
+  >
+  rootIdsElementMatches(String pattern, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.matches(
+          property: r'rootIds',
+          wildcard: pattern,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<
+    NetworkSyncEntryEntity,
+    NetworkSyncEntryEntity,
+    QAfterFilterCondition
+  >
+  rootIdsElementIsEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'rootIds', value: ''),
+      );
+    });
+  }
+
+  QueryBuilder<
+    NetworkSyncEntryEntity,
+    NetworkSyncEntryEntity,
+    QAfterFilterCondition
+  >
+  rootIdsElementIsNotEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(property: r'rootIds', value: ''),
+      );
+    });
+  }
+
+  QueryBuilder<
+    NetworkSyncEntryEntity,
+    NetworkSyncEntryEntity,
+    QAfterFilterCondition
+  >
+  rootIdsLengthEqualTo(int length) {
+    return QueryBuilder.apply(this, (query) {
+      return query.listLength(r'rootIds', length, true, length, true);
+    });
+  }
+
+  QueryBuilder<
+    NetworkSyncEntryEntity,
+    NetworkSyncEntryEntity,
+    QAfterFilterCondition
+  >
+  rootIdsIsEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.listLength(r'rootIds', 0, true, 0, true);
+    });
+  }
+
+  QueryBuilder<
+    NetworkSyncEntryEntity,
+    NetworkSyncEntryEntity,
+    QAfterFilterCondition
+  >
+  rootIdsIsNotEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.listLength(r'rootIds', 0, false, 999999, true);
+    });
+  }
+
+  QueryBuilder<
+    NetworkSyncEntryEntity,
+    NetworkSyncEntryEntity,
+    QAfterFilterCondition
+  >
+  rootIdsLengthLessThan(int length, {bool include = false}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.listLength(r'rootIds', 0, true, length, include);
+    });
+  }
+
+  QueryBuilder<
+    NetworkSyncEntryEntity,
+    NetworkSyncEntryEntity,
+    QAfterFilterCondition
+  >
+  rootIdsLengthGreaterThan(int length, {bool include = false}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.listLength(r'rootIds', length, include, 999999, true);
+    });
+  }
+
+  QueryBuilder<
+    NetworkSyncEntryEntity,
+    NetworkSyncEntryEntity,
+    QAfterFilterCondition
+  >
+  rootIdsLengthBetween(
+    int lower,
+    int upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.listLength(
+        r'rootIds',
+        lower,
+        includeLower,
+        upper,
+        includeUpper,
+      );
+    });
+  }
+
+  QueryBuilder<
+    NetworkSyncEntryEntity,
+    NetworkSyncEntryEntity,
+    QAfterFilterCondition
+  >
   serverIdEqualTo(int value) {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(
@@ -1493,6 +1767,13 @@ extension NetworkSyncEntryEntityQueryWhereDistinct
   }
 
   QueryBuilder<NetworkSyncEntryEntity, NetworkSyncEntryEntity, QDistinct>
+  distinctByRootIds() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'rootIds');
+    });
+  }
+
+  QueryBuilder<NetworkSyncEntryEntity, NetworkSyncEntryEntity, QDistinct>
   distinctByServerId() {
     return QueryBuilder.apply(this, (query) {
       return query.addDistinctBy(r'serverId');
@@ -1538,6 +1819,13 @@ extension NetworkSyncEntryEntityQueryProperty
   remoteIdProperty() {
     return QueryBuilder.apply(this, (query) {
       return query.addPropertyName(r'remoteId');
+    });
+  }
+
+  QueryBuilder<NetworkSyncEntryEntity, List<String>, QQueryOperations>
+  rootIdsProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'rootIds');
     });
   }
 

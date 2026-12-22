@@ -3,6 +3,7 @@ import 'package:isar_community/isar.dart';
 import '../../core/utils/audio_metadata_utils.dart';
 import '../../core/utils/string_sort_utils.dart';
 import '../database.dart';
+import '../../models/library_source.dart';
 import '../../models/song.dart';
 import '../../models/album_completeness.dart';
 import 'package:flick/l10n/l10n.dart';
@@ -16,13 +17,24 @@ class AlbumGroup {
   /// First positive track year in canonical album order, when available.
   final int? releaseYear;
 
+  /// Source identity for source-aware grouping (null for local/legacy tests).
+  final String? sourceType;
+  final int? remoteServerId;
+
   const AlbumGroup({
     required this.key,
     required this.albumName,
     required this.albumArtist,
     required this.songs,
     this.releaseYear,
+    this.sourceType,
+    this.remoteServerId,
   });
+
+  bool get isNetworkSource => sourceType != null || remoteServerId != null;
+
+  String get sourceIdentity =>
+      remoteServerId != null ? 'server:$remoteServerId' : 'local';
 
   /// Newest first; unknown years last; ties stay stable by name and artist.
   static int compareByReleaseYear(AlbumGroup a, AlbumGroup b) {
@@ -41,6 +53,36 @@ class AlbumGroup {
   }
 }
 
+/// A source-aware artist group. Two servers with the same artist name remain
+/// separate identities in All music.
+class ArtistGroup {
+  const ArtistGroup({
+    required this.key,
+    required this.name,
+    required this.songs,
+    this.sourceType,
+    this.remoteServerId,
+  });
+
+  final String key;
+  final String name;
+  final List<Song> songs;
+  final String? sourceType;
+  final int? remoteServerId;
+
+  bool get isNetworkSource => sourceType != null || remoteServerId != null;
+
+  String get sourceIdentity =>
+      remoteServerId != null ? 'server:$remoteServerId' : 'local';
+}
+
+/// Source-aware genre group.
+class GenreGroup {
+  const GenreGroup({required this.name, required this.songs});
+  final String name;
+  final List<Song> songs;
+}
+
 /// Repository for song CRUD operations.
 class SongRepository {
   final Isar _isar;
@@ -56,12 +98,55 @@ class SongRepository {
     return entity == null ? null : _entityToSong(entity);
   }
 
-  /// Get all songs ordered by title.
-  Future<List<Song>> getAllSongs() async {
+  /// Get all visible songs ordered by title. Rows hidden by a selective
+  /// server scope stay in the database and remain resolvable by id for queues
+  /// and playlists, but never leak into normal library queries.
+  Future<List<Song>> getAllSongs({bool includeHidden = false}) async {
+    // Scope visibility is applied in Dart rather than with an Isar filter on
+    // the bool: Isar does not backfill newly added bool properties for legacy
+    // rows, so a filter can omit songs that existed before an upgrade.
     final entities = await _isar.songEntitys.where().sortByTitle().findAll();
-    final songs = entities.map(_entityToSong).toList();
+    final songs = entities
+        .where((entity) => includeHidden || !entity.hiddenBySourceScope)
+        .map(_entityToSong)
+        .toList();
     songs.sort((a, b) => compareCaseInsensitive(a.title, b.title));
     return songs;
+  }
+
+  /// Visible songs for a library source selection.
+  Future<List<Song>> getSongsForSource(LibrarySource source) async {
+    switch (source) {
+      case AllMusic():
+        return getAllSongs();
+      case OnDevice():
+        final entities = await _isar.songEntitys
+            .filter()
+            .sourceTypeIsNull()
+            .sortByTitle()
+            .findAll();
+        final songs = entities
+            .where((entity) => !entity.hiddenBySourceScope)
+            .map(_entityToSong)
+            .toList();
+        songs.sort((a, b) => compareCaseInsensitive(a.title, b.title));
+        return songs;
+      case ServerSource(:final serverId):
+        final entities = await _isar.songEntitys
+            .where()
+            .remoteServerIdEqualTo(serverId)
+            .sortByTitle()
+            .findAll();
+        final songs = entities
+            .where((entity) => !entity.hiddenBySourceScope)
+            .map(_entityToSong)
+            .toList();
+        songs.sort((a, b) => compareCaseInsensitive(a.title, b.title));
+        return songs;
+      case Downloaded():
+        // Permanent downloads land in Phase 4b.
+        return const [];
+    }
   }
 
   /// Get songs by folder URI.
@@ -142,8 +227,11 @@ class SongRepository {
     return results;
   }
 
-  /// Search songs by title, artist, album, albumArtist or genre.
-  Future<List<Song>> searchSongs(String query) async {
+  /// Search visible songs by title, artist, album, albumArtist or genre.
+  Future<List<Song>> searchSongs(
+    String query, {
+    LibrarySource source = const AllMusic(),
+  }) async {
     final lowerQuery = query.toLowerCase();
     final entities = await _isar.songEntitys
         .filter()
@@ -160,10 +248,16 @@ class SongRepository {
         .genreContains(lowerQuery, caseSensitive: false)
         .sortByTitle()
         .findAll();
-    var results = entities.map(_entityToSong).toList();
+    var results = entities
+        .map(_entityToSong)
+        .where(
+          (song) =>
+              !song.hiddenBySourceScope && _songMatchesSource(song, source),
+        )
+        .toList();
     // Year is numeric – include songs where the year string contains the query.
     if (lowerQuery.isNotEmpty && RegExp(r'\d').hasMatch(lowerQuery)) {
-      final all = await getAllSongs();
+      final all = await getSongsForSource(source);
       final yearMatches = all.where((s) {
         final y = s.year;
         if (y == null) return false;
@@ -397,7 +491,8 @@ class SongRepository {
       ..fileType = listing.fileType
       ..albumArtPath = listing.albumArtPath
       ..lastModified = listing.lastModified
-      ..metadataComplete = existing.metadataComplete || listing.metadataComplete;
+      ..metadataComplete =
+          existing.metadataComplete || listing.metadataComplete;
 
     return existing;
   }
@@ -456,9 +551,15 @@ class SongRepository {
   }
 
   /// Synced songs for a network server as player-ready models, by title.
-  Future<List<Song>> getSongsForRemoteServer(int remoteServerId) async {
+  Future<List<Song>> getSongsForRemoteServer(
+    int remoteServerId, {
+    bool includeHidden = false,
+  }) async {
     final entities = await getSongsByRemoteServer(remoteServerId);
-    final songs = entities.map(_entityToSong).toList();
+    final songs = entities
+        .where((e) => includeHidden || !e.hiddenBySourceScope)
+        .map(_entityToSong)
+        .toList();
     songs.sort((a, b) => compareCaseInsensitive(a.title, b.title));
     return songs;
   }
@@ -803,33 +904,51 @@ class SongRepository {
     return albumMap;
   }
 
-  Future<List<AlbumGroup>> getAlbumGroups() async {
-    final songs = await getAllSongs();
+  Future<List<AlbumGroup>> getAlbumGroups({
+    LibrarySource source = const AllMusic(),
+  }) async {
+    final songs = await getSongsForSource(source);
+    return groupAlbumSongs(songs);
+  }
+
+  /// Shared source-aware album grouping used by every screen and surface.
+  static List<AlbumGroup> groupAlbumSongs(Iterable<Song> songs) {
     final groupedSongs = <String, List<Song>>{};
     final albumNames = <String, String>{};
     final albumArtistsByKey = <String, Set<String>>{};
+    final sources = <String, Song>{};
 
     for (final song in songs) {
-      final albumName = _albumNameForSong(song);
+      final albumName = song.album?.trim().isNotEmpty == true
+          ? song.album!.trim()
+          : l10n.unknownAlbum;
       final albumArtist = albumArtistForSong(song);
-      final key = _albumGroupKey(albumName);
+      final key = _albumGroupKey(
+        albumName,
+        sourceType: song.sourceType,
+        remoteServerId: song.remoteServerId,
+      );
 
       groupedSongs.putIfAbsent(key, () => []).add(song);
       albumNames[key] = albumName;
       albumArtistsByKey.putIfAbsent(key, () => <String>{}).add(albumArtist);
+      sources[key] ??= song;
     }
 
     final groups = groupedSongs.entries.map((entry) {
-      final songs = List<Song>.from(entry.value)
+      final groupSongs = List<Song>.from(entry.value)
         ..sort(SongRepository._compareAlbumSongs);
+      final source = sources[entry.key];
       return AlbumGroup(
         key: entry.key,
         albumName: albumNames[entry.key] ?? l10n.unknownAlbum,
         albumArtist: resolveGroupArtist(
           albumArtistsByKey[entry.key] ?? const {},
         ),
-        songs: songs,
-        releaseYear: releaseYearForSongs(songs),
+        songs: groupSongs,
+        releaseYear: releaseYearForSongs(groupSongs),
+        sourceType: source?.sourceType,
+        remoteServerId: source?.remoteServerId,
       );
     }).toList();
 
@@ -846,7 +965,11 @@ class SongRepository {
   }
 
   Future<AlbumGroup?> getAlbumGroupForSong(Song song) async {
-    final targetKey = _albumGroupKey(_albumNameForSong(song));
+    final targetKey = _albumGroupKey(
+      _albumNameForSong(song),
+      sourceType: song.sourceType,
+      remoteServerId: song.remoteServerId,
+    );
     final groups = await getAlbumGroups();
 
     for (final group in groups) {
@@ -887,6 +1010,81 @@ class SongRepository {
       artistMap[entry.key] = SongRepository.sortSongsByAlbum(entry.value);
     }
     return artistMap;
+  }
+
+  /// Source-aware artist groups.
+  Future<List<ArtistGroup>> getArtistGroups({
+    LibrarySource source = const AllMusic(),
+  }) async {
+    final songs = await getSongsForSource(source);
+    return groupSongsByArtistSource(songs);
+  }
+
+  static List<ArtistGroup> groupSongsByArtistSource(Iterable<Song> songs) {
+    final names = <String, String>{};
+    final sources = <String, Song>{};
+    final groups = <String, List<Song>>{};
+    final keysByIdentity = <String, String>{};
+    for (final song in songs) {
+      final sourceId = song.sourceIdentity;
+      for (final artist in song.resolvedArtists) {
+        final identity = '$sourceId|${artist.toLowerCase()}';
+        final display = names.putIfAbsent(identity, () => artist);
+        final key = keysByIdentity.putIfAbsent(
+          identity,
+          () => sourceId == 'local' ? display : '$sourceId|$display',
+        );
+        sources[key] ??= song;
+        groups.putIfAbsent(key, () => []).add(song);
+      }
+    }
+    return groups.entries.map((entry) {
+      final source = sources[entry.key];
+      return ArtistGroup(
+        key: entry.key,
+        name: source == null
+            ? entry.key
+            : (entry.key.startsWith('local|')
+                  ? entry.key.substring(6)
+                  : (entry.key.contains('|')
+                        ? entry.key.substring(entry.key.indexOf('|') + 1)
+                        : entry.key)),
+        songs: sortSongsByAlbum(entry.value),
+        sourceType: source?.sourceType,
+        remoteServerId: source?.remoteServerId,
+      );
+    }).toList()..sort((a, b) {
+      final name = compareCaseInsensitive(a.name, b.name);
+      if (name != 0) return name;
+      return compareCaseInsensitive(a.sourceIdentity, b.sourceIdentity);
+    });
+  }
+
+  /// Source-aware genre browser groups.
+  Future<List<GenreGroup>> getGenreGroups({
+    LibrarySource source = const AllMusic(),
+  }) async {
+    final songs = await getSongsForSource(source);
+    final groups = <String, List<Song>>{};
+    final names = <String, String>{};
+    for (final song in songs) {
+      final raw = song.genre?.trim() ?? '';
+      final name = raw.isEmpty ? l10n.unknownGenre : raw;
+      final key = name.toLowerCase();
+      names.putIfAbsent(key, () => name);
+      groups.putIfAbsent(key, () => []).add(song);
+    }
+    return groups.entries.map((entry) {
+      return GenreGroup(
+        name: names[entry.key] ?? l10n.unknownGenre,
+        songs: entry.value,
+      );
+    }).toList()..sort((a, b) => compareCaseInsensitive(a.name, b.name));
+  }
+
+  Future<int> countSongsForSource(LibrarySource source) async {
+    final songs = await getSongsForSource(source);
+    return songs.length;
   }
 
   /// Groups spelling variants that differ only in case under the first
@@ -954,6 +1152,7 @@ class SongRepository {
       sourceType: entity.sourceType,
       remoteId: entity.remoteId,
       remoteServerId: entity.remoteServerId,
+      hiddenBySourceScope: entity.hiddenBySourceScope,
     );
   }
 
@@ -1066,8 +1265,23 @@ class SongRepository {
     return l10n.unknownArtist;
   }
 
-  String _albumGroupKey(String albumName) {
+  static String _albumGroupKey(
+    String albumName, {
+    String? sourceType,
+    int? remoteServerId,
+  }) {
+    if (remoteServerId != null) return 'server:$remoteServerId:$albumName';
+    if (sourceType != null) return 'type:$sourceType:$albumName';
     return albumName;
+  }
+
+  static bool _songMatchesSource(Song song, LibrarySource source) {
+    return switch (source) {
+      AllMusic() => true,
+      OnDevice() => !song.isNetworkSource,
+      ServerSource(:final serverId) => song.remoteServerId == serverId,
+      Downloaded() => false,
+    };
   }
 
   /// Build a resolution string from entity properties. Null when the source
