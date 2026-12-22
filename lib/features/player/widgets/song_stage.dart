@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderProxyBox;
 import 'package:flick/core/theme/flick_outline.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flick/core/constants/app_constants.dart';
@@ -102,6 +103,10 @@ class SongStage extends ConsumerWidget {
   /// stages render lyrics statically instead of following playback.
   final bool active;
 
+  /// Reports the rendered immersive metadata group's global bounds while
+  /// [active]. Used to keep the portrait aperture clear of the metadata.
+  final ValueChanged<Rect>? onImmersiveMetadataBoundsChanged;
+
   const SongStage({
     super.key,
     required this.song,
@@ -149,6 +154,7 @@ class SongStage extends ConsumerWidget {
     this.pane = SongStagePane.full,
     this.motionArtEnabled = true,
     this.active = true,
+    this.onImmersiveMetadataBoundsChanged,
   });
 
   TextAlign _textAlign(PlayerTextAlignment alignment) => switch (alignment) {
@@ -331,6 +337,12 @@ class SongStage extends ConsumerWidget {
   // Immersive
   // ---------------------------------------------------------------------------
 
+  Widget _reportImmersiveMetadata(Widget child) {
+    final callback = onImmersiveMetadataBoundsChanged;
+    if (!active || callback == null) return child;
+    return _MetadataBoundsReporter(onBoundsChanged: callback, child: child);
+  }
+
   Widget _buildImmersiveLayout(BuildContext context) {
     final metrics = PlayerLayoutMetrics.maybeOf(context);
     final layout = lyricsMode
@@ -404,14 +416,19 @@ class SongStage extends ConsumerWidget {
                     ),
                     child: SingleChildScrollView(
                       primary: false,
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          _buildImmersiveSongHeader(context),
-                          if (layoutProfile?.showFileInfo ??
-                              immersiveShowFileInfo)
-                            _buildImmersiveBitPerfectCapsule(context, metrics),
-                        ],
+                      child: _reportImmersiveMetadata(
+                        Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            _buildImmersiveSongHeader(context),
+                            if (layoutProfile?.showFileInfo ??
+                                immersiveShowFileInfo)
+                              _buildImmersiveBitPerfectCapsule(
+                                context,
+                                metrics,
+                              ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -430,54 +447,59 @@ class SongStage extends ConsumerWidget {
                     layoutProfile?.textVerticalOffset ??
                         immersiveVerticalOffset,
                   ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Padding(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: context.responsive(12.0, 16.0, 20.0),
+                  child: _reportImmersiveMetadata(
+                    Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: context.responsive(12.0, 16.0, 20.0),
+                          ),
+                          child: _buildImmersiveSongHeader(context),
                         ),
-                        child: _buildImmersiveSongHeader(context),
-                      ),
-                      if (layoutProfile?.showFileInfo ??
-                          immersiveShowFileInfo) ...[
-                        Builder(
-                          builder: (context) {
-                            return Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                _buildImmersiveBitPerfectCapsule(context, null),
-                                SizedBox(
-                                  height:
-                                      context.responsive(10.0, 12.0, 14.0) +
-                                      (layoutProfile?.actionsTopSpacing ?? 0),
-                                ),
-                                Visibility(
-                                  visible: fileInfoRowVisible,
-                                  maintainSize: true,
-                                  maintainAnimation: true,
-                                  maintainState: true,
-                                  child: Padding(
-                                    padding: EdgeInsets.symmetric(
-                                      horizontal: context.responsive(
-                                        12.0,
-                                        16.0,
-                                        20.0,
+                        if (layoutProfile?.showFileInfo ??
+                            immersiveShowFileInfo) ...[
+                          Builder(
+                            builder: (context) {
+                              return Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  _buildImmersiveBitPerfectCapsule(
+                                    context,
+                                    null,
+                                  ),
+                                  SizedBox(
+                                    height:
+                                        context.responsive(10.0, 12.0, 14.0) +
+                                        (layoutProfile?.actionsTopSpacing ?? 0),
+                                  ),
+                                  Visibility(
+                                    visible: fileInfoRowVisible,
+                                    maintainSize: true,
+                                    maintainAnimation: true,
+                                    maintainState: true,
+                                    child: Padding(
+                                      padding: EdgeInsets.symmetric(
+                                        horizontal: context.responsive(
+                                          12.0,
+                                          16.0,
+                                          20.0,
+                                        ),
+                                      ),
+                                      child: buildFileInfoRow(
+                                        song,
+                                        lyricsMode,
+                                        playerScreenMode,
                                       ),
                                     ),
-                                    child: buildFileInfoRow(
-                                      song,
-                                      lyricsMode,
-                                      playerScreenMode,
-                                    ),
                                   ),
-                                ),
-                              ],
-                            );
-                          },
-                        ),
+                                ],
+                              );
+                            },
+                          ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
                 ),
                 if (showWaveform) ...[
@@ -2214,5 +2236,60 @@ class SongStage extends ConsumerWidget {
         ),
       ),
     );
+  }
+}
+
+class _MetadataBoundsReporter extends SingleChildRenderObjectWidget {
+  const _MetadataBoundsReporter({required this.onBoundsChanged, super.child});
+
+  final ValueChanged<Rect> onBoundsChanged;
+
+  @override
+  _RenderMetadataBoundsReporter createRenderObject(BuildContext context) {
+    return _RenderMetadataBoundsReporter(onBoundsChanged);
+  }
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderMetadataBoundsReporter renderObject,
+  ) {
+    renderObject.updateCallback(onBoundsChanged);
+  }
+}
+
+class _RenderMetadataBoundsReporter extends RenderProxyBox {
+  _RenderMetadataBoundsReporter(this.onBoundsChanged);
+
+  ValueChanged<Rect> onBoundsChanged;
+  bool _reportScheduled = false;
+  Rect? _lastBounds;
+
+  void updateCallback(ValueChanged<Rect> callback) {
+    onBoundsChanged = callback;
+    if (attached && hasSize) {
+      _scheduleReport();
+    }
+  }
+
+  @override
+  void performLayout() {
+    super.performLayout();
+    if (hasSize) {
+      _scheduleReport();
+    }
+  }
+
+  void _scheduleReport() {
+    if (_reportScheduled) return;
+    _reportScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _reportScheduled = false;
+      if (!attached || !hasSize) return;
+      final bounds = localToGlobal(Offset.zero) & size;
+      if (_lastBounds == bounds) return;
+      _lastBounds = bounds;
+      onBoundsChanged(bounds);
+    });
   }
 }

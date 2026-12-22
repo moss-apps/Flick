@@ -1,66 +1,167 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flick/core/constants/app_constants.dart';
 import 'package:flick/features/player/widgets/album_color_helpers.dart';
 import 'package:flick/features/player/widgets/diffuse_wallpaper_background.dart';
 import 'package:flick/models/song.dart';
 import 'package:flick/widgets/common/cached_image_widget.dart';
 import 'package:flick/widgets/common/flick_artwork_placeholder.dart';
 
+/// Resolved geometry of the portrait aperture artwork and Fluid field.
+class PortraitApertureGeometry {
+  const PortraitApertureGeometry._({
+    required this.windowSize,
+    required this.artworkHeight,
+    required this.lowerPanelTop,
+    required this.curveDepth,
+  });
+
+  static const double preferredArtworkFraction = 0.58;
+  static const double sideFraction = 0.50;
+  static const double metadataClearance = 16.0;
+
+  /// Resolves the aperture geometry for [window].
+  ///
+  /// The artwork keeps its preferred 58% height when there is room. When the
+  /// rendered metadata starts too close to the preferred boundary, the deepest
+  /// curve point is raised to leave [metadataClearance] before the metadata.
+  factory PortraitApertureGeometry.resolve(Size window, {double? metadataTop}) {
+    final preferredHeight = window.height * preferredArtworkFraction;
+    var artworkHeight = preferredHeight;
+    if (metadataTop != null && metadataTop.isFinite) {
+      final available = metadataTop - metadataClearance;
+      if (available < artworkHeight) {
+        artworkHeight = available.clamp(0.0, preferredHeight);
+      }
+    }
+    return PortraitApertureGeometry.fromArtworkHeight(window, artworkHeight);
+  }
+
+  /// Builds geometry for an already-resolved [artworkHeight].
+  ///
+  /// The lower panel stays at its original top while the artwork is at least
+  /// half the window height, so capsule/metadata transitions do not resize the
+  /// native diffuse texture. The curve simply becomes shallower from the
+  /// bottom up to the new artwork boundary.
+  factory PortraitApertureGeometry.fromArtworkHeight(
+    Size window,
+    double artworkHeight,
+  ) {
+    final preferredHeight = window.height * preferredArtworkFraction;
+    final height = artworkHeight.clamp(0.0, preferredHeight);
+    final sideTop = window.height * sideFraction;
+    final lowerPanelTop = math.min(sideTop, height);
+    return PortraitApertureGeometry._(
+      windowSize: window,
+      artworkHeight: height,
+      lowerPanelTop: lowerPanelTop,
+      curveDepth: height - lowerPanelTop,
+    );
+  }
+
+  final Size windowSize;
+  final double artworkHeight;
+  final double lowerPanelTop;
+  final double curveDepth;
+
+  /// Window-relative rectangle occupied by the aperture artwork panel.
+  Rect get artworkRect => Rect.fromLTWH(0, 0, windowSize.width, artworkHeight);
+
+  /// Whether [position] lands on the visible artwork rather than the Fluid
+  /// field exposed by the curve's cut corners.
+  bool containsArtwork(Offset position) {
+    final rect = artworkRect;
+    if (!rect.contains(position)) return false;
+    return _apertureClipPath(
+      rect.size,
+      curveDepth,
+    ).contains(position - rect.topLeft);
+  }
+}
+
 /// Fitted portrait artwork above the bowed edge of the Fluid background.
-class PortraitApertureBackground extends StatelessWidget {
+class PortraitApertureBackground extends StatefulWidget {
   const PortraitApertureBackground({
     super.key,
     required this.song,
     required this.albumColor,
     required this.backgroundBlend,
+    this.metadataTop,
   });
 
-  static const double _curveSideFraction = 0.50;
-  static const double _curveCenterFraction = 0.58;
-  static const double _artworkCurveDepthFactor =
-      _curveCenterFraction - _curveSideFraction;
   static const int _fluidTextureDimension = 420;
 
   static const Key artworkPanelKey = ValueKey('portrait-aperture-artwork');
   static const Key lowerPanelKey = ValueKey('portrait-aperture-lower-panel');
 
+  /// Resolves the aperture geometry for [window] and optional [metadataTop].
+  static PortraitApertureGeometry geometryFor(
+    Size window, {
+    double? metadataTop,
+  }) {
+    return PortraitApertureGeometry.resolve(window, metadataTop: metadataTop);
+  }
+
   /// Window-relative rectangle occupied by the aperture artwork panel.
-  static Rect artworkRectFor(Size window) {
-    return Rect.fromLTWH(
-      0,
-      0,
-      window.width,
-      window.height * _curveCenterFraction,
-    );
+  static Rect artworkRectFor(Size window, {double? metadataTop}) {
+    return geometryFor(window, metadataTop: metadataTop).artworkRect;
   }
 
   /// Depth of the bowed lower edge at rest.
-  static double artworkCurveDepthFor(Size window) {
-    return window.height * _artworkCurveDepthFactor;
+  static double artworkCurveDepthFor(Size window, {double? metadataTop}) {
+    return geometryFor(window, metadataTop: metadataTop).curveDepth;
   }
 
   /// Whether [position] lands on the visible artwork rather than the Fluid
   /// field exposed by the curve's cut corners.
-  static bool isArtworkTap(Size window, Offset position) {
-    final rect = artworkRectFor(window);
-    if (!rect.contains(position)) return false;
-    return _apertureClipPath(
-      rect.size,
-      artworkCurveDepthFor(window),
-    ).contains(position - rect.topLeft);
+  static bool isArtworkTap(
+    Size window,
+    Offset position, {
+    double? metadataTop,
+  }) {
+    return geometryFor(
+      window,
+      metadataTop: metadataTop,
+    ).containsArtwork(position);
   }
 
   final Song song;
   final Color? albumColor;
   final double backgroundBlend;
 
+  /// Window-relative top of the rendered immersive metadata group, when known.
+  final double? metadataTop;
+
+  @override
+  State<PortraitApertureBackground> createState() =>
+      _PortraitApertureBackgroundState();
+}
+
+class _PortraitApertureBackgroundState
+    extends State<PortraitApertureBackground> {
+  bool _animateResolvedGeometry = false;
+
+  @override
+  void didUpdateWidget(covariant PortraitApertureBackground oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.metadataTop != widget.metadataTop) {
+      // The first resolved measurement snaps so the initial frame cannot show
+      // the preferred-height artwork overlapping metadata. Later changes (e.g.
+      // the Bit-Perfect capsule appearing or disappearing) animate smoothly.
+      _animateResolvedGeometry = oldWidget.metadataTop != null;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final hasAlbumTint = albumColor != null && backgroundBlend > 0;
+    final hasAlbumTint =
+        widget.albumColor != null && widget.backgroundBlend > 0;
     final base = hasAlbumTint
-        ? albumSurface(albumColor!, backgroundBlend)
+        ? albumSurface(widget.albumColor!, widget.backgroundBlend)
         : const Color(0xFF141518);
     final scrimBase = hasAlbumTint
-        ? albumSurface(albumColor!, backgroundBlend * 0.5)
+        ? albumSurface(widget.albumColor!, widget.backgroundBlend * 0.5)
         : const Color(0xFF07080A);
 
     return RepaintBoundary(
@@ -70,34 +171,54 @@ class PortraitApertureBackground extends StatelessWidget {
           if (!size.isFinite || size.isEmpty) {
             return const SizedBox.shrink();
           }
-          final lowerPanelTop = size.height * _curveSideFraction;
-          final artworkHeight = size.height * _curveCenterFraction;
-          final curveDepth = artworkHeight - lowerPanelTop;
-          return Stack(
-            fit: StackFit.expand,
-            children: [
-              Positioned(
-                top: lowerPanelTop,
-                left: 0,
-                right: 0,
-                bottom: 0,
-                child: KeyedSubtree(
-                  key: lowerPanelKey,
-                  child: _buildLowerPanel(base, scrimBase),
-                ),
-              ),
-              Positioned(
-                top: 0,
-                left: 0,
-                right: 0,
-                height: artworkHeight,
-                child: ClipPath(
-                  key: artworkPanelKey,
-                  clipper: _ApertureClipper(curveDepth),
-                  child: _buildArtworkPanel(base),
-                ),
-              ),
-            ],
+          final target = PortraitApertureGeometry.resolve(
+            size,
+            metadataTop: widget.metadataTop,
+          );
+          final duration =
+              _animateResolvedGeometry &&
+                  AppConstants.animationNormal > Duration.zero
+              ? AppConstants.animationNormal
+              : Duration.zero;
+          return TweenAnimationBuilder<double>(
+            tween: Tween<double>(
+              begin: target.artworkHeight,
+              end: target.artworkHeight,
+            ),
+            duration: duration,
+            curve: Curves.easeOutCubic,
+            builder: (context, artworkHeight, _) {
+              final geometry = PortraitApertureGeometry.fromArtworkHeight(
+                size,
+                artworkHeight,
+              );
+              return Stack(
+                fit: StackFit.expand,
+                children: [
+                  Positioned(
+                    top: geometry.lowerPanelTop,
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    child: KeyedSubtree(
+                      key: PortraitApertureBackground.lowerPanelKey,
+                      child: _buildLowerPanel(base, scrimBase),
+                    ),
+                  ),
+                  Positioned(
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    height: geometry.artworkHeight,
+                    child: ClipPath(
+                      key: PortraitApertureBackground.artworkPanelKey,
+                      clipper: _ApertureClipper(geometry.curveDepth),
+                      child: _buildArtworkPanel(base),
+                    ),
+                  ),
+                ],
+              );
+            },
           );
         },
       ),
@@ -108,6 +229,7 @@ class PortraitApertureBackground extends StatelessWidget {
     const placeholder = Center(
       child: FlickArtworkPlaceholder(size: 96, opacity: 0.35),
     );
+    final song = widget.song;
     final hasArtwork = song.albumArt != null || song.filePath != null;
     return Stack(
       fit: StackFit.expand,
@@ -162,7 +284,8 @@ class PortraitApertureBackground extends StatelessWidget {
       fit: StackFit.expand,
       children: [
         DiffuseWallpaperBackground(
-          maxTextureDimension: _fluidTextureDimension,
+          maxTextureDimension:
+              PortraitApertureBackground._fluidTextureDimension,
           fallback: DecoratedBox(
             decoration: BoxDecoration(
               gradient: LinearGradient(

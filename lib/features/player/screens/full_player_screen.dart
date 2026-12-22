@@ -111,6 +111,8 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
   int _immersiveAutoFullViewDelaySeconds = 0;
   Timer? _immersiveFullViewTimer;
   final GlobalKey<SongStageCarouselState> _carouselKey = GlobalKey();
+  final GlobalKey _playerBodyKey = GlobalKey();
+  double? _portraitApertureMetadataTop;
   VoidCallback? _dismissVolumePopup;
   OverlayEntry? _artworkFlightEntry;
   bool _artworkFlightStarting = false;
@@ -513,6 +515,24 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
         : AdaptiveLayout.usePlayerSideLayout(size);
   }
 
+  void _handleImmersiveMetadataBoundsChanged(Rect globalBounds) {
+    if (!mounted || _isImmersiveFullView) return;
+    final bodyObject = _playerBodyKey.currentContext?.findRenderObject();
+    if (bodyObject is! RenderBox || !bodyObject.hasSize) return;
+    final topLeft = bodyObject.globalToLocal(globalBounds.topLeft);
+    final bottomLeft = bodyObject.globalToLocal(globalBounds.bottomLeft);
+    final metadataTop = (bottomLeft.dy - topLeft.dy).abs() > 0.5
+        ? topLeft.dy
+        : null;
+    if (metadataTop == _portraitApertureMetadataTop) return;
+    if (metadataTop != null &&
+        _portraitApertureMetadataTop != null &&
+        (metadataTop - _portraitApertureMetadataTop!).abs() < 0.1) {
+      return;
+    }
+    setState(() => _portraitApertureMetadataTop = metadataTop);
+  }
+
   void _handleImmersiveSceneTap(
     Offset globalPosition, {
     required ImmersiveBackgroundStyle backgroundStyle,
@@ -552,8 +572,11 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
       return;
     }
 
-    if (canFlyAperture &&
-        PortraitApertureBackground.isArtworkTap(size, globalPosition)) {
+    final apertureGeometry = PortraitApertureGeometry.resolve(
+      size,
+      metadataTop: _portraitApertureMetadataTop,
+    );
+    if (canFlyAperture && apertureGeometry.containsArtwork(globalPosition)) {
       _startPortraitArtworkFlight(
         expanding: true,
         backgroundStyle: backgroundStyle,
@@ -646,9 +669,13 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
 
     final size = MediaQuery.sizeOf(context);
     if (size.width > size.height) return;
-    final apertureRect = PortraitApertureBackground.artworkRectFor(size);
+    final apertureGeometry = PortraitApertureGeometry.resolve(
+      size,
+      metadataTop: _portraitApertureMetadataTop,
+    );
+    final apertureRect = apertureGeometry.artworkRect;
     final fullRect = Offset.zero & size;
-    final curveDepth = PortraitApertureBackground.artworkCurveDepthFor(size);
+    final curveDepth = apertureGeometry.curveDepth;
     final backgroundBlend = ref.read(albumColorModeProvider).backgroundBlend;
 
     if (!expanding) {
@@ -1276,6 +1303,7 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
         song: song,
         albumColor: albumColor,
         backgroundBlend: bgBlend,
+        metadataTop: _portraitApertureMetadataTop,
       );
     }
 
@@ -1836,20 +1864,23 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
                     child: child!,
                   );
                 },
-                child: _buildPlayerBody(
-                  context,
-                  song,
-                  appPrefs,
-                  colorMode,
-                  albumColor,
-                  visStyle,
-                  visFreq,
-                  visMove,
-                  showImmersiveFullView,
-                  showVisualizerOnly,
-                  immersiveBackgroundStyle,
-                  appPrefs.artworkCardFluidEnabled,
-                  renderingPolicy.visualizerEnabled,
+                child: SizedBox.expand(
+                  key: _playerBodyKey,
+                  child: _buildPlayerBody(
+                    context,
+                    song,
+                    appPrefs,
+                    colorMode,
+                    albumColor,
+                    visStyle,
+                    visFreq,
+                    visMove,
+                    showImmersiveFullView,
+                    showVisualizerOnly,
+                    immersiveBackgroundStyle,
+                    appPrefs.artworkCardFluidEnabled,
+                    renderingPolicy.visualizerEnabled,
+                  ),
                 ),
               ),
             );
@@ -1904,6 +1935,15 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
     final visualizerMode = ref.watch(
       visualizerSourceProvider.select((source) => source.mode),
     );
+    final portraitApertureActive =
+        _playerScreenMode == PlayerScreenMode.immersive &&
+        backgroundStyle == ImmersiveBackgroundStyle.fluid &&
+        !showImmersiveFullView &&
+        !showVisualizerOnly &&
+        !_isLyricsMode &&
+        !visualizationMode &&
+        !isSideLayout &&
+        size.width <= size.height;
 
     // Shared action-row builder for stages and the pinned overlay. The
     // landscape pane passes `compact: true` for a single short row.
@@ -2023,6 +2063,10 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
                   showWaveform: false,
                   motionArtEnabled: !fullView || isCurrent,
                   active: isCurrent,
+                  onImmersiveMetadataBoundsChanged:
+                      portraitApertureActive && isCurrent && !fullView
+                      ? _handleImmersiveMetadataBoundsChanged
+                      : null,
                 );
               },
             );
