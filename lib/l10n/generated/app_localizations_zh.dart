@@ -3691,6 +3691,33 @@ class AppLocalizationsZh extends AppLocalizations {
   String get favorites => '收藏';
 
   @override
+  String get serverIntegration => '服务器集成';
+
+  @override
+  String get syncFavorites => '同步收藏';
+
+  @override
+  String get syncFavoritesSubtitle => '与此服务器保持收藏同步。默认关闭。';
+
+  @override
+  String get reportPlayback => '报告播放';
+
+  @override
+  String get reportPlaybackSubtitle => '与此服务器分享正在播放和收听活动。默认关闭。';
+
+  @override
+  String get fullRescan => '完全重新扫描';
+
+  @override
+  String get fullRescanSubtitle => '重建此服务器的音乐库清单';
+
+  @override
+  String get metadataEnrichment => '元数据补全';
+
+  @override
+  String get metadataEnrichmentSubtitle => '列出文件后读取有限的文件开头以补全标签和音频信息。默认关闭。';
+
+  @override
   String get favoritesYouHaveNotRevisitedLately => '你最近没有重温的收藏';
 
   @override
@@ -11002,4 +11029,61 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get sdCardStorage => 'SD 卡';
+
+  @override
+  String get upnpResourceUnavailable => 'UPnP 资源不可用';
+
+  @override
+  String get saveLocalCopy => '保存本地副本';
+
+  @override
+  String get reloadFromServer => '从服务器重新加载';
+
+  @override
+  String get reloadedPlaylistFromServer => '已从服务器重新加载播放列表。';
+
+  @override
+  String get couldNotReloadPlaylist => '无法重新加载播放列表。';
+
+  @override
+  String get playlistSavedLocally => '已将本地副本保存到你的播放列表。';
+
+  @override
+  String get playlistChangedReorder => '服务器上的播放列表已更改。新的排序未保存。';
+
+  @override
+  String get playlistChangedRemove => '服务器上的播放列表已更改。歌曲未被移除。';
+
+  @override
+  String get couldNotReorderPlaylist => '无法重新排序播放列表。';
+
+  @override
+  String get couldNotRemoveSong => '无法移除歌曲。';
+
+  @override
+  String get couldNotDeletePlaylist => '无法删除播放列表。';
+
+  @override
+  String get downloadCompleteTitle => '下载完成';
+
+  @override
+  String downloadCompleteBody(String title) {
+    return '$title 可离线使用';
+  }
+
+  @override
+  String get downloadsCompleteTitle => '下载已完成';
+
+  @override
+  String downloadsCompleteBody(int count) {
+    return '$count 首曲目可离线使用';
+  }
+
+  @override
+  String get downloadsFinishedTitle => '下载已结束';
+
+  @override
+  String downloadsFinishedBody(int completed, int failed) {
+    return '$completed 首已完成，$failed 首失败';
+  }
 }

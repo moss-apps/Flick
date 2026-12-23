@@ -4549,6 +4549,15 @@
     "description": "lib/features/menu/screens/menu_screen.dart:1408"
   },
   "favorites": "Favorites",
+  "serverIntegration": "Server integration",
+  "syncFavorites": "Sync favorites",
+  "syncFavoritesSubtitle": "Keep favorites in sync with this server. Off by default.",
+  "reportPlayback": "Report playback",
+  "reportPlaybackSubtitle": "Share now playing and listening activity with this server. Off by default.",
+  "fullRescan": "Full rescan",
+  "fullRescanSubtitle": "Rebuild this server's library inventory",
+  "metadataEnrichment": "Metadata enrichment",
+  "metadataEnrichmentSubtitle": "Read bounded file prefixes after listing to fill tags and audio details. Off by default.",
   "@favorites": {
     "description": "lib/features/favorites/screens/favorites_screen.dart:301"
   },
@@ -13459,5 +13468,46 @@
   "downloadInProgress": "Downloading offline copy",
   "librarySourceDownloaded": "Downloaded",
   "internalStorage": "Internal storage",
-  "sdCardStorage": "SD card"
+  "sdCardStorage": "SD card",
+  "upnpResourceUnavailable": "UPnP resource unavailable",
+  "saveLocalCopy": "Save local copy",
+  "reloadFromServer": "Reload from server",
+  "reloadedPlaylistFromServer": "Reloaded playlist from server.",
+  "couldNotReloadPlaylist": "Could not reload the playlist.",
+  "playlistSavedLocally": "Saved a local copy in your playlists.",
+  "playlistChangedReorder": "The playlist changed on the server. Reorder was not saved.",
+  "playlistChangedRemove": "The playlist changed on the server. The song was not removed.",
+  "couldNotReorderPlaylist": "Could not reorder the playlist.",
+  "couldNotRemoveSong": "Could not remove the song.",
+  "couldNotDeletePlaylist": "Could not delete the playlist.",
+  "downloadCompleteTitle": "Download complete",
+  "downloadCompleteBody": "{title} is available offline",
+  "@downloadCompleteBody": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadsCompleteTitle": "Downloads complete",
+  "downloadsCompleteBody": "{count, plural, =1{{count} track is available offline} other{{count} tracks are available offline}}",
+  "@downloadsCompleteBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "downloadsFinishedTitle": "Downloads finished",
+  "downloadsFinishedBody": "{completed} downloaded, {failed} failed",
+  "@downloadsFinishedBody": {
+    "placeholders": {
+      "completed": {
+        "type": "int"
+      },
+      "failed": {
+        "type": "int"
+      }
+    }
+  }
 }

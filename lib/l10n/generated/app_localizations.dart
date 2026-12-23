@@ -6801,6 +6801,60 @@ abstract class AppLocalizations {
   /// **'Favorites'**
   String get favorites;
 
+  /// No description provided for @serverIntegration.
+  ///
+  /// In en, this message translates to:
+  /// **'Server integration'**
+  String get serverIntegration;
+
+  /// No description provided for @syncFavorites.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync favorites'**
+  String get syncFavorites;
+
+  /// No description provided for @syncFavoritesSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep favorites in sync with this server. Off by default.'**
+  String get syncFavoritesSubtitle;
+
+  /// No description provided for @reportPlayback.
+  ///
+  /// In en, this message translates to:
+  /// **'Report playback'**
+  String get reportPlayback;
+
+  /// No description provided for @reportPlaybackSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Share now playing and listening activity with this server. Off by default.'**
+  String get reportPlaybackSubtitle;
+
+  /// No description provided for @fullRescan.
+  ///
+  /// In en, this message translates to:
+  /// **'Full rescan'**
+  String get fullRescan;
+
+  /// No description provided for @fullRescanSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Rebuild this server\'s library inventory'**
+  String get fullRescanSubtitle;
+
+  /// No description provided for @metadataEnrichment.
+  ///
+  /// In en, this message translates to:
+  /// **'Metadata enrichment'**
+  String get metadataEnrichment;
+
+  /// No description provided for @metadataEnrichmentSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Read bounded file prefixes after listing to fill tags and audio details. Off by default.'**
+  String get metadataEnrichmentSubtitle;
+
   /// lib/features/menu/screens/menu_screen.dart:1757
   ///
   /// In en, this message translates to:
@@ -20135,6 +20189,108 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'SD card'**
   String get sdCardStorage;
+
+  /// No description provided for @upnpResourceUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'UPnP resource unavailable'**
+  String get upnpResourceUnavailable;
+
+  /// No description provided for @saveLocalCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Save local copy'**
+  String get saveLocalCopy;
+
+  /// No description provided for @reloadFromServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Reload from server'**
+  String get reloadFromServer;
+
+  /// No description provided for @reloadedPlaylistFromServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Reloaded playlist from server.'**
+  String get reloadedPlaylistFromServer;
+
+  /// No description provided for @couldNotReloadPlaylist.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not reload the playlist.'**
+  String get couldNotReloadPlaylist;
+
+  /// No description provided for @playlistSavedLocally.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved a local copy in your playlists.'**
+  String get playlistSavedLocally;
+
+  /// No description provided for @playlistChangedReorder.
+  ///
+  /// In en, this message translates to:
+  /// **'The playlist changed on the server. Reorder was not saved.'**
+  String get playlistChangedReorder;
+
+  /// No description provided for @playlistChangedRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'The playlist changed on the server. The song was not removed.'**
+  String get playlistChangedRemove;
+
+  /// No description provided for @couldNotReorderPlaylist.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not reorder the playlist.'**
+  String get couldNotReorderPlaylist;
+
+  /// No description provided for @couldNotRemoveSong.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not remove the song.'**
+  String get couldNotRemoveSong;
+
+  /// No description provided for @couldNotDeletePlaylist.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not delete the playlist.'**
+  String get couldNotDeletePlaylist;
+
+  /// No description provided for @downloadCompleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Download complete'**
+  String get downloadCompleteTitle;
+
+  /// No description provided for @downloadCompleteBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{title} is available offline'**
+  String downloadCompleteBody(String title);
+
+  /// No description provided for @downloadsCompleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloads complete'**
+  String get downloadsCompleteTitle;
+
+  /// No description provided for @downloadsCompleteBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{{count} track is available offline} other{{count} tracks are available offline}}'**
+  String downloadsCompleteBody(int count);
+
+  /// No description provided for @downloadsFinishedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloads finished'**
+  String get downloadsFinishedTitle;
+
+  /// No description provided for @downloadsFinishedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{completed} downloaded, {failed} failed'**
+  String downloadsFinishedBody(int completed, int failed);
 }
 
 class _AppLocalizationsDelegate

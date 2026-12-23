@@ -3823,6 +3823,34 @@ class AppLocalizationsJa extends AppLocalizations {
   String get favorites => 'お気に入り';
 
   @override
+  String get serverIntegration => 'サーバー連携';
+
+  @override
+  String get syncFavorites => 'お気に入りを同期';
+
+  @override
+  String get syncFavoritesSubtitle => 'このサーバーとお気に入りを同期します。既定ではオフです。';
+
+  @override
+  String get reportPlayback => '再生を報告';
+
+  @override
+  String get reportPlaybackSubtitle => '再生中の曲と視聴履歴をこのサーバーと共有します。既定ではオフです。';
+
+  @override
+  String get fullRescan => '完全再スキャン';
+
+  @override
+  String get fullRescanSubtitle => 'このサーバーのライブラリ目録を再構築します';
+
+  @override
+  String get metadataEnrichment => 'メタデータの補完';
+
+  @override
+  String get metadataEnrichmentSubtitle =>
+      '一覧取得後にファイルの先頭を限定的に読み取り、タグと音声情報を補完します。既定ではオフです。';
+
+  @override
   String get favoritesYouHaveNotRevisitedLately => '最近見返していないお気に入り';
 
   @override
@@ -11303,4 +11331,61 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get sdCardStorage => 'SD カード';
+
+  @override
+  String get upnpResourceUnavailable => 'UPnP リソースを利用できません';
+
+  @override
+  String get saveLocalCopy => 'ローカルコピーを保存';
+
+  @override
+  String get reloadFromServer => 'サーバーから再読み込み';
+
+  @override
+  String get reloadedPlaylistFromServer => 'サーバーからプレイリストを再読み込みしました。';
+
+  @override
+  String get couldNotReloadPlaylist => 'プレイリストを再読み込みできませんでした。';
+
+  @override
+  String get playlistSavedLocally => 'プレイリストにローカルコピーを保存しました。';
+
+  @override
+  String get playlistChangedReorder => 'サーバー上でプレイリストが変更されました。並び順は保存されませんでした。';
+
+  @override
+  String get playlistChangedRemove => 'サーバー上でプレイリストが変更されました。曲は削除されませんでした。';
+
+  @override
+  String get couldNotReorderPlaylist => 'プレイリストを並べ替えできませんでした。';
+
+  @override
+  String get couldNotRemoveSong => '曲を削除できませんでした。';
+
+  @override
+  String get couldNotDeletePlaylist => 'プレイリストを削除できませんでした。';
+
+  @override
+  String get downloadCompleteTitle => 'ダウンロード完了';
+
+  @override
+  String downloadCompleteBody(String title) {
+    return '$title をオフラインで利用できます';
+  }
+
+  @override
+  String get downloadsCompleteTitle => 'ダウンロードが完了しました';
+
+  @override
+  String downloadsCompleteBody(int count) {
+    return '$count 曲をオフラインで利用できます';
+  }
+
+  @override
+  String get downloadsFinishedTitle => 'ダウンロード終了';
+
+  @override
+  String downloadsFinishedBody(int completed, int failed) {
+    return '$completed 件完了、$failed 件失敗';
+  }
 }

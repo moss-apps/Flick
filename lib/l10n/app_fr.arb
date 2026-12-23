@@ -13419,5 +13419,55 @@
   "downloadInProgress": "Téléchargement de la copie hors ligne",
   "librarySourceDownloaded": "Téléchargés",
   "internalStorage": "Stockage interne",
-  "sdCardStorage": "Carte SD"
+  "sdCardStorage": "Carte SD",
+  "serverIntegration": "Intégration du serveur",
+  "syncFavorites": "Synchroniser les favoris",
+  "syncFavoritesSubtitle": "Gardez vos favoris synchronisés avec ce serveur. Désactivé par défaut.",
+  "reportPlayback": "Signaler la lecture",
+  "reportPlaybackSubtitle": "Partagez la lecture en cours et votre activité d'écoute avec ce serveur. Désactivé par défaut.",
+  "fullRescan": "Réanalyse complète",
+  "fullRescanSubtitle": "Reconstruire l’inventaire de la bibliothèque de ce serveur",
+  "metadataEnrichment": "Enrichissement des métadonnées",
+  "metadataEnrichmentSubtitle": "Lire des préfixes de fichiers limités après le listage pour compléter les balises et les informations audio. Désactivé par défaut.",
+  "upnpResourceUnavailable": "Ressource UPnP indisponible",
+  "saveLocalCopy": "Enregistrer une copie locale",
+  "reloadFromServer": "Recharger depuis le serveur",
+  "reloadedPlaylistFromServer": "Liste rechargée depuis le serveur.",
+  "couldNotReloadPlaylist": "Impossible de recharger la liste.",
+  "playlistSavedLocally": "Une copie locale a été enregistrée dans vos listes.",
+  "playlistChangedReorder": "La liste a changé sur le serveur. Le nouvel ordre n’a pas été enregistré.",
+  "playlistChangedRemove": "La liste a changé sur le serveur. Le morceau n’a pas été supprimé.",
+  "couldNotReorderPlaylist": "Impossible de réorganiser la liste.",
+  "couldNotRemoveSong": "Impossible de supprimer le morceau.",
+  "couldNotDeletePlaylist": "Impossible de supprimer la playlist.",
+  "downloadCompleteTitle": "Téléchargement terminé",
+  "downloadCompleteBody": "{title} est disponible hors ligne",
+  "@downloadCompleteBody": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadsCompleteTitle": "Téléchargements terminés",
+  "downloadsCompleteBody": "{count, plural, =1{{count} titre est disponible hors ligne} other{{count} titres sont disponibles hors ligne}}",
+  "@downloadsCompleteBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "downloadsFinishedTitle": "Téléchargements terminés",
+  "downloadsFinishedBody": "{completed} téléchargés, {failed} échoués",
+  "@downloadsFinishedBody": {
+    "placeholders": {
+      "completed": {
+        "type": "int"
+      },
+      "failed": {
+        "type": "int"
+      }
+    }
+  }
 }
