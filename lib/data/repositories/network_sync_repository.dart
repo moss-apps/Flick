@@ -38,6 +38,20 @@ class NetworkSyncRepository {
       status: NetworkSyncStatus.parse(job.status),
       stage: NetworkSyncStage.parse(job.stage),
       mode: NetworkSyncMode.parse(job.mode),
+      trigger: NetworkSyncTrigger.parse(job.trigger),
+      effectiveMode: job.effectiveMode == null
+          ? null
+          : NetworkSyncMode.parse(job.effectiveMode),
+      reconciliation: job.reconciliation == null
+          ? null
+          : NetworkSyncReconciliation.values.firstWhere(
+              (e) => e.name == job.reconciliation,
+              orElse: () => NetworkSyncReconciliation.authoritativeInventory,
+            ),
+      songsAdded: job.songsAdded ?? 0,
+      songsUpdated: job.songsUpdated ?? 0,
+      songsRemoved: job.songsRemoved ?? 0,
+      retryCount: job.retryCount ?? 0,
       protocol: job.protocol,
       generation: job.generation,
       queuedAt: job.queuedAt,
@@ -75,8 +89,12 @@ class NetworkSyncRepository {
 
   Future<void> deleteJob(int serverId) async {
     await _isar.writeTxn(() async {
-      final existing = await _isar.networkSyncJobEntitys.getByServerId(serverId);
-      if (existing != null) await _isar.networkSyncJobEntitys.delete(existing.id);
+      final existing = await _isar.networkSyncJobEntitys.getByServerId(
+        serverId,
+      );
+      if (existing != null) {
+        await _isar.networkSyncJobEntitys.delete(existing.id);
+      }
     });
   }
 
@@ -143,6 +161,13 @@ class NetworkSyncRepository {
       job
         ..status = NetworkSyncStatus.running.name
         ..mode = mode
+        ..requestedMode = job.requestedMode ?? mode
+        ..effectiveMode = null
+        ..reconciliation = null
+        ..songsAdded = 0
+        ..songsUpdated = 0
+        ..songsRemoved = 0
+        ..retryCount = 0
         ..configFingerprint = configFingerprint
         ..stage = NetworkSyncStage.connecting.name
         ..startedAt = now
@@ -161,10 +186,19 @@ class NetworkSyncRepository {
     NetworkSyncStatus status, {
     NetworkSyncStage? stage,
     String? failureCode,
+    NetworkSyncMode? effectiveMode,
+    NetworkSyncReconciliation? reconciliation,
+    int? retryCount,
+    int? songsAdded,
+    int? songsUpdated,
+    int? songsRemoved,
+    int? songsFound,
+    int? songsProcessed,
   }) async {
     return _isar.writeTxn<NetworkSyncJobEntity?>(() async {
       final job = await _isar.networkSyncJobEntitys.getByServerId(serverId);
       if (job == null || job.generation != generation) return null;
+      if (NetworkSyncStatus.parse(job.status).isTerminal) return job;
       final now = DateTime.now();
       job
         ..status = status.name
@@ -172,9 +206,20 @@ class NetworkSyncRepository {
         ..failureCode = failureCode
         ..currentItem = null
         ..cancelRequested = false
+        ..effectiveMode = effectiveMode?.name ?? job.effectiveMode
+        ..reconciliation = reconciliation?.name ?? job.reconciliation
+        ..retryCount = retryCount ?? job.retryCount
+        ..songsAdded = songsAdded ?? job.songsAdded
+        ..songsUpdated = songsUpdated ?? job.songsUpdated
+        ..songsRemoved = songsRemoved ?? job.songsRemoved
+        ..songsFound = songsFound ?? job.songsFound
+        ..songsProcessed = songsProcessed ?? job.songsProcessed
         ..updatedAt = now
         ..finishedAt = now;
       await _isar.networkSyncJobEntitys.put(job);
+      if (status.isTerminal) {
+        await recordHistoryInTxn(_isar, job, now: now);
+      }
       return job;
     });
   }
@@ -185,19 +230,23 @@ class NetworkSyncRepository {
     required NetworkServerEntity server,
     required int generation,
     required NetworkSyncFailureCode failureCode,
+    String? configFingerprint,
   }) async {
     await _isar.writeTxn(() async {
       final now = DateTime.now();
       final existing = await _isar.networkSyncCheckpointEntitys.getByServerId(
         server.id,
       );
-      final checkpoint =
-          existing ??
-          NetworkSyncCheckpointEntity()
-            ..serverId = server.id
-            ..protocol = server.protocol
-            ..generation = generation
-            ..complete = false;
+      final checkpoint = existing ?? NetworkSyncCheckpointEntity();
+      if (existing == null) {
+        checkpoint
+          ..serverId = server.id
+          ..generation = generation
+          ..configFingerprint =
+              configFingerprint ??
+              NetworkSyncRepository.configFingerprint(server)
+          ..complete = false;
+      }
       checkpoint
         ..protocol = server.protocol
         ..lastAttemptAt = now
@@ -226,6 +275,7 @@ class NetworkSyncRepository {
           ..finishedAt = now
           ..currentItem = null;
         await _isar.networkSyncJobEntitys.put(job);
+        await recordHistoryInTxn(_isar, job, now: now);
         recovered.add(job);
       }
     });
@@ -490,6 +540,131 @@ class NetworkSyncRepository {
           .filter()
           .serverIdEqualTo(serverId)
           .deleteAll();
+      if (_hasScheduleCollection(_isar)) {
+        final schedule = await _isar.networkSyncScheduleEntitys.getByServerId(
+          serverId,
+        );
+        if (schedule != null) {
+          await _isar.networkSyncScheduleEntitys.delete(schedule.id);
+        }
+      }
+      if (_hasHistoryCollection(_isar)) {
+        await _isar.networkSyncHistoryEntitys
+            .filter()
+            .serverIdEqualTo(serverId)
+            .deleteAll();
+      }
+    });
+  }
+
+  static bool _hasHistoryCollection(Isar isar) {
+    try {
+      isar.collection<NetworkSyncHistoryEntity>();
+      return true;
+    } on IsarError {
+      return false;
+    }
+  }
+
+  static bool _hasScheduleCollection(Isar isar) {
+    try {
+      isar.collection<NetworkSyncScheduleEntity>();
+      return true;
+    } on IsarError {
+      return false;
+    }
+  }
+
+  /// Inserts or replaces the history row for a terminal job generation and
+  /// enforces the per-server retention bound inside the caller's writeTxn.
+  /// Never writes URLs, paths, credentials, server text or currentItem.
+  static Future<void> recordHistoryInTxn(
+    Isar isar,
+    NetworkSyncJobEntity job, {
+    DateTime? now,
+  }) async {
+    if (!_hasHistoryCollection(isar)) return;
+    if (!NetworkSyncStatus.parse(job.status).isTerminal) return;
+    final finished = now ?? job.finishedAt ?? DateTime.now();
+    final started = job.startedAt;
+    final durationMs = started == null
+        ? 0
+        : finished.difference(started).inMilliseconds.clamp(0, 1 << 31);
+    final existing = await isar.networkSyncHistoryEntitys
+        .getByServerIdGeneration(job.serverId, job.generation);
+    final row = existing ?? NetworkSyncHistoryEntity();
+    row
+      ..serverId = job.serverId
+      ..generation = job.generation
+      ..trigger = NetworkSyncTrigger.parse(job.trigger).name
+      ..protocol = job.protocol
+      ..requestedMode = job.requestedMode ?? job.mode
+      ..mode = job.effectiveMode
+      ..reconciliation = job.reconciliation
+      ..status = NetworkSyncStatus.parse(job.status).name
+      ..stage = NetworkSyncStage.parse(job.stage).name
+      ..startedAt = started
+      ..queuedAt = job.queuedAt
+      ..finishedAt = finished
+      ..durationMs = durationMs
+      ..songsFound = job.songsFound
+      ..songsProcessed = job.songsProcessed
+      ..songsAdded = job.songsAdded ?? 0
+      ..songsUpdated = job.songsUpdated ?? 0
+      ..songsRemoved = job.songsRemoved ?? 0
+      ..retryCount = job.retryCount ?? 0
+      ..failureCode = job.failureCode
+      ..committed = job.status == NetworkSyncStatus.success.name;
+    await isar.networkSyncHistoryEntitys.put(row);
+    final overflow = await isar.networkSyncHistoryEntitys
+        .filter()
+        .serverIdEqualTo(job.serverId)
+        .sortByFinishedAtDesc()
+        .offset(50)
+        .limit(1000)
+        .findAll();
+    if (overflow.isNotEmpty) {
+      await isar.networkSyncHistoryEntitys.deleteAll([
+        for (final entry in overflow) entry.id,
+      ]);
+    }
+  }
+
+  Future<List<NetworkSyncHistoryEntity>> getHistory(
+    int serverId, {
+    int limit = 50,
+  }) async {
+    if (!_hasHistoryCollection(_isar)) return const [];
+    return _isar.networkSyncHistoryEntitys
+        .filter()
+        .serverIdEqualTo(serverId)
+        .sortByFinishedAtDesc()
+        .limit(limit.clamp(1, 50))
+        .findAll();
+  }
+
+  Stream<List<NetworkSyncHistoryEntity>> watchHistory(
+    int serverId, {
+    int limit = 50,
+  }) {
+    if (!_hasHistoryCollection(_isar)) {
+      return Stream<List<NetworkSyncHistoryEntity>>.value(const []);
+    }
+    return Database.trackWatcher(
+      _isar.networkSyncHistoryEntitys
+          .filter()
+          .serverIdEqualTo(serverId)
+          .watchLazy(fireImmediately: true),
+    ).asyncMap((_) => getHistory(serverId, limit: limit));
+  }
+
+  Future<void> clearHistory(int serverId) async {
+    if (!_hasHistoryCollection(_isar)) return;
+    await _isar.writeTxn(() async {
+      await _isar.networkSyncHistoryEntitys
+          .filter()
+          .serverIdEqualTo(serverId)
+          .deleteAll();
     });
   }
 }
@@ -499,8 +674,7 @@ class _SongAddedAtCodec {
 
   String encode(Map<String, DateTime> map) {
     return jsonEncode({
-      for (final entry in map.entries)
-        entry.key: entry.value.toIso8601String(),
+      for (final entry in map.entries) entry.key: entry.value.toIso8601String(),
     });
   }
 
