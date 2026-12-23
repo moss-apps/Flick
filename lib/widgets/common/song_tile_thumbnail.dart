@@ -11,6 +11,7 @@ import 'package:flick/models/song_tile_thumbnail_mode.dart';
 import 'package:flick/providers/app_preferences_provider.dart';
 import 'package:flick/widgets/common/cached_image_widget.dart';
 import 'package:flick/widgets/common/flick_artwork_placeholder.dart';
+import 'package:flick/widgets/common/offline_download_badge.dart';
 
 /// Song row thumbnail for detail screens, driven by the
 /// songTileThumbnailMode preference: album art, track number, or track
@@ -27,16 +28,40 @@ class SongTileThumbnail extends ConsumerWidget {
       ref.watch(appPreferencesProvider).songTileThumbnailMode,
     );
 
-    return Container(
-      width: context.scaleSize(AppConstants.containerSizeMd),
-      height: context.scaleSize(AppConstants.containerSizeMd),
-      decoration: BoxDecoration(
-        color: AppColors.glassBackground,
-        borderRadius: BorderRadius.circular(AppConstants.radiusSm),
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(AppConstants.radiusSm),
-        child: _buildContent(context, mode),
+    final size = context.scaleSize(AppConstants.containerSizeMd);
+    return SizedBox(
+      width: size,
+      height: size,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Container(
+            width: size,
+            height: size,
+            decoration: BoxDecoration(
+              color: AppColors.glassBackground,
+              borderRadius: BorderRadius.circular(AppConstants.radiusSm),
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(AppConstants.radiusSm),
+              child: _buildContent(context, mode),
+            ),
+          ),
+          Positioned(
+            top: 2,
+            right: 2,
+            child: DecoratedBox(
+              decoration: const BoxDecoration(
+                color: Colors.black54,
+                shape: BoxShape.circle,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(3),
+                child: OfflineDownloadBadge(song: song, iconSize: 11),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

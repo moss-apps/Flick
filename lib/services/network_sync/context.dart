@@ -93,6 +93,7 @@ class NetworkSyncContext {
   List<String> _deltaDeletedRemoteIds = const [];
   List<String> _deltaDeletedPrefixes = const [];
   bool finalizationStarted = false;
+  int retryCount = 0;
   bool playlistsAuthoritative = false;
   bool cursorSet = false;
   bool revisionSet = false;
@@ -150,7 +151,10 @@ class NetworkSyncContext {
           return true;
         }
       },
-      onRetry: onRetry,
+      onRetry: (failure, attempt) {
+        retryCount++;
+        onRetry?.call(failure, attempt);
+      },
     );
   }
 

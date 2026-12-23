@@ -5,10 +5,12 @@ import 'package:isar_community/isar.dart';
 
 import '../data/database.dart';
 import '../data/repositories/network_sync_repository.dart';
+import '../data/repositories/network_sync_schedule_repository.dart';
 import '../services/favorites_service.dart';
 import '../services/network_cache_service.dart';
 import '../services/network_metadata_enrichment_service.dart';
 import '../services/network_sync/network_sync_models.dart';
+import '../services/network_sync/network_sync_scheduler.dart';
 import '../services/network_sync/retry_policy.dart';
 import '../services/network_sync/runner.dart';
 import '../services/network_sync/writer.dart';
@@ -71,18 +73,21 @@ class NetworkSyncCoordinator extends Notifier<NetworkSyncState> {
     NetworkSyncRunner? runner,
     NetworkSyncWriter? writer,
     NetworkSyncRetryPolicy? retryPolicy,
+    NetworkSyncScheduleRepository? scheduleRepository,
     this.onSyncCommitted,
   }) : _injectedIsar = isar,
        _injectedRepository = repository,
        _injectedRunner = runner,
        _injectedWriter = writer,
-       _retryPolicy = retryPolicy;
+       _retryPolicy = retryPolicy,
+       _injectedScheduleRepository = scheduleRepository;
 
   final Isar? _injectedIsar;
   final NetworkSyncRepository? _injectedRepository;
   final NetworkSyncRunner? _injectedRunner;
   final NetworkSyncWriter? _injectedWriter;
   final NetworkSyncRetryPolicy? _retryPolicy;
+  final NetworkSyncScheduleRepository? _injectedScheduleRepository;
 
   /// Test seam invoked after a successful atomic finalization.
   final FutureOr<void> Function(int serverId)? onSyncCommitted;
@@ -92,9 +97,12 @@ class NetworkSyncCoordinator extends Notifier<NetworkSyncState> {
   NetworkSyncRunner? _runner;
   NetworkSyncWriter? _writer;
 
+  NetworkSyncScheduleRepository? _scheduleRepository;
+
   final List<int> _queue = [];
   final Map<int, NetworkSyncJobSnapshot> _jobs = {};
-  final Map<int, NetworkSyncMode> _deferredRequests = {};
+  final Map<int, _DeferredSyncRequest> _deferredRequests = {};
+  final Set<int> _systemInterrupted = {};
   int? _activeServerId;
   bool _processing = false;
   bool _disposed = false;
@@ -122,12 +130,17 @@ class NetworkSyncCoordinator extends Notifier<NetworkSyncState> {
 
   NetworkSyncRepository? get repository => _repository;
 
+  NetworkSyncScheduleRepository? get scheduleRepository => _scheduleRepository;
+
   Future<void> _ensureInitialized() async {
     if (_repository != null) return;
     final isar = _injectedIsar ?? (Database.isOpen ? Database.instance : null);
     if (isar == null) return;
     _isar = isar;
     _repository = _injectedRepository ?? NetworkSyncRepository(isar: isar);
+    _scheduleRepository ??=
+        _injectedScheduleRepository ??
+        NetworkSyncScheduleRepository(isar: isar);
     _writer =
         _injectedWriter ??
         NetworkSyncWriter(
@@ -213,6 +226,7 @@ class NetworkSyncCoordinator extends Notifier<NetworkSyncState> {
   Future<NetworkSyncJobSnapshot?> enqueue(
     int serverId, {
     NetworkSyncMode mode = NetworkSyncMode.automatic,
+    NetworkSyncTrigger trigger = NetworkSyncTrigger.manual,
   }) async {
     await _bootstrapFuture;
     await _ensureInitialized();
@@ -221,18 +235,61 @@ class NetworkSyncCoordinator extends Notifier<NetworkSyncState> {
     if (repo == null || isar == null) return null;
     final server = await isar.networkServerEntitys.get(serverId);
     if (server == null) return null;
+    if (trigger == NetworkSyncTrigger.scheduled) {
+      mode = NetworkSyncMode.automatic;
+      final schedule = await _scheduleRepository?.getSchedule(serverId);
+      if (schedule == null ||
+          !schedule.enabled ||
+          schedule.suspensionReason != null) {
+        return _jobs[serverId];
+      }
+      final scope = await repo.getScopeEntity(serverId);
+      if (scope?.hasPendingScope ?? false) {
+        // Never apply or clear a pending scope edit unattended.
+        return _jobs[serverId];
+      }
+    }
 
     final existing = await repo.getJobEntity(serverId);
     if (existing != null) {
       final status = NetworkSyncStatus.parse(existing.status);
       if (status == NetworkSyncStatus.queued) {
-        // Coalesce: a queued full sync satisfies a playlist-only request; a
-        // queued playlist-only request upgrades to full when requested.
         final existingMode = NetworkSyncMode.parse(existing.mode);
-        if ((mode == NetworkSyncMode.full ||
-                mode == NetworkSyncMode.automatic) &&
-            existingMode == NetworkSyncMode.playlistsOnly) {
+        final existingTrigger = NetworkSyncTrigger.parse(existing.trigger);
+        var changed = false;
+        // A user-initiated request upgrades a queued automatic sync to an
+        // interactive one so scheduled work never overrides user intent.
+        if (existingTrigger == NetworkSyncTrigger.scheduled &&
+            trigger.isUserInitiated) {
+          existing.trigger = trigger.name;
+          existing.requestedMode = mode.name;
           existing.mode = mode.name;
+          changed = true;
+        } else if (existingTrigger != NetworkSyncTrigger.scheduled &&
+            trigger.isUserInitiated) {
+          // Preserve manual mode coalescing across user-initiated triggers:
+          // a queued playlist-only job upgrades when a library sync arrives.
+          if (existingTrigger != trigger) {
+            existing.trigger = trigger.name;
+            changed = true;
+          }
+          if ((mode == NetworkSyncMode.full ||
+                  mode == NetworkSyncMode.automatic) &&
+              existingMode == NetworkSyncMode.playlistsOnly) {
+            existing.mode = mode.name;
+            existing.requestedMode = mode.name;
+            changed = true;
+          }
+        } else if (existingTrigger == trigger) {
+          if ((mode == NetworkSyncMode.full ||
+                  mode == NetworkSyncMode.automatic) &&
+              existingMode == NetworkSyncMode.playlistsOnly) {
+            existing.mode = mode.name;
+            existing.requestedMode = mode.name;
+            changed = true;
+          }
+        }
+        if (changed) {
           await isar.writeTxn(() => isar.networkSyncJobEntitys.put(existing));
           _jobs[serverId] = NetworkSyncRepository.jobToSnapshot(existing);
           _setState();
@@ -243,10 +300,16 @@ class NetworkSyncCoordinator extends Notifier<NetworkSyncState> {
         // A full/incremental request arriving while only playlists are being
         // synced schedules one follow-up full sync after this run completes.
         final existingMode = NetworkSyncMode.parse(existing.mode);
-        if (existingMode == NetworkSyncMode.playlistsOnly &&
-            (mode == NetworkSyncMode.full ||
-                mode == NetworkSyncMode.automatic)) {
-          _deferredRequests[serverId] = mode;
+        final existingTrigger = NetworkSyncTrigger.parse(existing.trigger);
+        if ((mode == NetworkSyncMode.full ||
+                mode == NetworkSyncMode.automatic) &&
+            (existingMode == NetworkSyncMode.playlistsOnly ||
+                (existingTrigger == NetworkSyncTrigger.scheduled &&
+                    trigger.isUserInitiated))) {
+          _deferredRequests[serverId] = _DeferredSyncRequest(
+            mode: mode,
+            trigger: trigger,
+          );
         }
         return _jobs[serverId];
       }
@@ -262,6 +325,10 @@ class NetworkSyncCoordinator extends Notifier<NetworkSyncState> {
     job
       ..generation = generation
       ..protocol = server.protocol
+      ..trigger = trigger.name
+      ..requestedMode = mode.name
+      ..effectiveMode = null
+      ..reconciliation = null
       ..mode = mode.name
       ..status = NetworkSyncStatus.queued.name
       ..stage = NetworkSyncStage.connecting.name
@@ -272,6 +339,10 @@ class NetworkSyncCoordinator extends Notifier<NetworkSyncState> {
       ..finishedAt = null
       ..songsFound = 0
       ..songsProcessed = 0
+      ..songsAdded = 0
+      ..songsUpdated = 0
+      ..songsRemoved = 0
+      ..retryCount = 0
       ..totalItems = 0
       ..itemsProcessed = 0
       ..currentItem = null
@@ -292,12 +363,16 @@ class NetworkSyncCoordinator extends Notifier<NetworkSyncState> {
   Future<void> enqueueOrRetry(
     int serverId, {
     NetworkSyncMode mode = NetworkSyncMode.automatic,
-  }) => enqueue(serverId, mode: mode);
+  }) => enqueue(serverId, mode: mode, trigger: NetworkSyncTrigger.retry);
 
   /// Manual Resume/Retry. The runner validates the persisted checkpoint and
   /// falls back to a safe full scan when it is not trustworthy.
   Future<NetworkSyncJobSnapshot?> retry(int serverId) {
-    return enqueue(serverId, mode: NetworkSyncMode.automatic);
+    return enqueue(
+      serverId,
+      mode: NetworkSyncMode.automatic,
+      trigger: NetworkSyncTrigger.retry,
+    );
   }
 
   Future<NetworkSyncJobSnapshot?> syncPlaylists(int serverId) {
@@ -316,7 +391,7 @@ class NetworkSyncCoordinator extends Notifier<NetworkSyncState> {
     for (final server in servers) {
       final job = _jobs[server.id];
       if (job != null && job.status.isActive) continue;
-      await enqueue(server.id, mode: mode);
+      await enqueue(server.id, mode: mode, trigger: NetworkSyncTrigger.syncAll);
       count++;
     }
     return count;
@@ -360,6 +435,15 @@ class NetworkSyncCoordinator extends Notifier<NetworkSyncState> {
       );
       if (finished != null) {
         _jobs[serverId] = NetworkSyncRepository.jobToSnapshot(finished);
+        if (NetworkSyncTrigger.parse(finished.trigger) ==
+            NetworkSyncTrigger.scheduled) {
+          await _scheduleRepository?.noteScheduledOutcome(
+            serverId: serverId,
+            succeeded: false,
+            userCancelled: true,
+          );
+          _notifySchedulesChanged();
+        }
       }
       _setState();
       return true;
@@ -409,11 +493,88 @@ class NetworkSyncCoordinator extends Notifier<NetworkSyncState> {
     if (repo == null) return;
     await waitForServerIdle(serverId);
     await repo.setPendingScope(serverId, isEntire: isEntire, rootIds: rootIds);
-    await enqueue(serverId, mode: NetworkSyncMode.full);
+    await enqueue(
+      serverId,
+      mode: NetworkSyncMode.full,
+      trigger: NetworkSyncTrigger.scopeChange,
+    );
   }
 
   /// Wait for an active run on [serverId] to finish (used before deleting a
   /// server so a late writer cannot recreate rows).
+  /// Cancel the active scheduled job (or queued scheduled work) when Android
+  /// stops the background job. The run does not count as a failure and is
+  /// retried after a short deferral.
+  Future<bool> interruptScheduledForSystem() async {
+    await _bootstrapFuture;
+    await _ensureInitialized();
+    var interrupted = false;
+    for (final entry in _jobs.entries.toList()) {
+      if (entry.value.trigger != NetworkSyncTrigger.scheduled ||
+          !entry.value.status.isActive) {
+        continue;
+      }
+      _systemInterrupted.add(entry.key);
+      interrupted = await cancel(entry.key) || interrupted;
+    }
+    return interrupted;
+  }
+
+  /// Wait until the global coordinator queue is drained and no run is active.
+  Future<void> waitForIdle() async {
+    await _bootstrapFuture;
+    await _ensureInitialized();
+    while (_processing || _queue.isNotEmpty || _activeServerId != null) {
+      final run = _activeRun;
+      if (run != null) {
+        try {
+          await run;
+        } catch (_) {}
+      } else {
+        await Future<void>.delayed(const Duration(milliseconds: 25));
+      }
+      await _bootstrapFuture;
+    }
+  }
+
+  void _notifySchedulesChanged() {
+    unawaited(NetworkSyncScheduler.instance.notifySchedulesChanged());
+  }
+
+  /// Wait only for scheduled coordinator work to cancel/finish. Used when
+  /// Android stops the background job so unrelated manual jobs are not waited on.
+  Future<void> waitForScheduledIdle() async {
+    await _bootstrapFuture;
+    await _ensureInitialized();
+    while (_hasActiveScheduledWork()) {
+      final run = _activeRun;
+      if (run != null) {
+        try {
+          await run;
+        } catch (_) {}
+      } else {
+        await Future<void>.delayed(const Duration(milliseconds: 25));
+      }
+      await _bootstrapFuture;
+    }
+  }
+
+  bool _hasActiveScheduledWork() {
+    bool activeScheduled(NetworkSyncJobSnapshot? job) =>
+        job != null &&
+        job.status.isActive &&
+        job.trigger == NetworkSyncTrigger.scheduled;
+    if (activeScheduled(
+      _activeServerId == null ? null : _jobs[_activeServerId],
+    )) {
+      return true;
+    }
+    for (final serverId in _queue) {
+      if (activeScheduled(_jobs[serverId])) return true;
+    }
+    return false;
+  }
+
   Future<void> waitForServerIdle(int serverId) async {
     await _bootstrapFuture;
     await _ensureInitialized();
@@ -444,6 +605,7 @@ class NetworkSyncCoordinator extends Notifier<NetworkSyncState> {
       serverId.toString(),
     );
     _setState();
+    _notifySchedulesChanged();
   }
 
   Future<void> _drain() async {
@@ -469,6 +631,13 @@ class NetworkSyncCoordinator extends Notifier<NetworkSyncState> {
                 NetworkSyncStatus.queued) {
           continue;
         }
+        final runningTrigger = NetworkSyncTrigger.parse(jobEntity.trigger);
+        if (runningTrigger == NetworkSyncTrigger.scheduled) {
+          await _scheduleRepository?.markScheduledAttemptStarted(
+            serverId,
+            DateTime.now(),
+          );
+        }
         _activeServerId = serverId;
         _setState();
         final run = runner.run(
@@ -492,6 +661,28 @@ class NetworkSyncCoordinator extends Notifier<NetworkSyncState> {
         _jobs[serverId] = result;
         _activeServerId = null;
         _setState();
+        final resultTrigger = result.trigger;
+        final systemInterrupted = _systemInterrupted.remove(serverId);
+        if (runningTrigger == NetworkSyncTrigger.scheduled ||
+            resultTrigger == NetworkSyncTrigger.scheduled) {
+          final succeeded = result.status == NetworkSyncStatus.success;
+          await _scheduleRepository?.noteScheduledOutcome(
+            serverId: serverId,
+            succeeded: succeeded,
+            failureCode: result.failureCode,
+            systemInterrupted: systemInterrupted,
+            userCancelled:
+                !succeeded &&
+                result.status == NetworkSyncStatus.cancelled &&
+                !systemInterrupted,
+          );
+          _notifySchedulesChanged();
+        } else if (result.status == NetworkSyncStatus.success &&
+            resultTrigger.isUserInitiated &&
+            result.effectiveMode != NetworkSyncMode.playlistsOnly) {
+          await _scheduleRepository?.noteManualLibrarySuccess(serverId);
+          _notifySchedulesChanged();
+        }
         if (result.status == NetworkSyncStatus.success) {
           await PlaylistService.instance.reloadFromDatabase();
           final callback = onSyncCommitted;
@@ -527,7 +718,11 @@ class NetworkSyncCoordinator extends Notifier<NetworkSyncState> {
         }
         final deferred = _deferredRequests.remove(serverId);
         if (deferred != null) {
-          await enqueue(serverId, mode: deferred);
+          await enqueue(
+            serverId,
+            mode: deferred.mode,
+            trigger: deferred.trigger,
+          );
         }
       }
     } finally {
@@ -536,6 +731,12 @@ class NetworkSyncCoordinator extends Notifier<NetworkSyncState> {
       _setState();
     }
   }
+}
+
+class _DeferredSyncRequest {
+  const _DeferredSyncRequest({required this.mode, required this.trigger});
+  final NetworkSyncMode mode;
+  final NetworkSyncTrigger trigger;
 }
 
 final networkSyncProvider =

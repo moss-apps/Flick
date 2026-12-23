@@ -13,6 +13,7 @@ export 'lastfm_provider.dart';
 export 'listenbrainz_provider.dart';
 export 'navigation_provider.dart';
 export 'network_sync_provider.dart';
+export 'offline_download_provider.dart';
 export 'network_server_provider.dart';
 export 'playlist_provider.dart';
 export 'songs_view_mode_provider.dart';

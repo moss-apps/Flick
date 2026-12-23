@@ -87,9 +87,8 @@ NetworkSyncFailure classifyNetworkSyncFailure(
   }
   if (error is SmbFailure) {
     return switch (error.code) {
-      'auth' || 'signing' => const NetworkSyncFailure(
-        NetworkSyncFailureCode.auth,
-      ),
+      'auth' ||
+      'signing' => const NetworkSyncFailure(NetworkSyncFailureCode.auth),
       'denied' => const NetworkSyncFailure(
         NetworkSyncFailureCode.permissionDenied,
       ),
@@ -116,9 +115,7 @@ NetworkSyncFailure classifyNetworkSyncFailure(
     return const NetworkSyncFailure(NetworkSyncFailureCode.auth);
   }
   if (status == 403) {
-    return const NetworkSyncFailure(
-      NetworkSyncFailureCode.permissionDenied,
-    );
+    return const NetworkSyncFailure(NetworkSyncFailureCode.permissionDenied);
   }
   if (status == 429) {
     return const NetworkSyncFailure(
@@ -153,9 +150,7 @@ NetworkSyncFailure classifyNetworkSyncFailure(
   if (lower.contains('access_denied') ||
       lower.contains('access denied') ||
       lower.contains('code=50')) {
-    return const NetworkSyncFailure(
-      NetworkSyncFailureCode.permissionDenied,
-    );
+    return const NetworkSyncFailure(NetworkSyncFailureCode.permissionDenied);
   }
   if (lower.contains('timed out') || lower.contains('timeout')) {
     return const NetworkSyncFailure(NetworkSyncFailureCode.timeout);
@@ -180,9 +175,7 @@ NetworkSyncFailure classifyNetworkSyncFailure(
     return const NetworkSyncFailure(NetworkSyncFailureCode.unreachable);
   }
   if (lower.contains('incomplete') || lower.contains('cancelled')) {
-    return const NetworkSyncFailure(
-      NetworkSyncFailureCode.incompleteTraversal,
-    );
+    return const NetworkSyncFailure(NetworkSyncFailureCode.incompleteTraversal);
   }
   return const NetworkSyncFailure(NetworkSyncFailureCode.unknown);
 }

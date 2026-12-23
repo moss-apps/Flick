@@ -1,8 +1,11 @@
 import 'package:isar_community/isar.dart';
 
 import '../data/database.dart';
+import '../data/repositories/network_sync_repository.dart';
+import '../data/repositories/network_sync_schedule_repository.dart';
 import '../data/repositories/song_repository.dart';
 import 'network_cache_service.dart';
+import 'network_sync/network_sync_scheduler.dart';
 import 'network_transfer_service.dart';
 import 'offline_download_manager.dart';
 import 'offline_download_repository.dart';
@@ -158,6 +161,21 @@ class NetworkServerManagementService {
     }
     await _repo.deleteSongsForRemoteServer(server.id);
     await _playlists.removeNetworkPlaylistsForServer('${server.id}');
+    try {
+      await NetworkSyncScheduleRepository(isar: _db).deleteSchedule(server.id);
+    } catch (_) {
+      // Idempotent best effort on legacy/test schemas without schedule rows.
+    }
+    try {
+      await NetworkSyncRepository(isar: _db).clearHistory(server.id);
+    } catch (_) {
+      // Idempotent best effort on legacy/test schemas without history rows.
+    }
+    try {
+      await NetworkSyncScheduler.instance.notifySchedulesChanged();
+    } catch (_) {
+      // Native scheduling is best effort.
+    }
     try {
       await OfflineDownloadRepository(isar: _db).removeAllForServer(server.id);
     } catch (_) {
