@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -11,6 +10,7 @@ import '../../data/entities/song_entity.dart';
 import '../../data/repositories/song_repository.dart';
 import '../library_scanner_service.dart' show ScanProgress;
 import '../network_cache_service.dart';
+import '../network_transfer_service.dart';
 import '../network_connection/connection_result.dart';
 import '../network_sync/context.dart';
 import '../network_sync/failure.dart';
@@ -32,9 +32,9 @@ class UpnpService implements NetworkSourceService, NetworkBrowseService {
     http.Client? client,
     SongRepository? songRepository,
     NetworkCacheService? networkCache,
-  })  : _client = client ?? http.Client(),
-        _songRepository = songRepository,
-        _networkCache = networkCache;
+  }) : _client = client ?? http.Client(),
+       _songRepository = songRepository,
+       _networkCache = networkCache;
 
   static UpnpService instance = UpnpService._();
 
@@ -43,12 +43,11 @@ class UpnpService implements NetworkSourceService, NetworkBrowseService {
     http.Client? client,
     SongRepository? songRepository,
     NetworkCacheService? networkCache,
-  }) =>
-      UpnpService._(
-        client: client,
-        songRepository: songRepository,
-        networkCache: networkCache,
-      );
+  }) => UpnpService._(
+    client: client,
+    songRepository: songRepository,
+    networkCache: networkCache,
+  );
 
   static const String _coverMarkerScheme = 'upnp-cover://';
   static const String _cdServiceType =
@@ -89,9 +88,7 @@ class UpnpService implements NetworkSourceService, NetworkBrowseService {
     try {
       return await _resolveControlUrlRequired(server);
     } catch (e) {
-      AppLog.instance.add(
-        'UPnP description fetch failed (${e.runtimeType})',
-      );
+      AppLog.instance.add('UPnP description fetch failed (${e.runtimeType})');
       return null;
     }
   }
@@ -203,7 +200,8 @@ class UpnpService implements NetworkSourceService, NetworkBrowseService {
     int requestedCount = _browsePageSize,
     int timeoutSeconds = 30,
   }) async {
-    final body = '<?xml version="1.0" encoding="utf-8"?>'
+    final body =
+        '<?xml version="1.0" encoding="utf-8"?>'
         '<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" '
         's:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">'
         '<s:Body>'
@@ -221,8 +219,9 @@ class UpnpService implements NetworkSourceService, NetworkBrowseService {
       ..headers['Content-Type'] = 'text/xml; charset="utf-8"'
       ..headers['SOAPAction'] = _soapAction
       ..body = body;
-    final streamed =
-        await _client.send(request).timeout(Duration(seconds: timeoutSeconds));
+    final streamed = await _client
+        .send(request)
+        .timeout(Duration(seconds: timeoutSeconds));
     final response = await http.Response.fromStream(streamed);
     if (response.statusCode != 200) {
       throw _upnpStatusFailure(response.statusCode, response.headers);
@@ -236,8 +235,9 @@ class UpnpService implements NetworkSourceService, NetworkBrowseService {
     if (doc.rootElement.name.local != 'Envelope') {
       throw const NetworkSyncFailure(NetworkSyncFailureCode.invalidResponse);
     }
-    final resultElement =
-        doc.findAllElements('Result', namespace: '*').firstOrNull;
+    final resultElement = doc
+        .findAllElements('Result', namespace: '*')
+        .firstOrNull;
     if (resultElement == null) {
       throw const NetworkSyncFailure(NetworkSyncFailureCode.invalidResponse);
     }
@@ -253,9 +253,7 @@ class UpnpService implements NetworkSourceService, NetworkBrowseService {
     if (updateIdText != null && updateIdText.isNotEmpty) {
       updateId = int.tryParse(updateIdText);
       if (updateId == null || updateId < 0) {
-        throw const NetworkSyncFailure(
-          NetworkSyncFailureCode.invalidResponse,
-        );
+        throw const NetworkSyncFailure(NetworkSyncFailureCode.invalidResponse);
       }
     }
     if (numberReturned < 0 ||
@@ -293,9 +291,7 @@ class UpnpService implements NetworkSourceService, NetworkBrowseService {
       return const NetworkSyncFailure(NetworkSyncFailureCode.auth);
     }
     if (status == 403) {
-      return const NetworkSyncFailure(
-        NetworkSyncFailureCode.permissionDenied,
-      );
+      return const NetworkSyncFailure(NetworkSyncFailureCode.permissionDenied);
     }
     if (status == 408) {
       return const NetworkSyncFailure(NetworkSyncFailureCode.timeout);
@@ -304,16 +300,14 @@ class UpnpService implements NetworkSourceService, NetworkBrowseService {
       return NetworkSyncFailure(
         NetworkSyncFailureCode.rateLimited,
         statusCode: status,
-        retryAfter:
-            headers == null ? null : retryAfterFromHeaders(headers),
+        retryAfter: headers == null ? null : retryAfterFromHeaders(headers),
       );
     }
     if (status >= 500) {
       return NetworkSyncFailure(
         NetworkSyncFailureCode.serverError,
         statusCode: status,
-        retryAfter:
-            headers == null ? null : retryAfterFromHeaders(headers),
+        retryAfter: headers == null ? null : retryAfterFromHeaders(headers),
       );
     }
     return const NetworkSyncFailure(NetworkSyncFailureCode.invalidResponse);
@@ -332,8 +326,9 @@ class UpnpService implements NetworkSourceService, NetworkBrowseService {
     String marker,
   ) async {
     final url = Uri.decodeFull(marker);
-    final response =
-        await _client.get(Uri.parse(url)).timeout(const Duration(seconds: 30));
+    final response = await _client
+        .get(Uri.parse(url))
+        .timeout(const Duration(seconds: 30));
     if (response.statusCode != 200) {
       throw UpnpNetworkException('HTTP ${response.statusCode} for cover');
     }
@@ -346,30 +341,51 @@ class UpnpService implements NetworkSourceService, NetworkBrowseService {
     String remoteId, {
     String? extension,
     void Function(double progress)? onProgress,
+    NetworkTransferCancelToken? cancelToken,
+    bool durable = false,
   }) async {
-    final cached =
-        await _cache.getPath(server.id, remoteId, extension: extension);
-    if (cached != null) return cached;
+    return NetworkTransferCoordinator.instance.download(
+      serverId: server.id,
+      remoteId: remoteId,
+      durable: durable,
+      priority: 1,
+      onProgress: onProgress == null
+          ? null
+          : (progress) {
+              final fraction = progress.fraction;
+              if (fraction != null) onProgress(fraction);
+            },
+      cancelToken: cancelToken,
+      start: (jobToken, report) async {
+        final cached = await _cache.getPath(
+          server.id,
+          remoteId,
+          extension: extension,
+        );
+        if (cached != null) return cached;
+        jobToken.throwIfCancelled();
 
-    final url = Uri.decodeFull(remoteId);
-    final request = http.Request('GET', Uri.parse(url));
-    final response =
-        await _client.send(request).timeout(const Duration(minutes: 5));
-    if (response.statusCode != 200) {
-      throw UpnpNetworkException('HTTP ${response.statusCode} for stream');
-    }
-    final total = response.contentLength;
-    final builder = BytesBuilder();
-    var received = 0;
-    await for (final chunk in response.stream) {
-      builder.add(chunk);
-      received += chunk.length;
-      if (onProgress != null && total != null && total > 0) {
-        onProgress(received / total);
-      }
-    }
-    return _cache.stash(server.id, remoteId, builder.takeBytes(),
-        extension: extension);
+        final url = Uri.decodeFull(remoteId);
+        final request = http.Request('GET', Uri.parse(url))
+          ..followRedirects = false;
+        final response = await _client
+            .send(request)
+            .timeout(const Duration(minutes: 5));
+        if (response.statusCode != 200) {
+          await response.stream.listen(null).cancel();
+          throw UpnpNetworkException('HTTP ${response.statusCode} for stream');
+        }
+        return streamAudioResponseToCache(
+          response: response,
+          cache: _cache,
+          serverId: server.id,
+          remoteId: remoteId,
+          extension: extension,
+          cancelToken: jobToken,
+          onProgress: report,
+        );
+      },
+    );
   }
 
   @override
@@ -456,9 +472,7 @@ class UpnpService implements NetworkSourceService, NetworkBrowseService {
     );
     final controlUrl = await resolveControlUrl(server);
     if (controlUrl == null) {
-      throw const NetworkSyncFailure(
-        NetworkSyncFailureCode.unreachable,
-      );
+      throw const NetworkSyncFailure(NetworkSyncFailureCode.unreachable);
     }
     ctx.reportProgress(
       const NetworkSyncProgressUpdate(stage: NetworkSyncStage.fetchingTracks),
@@ -610,28 +624,34 @@ class UpnpService implements NetworkSourceService, NetworkBrowseService {
 
         if (parsed.items.isNotEmpty) {
           final observations = parsed.items
-              .map((item) => NetworkSongObservation(
-                    entity: _songEntity(server: server, item: item),
-                    revision: item.size?.toString(),
-                    rootId: container.rootId,
-                  ))
+              .map(
+                (item) => NetworkSongObservation(
+                  entity: _songEntity(server: server, item: item),
+                  revision: item.size?.toString(),
+                  rootId: container.rootId,
+                ),
+              )
               .toList();
           await ctx.writeSongs(observations);
           songsFound += observations.length;
-          ctx.reportProgress(NetworkSyncProgressUpdate(
-            stage: NetworkSyncStage.fetchingTracks,
-            currentItem: container.title,
-            songsFoundDelta: observations.length,
-            itemsProcessedDelta: page.numberReturned,
-            totalItems: totalContainers,
-          ));
+          ctx.reportProgress(
+            NetworkSyncProgressUpdate(
+              stage: NetworkSyncStage.fetchingTracks,
+              currentItem: container.title,
+              songsFoundDelta: observations.length,
+              itemsProcessedDelta: page.numberReturned,
+              totalItems: totalContainers,
+            ),
+          );
         } else {
-          ctx.reportProgress(NetworkSyncProgressUpdate(
-            stage: NetworkSyncStage.fetchingTracks,
-            currentItem: container.title,
-            itemsProcessedDelta: page.numberReturned,
-            totalItems: totalContainers,
-          ));
+          ctx.reportProgress(
+            NetworkSyncProgressUpdate(
+              stage: NetworkSyncStage.fetchingTracks,
+              currentItem: container.title,
+              itemsProcessedDelta: page.numberReturned,
+              totalItems: totalContainers,
+            ),
+          );
         }
 
         for (final sub in parsed.containers) {
@@ -646,11 +666,13 @@ class UpnpService implements NetworkSourceService, NetworkBrowseService {
             incompleteBreak = true;
             break;
           }
-          queue.add(_UpnpContainer(
-            id: sub.id,
-            title: sub.title,
-            rootId: container.rootId,
-          ));
+          queue.add(
+            _UpnpContainer(
+              id: sub.id,
+              title: sub.title,
+              rootId: container.rootId,
+            ),
+          );
           totalContainers++;
         }
         if (incompleteBreak) break;
@@ -660,8 +682,13 @@ class UpnpService implements NetworkSourceService, NetworkBrowseService {
       }
 
       filesProcessed++;
-      yield _progress(server, songsFound, totalContainers, filesProcessed,
-          container.title);
+      yield _progress(
+        server,
+        songsFound,
+        totalContainers,
+        filesProcessed,
+        container.title,
+      );
       if (incompleteBreak) {
         // Stop traversal once the server gave an invalid/incomplete page;
         // entirely valid containers already imported remain without any
@@ -687,10 +714,10 @@ class UpnpService implements NetworkSourceService, NetworkBrowseService {
     );
     if (context == null) {
       ctx.directPurgeAndStamp = () => purgeAndStampNetworkSync(
-            server,
-            ctx.directObservedIds,
-            repo: _songRepository,
-          );
+        server,
+        ctx.directObservedIds,
+        repo: _songRepository,
+      );
       await ctx.finishDirectSync();
     }
   }
@@ -779,34 +806,33 @@ class UpnpService implements NetworkSourceService, NetworkBrowseService {
       final resUrl = resElement.innerText.trim();
       if (resUrl.isEmpty) continue;
       final protocolInfo = resElement.getAttribute('protocolInfo') ?? '';
-      final ext = _audioExtensionFromProtocolInfo(protocolInfo) ??
+      final ext =
+          _audioExtensionFromProtocolInfo(protocolInfo) ??
           _audioExtensionFromUrl(resUrl);
       final rawSize = resElement.getAttribute('size');
       final size = rawSize == null ? null : int.tryParse(rawSize);
       if (rawSize != null && size == null) {
-        throw const NetworkSyncFailure(
-          NetworkSyncFailureCode.invalidResponse,
-        );
+        throw const NetworkSyncFailure(NetworkSyncFailureCode.invalidResponse);
       }
-      items.add(_DidlItem(
-        title: _text(it, 'title').isEmpty
-            ? 'Unknown'
-            : _text(it, 'title'),
-        artist: _text(it, 'artist'),
-        album: _text(it, 'album'),
-        albumArtist: _text(it, 'albumArtist'),
-        trackNumber: int.tryParse(_text(it, 'originalTrackNumber')),
-        genre: _text(it, 'genre'),
-        year: _yearFrom(_text(it, 'date')),
-        durationMs: _parseDurationMs(resElement.getAttribute('duration')),
-        size: size,
-        fileType: ext,
-        resUrl: resUrl,
-        coverUrl: _text(it, 'albumArtURI').isEmpty
-            ? null
-            : _text(it, 'albumArtURI'),
-        protocolInfo: protocolInfo,
-      ));
+      items.add(
+        _DidlItem(
+          title: _text(it, 'title').isEmpty ? 'Unknown' : _text(it, 'title'),
+          artist: _text(it, 'artist'),
+          album: _text(it, 'album'),
+          albumArtist: _text(it, 'albumArtist'),
+          trackNumber: int.tryParse(_text(it, 'originalTrackNumber')),
+          genre: _text(it, 'genre'),
+          year: _yearFrom(_text(it, 'date')),
+          durationMs: _parseDurationMs(resElement.getAttribute('duration')),
+          size: size,
+          fileType: ext,
+          resUrl: resUrl,
+          coverUrl: _text(it, 'albumArtURI').isEmpty
+              ? null
+              : _text(it, 'albumArtURI'),
+          protocolInfo: protocolInfo,
+        ),
+      );
     }
 
     return _DidlParseResult(containers, items);
@@ -815,22 +841,37 @@ class UpnpService implements NetworkSourceService, NetworkBrowseService {
   // --- Test surface (pure DIDL-Lite parse, no network) --------------------
 
   @visibleForTesting
-  static List<({String title, String artist, String album, int? trackNumber, int? durationMs, String? fileType, String resUrl, String? coverUrl, int? year})> parseDidlItemsForTest(String didl) {
+  static List<
+    ({
+      String title,
+      String artist,
+      String album,
+      int? trackNumber,
+      int? durationMs,
+      String? fileType,
+      String resUrl,
+      String? coverUrl,
+      int? year,
+    })
+  >
+  parseDidlItemsForTest(String didl) {
     final svc = UpnpService._();
     return svc
         ._parseDidl(didl)
         .items
-        .map((i) => (
-              title: i.title,
-              artist: i.artist,
-              album: i.album,
-              trackNumber: i.trackNumber,
-              durationMs: i.durationMs,
-              fileType: i.fileType,
-              resUrl: i.resUrl,
-              coverUrl: i.coverUrl,
-              year: i.year,
-            ))
+        .map(
+          (i) => (
+            title: i.title,
+            artist: i.artist,
+            album: i.album,
+            trackNumber: i.trackNumber,
+            durationMs: i.durationMs,
+            fileType: i.fileType,
+            resUrl: i.resUrl,
+            coverUrl: i.coverUrl,
+            year: i.year,
+          ),
+        )
         .toList();
   }
 
@@ -905,8 +946,7 @@ class UpnpService implements NetworkSourceService, NetworkBrowseService {
       ..title = item.title
       ..artist = item.artist.isEmpty ? 'Unknown' : item.artist
       ..album = item.album.isEmpty ? null : item.album
-      ..albumArtist =
-          item.albumArtist.isEmpty ? null : item.albumArtist
+      ..albumArtist = item.albumArtist.isEmpty ? null : item.albumArtist
       ..durationMs = item.durationMs
       ..trackNumber = item.trackNumber
       ..year = item.year

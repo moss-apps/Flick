@@ -124,6 +124,12 @@ class Song {
   /// Hidden from normal library browsing by a selective server sync scope.
   final bool hiddenBySourceScope;
 
+  /// Permanent offline copy metadata, when one exists for this track.
+  final String? localDownloadPath;
+  final bool downloadAvailable;
+  final bool downloadUpdateAvailable;
+  final bool downloadSourceMissing;
+
   const Song({
     required this.id,
     required this.title,
@@ -164,7 +170,13 @@ class Song {
     this.remoteId,
     this.remoteServerId,
     this.hiddenBySourceScope = false,
+    this.localDownloadPath,
+    this.downloadAvailable = false,
+    this.downloadUpdateAvailable = false,
+    this.downloadSourceMissing = false,
   });
+
+  bool get hasPermanentDownload => localDownloadPath != null;
 
   bool get isFromLocker => sourcePackage == 'com.mossapps.locker';
 
@@ -172,8 +184,7 @@ class Song {
   List<String> get resolvedArtists =>
       ArtistNameParser.resolve(artist: artist, nativeArtists: nativeArtists);
 
-  bool get isNetworkSource =>
-      sourceType != null || remoteServerId != null;
+  bool get isNetworkSource => sourceType != null || remoteServerId != null;
 
   /// Stable source group key used for source-aware album/artist identities.
   String get sourceIdentity =>
@@ -310,13 +321,19 @@ class Song {
     String? sourceType,
     String? remoteId,
     int? remoteServerId,
+    bool? hiddenBySourceScope,
+    String? localDownloadPath,
+    bool? downloadAvailable,
+    bool? downloadUpdateAvailable,
+    bool? downloadSourceMissing,
   }) {
     return Song(
       id: id ?? this.id,
       title: title ?? this.title,
       artist: artist ?? this.artist,
       nativeArtists:
-          nativeArtists ?? (artist == null || artist == this.artist
+          nativeArtists ??
+          (artist == null || artist == this.artist
               ? this.nativeArtists
               : const []),
       albumArt: albumArt ?? this.albumArt,
@@ -353,6 +370,13 @@ class Song {
       sourceType: sourceType ?? this.sourceType,
       remoteId: remoteId ?? this.remoteId,
       remoteServerId: remoteServerId ?? this.remoteServerId,
+      hiddenBySourceScope: hiddenBySourceScope ?? this.hiddenBySourceScope,
+      localDownloadPath: localDownloadPath ?? this.localDownloadPath,
+      downloadAvailable: downloadAvailable ?? this.downloadAvailable,
+      downloadUpdateAvailable:
+          downloadUpdateAvailable ?? this.downloadUpdateAvailable,
+      downloadSourceMissing:
+          downloadSourceMissing ?? this.downloadSourceMissing,
     );
   }
 

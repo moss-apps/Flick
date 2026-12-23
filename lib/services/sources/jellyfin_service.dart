@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -11,6 +10,7 @@ import '../../data/entities/song_entity.dart';
 import '../../data/repositories/song_repository.dart';
 import '../library_scanner_service.dart' show ScanProgress;
 import '../network_cache_service.dart';
+import '../network_transfer_service.dart';
 import '../network_connection/connection_result.dart';
 import '../network_sync/context.dart';
 import '../network_sync/failure.dart';
@@ -34,10 +34,10 @@ class JellyfinService implements NetworkSourceService, NetworkBrowseService {
     SongRepository? songRepository,
     NetworkCacheService? networkCache,
     NetworkCredentialStore? credentialStore,
-  })  : _client = NetworkEndpointPolicy.secureClient(client),
-        _songRepository = songRepository,
-        _networkCache = networkCache,
-        _credentials = credentialStore ?? NetworkCredentialStore.instance;
+  }) : _client = NetworkEndpointPolicy.secureClient(client),
+       _songRepository = songRepository,
+       _networkCache = networkCache,
+       _credentials = credentialStore ?? NetworkCredentialStore.instance;
 
   static JellyfinService instance = JellyfinService._();
 
@@ -47,13 +47,12 @@ class JellyfinService implements NetworkSourceService, NetworkBrowseService {
     SongRepository? songRepository,
     NetworkCacheService? networkCache,
     NetworkCredentialStore? credentialStore,
-  }) =>
-      JellyfinService._(
-        client: client,
-        songRepository: songRepository,
-        networkCache: networkCache,
-        credentialStore: credentialStore,
-      );
+  }) => JellyfinService._(
+    client: client,
+    songRepository: songRepository,
+    networkCache: networkCache,
+    credentialStore: credentialStore,
+  );
 
   static const String _clientName = 'flick';
   static const String _device = 'flick';
@@ -81,10 +80,10 @@ class JellyfinService implements NetworkSourceService, NetworkBrowseService {
   @override
   String? get lastPingError => null;
 
-  String _base(NetworkServerEntity server) => NetworkEndpointPolicy
-      .requireAllowed(server)
-      .toString()
-      .replaceAll(RegExp(r'/+$'), '');
+  String _base(NetworkServerEntity server) =>
+      NetworkEndpointPolicy.requireAllowed(
+        server,
+      ).toString().replaceAll(RegExp(r'/+$'), '');
 
   String _authHeader(String? accessToken) {
     final base =
@@ -146,23 +145,22 @@ class JellyfinService implements NetworkSourceService, NetworkBrowseService {
             'Authorization': _authHeader(null),
             'Content-Type': 'application/json',
           },
-          body: jsonEncode({
-            'Username': server.username ?? '',
-            'Pw': password,
-          }),
+          body: jsonEncode({'Username': server.username ?? '', 'Pw': password}),
         )
         // ponytail: 60s ceiling for LDAP/SSO backends (Authentik et al);
         // wrong-credential 401s still return as fast as the server sends them.
         .timeout(const Duration(seconds: 60));
     if (response.statusCode != 200) {
       throw JellyfinNetworkException(
-          'Authentication failed (HTTP ${response.statusCode})');
+        'Authentication failed (HTTP ${response.statusCode})',
+      );
     }
     try {
       final body = jsonDecode(response.body) as Map<String, dynamic>;
       final user = (body['User'] as Map<String, dynamic>?) ?? const {};
       final userId = user['Id'] as String? ?? body['UserId'] as String?;
-      final accessToken = (body['AccessToken'] as String?) ??
+      final accessToken =
+          (body['AccessToken'] as String?) ??
           ((body['SessionInfo'] as Map<String, dynamic>?)?['AccessToken']
               as String?);
       if (userId != null && accessToken != null) {
@@ -224,7 +222,9 @@ class JellyfinService implements NetworkSourceService, NetworkBrowseService {
     try {
       await _getJson(server, '/system/Info', accessToken: creds.token);
     } catch (e) {
-      AppLog.instance.add('Jellyfin connection check failed (${e.runtimeType})');
+      AppLog.instance.add(
+        'Jellyfin connection check failed (${e.runtimeType})',
+      );
       return connectionFailureFrom(
         e,
         clock: clock,
@@ -266,10 +266,13 @@ class JellyfinService implements NetworkSourceService, NetworkBrowseService {
       var uri = Uri.parse('${_base(server)}$path');
       if (query != null) uri = uri.replace(queryParameters: query);
       final response = await _client
-          .get(uri, headers: {
-            'Authorization': _authHeader(token),
-            'Accept': 'application/json',
-          })
+          .get(
+            uri,
+            headers: {
+              'Authorization': _authHeader(token),
+              'Accept': 'application/json',
+            },
+          )
           .timeout(timeout);
       if (response.statusCode == 200) {
         try {
@@ -278,9 +281,7 @@ class JellyfinService implements NetworkSourceService, NetworkBrowseService {
         } on FormatException {
           // The response can contain credentials, even if decoding failed.
         }
-        throw const NetworkSyncFailure(
-          NetworkSyncFailureCode.invalidResponse,
-        );
+        throw const NetworkSyncFailure(NetworkSyncFailureCode.invalidResponse);
       }
       if (response.statusCode == 401 && attempt == 0) {
         final fresh = await _reauth(server, token);
@@ -294,9 +295,7 @@ class JellyfinService implements NetworkSourceService, NetworkBrowseService {
         throw const NetworkSyncFailure(NetworkSyncFailureCode.auth);
       }
       if (status == 403) {
-        throw const NetworkSyncFailure(
-          NetworkSyncFailureCode.permissionDenied,
-        );
+        throw const NetworkSyncFailure(NetworkSyncFailureCode.permissionDenied);
       }
       if (status == 408) {
         throw const NetworkSyncFailure(NetworkSyncFailureCode.timeout);
@@ -342,7 +341,8 @@ class JellyfinService implements NetworkSourceService, NetworkBrowseService {
         }
       }
       throw JellyfinNetworkException(
-          'HTTP ${response.statusCode} for cover $marker');
+        'HTTP ${response.statusCode} for cover $marker',
+      );
     }
   }
 
@@ -352,46 +352,71 @@ class JellyfinService implements NetworkSourceService, NetworkBrowseService {
     String songId, {
     String? extension,
     void Function(double progress)? onProgress,
+    NetworkTransferCancelToken? cancelToken,
+    bool durable = false,
   }) async {
-    final cached =
-        await _cache.getPath(server.id, songId, extension: extension);
-    if (cached != null) return cached;
+    return NetworkTransferCoordinator.instance.download(
+      serverId: server.id,
+      remoteId: songId,
+      durable: durable,
+      priority: 1,
+      onProgress: onProgress == null
+          ? null
+          : (progress) {
+              final fraction = progress.fraction;
+              if (fraction != null) onProgress(fraction);
+            },
+      cancelToken: cancelToken,
+      start: (jobToken, report) async {
+        final cached = await _cache.getPath(
+          server.id,
+          songId,
+          extension: extension,
+        );
+        if (cached != null) return cached;
+        jobToken.throwIfCancelled();
 
-    final creds = await _credsFor(server);
-    if (creds == null) {
-      throw NetworkCredentialException(l10n.credentialMissing(server.label));
-    }
-    var token = creds.token;
-    http.StreamedResponse response;
-    for (var attempt = 0; ; attempt++) {
-      final uri = Uri.parse('${_base(server)}/Audio/$songId/stream')
-          .replace(queryParameters: const {'static': 'true'});
-      final request = http.Request('GET', uri)
-        ..headers['Authorization'] = _authHeader(token);
-      response = await _client.send(request).timeout(const Duration(minutes: 5));
-      if (response.statusCode != 401 || attempt > 0) break;
-      final fresh = await _reauth(server, token);
-      if (fresh == null) break;
-      await response.stream.listen(null).cancel();
-      token = fresh;
-    }
-    if (response.statusCode != 200) {
-      await response.stream.listen(null).cancel();
-      throw JellyfinNetworkException(
-          'HTTP ${response.statusCode} for stream $songId');
-    }
-    final total = response.contentLength;
-    final builder = BytesBuilder();
-    var received = 0;
-    await for (final chunk in response.stream) {
-      builder.add(chunk);
-      received += chunk.length;
-      if (onProgress != null && total != null && total > 0) {
-        onProgress(received / total);
-      }
-    }
-    return _cache.stash(server.id, songId, builder.takeBytes(),
-        extension: extension);
+        final creds = await _credsFor(server);
+        if (creds == null) {
+          throw NetworkCredentialException(
+            l10n.credentialMissing(server.label),
+          );
+        }
+        var token = creds.token;
+        http.StreamedResponse response;
+        for (var attempt = 0; ; attempt++) {
+          final uri = Uri.parse(
+            '${_base(server)}/Audio/$songId/stream',
+          ).replace(queryParameters: const {'static': 'true'});
+          final request = http.Request('GET', uri)
+            ..followRedirects = false
+            ..headers['Authorization'] = _authHeader(token);
+          response = await _client
+              .send(request)
+              .timeout(const Duration(minutes: 5));
+          if (response.statusCode != 401 || attempt > 0) break;
+          final fresh = await _reauth(server, token);
+          if (fresh == null) break;
+          await response.stream.listen(null).cancel();
+          token = fresh;
+        }
+        if (response.statusCode != 200) {
+          await response.stream.listen(null).cancel();
+          throw JellyfinNetworkException(
+            'HTTP ${response.statusCode} for stream $songId',
+          );
+        }
+        return streamAudioResponseToCache(
+          response: response,
+          cache: _cache,
+          serverId: server.id,
+          remoteId: songId,
+          extension: extension,
+          cancelToken: jobToken,
+          onProgress: report,
+        );
+      },
+    );
   }
 
   @override
@@ -402,8 +427,9 @@ class JellyfinService implements NetworkSourceService, NetworkBrowseService {
   }) async {
     final creds = await _credsFor(server);
     if (creds == null) return null;
-    final uri = Uri.parse('${_base(server)}/Audio/$songId/stream')
-        .replace(queryParameters: const {'static': 'true'});
+    final uri = Uri.parse(
+      '${_base(server)}/Audio/$songId/stream',
+    ).replace(queryParameters: const {'static': 'true'});
     return (
       url: uri.toString(),
       headers: {'Authorization': _authHeader(creds.token)},
@@ -451,13 +477,15 @@ class JellyfinService implements NetworkSourceService, NetworkBrowseService {
               collectionType != 'folders') {
             continue;
           }
-          items.add(NetworkBrowseItem(
-            id: id,
-            name: map['Name']?.toString() ?? id,
-            type: NetworkBrowseItemType.library,
-            canBrowse: true,
-            selectableRootId: id,
-          ));
+          items.add(
+            NetworkBrowseItem(
+              id: id,
+              name: map['Name']?.toString() ?? id,
+              type: NetworkBrowseItemType.library,
+              canBrowse: true,
+              selectableRootId: id,
+            ),
+          );
         }
       }
       final page = items.skip(offset).take(limit).toList();
@@ -474,7 +502,8 @@ class JellyfinService implements NetworkSourceService, NetworkBrowseService {
       query: {
         'ParentId': parentId,
         'Recursive': 'false',
-        'IncludeItemTypes': 'Audio,MusicAlbum,Folder,CollectionFolder,MusicArtist',
+        'IncludeItemTypes':
+            'Audio,MusicAlbum,Folder,CollectionFolder,MusicArtist',
         'Fields': 'MediaSources,Genres,ProductionYear',
         'SortBy': 'SortName',
         'SortOrder': 'Ascending',
@@ -496,27 +525,32 @@ class JellyfinService implements NetworkSourceService, NetworkBrowseService {
         final name = map['Name']?.toString() ?? id;
         if (type == 'Audio') {
           final ticks = _toInt(map['RunTimeTicks']);
-          items.add(NetworkBrowseItem(
-            id: id,
-            name: name,
-            type: NetworkBrowseItemType.track,
-            artist: map['Artists'] is List && (map['Artists'] as List).isNotEmpty
-                ? (map['Artists'] as List).first?.toString()
-                : map['AlbumArtist']?.toString(),
-            album: map['Album']?.toString(),
-            durationMs: ticks == null ? null : ticks ~/ 10000,
-            artworkMarker: id,
-          ));
+          items.add(
+            NetworkBrowseItem(
+              id: id,
+              name: name,
+              type: NetworkBrowseItemType.track,
+              artist:
+                  map['Artists'] is List && (map['Artists'] as List).isNotEmpty
+                  ? (map['Artists'] as List).first?.toString()
+                  : map['AlbumArtist']?.toString(),
+              album: map['Album']?.toString(),
+              durationMs: ticks == null ? null : ticks ~/ 10000,
+              artworkMarker: id,
+            ),
+          );
         } else {
-          items.add(NetworkBrowseItem(
-            id: id,
-            name: name,
-            type: type == 'MusicAlbum'
-                ? NetworkBrowseItemType.album
-                : NetworkBrowseItemType.folder,
-            canBrowse: true,
-            selectableRootId: id,
-          ));
+          items.add(
+            NetworkBrowseItem(
+              id: id,
+              name: name,
+              type: type == 'MusicAlbum'
+                  ? NetworkBrowseItemType.album
+                  : NetworkBrowseItemType.folder,
+              canBrowse: true,
+              selectableRootId: id,
+            ),
+          );
         }
       }
     }
@@ -671,10 +705,12 @@ class JellyfinService implements NetworkSourceService, NetworkBrowseService {
           newIdsOnPage++;
           try {
             final entity = _songEntityFromTrack(server, raw);
-            observations.add(NetworkSongObservation(
-              entity: entity,
-              revision: _revisionFromTrack(raw),
-            ));
+            observations.add(
+              NetworkSongObservation(
+                entity: entity,
+                revision: _revisionFromTrack(raw),
+              ),
+            );
           } catch (e) {
             pageMalformed = true;
             AppLog.instance.add(
@@ -691,7 +727,9 @@ class JellyfinService implements NetworkSourceService, NetworkBrowseService {
           // Server repeated an identical/stale page; keep imported rows and
           // refuse to reconcile.
           ctx.markIncomplete(
-            const NetworkSyncFailure(NetworkSyncFailureCode.incompleteTraversal),
+            const NetworkSyncFailure(
+              NetworkSyncFailureCode.incompleteTraversal,
+            ),
           );
           incompletePageBreak = true;
           break;
@@ -704,13 +742,15 @@ class JellyfinService implements NetworkSourceService, NetworkBrowseService {
         previousPageIds = pageIds;
         startIndex = pageStart + rawItems.length;
         itemsProcessed = startIndex;
-        ctx.reportProgress(NetworkSyncProgressUpdate(
-          stage: NetworkSyncStage.fetchingTracks,
-          currentItem: '${server.label}: $itemsProcessed/$total',
-          songsFoundDelta: observations.length,
-          itemsProcessedDelta: rawItems.length,
-          totalItems: total,
-        ));
+        ctx.reportProgress(
+          NetworkSyncProgressUpdate(
+            stage: NetworkSyncStage.fetchingTracks,
+            currentItem: '${server.label}: $itemsProcessed/$total',
+            songsFoundDelta: observations.length,
+            itemsProcessedDelta: rawItems.length,
+            totalItems: total,
+          ),
+        );
         yield ScanProgress(
           songsFound: songsFound,
           totalFiles: total,
@@ -719,7 +759,6 @@ class JellyfinService implements NetworkSourceService, NetworkBrowseService {
           phase: 'Syncing ${server.label}',
         );
       }
-
     }
     await ctx.flushSongs();
     if (!incompletePageBreak &&
@@ -745,11 +784,8 @@ class JellyfinService implements NetworkSourceService, NetworkBrowseService {
       isComplete: true,
     );
     if (context == null) {
-      ctx.directPurgeAndStamp = () => purgeAndStampNetworkSync(
-            server,
-            ctx.directObservedIds,
-            repo: _repo,
-          );
+      ctx.directPurgeAndStamp = () =>
+          purgeAndStampNetworkSync(server, ctx.directObservedIds, repo: _repo);
       await ctx.finishDirectSync();
     }
   }
@@ -793,9 +829,12 @@ class JellyfinService implements NetworkSourceService, NetworkBrowseService {
     final remoteId = rawId;
     final runTimeTicks = _toInt(s['RunTimeTicks']);
     final rawMediaSources = s['MediaSources'];
-    final mediaSources =
-        rawMediaSources is List<dynamic> ? rawMediaSources : null;
-    final mediaSource = mediaSources != null && mediaSources.isNotEmpty &&
+    final mediaSources = rawMediaSources is List<dynamic>
+        ? rawMediaSources
+        : null;
+    final mediaSource =
+        mediaSources != null &&
+            mediaSources.isNotEmpty &&
             mediaSources.first is Map
         ? Map<String, dynamic>.from(mediaSources.first as Map)
         : null;
@@ -810,7 +849,8 @@ class JellyfinService implements NetworkSourceService, NetworkBrowseService {
     final bitrateBps = _toInt(mediaSource?['Bitrate']);
     final albumName = (s['Album'] as String?) ?? '';
     final albumId = (s['AlbumId'] as String?) ?? '';
-    final albumArtist = (s['AlbumArtist'] as String?) ??
+    final albumArtist =
+        (s['AlbumArtist'] as String?) ??
         (artists != null && artists.isNotEmpty ? (artists.first ?? '') : '');
     return SongEntity()
       ..filePath = '${NetworkProtocol.jellyfin}://${server.id}/$remoteId'

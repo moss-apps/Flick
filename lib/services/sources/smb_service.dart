@@ -10,6 +10,7 @@ import '../../data/entities/song_entity.dart';
 import '../../data/repositories/song_repository.dart';
 import '../library_scanner_service.dart' show ScanProgress;
 import '../network_cache_service.dart';
+import '../network_transfer_service.dart';
 import '../network_connection/connection_result.dart';
 import '../network_sync/context.dart';
 import '../network_sync/failure.dart';
@@ -128,7 +129,6 @@ class SmbService implements NetworkSourceService, NetworkBrowseService {
   final SmbShareLister _shareLister;
   final SmbDirectoryLister _directoryLister;
   final NetworkCredentialStore _credentials;
-  final _downloads = <(int, String), _SmbDownload>{};
 
   static const _audioExtensions = {
     'flac',
@@ -345,9 +345,7 @@ class SmbService implements NetworkSourceService, NetworkBrowseService {
         elapsed: clock.elapsed,
       );
     } catch (e) {
-      final detail = e is _SmbUrlException
-          ? e.message
-          : describePingError(e);
+      final detail = e is _SmbUrlException ? e.message : describePingError(e);
       if (e is _SmbUrlException || e is FormatException) {
         return NetworkConnectionResult(
           checkedAt: DateTime.now(),
@@ -438,46 +436,34 @@ class SmbService implements NetworkSourceService, NetworkBrowseService {
     String remoteId, {
     String? extension,
     void Function(double progress)? onProgress,
-  }) async {
-    // Playback, prefetch and gapless preparation must share a single writer.
-    final key = (server.id, remoteId);
-    final job = _downloads.putIfAbsent(key, () => _SmbDownload());
-    if (onProgress != null) job.listeners.add(onProgress);
-    // Tie map cleanup to the transfer itself, not to whichever caller happens
-    // to stop waiting first. A caller can bail out (e.g. a UI progress
-    // callback throws, or the screen is disposed) while the shared transfer is
-    // still running; dropping the map entry there would let the next caller
-    // start a second download for the same file.
-    job.future ??= _download(server, remoteId, extension, job).whenComplete(() {
-      if (identical(_downloads[key], job)) _downloads.remove(key);
-    });
-    try {
-      final progress = job.progress;
-      if (onProgress != null && progress != null) {
-        _notifyProgress(onProgress, progress);
-      }
-      return await job.future!;
-    } finally {
-      if (onProgress != null) job.listeners.remove(onProgress);
-    }
-  }
-
-  /// Progress callbacks belong to the UI, never to the transfer. Letting one
-  /// throw would abort the shared download and delete a file other callers are
-  /// waiting on.
-  void _notifyProgress(void Function(double) listener, double progress) {
-    try {
-      listener(progress);
-    } catch (_) {
-      /* A broken progress listener must not fail playback. */
-    }
+    NetworkTransferCancelToken? cancelToken,
+    bool durable = false,
+  }) {
+    // Playback, prefetch, gapless preparation, and permanent downloads share
+    // the same coordinator writer.
+    return NetworkTransferCoordinator.instance.download(
+      serverId: server.id,
+      remoteId: remoteId,
+      durable: durable,
+      priority: 1,
+      onProgress: onProgress == null
+          ? null
+          : (progress) {
+              final fraction = progress.fraction;
+              if (fraction != null) onProgress(fraction);
+            },
+      cancelToken: cancelToken,
+      start: (jobToken, report) =>
+          _download(server, remoteId, extension, jobToken, report),
+    );
   }
 
   Future<String> _download(
     NetworkServerEntity server,
     String remoteId,
     String? extension,
-    _SmbDownload job,
+    NetworkTransferCancelToken cancelToken,
+    void Function(NetworkTransferProgress progress) report,
   ) async {
     // Old versions wrote interrupted transfers to the final filename. A new
     // SMB-only key bypasses those entries without wiping other protocols/data.
@@ -517,14 +503,15 @@ class SmbService implements NetworkSourceService, NetworkBrowseService {
         if (complete || received < 0 || received > total) {
           throw const SmbFailure('download', 'incomplete');
         }
+        cancelToken.throwIfCancelled();
         complete = p.isComplete && received == total && total > 0;
         if (total > 0) {
-          job.progress = received / total;
-          for (final listener in List.of(job.listeners)) {
-            _notifyProgress(listener, job.progress!);
-          }
+          report(
+            NetworkTransferProgress(receivedBytes: received, totalBytes: total),
+          );
         }
       }
+      cancelToken.throwIfCancelled();
       if (!complete || await File(destPath).length() != total) {
         throw const SmbFailure('download', 'incomplete');
       }
@@ -637,7 +624,8 @@ class SmbService implements NetworkSourceService, NetworkBrowseService {
               }
             case 'directoryComplete':
               final dirPath = event.path;
-              final entries = pendingByDir.remove(dirPath) ?? const <SmbEntry>[];
+              final entries =
+                  pendingByDir.remove(dirPath) ?? const <SmbEntry>[];
               final added = await _writeSmbDirectory(
                 server: server,
                 dirPath: dirPath,
@@ -648,13 +636,15 @@ class SmbService implements NetworkSourceService, NetworkBrowseService {
               );
               songsFound += added;
               completedDirs++;
-              ctx.reportProgress(NetworkSyncProgressUpdate(
-                stage: NetworkSyncStage.fetchingTracks,
-                currentItem: _lastPathSegment(dirPath),
-                songsFoundDelta: added,
-                itemsProcessedDelta: entries.length,
-                totalItems: totalEntries + rootEntries,
-              ));
+              ctx.reportProgress(
+                NetworkSyncProgressUpdate(
+                  stage: NetworkSyncStage.fetchingTracks,
+                  currentItem: _lastPathSegment(dirPath),
+                  songsFoundDelta: added,
+                  itemsProcessedDelta: entries.length,
+                  totalItems: totalEntries + rootEntries,
+                ),
+              );
               yield ScanProgress(
                 songsFound: songsFound,
                 totalFiles: totalEntries + rootEntries,
@@ -702,9 +692,7 @@ class SmbService implements NetworkSourceService, NetworkBrowseService {
       if (!sawDone) allRootsDone = false;
       if (!sawDone && !ctx.incomplete) {
         ctx.markIncomplete(
-          const NetworkSyncFailure(
-            NetworkSyncFailureCode.incompleteTraversal,
-          ),
+          const NetworkSyncFailure(NetworkSyncFailureCode.incompleteTraversal),
         );
       }
     }
@@ -713,9 +701,7 @@ class SmbService implements NetworkSourceService, NetworkBrowseService {
     await ctx.flushSongs();
     if (!allRootsDone && !ctx.incomplete) {
       ctx.markIncomplete(
-        const NetworkSyncFailure(
-          NetworkSyncFailureCode.incompleteTraversal,
-        ),
+        const NetworkSyncFailure(NetworkSyncFailureCode.incompleteTraversal),
       );
     }
     if (skippedCount > 0) {
@@ -737,11 +723,8 @@ class SmbService implements NetworkSourceService, NetworkBrowseService {
       isComplete: true,
     );
     if (context == null) {
-      ctx.directPurgeAndStamp = () => purgeAndStampNetworkSync(
-        server,
-        ctx.directObservedIds,
-        repo: _repo,
-      );
+      ctx.directPurgeAndStamp = () =>
+          purgeAndStampNetworkSync(server, ctx.directObservedIds, repo: _repo);
       await ctx.finishDirectSync();
     }
   }
@@ -788,7 +771,8 @@ class SmbService implements NetworkSourceService, NetworkBrowseService {
       pass: pass,
     );
     final offset = int.tryParse(cursor ?? '') ?? 0;
-    final sorted = [...entries]..sort((a, b) {
+    final sorted = [...entries]
+      ..sort((a, b) {
         if (a.isDir != b.isDir) return a.isDir ? -1 : 1;
         return a.name.toLowerCase().compareTo(b.name.toLowerCase());
       });
@@ -867,18 +851,20 @@ class SmbService implements NetworkSourceService, NetworkBrowseService {
           AppLog.instance.add('SMB stage=cache code=storage result=failed');
         }
       }
-      observations.add(NetworkSongObservation(
-        entity: _songEntity(
-          server: server,
-          entry: e,
-          remoteId: e.path,
-          album: album,
-          artist: artist,
-          coverPath: coverPath,
+      observations.add(
+        NetworkSongObservation(
+          entity: _songEntity(
+            server: server,
+            entry: e,
+            remoteId: e.path,
+            album: album,
+            artist: artist,
+            coverPath: coverPath,
+          ),
+          revision: 'size:$size',
+          rootId: rootId,
         ),
-        revision: 'size:$size',
-        rootId: rootId,
-      ));
+      );
     }
     await ctx.writeSongs(observations);
     return observations.length;
@@ -984,12 +970,6 @@ class SmbService implements NetworkSourceService, NetworkBrowseService {
     final artist = _lastPathSegment(parent);
     return artist.isEmpty ? 'Unknown' : artist;
   }
-}
-
-class _SmbDownload {
-  Future<String>? future;
-  double? progress;
-  final listeners = <void Function(double)>[];
 }
 
 /// Only constructed with fixed localized copy, never with parser/native text.

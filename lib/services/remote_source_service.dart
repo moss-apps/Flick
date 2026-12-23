@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
@@ -8,6 +9,9 @@ import '../data/repositories/song_repository.dart';
 import '../models/song.dart';
 import '../src/rust/api/audio_api.dart' as rust_audio;
 import '../src/rust/api/scanner.dart' as rust_scanner;
+import 'network_policy.dart';
+import 'network_storage_preferences.dart';
+import 'offline_download_repository.dart';
 import 'sources/network_source_service.dart';
 
 typedef NetworkMetadataWriter =
@@ -36,6 +40,7 @@ class RemoteSourceService {
   final Future<rust_scanner.AudioFileMetadata?> Function(String)
   _metadataReader;
   final NetworkMetadataWriter? _metadataWriter;
+  final NetworkPolicy _networkPolicy = NetworkPolicy();
 
   static RemoteSourceService instance = RemoteSourceService._();
 
@@ -50,6 +55,28 @@ class RemoteSourceService {
 
   /// Progress (0..1) of the interactive playback download, null when idle.
   final ValueNotifier<double?> downloadProgressNotifier = ValueNotifier(null);
+  int _progressGeneration = 0;
+
+  Future<String?> _permanentDownloadPath(Song song) async {
+    final explicit = song.localDownloadPath;
+    if (explicit != null) {
+      if (!song.downloadAvailable) return null;
+      return await File(explicit).exists() ? explicit : null;
+    }
+    final serverId = song.remoteServerId;
+    final remoteId = song.remoteId;
+    if (serverId == null || remoteId == null || !Database.isOpen) return null;
+    try {
+      final row = await OfflineDownloadRepository().getByTrack(
+        serverId,
+        remoteId,
+      );
+      if (row == null || !row.available) return null;
+      return await File(row.localPath).exists() ? row.localPath : null;
+    } catch (_) {
+      return null;
+    }
+  }
 
   /// Songs whose format probe failed (e.g. AAC-in-M4A Symphonia gap);
   /// skip retrying them every play.
@@ -78,25 +105,40 @@ class RemoteSourceService {
     if (!song.isNetworkSource) {
       throw StateError('Song is not a network source');
     }
+    if (song.hasPermanentDownload && !song.downloadAvailable) {
+      throw StateError('offline_volume_unavailable');
+    }
+    final permanent = await _permanentDownloadPath(song);
+    if (permanent != null) return permanent;
+
     final server = await _serverFor(song);
     final remoteId = song.remoteId;
     if (remoteId == null) {
       throw StateError('Network song has no remote id');
     }
     final service = networkSourceServiceFor(server.protocol);
+    final generation = reportProgress ? ++_progressGeneration : 0;
     try {
       final path = await service.stream(
         server,
         remoteId,
         extension: song.fileType,
         onProgress: reportProgress
-            ? (p) => downloadProgressNotifier.value = p
+            ? (p) {
+                if (generation == _progressGeneration) {
+                  downloadProgressNotifier.value = p;
+                }
+              }
             : null,
       );
       unawaited(backfillAudioMetadata(song, path));
       return path;
     } finally {
-      if (reportProgress) downloadProgressNotifier.value = null;
+      if (reportProgress &&
+          generation == _progressGeneration &&
+          !song.hasPermanentDownload) {
+        downloadProgressNotifier.value = null;
+      }
     }
   }
 
@@ -149,6 +191,9 @@ class RemoteSourceService {
     if (!song.isNetworkSource) return null;
     final remoteId = song.remoteId;
     if (remoteId == null) return null;
+    // A permanent original always wins over remote streaming so the saved
+    // copy works offline, stays bit-identical, and avoids network traffic.
+    if (await _permanentDownloadPath(song) != null) return null;
     try {
       final server = await _serverFor(song);
       final service = networkSourceServiceFor(server.protocol);
@@ -167,6 +212,10 @@ class RemoteSourceService {
   /// does not touch [downloadProgressNotifier] (interactive downloads own it).
   Future<void> prefetch(Song song) async {
     try {
+      if (NetworkStoragePreferences.wifiOnlyPrefetch &&
+          !await _networkPolicy.isUnmetered()) {
+        return;
+      }
       await ensureLocal(song, reportProgress: false);
     } catch (e) {
       AppLog.instance.add('Network prefetch result=failed');

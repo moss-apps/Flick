@@ -8,6 +8,7 @@ import '../core/utils/string_sort_utils.dart';
 import '../core/utils/uri_display_utils.dart';
 import '../models/song.dart';
 import '../data/repositories/song_repository.dart';
+import '../services/offline_download_manager.dart';
 import 'package:flick/l10n/l10n.dart';
 import 'artist_separation_provider.dart';
 import 'library_source_provider.dart';
@@ -58,10 +59,14 @@ final libraryChangeRevisionProvider = StreamProvider.autoDispose<int>((ref) {
   final subscription = changes.listen((_) {
     scheduleEmission();
   });
+  final offlineSubscription = OfflineDownloadManager.changes.stream.listen((_) {
+    scheduleEmission();
+  });
 
   ref.onDispose(() {
     timer?.cancel();
     subscription.cancel();
+    offlineSubscription.cancel();
     controller.close();
   });
   return controller.stream;
