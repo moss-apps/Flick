@@ -12094,4 +12094,255 @@ class AppLocalizationsEs extends AppLocalizations {
   String scanCueTracksFound(int count) {
     return '$count pistas CUE';
   }
+
+  @override
+  String get networkAutoSync => 'Sincronización automática';
+
+  @override
+  String get networkAutoSyncSubtitle =>
+      'Actualiza la biblioteca de este servidor en segundo plano según una programación.';
+
+  @override
+  String get networkAutoSyncRequiresSync =>
+      'Ejecuta una sincronización de la biblioteca una vez antes de activar la sincronización automática.';
+
+  @override
+  String get networkAutoSyncFrequency => 'Frecuencia';
+
+  @override
+  String networkAutoSyncEveryHours(int hours) {
+    return 'Cada $hours horas';
+  }
+
+  @override
+  String get networkAutoSyncWifiOnly => 'Solo Wi-Fi o Ethernet';
+
+  @override
+  String get networkAutoSyncWifiOnlySubtitle =>
+      'Omitir datos móviles, VPN y conexiones desconocidas.';
+
+  @override
+  String get networkAutoSyncChargingOnly => 'Solo mientras se carga';
+
+  @override
+  String get networkAutoSyncChargingOnlySubtitle =>
+      'Esperar hasta que el teléfono se esté cargando.';
+
+  @override
+  String get networkAutoSyncLastSuccess =>
+      'Última sincronización correcta de la biblioteca';
+
+  @override
+  String get networkAutoSyncNextEligible => 'Próxima sincronización elegible';
+
+  @override
+  String get networkAutoSyncWaiting => 'Esperando';
+
+  @override
+  String get networkAutoSyncWaitingOffline => 'Esperando una conexión';
+
+  @override
+  String get networkAutoSyncWaitingWifi => 'Esperando Wi-Fi o Ethernet';
+
+  @override
+  String get networkAutoSyncWaitingCharging => 'Esperando la carga';
+
+  @override
+  String get networkAutoSyncWaitingSuspended =>
+      'La sincronización automática está en pausa';
+
+  @override
+  String get networkAutoSyncWaitingPendingScope =>
+      'Esperando a que revises el alcance de sincronización seleccionado';
+
+  @override
+  String get networkAutoSyncWaitingNotDue => 'Esperando el siguiente intervalo';
+
+  @override
+  String get networkAutoSyncPausedAuth =>
+      'En pausa porque falló el inicio de sesión. Actualiza las credenciales y luego reanuda.';
+
+  @override
+  String get networkAutoSyncPausedEmpty =>
+      'En pausa porque el servidor devolvió una biblioteca vacía. Revisa el servidor y luego reanuda.';
+
+  @override
+  String get networkAutoSyncResume => 'Reanudar sincronización automática';
+
+  @override
+  String get networkAutoSyncAndroidNote =>
+      'Android puede retrasar las sincronizaciones en segundo plano cuando el teléfono está en modo Doze, tiene poca batería o Flick se detuvo forzosamente. Las sincronizaciones programadas correctas no muestran notificaciones.';
+
+  @override
+  String get networkAutoSyncSaveFailed =>
+      'No se pudo guardar la configuración de sincronización automática.';
+
+  @override
+  String get networkSyncTriggerManual => 'Manual';
+
+  @override
+  String get networkSyncTriggerScheduled => 'Programada';
+
+  @override
+  String get networkSyncTriggerRetry => 'Reintento';
+
+  @override
+  String get networkSyncTriggerSyncAll => 'Sincronizar todo';
+
+  @override
+  String get networkSyncTriggerScopeChange => 'Cambio de alcance';
+
+  @override
+  String get networkSyncReconciliationAuthoritative => 'Inventario completo';
+
+  @override
+  String get networkSyncReconciliationDelta => 'Elementos modificados';
+
+  @override
+  String get networkSyncReconciliationUnchanged => 'Sin cambios en las pistas';
+
+  @override
+  String get networkSyncHistory => 'Historial de sincronización';
+
+  @override
+  String get networkSyncHistorySubtitle =>
+      'Ejecuciones recientes manuales y programadas';
+
+  @override
+  String get networkSyncHistoryEmpty =>
+      'Aún no hay ejecuciones de sincronización registradas';
+
+  @override
+  String get networkSyncHistoryViewAll => 'Ver todo';
+
+  @override
+  String get networkSyncHistoryClear => 'Borrar historial';
+
+  @override
+  String get networkSyncHistoryClearConfirm =>
+      '¿Eliminar todo el historial de sincronización de este servidor? La biblioteca y las descargas actuales se conservan.';
+
+  @override
+  String get networkSyncHistoryCleared => 'Historial de sincronización borrado';
+
+  @override
+  String get networkSyncHistoryCounters => 'Cambios';
+
+  @override
+  String networkSyncHistoryChanges(int added, int updated, int removed) {
+    return '$added añadidos · $updated actualizados · $removed eliminados';
+  }
+
+  @override
+  String networkSyncHistoryRetries(int count) {
+    return '$count reintentos';
+  }
+
+  @override
+  String get networkSyncHistoryDuration => 'Duración';
+
+  @override
+  String networkSyncHistoryDurationValue(int seconds) {
+    return '$seconds s';
+  }
+
+  @override
+  String get networkSyncHistoryCommitted => 'Biblioteca actualizada';
+
+  @override
+  String get networkSyncHistoryNotCommitted => 'Biblioteca sin cambios';
+
+  @override
+  String networkSyncHistoryRunTitle(int generation) {
+    return 'Ejecución de sincronización #$generation';
+  }
+
+  @override
+  String get networkSyncHistoryRequestedMode => 'Modo solicitado';
+
+  @override
+  String get networkSyncHistoryEffectiveMode => 'Modo aplicado';
+
+  @override
+  String get networkSyncHistoryReconciliation => 'Reconciliación';
+
+  @override
+  String get networkSyncHistoryProtocol => 'Protocolo';
+
+  @override
+  String get networkSyncHistoryTrigger => 'Desencadenante';
+
+  @override
+  String get networkSyncHistoryFinishedAt => 'Finalizado';
+
+  @override
+  String get networkSyncActionUpdateCredentials => 'Actualizar credenciales';
+
+  @override
+  String get networkSyncActionTestConnection => 'Probar conexión';
+
+  @override
+  String get networkSyncActionCheckAccess => 'Comprobar acceso al servidor';
+
+  @override
+  String get networkSyncActionRunDiagnostics => 'Ejecutar diagnósticos';
+
+  @override
+  String get networkSyncActionManageStorage => 'Administrar almacenamiento';
+
+  @override
+  String get networkSyncActionRetrySync => 'Reintentar sincronización';
+
+  @override
+  String get networkSyncActionReviewLibrary => 'Revisar biblioteca';
+
+  @override
+  String get networkSyncCredentialsUpdatedMessage =>
+      'Credenciales actualizadas. Reintenta la sincronización ahora o reanuda la sincronización automática si estaba en pausa.';
+
+  @override
+  String get networkStorageReserveNote =>
+      'Flick mantiene 512 MiB libres en el volumen de descargas para que la reproducción y las actualizaciones del sistema no fallen.';
+
+  @override
+  String get networkStorageCacheNote =>
+      'Borrar la caché temporal libera espacio y conserva las descargas sin conexión permanentes.';
+
+  @override
+  String networkStorageUnavailableFiles(int count) {
+    return '$count archivos descargados no están disponibles porque su volumen de almacenamiento está desconectado.';
+  }
+
+  @override
+  String get networkStorageSourceMissingHint =>
+      'El servidor ya no tiene estas pistas. Revísalas para eliminar descargas obsoletas.';
+
+  @override
+  String get networkStorageUpdateAvailableHint =>
+      'Hay copias más recientes en el servidor. Actualiza las descargas para ponerlas al día.';
+
+  @override
+  String get networkStorageRefreshDownloads =>
+      'Actualizar actualizaciones disponibles';
+
+  @override
+  String get networkStorageNoVolume =>
+      'El almacenamiento de descargas no está disponible. Conecta la tarjeta SD o elige otra ubicación.';
+
+  @override
+  String get networkStorageWaitingJobs =>
+      'Algunas descargas están esperando almacenamiento o Wi-Fi.';
+
+  @override
+  String get networkStorageChangeLocationNote =>
+      'Cambiar la ubicación solo afecta a las descargas nuevas; las existentes permanecen donde están.';
+
+  @override
+  String get networkStorageFlaggedDownloads =>
+      'Descargas que requieren atención';
+
+  @override
+  String offlineDownloadedOfTotal(int downloaded, int total) {
+    return '$downloaded de $total descargados';
+  }
 }

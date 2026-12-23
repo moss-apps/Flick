@@ -3645,5 +3645,333 @@
         "type": "int"
       }
     }
+  },
+  "networkAutoSync": "自动同步",
+  "@networkAutoSync": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncSubtitle": "按计划在后台刷新此服务器的媒体库。",
+  "@networkAutoSyncSubtitle": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncRequiresSync": "启用自动同步前，请先运行一次媒体库同步。",
+  "@networkAutoSyncRequiresSync": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncFrequency": "频率",
+  "@networkAutoSyncFrequency": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncEveryHours": "每 {hours} 小时",
+  "@networkAutoSyncEveryHours": {
+    "description": "Network sync scheduling, history and offline storage UI",
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "networkAutoSyncWifiOnly": "仅限 Wi-Fi 或以太网",
+  "@networkAutoSyncWifiOnly": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncWifiOnlySubtitle": "跳过移动数据、VPN 和未知连接。",
+  "@networkAutoSyncWifiOnlySubtitle": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncChargingOnly": "仅在充电时",
+  "@networkAutoSyncChargingOnly": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncChargingOnlySubtitle": "等待手机开始充电。",
+  "@networkAutoSyncChargingOnlySubtitle": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncLastSuccess": "上次成功的媒体库同步",
+  "@networkAutoSyncLastSuccess": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncNextEligible": "下次符合条件的同步",
+  "@networkAutoSyncNextEligible": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncWaiting": "等待中",
+  "@networkAutoSyncWaiting": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncWaitingOffline": "等待网络连接",
+  "@networkAutoSyncWaitingOffline": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncWaitingWifi": "等待 Wi-Fi 或以太网",
+  "@networkAutoSyncWaitingWifi": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncWaitingCharging": "等待充电",
+  "@networkAutoSyncWaitingCharging": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncWaitingSuspended": "自动同步已暂停",
+  "@networkAutoSyncWaitingSuspended": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncWaitingPendingScope": "等待你检查已选的同步范围",
+  "@networkAutoSyncWaitingPendingScope": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncWaitingNotDue": "等待下一个间隔",
+  "@networkAutoSyncWaitingNotDue": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncPausedAuth": "因登录失败而暂停。请更新凭据，然后恢复。",
+  "@networkAutoSyncPausedAuth": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncPausedEmpty": "因服务器返回空媒体库而暂停。请检查服务器，然后恢复。",
+  "@networkAutoSyncPausedEmpty": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncResume": "恢复自动同步",
+  "@networkAutoSyncResume": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncAndroidNote": "当手机处于 Doze 模式、电量低或 Flick 被强行停止时，Android 可能会延迟后台同步。成功的计划同步不会发出通知。",
+  "@networkAutoSyncAndroidNote": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncSaveFailed": "无法保存自动同步设置。",
+  "@networkAutoSyncSaveFailed": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncTriggerManual": "手动",
+  "@networkSyncTriggerManual": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncTriggerScheduled": "计划",
+  "@networkSyncTriggerScheduled": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncTriggerRetry": "重试",
+  "@networkSyncTriggerRetry": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncTriggerSyncAll": "全部同步",
+  "@networkSyncTriggerSyncAll": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncTriggerScopeChange": "范围更改",
+  "@networkSyncTriggerScopeChange": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncReconciliationAuthoritative": "完整清单",
+  "@networkSyncReconciliationAuthoritative": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncReconciliationDelta": "已更改的项目",
+  "@networkSyncReconciliationDelta": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncReconciliationUnchanged": "没有曲目更改",
+  "@networkSyncReconciliationUnchanged": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncHistory": "同步历史",
+  "@networkSyncHistory": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncHistorySubtitle": "最近的手动和计划运行",
+  "@networkSyncHistorySubtitle": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncHistoryEmpty": "尚未记录同步运行",
+  "@networkSyncHistoryEmpty": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncHistoryViewAll": "查看全部",
+  "@networkSyncHistoryViewAll": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncHistoryClear": "清除历史",
+  "@networkSyncHistoryClear": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncHistoryClearConfirm": "移除此服务器的所有同步历史？当前媒体库和下载会保留。",
+  "@networkSyncHistoryClearConfirm": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncHistoryCleared": "同步历史已清除",
+  "@networkSyncHistoryCleared": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncHistoryCounters": "更改",
+  "@networkSyncHistoryCounters": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncHistoryChanges": "新增 {added} · 更新 {updated} · 移除 {removed}",
+  "@networkSyncHistoryChanges": {
+    "description": "Network sync scheduling, history and offline storage UI",
+    "placeholders": {
+      "added": {
+        "type": "int"
+      },
+      "updated": {
+        "type": "int"
+      },
+      "removed": {
+        "type": "int"
+      }
+    }
+  },
+  "networkSyncHistoryRetries": "重试 {count} 次",
+  "@networkSyncHistoryRetries": {
+    "description": "Network sync scheduling, history and offline storage UI",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "networkSyncHistoryDuration": "时长",
+  "@networkSyncHistoryDuration": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncHistoryDurationValue": "{seconds} 秒",
+  "@networkSyncHistoryDurationValue": {
+    "description": "Network sync scheduling, history and offline storage UI",
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "networkSyncHistoryCommitted": "媒体库已更新",
+  "@networkSyncHistoryCommitted": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncHistoryNotCommitted": "媒体库未更改",
+  "@networkSyncHistoryNotCommitted": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncHistoryRunTitle": "同步运行 #{generation}",
+  "@networkSyncHistoryRunTitle": {
+    "description": "Network sync scheduling, history and offline storage UI",
+    "placeholders": {
+      "generation": {
+        "type": "int"
+      }
+    }
+  },
+  "networkSyncHistoryRequestedMode": "请求的模式",
+  "@networkSyncHistoryRequestedMode": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncHistoryEffectiveMode": "实际应用的模式",
+  "@networkSyncHistoryEffectiveMode": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncHistoryReconciliation": "核对",
+  "@networkSyncHistoryReconciliation": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncHistoryProtocol": "协议",
+  "@networkSyncHistoryProtocol": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncHistoryTrigger": "触发方式",
+  "@networkSyncHistoryTrigger": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncHistoryFinishedAt": "完成时间",
+  "@networkSyncHistoryFinishedAt": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncActionUpdateCredentials": "更新凭据",
+  "@networkSyncActionUpdateCredentials": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncActionTestConnection": "测试连接",
+  "@networkSyncActionTestConnection": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncActionCheckAccess": "检查服务器访问权限",
+  "@networkSyncActionCheckAccess": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncActionRunDiagnostics": "运行诊断",
+  "@networkSyncActionRunDiagnostics": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncActionManageStorage": "管理存储",
+  "@networkSyncActionManageStorage": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncActionRetrySync": "重试同步",
+  "@networkSyncActionRetrySync": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncActionReviewLibrary": "检查媒体库",
+  "@networkSyncActionReviewLibrary": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncCredentialsUpdatedMessage": "凭据已更新。立即重试同步，或在自动同步已暂停时恢复它。",
+  "@networkSyncCredentialsUpdatedMessage": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkStorageReserveNote": "Flick 会在下载卷上保留 512 MiB 可用空间，以免播放和系统更新失败。",
+  "@networkStorageReserveNote": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkStorageCacheNote": "清除临时缓存可释放空间，并保留永久离线下载。",
+  "@networkStorageCacheNote": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkStorageUnavailableFiles": "有 {count} 个已下载文件因存储卷离线而不可用。",
+  "@networkStorageUnavailableFiles": {
+    "description": "Network sync scheduling, history and offline storage UI",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "networkStorageSourceMissingHint": "服务器上已没有这些曲目。请检查并移除过期的下载。",
+  "@networkStorageSourceMissingHint": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkStorageUpdateAvailableHint": "服务器上有较新的副本。刷新下载即可更新。",
+  "@networkStorageUpdateAvailableHint": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkStorageRefreshDownloads": "刷新可用更新",
+  "@networkStorageRefreshDownloads": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkStorageNoVolume": "下载存储不可用。请连接 SD 卡或选择其他位置。",
+  "@networkStorageNoVolume": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkStorageWaitingJobs": "部分下载正在等待存储或 Wi-Fi。",
+  "@networkStorageWaitingJobs": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkStorageChangeLocationNote": "更改位置仅影响新下载；现有下载会保留在原处。",
+  "@networkStorageChangeLocationNote": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkStorageFlaggedDownloads": "需要处理的下载",
+  "@networkStorageFlaggedDownloads": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "offlineDownloadedOfTotal": "已下载 {downloaded}/{total}",
+  "@offlineDownloadedOfTotal": {
+    "description": "Network sync scheduling, history and offline storage UI",
+    "placeholders": {
+      "downloaded": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
   }
 }
