@@ -20,6 +20,7 @@ import 'package:flick/services/playback_cache_maintenance.dart';
 import 'package:flick/services/process_exit_diagnostics_service.dart';
 import 'package:flick/services/sources/network_credential_migration.dart';
 import 'package:flick/services/sources/tidal_removal_migration.dart';
+import 'package:flick/services/network_sync/network_sync_scheduler.dart';
 import 'package:flick/services/tv_listening_service.dart';
 import 'package:flick/services/uac2_preferences_service.dart';
 import 'package:flick/services/uac2_service.dart';
@@ -29,15 +30,117 @@ import 'package:flick/l10n/l10n.dart';
 import 'package:flick/core/utils/frame_timings_monitor.dart';
 import 'package:flick/src/rust/api/logging.dart';
 
+final Completer<void> _coreReady = Completer<void>();
+ProviderContainer? _activeContainer;
+bool _installFreshnessCaptured = false;
+Future<void>? _rustInitFuture;
+bool _uiStarted = false;
+bool _uiStartRequested = false;
+Future<void>? _uiStartFuture;
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Query through the engine, including when Android Auto starts it headlessly.
-  final tvListeningReady = TvListeningService.instance.initialize();
+  final container = ProviderContainer();
+  _activeContainer = container;
+  final launchMode = await NetworkSyncScheduler.instance.consumeLaunchMode();
+  NetworkSyncScheduler.instance.registerMethodCallHandlers(
+    onStartScheduledSync: _startScheduledSync,
+    onInterruptScheduledSync: _interruptScheduledSync,
+    onAttachUi: _requestUiAttach,
+  );
 
+  if (launchMode == 'background') {
+    await _runHeadless(container);
+  } else {
+    await _runUi(container);
+  }
+}
+
+Future<void> _runHeadless(ProviderContainer container) async {
+  await _ensureCoreStorage();
+  if (_uiStartRequested) {
+    await _startUi(container);
+  }
+}
+
+/// Minimal startup needed before a scheduled sync can touch Isar/credentials.
+/// Deliberately avoids UI, audio/Rust playback, TV, Car, permissions and
+/// offline-download startup side effects.
+Future<void> _ensureCoreStorage() async {
+  await _ensureInstallFreshness();
+  await _ensureRustInitialized();
+  await Database.init();
+  // Move legacy plaintext network secrets into Keystore-backed storage before
+  // any network work can read them.
+  await NetworkCredentialMigration.run();
+  if (!_coreReady.isCompleted) _coreReady.complete();
+}
+
+Future<void> _ensureRustInitialized() {
+  return _rustInitFuture ??= RustLib.init();
+}
+
+Future<void> _ensureInstallFreshness() async {
+  if (_installFreshnessCaptured) return;
+  _installFreshnessCaptured = true;
   // Snapshot install freshness before anything can write to the preference
   // store: new installations start on the adaptive refresh-rate default.
   await AppPreferencesService.captureInstallFreshness();
+}
+
+Future<void> _startScheduledSync(int? runId) async {
+  if (!_coreReady.isCompleted) await _coreReady.future;
+  final container = _activeContainer;
+  if (container == null) {
+    await NetworkSyncScheduler.instance.notifyJobFinished(runId: runId);
+    return;
+  }
+  try {
+    await NetworkSyncScheduler.instance.runDueScheduledSync(
+      container: container,
+      runId: runId,
+    );
+  } catch (e) {
+    devLog('Scheduled network sync failed to start: $e');
+    await NetworkSyncScheduler.instance.notifyJobFinished(runId: runId);
+  }
+}
+
+Future<void> _interruptScheduledSync() async {
+  final container = _activeContainer;
+  if (container == null) return;
+  await NetworkSyncScheduler.instance.interruptForSystem(container: container);
+}
+
+void _requestUiAttach() {
+  _uiStartRequested = true;
+  unawaited(() async {
+    if (!_coreReady.isCompleted) await _coreReady.future;
+    final container = _activeContainer;
+    if (container == null || _uiStarted) return;
+    await _startUi(container);
+  }());
+}
+
+Future<void> _startUi(ProviderContainer container) async {
+  if (_uiStarted) return;
+  final pending = _uiStartFuture;
+  if (pending != null) return pending;
+  final future = _runUi(container);
+  _uiStartFuture = future;
+  try {
+    await future;
+  } finally {
+    _uiStartFuture = null;
+  }
+}
+
+Future<void> _runUi(ProviderContainer container) async {
+  // Query through the engine, including when Android Auto starts it headlessly.
+  final tvListeningReady = TvListeningService.instance.initialize();
+
+  await _ensureInstallFreshness();
   // Runs after the freshness snapshot so the migration's writes cannot make an
   // existing install look new.
   await AlbumColorModePreferenceService().migrateToVibrantDefault();
@@ -73,7 +176,7 @@ Future<void> main() async {
     return true;
   };
 
-  await RustLib.init();
+  await _ensureRustInitialized();
   _subscribeRustLogs();
   unawaited(ProcessExitDiagnosticsService().reportPreviousExits());
 
@@ -85,6 +188,7 @@ Future<void> main() async {
   // any startup network work reads them. A server's migration failure leaves
   // that row unchanged and does not prevent local playback.
   await NetworkCredentialMigration.run();
+  if (!_coreReady.isCompleted) _coreReady.complete();
   // Remove rows left by the discontinued TIDAL integration.
   await TidalRemovalMigration.run();
 
@@ -105,9 +209,16 @@ Future<void> main() async {
   // commands must see the restored playback context.
   CarBridge.instance.init();
 
+  if (_uiStarted) return;
+  _uiStarted = true;
   runZonedGuarded(
     () {
-      runApp(const ProviderScope(child: FlickPlayerApp()));
+      runApp(
+        UncontrolledProviderScope(
+          container: container,
+          child: const FlickPlayerApp(),
+        ),
+      );
 
       WidgetsBinding.instance.addPostFrameCallback((_) {
         unawaited(_bootstrapAppAfterFirstFrame());
@@ -131,6 +242,7 @@ void _subscribeRustLogs() {
 
 Future<void> _bootstrapAppAfterFirstFrame() async {
   unawaited(DisplayModeService().initialize());
+  unawaited(NetworkSyncScheduler.instance.notifySchedulesChanged());
   unawaited(
     _requestNotificationPermission().catchError(
       (Object e) => devLog('Notification permission request failed: $e'),
