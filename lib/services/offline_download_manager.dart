@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -6,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 
 import '../data/database.dart';
+import '../l10n/l10n.dart';
 import '../models/song.dart';
 import 'network_cache_service.dart';
 import 'network_policy.dart';
@@ -43,9 +45,13 @@ class OfflineDownloadManager extends ChangeNotifier {
     OfflineDownloadRepository? repository,
     NetworkStorageService? storage,
     NetworkPolicy? policy,
+    OfflineDownloadBackgroundBridge? background,
+    NetworkSourceService Function(String protocol)? sourceServiceFor,
   }) : _repository = repository,
        _storage = storage ?? NetworkStorageService.instance,
-       _policy = policy ?? NetworkPolicy();
+       _policy = policy ?? NetworkPolicy(),
+       _backgroundOverride = background,
+       _sourceServiceFor = sourceServiceFor ?? networkSourceServiceFor;
 
   static final OfflineDownloadManager instance = OfflineDownloadManager();
 
@@ -57,6 +63,12 @@ class OfflineDownloadManager extends ChangeNotifier {
   OfflineDownloadRepository? _repository;
   final NetworkStorageService _storage;
   final NetworkPolicy _policy;
+  final OfflineDownloadBackgroundBridge? _backgroundOverride;
+  final NetworkSourceService Function(String protocol) _sourceServiceFor;
+
+  // In-memory cleanup does not need a Flutter platform channel.
+  OfflineDownloadBackgroundBridge get _background =>
+      _backgroundOverride ?? OfflineDownloadBackgroundBridge.instance;
 
   OfflineDownloadRepository get repository =>
       _repository ??= OfflineDownloadRepository();
@@ -65,10 +77,13 @@ class OfflineDownloadManager extends ChangeNotifier {
   final Map<String, OfflineDownloadProgress> _progress = {};
   final Map<String, NetworkTransferCancelToken> _tokens = {};
   final Set<String> _preserveOnCancel = {};
+  final Map<String, ({bool success, String title})> _runOutcomes = {};
   StreamSubscription<bool>? _connectivitySub;
+  Future<void> _backgroundTail = Future<void>.value();
 
   bool _initialized = false;
   Future<void>? _initializing;
+  int _pendingEnqueues = 0;
   bool _draining = false;
   bool _wakeAgain = false;
   bool _disposed = false;
@@ -153,53 +168,70 @@ class OfflineDownloadManager extends ChangeNotifier {
     await _schedule(drain: true);
   }
 
-  Future<void> enqueueTrack(Song song, {String? ownerKey}) async {
-    final remoteId = song.remoteId;
-    final serverId = song.remoteServerId;
-    final protocol = song.sourceType;
-    if (remoteId == null || serverId == null || protocol == null) return;
-    await initialize();
-    await repository.queueJob(
-      song: song,
-      serverId: serverId,
-      protocol: protocol,
-      ownerKey: ownerKey,
+  Future<void> _enqueue(Iterable<Song> songs, {String? ownerKey}) async {
+    final eligible = songs.where(
+      (song) =>
+          song.remoteId?.isNotEmpty == true &&
+          song.remoteServerId != null &&
+          song.sourceType != null,
     );
-    await _reloadJobs();
-    await _schedule(drain: true);
+    if (eligible.isEmpty) return;
+
+    _pendingEnqueues++;
+    try {
+      await initialize();
+      for (final song in eligible) {
+        await repository.queueJob(
+          song: song,
+          serverId: song.remoteServerId!,
+          protocol: song.sourceType!,
+          ownerKey: ownerKey,
+        );
+      }
+    } finally {
+      try {
+        // Make even a partially submitted batch visible to the drain.
+        await _reloadJobs();
+      } finally {
+        _pendingEnqueues--;
+      }
+      await _schedule(drain: true);
+    }
   }
+
+  Future<void> enqueueTrack(Song song, {String? ownerKey}) =>
+      _enqueue([song], ownerKey: ownerKey);
 
   Future<void> enqueueAlbum({
     required int serverId,
     required String albumName,
     required List<Song> songs,
-  }) async {
-    final owner = OfflineDownloadRepository.albumOwner(serverId, albumName);
-    for (final song in songs) {
-      if (song.remoteServerId != serverId || song.remoteId == null) continue;
-      await enqueueTrack(song, ownerKey: owner);
-    }
-  }
+  }) => _enqueue(
+    songs.where((song) => song.remoteServerId == serverId),
+    ownerKey: OfflineDownloadRepository.albumOwner(serverId, albumName),
+  );
 
   Future<void> enqueuePlaylist({
     required String playlistId,
     required List<Song> songs,
-  }) async {
-    final owner = OfflineDownloadRepository.playlistOwner(playlistId);
-    for (final song in songs) {
-      if (!song.isNetworkSource || song.remoteId == null) continue;
-      await enqueueTrack(song, ownerKey: owner);
-    }
-  }
+  }) => _enqueue(
+    songs.where((song) => song.isNetworkSource),
+    ownerKey: OfflineDownloadRepository.playlistOwner(playlistId),
+  );
 
   Future<void> removeOwner(String ownerKey) async {
     await initialize();
+    final before = _jobs.map((job) => job.identityKey).toSet();
     await repository.removeOwner(ownerKey);
     final remaining = await repository.getJobs();
+    final remainingKeys = remaining.map((job) => job.identityKey).toSet();
     for (final key in _tokens.keys.toList()) {
-      if (!remaining.any((j) => j.identityKey == key)) {
+      if (!remainingKeys.contains(key)) {
         _tokens.remove(key)?.cancel();
       }
+    }
+    for (final key in before.difference(remainingKeys)) {
+      _runOutcomes.remove(key);
     }
     await _reloadJobs();
     _notify();
@@ -213,6 +245,7 @@ class OfflineDownloadManager extends ChangeNotifier {
     await initialize();
     final key = OfflineDownloadRepository.familyKey(serverId, remoteId);
     _tokens.remove(key)?.cancel();
+    _runOutcomes.remove(key);
     await repository.removeDownload(serverId, remoteId);
     await _reloadJobs();
     _notify();
@@ -223,6 +256,7 @@ class OfflineDownloadManager extends ChangeNotifier {
     final job = await repository.isar.offlineDownloadJobEntitys
         .getByIdentityKey(identityKey);
     if (job == null) return;
+    _runOutcomes.remove(identityKey);
     job
       ..status = 'queued'
       ..failureCode = null
@@ -234,17 +268,21 @@ class OfflineDownloadManager extends ChangeNotifier {
 
   /// Cancel in-memory work before server rows/files are removed.
   void cancelServerTransfers(int serverId) {
+    final removedKeys = _jobs
+        .where((job) => job.serverId == serverId)
+        .map((job) => job.identityKey)
+        .toSet();
     for (final key in _tokens.keys.toList()) {
       final job = _jobs.where((j) => j.identityKey == key).firstOrNull;
       if (job?.serverId == serverId) {
         _tokens.remove(key)?.cancel();
       }
     }
+    for (final key in removedKeys) {
+      _runOutcomes.remove(key);
+      _progress.remove(key);
+    }
     _jobs.removeWhere((job) => job.serverId == serverId);
-    _progress.removeWhere((_, entry) {
-      final job = _jobs.where((j) => j.identityKey == entry.identityKey);
-      return job.isEmpty;
-    });
     _notify();
   }
 
@@ -259,12 +297,15 @@ class OfflineDownloadManager extends ChangeNotifier {
     for (final key in removedKeys) {
       _tokens.remove(key)?.cancel();
       _progress.remove(key);
+      _runOutcomes.remove(key);
     }
+    changes.add(null);
     _notify();
   }
 
   Future<void> cancel(String identityKey) async {
     _tokens.remove(identityKey)?.cancel();
+    _runOutcomes.remove(identityKey);
     await repository.deleteJob(identityKey);
     _progress.remove(identityKey);
     await _reloadJobs();
@@ -275,6 +316,7 @@ class OfflineDownloadManager extends ChangeNotifier {
   Future<void> clearFailed() async {
     for (final job in List.of(_jobs)) {
       if (job.status == 'failed' || job.status == 'paused') {
+        _runOutcomes.remove(job.identityKey);
         await repository.deleteJob(job.identityKey);
       }
     }
@@ -304,27 +346,7 @@ class OfflineDownloadManager extends ChangeNotifier {
   }
 
   Future<void> _schedule({bool drain = false}) async {
-    final hasWork = _jobs.any(
-      (j) =>
-          j.status == 'queued' ||
-          j.status == 'running' ||
-          j.status == 'waiting_wifi' ||
-          j.status == 'waiting_storage' ||
-          j.status == 'waiting_sd',
-    );
-    if (hasWork) {
-      // Scheduling is best-effort: Android may defer or deny background work,
-      // in which case the in-app queue remains authoritative.
-      try {
-        await OfflineDownloadBackgroundBridge.instance.schedule(
-          wifiOnly: NetworkStoragePreferences.wifiOnlyDownloads,
-        );
-      } catch (_) {}
-    } else {
-      try {
-        await OfflineDownloadBackgroundBridge.instance.cancel();
-      } catch (_) {}
-    }
+    await _scheduleBackground();
     if (drain) unawaited(_drain());
   }
 
@@ -368,6 +390,7 @@ class OfflineDownloadManager extends ChangeNotifier {
       _progress.remove(job.identityKey);
       await repository.deleteJob(job.identityKey);
       await _reloadJobs();
+      await _scheduleBackground();
       return;
     }
     final volume = await _destinationVolume();
@@ -387,16 +410,27 @@ class OfflineDownloadManager extends ChangeNotifier {
 
     job
       ..status = 'running'
+      ..receivedBytes = 0
       ..attempts = job.attempts + 1
       ..failureCode = null;
     await repository.updateJob(job);
-    _notify();
+    _setProgress(
+      OfflineDownloadProgress(
+        identityKey: job.identityKey,
+        songId: job.songId,
+        receivedBytes: 0,
+        totalBytes: 0,
+        status: 'running',
+      ),
+    );
 
     final token = NetworkTransferCancelToken();
     _tokens[job.identityKey] = token;
     var lastWrite = DateTime.fromMillisecondsSinceEpoch(0);
+    var lastBridgeReport = DateTime.fromMillisecondsSinceEpoch(0);
+    unawaited(_reportBackgroundProgress(job, 0, 0));
     try {
-      final service = networkSourceServiceFor(server.protocol);
+      final service = _sourceServiceFor(server.protocol);
       final cachePath = await service.stream(
         server,
         job.remoteId,
@@ -408,8 +442,9 @@ class OfflineDownloadManager extends ChangeNotifier {
             server.id,
             job.remoteId,
           );
+          // The coordinator's validation marker carries no measured bytes.
+          if (transfer?.phase == NetworkTransferPhase.validating) return;
           final total = transfer?.totalBytes ?? job.totalBytes;
-          // Extension-less responses report no total; keep UI indeterminate.
           final received = transfer != null
               ? transfer.receivedBytes
               : (total > 0 ? (total * fraction).round() : 0);
@@ -421,11 +456,16 @@ class OfflineDownloadManager extends ChangeNotifier {
               identityKey: job.identityKey,
               songId: job.songId,
               receivedBytes: received,
-              totalBytes: job.totalBytes,
+              totalBytes: total,
               status: 'running',
             ),
           );
           final now = DateTime.now();
+          if (now.difference(lastBridgeReport) >
+              const Duration(milliseconds: 500)) {
+            lastBridgeReport = now;
+            unawaited(_reportBackgroundProgress(job, received, total));
+          }
           if (now.difference(lastWrite) > const Duration(milliseconds: 500)) {
             lastWrite = now;
             unawaited(repository.updateJob(job));
@@ -437,6 +477,8 @@ class OfflineDownloadManager extends ChangeNotifier {
       final size = await sourceFile.length();
       if (size <= 0) throw const NetworkTransferException('empty_body');
       if (!await _storage.hasSpaceFor(volume, size)) {
+        _progress.remove(job.identityKey);
+        _tokens.remove(job.identityKey);
         await _setStatus(job, 'waiting_storage');
         return;
       }
@@ -501,7 +543,9 @@ class OfflineDownloadManager extends ChangeNotifier {
         await repository.deleteJob(job.identityKey);
         _progress.remove(job.identityKey);
         _tokens.remove(job.identityKey);
+        _runOutcomes.remove(job.identityKey);
         await _reloadJobs();
+        await _scheduleBackground();
         return;
       }
       String? revision;
@@ -519,6 +563,7 @@ class OfflineDownloadManager extends ChangeNotifier {
         extension: job.extension,
         downloadedRevision: revision,
       );
+      _runOutcomes[job.identityKey] = (success: true, title: _jobTitle(job));
       _progress.remove(job.identityKey);
       _tokens.remove(job.identityKey);
       await _reloadJobs();
@@ -527,6 +572,7 @@ class OfflineDownloadManager extends ChangeNotifier {
       final preserve = _preserveOnCancel.remove(job.identityKey);
       _tokens.remove(job.identityKey);
       _progress.remove(job.identityKey);
+      _runOutcomes.remove(job.identityKey);
       if (preserve) {
         // Android stopped the background job (or interrupted the process).
         // Keep the durable job queued so the system or next app start resumes.
@@ -548,8 +594,10 @@ class OfflineDownloadManager extends ChangeNotifier {
       // Server removal can race an unrelated socket failure: never rewrite a
       // failed job for a server that no longer exists.
       if (await Database.networkServers.get(job.serverId) == null) {
+        _runOutcomes.remove(job.identityKey);
         await repository.deleteJob(job.identityKey);
         await _reloadJobs();
+        await _scheduleBackground();
         return;
       }
       final preferredId = NetworkStoragePreferences.preferredVolumeId;
@@ -576,7 +624,8 @@ class OfflineDownloadManager extends ChangeNotifier {
       ..status = 'failed'
       ..failureCode = code;
     await repository.updateJob(job);
-    _notify();
+    _runOutcomes[job.identityKey] = (success: false, title: _jobTitle(job));
+    await _reloadJobs();
     await _scheduleBackground();
   }
 
@@ -594,7 +643,14 @@ class OfflineDownloadManager extends ChangeNotifier {
   Future<void> _setStatus(OfflineDownloadJobEntity job, String status) async {
     job.status = status;
     await repository.updateJob(job);
-    _notify();
+    await _reloadJobs();
+    final statusText = switch (status) {
+      'waiting_wifi' => l10n.waitingForWifi,
+      'waiting_storage' => l10n.waitingForStorage,
+      'waiting_sd' => l10n.waitingForSdCard,
+      _ => l10n.downloadQueued,
+    };
+    unawaited(_reportBackgroundStatus(job, statusText));
     await _scheduleBackground();
   }
 
@@ -603,22 +659,116 @@ class OfflineDownloadManager extends ChangeNotifier {
     _notify();
   }
 
-  Future<void> _scheduleBackground() async {
-    final hasWork = _jobs.any(
-      (j) =>
-          j.status == 'queued' ||
-          j.status == 'running' ||
-          j.status == 'waiting_wifi' ||
-          j.status == 'waiting_storage' ||
-          j.status == 'waiting_sd',
-    );
+  String _jobTitle(OfflineDownloadJobEntity job) {
     try {
-      if (hasWork) {
-        await OfflineDownloadBackgroundBridge.instance.schedule(
+      final decoded = jsonDecode(job.metadataJson);
+      if (decoded is Map) {
+        final title = decoded['title']?.toString().trim();
+        if (title != null && title.isNotEmpty) return title;
+      }
+    } catch (_) {}
+    return l10n.downloadedMusic;
+  }
+
+  String _formatBytes(int bytes) {
+    if (bytes < 1024 * 1024) {
+      return l10n.kb((bytes / 1024).toStringAsFixed(1));
+    }
+    if (bytes < 1024 * 1024 * 1024) {
+      return l10n.mb((bytes / (1024 * 1024)).toStringAsFixed(1));
+    }
+    return l10n.gb((bytes / (1024 * 1024 * 1024)).toStringAsFixed(2));
+  }
+
+  String _progressText(int receivedBytes, int totalBytes) {
+    if (totalBytes <= 0) return l10n.downloadInProgress;
+    final received = receivedBytes.clamp(0, totalBytes);
+    final percent = (received * 100) ~/ totalBytes;
+    return '${l10n.downloadInProgress} · $percent% · '
+        '${_formatBytes(received)} / ${_formatBytes(totalBytes)}';
+  }
+
+  Future<void> _reportBackgroundProgress(
+    OfflineDownloadJobEntity job,
+    int receivedBytes,
+    int totalBytes,
+  ) async {
+    try {
+      await _background.reportProgress(
+        title: _jobTitle(job),
+        text: _progressText(receivedBytes, totalBytes),
+        receivedBytes: receivedBytes,
+        totalBytes: totalBytes,
+      );
+    } catch (_) {}
+  }
+
+  Future<void> _reportBackgroundStatus(
+    OfflineDownloadJobEntity job,
+    String text,
+  ) async {
+    try {
+      await _background.reportProgress(
+        title: _jobTitle(job),
+        text: text,
+        receivedBytes: 0,
+        totalBytes: 0,
+      );
+    } catch (_) {}
+  }
+
+  bool get _hasWork => _jobs.any(
+    (j) =>
+        j.status == 'queued' ||
+        j.status == 'running' ||
+        j.status == 'waiting_wifi' ||
+        j.status == 'waiting_storage' ||
+        j.status == 'waiting_sd',
+  );
+
+  Future<void> _scheduleBackground() {
+    final next = _backgroundTail.then((_) => _syncBackground());
+    _backgroundTail = next.catchError((_) {});
+    return next;
+  }
+
+  Future<void> _syncBackground() async {
+    if (_hasWork) {
+      // Scheduling is best-effort: Android may defer or deny background work,
+      // in which case the in-app queue remains authoritative.
+      try {
+        await _background.schedule(
           wifiOnly: NetworkStoragePreferences.wifiOnlyDownloads,
         );
+      } catch (_) {}
+      return;
+    }
+    if (_pendingEnqueues > 0) return;
+
+    final outcomes = _runOutcomes.values.toList();
+    _runOutcomes.clear();
+    try {
+      await _background.cancel();
+    } catch (_) {}
+    final completed = outcomes.where((outcome) => outcome.success).toList();
+    if (completed.isEmpty) return;
+    final failed = outcomes.length - completed.length;
+    try {
+      if (failed > 0) {
+        await _background.notifyComplete(
+          title: l10n.downloadsFinishedTitle,
+          body: l10n.downloadsFinishedBody(completed.length, failed),
+        );
+      } else if (completed.length == 1) {
+        await _background.notifyComplete(
+          title: l10n.downloadCompleteTitle,
+          body: l10n.downloadCompleteBody(completed.single.title),
+        );
       } else {
-        await OfflineDownloadBackgroundBridge.instance.cancel();
+        await _background.notifyComplete(
+          title: l10n.downloadsCompleteTitle,
+          body: l10n.downloadsCompleteBody(completed.length),
+        );
       }
     } catch (_) {}
   }
@@ -687,7 +837,8 @@ class OfflineDownloadBackgroundBridge {
         onStop: () => unawaited(
           OfflineDownloadBackgroundBridge.instance._stopFromSystem(),
         ),
-        onInterrupt: OfflineDownloadManager.instance.interruptActiveTransfers,
+        onInterrupt: () =>
+            OfflineDownloadManager.instance.interruptActiveTransfers(),
       );
 
   final MethodChannel _channel;
@@ -716,6 +867,42 @@ class OfflineDownloadBackgroundBridge {
       // Ignore in tests.
     } on PlatformException {
       // Ignore platform scheduling failures.
+    }
+  }
+
+  Future<void> reportProgress({
+    required String title,
+    required String text,
+    required int receivedBytes,
+    required int totalBytes,
+  }) async {
+    try {
+      await _channel.invokeMethod<void>('progress', {
+        'title': title,
+        'text': text,
+        'receivedBytes': receivedBytes,
+        'totalBytes': totalBytes,
+      });
+    } on MissingPluginException {
+      // Ignore in tests.
+    } on PlatformException {
+      // Notification updates are best-effort.
+    }
+  }
+
+  Future<void> notifyComplete({
+    required String title,
+    required String body,
+  }) async {
+    try {
+      await _channel.invokeMethod<void>('complete', {
+        'title': title,
+        'body': body,
+      });
+    } on MissingPluginException {
+      // Ignore in tests.
+    } on PlatformException {
+      // Notification updates are best-effort.
     }
   }
 }

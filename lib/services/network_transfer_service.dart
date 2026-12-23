@@ -57,6 +57,10 @@ class NetworkTransferCancelToken {
     }
     _listeners.add(listener);
   }
+
+  void removeCancelListener(void Function() listener) {
+    _listeners.remove(listener);
+  }
 }
 
 class NetworkTransferCancelled implements Exception {

@@ -186,6 +186,7 @@ class AndroidAudioEngine implements AudioEngine {
   AndroidCrossfadeCurve _rampCurve = AndroidCrossfadeCurve.equalPower;
 
   VoidCallback? onTrackEnded;
+  VoidCallback? onTrackRepeated;
 
   static const int fastStartPlaylistThreshold = 24;
   static const Duration _rampTick = Duration(milliseconds: 20);
@@ -241,6 +242,20 @@ class AndroidAudioEngine implements AudioEngine {
   }
 
   void _attachListeners(just_audio.AudioPlayer player) {
+    _subscriptions.add(
+      player.positionDiscontinuityStream.listen((change) {
+        if (identical(player, _player) &&
+            player.playing &&
+            player.loopMode == just_audio.LoopMode.one &&
+            !_awaitingInitialSeek &&
+            !_shouldSuppressTrackSync() &&
+            change.reason == just_audio.PositionDiscontinuityReason.autoAdvance &&
+            change.previousEvent.currentIndex == change.event.currentIndex) {
+          onTrackRepeated?.call();
+        }
+      }),
+    );
+
     _subscriptions.add(
       player.playerStateStream.listen((state) {
         if (!identical(player, _player)) return;

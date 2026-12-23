@@ -297,6 +297,36 @@ class NetworkCacheService {
   Future<void> completeDownload(String path) =>
       _evictIfOverCap(protect: File(path));
 
+  /// Re-key a cached original after a protocol identity migration (for example
+  /// UPnP URL-based ids becoming stable object ids). Existing hidden resume
+  /// files are deliberately left to their original transfer.
+  Future<void> migrateRemoteIdentity(
+    int remoteServerId,
+    String oldRemoteId,
+    String newRemoteId,
+  ) async {
+    if (oldRemoteId == newRemoteId) return;
+    final serverDir = Directory(
+      p.join((await _root()).path, '$remoteServerId'),
+    );
+    if (!await serverDir.exists()) return;
+    final oldPrefix = '${_hash(remoteServerId, oldRemoteId)}.';
+    final newPrefix = '${_hash(remoteServerId, newRemoteId)}.';
+    await for (final entry in serverDir.list()) {
+      if (entry is! File) continue;
+      final name = p.basename(entry.path);
+      if (name.startsWith('.') || !name.startsWith(oldPrefix)) continue;
+      final extension = name.substring(oldPrefix.length);
+      final target = File(p.join(serverDir.path, '$newPrefix$extension'));
+      try {
+        if (await target.exists()) await target.delete();
+        await entry.rename(target.path);
+      } on FileSystemException {
+        // Best effort: a missing cached copy is re-downloaded safely.
+      }
+    }
+  }
+
   /// Drop cached copies for (server, remoteId), across all extensions. Used
   /// when a remote file changes so the next play cannot reuse stale bytes.
   /// Staging files are left alone: they belong to an in-flight downloader and

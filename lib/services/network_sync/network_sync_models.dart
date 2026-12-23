@@ -43,23 +43,45 @@ enum NetworkSyncMode {
       values.firstWhere((e) => e.name == value, orElse: () => automatic);
 }
 
+/// How the finalizer is allowed to interpret a completed adapter walk.
+///
+/// Only [authoritativeInventory] may infer deletions from absence. [delta]
+/// applies the returned changes and explicit deletions while retaining every
+/// other row. [unchanged] performs no track writes at all.
+enum NetworkSyncReconciliation {
+  authoritativeInventory,
+  delta,
+  unchanged,
+}
+
 /// One remote song observed during a walk. [revision] is an optional
-/// protocol-provided content marker (WebDAV ETag, SMB size, ...).
+/// protocol-provided content marker (WebDAV ETag, SMB size, ...). Metadata and
+/// user-state revisions are deliberately separate so favoriting a track or
+/// editing remote tags never invalidates cached audio.
 class NetworkSongObservation {
   const NetworkSongObservation({
     required this.entity,
     this.revision,
+    this.metadataRevision,
+    this.userStateRevision,
     this.rootId,
     this.rootIds = const [],
+    this.playlistReference = false,
   });
   final SongEntity entity;
   final String? revision;
+  final String? metadataRevision;
+  final String? userStateRevision;
 
   /// Stable id of the selected library/folder that yielded this item.
   final String? rootId;
 
   /// Additional selected roots containing the same item (overlapping scopes).
   final List<String> rootIds;
+
+  /// Allows a playlist to resolve its members without treating them as part
+  /// of the scanned library or changing their selected-root membership.
+  final bool playlistReference;
 
   Iterable<String> get allRootIds sync* {
     final first = rootId;
@@ -77,15 +99,19 @@ class StagedNetworkPlaylist {
     required this.serverId,
     required this.remoteId,
     required this.name,
+    this.protocol = 'subsonic',
     this.songIds = const [],
+    this.remoteEntryIds = const [],
     this.coverPath,
     this.songAddedAtJson,
   });
 
   final int serverId;
+  final String protocol;
   final String remoteId;
   final String name;
   final List<String> songIds;
+  final List<String> remoteEntryIds;
   final String? coverPath;
   final String? songAddedAtJson;
 }

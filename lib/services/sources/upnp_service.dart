@@ -9,13 +9,16 @@ import '../../data/entities/network_server_entity.dart';
 import '../../data/entities/song_entity.dart';
 import '../../data/repositories/song_repository.dart';
 import '../library_scanner_service.dart' show ScanProgress;
+import '../offline_download_repository.dart';
 import '../network_cache_service.dart';
 import '../network_transfer_service.dart';
+import '../resumable_download.dart';
 import '../network_connection/connection_result.dart';
 import '../network_sync/context.dart';
 import '../network_sync/failure.dart';
 import '../network_sync/network_sync_models.dart';
 import 'network_browse.dart';
+import 'network_server_capabilities.dart';
 import 'network_source_service.dart';
 import 'package:flick/l10n/english_l10n.dart';
 
@@ -27,7 +30,11 @@ import 'package:flick/l10n/english_l10n.dart';
 /// open on the LAN by convention.
 ///
 /// No token is stored; [NetworkServerEntity.token] stays null.
-class UpnpService implements NetworkSourceService, NetworkBrowseService {
+class UpnpService
+    implements
+        NetworkSourceService,
+        NetworkBrowseService,
+        NetworkCapabilityProvider {
   UpnpService._({
     http.Client? client,
     SongRepository? songRepository,
@@ -142,6 +149,20 @@ class UpnpService implements NetworkSourceService, NetworkBrowseService {
     }
     return base.resolveUri(parsedControl).toString();
   }
+
+  @override
+  Future<NetworkServerCapabilities> capabilities(
+    NetworkServerEntity server,
+  ) async => const NetworkServerCapabilities(
+    serverType: 'UPnP/DLNA',
+    playlists: NetworkCapabilityState.unsupported,
+    editablePlaylists: NetworkCapabilityState.unsupported,
+    favorites: NetworkCapabilityState.unsupported,
+    playbackReporting: NetworkCapabilityState.unsupported,
+    rangeRequests: NetworkCapabilityState.unknown,
+    metadataExtraction: NetworkCapabilityState.unsupported,
+    differentialSync: NetworkCapabilityState.unsupported,
+  );
 
   @override
   Future<bool> ping(NetworkServerEntity server) async {
@@ -365,24 +386,31 @@ class UpnpService implements NetworkSourceService, NetworkBrowseService {
         if (cached != null) return cached;
         jobToken.throwIfCancelled();
 
-        final url = Uri.decodeFull(remoteId);
-        final request = http.Request('GET', Uri.parse(url))
-          ..followRedirects = false;
-        final response = await _client
-            .send(request)
-            .timeout(const Duration(minutes: 5));
-        if (response.statusCode != 200) {
-          await response.stream.listen(null).cancel();
-          throw UpnpNetworkException('HTTP ${response.statusCode} for stream');
+        final urls = await _resourceUrlsFor(server, remoteId);
+        final resources = [
+          for (final url in urls)
+            if (Uri.tryParse(url) case final uri?) uri,
+        ];
+        if (resources.isEmpty) {
+          throw UpnpNetworkException(l10n.upnpResourceUnavailable);
         }
-        return streamAudioResponseToCache(
-          response: response,
+        return ResumableAudioDownload.download(
           cache: _cache,
           serverId: server.id,
           remoteId: remoteId,
+          resources: resources,
           extension: extension,
           cancelToken: jobToken,
           onProgress: report,
+          open: (resource, {rangeStart, ifRange}) {
+            final request = http.Request('GET', resource)
+              ..followRedirects = false;
+            if (rangeStart != null) {
+              request.headers['Range'] = 'bytes=$rangeStart-';
+            }
+            if (ifRange != null) request.headers['If-Range'] = ifRange;
+            return _client.send(request).timeout(const Duration(minutes: 5));
+          },
         );
       },
     );
@@ -394,9 +422,9 @@ class UpnpService implements NetworkSourceService, NetworkBrowseService {
     String remoteId, {
     String? extension,
   }) async {
-    // remoteId is the url-encoded <res> stream URL. DLNA MediaServer spec
-    // mandates byte-range support; no auth on LAN by convention.
-    return (url: Uri.decodeFull(remoteId), headers: const <String, String>{});
+    final urls = await _resourceUrlsFor(server, remoteId);
+    if (urls.isEmpty) return null;
+    return (url: urls.first, headers: const <String, String>{});
   }
 
   @override
@@ -438,7 +466,7 @@ class UpnpService implements NetworkSourceService, NetworkBrowseService {
         ),
       for (final it in parsed.items)
         NetworkBrowseItem(
-          id: it.resUrl,
+          id: it.remoteId,
           name: it.title,
           type: NetworkBrowseItemType.track,
           artist: it.artist.isEmpty ? null : it.artist,
@@ -595,7 +623,7 @@ class UpnpService implements NetworkSourceService, NetworkBrowseService {
             objectIds.add('c:${c.id}');
           }
           for (final it in parsed.items) {
-            objectIds.add('i:${it.resUrl}');
+            objectIds.add('i:${it.remoteId}');
           }
         }
         if (page.numberReturned == 0) {
@@ -611,7 +639,7 @@ class UpnpService implements NetworkSourceService, NetworkBrowseService {
           break;
         }
         final signature =
-            '${pageStart}:${page.numberReturned}:${objectIds.join('|')}';
+            '$pageStart:${page.numberReturned}:${objectIds.join('|')}';
         if (!seenPageSignatures.add(signature)) {
           ctx.markIncomplete(
             const NetworkSyncFailure(
@@ -622,7 +650,15 @@ class UpnpService implements NetworkSourceService, NetworkBrowseService {
           break;
         }
 
+        if (parsed.unsupported > 0) {
+          ctx.markIncomplete(
+            const NetworkSyncFailure(
+              NetworkSyncFailureCode.incompleteTraversal,
+            ),
+          );
+        }
         if (parsed.items.isNotEmpty) {
+          await _migrateLegacyItems(server, parsed.items);
           final observations = parsed.items
               .map(
                 (item) => NetworkSongObservation(
@@ -798,44 +834,65 @@ class UpnpService implements NetworkSourceService, NetworkBrowseService {
       containers.add(_UpnpContainer(id: id, title: title.isEmpty ? id : title));
     }
 
+    var unsupported = 0;
     for (final it in doc.findAllElements('item', namespace: '*')) {
       final klass = _text(it, 'class');
       if (!klass.startsWith('object.item.audioItem')) continue;
-      final resElement = it.findElements('res', namespace: '*').firstOrNull;
-      if (resElement == null) continue;
-      final resUrl = resElement.innerText.trim();
-      if (resUrl.isEmpty) continue;
-      final protocolInfo = resElement.getAttribute('protocolInfo') ?? '';
-      final ext =
-          _audioExtensionFromProtocolInfo(protocolInfo) ??
-          _audioExtensionFromUrl(resUrl);
-      final rawSize = resElement.getAttribute('size');
-      final size = rawSize == null ? null : int.tryParse(rawSize);
-      if (rawSize != null && size == null) {
-        throw const NetworkSyncFailure(NetworkSyncFailureCode.invalidResponse);
+      final resources = <_UpnpResource>[];
+      var order = 0;
+      for (final res in it.findElements('res', namespace: '*')) {
+        final candidate = _parseResource(res, order++);
+        if (candidate != null) resources.add(candidate);
       }
+      final originals = resources.where((r) => !r.transcoded).toList();
+      if (originals.isEmpty) {
+        unsupported++;
+        continue;
+      }
+      originals.sort((a, b) {
+        final score = b.score.compareTo(a.score);
+        return score != 0 ? score : a.order.compareTo(b.order);
+      });
+      final chosen = originals.first;
+      final rawObjectId = it.getAttribute('id')?.trim() ?? '';
+      final stableId = rawObjectId.isEmpty
+          ? null
+          : 'object:${Uri.encodeComponent(rawObjectId)}';
+      final urls = <String>[];
+      for (final resource in originals) {
+        if (!urls.contains(resource.url)) urls.add(resource.url);
+      }
+      if (urls.isEmpty) continue;
+      final title = _text(it, 'title');
       items.add(
         _DidlItem(
-          title: _text(it, 'title').isEmpty ? 'Unknown' : _text(it, 'title'),
+          objectId: rawObjectId,
+          stableRemoteId: stableId,
+          title: title.isEmpty ? 'Unknown' : title,
           artist: _text(it, 'artist'),
           album: _text(it, 'album'),
           albumArtist: _text(it, 'albumArtist'),
           trackNumber: int.tryParse(_text(it, 'originalTrackNumber')),
           genre: _text(it, 'genre'),
           year: _yearFrom(_text(it, 'date')),
-          durationMs: _parseDurationMs(resElement.getAttribute('duration')),
-          size: size,
-          fileType: ext,
-          resUrl: resUrl,
+          durationMs:
+              _parseDurationMs(chosen.duration) ??
+              _parseDurationMs(it.getAttribute('duration')),
+          size: chosen.size,
+          sampleRate: chosen.sampleRate,
+          bitDepth: chosen.bitDepth,
+          channels: chosen.channels,
+          fileType: chosen.fileType,
+          resourceUrls: urls,
           coverUrl: _text(it, 'albumArtURI').isEmpty
               ? null
               : _text(it, 'albumArtURI'),
-          protocolInfo: protocolInfo,
+          protocolInfo: chosen.protocolInfo,
         ),
       );
     }
 
-    return _DidlParseResult(containers, items);
+    return _DidlParseResult(containers, items, unsupported: unsupported);
   }
 
   // --- Test surface (pure DIDL-Lite parse, no network) --------------------
@@ -903,6 +960,88 @@ class UpnpService implements NetworkSourceService, NetworkBrowseService {
     return ((h * 3600 + m * 60 + s) * 1000).round();
   }
 
+  _UpnpResource? _parseResource(XmlElement res, int order) {
+    final url = res.innerText.trim();
+    if (url.isEmpty) return null;
+    final protocolInfo = res.getAttribute('protocolInfo') ?? '';
+    final fields = protocolInfo.split(':');
+    if (fields.length < 3) return null;
+    final transport = fields[0].trim().toLowerCase();
+    final mime = fields[2].trim().toLowerCase();
+    if (transport != 'http-get' && transport != 'https-get') return null;
+    if (!mime.startsWith('audio/')) return null;
+    final ext =
+        _audioExtensionFromProtocolInfo(protocolInfo) ??
+        _audioExtensionFromUrl(url);
+    if (ext == null || !_upnpOriginalExtensions.contains(ext)) return null;
+    final rawSize = res.getAttribute('size');
+    final size = rawSize == null ? null : int.tryParse(rawSize);
+    if (rawSize != null && size == null) {
+      throw const NetworkSyncFailure(NetworkSyncFailureCode.invalidResponse);
+    }
+    final lowerInfo = protocolInfo.toLowerCase();
+    final transcoded = lowerInfo.contains('dlna.org_ci=1');
+    final supportsRange =
+        lowerInfo.contains('dlna.org_op=01') ||
+        lowerInfo.contains('dlna.org_op=11');
+    int? attributeInt(String name) {
+      final raw = res.getAttribute(name)?.trim();
+      if (raw == null || raw.isEmpty) return null;
+      return int.tryParse(raw.split('/').first);
+    }
+
+    final sampleRate = attributeInt('sampleFrequency');
+    final bitDepth = attributeInt('bitsPerSample');
+    final channels = attributeInt('audioChannels');
+    var score = 0;
+    if (const {
+      'flac',
+      'wav',
+      'aiff',
+      'dsf',
+      'dff',
+      'ape',
+      'wv',
+    }.contains(ext)) {
+      score += 100;
+    }
+    if (supportsRange) score += 20;
+    if (size != null) score += 5;
+    if (sampleRate != null) score += 2;
+    if (bitDepth != null) score += 3;
+    if (transcoded) score -= 1000;
+    return _UpnpResource(
+      url: url,
+      protocolInfo: protocolInfo,
+      fileType: ext,
+      size: size,
+      sampleRate: sampleRate,
+      bitDepth: bitDepth,
+      channels: channels,
+      duration: res.getAttribute('duration'),
+      transcoded: transcoded,
+      supportsRange: supportsRange,
+      score: score,
+      order: order,
+    );
+  }
+
+  static const _upnpOriginalExtensions = {
+    'mp3',
+    'flac',
+    'wav',
+    'ogg',
+    'opus',
+    'm4a',
+    'aac',
+    'aiff',
+    'dsf',
+    'dff',
+    'ape',
+    'wv',
+    'mpc',
+  };
+
   String? _audioExtensionFromProtocolInfo(String protocolInfo) {
     // Format: http-get:*:<mime>:*
     final fields = protocolInfo.split(':');
@@ -936,11 +1075,83 @@ class UpnpService implements NetworkSourceService, NetworkBrowseService {
     return path.substring(dot + 1).toLowerCase();
   }
 
+  Future<void> _migrateLegacyItems(
+    NetworkServerEntity server,
+    List<_DidlItem> items,
+  ) async {
+    final existing = await _repo.getSongsByRemoteServer(server.id);
+    final byLegacyRemote = <String, SongEntity>{};
+    for (final song in existing) {
+      final remoteId = song.remoteId;
+      if (remoteId != null && !remoteId.startsWith('object:')) {
+        byLegacyRemote[remoteId] = song;
+      }
+    }
+    if (byLegacyRemote.isEmpty) return;
+    for (final item in items) {
+      final stable = item.stableRemoteId;
+      if (stable == null) continue;
+      String? oldRemoteId;
+      for (final url in item.resourceUrls) {
+        final encoded = Uri.encodeComponent(url);
+        if (byLegacyRemote.containsKey(encoded)) {
+          oldRemoteId = encoded;
+          break;
+        }
+      }
+      if (oldRemoteId == null || oldRemoteId == stable) continue;
+      final oldSong = byLegacyRemote[oldRemoteId];
+      if (oldSong == null) continue;
+      final filePath = '${NetworkProtocol.upnp}://${server.id}/$stable';
+      final migrated = await _repo.migrateNetworkRemoteIdentity(
+        serverId: server.id,
+        oldRemoteId: oldRemoteId,
+        newRemoteId: stable,
+        filePath: filePath,
+        resourceUrl: item.resUrl,
+        resourceUrls: item.resourceUrls,
+      );
+      if (!migrated) continue;
+      try {
+        await _cache.migrateRemoteIdentity(server.id, oldRemoteId, stable);
+      } catch (_) {}
+      try {
+        await OfflineDownloadRepository(isar: _repo.isar).migrateRemoteIdentity(
+          serverId: server.id,
+          oldRemoteId: oldRemoteId,
+          newRemoteId: stable,
+        );
+      } catch (_) {
+        // Older databases/tests may not contain the Phase 4 collections.
+      }
+      byLegacyRemote.remove(oldRemoteId);
+    }
+  }
+
+  Future<List<String>> _resourceUrlsFor(
+    NetworkServerEntity server,
+    String remoteId,
+  ) async {
+    if (!remoteId.startsWith('object:')) {
+      try {
+        return [Uri.decodeFull(remoteId)];
+      } catch (_) {
+        return [remoteId];
+      }
+    }
+    final song = await _repo.getNetworkSongByRemoteId(server.id, remoteId);
+    final urls = <String>[
+      ...?song?.networkResourceUrls,
+      if (song?.networkResourceUrl != null) song!.networkResourceUrl!,
+    ];
+    return urls.where((url) => url.isNotEmpty).toSet().toList();
+  }
+
   SongEntity _songEntity({
     required NetworkServerEntity server,
     required _DidlItem item,
   }) {
-    final remoteId = Uri.encodeComponent(item.resUrl);
+    final remoteId = item.remoteId;
     return SongEntity()
       ..filePath = '${NetworkProtocol.upnp}://${server.id}/$remoteId'
       ..title = item.title
@@ -953,12 +1164,17 @@ class UpnpService implements NetworkSourceService, NetworkBrowseService {
       ..genre = item.genre.isEmpty ? null : item.genre
       ..fileSize = item.size
       ..fileType = item.fileType
+      ..sampleRate = item.sampleRate
+      ..bitDepth = item.bitDepth
+      ..channels = item.channels
       ..albumArtPath = item.coverUrl != null
           ? '$_coverMarkerScheme${Uri.encodeComponent(item.coverUrl!)}'
           : null
       ..sourceType = NetworkProtocol.upnp
       ..remoteId = remoteId
       ..remoteServerId = server.id
+      ..networkResourceUrl = item.resourceUrls.first
+      ..networkResourceUrls = List<String>.of(item.resourceUrls)
       ..metadataComplete = true
       ..dateAdded = DateTime.now()
       ..lastModified = DateTime.now();
@@ -978,8 +1194,39 @@ class _UpnpContainer {
   final bool isRoot;
 }
 
+class _UpnpResource {
+  const _UpnpResource({
+    required this.url,
+    required this.protocolInfo,
+    required this.fileType,
+    required this.size,
+    required this.sampleRate,
+    required this.bitDepth,
+    required this.channels,
+    required this.duration,
+    required this.transcoded,
+    required this.supportsRange,
+    required this.score,
+    required this.order,
+  });
+  final String url;
+  final String protocolInfo;
+  final String fileType;
+  final int? size;
+  final int? sampleRate;
+  final int? bitDepth;
+  final int? channels;
+  final String? duration;
+  final bool transcoded;
+  final bool supportsRange;
+  final int score;
+  final int order;
+}
+
 class _DidlItem {
   const _DidlItem({
+    required this.objectId,
+    required this.stableRemoteId,
     required this.title,
     required this.artist,
     required this.album,
@@ -989,11 +1236,16 @@ class _DidlItem {
     required this.year,
     required this.durationMs,
     required this.size,
+    required this.sampleRate,
+    required this.bitDepth,
+    required this.channels,
     required this.fileType,
-    required this.resUrl,
+    required this.resourceUrls,
     required this.coverUrl,
     required this.protocolInfo,
   });
+  final String objectId;
+  final String? stableRemoteId;
   final String title;
   final String artist;
   final String album;
@@ -1003,16 +1255,24 @@ class _DidlItem {
   final int? year;
   final int? durationMs;
   final int? size;
+  final int? sampleRate;
+  final int? bitDepth;
+  final int? channels;
   final String? fileType;
-  final String resUrl;
+  final List<String> resourceUrls;
   final String? coverUrl;
   final String protocolInfo;
+
+  String get resUrl => resourceUrls.first;
+  String get remoteId =>
+      stableRemoteId ?? Uri.encodeComponent(resourceUrls.first);
 }
 
 class _DidlParseResult {
-  const _DidlParseResult(this.containers, this.items);
+  const _DidlParseResult(this.containers, this.items, {this.unsupported = 0});
   final List<_UpnpContainer> containers;
   final List<_DidlItem> items;
+  final int unsupported;
 }
 
 class _UpnpBrowsePage {
@@ -1030,7 +1290,7 @@ class _UpnpBrowsePage {
 
 class UpnpNetworkException implements Exception {
   final String message;
-  UpnpNetworkException(this.message);
+  const UpnpNetworkException(this.message);
   @override
   String toString() => 'UPnP error: $message';
 }

@@ -8,6 +8,7 @@ import '../../core/utils/app_log.dart';
 import '../../data/entities/network_server_entity.dart';
 import '../../data/entities/song_entity.dart';
 import '../../data/repositories/song_repository.dart';
+import '../../models/playlist.dart';
 import '../library_scanner_service.dart' show ScanProgress;
 import '../network_cache_service.dart';
 import '../network_transfer_service.dart';
@@ -15,8 +16,11 @@ import '../network_connection/connection_result.dart';
 import '../network_sync/context.dart';
 import '../network_sync/failure.dart';
 import '../network_sync/network_sync_models.dart';
+import '../playlist_service.dart';
+import 'network_account_features.dart';
 import 'network_credential_store.dart';
 import 'network_endpoint_policy.dart';
+import 'network_server_capabilities.dart';
 import 'network_browse.dart';
 import 'network_source_service.dart';
 import 'package:flick/l10n/english_l10n.dart';
@@ -28,15 +32,23 @@ import 'package:flick/l10n/english_l10n.dart';
 /// lives in Keystore-backed secure storage; [NetworkServerEntity] only holds
 /// its opaque `credentialRef`. A password entered in Flick is part of the
 /// same endpoint-bound bundle so a dead token can be renewed on the next 401.
-class JellyfinService implements NetworkSourceService, NetworkBrowseService {
+class JellyfinService
+    implements
+        NetworkSourceService,
+        NetworkBrowseService,
+        NetworkCapabilityProvider,
+        NetworkFavoriteProvider,
+        NetworkPlaybackReportingProvider {
   JellyfinService._({
     http.Client? client,
     SongRepository? songRepository,
     NetworkCacheService? networkCache,
     NetworkCredentialStore? credentialStore,
+    PlaylistService? playlistService,
   }) : _client = NetworkEndpointPolicy.secureClient(client),
        _songRepository = songRepository,
        _networkCache = networkCache,
+       _playlistService = playlistService,
        _credentials = credentialStore ?? NetworkCredentialStore.instance;
 
   static JellyfinService instance = JellyfinService._();
@@ -47,11 +59,13 @@ class JellyfinService implements NetworkSourceService, NetworkBrowseService {
     SongRepository? songRepository,
     NetworkCacheService? networkCache,
     NetworkCredentialStore? credentialStore,
+    PlaylistService? playlistService,
   }) => JellyfinService._(
     client: client,
     songRepository: songRepository,
     networkCache: networkCache,
     credentialStore: credentialStore,
+    playlistService: playlistService,
   );
 
   static const String _clientName = 'flick';
@@ -67,9 +81,12 @@ class JellyfinService implements NetworkSourceService, NetworkBrowseService {
   final NetworkCredentialStore _credentials;
   SongRepository? _songRepository;
   NetworkCacheService? _networkCache;
+  PlaylistService? _playlistService;
 
   SongRepository get _repo => _songRepository ??= SongRepository();
   NetworkCacheService get _cache => _networkCache ??= NetworkCacheService();
+  PlaylistService get _playlists =>
+      _playlistService ??= PlaylistService.instance;
 
   @override
   String get protocol => NetworkProtocol.jellyfin;
@@ -249,6 +266,33 @@ class JellyfinService implements NetworkSourceService, NetworkBrowseService {
     return NetworkConnectionResult(
       checkedAt: DateTime.now(),
       elapsed: clock.elapsed,
+    );
+  }
+
+  @override
+  Future<NetworkServerCapabilities> capabilities(
+    NetworkServerEntity server,
+  ) async {
+    final creds = await _credsFor(server);
+    if (creds == null) {
+      throw NetworkCredentialException(l10n.credentialMissing(server.label));
+    }
+    final info = await _getJson(
+      server,
+      '/system/Info',
+      accessToken: creds.token,
+    );
+    return NetworkServerCapabilities(
+      serverType: (info['ProductName'] as String?) ?? 'Jellyfin',
+      serverVersion: info['Version'] as String?,
+      openSubsonic: false,
+      playlists: NetworkCapabilityState.supported,
+      editablePlaylists: NetworkCapabilityState.supported,
+      favorites: NetworkCapabilityState.supported,
+      playbackReporting: NetworkCapabilityState.supported,
+      rangeRequests: NetworkCapabilityState.unknown,
+      metadataExtraction: NetworkCapabilityState.unsupported,
+      differentialSync: NetworkCapabilityState.unsupported,
     );
   }
 
@@ -562,6 +606,427 @@ class JellyfinService implements NetworkSourceService, NetworkBrowseService {
     );
   }
 
+  // --- Playlists + account writes ----------------------------------------
+
+  Future<Map<String, dynamic>> _writeJson(
+    NetworkServerEntity server,
+    String method,
+    String path, {
+    Map<String, String>? query,
+    Map<String, dynamic>? body,
+    String? accessToken,
+    Duration timeout = const Duration(seconds: 30),
+  }) async {
+    final creds = await _credsFor(server);
+    var token = accessToken ?? creds?.token;
+    for (var attempt = 0; ; attempt++) {
+      var uri = Uri.parse('${_base(server)}$path');
+      if (query != null) uri = uri.replace(queryParameters: query);
+      final request = http.Request(method, uri)
+        ..followRedirects = false
+        ..headers['Authorization'] = _authHeader(token)
+        ..headers['Accept'] = 'application/json';
+      if (body != null) {
+        request.headers['Content-Type'] = 'application/json';
+        request.body = jsonEncode(body);
+      }
+      final streamed = await _client.send(request).timeout(timeout);
+      final response = await http.Response.fromStream(streamed);
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        if (response.body.trim().isEmpty) return const {};
+        try {
+          final decoded = jsonDecode(response.body);
+          if (decoded is Map<String, dynamic>) return decoded;
+          if (decoded is String) return {'Id': decoded};
+          return const {};
+        } on FormatException {
+          return const {};
+        }
+      }
+      if (response.statusCode == 401 && attempt == 0) {
+        final fresh = await _reauth(server, token);
+        if (fresh != null) {
+          token = fresh;
+          continue;
+        }
+      }
+      final status = response.statusCode;
+      if (status == 401) {
+        throw const NetworkSyncFailure(NetworkSyncFailureCode.auth);
+      }
+      if (status == 403) {
+        throw const NetworkSyncFailure(NetworkSyncFailureCode.permissionDenied);
+      }
+      if (status == 408) {
+        throw const NetworkSyncFailure(NetworkSyncFailureCode.timeout);
+      }
+      if (status == 429) {
+        throw NetworkSyncFailure(
+          NetworkSyncFailureCode.rateLimited,
+          statusCode: status,
+          retryAfter: retryAfterFromHeaders(response.headers),
+        );
+      }
+      if (status >= 500) {
+        throw NetworkSyncFailure(
+          NetworkSyncFailureCode.serverError,
+          statusCode: status,
+          retryAfter: retryAfterFromHeaders(response.headers),
+        );
+      }
+      throw const NetworkSyncFailure(NetworkSyncFailureCode.invalidResponse);
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> getPlaylists(
+    NetworkServerEntity server,
+  ) async {
+    final creds = await _credsFor(server);
+    if (creds == null) {
+      throw NetworkCredentialException(l10n.credentialMissing(server.label));
+    }
+    final playlists = await _readAccountItems(
+      (start) => _getJson(
+        server,
+        '/Users/${creds.userId}/Items',
+        query: {
+          'Recursive': 'true',
+          'IncludeItemTypes': 'Playlist',
+          'SortBy': 'SortName',
+          'SortOrder': 'Ascending',
+          'StartIndex': '$start',
+          'Limit': '500',
+          'Fields': 'ChildCount',
+        },
+        accessToken: creds.token,
+      ),
+    );
+    if (playlists.map((item) => item['Id']).toSet().length !=
+        playlists.length) {
+      throw const NetworkSyncFailure(NetworkSyncFailureCode.invalidResponse);
+    }
+    return playlists;
+  }
+
+  Future<
+    ({
+      String name,
+      List<Map<String, dynamic>> entries,
+      List<String> entryIds,
+      bool hasNonAudio,
+    })
+  >
+  getPlaylist(
+    NetworkServerEntity server,
+    String playlistId, {
+    String? fallbackName,
+  }) async {
+    final creds = await _credsFor(server);
+    if (creds == null) {
+      throw NetworkCredentialException(l10n.credentialMissing(server.label));
+    }
+    // Emby does not document GET /Playlists/{id}, and Jellyfin 10.11 omits
+    // Name from that response. Read the summary list only when the caller
+    // did not already supply the name from the playlist listing.
+    String? name = fallbackName?.trim();
+    if (name == null || name.isEmpty) {
+      final summaries = await getPlaylists(server);
+      Map<String, dynamic>? match;
+      for (final summary in summaries) {
+        if (summary['Id']?.toString() == playlistId) {
+          match = summary;
+          break;
+        }
+      }
+      if (match == null) {
+        throw const NetworkSyncFailure(NetworkSyncFailureCode.invalidResponse);
+      }
+      name = (match['Name'] as String?)?.trim();
+      if (name == null || name.isEmpty) {
+        throw const NetworkSyncFailure(NetworkSyncFailureCode.invalidResponse);
+      }
+    }
+    final items = await _readAccountItems(
+      (start) => _getJson(
+        server,
+        '/Playlists/${Uri.encodeComponent(playlistId)}/Items',
+        query: {
+          'UserId': creds.userId,
+          'StartIndex': '$start',
+          'Limit': '500',
+          'Fields': 'MediaSources,Genres,ProductionYear',
+        },
+        accessToken: creds.token,
+      ),
+    );
+    final entries = <Map<String, dynamic>>[];
+    final entryIds = <String>[];
+    final seenOccurrences = <String>{};
+    for (final item in items) {
+      final occurrence = item['PlaylistItemId']?.toString() ?? '';
+      if (occurrence.isNotEmpty && !seenOccurrences.add(occurrence)) {
+        throw const NetworkSyncFailure(NetworkSyncFailureCode.invalidResponse);
+      }
+      final type = item['Type'];
+      if (type is String && type.toLowerCase() != 'audio') continue;
+      entries.add(item);
+      entryIds.add(occurrence);
+    }
+    return (
+      name: name,
+      entries: entries,
+      entryIds: entryIds,
+      hasNonAudio: entries.length != items.length,
+    );
+  }
+
+  // Offset pages can lose items if the collection shrinks between requests.
+  // Only return a complete enumeration with a consistent server count.
+  Future<List<Map<String, dynamic>>> _readAccountItems(
+    Future<Map<String, dynamic>> Function(int start) readPage,
+  ) async {
+    const invalid = NetworkSyncFailure(NetworkSyncFailureCode.invalidResponse);
+    final items = <Map<String, dynamic>>[];
+    int? total;
+    while (total == null || items.length < total) {
+      final page = await readPage(items.length);
+      final rawItems = page['Items'];
+      final count = page['TotalRecordCount'];
+      if (count is! int ||
+          count < 0 ||
+          (total != null && count != total) ||
+          rawItems is! List ||
+          rawItems.length > 500 ||
+          items.length + rawItems.length > count ||
+          (rawItems.isEmpty && items.length < count)) {
+        throw invalid;
+      }
+      total = count;
+      for (final item in rawItems) {
+        if (item is! Map<String, dynamic> ||
+            item['Id'] is! String ||
+            (item['Id'] as String).isEmpty) {
+          throw invalid;
+        }
+        items.add(item);
+      }
+    }
+    return items;
+  }
+
+  Future<bool> _isEmby(NetworkServerEntity server) async {
+    if (server.protocol == 'emby') return true;
+    final cache = NetworkCapabilityCache.instance;
+    final info = await cache.read(server) ?? await capabilities(server);
+    if (cache.peek(server) == null) await cache.write(server, info);
+    return info.serverType?.toLowerCase().contains('emby') ?? false;
+  }
+
+  Future<String?> createPlaylist(
+    NetworkServerEntity server,
+    String name, {
+    List<String> songIds = const [],
+  }) async {
+    final creds = await _credsFor(server);
+    if (creds == null) return null;
+    final emby = await _isEmby(server);
+    final payload = await _writeJson(
+      server,
+      'POST',
+      '/Playlists',
+      accessToken: creds.token,
+      query: emby
+          ? {
+              'Name': name,
+              if (songIds.isNotEmpty) 'Ids': songIds.join(','),
+              'MediaType': 'Audio',
+            }
+          : null,
+      body: emby
+          ? null
+          : {
+              'Name': name,
+              'Ids': songIds,
+              'UserId': creds.userId,
+              'MediaType': 'Audio',
+            },
+    );
+    final id = payload['Id']?.toString();
+    return id == null || id.isEmpty ? null : id;
+  }
+
+  Future<void> updatePlaylistName(
+    NetworkServerEntity server,
+    String playlistId,
+    String name, {
+    String? expectedName,
+  }) async {
+    final id = Uri.encodeComponent(playlistId);
+    if (await _isEmby(server)) {
+      final creds = await _credsFor(server);
+      if (creds == null) {
+        throw NetworkCredentialException(l10n.credentialMissing(server.label));
+      }
+      // Emby edits a playlist's metadata through its generic item-update API.
+      // Send the current detail DTO so other metadata survives the update.
+      final item = await _getJson(
+        server,
+        '/Users/${creds.userId}/Items/$id',
+        accessToken: creds.token,
+      );
+      if (item['Id']?.toString() != playlistId ||
+          (item['Type'] as String?)?.toLowerCase() != 'playlist' ||
+          (expectedName != null && item['Name'] != expectedName)) {
+        throw const NetworkSyncFailure(NetworkSyncFailureCode.invalidResponse);
+      }
+      await _writeJson(
+        server,
+        'POST',
+        '/Items/$id',
+        body: {...item, 'Name': name},
+        accessToken: creds.token,
+      );
+      return;
+    }
+    await _writeJson(server, 'POST', '/Playlists/$id', body: {'Name': name});
+  }
+
+  Future<void> addPlaylistItems(
+    NetworkServerEntity server,
+    String playlistId,
+    List<String> songIds,
+  ) async {
+    if (songIds.isEmpty) return;
+    final creds = await _credsFor(server);
+    if (creds == null) {
+      throw NetworkCredentialException(l10n.credentialMissing(server.label));
+    }
+    await _writeJson(
+      server,
+      'POST',
+      '/Playlists/${Uri.encodeComponent(playlistId)}/Items',
+      query: {'Ids': songIds.join(','), 'UserId': creds.userId},
+    );
+  }
+
+  Future<void> removePlaylistEntries(
+    NetworkServerEntity server,
+    String playlistId,
+    List<String> entryIds,
+  ) async {
+    if (entryIds.isEmpty) return;
+    await _writeJson(
+      server,
+      'DELETE',
+      '/Playlists/${Uri.encodeComponent(playlistId)}/Items',
+      query: {'EntryIds': entryIds.join(',')},
+    );
+  }
+
+  Future<void> movePlaylistEntry(
+    NetworkServerEntity server,
+    String playlistId,
+    String entryId,
+    int newIndex,
+  ) async {
+    await _writeJson(
+      server,
+      'POST',
+      '/Playlists/${Uri.encodeComponent(playlistId)}/Items/'
+          '${Uri.encodeComponent(entryId)}/Move/$newIndex',
+    );
+  }
+
+  Future<void> deletePlaylist(
+    NetworkServerEntity server,
+    String playlistId,
+  ) async {
+    await _writeJson(
+      server,
+      'DELETE',
+      '/Items/${Uri.encodeComponent(playlistId)}',
+    );
+  }
+
+  @override
+  Future<Set<String>> getFavoriteRemoteIds(NetworkServerEntity server) async {
+    final creds = await _credsFor(server);
+    if (creds == null) {
+      throw NetworkCredentialException(l10n.credentialMissing(server.label));
+    }
+    final items = await _readAccountItems(
+      (start) => _getJson(
+        server,
+        '/Users/${creds.userId}/Items',
+        query: {
+          'Recursive': 'true',
+          'Filters': 'IsFavorite',
+          'IncludeItemTypes': 'Audio',
+          'StartIndex': '$start',
+          'Limit': '500',
+        },
+        accessToken: creds.token,
+      ),
+    );
+    final ids = {for (final item in items) item['Id'] as String};
+    if (ids.length != items.length) {
+      throw const NetworkSyncFailure(NetworkSyncFailureCode.invalidResponse);
+    }
+    return ids;
+  }
+
+  @override
+  Future<void> setRemoteFavorite(
+    NetworkServerEntity server,
+    String remoteId, {
+    required bool favorite,
+  }) async {
+    final creds = await _credsFor(server);
+    if (creds == null) {
+      throw NetworkCredentialException(l10n.credentialMissing(server.label));
+    }
+    await _writeJson(
+      server,
+      favorite ? 'POST' : 'DELETE',
+      '/Users/${creds.userId}/FavoriteItems/${Uri.encodeComponent(remoteId)}',
+      accessToken: creds.token,
+    );
+  }
+
+  @override
+  Future<void> reportPlayback(
+    NetworkServerEntity server, {
+    required String remoteId,
+    required NetworkPlaybackEvent event,
+    int positionMs = 0,
+  }) async {
+    final path = switch (event) {
+      NetworkPlaybackEvent.started => '/Sessions/Playing',
+      NetworkPlaybackEvent.progress ||
+      NetworkPlaybackEvent.paused ||
+      NetworkPlaybackEvent.resumed => '/Sessions/Playing/Progress',
+      NetworkPlaybackEvent.stopped ||
+      NetworkPlaybackEvent.completed => '/Sessions/Playing/Stopped',
+    };
+    final body = <String, dynamic>{
+      'ItemId': remoteId,
+      'PositionTicks': (positionMs < 0 ? 0 : positionMs) * 10000,
+      if (event == NetworkPlaybackEvent.started ||
+          event == NetworkPlaybackEvent.paused ||
+          event == NetworkPlaybackEvent.resumed ||
+          event == NetworkPlaybackEvent.progress)
+        'IsPaused': event == NetworkPlaybackEvent.paused,
+      if (event == NetworkPlaybackEvent.started) 'CanSeek': true,
+    };
+    await _writeJson(
+      server,
+      'POST',
+      path,
+      body: body,
+      timeout: const Duration(seconds: 15),
+    );
+  }
+
   // --- Sync ---------------------------------------------------------------
 
   static const int _syncPageSize = 500;
@@ -578,6 +1043,28 @@ class JellyfinService implements NetworkSourceService, NetworkBrowseService {
     }
 
     await ctx.checkCancelled();
+    if (ctx.mode == NetworkSyncMode.playlistsOnly) {
+      ctx.reportProgress(
+        const NetworkSyncProgressUpdate(
+          stage: NetworkSyncStage.fetchingPlaylists,
+        ),
+      );
+      try {
+        await _syncPlaylistsInternal(server, creds, ctx);
+      } catch (e) {
+        if (e is NetworkSyncCancelledException) rethrow;
+        ctx.markIncomplete(classifyNetworkSyncFailure(e, protocol: protocol));
+      }
+      yield ScanProgress(
+        songsFound: 0,
+        totalFiles: 0,
+        filesProcessed: 0,
+        phase: 'Syncing playlists on ${server.label}',
+        isComplete: !ctx.incomplete,
+      );
+      if (context == null) await ctx.finishDirectSync();
+      return;
+    }
     ctx.reportProgress(
       const NetworkSyncProgressUpdate(stage: NetworkSyncStage.fetchingTracks),
     );
@@ -704,7 +1191,7 @@ class JellyfinService implements NetworkSourceService, NetworkBrowseService {
           }
           newIdsOnPage++;
           try {
-            final entity = _songEntityFromTrack(server, raw);
+            final entity = buildSongEntity(server, raw);
             observations.add(
               NetworkSongObservation(
                 entity: entity,
@@ -772,6 +1259,21 @@ class JellyfinService implements NetworkSourceService, NetworkBrowseService {
 
     if (!ctx.incomplete) {
       ctx.reportProgress(
+        const NetworkSyncProgressUpdate(
+          stage: NetworkSyncStage.fetchingPlaylists,
+        ),
+      );
+      try {
+        await _syncPlaylistsInternal(server, creds, ctx);
+      } catch (e) {
+        if (e is NetworkSyncCancelledException) rethrow;
+        ctx.markIncomplete(classifyNetworkSyncFailure(e, protocol: protocol));
+      }
+      await ctx.flushSongs();
+    }
+
+    if (!ctx.incomplete) {
+      ctx.reportProgress(
         const NetworkSyncProgressUpdate(stage: NetworkSyncStage.reconciling),
       );
       await ctx.checkCancelled();
@@ -788,6 +1290,139 @@ class JellyfinService implements NetworkSourceService, NetworkBrowseService {
           purgeAndStampNetworkSync(server, ctx.directObservedIds, repo: _repo);
       await ctx.finishDirectSync();
     }
+  }
+
+  Future<int> _syncPlaylistsInternal(
+    NetworkServerEntity server,
+    _JellyfinCredentials creds,
+    NetworkSyncContext ctx,
+  ) async {
+    final summaries = await ctx.runWithRetry(() => getPlaylists(server));
+    final playlists =
+        <
+          ({
+            String remoteId,
+            String name,
+            List<Map<String, dynamic>> entries,
+            List<String> entryIds,
+          })
+        >[];
+    final seenPlaylistIds = <String>{};
+    for (final summary in summaries) {
+      await ctx.checkCancelled();
+      final remoteId = summary['Id']?.toString();
+      if (remoteId == null ||
+          remoteId.isEmpty ||
+          !seenPlaylistIds.add(remoteId)) {
+        throw const NetworkSyncFailure(NetworkSyncFailureCode.invalidResponse);
+      }
+      final detail = await ctx.runWithRetry(
+        () => getPlaylist(
+          server,
+          remoteId,
+          fallbackName: summary['Name']?.toString(),
+        ),
+      );
+      if (detail.entries.length != detail.entryIds.length) {
+        throw const NetworkSyncFailure(NetworkSyncFailureCode.invalidResponse);
+      }
+      playlists.add((
+        remoteId: remoteId,
+        name: detail.name,
+        entries: detail.entries,
+        entryIds: detail.entryIds,
+      ));
+    }
+
+    final uniqueEntries = <String, Map<String, dynamic>>{};
+    for (final playlist in playlists) {
+      for (final entry in playlist.entries) {
+        final id = entry['Id'] as String;
+        uniqueEntries.putIfAbsent(id, () => entry);
+      }
+    }
+    if (uniqueEntries.isNotEmpty) {
+      final observations = <NetworkSongObservation>[];
+      for (final entry in uniqueEntries.values) {
+        try {
+          final entity = buildSongEntity(server, entry);
+          observations.add(
+            NetworkSongObservation(
+              entity: entity,
+              revision: _revisionFromTrack(entry),
+              playlistReference:
+                  ctx.isScoped || ctx.mode == NetworkSyncMode.playlistsOnly,
+            ),
+          );
+        } catch (_) {
+          ctx.markIncomplete(
+            const NetworkSyncFailure(NetworkSyncFailureCode.invalidResponse),
+          );
+        }
+      }
+      if (observations.isNotEmpty) await ctx.writeSongs(observations);
+      await ctx.flushSongs();
+    }
+    if (ctx.incomplete) return 0;
+
+    final needed = uniqueEntries.keys.toSet();
+    final byRemote = <String, String>{};
+    if (needed.isNotEmpty) {
+      for (final song in await _repo.getSongsByRemoteServer(server.id)) {
+        final remoteId = song.remoteId;
+        if (remoteId != null && needed.contains(remoteId)) {
+          byRemote[remoteId] = song.id.toString();
+        }
+      }
+    }
+
+    List<String> localIds(List<Map<String, dynamic>> entries) => [
+      for (final entry in entries)
+        byRemote[entry['Id'] as String] ??
+            (throw const NetworkSyncFailure(
+              NetworkSyncFailureCode.invalidResponse,
+            )),
+    ];
+
+    if (ctx.isDirect) {
+      final syncedPaths = <String>{};
+      for (final playlist in playlists) {
+        await _playlists.upsertNetworkPlaylist(
+          serverId: server.id,
+          remoteId: playlist.remoteId,
+          name: playlist.name,
+          protocol: NetworkProtocol.jellyfin,
+          songIds: localIds(playlist.entries),
+          remoteEntryIds: playlist.entryIds,
+          saveAfter: false,
+        );
+        syncedPaths.add(
+          Playlist.networkSourcePath(
+            NetworkProtocol.jellyfin,
+            server.id,
+            playlist.remoteId,
+          ),
+        );
+      }
+      await _playlists.persist();
+      await _playlists.removeStaleNetworkPlaylists('${server.id}', syncedPaths);
+      return playlists.length;
+    }
+
+    for (final playlist in playlists) {
+      ctx.stagePlaylist(
+        StagedNetworkPlaylist(
+          serverId: server.id,
+          protocol: NetworkProtocol.jellyfin,
+          remoteId: playlist.remoteId,
+          name: playlist.name,
+          songIds: localIds(playlist.entries),
+          remoteEntryIds: playlist.entryIds,
+        ),
+      );
+    }
+    ctx.markPlaylistsAuthoritative();
+    return playlists.length;
   }
 
   NetworkSyncContext _resolveContext(
@@ -818,7 +1453,7 @@ class JellyfinService implements NetworkSourceService, NetworkBrowseService {
     return null;
   }
 
-  SongEntity _songEntityFromTrack(
+  static SongEntity buildSongEntity(
     NetworkServerEntity server,
     Map<String, dynamic> s,
   ) {
