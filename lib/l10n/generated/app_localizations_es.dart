@@ -11805,9 +11805,6 @@ class AppLocalizationsEs extends AppLocalizations {
   String get librarySourceManageSources => 'Administrar fuentes de red';
 
   @override
-  String get librarySourceSyncedServer => 'Servidor sincronizado';
-
-  @override
   String get genreBrowserTitle => 'Géneros';
 
   @override
@@ -11854,4 +11851,137 @@ class AppLocalizationsEs extends AppLocalizations {
   String networkBrowseSelectedRoots(Object count) {
     return '$count seleccionados';
   }
+
+  @override
+  String get networkStorage => 'Almacenamiento de red';
+
+  @override
+  String get offlineDownloadsSection => 'Descargas sin conexión';
+
+  @override
+  String get downloadedMusic => 'Música descargada';
+
+  @override
+  String get downloadLocation => 'Ubicación de descarga';
+
+  @override
+  String get availableSpace => 'Espacio disponible';
+
+  @override
+  String get manageDownloads => 'Administrar descargas';
+
+  @override
+  String get streamingCache => 'Caché de transmisión';
+
+  @override
+  String get cacheUsage => 'Uso de caché';
+
+  @override
+  String get cacheLimit => 'Límite de caché';
+
+  @override
+  String get clearCache => 'Borrar caché';
+
+  @override
+  String get clearCacheConfirmTitle => '¿Borrar la caché de transmisión?';
+
+  @override
+  String get clearCacheConfirmBody =>
+      'Se eliminará el audio temporal en caché. Las descargas sin conexión permanentes se conservan.';
+
+  @override
+  String get clearedCache => 'Caché de transmisión borrada';
+
+  @override
+  String get networkPreferences => 'Preferencias de red';
+
+  @override
+  String get downloadWifiOnly => 'Descargar solo por Wi-Fi';
+
+  @override
+  String get downloadWifiOnlySubtitle =>
+      'Esperar a Wi-Fi o Ethernet antes de descargar música sin conexión.';
+
+  @override
+  String get prefetchWifiOnly => 'Precargar solo por Wi-Fi';
+
+  @override
+  String get prefetchWifiOnlySubtitle =>
+      'Esperar a Wi-Fi o Ethernet antes de preparar las próximas pistas.';
+
+  @override
+  String get storageByServer => 'Almacenamiento por servidor';
+
+  @override
+  String get downloadForOffline => 'Descargar sin conexión';
+
+  @override
+  String get removeDownload => 'Quitar descarga';
+
+  @override
+  String get removeDownloadConfirmTitle => '¿Quitar la copia guardada?';
+
+  @override
+  String get removeDownloadConfirmBody =>
+      'El original guardado se eliminará de este dispositivo.';
+
+  @override
+  String get downloadQueued => 'En cola para descarga sin conexión';
+
+  @override
+  String get downloadRemoved => 'Descarga sin conexión eliminada';
+
+  @override
+  String get downloadQueue => 'Cola de descargas';
+
+  @override
+  String get waitingForWifi => 'Esperando Wi-Fi';
+
+  @override
+  String get waitingForStorage => 'Esperando almacenamiento';
+
+  @override
+  String get waitingForSdCard => 'Esperando tarjeta SD';
+
+  @override
+  String get failedDownloads => 'Descargas fallidas';
+
+  @override
+  String get clearQueue => 'Vaciar cola';
+
+  @override
+  String get offlineAvailable => 'Disponible sin conexión';
+
+  @override
+  String get offlineUpdateAvailable => 'Actualización disponible';
+
+  @override
+  String get offlineServerCopyMissing => 'Falta la copia del servidor';
+
+  @override
+  String get offlineStorageUnavailable => 'Tarjeta SD no disponible';
+
+  @override
+  String get downloadAlbumForOffline => 'Descargar álbum sin conexión';
+
+  @override
+  String get downloadPlaylistForOffline => 'Descargar lista sin conexión';
+
+  @override
+  String get removeAlbumDownloads => 'Quitar descargas del álbum';
+
+  @override
+  String get removePlaylistDownloads => 'Quitar descargas de la lista';
+
+  @override
+  String get downloadInProgress => 'Descargando copia sin conexión';
+
+  @override
+  String get librarySourceDownloaded => 'Descargado';
+
+  @override
+  String get internalStorage => 'Almacenamiento interno';
+
+  @override
+  String get sdCardStorage => 'Tarjeta SD';
 }

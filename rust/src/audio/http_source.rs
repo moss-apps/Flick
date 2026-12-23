@@ -19,14 +19,13 @@ fn http_agent(authenticated: bool) -> &'static ureq::Agent {
     static AUTHENTICATED: std::sync::OnceLock<ureq::Agent> = std::sync::OnceLock::new();
     let agent = if authenticated { &AUTHENTICATED } else { &PUBLIC };
     agent.get_or_init(|| {
-        let builder = ureq::AgentBuilder::new()
+        ureq::AgentBuilder::new()
             .timeout_connect(Duration::from_secs(10))
-            .timeout_read(Duration::from_secs(30));
-        if authenticated {
-            builder.redirects(0).build()
-        } else {
-            builder.build()
-        }
+            .timeout_read(Duration::from_secs(30))
+            // Playback URLs can carry reusable credentials (including Subsonic
+            // query auth). Never let a redirect forward them to another origin.
+            .redirects(0)
+            .build()
     })
 }
 
@@ -38,6 +37,20 @@ fn has_subsonic_auth(url: &str) -> bool {
     };
     let mut keys = query.split('#').next().unwrap_or_default().split('&');
     keys.clone().any(|part| part.starts_with("t=")) && keys.any(|part| part.starts_with("s="))
+}
+
+/// Parse a strict `bytes <start>-<end>/<total>` Content-Range header.
+fn parse_content_range(value: &str) -> Option<(u64, u64, u64)> {
+    let spec = value.trim().strip_prefix("bytes ")?;
+    let (range, total) = spec.split_once('/')?;
+    if total == "*" {
+        return None;
+    }
+    let (start, end) = range.split_once('-')?;
+    let start = start.parse::<u64>().ok()?;
+    let end = end.parse::<u64>().ok()?;
+    let total = total.parse::<u64>().ok()?;
+    Some((start, end, total))
 }
 
 pub struct HttpMediaSource {
@@ -88,37 +101,55 @@ impl HttpMediaSource {
         })?;
 
         let status = resp.status();
-        if !matches!(status, 200 | 206) {
+        if status != 206 {
+            // A server that ignores Range can reply 200 with the whole file.
+            // Never read that body into RAM: reject it before consuming bytes
+            // and let playback fall back to a disk-staged original.
+            let suffix = if status == 200 {
+                "; byte ranges required"
+            } else {
+                ""
+            };
             return Err(io::Error::other(format!(
-                "HTTP GET failed (status {status})"
+                "HTTP GET failed (status {status}{suffix})"
             )));
         }
-        let content_range = resp.header("Content-Range").map(|s| s.to_string());
-        let content_length = resp.header("Content-Length").map(|s| s.to_string());
+        let content_range = resp
+            .header("Content-Range")
+            .ok_or_else(|| io::Error::other("HTTP 206 response missing Content-Range"))?
+            .to_string();
+        let content_length = resp.header("Content-Length").and_then(|s| s.parse::<u64>().ok());
+        let (range_start, range_end, total) = parse_content_range(&content_range)
+            .ok_or_else(|| io::Error::other("HTTP 206 response has invalid Content-Range"))?;
+        if range_start != self.pos || range_end < range_start || range_end >= total {
+            return Err(io::Error::other("HTTP 206 response has unexpected Content-Range"));
+        }
+        let expected = range_end - range_start + 1;
+        if expected == 0 || expected > BLOCK_SIZE as u64 {
+            return Err(io::Error::other("HTTP 206 response exceeds range block bound"));
+        }
+        if content_length.is_some_and(|length| length != expected) {
+            return Err(io::Error::other("HTTP Content-Length disagrees with Content-Range"));
+        }
+        if self.len.is_some_and(|known| known != total) {
+            return Err(io::Error::other("HTTP resource length changed while reading"));
+        }
 
-        self.buf_start = self.pos;
+        self.buf_start = range_start;
+        self.len = Some(total);
         self.buf.clear();
-        resp.into_reader().read_to_end(&mut self.buf)?;
-
-        if status == 206 {
-            if let Some(cr) = content_range {
-                // "bytes 0-1023/2048"
-                if let Some(total) = cr.split('/').nth(1).and_then(|s| s.parse::<u64>().ok()) {
-                    self.len = Some(total);
-                }
-            }
-        } else {
-            // ponytail: server ignored Range (200 OK full body). Only valid at pos 0.
-            self.buf_start = 0;
-            if self.pos != 0 {
-                return Err(io::Error::new(
-                    io::ErrorKind::UnexpectedEof,
-                    "server does not support Range requests; cannot serve seeked offset",
-                ));
-            }
-            if let Some(cl) = content_length.and_then(|s| s.parse::<u64>().ok()) {
-                self.len = Some(cl);
-            }
+        // Hard cap the allocation even if a malicious or broken server keeps
+        // sending past the declared range. Read one extra byte to detect it.
+        let limit = expected.saturating_add(1);
+        resp.into_reader()
+            .take(limit)
+            .read_to_end(&mut self.buf)?;
+        if self.buf.len() as u64 != expected {
+            self.buf.clear();
+            return Err(io::Error::new(
+                io::ErrorKind::UnexpectedEof,
+                "HTTP range body was incomplete or oversized",
+            ));
         }
 
         Ok(())
@@ -284,6 +315,53 @@ mod tests {
         src.seek(SeekFrom::Start(0)).unwrap();
         let n = src.read(&mut got).unwrap();
         assert_eq!(&got[..n], &data_box[0..1024]);
+    }
+
+    #[test]
+    fn ignored_range_response_is_rejected_without_reading_body() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/track", listener.local_addr().unwrap());
+        let handle = thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut buf = [0u8; 1024];
+            stream.read(&mut buf).unwrap();
+            // A huge declared body that would exhaust memory if read_to_end
+            // were still used. The client must reject the status immediately.
+            write!(
+                stream,
+                "HTTP/1.1 200 OK\r\nContent-Length: 4000000000\r\nConnection: close\r\n\r\n"
+            )
+            .unwrap();
+            let _ = stream.write_all(b"not-read");
+        });
+        let mut src = HttpMediaSource::new(url, HashMap::new());
+        let error = src.read(&mut [0; 16]).unwrap_err();
+        handle.join().unwrap();
+        assert!(error.to_string().contains("byte ranges required"));
+        assert!(src.buf.is_empty());
+    }
+
+    #[test]
+    fn malformed_content_range_and_oversized_body_are_rejected() {
+        for response in [
+            "HTTP/1.1 206 Partial Content\r\nContent-Range: bytes 0-3/*\r\nContent-Length: 4\r\nConnection: close\r\n\r\nabcd",
+            "HTTP/1.1 206 Partial Content\r\nContent-Range: bytes 5-8/20\r\nContent-Length: 4\r\nConnection: close\r\n\r\nabcd",
+            "HTTP/1.1 206 Partial Content\r\nContent-Range: bytes 0-9/20\r\nContent-Length: 9\r\nConnection: close\r\n\r\n0123456789",
+            "HTTP/1.1 206 Partial Content\r\nContent-Range: bytes 0-1/2\r\nContent-Length: 1\r\nConnection: close\r\n\r\nx",
+        ] {
+            let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+            let url = format!("http://{}/track", listener.local_addr().unwrap());
+            let response = response.to_string();
+            let handle = thread::spawn(move || {
+                let (mut stream, _) = listener.accept().unwrap();
+                let mut buf = [0u8; 1024];
+                stream.read(&mut buf).unwrap();
+                stream.write_all(response.as_bytes()).unwrap();
+            });
+            let mut src = HttpMediaSource::new(url, HashMap::new());
+            assert!(src.read(&mut [0; 16]).is_err());
+            handle.join().unwrap();
+        }
     }
 
     #[test]

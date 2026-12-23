@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flick/core/theme/flick_outline.dart';
+import 'package:flick/services/remote_source_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flick/core/theme/app_colors.dart';
 import 'package:flick/core/constants/app_constants.dart';
@@ -263,9 +264,25 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer> {
                                 ),
                               ],
                             ),
-                            const SizedBox(
-                              height: 2,
-                            ), // Spacing for progress bar
+                            ValueListenableBuilder<double?>(
+                              valueListenable: RemoteSourceService
+                                  .instance
+                                  .downloadProgressNotifier,
+                              builder: (context, progress, _) {
+                                if (progress == null) {
+                                  return const SizedBox(height: 2);
+                                }
+                                return Padding(
+                                  padding: const EdgeInsets.only(top: 2),
+                                  child: LinearProgressIndicator(
+                                    value: progress,
+                                    minHeight: 2,
+                                    backgroundColor:
+                                        AppColors.glassBorder,
+                                  ),
+                                );
+                              },
+                            ),
                           ],
                         ),
                       ),

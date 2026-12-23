@@ -3,6 +3,9 @@ import 'package:isar_community/isar.dart';
 import '../data/database.dart';
 import '../data/repositories/song_repository.dart';
 import 'network_cache_service.dart';
+import 'network_transfer_service.dart';
+import 'offline_download_manager.dart';
+import 'offline_download_repository.dart';
 import 'playlist_service.dart';
 import 'sources/jellyfin_password_store.dart';
 import 'sources/network_credential_store.dart';
@@ -62,8 +65,7 @@ class NetworkServerManagementService {
        _songs = songRepository,
        _cache = cache ?? NetworkCacheService(),
        _playlists = playlists ?? PlaylistService.instance,
-       _jellyfinPasswords =
-           jellyfinPasswords ?? JellyfinPasswordStore();
+       _jellyfinPasswords = jellyfinPasswords ?? JellyfinPasswordStore();
 
   final Isar? _isar;
   final NetworkCredentialStore _credentials;
@@ -112,11 +114,23 @@ class NetworkServerManagementService {
     ),
   }) async {
     final cached = await _cache.usageForServer(serverId);
+    var permanentBytes = permanent.permanentBytes;
+    var permanentFiles = permanent.permanentFiles;
+    try {
+      final offline = await OfflineDownloadRepository(
+        isar: _db,
+      ).usageForServer(serverId);
+      permanentBytes = offline.bytes;
+      permanentFiles = offline.files;
+    } catch (_) {
+      // Legacy/test schemas without Phase 4 collections fall back to the
+      // injected/placeholder value.
+    }
     return NetworkServerStorageSummary(
       cachedBytes: cached.bytes,
       cachedFiles: cached.files,
-      permanentBytes: permanent.permanentBytes,
-      permanentFiles: permanent.permanentFiles,
+      permanentBytes: permanentBytes,
+      permanentFiles: permanentFiles,
     );
   }
 
@@ -125,6 +139,8 @@ class NetworkServerManagementService {
     Future<void> Function(int serverId)? prepareRemoval,
   }) async {
     await prepareRemoval?.call(server.id);
+    NetworkTransferCoordinator.instance.cancelServer(server.id);
+    OfflineDownloadManager.instance.cancelServerTransfers(server.id);
     final removed = await _db.writeTxn(() async {
       final current = await _db.networkServerEntitys.get(server.id);
       final existed = current != null;
@@ -135,21 +151,24 @@ class NetworkServerManagementService {
     });
     final credentialRefs = <String>{
       if (server.credentialRef != null) server.credentialRef!,
-      if (removed.entity?.credentialRef != null)
-        removed.entity!.credentialRef!,
+      if (removed.entity?.credentialRef != null) removed.entity!.credentialRef!,
     };
     for (final ref in credentialRefs) {
       await _credentials.deleteRef(ref);
     }
     await _repo.deleteSongsForRemoteServer(server.id);
     await _playlists.removeNetworkPlaylistsForServer('${server.id}');
+    try {
+      await OfflineDownloadRepository(isar: _db).removeAllForServer(server.id);
+    } catch (_) {
+      // Idempotent best effort on legacy schemas; cache cleanup still runs.
+    }
+    OfflineDownloadManager.instance.forgetServer(server.id);
     await _cache.purgeServer(server.id);
     if (server.protocol == 'jellyfin' ||
         removed.entity?.protocol == 'jellyfin') {
       await _jellyfinPasswords.delete(server.id);
     }
-    return NetworkServerRemovalResult(
-      removedFromDatabase: removed.existed,
-    );
+    return NetworkServerRemovalResult(removedFromDatabase: removed.existed);
   }
 }

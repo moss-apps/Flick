@@ -3,6 +3,7 @@ import '../../data/repositories/song_repository.dart';
 import '../library_scanner_service.dart' show ScanProgress;
 import '../network_connection/connection_result.dart';
 import '../network_sync/context.dart';
+import '../network_transfer_service.dart';
 import '../network_sync/failure.dart';
 import 'jellyfin_service.dart';
 import 'smb_service.dart';
@@ -33,10 +34,7 @@ abstract class NetworkSourceService {
   /// Resolve the value to persist in the secure credential bundle for a typed
   /// [password]. Returns null when the protocol stores no secret (anonymous
   /// UPnP). May perform a network round-trip (Jellyfin authenticateByName).
-  Future<String?> resolveToken(
-    NetworkServerEntity server,
-    String password,
-  );
+  Future<String?> resolveToken(NetworkServerEntity server, String password);
 
   /// Validate connectivity + stored credentials. Returns false (not throws)
   /// on expected auth/network failures so the edit screen can show a banner.
@@ -81,6 +79,8 @@ abstract class NetworkSourceService {
     String remoteId, {
     String? extension,
     void Function(double progress)? onProgress,
+    NetworkTransferCancelToken? cancelToken,
+    bool durable = false,
   });
 
   /// Direct ranged HTTP stream URL + auth headers for [remoteId], when the

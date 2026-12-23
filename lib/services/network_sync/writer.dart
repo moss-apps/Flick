@@ -6,9 +6,11 @@ import '../../data/entities/network_sync_checkpoint_entity.dart';
 import '../../data/entities/network_sync_entry_entity.dart';
 import '../../data/entities/network_sync_job_entity.dart';
 import '../../data/entities/network_sync_scope_entity.dart';
+import '../../data/entities/offline_download_entity.dart';
 import '../../data/entities/song_entity.dart';
 import '../../data/repositories/network_sync_repository.dart';
 import '../../data/repositories/song_repository.dart';
+import '../offline_download_repository.dart';
 import '../network_cache_service.dart';
 import 'context.dart';
 import 'failure.dart';
@@ -361,6 +363,7 @@ class NetworkSyncWriter {
           scopeIsEntire: context.scopeIsEntire,
           selectedRootIds: selectedRootSet,
         );
+        await _reconcileOfflineDownloads(server.id);
         if (context.playlistsAuthoritative) {
           await _publishStagedPlaylists(
             serverId: server.id,
@@ -451,6 +454,7 @@ class NetworkSyncWriter {
   }) async {
     var afterId = 0;
     final staleIds = <Id>[];
+    final staleRemoteById = <Id, String>{};
     while (true) {
       final rows = await _isar.songEntitys
           .where()
@@ -471,6 +475,7 @@ class NetworkSyncWriter {
         }
         remoteIds.add(remoteId);
         rowIds.add(row.id);
+        staleRemoteById[row.id] = remoteId;
       }
       if (remoteIds.isNotEmpty) {
         final entries = await _isar.networkSyncEntryEntitys
@@ -497,8 +502,73 @@ class NetworkSyncWriter {
       }
       if (rows.length < _lookupChunk) break;
     }
-    if (staleIds.isNotEmpty) {
-      await _isar.songEntitys.deleteAll(staleIds);
+    if (staleIds.isEmpty) return;
+    final deleteIds = <Id>[];
+    for (final id in staleIds) {
+      final remoteId = staleRemoteById[id];
+      var hasDownload = false;
+      if (remoteId != null) {
+        try {
+          final download = await _isar.offlineDownloadEntitys
+              .getByIdentityKey(
+                OfflineDownloadRepository.familyKey(serverId, remoteId),
+              );
+          hasDownload = download != null && !download.pendingDeletion;
+        } catch (_) {
+          // Older test schemas may not include the Phase 4 collections.
+        }
+      }
+      if (hasDownload) {
+        final row = await _isar.songEntitys.get(id);
+        if (row != null) {
+          row.hiddenBySourceScope = true;
+          await _isar.songEntitys.put(row);
+        }
+      } else {
+        deleteIds.add(id);
+      }
+    }
+    if (deleteIds.isNotEmpty) {
+      await _isar.songEntitys.deleteAll(deleteIds);
+    }
+  }
+
+  Future<void> _reconcileOfflineDownloads(int serverId) async {
+    List<OfflineDownloadEntity> rows;
+    try {
+      rows = await _isar.offlineDownloadEntitys
+          .where()
+          .serverIdEqualTo(serverId)
+          .findAll();
+    } catch (_) {
+      // Test schemas and pre-Phase-4 databases without offline collections.
+      return;
+    }
+    if (rows.isEmpty) return;
+    for (final row in rows) {
+      final entry = await _isar.networkSyncEntryEntitys
+          .getByServerIdRemoteId(serverId, row.remoteId);
+      if (entry == null) {
+        // Authoritative successful sync no longer lists this track. Keep the
+        // saved original playable and flag that the server copy is gone.
+        row
+          ..sourceMissing = true
+          ..updateAvailable = false;
+      } else {
+        row.sourceMissing = false;
+        final downloaded = row.downloadedRevision;
+        final observed = entry.contentRevision;
+        if (downloaded != null &&
+            observed != null &&
+            downloaded != observed) {
+          row
+            ..remoteRevision = observed
+            ..updateAvailable = true;
+        } else {
+          row.remoteRevision = observed;
+        }
+      }
+      await _isar.offlineDownloadEntitys.put(row);
     }
   }
 

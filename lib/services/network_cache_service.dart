@@ -5,6 +5,8 @@ import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import 'network_storage_preferences.dart';
+
 /// Bounded LRU download cache for network-sourced songs.
 ///
 /// Layout: `<appCache>/network_cache/<serverId>/<md5(serverId:remoteId)>.<ext>`.
@@ -17,18 +19,58 @@ class NetworkCacheUsage {
   final int files;
 }
 
+/// A playback lease that prevents cache eviction from deleting a file while
+/// the Rust decoder or gapless preparation is still using it.
+class NetworkCacheLease {
+  NetworkCacheLease._(this.path);
+
+  final String path;
+  bool _released = false;
+
+  void release() {
+    if (_released) return;
+    _released = true;
+    NetworkCacheService._releaseLease(path);
+  }
+}
+
 class NetworkCacheService {
-  NetworkCacheService({
-    this.sizeCapBytes = defaultSizeCapBytes,
-    Directory? rootDirectory,
-  }) : _rootDirectory = rootDirectory;
+  NetworkCacheService({int? sizeCapBytes, Directory? rootDirectory})
+    : _explicitSizeCapBytes = sizeCapBytes,
+      _rootDirectory = rootDirectory;
 
   /// Default cap: 2 GiB.
-  static const defaultSizeCapBytes = 2 * 1024 * 1024 * 1024;
+  static const defaultSizeCapBytes =
+      NetworkStoragePreferences.defaultCacheLimitBytes;
 
   static const _dirName = 'network_cache';
 
-  final int sizeCapBytes;
+  static final Map<String, int> _leases = {};
+
+  /// Test seam; an explicit cap overrides the persisted app preference.
+  final int? _explicitSizeCapBytes;
+
+  int get sizeCapBytes =>
+      _explicitSizeCapBytes ?? NetworkStoragePreferences.cacheLimitBytes;
+
+  /// Protect [path] from LRU eviction until [NetworkCacheLease.release].
+  static NetworkCacheLease retainPath(String path) {
+    final key = p.normalize(p.absolute(path));
+    _leases[key] = (_leases[key] ?? 0) + 1;
+    return NetworkCacheLease._(key);
+  }
+
+  static bool isPathRetained(String path) =>
+      _leases.containsKey(p.normalize(p.absolute(path)));
+
+  static void _releaseLease(String path) {
+    final count = _leases[path] ?? 0;
+    if (count <= 1) {
+      _leases.remove(path);
+    } else {
+      _leases[path] = count - 1;
+    }
+  }
 
   /// Test seam; when null, resolves the platform app cache directory.
   final Directory? _rootDirectory;
@@ -108,6 +150,66 @@ class NetworkCacheService {
     return NetworkCacheUsage(bytes: bytes, files: files);
   }
 
+  /// Total evictable cache usage across all servers.
+  Future<NetworkCacheUsage> usageTotal() async {
+    final root = await _root();
+    if (!await root.exists()) {
+      return const NetworkCacheUsage(bytes: 0, files: 0);
+    }
+    var bytes = 0;
+    var files = 0;
+    try {
+      await for (final serverDir in root.list()) {
+        if (serverDir is! Directory) continue;
+        final serverId = int.tryParse(p.basename(serverDir.path));
+        if (serverId == null) continue;
+        final usage = await usageForServer(serverId);
+        bytes += usage.bytes;
+        files += usage.files;
+      }
+    } on FileSystemException {
+      // Cache manager can remove entries during the scan; show what remains.
+    }
+    return NetworkCacheUsage(bytes: bytes, files: files);
+  }
+
+  /// Remove every evictable cached original. Permanent downloads live outside
+  /// this directory and are never touched; files currently held by playback
+  /// keep their lease until release.
+  Future<void> clearAll() async {
+    final root = await _root();
+    if (!await root.exists()) return;
+    await for (final entry in root.list()) {
+      if (entry is Directory) {
+        await for (final child in entry.list()) {
+          final name = p.basename(child.path);
+          if (child is! File ||
+              name.startsWith('.') ||
+              name.endsWith('.part') ||
+              isPathRetained(child.path)) {
+            continue;
+          }
+          try {
+            await child.delete();
+          } on FileSystemException {
+            // Skip a file currently being removed by the OS or another caller.
+          }
+        }
+        try {
+          await entry.delete();
+        } on FileSystemException {
+          // Still holds a leased file; leave the directory for release/eviction.
+        }
+      } else if (entry is File && !isPathRetained(entry.path)) {
+        try {
+          await entry.delete();
+        } on FileSystemException {
+          // Ignore concurrently removed entries.
+        }
+      }
+    }
+  }
+
   /// Delete every cached download for [remoteServerId].
   ///
   /// Used when a network source is removed so its audio does not linger in the
@@ -139,7 +241,23 @@ class NetworkCacheService {
         '${_hash(remoteServerId, remoteId)}.${extension ?? 'bin'}',
       ),
     );
-    await file.writeAsBytes(bytes, flush: true);
+    final staging = File(
+      p.join(
+        serverDir.path,
+        '.${p.basename(file.path)}.${DateTime.now().microsecondsSinceEpoch}.part',
+      ),
+    );
+    try {
+      await staging.writeAsBytes(bytes, flush: true);
+      if (await file.exists()) await file.delete();
+      await staging.rename(file.path);
+    } finally {
+      if (await staging.exists()) {
+        try {
+          await staging.delete();
+        } catch (_) {}
+      }
+    }
     await _evictIfOverCap(protect: file);
     return file.path;
   }
@@ -224,10 +342,14 @@ class NetworkCacheService {
     files.sort((a, b) => a.lastModifiedSync().compareTo(b.lastModifiedSync()));
     for (final file in files) {
       if (total <= sizeCapBytes) break;
-      if (file.path == protect?.path) continue;
-      final length = await file.length();
-      await file.delete();
-      total -= length;
+      if (file.path == protect?.path || isPathRetained(file.path)) continue;
+      try {
+        final length = await file.length();
+        await file.delete();
+        total -= length;
+      } on FileSystemException {
+        // The file may have been removed or be in use by the OS cache manager.
+      }
     }
   }
 }

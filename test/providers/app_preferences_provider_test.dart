@@ -206,15 +206,18 @@ void main() {
     },
   );
 
-  test('Adaptive defaults use 85 percent sizing in both player modes', () {
+  test('Adaptive defaults use full-width progress and 85 percent sizing', () {
     for (final mode in PlayerScreenMode.values) {
       final profile = PlayerLayoutProfile.defaultsFor(mode);
-      expect(profile.sizingVersion, 3);
+      expect(profile.sizingVersion, 4);
       expect(profile.usesAdaptiveSizing, isTrue);
       expect(profile.showAlbum, mode == PlayerScreenMode.artworkCard);
-      expect(profile.titleAlignment, PlayerTextAlignment.center);
-      expect(profile.artistAlignment, PlayerTextAlignment.center);
-      expect(profile.albumAlignment, PlayerTextAlignment.center);
+      final expectedAlignment = mode == PlayerScreenMode.artworkCard
+          ? PlayerTextAlignment.center
+          : PlayerTextAlignment.left;
+      expect(profile.titleAlignment, expectedAlignment);
+      expect(profile.artistAlignment, expectedAlignment);
+      expect(profile.albumAlignment, expectedAlignment);
       for (final scale in [
         profile.titleScale,
         profile.artistScale,
@@ -222,13 +225,14 @@ void main() {
         profile.artworkScale,
         profile.actionIconScale,
         profile.fileBadgeScale,
-        profile.progressWidthScale,
         profile.timeTextScale,
         profile.sideButtonScale,
         profile.playButtonScale,
       ]) {
         expect(scale, closeTo(0.85, 1e-9));
       }
+      expect(profile.progressWidthScale, 1.0);
+      expect(profile.bottomSpacing, 10.0);
       expect(profile.immersiveFullViewScale, 1.0);
       expect(PlayerLayoutProfile.fromJson(profile.toJson()), profile);
     }
@@ -279,6 +283,68 @@ void main() {
     );
     expect(prefs.playerLayoutProfileFor(immersive, landscape), customImmersive);
   });
+
+  test(
+    'Previous 85 percent defaults migrate while customized profiles stay',
+    () async {
+      const artwork = PlayerScreenMode.artworkCard;
+      const immersive = PlayerScreenMode.immersive;
+      const portrait = PlayerLayoutOrientation.portrait;
+      const landscape = PlayerLayoutOrientation.landscape;
+      PlayerLayoutProfile previousDefaults(PlayerScreenMode mode) =>
+          PlayerLayoutProfile(
+            sizingVersion: 3,
+            showAlbum: mode == PlayerScreenMode.artworkCard,
+            titleScale: 0.85,
+            artistScale: 0.85,
+            albumScale: 0.85,
+            titleAlignment: PlayerTextAlignment.center,
+            artistAlignment: PlayerTextAlignment.center,
+            albumAlignment: PlayerTextAlignment.center,
+            artworkScale: 0.85,
+            actionIconScale: 0.85,
+            fileBadgeScale: 0.85,
+            progressWidthScale: 0.85,
+            timeTextScale: 0.85,
+            sideButtonScale: 0.85,
+            playButtonScale: 0.85,
+          );
+      final customArtwork = previousDefaults(
+        artwork,
+      ).copyWith(bottomSpacing: 4);
+      final customImmersive = previousDefaults(
+        immersive,
+      ).copyWith(progressWidthScale: 0.8);
+      SharedPreferences.setMockInitialValues({
+        'player_layout_profile_${PlayerLayoutProfile.keyFor(artwork, portrait)}':
+            jsonEncode(previousDefaults(artwork).toJson()),
+        'player_layout_profile_${PlayerLayoutProfile.keyFor(artwork, landscape)}':
+            jsonEncode(customArtwork.toJson()),
+        'player_layout_profile_${PlayerLayoutProfile.keyFor(immersive, portrait)}':
+            jsonEncode(previousDefaults(immersive).toJson()),
+        'player_layout_profile_${PlayerLayoutProfile.keyFor(immersive, landscape)}':
+            jsonEncode(customImmersive.toJson()),
+      });
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final notifier = container.read(appPreferencesProvider.notifier);
+      await notifier.loaded;
+      final prefs = container.read(appPreferencesProvider);
+      expect(
+        prefs.playerLayoutProfileFor(artwork, portrait),
+        PlayerLayoutProfile.defaultsFor(artwork),
+      );
+      expect(prefs.playerLayoutProfileFor(artwork, landscape), customArtwork);
+      expect(
+        prefs.playerLayoutProfileFor(immersive, portrait),
+        PlayerLayoutProfile.defaultsFor(immersive),
+      );
+      expect(
+        prefs.playerLayoutProfileFor(immersive, landscape),
+        customImmersive,
+      );
+    },
+  );
 
   test(
     'File info arrangement defaults to stacked and persists per profile',

@@ -11129,9 +11129,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get librarySourceManageSources => 'ネットワークソースを管理';
 
   @override
-  String get librarySourceSyncedServer => '同期済みサーバー';
-
-  @override
   String get genreBrowserTitle => 'ジャンル';
 
   @override
@@ -11175,4 +11172,135 @@ class AppLocalizationsJa extends AppLocalizations {
   String networkBrowseSelectedRoots(Object count) {
     return '$count 件選択';
   }
+
+  @override
+  String get networkStorage => 'ネットワークストレージ';
+
+  @override
+  String get offlineDownloadsSection => 'オフラインダウンロード';
+
+  @override
+  String get downloadedMusic => 'ダウンロード済みの音楽';
+
+  @override
+  String get downloadLocation => 'ダウンロード先';
+
+  @override
+  String get availableSpace => '空き容量';
+
+  @override
+  String get manageDownloads => 'ダウンロードを管理';
+
+  @override
+  String get streamingCache => 'ストリーミングキャッシュ';
+
+  @override
+  String get cacheUsage => 'キャッシュ使用量';
+
+  @override
+  String get cacheLimit => 'キャッシュ上限';
+
+  @override
+  String get clearCache => 'キャッシュを削除';
+
+  @override
+  String get clearCacheConfirmTitle => 'ストリーミングキャッシュを削除しますか？';
+
+  @override
+  String get clearCacheConfirmBody =>
+      '一時キャッシュの音声は削除されます。永続的なオフラインダウンロードは保持されます。';
+
+  @override
+  String get clearedCache => 'ストリーミングキャッシュを削除しました';
+
+  @override
+  String get networkPreferences => 'ネットワーク設定';
+
+  @override
+  String get downloadWifiOnly => 'Wi-Fi のみでダウンロード';
+
+  @override
+  String get downloadWifiOnlySubtitle =>
+      'オフライン音楽をダウンロードする前に Wi-Fi または有線接続を待ちます。';
+
+  @override
+  String get prefetchWifiOnly => 'Wi-Fi のみで先読み';
+
+  @override
+  String get prefetchWifiOnlySubtitle => '次の曲を準備する前に Wi-Fi または有線接続を待ちます。';
+
+  @override
+  String get storageByServer => 'サーバー別の使用量';
+
+  @override
+  String get downloadForOffline => 'オフライン用にダウンロード';
+
+  @override
+  String get removeDownload => 'ダウンロードを削除';
+
+  @override
+  String get removeDownloadConfirmTitle => '保存済みのコピーを削除しますか？';
+
+  @override
+  String get removeDownloadConfirmBody => '保存されたオリジナルはこの端末から削除されます。';
+
+  @override
+  String get downloadQueued => 'オフライン用のダウンロードを待機中';
+
+  @override
+  String get downloadRemoved => 'オフラインダウンロードを削除しました';
+
+  @override
+  String get downloadQueue => 'ダウンロードキュー';
+
+  @override
+  String get waitingForWifi => 'Wi-Fi を待機中';
+
+  @override
+  String get waitingForStorage => '空き容量を待機中';
+
+  @override
+  String get waitingForSdCard => 'SD カードを待機中';
+
+  @override
+  String get failedDownloads => '失敗したダウンロード';
+
+  @override
+  String get clearQueue => 'キューをクリア';
+
+  @override
+  String get offlineAvailable => 'オフラインで利用可能';
+
+  @override
+  String get offlineUpdateAvailable => '更新あり';
+
+  @override
+  String get offlineServerCopyMissing => 'サーバー側のコピーなし';
+
+  @override
+  String get offlineStorageUnavailable => 'SD カードを利用できません';
+
+  @override
+  String get downloadAlbumForOffline => 'アルバムをオフライン用にダウンロード';
+
+  @override
+  String get downloadPlaylistForOffline => 'プレイリストをオフライン用にダウンロード';
+
+  @override
+  String get removeAlbumDownloads => 'アルバムのダウンロードを削除';
+
+  @override
+  String get removePlaylistDownloads => 'プレイリストのダウンロードを削除';
+
+  @override
+  String get downloadInProgress => 'オフラインコピーをダウンロード中';
+
+  @override
+  String get librarySourceDownloaded => 'ダウンロード済み';
+
+  @override
+  String get internalStorage => '内部ストレージ';
+
+  @override
+  String get sdCardStorage => 'SD カード';
 }

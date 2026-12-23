@@ -1303,6 +1303,7 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
         song: song,
         albumColor: albumColor,
         backgroundBlend: bgBlend,
+        animatedArtwork: animatedArtwork,
         metadataTop: _portraitApertureMetadataTop,
       );
     }

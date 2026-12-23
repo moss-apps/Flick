@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 import 'dart:io';
 import 'dart:math' as math;
 import 'package:audio_session/audio_session.dart';
@@ -48,6 +49,7 @@ import 'package:flick/services/usb_dac_volume_restore.dart';
 import 'package:flick/services/alac_converter_service.dart';
 import 'package:flick/services/playback_staging.dart';
 import 'package:flick/services/authenticated_http_audio_source.dart';
+import 'package:flick/services/network_cache_service.dart';
 import 'package:flick/services/remote_source_service.dart';
 import 'package:flick/services/sources/network_source_service.dart';
 import 'package:flick/services/sources/smb_failure.dart';
@@ -5861,13 +5863,37 @@ class PlayerService {
     );
   }
 
+  final LinkedHashSet<NetworkCacheLease> _networkPathLeases =
+      LinkedHashSet<NetworkCacheLease>();
+
+  String _retainNetworkPlaybackPath(String path) {
+    final lease = NetworkCacheService.retainPath(path);
+    _networkPathLeases.add(lease);
+    while (_networkPathLeases.length > 4) {
+      final oldest = _networkPathLeases.first;
+      _networkPathLeases.remove(oldest);
+      oldest.release();
+    }
+    return path;
+  }
+
+  void _releaseNetworkPathLeases() {
+    for (final lease in _networkPathLeases) {
+      lease.release();
+    }
+    _networkPathLeases.clear();
+  }
+
   Future<String?> _resolveRustPath(Song song) async {
     final resolvedPath = await _resolvePreparedPlaybackPath(song);
     if (resolvedPath == null || resolvedPath.isEmpty) return null;
 
     final uri = _toPlaybackUri(resolvedPath);
     if (uri.scheme == 'file') {
-      return uri.toFilePath();
+      final localPath = uri.toFilePath();
+      return song.isNetworkSource
+          ? _retainNetworkPlaybackPath(localPath)
+          : localPath;
     }
 
     if (uri.scheme == 'content') {
@@ -9610,6 +9636,7 @@ class PlayerService {
     unawaited(_usbDacDetachSubscription?.cancel());
     unawaited(_usbDacAttachSubscription?.cancel());
     cancelSleepTimer();
+    _releaseNetworkPathLeases();
     _notificationService.hideNotification();
     _floatingPlayerService.hide();
     if (_usingRustBackend && !_usbIdleReleased) {

@@ -24,7 +24,7 @@ String librarySourceLabel(
   return switch (source) {
     AllMusic() => l10n.librarySourceAllMusic,
     OnDevice() => l10n.librarySourceOnDevice,
-    Downloaded() => l10n.librarySourceSyncedServer,
+    Downloaded() => l10n.librarySourceDownloaded,
     ServerSource(:final serverId) => _serverLabel(ref, serverId),
   };
 }
@@ -181,6 +181,13 @@ class _LibrarySourceSheet extends ConsumerWidget {
             count: ref
                 .watch(librarySourceCountProvider(const OnDevice()))
                 .value,
+          ),
+          _SourceTile(
+            icon: LucideIcons.download,
+            label: l10n.librarySourceDownloaded,
+            selected: selected is Downloaded,
+            onTap: () => onSelect(const Downloaded()),
+            count: ref.watch(librarySourceCountProvider(const Downloaded())).value,
           ),
           if (servers.isNotEmpty) ...[
             const SizedBox(height: 12),

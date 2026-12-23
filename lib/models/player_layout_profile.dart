@@ -37,7 +37,7 @@ class PlayerLayoutProfile {
   static const defaultActionSpacing = 6.0;
   static const defaultControlsSpacing = 16.0;
   static const double _defaultLayoutScale = 0.85;
-  static const int _currentSizingVersion = 3;
+  static const int _currentSizingVersion = 4;
 
   final int sizingVersion;
   bool get usesAdaptiveSizing => sizingVersion >= 2;
@@ -143,24 +143,29 @@ class PlayerLayoutProfile {
   });
 
   /// Factory visibility and neutral adjustments for the selected layout.
-  factory PlayerLayoutProfile.defaultsFor(PlayerScreenMode mode) =>
-      PlayerLayoutProfile(
-        sizingVersion: _currentSizingVersion,
-        showAlbum: mode == PlayerScreenMode.artworkCard,
-        titleScale: _defaultLayoutScale,
-        artistScale: _defaultLayoutScale,
-        albumScale: _defaultLayoutScale,
-        titleAlignment: PlayerTextAlignment.center,
-        artistAlignment: PlayerTextAlignment.center,
-        albumAlignment: PlayerTextAlignment.center,
-        artworkScale: _defaultLayoutScale,
-        actionIconScale: _defaultLayoutScale,
-        fileBadgeScale: _defaultLayoutScale,
-        progressWidthScale: _defaultLayoutScale,
-        timeTextScale: _defaultLayoutScale,
-        sideButtonScale: _defaultLayoutScale,
-        playButtonScale: _defaultLayoutScale,
-      );
+  factory PlayerLayoutProfile.defaultsFor(PlayerScreenMode mode) {
+    final alignment = mode == PlayerScreenMode.artworkCard
+        ? PlayerTextAlignment.center
+        : PlayerTextAlignment.left;
+    return PlayerLayoutProfile(
+      sizingVersion: _currentSizingVersion,
+      showAlbum: mode == PlayerScreenMode.artworkCard,
+      titleScale: _defaultLayoutScale,
+      artistScale: _defaultLayoutScale,
+      albumScale: _defaultLayoutScale,
+      titleAlignment: alignment,
+      artistAlignment: alignment,
+      albumAlignment: alignment,
+      artworkScale: _defaultLayoutScale,
+      actionIconScale: _defaultLayoutScale,
+      fileBadgeScale: _defaultLayoutScale,
+      progressWidthScale: 1.0,
+      timeTextScale: _defaultLayoutScale,
+      sideButtonScale: _defaultLayoutScale,
+      playButtonScale: _defaultLayoutScale,
+      bottomSpacing: 10.0,
+    );
+  }
 
   /// Upgrade untouched layouts without reinterpreting any saved adjustments.
   PlayerLayoutProfile resolveDefaults(PlayerScreenMode mode) {
@@ -177,6 +182,27 @@ class PlayerLayoutProfile {
               titleAlignment: PlayerTextAlignment.center,
               artistAlignment: PlayerTextAlignment.center,
               albumAlignment: PlayerTextAlignment.center,
+            )) {
+      return PlayerLayoutProfile.defaultsFor(mode);
+    }
+    if (sizingVersion == 3 &&
+        this ==
+            PlayerLayoutProfile(
+              sizingVersion: 3,
+              showAlbum: showAlbum,
+              titleScale: _defaultLayoutScale,
+              artistScale: _defaultLayoutScale,
+              albumScale: _defaultLayoutScale,
+              titleAlignment: PlayerTextAlignment.center,
+              artistAlignment: PlayerTextAlignment.center,
+              albumAlignment: PlayerTextAlignment.center,
+              artworkScale: _defaultLayoutScale,
+              actionIconScale: _defaultLayoutScale,
+              fileBadgeScale: _defaultLayoutScale,
+              progressWidthScale: _defaultLayoutScale,
+              timeTextScale: _defaultLayoutScale,
+              sideButtonScale: _defaultLayoutScale,
+              playButtonScale: _defaultLayoutScale,
             )) {
       return PlayerLayoutProfile.defaultsFor(mode);
     }
@@ -426,7 +452,8 @@ class PlayerLayoutProfile {
     return PlayerLayoutProfile(
       sizingVersion: switch (json['sizingVersion']) {
         2 => 2,
-        3 => _currentSizingVersion,
+        3 => 3,
+        4 => _currentSizingVersion,
         _ => 1,
       },
       showTitle: flag('showTitle', true),

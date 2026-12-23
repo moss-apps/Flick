@@ -11792,9 +11792,6 @@ class AppLocalizationsTl extends AppLocalizations {
   String get librarySourceManageSources => 'Pamahalaan ang mga network source';
 
   @override
-  String get librarySourceSyncedServer => 'Na-sync na server';
-
-  @override
   String get genreBrowserTitle => 'Mga genre';
 
   @override
@@ -11840,6 +11837,140 @@ class AppLocalizationsTl extends AppLocalizations {
   String networkBrowseSelectedRoots(Object count) {
     return '$count ang napili';
   }
+
+  @override
+  String get networkStorage => 'Storage ng network';
+
+  @override
+  String get offlineDownloadsSection => 'Mga offline download';
+
+  @override
+  String get downloadedMusic => 'Mga na-download na musika';
+
+  @override
+  String get downloadLocation => 'Lokasyon ng download';
+
+  @override
+  String get availableSpace => 'Libreng espasyo';
+
+  @override
+  String get manageDownloads => 'Pamahalaan ang mga download';
+
+  @override
+  String get streamingCache => 'Cache ng streaming';
+
+  @override
+  String get cacheUsage => 'Gamit ng cache';
+
+  @override
+  String get cacheLimit => 'Limit ng cache';
+
+  @override
+  String get clearCache => 'Burahin ang cache';
+
+  @override
+  String get clearCacheConfirmTitle => 'Burahin ang streaming cache?';
+
+  @override
+  String get clearCacheConfirmBody =>
+      'Aalisin ang pansamantalang naka-cache na audio. Mananatili ang permanenteng offline download.';
+
+  @override
+  String get clearedCache => 'Nabura na ang streaming cache';
+
+  @override
+  String get networkPreferences => 'Mga kagustuhan sa network';
+
+  @override
+  String get downloadWifiOnly => 'Mag-download lamang sa Wi-Fi';
+
+  @override
+  String get downloadWifiOnlySubtitle =>
+      'Maghintay ng Wi-Fi o Ethernet bago mag-download ng offline na musika.';
+
+  @override
+  String get prefetchWifiOnly => 'Mag-prefetch lamang sa Wi-Fi';
+
+  @override
+  String get prefetchWifiOnlySubtitle =>
+      'Maghintay ng Wi-Fi o Ethernet bago ihanda ang susunod na mga track.';
+
+  @override
+  String get storageByServer => 'Storage bawat server';
+
+  @override
+  String get downloadForOffline => 'I-download para sa offline';
+
+  @override
+  String get removeDownload => 'Alisin ang download';
+
+  @override
+  String get removeDownloadConfirmTitle => 'Alisin ang naka-save na kopya?';
+
+  @override
+  String get removeDownloadConfirmBody =>
+      'Buburahin sa device na ito ang naka-save na orihinal.';
+
+  @override
+  String get downloadQueued => 'Nakapila para sa offline download';
+
+  @override
+  String get downloadRemoved => 'Naalis ang offline download';
+
+  @override
+  String get downloadQueue => 'Pila ng download';
+
+  @override
+  String get waitingForWifi => 'Naghihintay ng Wi-Fi';
+
+  @override
+  String get waitingForStorage => 'Naghihintay ng storage';
+
+  @override
+  String get waitingForSdCard => 'Naghihintay ng SD card';
+
+  @override
+  String get failedDownloads => 'Mga bigong download';
+
+  @override
+  String get clearQueue => 'Burahin ang pila';
+
+  @override
+  String get offlineAvailable => 'Magagamit offline';
+
+  @override
+  String get offlineUpdateAvailable => 'May update';
+
+  @override
+  String get offlineServerCopyMissing => 'Wala na ang kopya sa server';
+
+  @override
+  String get offlineStorageUnavailable => 'Hindi available ang SD card';
+
+  @override
+  String get downloadAlbumForOffline => 'I-download ang album para sa offline';
+
+  @override
+  String get downloadPlaylistForOffline =>
+      'I-download ang playlist para sa offline';
+
+  @override
+  String get removeAlbumDownloads => 'Alisin ang mga download ng album';
+
+  @override
+  String get removePlaylistDownloads => 'Alisin ang mga download ng playlist';
+
+  @override
+  String get downloadInProgress => 'Nagda-download ng offline na kopya';
+
+  @override
+  String get librarySourceDownloaded => 'Na-download';
+
+  @override
+  String get internalStorage => 'Internal na storage';
+
+  @override
+  String get sdCardStorage => 'SD card';
 }
 
 /// The translations for Tagalog, using the Tagalog Baybayin Alibata script (`tl_Tglg`).

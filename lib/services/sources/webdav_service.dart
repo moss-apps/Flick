@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -13,6 +12,7 @@ import '../../data/repositories/song_repository.dart';
 import '../../l10n/english_l10n.dart';
 import '../library_scanner_service.dart' show ScanProgress;
 import '../network_cache_service.dart';
+import '../network_transfer_service.dart';
 import '../network_connection/connection_result.dart';
 import '../network_sync/context.dart';
 import '../network_sync/failure.dart';
@@ -38,10 +38,10 @@ class WebdavService implements NetworkSourceService, NetworkBrowseService {
     SongRepository? songRepository,
     NetworkCacheService? networkCache,
     NetworkCredentialStore? credentialStore,
-  })  : _client = NetworkEndpointPolicy.secureClient(client),
-        _songRepository = songRepository,
-        _networkCache = networkCache,
-        _credentials = credentialStore ?? NetworkCredentialStore.instance;
+  }) : _client = NetworkEndpointPolicy.secureClient(client),
+       _songRepository = songRepository,
+       _networkCache = networkCache,
+       _credentials = credentialStore ?? NetworkCredentialStore.instance;
 
   static WebdavService instance = WebdavService._();
 
@@ -51,25 +51,33 @@ class WebdavService implements NetworkSourceService, NetworkBrowseService {
     SongRepository? songRepository,
     NetworkCacheService? networkCache,
     NetworkCredentialStore? credentialStore,
-  }) =>
-      WebdavService._(
-        client: client,
-        songRepository: songRepository,
-        networkCache: networkCache,
-        credentialStore: credentialStore,
-      );
+  }) => WebdavService._(
+    client: client,
+    songRepository: songRepository,
+    networkCache: networkCache,
+    credentialStore: credentialStore,
+  );
 
   static const String _coverMarkerScheme = 'webdav-cover://';
 
   static const _audioExtensions = {
-    'flac', 'mp3', 'm4a', 'wav', 'ogg', 'opus', 'aac', 'wv', 'ape', 'mpc',
-    'aiff', 'dsf', 'dff',
+    'flac',
+    'mp3',
+    'm4a',
+    'wav',
+    'ogg',
+    'opus',
+    'aac',
+    'wv',
+    'ape',
+    'mpc',
+    'aiff',
+    'dsf',
+    'dff',
   };
   static const _imageExtensions = {'jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp'};
   // Cover filenames scanned per folder, in priority order.
-  static const _coverNames = [
-    'cover', 'folder', 'album', 'albumart', 'front',
-  ];
+  static const _coverNames = ['cover', 'folder', 'album', 'albumart', 'front'];
 
   final http.Client _client;
   final NetworkCredentialStore _credentials;
@@ -150,7 +158,8 @@ class WebdavService implements NetworkSourceService, NetworkBrowseService {
 
   // --- PROPFIND -----------------------------------------------------------
 
-  static const _propfindBody = '<?xml version="1.0" encoding="utf-8"?>'
+  static const _propfindBody =
+      '<?xml version="1.0" encoding="utf-8"?>'
       '<D:propfind xmlns:D="DAV:"><D:prop>'
       '<D:resourcetype/><D:getcontentlength/><D:getlastmodified/>'
       '<D:getetag/><D:displayname/>'
@@ -166,9 +175,9 @@ class WebdavService implements NetworkSourceService, NetworkBrowseService {
       ..headers['Content-Type'] = 'application/xml; charset=utf-8'
       ..headers['Authorization'] = await _basicAuth(server)
       ..body = _propfindBody;
-    final streamed = await _client.send(request).timeout(
-          const Duration(seconds: 30),
-        );
+    final streamed = await _client
+        .send(request)
+        .timeout(const Duration(seconds: 30));
     return http.Response.fromStream(streamed);
   }
 
@@ -187,22 +196,17 @@ class WebdavService implements NetworkSourceService, NetworkBrowseService {
       throw const NetworkSyncFailure(NetworkSyncFailureCode.invalidResponse);
     }
     final results = <_DavEntry>[];
-    final responses = root
-        .childElements
+    final responses = root.childElements
         .where((e) => e.name.local == 'response')
         .toList(growable: false);
     for (final response in responses) {
       final directStatus = _childText(response, 'status');
       if (directStatus != null && !_isAcceptableStatus(directStatus)) {
-        throw const NetworkSyncFailure(
-          NetworkSyncFailureCode.invalidResponse,
-        );
+        throw const NetworkSyncFailure(NetworkSyncFailureCode.invalidResponse);
       }
       final href = _childText(response, 'href');
       if (href == null || href.isEmpty) {
-        throw const NetworkSyncFailure(
-          NetworkSyncFailureCode.invalidResponse,
-        );
+        throw const NetworkSyncFailure(NetworkSyncFailureCode.invalidResponse);
       }
       final decoded = _tryDecode(href);
       // Skip the self entry (the requested collection itself).
@@ -213,8 +217,9 @@ class WebdavService implements NetworkSourceService, NetworkBrowseService {
       String? etag;
       String? lastModified;
       var sawUsablePropstat = false;
-      final propstats =
-          response.childElements.where((e) => e.name.local == 'propstat');
+      final propstats = response.childElements.where(
+        (e) => e.name.local == 'propstat',
+      );
       for (final propstat in propstats) {
         final statusText = _childText(propstat, 'status');
         if (statusText != null && !_isAcceptableStatus(statusText)) {
@@ -231,16 +236,18 @@ class WebdavService implements NetworkSourceService, NetworkBrowseService {
             .firstOrNull;
         if (prop == null) continue;
         sawUsablePropstat = true;
-        if (prop.childElements
-            .any((e) => e.name.local == 'resourcetype' &&
-                e.childElements.any((c) => c.name.local == 'collection'))) {
+        if (prop.childElements.any(
+          (e) =>
+              e.name.local == 'resourcetype' &&
+              e.childElements.any((c) => c.name.local == 'collection'),
+        )) {
           collectionFromProps = true;
         }
-        final sizeText =
-            prop.childElements.where((e) => e.name.local == 'getcontentlength')
-                .firstOrNull
-                ?.innerText
-                .trim();
+        final sizeText = prop.childElements
+            .where((e) => e.name.local == 'getcontentlength')
+            .firstOrNull
+            ?.innerText
+            .trim();
         if (sizeText != null && sizeText.isNotEmpty) {
           final parsed = int.tryParse(sizeText);
           if (parsed == null || parsed < 0) {
@@ -266,18 +273,18 @@ class WebdavService implements NetworkSourceService, NetworkBrowseService {
         }
       }
       if (propstats.isEmpty) {
-        throw const NetworkSyncFailure(
-          NetworkSyncFailureCode.invalidResponse,
-        );
+        throw const NetworkSyncFailure(NetworkSyncFailureCode.invalidResponse);
       }
       final isCollection =
           collectionFromProps || (decoded.endsWith('/') && !sawUsablePropstat);
-      results.add(_DavEntry(
-        href: decoded,
-        isCollection: isCollection,
-        size: size,
-        revision: etag ?? lastModified,
-      ));
+      results.add(
+        _DavEntry(
+          href: decoded,
+          isCollection: isCollection,
+          size: size,
+          revision: etag ?? lastModified,
+        ),
+      );
     }
     return results;
   }
@@ -301,27 +308,20 @@ class WebdavService implements NetworkSourceService, NetworkBrowseService {
   }
 
   bool _samePath(String a, String b) {
-    String norm(String s) => s.endsWith('/') && s.length > 1
-        ? s.substring(0, s.length - 1)
-        : s;
+    String norm(String s) =>
+        s.endsWith('/') && s.length > 1 ? s.substring(0, s.length - 1) : s;
     return norm(a) == norm(b);
   }
 
   // --- Test surface (pure parse helpers, no network) ----------------------
 
   @visibleForTesting
-  static List<({String href, bool isCollection, int? size})> parseMultistatusForTest(
-    String body,
-    String requestedHref,
-  ) {
+  static List<({String href, bool isCollection, int? size})>
+  parseMultistatusForTest(String body, String requestedHref) {
     final svc = WebdavService._();
     return svc
         ._parseMultistatus(body, requestedHref)
-        .map((e) => (
-              href: e.href,
-              isCollection: e.isCollection,
-              size: e.size,
-            ))
+        .map((e) => (href: e.href, isCollection: e.isCollection, size: e.size))
         .toList();
   }
 
@@ -391,10 +391,9 @@ class WebdavService implements NetworkSourceService, NetworkBrowseService {
   ) async {
     final href = utf8.decode(base64Decode(marker));
     final uri = _requestUri(server, href);
-    final response = await _client.get(
-      uri,
-      headers: {'Authorization': await _basicAuth(server)},
-    ).timeout(const Duration(seconds: 30));
+    final response = await _client
+        .get(uri, headers: {'Authorization': await _basicAuth(server)})
+        .timeout(const Duration(seconds: 30));
     if (response.statusCode != 200) {
       throw WebdavNetworkException('HTTP ${response.statusCode} for cover');
     }
@@ -407,35 +406,57 @@ class WebdavService implements NetworkSourceService, NetworkBrowseService {
     String remoteId, {
     String? extension,
     void Function(double progress)? onProgress,
+    NetworkTransferCancelToken? cancelToken,
+    bool durable = false,
   }) async {
-    final cached =
-        await _cache.getPath(server.id, remoteId, extension: extension);
-    if (cached != null) return cached;
+    return NetworkTransferCoordinator.instance.download(
+      serverId: server.id,
+      remoteId: remoteId,
+      durable: durable,
+      priority: 1,
+      onProgress: onProgress == null
+          ? null
+          : (progress) {
+              final fraction = progress.fraction;
+              if (fraction != null) onProgress(fraction);
+            },
+      cancelToken: cancelToken,
+      start: (jobToken, report) async {
+        final cached = await _cache.getPath(
+          server.id,
+          remoteId,
+          extension: extension,
+        );
+        if (cached != null) return cached;
+        jobToken.throwIfCancelled();
 
-    // remoteId is stored url-encoded so the cache key is filesystem-safe;
-    // decode once, then re-encode at the request boundary.
-    final href = _tryDecode(remoteId);
-    final uri = _requestUri(server, href);
-    final request = http.Request('GET', uri)
-      ..headers['Authorization'] = await _basicAuth(server);
-    final response =
-        await _client.send(request).timeout(const Duration(minutes: 5));
-    if (response.statusCode != 200) {
-      await response.stream.listen(null).cancel();
-      throw WebdavNetworkException('HTTP ${response.statusCode} for stream');
-    }
-    final total = response.contentLength;
-    final builder = BytesBuilder();
-    var received = 0;
-    await for (final chunk in response.stream) {
-      builder.add(chunk);
-      received += chunk.length;
-      if (onProgress != null && total != null && total > 0) {
-        onProgress(received / total);
-      }
-    }
-    return _cache.stash(server.id, remoteId, builder.takeBytes(),
-        extension: extension);
+        // remoteId is stored url-encoded so the cache key is filesystem-safe;
+        // decode once, then re-encode at the request boundary.
+        final href = _tryDecode(remoteId);
+        final uri = _requestUri(server, href);
+        final request = http.Request('GET', uri)
+          ..followRedirects = false
+          ..headers['Authorization'] = await _basicAuth(server);
+        final response = await _client
+            .send(request)
+            .timeout(const Duration(minutes: 5));
+        if (response.statusCode != 200) {
+          await response.stream.listen(null).cancel();
+          throw WebdavNetworkException(
+            'HTTP ${response.statusCode} for stream',
+          );
+        }
+        return streamAudioResponseToCache(
+          response: response,
+          cache: _cache,
+          serverId: server.id,
+          remoteId: remoteId,
+          extension: extension,
+          cancelToken: jobToken,
+          onProgress: report,
+        );
+      },
+    );
   }
 
   @override
@@ -528,29 +549,36 @@ class WebdavService implements NetworkSourceService, NetworkBrowseService {
       while (queueIndex < end) {
         batch.add(queue[queueIndex++]);
       }
-      final outcomes = await Future.wait(batch.map((dir) async {
-        try {
-          return await _processDavDir(server, dir, ctx);
-        } on NetworkSyncCancelledException {
-          rethrow;
-        } catch (e) {
-          final failure = classifyNetworkSyncFailure(e, protocol: protocol);
-          if (dir.isRoot ||
-              failure.code == NetworkSyncFailureCode.auth ||
-              failure.code == NetworkSyncFailureCode.permissionDenied) {
-            ctx.markIncomplete(failure);
+      final outcomes = await Future.wait(
+        batch.map((dir) async {
+          try {
+            return await _processDavDir(server, dir, ctx);
+          } on NetworkSyncCancelledException {
             rethrow;
+          } catch (e) {
+            final failure = classifyNetworkSyncFailure(e, protocol: protocol);
+            if (dir.isRoot ||
+                failure.code == NetworkSyncFailureCode.auth ||
+                failure.code == NetworkSyncFailureCode.permissionDenied) {
+              ctx.markIncomplete(failure);
+              rethrow;
+            }
+            ctx.markIncomplete(failure);
+            return _DavDirOutcome.failed(dir);
           }
-          ctx.markIncomplete(failure);
-          return _DavDirOutcome.failed(dir);
-        }
-      }));
+        }),
+      );
 
       for (final outcome in outcomes) {
         if (outcome.failed) {
           filesProcessed++;
-          yield _progress(server, songsFound, totalDirs, filesProcessed,
-              outcome.dir.path);
+          yield _progress(
+            server,
+            songsFound,
+            totalDirs,
+            filesProcessed,
+            outcome.dir.path,
+          );
           continue;
         }
         final entries = outcome.entries;
@@ -568,12 +596,14 @@ class WebdavService implements NetworkSourceService, NetworkBrowseService {
                 );
                 continue;
               }
-              queue.add(_DavDir(
-                uri: _requestUri(server, e.href),
-                path: e.href,
-                isRoot: false,
-                rootId: outcome.dir.rootId,
-              ));
+              queue.add(
+                _DavDir(
+                  uri: _requestUri(server, e.href),
+                  path: e.href,
+                  isRoot: false,
+                  rootId: outcome.dir.rootId,
+                ),
+              );
               totalDirs++;
             }
           } else if (_isCoverName(e.href)) {
@@ -596,40 +626,51 @@ class WebdavService implements NetworkSourceService, NetworkBrowseService {
                 await _cache.remove(server.id, remoteId);
               }
             }
-            observations.add(NetworkSongObservation(
-              entity: _songEntity(
-                server: server,
-                href: e.href,
-                remoteId: remoteId,
-                size: e.size,
-                album: albumName,
-                artist: artist,
-                coverHref: coverHref,
+            observations.add(
+              NetworkSongObservation(
+                entity: _songEntity(
+                  server: server,
+                  href: e.href,
+                  remoteId: remoteId,
+                  size: e.size,
+                  album: albumName,
+                  artist: artist,
+                  coverHref: coverHref,
+                ),
+                revision: e.revision,
+                rootId: outcome.dir.rootId,
               ),
-              revision: e.revision,
-              rootId: outcome.dir.rootId,
-            ));
+            );
           }
           await ctx.writeSongs(observations);
           songsFound += observations.length;
-          ctx.reportProgress(NetworkSyncProgressUpdate(
-            stage: NetworkSyncStage.fetchingTracks,
-            currentItem: _lastPathSegment(outcome.dir.path),
-            songsFoundDelta: observations.length,
-            itemsProcessedDelta: 1,
-            totalItems: totalDirs,
-          ));
+          ctx.reportProgress(
+            NetworkSyncProgressUpdate(
+              stage: NetworkSyncStage.fetchingTracks,
+              currentItem: _lastPathSegment(outcome.dir.path),
+              songsFoundDelta: observations.length,
+              itemsProcessedDelta: 1,
+              totalItems: totalDirs,
+            ),
+          );
         } else {
-          ctx.reportProgress(NetworkSyncProgressUpdate(
-            stage: NetworkSyncStage.fetchingTracks,
-            currentItem: _lastPathSegment(outcome.dir.path),
-            itemsProcessedDelta: 1,
-            totalItems: totalDirs,
-          ));
+          ctx.reportProgress(
+            NetworkSyncProgressUpdate(
+              stage: NetworkSyncStage.fetchingTracks,
+              currentItem: _lastPathSegment(outcome.dir.path),
+              itemsProcessedDelta: 1,
+              totalItems: totalDirs,
+            ),
+          );
         }
         filesProcessed++;
-        yield _progress(server, songsFound, totalDirs, filesProcessed,
-            outcome.dir.path);
+        yield _progress(
+          server,
+          songsFound,
+          totalDirs,
+          filesProcessed,
+          outcome.dir.path,
+        );
       }
     }
 
@@ -649,10 +690,10 @@ class WebdavService implements NetworkSourceService, NetworkBrowseService {
     );
     if (context == null) {
       ctx.directPurgeAndStamp = () => purgeAndStampNetworkSync(
-            server,
-            ctx.directObservedIds,
-            repo: _songRepository,
-          );
+        server,
+        ctx.directObservedIds,
+        repo: _songRepository,
+      );
       await ctx.finishDirectSync();
     }
   }
@@ -695,11 +736,12 @@ class WebdavService implements NetworkSourceService, NetworkBrowseService {
     }
     final entries = _parseMultistatus(response.body, fullPath);
     final normalizedRoot = _normalizeDir(rootPath);
-    final sorted = [...entries]..sort((a, b) {
+    final sorted = [...entries]
+      ..sort((a, b) {
         if (a.isCollection != b.isCollection) return a.isCollection ? -1 : 1;
-        return _lastPathSegment(a.href)
-            .toLowerCase()
-            .compareTo(_lastPathSegment(b.href).toLowerCase());
+        return _lastPathSegment(
+          a.href,
+        ).toLowerCase().compareTo(_lastPathSegment(b.href).toLowerCase());
       });
     final offset = int.tryParse(cursor ?? '') ?? 0;
     final page = sorted.skip(offset).take(limit).toList();
@@ -715,19 +757,23 @@ class WebdavService implements NetworkSourceService, NetworkBrowseService {
         continue;
       }
       if (e.isCollection) {
-        items.add(NetworkBrowseItem(
-          id: childRel,
-          name: _lastPathSegment(e.href),
-          type: NetworkBrowseItemType.folder,
-          canBrowse: true,
-          selectableRootId: childRel,
-        ));
+        items.add(
+          NetworkBrowseItem(
+            id: childRel,
+            name: _lastPathSegment(e.href),
+            type: NetworkBrowseItemType.folder,
+            canBrowse: true,
+            selectableRootId: childRel,
+          ),
+        );
       } else if (_isAudio(e.href)) {
-        items.add(NetworkBrowseItem(
-          id: childRel,
-          name: _lastPathSegment(e.href),
-          type: NetworkBrowseItemType.track,
-        ));
+        items.add(
+          NetworkBrowseItem(
+            id: childRel,
+            name: _lastPathSegment(e.href),
+            type: NetworkBrowseItemType.track,
+          ),
+        );
       }
     }
     final next = offset + page.length;
@@ -789,9 +835,7 @@ class WebdavService implements NetworkSourceService, NetworkBrowseService {
       return const NetworkSyncFailure(NetworkSyncFailureCode.auth);
     }
     if (status == 403) {
-      return const NetworkSyncFailure(
-        NetworkSyncFailureCode.permissionDenied,
-      );
+      return const NetworkSyncFailure(NetworkSyncFailureCode.permissionDenied);
     }
     if (status == 408) {
       return const NetworkSyncFailure(NetworkSyncFailureCode.timeout);
@@ -800,16 +844,14 @@ class WebdavService implements NetworkSourceService, NetworkBrowseService {
       return NetworkSyncFailure(
         NetworkSyncFailureCode.rateLimited,
         statusCode: status,
-        retryAfter:
-            headers == null ? null : retryAfterFromHeaders(headers),
+        retryAfter: headers == null ? null : retryAfterFromHeaders(headers),
       );
     }
     if (status >= 500) {
       return NetworkSyncFailure(
         NetworkSyncFailureCode.serverError,
         statusCode: status,
-        retryAfter:
-            headers == null ? null : retryAfterFromHeaders(headers),
+        retryAfter: headers == null ? null : retryAfterFromHeaders(headers),
       );
     }
     return const NetworkSyncFailure(NetworkSyncFailureCode.invalidResponse);
@@ -872,7 +914,9 @@ class WebdavService implements NetworkSourceService, NetworkBrowseService {
     if (ext == null || !_imageExtensions.contains(ext)) return false;
     final name = _lastPathSegment(href);
     final dot = name.lastIndexOf('.');
-    final stem = dot > 0 ? name.substring(0, dot).toLowerCase() : name.toLowerCase();
+    final stem = dot > 0
+        ? name.substring(0, dot).toLowerCase()
+        : name.toLowerCase();
     return _coverNames.any((c) => stem == c || stem.startsWith('$c.'));
   }
 
@@ -933,11 +977,8 @@ class _DavDir {
 }
 
 class _DavDirOutcome {
-  _DavDirOutcome.success(this.dir, this.entries)
-      : failed = false;
-  _DavDirOutcome.failed(this.dir)
-      : entries = const [],
-        failed = true;
+  _DavDirOutcome.success(this.dir, this.entries) : failed = false;
+  _DavDirOutcome.failed(this.dir) : entries = const [], failed = true;
   final _DavDir dir;
   final List<_DavEntry> entries;
   final bool failed;
