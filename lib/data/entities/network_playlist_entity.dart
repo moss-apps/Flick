@@ -17,6 +17,11 @@ class NetworkPlaylistEntity {
   late String playlistId;
   late String name;
   List<String> songIds = const [];
+
+  /// Protocol-specific occurrence ids parallel to [songIds]. Empty for
+  /// legacy/Subsonic mirrors; Jellyfin uses PlaylistItemId to remove/reorder a
+  /// specific duplicate occurrence safely.
+  List<String> remoteEntryIds = const [];
   String? coverPath;
   String? sourcePath;
   String? songAddedAtJson;

@@ -336,6 +336,7 @@ class NetworkSyncRepository {
       id: entity.playlistId,
       name: entity.name,
       songIds: entity.songIds,
+      remoteEntryIds: entity.remoteEntryIds,
       createdAt: entity.createdAt,
       updatedAt: entity.updatedAt,
       sourcePath: entity.sourcePath,
@@ -355,7 +356,7 @@ class NetworkSyncRepository {
   }
 
   static NetworkPlaylistEntity networkPlaylistEntityFromPlaylist(
-    NetworkServerEntity server,
+    int serverId,
     Playlist playlist, {
     NetworkPlaylistEntity? existing,
   }) {
@@ -363,11 +364,12 @@ class NetworkSyncRepository {
     final entity = existing ?? NetworkPlaylistEntity();
     entity
       ..id = existing?.id ?? Isar.autoIncrement
-      ..serverId = server.id
+      ..serverId = serverId
       ..remoteId = remoteId ?? playlist.id
       ..playlistId = playlist.id
       ..name = playlist.name
       ..songIds = List<String>.of(playlist.songIds)
+      ..remoteEntryIds = List<String>.of(playlist.remoteEntryIds)
       ..coverPath = playlist.coverPath
       ..sourcePath = playlist.sourcePath
       ..songAddedAtJson = _encodeSongAddedAt(playlist.songAddedAt)

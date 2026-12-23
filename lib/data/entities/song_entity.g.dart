@@ -130,75 +130,90 @@ const SongEntitySchema = CollectionSchema(
       name: r'nativeArtists',
       type: IsarType.stringList,
     ),
-    r'readMode': PropertySchema(
+    r'networkResourceUrl': PropertySchema(
       id: 29,
+      name: r'networkResourceUrl',
+      type: IsarType.string,
+    ),
+    r'networkResourceUrls': PropertySchema(
+      id: 30,
+      name: r'networkResourceUrls',
+      type: IsarType.stringList,
+    ),
+    r'readMode': PropertySchema(
+      id: 31,
       name: r'readMode',
       type: IsarType.string,
     ),
     r'relativeFolderPath': PropertySchema(
-      id: 30,
+      id: 32,
       name: r'relativeFolderPath',
       type: IsarType.string,
     ),
     r'remoteId': PropertySchema(
-      id: 31,
+      id: 33,
       name: r'remoteId',
       type: IsarType.string,
     ),
+    r'remoteMetadataRevision': PropertySchema(
+      id: 34,
+      name: r'remoteMetadataRevision',
+      type: IsarType.string,
+    ),
     r'remoteServerId': PropertySchema(
-      id: 32,
+      id: 35,
       name: r'remoteServerId',
       type: IsarType.long,
     ),
     r'replaygainAlbumGain': PropertySchema(
-      id: 33,
+      id: 36,
       name: r'replaygainAlbumGain',
       type: IsarType.double,
     ),
     r'replaygainAlbumPeak': PropertySchema(
-      id: 34,
+      id: 37,
       name: r'replaygainAlbumPeak',
       type: IsarType.double,
     ),
     r'replaygainTrackGain': PropertySchema(
-      id: 35,
+      id: 38,
       name: r'replaygainTrackGain',
       type: IsarType.double,
     ),
     r'replaygainTrackPeak': PropertySchema(
-      id: 36,
+      id: 39,
       name: r'replaygainTrackPeak',
       type: IsarType.double,
     ),
-    r'ripper': PropertySchema(id: 37, name: r'ripper', type: IsarType.string),
+    r'ripper': PropertySchema(id: 40, name: r'ripper', type: IsarType.string),
     r'sampleRate': PropertySchema(
-      id: 38,
+      id: 41,
       name: r'sampleRate',
       type: IsarType.long,
     ),
     r'sourceType': PropertySchema(
-      id: 39,
+      id: 42,
       name: r'sourceType',
       type: IsarType.string,
     ),
     r'startOffsetMs': PropertySchema(
-      id: 40,
+      id: 43,
       name: r'startOffsetMs',
       type: IsarType.long,
     ),
-    r'testCrc': PropertySchema(id: 41, name: r'testCrc', type: IsarType.string),
-    r'title': PropertySchema(id: 42, name: r'title', type: IsarType.string),
+    r'testCrc': PropertySchema(id: 44, name: r'testCrc', type: IsarType.string),
+    r'title': PropertySchema(id: 45, name: r'title', type: IsarType.string),
     r'trackNumber': PropertySchema(
-      id: 43,
+      id: 46,
       name: r'trackNumber',
       type: IsarType.long,
     ),
     r'trackTotal': PropertySchema(
-      id: 44,
+      id: 47,
       name: r'trackTotal',
       type: IsarType.long,
     ),
-    r'year': PropertySchema(id: 45, name: r'year', type: IsarType.long),
+    r'year': PropertySchema(id: 48, name: r'year', type: IsarType.long),
   },
 
   estimateSize: _songEntityEstimateSize,
@@ -434,6 +449,19 @@ int _songEntityEstimateSize(
     }
   }
   {
+    final value = object.networkResourceUrl;
+    if (value != null) {
+      bytesCount += 3 + value.length * 3;
+    }
+  }
+  bytesCount += 3 + object.networkResourceUrls.length * 3;
+  {
+    for (var i = 0; i < object.networkResourceUrls.length; i++) {
+      final value = object.networkResourceUrls[i];
+      bytesCount += value.length * 3;
+    }
+  }
+  {
     final value = object.readMode;
     if (value != null) {
       bytesCount += 3 + value.length * 3;
@@ -447,6 +475,12 @@ int _songEntityEstimateSize(
   }
   {
     final value = object.remoteId;
+    if (value != null) {
+      bytesCount += 3 + value.length * 3;
+    }
+  }
+  {
+    final value = object.remoteMetadataRevision;
     if (value != null) {
       bytesCount += 3 + value.length * 3;
     }
@@ -508,23 +542,26 @@ void _songEntitySerialize(
   writer.writeDateTime(offsets[26], object.metadataLastAttempt);
   writer.writeLong(offsets[27], object.metadataVersion);
   writer.writeStringList(offsets[28], object.nativeArtists);
-  writer.writeString(offsets[29], object.readMode);
-  writer.writeString(offsets[30], object.relativeFolderPath);
-  writer.writeString(offsets[31], object.remoteId);
-  writer.writeLong(offsets[32], object.remoteServerId);
-  writer.writeDouble(offsets[33], object.replaygainAlbumGain);
-  writer.writeDouble(offsets[34], object.replaygainAlbumPeak);
-  writer.writeDouble(offsets[35], object.replaygainTrackGain);
-  writer.writeDouble(offsets[36], object.replaygainTrackPeak);
-  writer.writeString(offsets[37], object.ripper);
-  writer.writeLong(offsets[38], object.sampleRate);
-  writer.writeString(offsets[39], object.sourceType);
-  writer.writeLong(offsets[40], object.startOffsetMs);
-  writer.writeString(offsets[41], object.testCrc);
-  writer.writeString(offsets[42], object.title);
-  writer.writeLong(offsets[43], object.trackNumber);
-  writer.writeLong(offsets[44], object.trackTotal);
-  writer.writeLong(offsets[45], object.year);
+  writer.writeString(offsets[29], object.networkResourceUrl);
+  writer.writeStringList(offsets[30], object.networkResourceUrls);
+  writer.writeString(offsets[31], object.readMode);
+  writer.writeString(offsets[32], object.relativeFolderPath);
+  writer.writeString(offsets[33], object.remoteId);
+  writer.writeString(offsets[34], object.remoteMetadataRevision);
+  writer.writeLong(offsets[35], object.remoteServerId);
+  writer.writeDouble(offsets[36], object.replaygainAlbumGain);
+  writer.writeDouble(offsets[37], object.replaygainAlbumPeak);
+  writer.writeDouble(offsets[38], object.replaygainTrackGain);
+  writer.writeDouble(offsets[39], object.replaygainTrackPeak);
+  writer.writeString(offsets[40], object.ripper);
+  writer.writeLong(offsets[41], object.sampleRate);
+  writer.writeString(offsets[42], object.sourceType);
+  writer.writeLong(offsets[43], object.startOffsetMs);
+  writer.writeString(offsets[44], object.testCrc);
+  writer.writeString(offsets[45], object.title);
+  writer.writeLong(offsets[46], object.trackNumber);
+  writer.writeLong(offsets[47], object.trackTotal);
+  writer.writeLong(offsets[48], object.year);
 }
 
 SongEntity _songEntityDeserialize(
@@ -564,23 +601,26 @@ SongEntity _songEntityDeserialize(
   object.metadataLastAttempt = reader.readDateTimeOrNull(offsets[26]);
   object.metadataVersion = reader.readLong(offsets[27]);
   object.nativeArtists = reader.readStringList(offsets[28]);
-  object.readMode = reader.readStringOrNull(offsets[29]);
-  object.relativeFolderPath = reader.readStringOrNull(offsets[30]);
-  object.remoteId = reader.readStringOrNull(offsets[31]);
-  object.remoteServerId = reader.readLongOrNull(offsets[32]);
-  object.replaygainAlbumGain = reader.readDoubleOrNull(offsets[33]);
-  object.replaygainAlbumPeak = reader.readDoubleOrNull(offsets[34]);
-  object.replaygainTrackGain = reader.readDoubleOrNull(offsets[35]);
-  object.replaygainTrackPeak = reader.readDoubleOrNull(offsets[36]);
-  object.ripper = reader.readStringOrNull(offsets[37]);
-  object.sampleRate = reader.readLongOrNull(offsets[38]);
-  object.sourceType = reader.readStringOrNull(offsets[39]);
-  object.startOffsetMs = reader.readLongOrNull(offsets[40]);
-  object.testCrc = reader.readStringOrNull(offsets[41]);
-  object.title = reader.readString(offsets[42]);
-  object.trackNumber = reader.readLongOrNull(offsets[43]);
-  object.trackTotal = reader.readLongOrNull(offsets[44]);
-  object.year = reader.readLongOrNull(offsets[45]);
+  object.networkResourceUrl = reader.readStringOrNull(offsets[29]);
+  object.networkResourceUrls = reader.readStringList(offsets[30]) ?? [];
+  object.readMode = reader.readStringOrNull(offsets[31]);
+  object.relativeFolderPath = reader.readStringOrNull(offsets[32]);
+  object.remoteId = reader.readStringOrNull(offsets[33]);
+  object.remoteMetadataRevision = reader.readStringOrNull(offsets[34]);
+  object.remoteServerId = reader.readLongOrNull(offsets[35]);
+  object.replaygainAlbumGain = reader.readDoubleOrNull(offsets[36]);
+  object.replaygainAlbumPeak = reader.readDoubleOrNull(offsets[37]);
+  object.replaygainTrackGain = reader.readDoubleOrNull(offsets[38]);
+  object.replaygainTrackPeak = reader.readDoubleOrNull(offsets[39]);
+  object.ripper = reader.readStringOrNull(offsets[40]);
+  object.sampleRate = reader.readLongOrNull(offsets[41]);
+  object.sourceType = reader.readStringOrNull(offsets[42]);
+  object.startOffsetMs = reader.readLongOrNull(offsets[43]);
+  object.testCrc = reader.readStringOrNull(offsets[44]);
+  object.title = reader.readString(offsets[45]);
+  object.trackNumber = reader.readLongOrNull(offsets[46]);
+  object.trackTotal = reader.readLongOrNull(offsets[47]);
+  object.year = reader.readLongOrNull(offsets[48]);
   return object;
 }
 
@@ -652,36 +692,42 @@ P _songEntityDeserializeProp<P>(
     case 29:
       return (reader.readStringOrNull(offset)) as P;
     case 30:
-      return (reader.readStringOrNull(offset)) as P;
+      return (reader.readStringList(offset) ?? []) as P;
     case 31:
       return (reader.readStringOrNull(offset)) as P;
     case 32:
-      return (reader.readLongOrNull(offset)) as P;
+      return (reader.readStringOrNull(offset)) as P;
     case 33:
-      return (reader.readDoubleOrNull(offset)) as P;
+      return (reader.readStringOrNull(offset)) as P;
     case 34:
-      return (reader.readDoubleOrNull(offset)) as P;
+      return (reader.readStringOrNull(offset)) as P;
     case 35:
-      return (reader.readDoubleOrNull(offset)) as P;
+      return (reader.readLongOrNull(offset)) as P;
     case 36:
       return (reader.readDoubleOrNull(offset)) as P;
     case 37:
-      return (reader.readStringOrNull(offset)) as P;
+      return (reader.readDoubleOrNull(offset)) as P;
     case 38:
-      return (reader.readLongOrNull(offset)) as P;
+      return (reader.readDoubleOrNull(offset)) as P;
     case 39:
-      return (reader.readStringOrNull(offset)) as P;
+      return (reader.readDoubleOrNull(offset)) as P;
     case 40:
-      return (reader.readLongOrNull(offset)) as P;
-    case 41:
       return (reader.readStringOrNull(offset)) as P;
+    case 41:
+      return (reader.readLongOrNull(offset)) as P;
     case 42:
-      return (reader.readString(offset)) as P;
+      return (reader.readStringOrNull(offset)) as P;
     case 43:
       return (reader.readLongOrNull(offset)) as P;
     case 44:
-      return (reader.readLongOrNull(offset)) as P;
+      return (reader.readStringOrNull(offset)) as P;
     case 45:
+      return (reader.readString(offset)) as P;
+    case 46:
+      return (reader.readLongOrNull(offset)) as P;
+    case 47:
+      return (reader.readLongOrNull(offset)) as P;
+    case 48:
       return (reader.readLongOrNull(offset)) as P;
     default:
       throw IsarError('Unknown property with id $propertyId');
@@ -4848,6 +4894,386 @@ extension SongEntityQueryFilter
     });
   }
 
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  networkResourceUrlIsNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        const FilterCondition.isNull(property: r'networkResourceUrl'),
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  networkResourceUrlIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        const FilterCondition.isNotNull(property: r'networkResourceUrl'),
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  networkResourceUrlEqualTo(String? value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(
+          property: r'networkResourceUrl',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  networkResourceUrlGreaterThan(
+    String? value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'networkResourceUrl',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  networkResourceUrlLessThan(
+    String? value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'networkResourceUrl',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  networkResourceUrlBetween(
+    String? lower,
+    String? upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'networkResourceUrl',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  networkResourceUrlStartsWith(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.startsWith(
+          property: r'networkResourceUrl',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  networkResourceUrlEndsWith(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.endsWith(
+          property: r'networkResourceUrl',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  networkResourceUrlContains(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.contains(
+          property: r'networkResourceUrl',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  networkResourceUrlMatches(String pattern, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.matches(
+          property: r'networkResourceUrl',
+          wildcard: pattern,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  networkResourceUrlIsEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'networkResourceUrl', value: ''),
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  networkResourceUrlIsNotEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(property: r'networkResourceUrl', value: ''),
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  networkResourceUrlsElementEqualTo(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(
+          property: r'networkResourceUrls',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  networkResourceUrlsElementGreaterThan(
+    String value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'networkResourceUrls',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  networkResourceUrlsElementLessThan(
+    String value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'networkResourceUrls',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  networkResourceUrlsElementBetween(
+    String lower,
+    String upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'networkResourceUrls',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  networkResourceUrlsElementStartsWith(
+    String value, {
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.startsWith(
+          property: r'networkResourceUrls',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  networkResourceUrlsElementEndsWith(
+    String value, {
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.endsWith(
+          property: r'networkResourceUrls',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  networkResourceUrlsElementContains(
+    String value, {
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.contains(
+          property: r'networkResourceUrls',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  networkResourceUrlsElementMatches(
+    String pattern, {
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.matches(
+          property: r'networkResourceUrls',
+          wildcard: pattern,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  networkResourceUrlsElementIsEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'networkResourceUrls', value: ''),
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  networkResourceUrlsElementIsNotEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          property: r'networkResourceUrls',
+          value: '',
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  networkResourceUrlsLengthEqualTo(int length) {
+    return QueryBuilder.apply(this, (query) {
+      return query.listLength(
+        r'networkResourceUrls',
+        length,
+        true,
+        length,
+        true,
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  networkResourceUrlsIsEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.listLength(r'networkResourceUrls', 0, true, 0, true);
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  networkResourceUrlsIsNotEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.listLength(r'networkResourceUrls', 0, false, 999999, true);
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  networkResourceUrlsLengthLessThan(int length, {bool include = false}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.listLength(r'networkResourceUrls', 0, true, length, include);
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  networkResourceUrlsLengthGreaterThan(int length, {bool include = false}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.listLength(
+        r'networkResourceUrls',
+        length,
+        include,
+        999999,
+        true,
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  networkResourceUrlsLengthBetween(
+    int lower,
+    int upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.listLength(
+        r'networkResourceUrls',
+        lower,
+        includeLower,
+        upper,
+        includeUpper,
+      );
+    });
+  }
+
   QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition> readModeIsNull() {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(
@@ -5331,6 +5757,168 @@ extension SongEntityQueryFilter
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(
         FilterCondition.greaterThan(property: r'remoteId', value: ''),
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  remoteMetadataRevisionIsNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        const FilterCondition.isNull(property: r'remoteMetadataRevision'),
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  remoteMetadataRevisionIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        const FilterCondition.isNotNull(property: r'remoteMetadataRevision'),
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  remoteMetadataRevisionEqualTo(String? value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(
+          property: r'remoteMetadataRevision',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  remoteMetadataRevisionGreaterThan(
+    String? value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'remoteMetadataRevision',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  remoteMetadataRevisionLessThan(
+    String? value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'remoteMetadataRevision',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  remoteMetadataRevisionBetween(
+    String? lower,
+    String? upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'remoteMetadataRevision',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  remoteMetadataRevisionStartsWith(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.startsWith(
+          property: r'remoteMetadataRevision',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  remoteMetadataRevisionEndsWith(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.endsWith(
+          property: r'remoteMetadataRevision',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  remoteMetadataRevisionContains(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.contains(
+          property: r'remoteMetadataRevision',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  remoteMetadataRevisionMatches(String pattern, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.matches(
+          property: r'remoteMetadataRevision',
+          wildcard: pattern,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  remoteMetadataRevisionIsEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'remoteMetadataRevision', value: ''),
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  remoteMetadataRevisionIsNotEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          property: r'remoteMetadataRevision',
+          value: '',
+        ),
       );
     });
   }
@@ -7140,6 +7728,20 @@ extension SongEntityQuerySortBy
     });
   }
 
+  QueryBuilder<SongEntity, SongEntity, QAfterSortBy>
+  sortByNetworkResourceUrl() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'networkResourceUrl', Sort.asc);
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterSortBy>
+  sortByNetworkResourceUrlDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'networkResourceUrl', Sort.desc);
+    });
+  }
+
   QueryBuilder<SongEntity, SongEntity, QAfterSortBy> sortByReadMode() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'readMode', Sort.asc);
@@ -7175,6 +7777,20 @@ extension SongEntityQuerySortBy
   QueryBuilder<SongEntity, SongEntity, QAfterSortBy> sortByRemoteIdDesc() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'remoteId', Sort.desc);
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterSortBy>
+  sortByRemoteMetadataRevision() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'remoteMetadataRevision', Sort.asc);
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterSortBy>
+  sortByRemoteMetadataRevisionDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'remoteMetadataRevision', Sort.desc);
     });
   }
 
@@ -7716,6 +8332,20 @@ extension SongEntityQuerySortThenBy
     });
   }
 
+  QueryBuilder<SongEntity, SongEntity, QAfterSortBy>
+  thenByNetworkResourceUrl() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'networkResourceUrl', Sort.asc);
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterSortBy>
+  thenByNetworkResourceUrlDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'networkResourceUrl', Sort.desc);
+    });
+  }
+
   QueryBuilder<SongEntity, SongEntity, QAfterSortBy> thenByReadMode() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'readMode', Sort.asc);
@@ -7751,6 +8381,20 @@ extension SongEntityQuerySortThenBy
   QueryBuilder<SongEntity, SongEntity, QAfterSortBy> thenByRemoteIdDesc() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'remoteId', Sort.desc);
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterSortBy>
+  thenByRemoteMetadataRevision() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'remoteMetadataRevision', Sort.asc);
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterSortBy>
+  thenByRemoteMetadataRevisionDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'remoteMetadataRevision', Sort.desc);
     });
   }
 
@@ -8135,6 +8779,24 @@ extension SongEntityQueryWhereDistinct
     });
   }
 
+  QueryBuilder<SongEntity, SongEntity, QDistinct> distinctByNetworkResourceUrl({
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(
+        r'networkResourceUrl',
+        caseSensitive: caseSensitive,
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QDistinct>
+  distinctByNetworkResourceUrls() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'networkResourceUrls');
+    });
+  }
+
   QueryBuilder<SongEntity, SongEntity, QDistinct> distinctByReadMode({
     bool caseSensitive = true,
   }) {
@@ -8159,6 +8821,16 @@ extension SongEntityQueryWhereDistinct
   }) {
     return QueryBuilder.apply(this, (query) {
       return query.addDistinctBy(r'remoteId', caseSensitive: caseSensitive);
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QDistinct>
+  distinctByRemoteMetadataRevision({bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(
+        r'remoteMetadataRevision',
+        caseSensitive: caseSensitive,
+      );
     });
   }
 
@@ -8445,6 +9117,20 @@ extension SongEntityQueryProperty
     });
   }
 
+  QueryBuilder<SongEntity, String?, QQueryOperations>
+  networkResourceUrlProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'networkResourceUrl');
+    });
+  }
+
+  QueryBuilder<SongEntity, List<String>, QQueryOperations>
+  networkResourceUrlsProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'networkResourceUrls');
+    });
+  }
+
   QueryBuilder<SongEntity, String?, QQueryOperations> readModeProperty() {
     return QueryBuilder.apply(this, (query) {
       return query.addPropertyName(r'readMode');
@@ -8461,6 +9147,13 @@ extension SongEntityQueryProperty
   QueryBuilder<SongEntity, String?, QQueryOperations> remoteIdProperty() {
     return QueryBuilder.apply(this, (query) {
       return query.addPropertyName(r'remoteId');
+    });
+  }
+
+  QueryBuilder<SongEntity, String?, QQueryOperations>
+  remoteMetadataRevisionProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'remoteMetadataRevision');
     });
   }
 
