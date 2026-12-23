@@ -7,7 +7,18 @@ import '../frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `apply_tag_fields`, `id3_text_frame`, `join_tag_values`, `read_dsd_id3_tag`, `read_lyrics`, `tag_read_result_from_id3`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `fmt`, `fmt`, `fmt`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `fmt`, `fmt`, `fmt`, `fmt`
+
+/// Parse tags from a bounded byte prefix already fetched from a remote file.
+/// Formats whose headers/tags require a tail region simply return an error and
+/// keep their path-derived metadata until a full original is cached/downloaded.
+Future<RemoteTagReadResult> readTagsFromBytes({
+  required List<int> data,
+  required String extension_,
+}) => RustLib.instance.api.crateApiMetadataEditorReadTagsFromBytes(
+  data: data,
+  extension_: extension_,
+);
 
 Future<TagReadResult> readTags({required String path}) =>
     RustLib.instance.api.crateApiMetadataEditorReadTags(path: path);
@@ -29,6 +40,67 @@ Future<TagWriteResult> writeTagsToTemp({
   fields: fields,
   tempDir: tempDir,
 );
+
+/// Bounded remote metadata probe result. Audio properties are included because
+/// NAS listings often contain no tags beyond filename/size/mtime.
+class RemoteTagReadResult {
+  final String? title;
+  final String? artist;
+  final String? album;
+  final String? albumArtist;
+  final String? genre;
+  final int? year;
+  final int? trackNumber;
+  final int? discNumber;
+  final int? sampleRate;
+  final int? bitDepth;
+  final BigInt? durationMs;
+
+  const RemoteTagReadResult({
+    this.title,
+    this.artist,
+    this.album,
+    this.albumArtist,
+    this.genre,
+    this.year,
+    this.trackNumber,
+    this.discNumber,
+    this.sampleRate,
+    this.bitDepth,
+    this.durationMs,
+  });
+
+  @override
+  int get hashCode =>
+      title.hashCode ^
+      artist.hashCode ^
+      album.hashCode ^
+      albumArtist.hashCode ^
+      genre.hashCode ^
+      year.hashCode ^
+      trackNumber.hashCode ^
+      discNumber.hashCode ^
+      sampleRate.hashCode ^
+      bitDepth.hashCode ^
+      durationMs.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is RemoteTagReadResult &&
+          runtimeType == other.runtimeType &&
+          title == other.title &&
+          artist == other.artist &&
+          album == other.album &&
+          albumArtist == other.albumArtist &&
+          genre == other.genre &&
+          year == other.year &&
+          trackNumber == other.trackNumber &&
+          discNumber == other.discNumber &&
+          sampleRate == other.sampleRate &&
+          bitDepth == other.bitDepth &&
+          durationMs == other.durationMs;
+}
 
 class TagEditFields {
   final String? title;
