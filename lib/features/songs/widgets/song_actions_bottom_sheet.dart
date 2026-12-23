@@ -19,7 +19,6 @@ import 'package:flick/models/song.dart';
 import 'package:flick/providers/providers.dart';
 import 'package:flick/services/music_folder_service.dart';
 import 'package:flick/services/offline_download_manager.dart';
-import 'package:flick/services/offline_download_repository.dart';
 import 'package:flick/services/player_service.dart';
 import 'package:flick/widgets/common/cached_image_widget.dart';
 import 'package:flick/widgets/common/glass_bottom_sheet.dart';
@@ -239,88 +238,98 @@ class SongActionsBottomSheet extends ConsumerWidget {
     Song song,
   ) {
     final l10n = context.l10n.englishForFilipino;
-    return FutureBuilder(
-      future: OfflineDownloadRepository().getByTrack(
-        song.remoteServerId!,
-        song.remoteId!,
-      ),
-      builder: (context, snapshot) {
-        final row = snapshot.data;
-        final saved = row != null || song.localDownloadPath != null;
-        final status = row == null
-            ? (song.hasPermanentDownload
-                  ? (song.downloadAvailable
-                        ? l10n.offlineAvailable
-                        : l10n.offlineStorageUnavailable)
-                  : null)
-            : !row.available
-            ? l10n.offlineStorageUnavailable
-            : row.sourceMissing
-            ? l10n.offlineServerCopyMissing
-            : row.updateAvailable
-            ? l10n.offlineUpdateAvailable
-            : l10n.offlineAvailable;
-        return ListenableBuilder(
-          listenable: OfflineDownloadManager.instance,
-          builder: (context, _) {
-            final active = OfflineDownloadManager.instance.progressForSong(
-              song.id,
-            );
-            final activeSubtitle = active == null
-                ? null
-                : formatDownloadProgressText(
-                    receivedBytes: active.receivedBytes,
-                    totalBytes: active.totalBytes,
-                  );
-            return Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                _buildActionTile(
-                  context: context,
-                  icon: LucideIcons.download,
-                  label: l10n.downloadForOffline,
-                  subtitle: activeSubtitle ?? status,
-                  onTap: () async {
-                    Navigator.pop(context);
-                    await OfflineDownloadManager.instance.enqueueTrack(song);
-                    if (rootContext.mounted) {
-                      ScaffoldMessenger.of(rootContext).showFlickSnackBar(
-                        SnackBar(content: Text(l10n.downloadQueued)),
-                      );
-                    }
-                  },
-                ),
-                if (saved)
-                  _buildActionTile(
-                    context: context,
-                    icon: LucideIcons.trash2,
-                    label: l10n.removeDownload,
-                    onTap: () async {
-                      final confirmed = await FlickDialogs.confirm(
-                        context,
-                        title: l10n.removeDownloadConfirmTitle,
-                        message: l10n.removeDownloadConfirmBody,
-                        confirmLabel: l10n.removeDownload,
-                        destructive: true,
-                      );
-                      if (confirmed != true || !context.mounted) return;
-                      Navigator.pop(context);
-                      await OfflineDownloadManager.instance.removeTrackDownload(
-                        song,
-                      );
-                      ref.invalidate(songsProvider);
-                      if (rootContext.mounted) {
-                        ScaffoldMessenger.of(rootContext).showFlickSnackBar(
-                          SnackBar(content: Text(l10n.downloadRemoved)),
-                        );
-                      }
-                    },
-                  ),
-              ],
-            );
+    final key = offlineKeyForSong(song);
+    if (key == null) return const SizedBox.shrink();
+    final rowInfo = ref.watch(
+      offlineDownloadRowsProvider.select((async) {
+        final row = async.value?[key];
+        return row == null
+            ? null
+            : (row.available, row.sourceMissing, row.updateAvailable);
+      }),
+    );
+    final jobInfo = ref.watch(
+      offlineDownloadJobsProvider.select((async) {
+        final job = async.value?[key];
+        return job == null
+            ? null
+            : (job.status, job.receivedBytes, job.totalBytes);
+      }),
+    );
+    final progressInfo = ref.watch(
+      offlineDownloadProgressProvider.select((map) {
+        final active = map[key];
+        return active == null
+            ? null
+            : (active.status, active.receivedBytes, active.totalBytes);
+      }),
+    );
+    final saved = rowInfo != null || song.localDownloadPath != null;
+    final status = rowInfo == null
+        ? (song.hasPermanentDownload
+              ? (song.downloadAvailable
+                    ? l10n.offlineAvailable
+                    : l10n.offlineStorageUnavailable)
+              : null)
+        : !rowInfo.$1
+        ? l10n.offlineStorageUnavailable
+        : rowInfo.$2
+        ? l10n.offlineServerCopyMissing
+        : rowInfo.$3
+        ? l10n.offlineUpdateAvailable
+        : l10n.offlineAvailable;
+    final active = jobInfo?.$1 == 'running'
+        ? (progressInfo ?? ('running', jobInfo!.$2, jobInfo.$3))
+        : null;
+    final activeSubtitle = active == null
+        ? null
+        : formatDownloadProgressText(
+            receivedBytes: active.$2,
+            totalBytes: active.$3,
+          );
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _buildActionTile(
+          context: context,
+          icon: LucideIcons.download,
+          label: l10n.downloadForOffline,
+          subtitle: activeSubtitle ?? status,
+          onTap: () async {
+            Navigator.pop(context);
+            await OfflineDownloadManager.instance.enqueueTrack(song);
+            if (rootContext.mounted) {
+              ScaffoldMessenger.of(
+                rootContext,
+              ).showFlickSnackBar(SnackBar(content: Text(l10n.downloadQueued)));
+            }
           },
-        );
-      },
+        ),
+        if (saved)
+          _buildActionTile(
+            context: context,
+            icon: LucideIcons.trash2,
+            label: l10n.removeDownload,
+            onTap: () async {
+              final confirmed = await FlickDialogs.confirm(
+                context,
+                title: l10n.removeDownloadConfirmTitle,
+                message: l10n.removeDownloadConfirmBody,
+                confirmLabel: l10n.removeDownload,
+                destructive: true,
+              );
+              if (confirmed != true || !context.mounted) return;
+              Navigator.pop(context);
+              await OfflineDownloadManager.instance.removeTrackDownload(song);
+              ref.invalidate(songsProvider);
+              if (rootContext.mounted) {
+                ScaffoldMessenger.of(rootContext).showFlickSnackBar(
+                  SnackBar(content: Text(l10n.downloadRemoved)),
+                );
+              }
+            },
+          ),
+      ],
     );
   }
 

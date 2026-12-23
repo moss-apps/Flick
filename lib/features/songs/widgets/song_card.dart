@@ -14,6 +14,7 @@ import 'package:flick/services/album_art_service.dart';
 import 'package:flick/services/color_extraction_service.dart';
 import 'package:flick/widgets/common/cached_image_widget.dart';
 import 'package:flick/widgets/common/flick_artwork_placeholder.dart';
+import 'package:flick/widgets/common/offline_download_badge.dart';
 import 'package:flick/l10n/l10n.dart';
 
 /// Song card widget for displaying in the orbit scroll.
@@ -430,17 +431,30 @@ class _SongCardState extends State<SongCard> {
                               ),
                             ),
                             const SizedBox(height: 2),
-                            Text(
-                              widget.song.artist,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontFamily: 'GoogleSansFlex',
-                                fontFamilyFallback: AppTheme.fontFamilyFallback,
-                                fontSize: 12,
-                                height: 1.2,
-                                color: AppColors.textSecondary,
-                              ),
+                            Row(
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    widget.song.artist,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontFamily: 'GoogleSansFlex',
+                                      fontFamilyFallback:
+                                          AppTheme.fontFamilyFallback,
+                                      fontSize: 12,
+                                      height: 1.2,
+                                      color: AppColors.textSecondary,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 4),
+                                OfflineDownloadBadge(
+                                  song: widget.song,
+                                  iconSize: 12,
+                                  onDarkBackground: true,
+                                ),
+                              ],
                             ),
                           ],
                         ),
@@ -827,15 +841,27 @@ class _SongCardState extends State<SongCard> {
       children: [
         _buildFocusTitle(context, focusProgress),
         const SizedBox(height: AppConstants.spacingXxs),
-        Text(
-          widget.song.artist,
-          style: const TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w400,
-            color: Colors.white70,
-          ),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
+        Row(
+          children: [
+            Flexible(
+              child: Text(
+                widget.song.artist,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w400,
+                  color: Colors.white70,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            const SizedBox(width: 4),
+            OfflineDownloadBadge(
+              song: widget.song,
+              iconSize: 12,
+              onDarkBackground: true,
+            ),
+          ],
         ),
         const SizedBox(height: AppConstants.spacingXs),
         LayoutBuilder(
