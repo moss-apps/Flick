@@ -125,10 +125,12 @@ class NetworkSyncRunner {
         checkpoint.complete;
     final scope = await _repository.getScopeEntity(serverId);
     final pendingScope = scope?.hasPendingScope ?? false;
-    final targetIsEntire = pendingScope
+    final applyPendingScope =
+        pendingScope && requestedMode != NetworkSyncMode.playlistsOnly;
+    final targetIsEntire = applyPendingScope
         ? scope!.pendingIsEntire
         : (scope?.activeIsEntire ?? true);
-    final targetRootIds = pendingScope
+    final targetRootIds = applyPendingScope
         ? scope!.pendingRootIds
         : (scope?.activeRootIds ?? const <String>[]);
     final effectiveMode = switch (requestedMode) {

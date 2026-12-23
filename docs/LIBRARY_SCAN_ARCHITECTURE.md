@@ -236,9 +236,13 @@ Both share `_scanFolderAndroid`'s prefix: traverse → diff → compute new/modi
 
 **Instant (`_scanFolderAndroidInstant`, `deferMetadata: true`)** — normal scans: placeholder `SongEntity` per new URI (title from filename, `durationMs = 0`, `metadataComplete = false`), size-only ignore filter, batch-upsert for immediate visibility, then detached enrichment + playlist sync.
 
+**Mixed libraries with CUE sheets** — a resolved CUE sheet no longer disables instant import for the whole folder. Ordinary audio files are committed immediately and enriched in the background; only CUE-referenced source files wait for foreground metadata so their sheet titles, offsets, durations and rip-log fields are built accurately. Existing raw rows are replaced by CUE tracks in one Isar transaction. Unchanged/deep scans keep the accurate path.
+
 **Enrichment (`_enrichSafMetadataInBackground`)** — real tags via `MediaMetadataRetriever` in chunks; full ignore filter (deletes too-short entries); technical fields (`durationMs`/`bitrate`/`bitDepth`/`sampleRate`/`metadataComplete`) always refreshed; text fields refreshed only if `!hasLocalEdits`.
 
 **Accurate (`_scanFolderAndroid`, `deferMetadata: false`)** — deep scans: foreground `MediaMetadataRetriever` loop before returning, so CUE splitting and duration filtering complete up front.
+
+**Progress** — SAF progress totals count audio files, excluding CUE/log sidecars. `ScanProgress` reports `availableTracks` separately from `filesProcessed`, plus foreground `metadataProcessed`/`metadataTotal`, `cueTrackCount` and background enrichment progress so a mixed library does not show sidecar parsing as stalled song progress.
 
 ### Folder-path recording (`SongEntity.relativeFolderPath`)
 
@@ -294,7 +298,7 @@ Surfaces: `_RootFolderCard` (`folders_screen.dart`), `_buildFolderItem` (`librar
 
 - **Progressive progress model** — `ScanProgress` distinguishes tracks already available to browse/play (`availableTracks`) from optional background enrichment (`enrichmentRunning`, `enrichmentCompleted`, `enrichmentTotal`) and carries typed stage/outcome values plus structured `ScanIssue`s. MediaStore discovery reports an unknown total while pages commit instead of showing a misleading 100%.
 - **Non-blocking completion and rollback** — with the default `Progressive scan results` setting (`library_scan_progressive_completion`), a scan session ends as soon as foreground discovery/metadata commits finish and reports that artwork/metadata enrichment continues in the background. Turning the setting off restores the legacy foreground-waits-for-artwork flow.
-- **Recovery and safe writes** — all-folder scans persist a durable `ScanRecoveryCheckpoint` (mode, tracks available, folder progress, last folder) and offer explicit Resume/Dismiss in Library Settings after interruption rather than auto-starting on launch. Single-folder imports keep their interrupted-import checkpoint. CUE sidecar replacement deletes the raw row and upserts derived CUE tracks in a single Isar transaction.
+- **Recovery and safe writes** — all-folder scans persist a durable `ScanRecoveryCheckpoint` (mode, tracks available, folder progress, last folder) and offer explicit Resume/Dismiss in Library Settings after interruption rather than auto-starting on launch. Single-folder imports keep their interrupted-import checkpoint. CUE sidecar replacement deletes the raw row and upserts derived CUE tracks in a single Isar transaction. Re-selecting a saved folder after Android restores preferences without the excluded Isar database refreshes its SAF grant and recreates the missing folder row without clearing existing rows, song counts, scan metadata or per-folder Deep Scan overrides; the unavailable import state labels this action "Restore folder access".
 - **Actionable errors** — `classifyScanIssue` maps permission, storage, incomplete-discovery, and unknown failures to localized actionable copy shown in the settings overlay, floating card, import panel, and onboarding surfaces. Detached tasks retain cancellation/token guards and only complete scans can authorize deletion or pruning.
 - **Device validation pending** — the Phase 6 acceptance matrix (fresh 53k import, unchanged rescan, delta tracks, kill/relaunch recovery, microSD removal, permission revocation, mixed formats/CUE/artwork, metadata conflicts, playback during scan, both flavors) still requires hardware runs and comparison against Phase 0 baselines.
 

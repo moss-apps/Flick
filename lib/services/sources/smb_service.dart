@@ -18,6 +18,7 @@ import '../network_sync/network_sync_models.dart';
 import '../../src/rust/api/smb_api.dart';
 import 'network_credential_store.dart';
 import 'network_browse.dart';
+import 'network_server_capabilities.dart';
 import 'network_source_service.dart';
 import 'smb_failure.dart';
 import 'package:flick/l10n/english_l10n.dart';
@@ -81,7 +82,11 @@ typedef SmbDirectoryLister =
       required String pass,
     });
 
-class SmbService implements NetworkSourceService, NetworkBrowseService {
+class SmbService
+    implements
+        NetworkSourceService,
+        NetworkBrowseService,
+        NetworkCapabilityProvider {
   SmbService._({
     SongRepository? songRepository,
     NetworkCacheService? networkCache,
@@ -296,6 +301,20 @@ class SmbService implements NetworkSourceService, NetworkBrowseService {
   // --- ping ---------------------------------------------------------------
 
   @override
+  Future<NetworkServerCapabilities> capabilities(
+    NetworkServerEntity server,
+  ) async => const NetworkServerCapabilities(
+    serverType: 'SMB',
+    playlists: NetworkCapabilityState.unsupported,
+    editablePlaylists: NetworkCapabilityState.unsupported,
+    favorites: NetworkCapabilityState.unsupported,
+    playbackReporting: NetworkCapabilityState.unsupported,
+    rangeRequests: NetworkCapabilityState.supported,
+    metadataExtraction: NetworkCapabilityState.supported,
+    differentialSync: NetworkCapabilityState.unsupported,
+  );
+
+  @override
   Future<bool> ping(NetworkServerEntity server) async {
     _lastPingError = null;
     final clock = Stopwatch()..start();
@@ -428,6 +447,28 @@ class SmbService implements NetworkSourceService, NetworkBrowseService {
       user: server.username ?? '',
       pass: await _password(server),
     );
+  }
+
+  /// Positioned read for bounded remote metadata extraction.
+  Future<List<int>> readRange(
+    NetworkServerEntity server,
+    String remoteId, {
+    int offset = 0,
+    int length = 512 * 1024,
+  }) async {
+    if (offset < 0 || length <= 0) return const [];
+    final s = _parseServer(server);
+    final bytes = await smbReadRange(
+      host: s.host,
+      port: s.port,
+      share: s.share,
+      path: remoteId,
+      user: server.username ?? '',
+      pass: await _password(server),
+      offset: BigInt.from(offset),
+      length: BigInt.from(length),
+    );
+    return bytes;
   }
 
   @override
@@ -861,7 +902,7 @@ class SmbService implements NetworkSourceService, NetworkBrowseService {
             artist: artist,
             coverPath: coverPath,
           ),
-          revision: 'size:$size',
+          revision: 'size:$size:mtime:${e.modifiedMs ?? ''}',
           rootId: rootId,
         ),
       );

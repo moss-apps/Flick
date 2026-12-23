@@ -867,6 +867,8 @@ class PlayerService {
   // State Notifiers
   final ValueNotifier<Song?> currentSongNotifier = _MutableValueNotifier(null);
   final ValueNotifier<bool> isPlayingNotifier = ValueNotifier(false);
+  final ValueNotifier<int> trackCompletionNotifier = ValueNotifier(0);
+  final ValueNotifier<int> trackRestartNotifier = ValueNotifier(0);
   final ValueNotifier<Duration> positionNotifier = ValueNotifier(Duration.zero);
   final ValueNotifier<Duration> durationNotifier = ValueNotifier(Duration.zero);
   final ValueNotifier<Duration> bufferedPositionNotifier = ValueNotifier(
@@ -2028,7 +2030,9 @@ class PlayerService {
         id: song.id,
         title: nextTitle,
         artist: nextArtist,
-        nativeArtists: nextArtist == song.artist ? song.nativeArtists : const [],
+        nativeArtists: nextArtist == song.artist
+            ? song.nativeArtists
+            : const [],
         albumArt: song.albumArt,
         duration: song.duration,
         fileType: song.fileType,
@@ -2735,6 +2739,11 @@ class PlayerService {
       if (_usingRustBackend) return;
       unawaited(_onSongFinished());
     };
+    engine.onTrackRepeated = () {
+      if (_usingRustBackend) return;
+      trackCompletionNotifier.value++;
+      trackRestartNotifier.value++;
+    };
     _androidEngine = engine;
     return engine;
   }
@@ -2842,11 +2851,7 @@ class PlayerService {
       } else {
         final pcmRate = Song.dsdToPcmRate(rawRate);
         if (pcmRate == null) return null;
-        return Uac2AudioFormat(
-          sampleRate: pcmRate,
-          bitDepth: 32,
-          channels: 2,
-        );
+        return Uac2AudioFormat(sampleRate: pcmRate, bitDepth: 32, channels: 2);
       }
     }
 
@@ -5281,6 +5286,7 @@ class PlayerService {
 
     if (loopModeNotifier.value == LoopMode.stopAfterCurrent) {
       _debugLog('_onSongFinished: stopAfterCurrent, pausing');
+      trackCompletionNotifier.value++;
       await _pauseInternal();
       await _seekInternal(Duration.zero);
       // Paused checkpoints no longer refresh this; persist the rewind
@@ -5293,7 +5299,8 @@ class PlayerService {
       final songToReplay = currentSongNotifier.value ?? _songAtCurrentIndex();
       if (songToReplay != null) {
         _debugLog('_onSongFinished: LoopMode.one, replaying current song');
-        await _playInternal(songToReplay);
+        trackCompletionNotifier.value++;
+        await _playInternal(songToReplay, restartingCompletedTrack: true);
       }
     } else {
       _debugLog('_onSongFinished: Calling next()');
@@ -5358,6 +5365,7 @@ class PlayerService {
     if (_playlist.isEmpty) return;
 
     if (loopModeNotifier.value == LoopMode.stopAfterCurrent) {
+      trackCompletionNotifier.value++;
       await _pauseInternal();
       await _seekInternal(Duration.zero);
       await _savePosition(position: Duration.zero);
@@ -7038,6 +7046,7 @@ class PlayerService {
     List<Song>? playlist,
     bool atCurrentIndex = false,
     bool propagateErrors = false,
+    bool restartingCompletedTrack = false,
   }) async {
     await _requireLocalPlayback();
     // Non-blocking heads-up for experimental resolutions that start without a
@@ -7132,6 +7141,7 @@ class PlayerService {
         await _runWithSuppressedSequenceStateUpdates(() async {
           await _playbackManager.playTrack(song);
         });
+        if (restartingCompletedTrack) trackRestartNotifier.value++;
         if (!_usingRustBackend) {
           unawaited(_applyReplayGainForSystemTier(song));
         }
@@ -9693,6 +9703,8 @@ class PlayerService {
 
     currentSongNotifier.dispose();
     isPlayingNotifier.dispose();
+    trackCompletionNotifier.dispose();
+    trackRestartNotifier.dispose();
     positionNotifier.dispose();
     durationNotifier.dispose();
     bufferedPositionNotifier.dispose();

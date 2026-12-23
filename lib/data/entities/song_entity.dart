@@ -172,4 +172,16 @@ class SongEntity {
   /// Artist tag values read from the file. Null means they have not been read;
   /// an empty list means there are no values or the artist was edited locally.
   List<String>? nativeArtists;
+
+  /// Preferred remote stream location for protocols whose stable track id is
+  /// not itself a URL (currently UPnP/DLNA).
+  String? networkResourceUrl;
+
+  /// Ordered original-quality fallback locations for the current track.
+  List<String> networkResourceUrls = [];
+
+  /// Content revision whose remote tags were already read and applied. A later
+  /// listing with the same revision must not overwrite those tags with
+  /// path-derived placeholders.
+  String? remoteMetadataRevision;
 }

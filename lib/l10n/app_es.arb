@@ -13419,5 +13419,75 @@
   "downloadInProgress": "Descargando copia sin conexión",
   "librarySourceDownloaded": "Descargado",
   "internalStorage": "Almacenamiento interno",
-  "sdCardStorage": "Tarjeta SD"
+  "sdCardStorage": "Tarjeta SD",
+  "serverIntegration": "Integración del servidor",
+  "syncFavorites": "Sincronizar favoritos",
+  "syncFavoritesSubtitle": "Mantén tus favoritos sincronizados con este servidor. Desactivado de forma predeterminada.",
+  "reportPlayback": "Informar reproducción",
+  "reportPlaybackSubtitle": "Comparte lo que estás escuchando y tu actividad con este servidor. Desactivado de forma predeterminada.",
+  "fullRescan": "Reexploración completa",
+  "fullRescanSubtitle": "Reconstruir el inventario de la biblioteca de este servidor",
+  "metadataEnrichment": "Enriquecimiento de metadatos",
+  "metadataEnrichmentSubtitle": "Lee prefijos limitados de archivos después del listado para completar etiquetas y datos de audio. Desactivado de forma predeterminada.",
+  "upnpResourceUnavailable": "Recurso UPnP no disponible",
+  "saveLocalCopy": "Guardar copia local",
+  "reloadFromServer": "Recargar desde el servidor",
+  "reloadedPlaylistFromServer": "Lista recargada desde el servidor.",
+  "couldNotReloadPlaylist": "No se pudo recargar la lista.",
+  "playlistSavedLocally": "Se guardó una copia local en tus listas.",
+  "playlistChangedReorder": "La lista cambió en el servidor. No se guardó el nuevo orden.",
+  "playlistChangedRemove": "La lista cambió en el servidor. No se eliminó la canción.",
+  "couldNotReorderPlaylist": "No se pudo reordenar la lista.",
+  "couldNotRemoveSong": "No se pudo eliminar la canción.",
+  "couldNotDeletePlaylist": "No se pudo eliminar la lista de reproducción.",
+  "downloadCompleteTitle": "Descarga completada",
+  "downloadCompleteBody": "{title} está disponible sin conexión",
+  "@downloadCompleteBody": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadsCompleteTitle": "Descargas completadas",
+  "downloadsCompleteBody": "{count, plural, =1{{count} pista está disponible sin conexión} other{{count} pistas están disponibles sin conexión}}",
+  "@downloadsCompleteBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "downloadsFinishedTitle": "Descargas finalizadas",
+  "downloadsFinishedBody": "{completed} descargadas, {failed} fallidas",
+  "@downloadsFinishedBody": {
+    "placeholders": {
+      "completed": {
+        "type": "int"
+      },
+      "failed": {
+        "type": "int"
+      }
+    }
+  },
+  "restoreFolderAccess": "Restaurar acceso a la carpeta",
+  "scanMetadataProgress": "{processed} de {total} archivos de metadatos",
+  "scanCueTracksFound": "{count} pistas CUE",
+  "@scanMetadataProgress": {
+    "placeholders": {
+      "processed": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "@scanCueTracksFound": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

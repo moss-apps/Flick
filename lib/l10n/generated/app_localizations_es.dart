@@ -4011,6 +4011,37 @@ class AppLocalizationsEs extends AppLocalizations {
   String get favorites => 'Favoritos';
 
   @override
+  String get serverIntegration => 'Integración del servidor';
+
+  @override
+  String get syncFavorites => 'Sincronizar favoritos';
+
+  @override
+  String get syncFavoritesSubtitle =>
+      'Mantén tus favoritos sincronizados con este servidor. Desactivado de forma predeterminada.';
+
+  @override
+  String get reportPlayback => 'Informar reproducción';
+
+  @override
+  String get reportPlaybackSubtitle =>
+      'Comparte lo que estás escuchando y tu actividad con este servidor. Desactivado de forma predeterminada.';
+
+  @override
+  String get fullRescan => 'Reexploración completa';
+
+  @override
+  String get fullRescanSubtitle =>
+      'Reconstruir el inventario de la biblioteca de este servidor';
+
+  @override
+  String get metadataEnrichment => 'Enriquecimiento de metadatos';
+
+  @override
+  String get metadataEnrichmentSubtitle =>
+      'Lee prefijos limitados de archivos después del listado para completar etiquetas y datos de audio. Desactivado de forma predeterminada.';
+
+  @override
   String get favoritesYouHaveNotRevisitedLately =>
       'Favoritos que hace tiempo no vuelves a escuchar';
 
@@ -11984,4 +12015,83 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get sdCardStorage => 'Tarjeta SD';
+
+  @override
+  String get upnpResourceUnavailable => 'Recurso UPnP no disponible';
+
+  @override
+  String get saveLocalCopy => 'Guardar copia local';
+
+  @override
+  String get reloadFromServer => 'Recargar desde el servidor';
+
+  @override
+  String get reloadedPlaylistFromServer => 'Lista recargada desde el servidor.';
+
+  @override
+  String get couldNotReloadPlaylist => 'No se pudo recargar la lista.';
+
+  @override
+  String get playlistSavedLocally => 'Se guardó una copia local en tus listas.';
+
+  @override
+  String get playlistChangedReorder =>
+      'La lista cambió en el servidor. No se guardó el nuevo orden.';
+
+  @override
+  String get playlistChangedRemove =>
+      'La lista cambió en el servidor. No se eliminó la canción.';
+
+  @override
+  String get couldNotReorderPlaylist => 'No se pudo reordenar la lista.';
+
+  @override
+  String get couldNotRemoveSong => 'No se pudo eliminar la canción.';
+
+  @override
+  String get couldNotDeletePlaylist =>
+      'No se pudo eliminar la lista de reproducción.';
+
+  @override
+  String get downloadCompleteTitle => 'Descarga completada';
+
+  @override
+  String downloadCompleteBody(String title) {
+    return '$title está disponible sin conexión';
+  }
+
+  @override
+  String get downloadsCompleteTitle => 'Descargas completadas';
+
+  @override
+  String downloadsCompleteBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count pistas están disponibles sin conexión',
+      one: '$count pista está disponible sin conexión',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get downloadsFinishedTitle => 'Descargas finalizadas';
+
+  @override
+  String downloadsFinishedBody(int completed, int failed) {
+    return '$completed descargadas, $failed fallidas';
+  }
+
+  @override
+  String get restoreFolderAccess => 'Restaurar acceso a la carpeta';
+
+  @override
+  String scanMetadataProgress(int processed, int total) {
+    return '$processed de $total archivos de metadatos';
+  }
+
+  @override
+  String scanCueTracksFound(int count) {
+    return '$count pistas CUE';
+  }
 }

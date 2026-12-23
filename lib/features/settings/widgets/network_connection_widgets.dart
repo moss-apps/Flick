@@ -129,3 +129,14 @@ String formatNetworkBytes(int bytes) {
   }
   return l10n.gb((bytes / (1024 * 1024 * 1024)).toStringAsFixed(2));
 }
+
+String formatDownloadProgressText({
+  required int receivedBytes,
+  required int totalBytes,
+}) {
+  if (totalBytes <= 0) return l10n.downloadInProgress;
+  final received = receivedBytes.clamp(0, totalBytes);
+  final percent = (received * 100) ~/ totalBytes;
+  return '${l10n.downloadInProgress} · $percent% · '
+      '${formatNetworkBytes(received)} / ${formatNetworkBytes(totalBytes)}';
+}

@@ -19,6 +19,21 @@ prints a warning when an ID is set without the AAR. Use
 [`DISCORD_RICH_PRESENCE.md`](DISCORD_RICH_PRESENCE.md) for setup and
 troubleshooting.
 
+## Installing a local release safely
+
+`flutter run --release` delegates to Flutter's device installer, which may
+uninstall an existing app and retry if an APK fails validation. That clears
+app data and can restore an older backup. Prefer the guarded installer:
+
+```bash
+tool/install_release.sh <device-serial> [full|play]
+```
+
+It builds the arm64 release, checks ZIP integrity, required DEX/native entries,
+signature and package/version compatibility, then installs only with
+`adb install -r`. It never uninstalls, refuses downgrades, and preserves a copy
+of the failed APK plus diagnostics under `build/install-diagnostics/`.
+
 ## Google Play
 
 ```bash

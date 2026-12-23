@@ -74,8 +74,15 @@ class MusicFolderImportPanel extends ConsumerWidget {
       MusicFolderImportStatus.busy => l10n.musicImportBusy,
       MusicFolderImportStatus.interrupted => l10n.musicImportInterrupted,
     };
+    final permissionLost =
+        state.status == MusicFolderImportStatus.unavailable &&
+        (state.issue?.kind == ScanIssueKind.permission ||
+            state.progress?.primaryIssue?.kind == ScanIssueKind.permission ||
+            state.scanProgress?.primaryIssue?.kind ==
+                ScanIssueKind.permission);
     final canRetry =
         state.folderUri != null &&
+        !permissionLost &&
         {
           MusicFolderImportStatus.failed,
           MusicFolderImportStatus.unavailable,
@@ -142,6 +149,15 @@ class MusicFolderImportPanel extends ConsumerWidget {
                         )
                       : l10n.scanTracksAvailable(progress.availableTracks!),
                 ),
+              if (progress.metadataTotal != null && progress.metadataTotal! > 0)
+                Text(
+                  l10n.scanMetadataProgress(
+                    progress.metadataProcessed ?? 0,
+                    progress.metadataTotal!,
+                  ),
+                ),
+              if (progress.cueTrackCount != null && progress.cueTrackCount! > 0)
+                Text(l10n.scanCueTracksFound(progress.cueTrackCount!)),
             ],
           ],
           if (showActions) ...[
@@ -186,9 +202,12 @@ class MusicFolderImportPanel extends ConsumerWidget {
                         const SizedBox(width: 8),
                         Flexible(
                           child: Text(
-                            state.status == MusicFolderImportStatus.empty ||
-                                    state.status ==
-                                        MusicFolderImportStatus.imported
+                            state.status == MusicFolderImportStatus.unavailable
+                                ? l10n.restoreFolderAccess
+                                : state.status ==
+                                          MusicFolderImportStatus.empty ||
+                                      state.status ==
+                                          MusicFolderImportStatus.imported
                                 ? l10n.musicImportChooseAnother
                                 : l10n.musicImportChooseFolder,
                           ),

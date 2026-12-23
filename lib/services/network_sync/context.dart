@@ -5,9 +5,8 @@ import './failure.dart';
 import './network_sync_models.dart';
 import './retry_policy.dart';
 
-typedef NetworkSyncWriteSongs = Future<void> Function(
-  List<NetworkSongObservation> observations,
-);
+typedef NetworkSyncWriteSongs =
+    Future<void> Function(List<NetworkSongObservation> observations);
 typedef NetworkSyncCheckCancelled = Future<void> Function();
 typedef NetworkSyncOnProgress = void Function(NetworkSyncProgressUpdate update);
 
@@ -37,8 +36,7 @@ class NetworkSyncContext {
     Future<void> Function()? finishDirect,
     NetworkSyncRetryPolicy? retryPolicy,
     Future<bool> Function()? hasUnobservedExistingSongsCallback,
-  }) : _hasUnobservedExistingSongsCallback =
-           hasUnobservedExistingSongsCallback,
+  }) : _hasUnobservedExistingSongsCallback = hasUnobservedExistingSongsCallback,
        _writeSongsCallback = writeSongsCallback,
        _checkCancelledCallback = checkCancelledCallback,
        _onProgress = onProgress,
@@ -91,6 +89,9 @@ class NetworkSyncContext {
   bool incomplete = false;
   bool unchanged = false;
   bool authoritative = true;
+  bool _delta = false;
+  List<String> _deltaDeletedRemoteIds = const [];
+  List<String> _deltaDeletedPrefixes = const [];
   bool finalizationStarted = false;
   bool playlistsAuthoritative = false;
   bool cursorSet = false;
@@ -105,6 +106,15 @@ class NetworkSyncContext {
   int get serverId => server.id;
   String get protocol => server.protocol;
   bool get wasAuthoritative => authoritative;
+  NetworkSyncReconciliation get reconciliation => unchanged
+      ? NetworkSyncReconciliation.unchanged
+      : _delta
+      ? NetworkSyncReconciliation.delta
+      : NetworkSyncReconciliation.authoritativeInventory;
+  List<String> get deltaDeletedRemoteIds =>
+      List.unmodifiable(_deltaDeletedRemoteIds);
+  List<String> get deltaDeletedPrefixes =>
+      List.unmodifiable(_deltaDeletedPrefixes);
 
   /// Selected root ids for a scoped sync, or null when syncing the entire
   /// server. Adapters use this to limit traversal and tag observations.
@@ -157,6 +167,28 @@ class NetworkSyncContext {
 
   void markUnchanged() {
     unchanged = true;
+  }
+
+  /// Opt into differential reconciliation. Only valid after a complete
+  /// checkpoint for the same configuration; [deletedRemoteIds] are the only
+  /// rows the finalizer may remove. An empty delta never purges the library.
+  void markDelta({
+    Iterable<String> deletedRemoteIds = const [],
+    Iterable<String> deletedPrefixes = const [],
+  }) {
+    if (!hasCompletedCheckpoint || mode == NetworkSyncMode.full) {
+      throw StateError('deltaReconciliationRequiresCompletedCheckpoint');
+    }
+    _delta = true;
+    unchanged = false;
+    _deltaDeletedRemoteIds = deletedRemoteIds
+        .where((id) => id.isNotEmpty)
+        .toSet()
+        .toList(growable: false);
+    _deltaDeletedPrefixes = deletedPrefixes
+        .where((prefix) => prefix.isNotEmpty)
+        .toSet()
+        .toList(growable: false);
   }
 
   void setCursor(String? value) {
@@ -249,9 +281,7 @@ class NetworkSyncContext {
     await flushSongs();
     if (!authoritative || incomplete) {
       throw incompleteFailure ??
-          const NetworkSyncFailure(
-            NetworkSyncFailureCode.incompleteTraversal,
-          );
+          const NetworkSyncFailure(NetworkSyncFailureCode.incompleteTraversal);
     }
     if (unchanged) return;
     final purge = directPurgeAndStamp;

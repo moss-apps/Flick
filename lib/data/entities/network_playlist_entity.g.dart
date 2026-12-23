@@ -34,29 +34,34 @@ const NetworkPlaylistEntitySchema = CollectionSchema(
       name: r'playlistId',
       type: IsarType.string,
     ),
-    r'remoteId': PropertySchema(
+    r'remoteEntryIds': PropertySchema(
       id: 4,
+      name: r'remoteEntryIds',
+      type: IsarType.stringList,
+    ),
+    r'remoteId': PropertySchema(
+      id: 5,
       name: r'remoteId',
       type: IsarType.string,
     ),
-    r'serverId': PropertySchema(id: 5, name: r'serverId', type: IsarType.long),
+    r'serverId': PropertySchema(id: 6, name: r'serverId', type: IsarType.long),
     r'songAddedAtJson': PropertySchema(
-      id: 6,
+      id: 7,
       name: r'songAddedAtJson',
       type: IsarType.string,
     ),
     r'songIds': PropertySchema(
-      id: 7,
+      id: 8,
       name: r'songIds',
       type: IsarType.stringList,
     ),
     r'sourcePath': PropertySchema(
-      id: 8,
+      id: 9,
       name: r'sourcePath',
       type: IsarType.string,
     ),
     r'updatedAt': PropertySchema(
-      id: 9,
+      id: 10,
       name: r'updatedAt',
       type: IsarType.dateTime,
     ),
@@ -110,6 +115,13 @@ int _networkPlaylistEntityEstimateSize(
   }
   bytesCount += 3 + object.name.length * 3;
   bytesCount += 3 + object.playlistId.length * 3;
+  bytesCount += 3 + object.remoteEntryIds.length * 3;
+  {
+    for (var i = 0; i < object.remoteEntryIds.length; i++) {
+      final value = object.remoteEntryIds[i];
+      bytesCount += value.length * 3;
+    }
+  }
   bytesCount += 3 + object.remoteId.length * 3;
   {
     final value = object.songAddedAtJson;
@@ -143,12 +155,13 @@ void _networkPlaylistEntitySerialize(
   writer.writeDateTime(offsets[1], object.createdAt);
   writer.writeString(offsets[2], object.name);
   writer.writeString(offsets[3], object.playlistId);
-  writer.writeString(offsets[4], object.remoteId);
-  writer.writeLong(offsets[5], object.serverId);
-  writer.writeString(offsets[6], object.songAddedAtJson);
-  writer.writeStringList(offsets[7], object.songIds);
-  writer.writeString(offsets[8], object.sourcePath);
-  writer.writeDateTime(offsets[9], object.updatedAt);
+  writer.writeStringList(offsets[4], object.remoteEntryIds);
+  writer.writeString(offsets[5], object.remoteId);
+  writer.writeLong(offsets[6], object.serverId);
+  writer.writeString(offsets[7], object.songAddedAtJson);
+  writer.writeStringList(offsets[8], object.songIds);
+  writer.writeString(offsets[9], object.sourcePath);
+  writer.writeDateTime(offsets[10], object.updatedAt);
 }
 
 NetworkPlaylistEntity _networkPlaylistEntityDeserialize(
@@ -163,12 +176,13 @@ NetworkPlaylistEntity _networkPlaylistEntityDeserialize(
   object.id = id;
   object.name = reader.readString(offsets[2]);
   object.playlistId = reader.readString(offsets[3]);
-  object.remoteId = reader.readString(offsets[4]);
-  object.serverId = reader.readLong(offsets[5]);
-  object.songAddedAtJson = reader.readStringOrNull(offsets[6]);
-  object.songIds = reader.readStringList(offsets[7]) ?? [];
-  object.sourcePath = reader.readStringOrNull(offsets[8]);
-  object.updatedAt = reader.readDateTimeOrNull(offsets[9]);
+  object.remoteEntryIds = reader.readStringList(offsets[4]) ?? [];
+  object.remoteId = reader.readString(offsets[5]);
+  object.serverId = reader.readLong(offsets[6]);
+  object.songAddedAtJson = reader.readStringOrNull(offsets[7]);
+  object.songIds = reader.readStringList(offsets[8]) ?? [];
+  object.sourcePath = reader.readStringOrNull(offsets[9]);
+  object.updatedAt = reader.readDateTimeOrNull(offsets[10]);
   return object;
 }
 
@@ -188,16 +202,18 @@ P _networkPlaylistEntityDeserializeProp<P>(
     case 3:
       return (reader.readString(offset)) as P;
     case 4:
-      return (reader.readString(offset)) as P;
-    case 5:
-      return (reader.readLong(offset)) as P;
-    case 6:
-      return (reader.readStringOrNull(offset)) as P;
-    case 7:
       return (reader.readStringList(offset) ?? []) as P;
-    case 8:
+    case 5:
+      return (reader.readString(offset)) as P;
+    case 6:
+      return (reader.readLong(offset)) as P;
+    case 7:
       return (reader.readStringOrNull(offset)) as P;
+    case 8:
+      return (reader.readStringList(offset) ?? []) as P;
     case 9:
+      return (reader.readStringOrNull(offset)) as P;
+    case 10:
       return (reader.readDateTimeOrNull(offset)) as P;
     default:
       throw IsarError('Unknown property with id $propertyId');
@@ -1300,6 +1316,264 @@ extension NetworkPlaylistEntityQueryFilter
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(
         FilterCondition.greaterThan(property: r'playlistId', value: ''),
+      );
+    });
+  }
+
+  QueryBuilder<
+    NetworkPlaylistEntity,
+    NetworkPlaylistEntity,
+    QAfterFilterCondition
+  >
+  remoteEntryIdsElementEqualTo(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(
+          property: r'remoteEntryIds',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<
+    NetworkPlaylistEntity,
+    NetworkPlaylistEntity,
+    QAfterFilterCondition
+  >
+  remoteEntryIdsElementGreaterThan(
+    String value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'remoteEntryIds',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<
+    NetworkPlaylistEntity,
+    NetworkPlaylistEntity,
+    QAfterFilterCondition
+  >
+  remoteEntryIdsElementLessThan(
+    String value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'remoteEntryIds',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<
+    NetworkPlaylistEntity,
+    NetworkPlaylistEntity,
+    QAfterFilterCondition
+  >
+  remoteEntryIdsElementBetween(
+    String lower,
+    String upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'remoteEntryIds',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<
+    NetworkPlaylistEntity,
+    NetworkPlaylistEntity,
+    QAfterFilterCondition
+  >
+  remoteEntryIdsElementStartsWith(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.startsWith(
+          property: r'remoteEntryIds',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<
+    NetworkPlaylistEntity,
+    NetworkPlaylistEntity,
+    QAfterFilterCondition
+  >
+  remoteEntryIdsElementEndsWith(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.endsWith(
+          property: r'remoteEntryIds',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<
+    NetworkPlaylistEntity,
+    NetworkPlaylistEntity,
+    QAfterFilterCondition
+  >
+  remoteEntryIdsElementContains(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.contains(
+          property: r'remoteEntryIds',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<
+    NetworkPlaylistEntity,
+    NetworkPlaylistEntity,
+    QAfterFilterCondition
+  >
+  remoteEntryIdsElementMatches(String pattern, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.matches(
+          property: r'remoteEntryIds',
+          wildcard: pattern,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<
+    NetworkPlaylistEntity,
+    NetworkPlaylistEntity,
+    QAfterFilterCondition
+  >
+  remoteEntryIdsElementIsEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'remoteEntryIds', value: ''),
+      );
+    });
+  }
+
+  QueryBuilder<
+    NetworkPlaylistEntity,
+    NetworkPlaylistEntity,
+    QAfterFilterCondition
+  >
+  remoteEntryIdsElementIsNotEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(property: r'remoteEntryIds', value: ''),
+      );
+    });
+  }
+
+  QueryBuilder<
+    NetworkPlaylistEntity,
+    NetworkPlaylistEntity,
+    QAfterFilterCondition
+  >
+  remoteEntryIdsLengthEqualTo(int length) {
+    return QueryBuilder.apply(this, (query) {
+      return query.listLength(r'remoteEntryIds', length, true, length, true);
+    });
+  }
+
+  QueryBuilder<
+    NetworkPlaylistEntity,
+    NetworkPlaylistEntity,
+    QAfterFilterCondition
+  >
+  remoteEntryIdsIsEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.listLength(r'remoteEntryIds', 0, true, 0, true);
+    });
+  }
+
+  QueryBuilder<
+    NetworkPlaylistEntity,
+    NetworkPlaylistEntity,
+    QAfterFilterCondition
+  >
+  remoteEntryIdsIsNotEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.listLength(r'remoteEntryIds', 0, false, 999999, true);
+    });
+  }
+
+  QueryBuilder<
+    NetworkPlaylistEntity,
+    NetworkPlaylistEntity,
+    QAfterFilterCondition
+  >
+  remoteEntryIdsLengthLessThan(int length, {bool include = false}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.listLength(r'remoteEntryIds', 0, true, length, include);
+    });
+  }
+
+  QueryBuilder<
+    NetworkPlaylistEntity,
+    NetworkPlaylistEntity,
+    QAfterFilterCondition
+  >
+  remoteEntryIdsLengthGreaterThan(int length, {bool include = false}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.listLength(r'remoteEntryIds', length, include, 999999, true);
+    });
+  }
+
+  QueryBuilder<
+    NetworkPlaylistEntity,
+    NetworkPlaylistEntity,
+    QAfterFilterCondition
+  >
+  remoteEntryIdsLengthBetween(
+    int lower,
+    int upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.listLength(
+        r'remoteEntryIds',
+        lower,
+        includeLower,
+        upper,
+        includeUpper,
       );
     });
   }
@@ -2645,6 +2919,13 @@ extension NetworkPlaylistEntityQueryWhereDistinct
   }
 
   QueryBuilder<NetworkPlaylistEntity, NetworkPlaylistEntity, QDistinct>
+  distinctByRemoteEntryIds() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'remoteEntryIds');
+    });
+  }
+
+  QueryBuilder<NetworkPlaylistEntity, NetworkPlaylistEntity, QDistinct>
   distinctByRemoteId({bool caseSensitive = true}) {
     return QueryBuilder.apply(this, (query) {
       return query.addDistinctBy(r'remoteId', caseSensitive: caseSensitive);
@@ -2727,6 +3008,13 @@ extension NetworkPlaylistEntityQueryProperty
   playlistIdProperty() {
     return QueryBuilder.apply(this, (query) {
       return query.addPropertyName(r'playlistId');
+    });
+  }
+
+  QueryBuilder<NetworkPlaylistEntity, List<String>, QQueryOperations>
+  remoteEntryIdsProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'remoteEntryIds');
     });
   }
 

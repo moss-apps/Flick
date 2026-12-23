@@ -13,7 +13,9 @@ final playlistServiceProvider = Provider<PlaylistService>((ref) {
   return PlaylistService.instance;
 });
 
-final networkServersProvider = FutureProvider<List<NetworkServerEntity>>((ref) async {
+final networkServersProvider = FutureProvider<List<NetworkServerEntity>>((
+  ref,
+) async {
   return await Database.networkServers.where().findAll();
 });
 
@@ -64,7 +66,10 @@ class PlaylistsNotifier extends AsyncNotifier<PlaylistsState> {
     if (name.trim().isEmpty) return null;
 
     final service = ref.read(playlistServiceProvider);
-    final playlist = await service.createPlaylist(name.trim(), serverId: serverId);
+    final playlist = await service.createPlaylist(
+      name.trim(),
+      serverId: serverId,
+    );
     if (ref.mounted) {
       ref.invalidateSelf();
     }
@@ -81,9 +86,9 @@ class PlaylistsNotifier extends AsyncNotifier<PlaylistsState> {
     return queued;
   }
 
-  Future<bool> deletePlaylist(String id) async {
+  Future<bool> deletePlaylist(String id, {Playlist? expected}) async {
     final service = ref.read(playlistServiceProvider);
-    final success = await service.deletePlaylist(id);
+    final success = await service.deletePlaylist(id, expected: expected);
 
     if (success && ref.mounted) {
       ref.invalidateSelf();
@@ -92,7 +97,11 @@ class PlaylistsNotifier extends AsyncNotifier<PlaylistsState> {
     return success;
   }
 
-  Future<bool> renamePlaylist(String id, String newName) async {
+  Future<bool> renamePlaylist(
+    String id,
+    String newName, {
+    Playlist? expected,
+  }) async {
     if (newName.trim().isEmpty) return false;
 
     final service = ref.read(playlistServiceProvider);
@@ -102,6 +111,7 @@ class PlaylistsNotifier extends AsyncNotifier<PlaylistsState> {
 
     final updated = await service.updatePlaylist(
       playlist.copyWith(name: newName.trim()),
+      expected: expected,
     );
 
     if (updated != null) {
@@ -139,7 +149,11 @@ class PlaylistsNotifier extends AsyncNotifier<PlaylistsState> {
     return success;
   }
 
-  Future<bool> addSongToPlaylist(String playlistId, String songId, {Song? song}) async {
+  Future<bool> addSongToPlaylist(
+    String playlistId,
+    String songId, {
+    Song? song,
+  }) async {
     final service = ref.read(playlistServiceProvider);
     final success = await service.addSongToPlaylist(playlistId, songId);
 
@@ -154,22 +168,39 @@ class PlaylistsNotifier extends AsyncNotifier<PlaylistsState> {
     return success;
   }
 
-  Future<void> reorderSongs(
+  Future<bool> reorderSongs(
     String playlistId,
     int oldIndex,
-    int newIndex,
-  ) async {
+    int newIndex, {
+    Playlist? expected,
+  }) async {
     final service = ref.read(playlistServiceProvider);
-    final success = await service.reorderSongs(playlistId, oldIndex, newIndex);
+    final success = await service.reorderSongs(
+      playlistId,
+      oldIndex,
+      newIndex,
+      expected: expected,
+    );
 
     if (success && ref.mounted) {
       ref.invalidateSelf();
     }
+    return success;
   }
 
-  Future<bool> removeSongFromPlaylist(String playlistId, String songId) async {
+  Future<bool> removeSongFromPlaylist(
+    String playlistId,
+    String songId, {
+    int? occurrenceIndex,
+    Playlist? expected,
+  }) async {
     final service = ref.read(playlistServiceProvider);
-    final success = await service.removeSongFromPlaylist(playlistId, songId);
+    final success = await service.removeSongFromPlaylist(
+      playlistId,
+      songId,
+      occurrenceIndex: occurrenceIndex,
+      expected: expected,
+    );
 
     if (success && ref.mounted) {
       ref.invalidateSelf();

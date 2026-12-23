@@ -31,6 +31,62 @@ pub struct TagReadResult {
     pub lyrics: Option<String>,
 }
 
+/// Bounded remote metadata probe result. Audio properties are included because
+/// NAS listings often contain no tags beyond filename/size/mtime.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RemoteTagReadResult {
+    pub title: Option<String>,
+    pub artist: Option<String>,
+    pub album: Option<String>,
+    pub album_artist: Option<String>,
+    pub genre: Option<String>,
+    pub year: Option<u32>,
+    pub track_number: Option<u32>,
+    pub disc_number: Option<u32>,
+    pub sample_rate: Option<u32>,
+    pub bit_depth: Option<u8>,
+    pub duration_ms: Option<u64>,
+}
+
+/// Parse tags from a bounded byte prefix already fetched from a remote file.
+/// Formats whose headers/tags require a tail region simply return an error and
+/// keep their path-derived metadata until a full original is cached/downloaded.
+pub fn read_tags_from_bytes(
+    data: Vec<u8>,
+    extension: String,
+) -> Result<RemoteTagReadResult, String> {
+    let ext = extension.trim_start_matches('.').to_ascii_lowercase();
+    if ext == "dsf" || ext == "dff" {
+        return Err("DSD remote tag probe is not supported without container metadata".into());
+    }
+    let parse_options = ParseOptions::new().read_cover_art(false);
+    let probe = Probe::new(std::io::Cursor::new(data));
+    let tagged_file = probe
+        .options(parse_options)
+        .guess_file_type()
+        .map_err(|e| format!("Failed to guess file type: {e}"))?
+        .read()
+        .map_err(|e| format!("Failed to read tags: {e}"))?;
+    let properties = tagged_file.properties();
+    let tag = tagged_file
+        .primary_tag()
+        .or_else(|| tagged_file.first_tag());
+    Ok(RemoteTagReadResult {
+        title: tag.and_then(|t| t.title().map(|s| s.to_string())),
+        artist: tag.and_then(|t| t.artist().map(|s| s.to_string())),
+        album: tag.and_then(|t| t.album().map(|s| s.to_string())),
+        album_artist: tag.and_then(|t| t.get_string(ItemKey::AlbumArtist).map(|s| s.to_string())),
+        genre: tag.and_then(|t| t.genre().map(|s| s.to_string())),
+        year: tag.and_then(|t| t.date()).map(|d| d.year as u32).filter(|y| *y > 0),
+        track_number: tag.and_then(|t| t.track()),
+        disc_number: tag.and_then(|t| t.disk()),
+        sample_rate: properties.sample_rate(),
+        bit_depth: properties.bit_depth(),
+        // A bounded prefix cannot prove a media file's full duration.
+        duration_ms: None,
+    })
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TagEditFields {
     pub title: Option<String>,
@@ -572,6 +628,30 @@ mod tests {
         assert_eq!(after.lyrics.as_deref(), Some("Plain line"));
 
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn read_tags_from_bytes_reads_mp3_fields_and_rejects_dsd() {
+        use id3::TagLike;
+        let mut tag = id3::Tag::new();
+        tag.set_title("Remote Title");
+        tag.set_artist("Remote Artist");
+        tag.set_album("Remote Album");
+        let mut bytes = Vec::new();
+        tag.write_to(&mut bytes, id3::Version::Id3v24).unwrap();
+        let mut frame = vec![0u8; 417];
+        frame[..4].copy_from_slice(&[0xff, 0xfb, 0x90, 0x64]);
+        for _ in 0..4 {
+            bytes.extend_from_slice(&frame);
+        }
+
+        let tags = read_tags_from_bytes(bytes, "mp3".to_string()).unwrap();
+        assert_eq!(tags.title.as_deref(), Some("Remote Title"));
+        assert_eq!(tags.artist.as_deref(), Some("Remote Artist"));
+        assert_eq!(tags.album.as_deref(), Some("Remote Album"));
+
+        assert!(read_tags_from_bytes(vec![0, 1, 2, 3], "dsf".to_string()).is_err());
+        assert!(read_tags_from_bytes(vec![1, 2, 3, 4], "mp3".to_string()).is_err());
     }
 
     #[test]

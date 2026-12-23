@@ -2,6 +2,7 @@ import '../../data/database.dart';
 import '../../data/repositories/song_repository.dart';
 import '../library_scanner_service.dart' show ScanProgress;
 import '../network_connection/connection_result.dart';
+import 'network_server_capabilities.dart';
 import '../network_sync/context.dart';
 import '../network_transfer_service.dart';
 import '../network_sync/failure.dart';
@@ -146,6 +147,14 @@ bool isSupportedNetworkProtocol(String? protocol) {
   if (protocol == null) return false;
   _ensureSeeded();
   return _registry.containsKey(protocol);
+}
+
+NetworkCapabilityProvider? networkCapabilityProviderFor(String protocol) {
+  if (!isSupportedNetworkProtocol(protocol)) return null;
+  final service = _registry[protocol];
+  return service is NetworkCapabilityProvider
+      ? service as NetworkCapabilityProvider
+      : null;
 }
 
 /// Shared sync tail: delete rows that dropped off the server, then stamp

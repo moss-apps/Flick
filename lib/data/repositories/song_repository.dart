@@ -99,6 +99,41 @@ class SongRepository {
     return entity == null ? null : _entityToSong(entity);
   }
 
+  /// Resolve explicit playlist/queue membership, including hidden songs.
+  Future<Map<String, Song>> getSongsByIds(Iterable<String> ids) async {
+    final parsed = {for (final id in ids) ?int.tryParse(id)};
+    final entities = await _isar.songEntitys.getAll(parsed.toList());
+    return {
+      for (final entity in entities)
+        if (entity != null) entity.id.toString(): _entityToSong(entity),
+    };
+  }
+
+  /// Ensure playlist references are playable without adding them to inventory
+  /// or overwriting songs and metadata already in the library.
+  Future<Map<String, String>> ensureNetworkPlaylistSongs(
+    Iterable<SongEntity> songs,
+  ) async {
+    return _isar.writeTxn(() async {
+      final ids = <String, String>{};
+      for (final song in songs) {
+        final remoteId = song.remoteId!;
+        if (ids.containsKey(remoteId)) continue;
+        final existing = await _isar.songEntitys.getByFilePathStartOffsetMs(
+          song.filePath,
+          song.startOffsetMs,
+        );
+        if (existing != null) {
+          ids[remoteId] = existing.id.toString();
+        } else {
+          song.hiddenBySourceScope = true;
+          ids[remoteId] = (await _isar.songEntitys.put(song)).toString();
+        }
+      }
+      return ids;
+    });
+  }
+
   /// Get all visible songs ordered by title. Rows hidden by a selective
   /// server scope stay in the database and remain resolvable by id for queues
   /// and playlists, but never leak into normal library queries.
@@ -433,6 +468,7 @@ class SongRepository {
     SongEntity listing,
     SongEntity? existing, {
     bool contentChanged = false,
+    bool preserveRemoteTags = false,
   }) {
     if (existing == null) return listing;
     // Never merge unrelated sources just because a caller supplied a bad key.
@@ -461,10 +497,11 @@ class SongRepository {
         ..replaygainTrackGain = null
         ..replaygainTrackPeak = null
         ..replaygainAlbumGain = null
-        ..replaygainAlbumPeak = null;
+        ..replaygainAlbumPeak = null
+        ..remoteMetadataRevision = null;
     }
 
-    if (!existing.hasLocalEdits) {
+    if (!existing.hasLocalEdits && !preserveRemoteTags) {
       existing
         ..title = listing.title
         ..artist = listing.artist
@@ -489,10 +526,17 @@ class SongRepository {
       ..channels = listing.channels ?? existing.channels
       ..fileSize = listing.fileSize
       ..fileType = listing.fileType
-      ..albumArtPath = listing.albumArtPath
+      ..albumArtPath = listing.albumArtPath ?? existing.albumArtPath
       ..lastModified = listing.lastModified
       ..metadataComplete =
           existing.metadataComplete || listing.metadataComplete;
+
+    if (listing.networkResourceUrl != null ||
+        listing.networkResourceUrls.isNotEmpty) {
+      existing
+        ..networkResourceUrl = listing.networkResourceUrl
+        ..networkResourceUrls = List<String>.from(listing.networkResourceUrls);
+    }
 
     return existing;
   }
@@ -548,6 +592,153 @@ class SongRepository {
         .where()
         .remoteServerIdEqualTo(remoteServerId)
         .findAll();
+  }
+
+  Future<SongEntity?> getNetworkSongByRemoteId(
+    int remoteServerId,
+    String remoteId,
+  ) async {
+    return _isar.songEntitys
+        .filter()
+        .remoteServerIdEqualTo(remoteServerId)
+        .and()
+        .remoteIdEqualTo(remoteId)
+        .findFirst();
+  }
+
+  /// Apply bounded remote tag enrichment to one NAS row. Text fields never
+  /// overwrite local edits; audio properties are filled when the listing had
+  /// no values. Returns false if the observation no longer represents the row.
+  Future<bool> applyRemoteMetadataEnrichment({
+    required int serverId,
+    required String remoteId,
+    required int? expectedFileSize,
+    required int expectedGeneration,
+    required String? contentRevision,
+    bool Function()? isCancelled,
+    String? title,
+    String? artist,
+    String? album,
+    String? albumArtist,
+    String? genre,
+    int? year,
+    int? trackNumber,
+    int? discNumber,
+    int? sampleRate,
+    int? bitDepth,
+    int? durationMs,
+  }) async {
+    return _isar.writeTxn<bool>(() async {
+      if (isCancelled?.call() == true) return false;
+      final entry = await _isar.networkSyncEntryEntitys.getByServerIdRemoteId(
+        serverId,
+        remoteId,
+      );
+      if (entry == null ||
+          entry.contentRevision != contentRevision ||
+          (contentRevision == null && entry.generation != expectedGeneration)) {
+        return false;
+      }
+      final row = await getNetworkSongByRemoteId(serverId, remoteId);
+      if (row == null ||
+          row.hiddenBySourceScope ||
+          row.fileSize != expectedFileSize) {
+        return false;
+      }
+      var changed = false;
+      T? prefer<T>(T? incoming, T? current) {
+        if (incoming == null || incoming == current) return current;
+        return incoming;
+      }
+
+      if (!row.hasLocalEdits) {
+        final newTitle = prefer(title, row.title);
+        final newArtist = prefer(artist, row.artist);
+        final newAlbum = prefer(album, row.album);
+        final newAlbumArtist = prefer(albumArtist, row.albumArtist);
+        final newGenre = prefer(genre, row.genre);
+        final newYear = prefer(year, row.year);
+        final newTrack = prefer(trackNumber, row.trackNumber);
+        final newDisc = prefer(discNumber, row.discNumber);
+        if (newTitle != row.title) changed = true;
+        if (newArtist != row.artist) changed = true;
+        if (newAlbum != row.album) changed = true;
+        if (newAlbumArtist != row.albumArtist) changed = true;
+        if (newGenre != row.genre) changed = true;
+        if (newYear != row.year) changed = true;
+        if (newTrack != row.trackNumber) changed = true;
+        if (newDisc != row.discNumber) changed = true;
+        row
+          ..title = newTitle!
+          ..artist = newArtist!
+          ..album = newAlbum
+          ..albumArtist = newAlbumArtist
+          ..genre = newGenre
+          ..year = newYear
+          ..trackNumber = newTrack
+          ..discNumber = newDisc;
+      }
+      if (sampleRate != null && sampleRate > 0 && row.sampleRate == null) {
+        row.sampleRate = sampleRate;
+        changed = true;
+      }
+      if (bitDepth != null && bitDepth > 0 && row.bitDepth == null) {
+        row.bitDepth = bitDepth;
+        changed = true;
+      }
+      if (durationMs != null &&
+          durationMs > 0 &&
+          (row.durationMs == null || row.durationMs! <= 0)) {
+        row.durationMs = durationMs;
+        changed = true;
+      }
+      if (row.remoteMetadataRevision != contentRevision) {
+        row.remoteMetadataRevision = contentRevision;
+        changed = true;
+      }
+      if (isCancelled?.call() == true) return false;
+      if (changed) await _isar.songEntitys.put(row);
+      return true;
+    });
+  }
+
+  /// Re-key one synced row while preserving its membership references.
+  /// Returns false when the old row is absent or the new identity exists.
+  Future<bool> migrateNetworkRemoteIdentity({
+    required int serverId,
+    required String oldRemoteId,
+    required String newRemoteId,
+    required String filePath,
+    String? resourceUrl,
+    List<String> resourceUrls = const [],
+  }) async {
+    if (oldRemoteId == newRemoteId) return true;
+    return _isar.writeTxn<bool>(() async {
+      final old = await _isar.songEntitys
+          .filter()
+          .remoteServerIdEqualTo(serverId)
+          .and()
+          .remoteIdEqualTo(oldRemoteId)
+          .findFirst();
+      if (old == null) return false;
+      final existing = await _isar.songEntitys
+          .filter()
+          .remoteServerIdEqualTo(serverId)
+          .and()
+          .remoteIdEqualTo(newRemoteId)
+          .findFirst();
+      if (existing != null && existing.id != old.id) return false;
+      old
+        ..remoteId = newRemoteId
+        ..filePath = filePath;
+      if (resourceUrl != null || resourceUrls.isNotEmpty) {
+        old
+          ..networkResourceUrl = resourceUrl
+          ..networkResourceUrls = List<String>.from(resourceUrls);
+      }
+      await _isar.songEntitys.put(old);
+      return true;
+    });
   }
 
   /// Synced songs for a network server as player-ready models, by title.

@@ -207,6 +207,33 @@ class _OnboardingScanProgressState extends State<OnboardingScanProgress>
                       ),
                     ),
                   ],
+                  if (progress?.metadataTotal != null &&
+                      progress!.metadataTotal! > 0 &&
+                      !_completed) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      l10n.scanMetadataProgress(
+                        progress.metadataProcessed ?? 0,
+                        progress.metadataTotal!,
+                      ),
+                      textAlign: TextAlign.center,
+                      style: textStyle.copyWith(
+                        color: widget.foreground.withValues(alpha: .8),
+                      ),
+                    ),
+                  ],
+                  if (progress?.cueTrackCount != null &&
+                      progress!.cueTrackCount! > 0 &&
+                      !_completed) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      l10n.scanCueTracksFound(progress.cueTrackCount!),
+                      textAlign: TextAlign.center,
+                      style: textStyle.copyWith(
+                        color: widget.foreground.withValues(alpha: .8),
+                      ),
+                    ),
+                  ],
                   if (state.scanProgress != null && !_completed) ...[
                     const SizedBox(height: 8),
                     Text(

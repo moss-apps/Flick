@@ -148,6 +148,15 @@ class _Songs implements SongRepository {
   }
 
   @override
+  Future<void> replaceRawSongWithCueTracks(
+    int rawId,
+    List<SongEntity> entities,
+  ) async {
+    rows.remove(rawId);
+    await upsertSongs(entities);
+  }
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
@@ -509,6 +518,108 @@ FILE "album.flac" WAVE
     },
   );
 
+  test(
+    'a CUE album does not hold ordinary songs behind foreground metadata',
+    () async {
+      const ordinaryA = '$_root/document/primary%3AMusic%2Ftrack-a.flac';
+      const ordinaryB = '$_root/document/primary%3AMusic%2Ftrack-b.flac';
+      const ordinaryC = '$_root/document/primary%3AMusic%2Ftrack-c.flac';
+      final cueFetchStarted = Completer<void>();
+      final releaseCueFetch = Completer<void>();
+
+      useStorage(
+        list: (_) => _listing(
+          files: [
+            _file(ordinaryA, 'track-a.flac'),
+            _file(ordinaryB, 'track-b.flac'),
+            _file(ordinaryC, 'track-c.flac'),
+            _file(_albumUri, 'album.flac'),
+            _file(_cueUri, 'album.cue'),
+          ],
+        ),
+        extra: (call) async {
+          if (call.method == 'readTextDocument') {
+            return '''
+FILE "album.flac" WAVE
+  TRACK 01 AUDIO
+    TITLE "First"
+    INDEX 01 00:00:00
+  TRACK 02 AUDIO
+    TITLE "Second"
+    INDEX 01 01:00:00
+''';
+          }
+          if (call.method == 'fetchAudioMetadata') {
+            final uris = ((call.arguments as Map)['uris'] as List)
+                .cast<String>();
+            if (uris.contains(_albumUri)) {
+              if (!cueFetchStarted.isCompleted) cueFetchStarted.complete();
+              await releaseCueFetch.future;
+            }
+            return [
+              for (final uri in uris)
+                {
+                  ..._file(uri, uri.split('%2F').last),
+                  'duration': 120000,
+                  'sampleRate': 44100,
+                  'bitDepth': 16,
+                  'bitrate': '900000',
+                  'metadataRead': true,
+                },
+            ];
+          }
+          throw UnimplementedError(call.method);
+        },
+      );
+
+      final songs = _Songs([]);
+      final service = scanner(songs);
+      final events = <ScanProgress>[];
+      final done = Completer<void>();
+      service
+          .scanFolder(_root, 'Music')
+          .listen(
+            events.add,
+            onDone: done.complete,
+            onError: done.completeError,
+          );
+
+      await cueFetchStarted.future.timeout(const Duration(seconds: 3));
+      final ordinaryPaths = {ordinaryA, ordinaryB, ordinaryC};
+      final availableBeforeCue = songs.rows.values
+          .map((song) => song.filePath)
+          .where(ordinaryPaths.contains)
+          .toSet();
+      expect(availableBeforeCue, ordinaryPaths);
+      expect(
+        songs.rows.values.any((song) => song.filePath == _albumUri),
+        isFalse,
+      );
+      expect(
+        events.any(
+          (progress) => !progress.isComplete && progress.availableTracks == 3,
+        ),
+        isTrue,
+      );
+
+      releaseCueFetch.complete();
+      await done.future.timeout(const Duration(seconds: 3));
+
+      final albumRows = songs.rows.values
+          .where((song) => song.filePath == _albumUri)
+          .toList();
+      expect(albumRows, hasLength(2));
+      expect(albumRows.map((song) => song.startOffsetMs), [0, 60000]);
+      expect(albumRows.map((song) => song.title), ['First', 'Second']);
+      expect(songs.rows.values, hasLength(5));
+      expect(events.last.isComplete, isTrue);
+      expect(events.last.cueTrackCount, 2);
+      expect(events.last.metadataProcessed, 1);
+      expect(events.last.metadataTotal, 1);
+      expect(events.last.availableTracks, 5);
+    },
+  );
+
   test('an unreadable CUE sheet does not replace either track', () async {
     var triedToReadCue = false;
     useStorage(
@@ -835,10 +946,7 @@ FILE "album.flac" WAVE
       mediaStoreComplete: false,
       list: (_) => _listing(),
     );
-    final songs = _Songs([
-      _song(30, _rawAlbum),
-      _song(32, missing),
-    ]);
+    final songs = _Songs([_song(30, _rawAlbum), _song(32, missing)]);
     final service = scanner(songs);
 
     final result = await service.scanFolder(_root, 'Music').last;

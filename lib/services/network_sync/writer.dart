@@ -70,34 +70,31 @@ class NetworkSyncWriter {
       return const NetworkSyncWriteResult(written: 0, changedContentIds: []);
     }
 
-    final deduped =
-        <
-          String,
-          ({SongEntity entity, String? revision, List<String> rootIds})
-        >{};
+    final deduped = <String, NetworkSongObservation>{};
     for (final observation in observations) {
-      final entity = observation.entity;
-      final remoteId = entity.remoteId;
+      final remoteId = observation.entity.remoteId;
       if (remoteId == null || remoteId.isEmpty) continue;
       final previous = deduped[remoteId];
+      if (previous == null || previous.playlistReference) {
+        deduped[remoteId] = observation;
+        continue;
+      }
+      if (observation.playlistReference) continue;
       final roots = <String>{
-        ...?previous?.rootIds,
+        ...previous.allRootIds,
         ...observation.allRootIds,
       }.toList()..sort();
-      deduped[remoteId] = (
-        entity: entity,
+      deduped[remoteId] = NetworkSongObservation(
+        entity: observation.entity,
         revision: observation.revision,
+        metadataRevision:
+            observation.metadataRevision ?? previous.metadataRevision,
+        userStateRevision:
+            observation.userStateRevision ?? previous.userStateRevision,
         rootIds: roots,
       );
     }
-    final batch = [
-      for (final entry in deduped.entries)
-        NetworkSongObservation(
-          entity: entry.value.entity,
-          revision: entry.value.revision,
-          rootIds: entry.value.rootIds,
-        ),
-    ];
+    final batch = deduped.values.toList();
     if (batch.isEmpty) {
       return const NetworkSyncWriteResult(written: 0, changedContentIds: []);
     }
@@ -138,22 +135,65 @@ class NetworkSyncWriter {
           final existing = existingRows[i];
           final previousEntry = previousByRemote[remoteId];
 
-          final previousRevision = previousEntry?.contentRevision;
+          if (observation.playlistReference) {
+            if (existing == null) {
+              listing.hiddenBySourceScope = true;
+              toPut.add(listing);
+              written++;
+            }
+            continue;
+          }
+
+          var previousRevision = previousEntry?.contentRevision;
+          var observedRevision = observation.revision;
+          var smbLegacyRevision = false;
+          if (server.protocol == 'smb') {
+            previousRevision = _normalizeSmbRevision(previousRevision);
+            observedRevision = _normalizeSmbRevision(observedRevision);
+            smbLegacyRevision = _legacySmbRevisionEquivalent(
+              previousRevision,
+              observedRevision,
+            );
+            if (_legacySmbRevisionEquivalent(
+              observedRevision,
+              previousRevision,
+            )) {
+              // A missing mtime must not discard a known baseline.
+              observedRevision = previousRevision;
+            }
+          }
           final revisionChanged =
               previousRevision != null &&
-              observation.revision != null &&
-              previousRevision != observation.revision;
+              observedRevision != null &&
+              previousRevision != observedRevision &&
+              !smbLegacyRevision;
           final sizeChanged =
               existing != null &&
               existing.fileSize != null &&
               listing.fileSize != null &&
               existing.fileSize != listing.fileSize;
           final contentChanged = revisionChanged || sizeChanged;
+          final preserveRemoteTags =
+              !contentChanged &&
+              existing?.remoteMetadataRevision != null &&
+              observedRevision != null &&
+              existing!.remoteMetadataRevision == observedRevision;
 
+          final needsSongPut =
+              existing == null ||
+              contentChanged ||
+              _networkListingDiffers(
+                existing,
+                listing,
+                preserveRemoteTags: preserveRemoteTags,
+              );
+          // mergeNetworkListing mutates and returns [existing], so the
+          // unchanged-write decision must be made before calling it.
           final merged = SongRepository.mergeNetworkListing(
             listing,
             existing,
             contentChanged: contentChanged,
+            preserveRemoteTags: preserveRemoteTags,
           );
           if (existing != null && merged.id != existing.id) {
             merged.id = existing.id;
@@ -161,26 +201,35 @@ class NetworkSyncWriter {
           if (contentChanged && existing != null) {
             changedContentIds.add(remoteId);
           }
-          toPut.add(merged);
+          if (needsSongPut) {
+            toPut.add(merged);
+          }
 
-          final entry =
-              previousEntry ??
-              NetworkSyncEntryEntity()..serverId = server.id;
+          final entry = previousEntry ?? NetworkSyncEntryEntity()
+            ..serverId = server.id;
           final roots = <String>{
-            if (previousEntry != null && previousEntry.generation == generation)
+            if (previousEntry != null &&
+                (previousEntry.generation == generation ||
+                    observation.allRootIds.isEmpty))
               ...previousEntry.rootIds,
             ...observation.allRootIds,
           }.toList()..sort();
           entry
             ..remoteId = remoteId
             ..generation = generation
-            ..contentRevision = observation.revision
+            ..contentRevision = observedRevision
             ..observedAt = now
             ..rootIds = roots;
+          if (observation.metadataRevision != null) {
+            entry.metadataRevision = observation.metadataRevision;
+          }
+          if (observation.userStateRevision != null) {
+            entry.userStateRevision = observation.userStateRevision;
+          }
           entriesToPut.add(entry);
           written++;
         }
-        await _isar.songEntitys.putAll(toPut);
+        if (toPut.isNotEmpty) await _isar.songEntitys.putAll(toPut);
         await _isar.networkSyncEntryEntitys.putAll(entriesToPut);
       }
     });
@@ -306,6 +355,58 @@ class NetworkSyncWriter {
         }
       }
 
+      if (context.reconciliation == NetworkSyncReconciliation.delta) {
+        if (!context.hasCompletedCheckpoint ||
+            context.mode == NetworkSyncMode.full) {
+          return const NetworkSyncFinalizeResult(
+            NetworkSyncFinalizeOutcome.incomplete,
+            failure: NetworkSyncFailure(
+              NetworkSyncFailureCode.incompleteTraversal,
+            ),
+          );
+        }
+        await _removeDeltaRows(
+          server.id,
+          context.deltaDeletedRemoteIds,
+          context.deltaDeletedPrefixes,
+        );
+        await _reconcileOfflineDownloads(server);
+        await _publishScopeVisibility(
+          serverId: server.id,
+          scopeIsEntire: context.scopeIsEntire,
+          scopeRootIds: context.scopeRootIds,
+          now: now,
+        );
+        if (context.playlistsAuthoritative) {
+          await _publishStagedPlaylists(
+            serverId: server.id,
+            staged: context.stagedPlaylists,
+            now: now,
+          );
+        }
+        final checkpoint = await _updateCheckpoint(
+          server: storedServer,
+          generation: generation,
+          context: context,
+          now: now,
+          advanceTrackCheckpoint: true,
+        );
+        await _isar.networkSyncCheckpointEntitys.put(checkpoint);
+        job
+          ..status = NetworkSyncStatus.success.name
+          ..stage = NetworkSyncStage.finalizing.name
+          ..failureCode = null
+          ..currentItem = null
+          ..updatedAt = now
+          ..finishedAt = now;
+        await _isar.networkSyncJobEntitys.put(job);
+        storedServer.lastSyncedAt = now;
+        await _isar.networkServerEntitys.put(storedServer);
+        return const NetworkSyncFinalizeResult(
+          NetworkSyncFinalizeOutcome.success,
+        );
+      }
+
       if (!context.unchanged) {
         final observedCount = await _isar.networkSyncEntryEntitys
             .filter()
@@ -322,12 +423,10 @@ class NetworkSyncWriter {
 
         if (observedCount == 0 && existingCount > 0) {
           if (existingCheckpoint?.zeroGuardPending != true) {
-            final guard =
-                existingCheckpoint ??
-                NetworkSyncCheckpointEntity()
-                  ..serverId = server.id
-                  ..protocol = server.protocol
-                  ..generation = generation;
+            final guard = existingCheckpoint ?? NetworkSyncCheckpointEntity()
+              ..serverId = server.id
+              ..protocol = server.protocol
+              ..generation = generation;
             guard
               ..protocol = server.protocol
               ..configFingerprint = job.configFingerprint
@@ -356,6 +455,9 @@ class NetworkSyncWriter {
           generation,
           scopeIsEntire: context.scopeIsEntire,
           selectedRootIds: selectedRootSet,
+          playlistSongIds: {
+            for (final playlist in context.stagedPlaylists) ...playlist.songIds,
+          },
         );
         await _deleteStaleEntries(
           server.id,
@@ -363,7 +465,7 @@ class NetworkSyncWriter {
           scopeIsEntire: context.scopeIsEntire,
           selectedRootIds: selectedRootSet,
         );
-        await _reconcileOfflineDownloads(server.id);
+        await _reconcileOfflineDownloads(server);
         if (context.playlistsAuthoritative) {
           await _publishStagedPlaylists(
             serverId: server.id,
@@ -422,12 +524,10 @@ class NetworkSyncWriter {
     final existing = await _isar.networkSyncCheckpointEntitys.getByServerId(
       server.id,
     );
-    final checkpoint =
-        existing ??
-        NetworkSyncCheckpointEntity()
-          ..serverId = server.id
-          ..protocol = server.protocol
-          ..generation = generation;
+    final checkpoint = existing ?? NetworkSyncCheckpointEntity()
+      ..serverId = server.id
+      ..protocol = server.protocol
+      ..generation = generation;
     checkpoint
       ..protocol = server.protocol
       ..configFingerprint = NetworkSyncRepository.configFingerprint(server)
@@ -451,6 +551,7 @@ class NetworkSyncWriter {
     int generation, {
     required bool scopeIsEntire,
     required Set<String> selectedRootIds,
+    required Set<String> playlistSongIds,
   }) async {
     var afterId = 0;
     final staleIds = <Id>[];
@@ -509,16 +610,15 @@ class NetworkSyncWriter {
       var hasDownload = false;
       if (remoteId != null) {
         try {
-          final download = await _isar.offlineDownloadEntitys
-              .getByIdentityKey(
-                OfflineDownloadRepository.familyKey(serverId, remoteId),
-              );
+          final download = await _isar.offlineDownloadEntitys.getByIdentityKey(
+            OfflineDownloadRepository.familyKey(serverId, remoteId),
+          );
           hasDownload = download != null && !download.pendingDeletion;
         } catch (_) {
           // Older test schemas may not include the Phase 4 collections.
         }
       }
-      if (hasDownload) {
+      if (hasDownload || playlistSongIds.contains('$id')) {
         final row = await _isar.songEntitys.get(id);
         if (row != null) {
           row.hiddenBySourceScope = true;
@@ -533,7 +633,24 @@ class NetworkSyncWriter {
     }
   }
 
-  Future<void> _reconcileOfflineDownloads(int serverId) async {
+  static String? _normalizeSmbRevision(String? revision) {
+    const emptyMtime = ':mtime:';
+    if (revision != null && revision.endsWith(emptyMtime)) {
+      return revision.substring(0, revision.length - emptyMtime.length);
+    }
+    return revision;
+  }
+
+  static bool _legacySmbRevisionEquivalent(String? previous, String? observed) {
+    if (previous == null || observed == null) return false;
+    final parts = previous.split(':');
+    if (parts.length != 2 || parts[0] != 'size') return false;
+    final prefix = '$previous:mtime:';
+    return observed.startsWith(prefix) && observed.length > prefix.length;
+  }
+
+  Future<void> _reconcileOfflineDownloads(NetworkServerEntity server) async {
+    final serverId = server.id;
     List<OfflineDownloadEntity> rows;
     try {
       rows = await _isar.offlineDownloadEntitys
@@ -546,8 +663,10 @@ class NetworkSyncWriter {
     }
     if (rows.isEmpty) return;
     for (final row in rows) {
-      final entry = await _isar.networkSyncEntryEntitys
-          .getByServerIdRemoteId(serverId, row.remoteId);
+      final entry = await _isar.networkSyncEntryEntitys.getByServerIdRemoteId(
+        serverId,
+        row.remoteId,
+      );
       if (entry == null) {
         // Authoritative successful sync no longer lists this track. Keep the
         // saved original playable and flag that the server copy is gone.
@@ -556,17 +675,23 @@ class NetworkSyncWriter {
           ..updateAvailable = false;
       } else {
         row.sourceMissing = false;
-        final downloaded = row.downloadedRevision;
+        var downloaded = row.downloadedRevision;
         final observed = entry.contentRevision;
-        if (downloaded != null &&
-            observed != null &&
-            downloaded != observed) {
-          row
-            ..remoteRevision = observed
-            ..updateAvailable = true;
-        } else {
-          row.remoteRevision = observed;
+        if (server.protocol == 'smb') {
+          downloaded = _normalizeSmbRevision(downloaded);
+          final previous = _normalizeSmbRevision(row.remoteRevision);
+          // Bind a legacy saved copy to the first known mtime. If this database
+          // already recorded one for the copy, keep that as the baseline.
+          if (_legacySmbRevisionEquivalent(downloaded, previous)) {
+            downloaded = row.downloadedRevision = previous;
+          } else if (_legacySmbRevisionEquivalent(downloaded, observed)) {
+            downloaded = row.downloadedRevision = observed;
+          }
         }
+        if (downloaded != null && observed != null) {
+          row.updateAvailable = downloaded != observed;
+        }
+        row.remoteRevision = observed;
       }
       await _isar.offlineDownloadEntitys.put(row);
     }
@@ -661,8 +786,9 @@ class NetworkSyncWriter {
       }
       final toPut = <SongEntity>[];
       for (final row in targets) {
-        final roots = rootsByRemote[row.remoteId] ?? const <String>[];
-        final visible = scopeIsEntire || roots.any(rootSet.contains);
+        final roots = rootsByRemote[row.remoteId];
+        final visible =
+            roots != null && (scopeIsEntire || roots.any(rootSet.contains));
         final hidden = !visible;
         if (row.hiddenBySourceScope != hidden) {
           row.hiddenBySourceScope = hidden;
@@ -674,7 +800,9 @@ class NetworkSyncWriter {
       }
       if (rows.length < _lookupChunk) break;
     }
-    final existing = await _isar.networkSyncScopeEntitys.getByServerId(serverId);
+    final existing = await _isar.networkSyncScopeEntitys.getByServerId(
+      serverId,
+    );
     final scope =
         existing ??
         (NetworkSyncScopeEntity()
@@ -689,6 +817,142 @@ class NetworkSyncWriter {
       ..revision = scope.revision + 1
       ..updatedAt = now;
     await _isar.networkSyncScopeEntitys.put(scope);
+  }
+
+  Future<void> _removeDeltaRows(
+    int serverId,
+    List<String> remoteIds,
+    List<String> deletedPrefixes,
+  ) async {
+    if (remoteIds.isEmpty && deletedPrefixes.isEmpty) return;
+    final targets = <String>{...remoteIds};
+    if (deletedPrefixes.isNotEmpty) {
+      final prefixes = deletedPrefixes
+          .map(
+            (p) => p.endsWith('/') && p.length > 1
+                ? p.substring(0, p.length - 1)
+                : p,
+          )
+          .where((p) => p.isNotEmpty)
+          .toList();
+      bool matches(String remoteId) {
+        String decoded;
+        try {
+          decoded = Uri.decodeComponent(remoteId);
+        } catch (_) {
+          decoded = remoteId;
+        }
+        for (final prefix in prefixes) {
+          if (decoded == prefix || decoded.startsWith('$prefix/')) return true;
+        }
+        return false;
+      }
+
+      final rows = await _isar.songEntitys
+          .filter()
+          .remoteServerIdEqualTo(serverId)
+          .findAll();
+      for (final row in rows) {
+        final id = row.remoteId;
+        if (id != null && matches(id)) targets.add(id);
+      }
+      final entries = await _isar.networkSyncEntryEntitys
+          .filter()
+          .serverIdEqualTo(serverId)
+          .findAll();
+      for (final entry in entries) {
+        if (matches(entry.remoteId)) targets.add(entry.remoteId);
+      }
+    }
+    for (final remoteId in targets) {
+      final row = await _isar.songEntitys
+          .filter()
+          .remoteServerIdEqualTo(serverId)
+          .and()
+          .remoteIdEqualTo(remoteId)
+          .findFirst();
+      var hasDownload = false;
+      try {
+        final download = await _isar.offlineDownloadEntitys.getByIdentityKey(
+          OfflineDownloadRepository.familyKey(serverId, remoteId),
+        );
+        hasDownload = download != null && !download.pendingDeletion;
+      } catch (_) {
+        // Older test schemas may not include the Phase 4 collections.
+      }
+      if (row != null) {
+        if (hasDownload) {
+          row.hiddenBySourceScope = true;
+          await _isar.songEntitys.put(row);
+        } else {
+          await _isar.songEntitys.delete(row.id);
+        }
+      }
+      final entry = await _isar.networkSyncEntryEntitys.getByServerIdRemoteId(
+        serverId,
+        remoteId,
+      );
+      if (entry != null) {
+        await _isar.networkSyncEntryEntitys.delete(entry.id);
+      }
+    }
+  }
+
+  static bool _networkListingDiffers(
+    SongEntity existing,
+    SongEntity listing, {
+    bool preserveRemoteTags = false,
+  }) {
+    bool changed(Object? before, Object? after) =>
+        after != null && before != after;
+    bool urlsChanged() {
+      if (listing.networkResourceUrl == null &&
+          listing.networkResourceUrls.isEmpty) {
+        return false;
+      }
+      if (existing.networkResourceUrl != listing.networkResourceUrl ||
+          existing.networkResourceUrls.length !=
+              listing.networkResourceUrls.length) {
+        return true;
+      }
+      for (var i = 0; i < existing.networkResourceUrls.length; i++) {
+        if (existing.networkResourceUrls[i] != listing.networkResourceUrls[i]) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    if (!existing.hasLocalEdits &&
+        !preserveRemoteTags &&
+        (existing.title != listing.title ||
+            existing.artist != listing.artist ||
+            existing.album != listing.album ||
+            existing.albumArtist != listing.albumArtist ||
+            existing.genre != listing.genre ||
+            existing.year != listing.year ||
+            existing.trackNumber != listing.trackNumber ||
+            existing.trackTotal != listing.trackTotal ||
+            existing.discNumber != listing.discNumber ||
+            existing.discTotal != listing.discTotal ||
+            existing.nativeArtists != listing.nativeArtists)) {
+      return true;
+    }
+    return changed(existing.durationMs, listing.durationMs) ||
+        changed(existing.sampleRate, listing.sampleRate) ||
+        changed(existing.bitDepth, listing.bitDepth) ||
+        changed(existing.bitrate, listing.bitrate) ||
+        changed(existing.channels, listing.channels) ||
+        existing.fileSize != listing.fileSize ||
+        existing.fileType != listing.fileType ||
+        (listing.albumArtPath != null &&
+            existing.albumArtPath != listing.albumArtPath) ||
+        urlsChanged() ||
+        existing.folderUri != listing.folderUri ||
+        (!existing.metadataComplete && listing.metadataComplete) ||
+        existing.sourceType != listing.sourceType ||
+        existing.remoteId != listing.remoteId ||
+        existing.remoteServerId != listing.remoteServerId;
   }
 
   Future<void> _publishStagedPlaylists({
@@ -714,18 +978,17 @@ class NetworkSyncWriter {
     final toPut = <NetworkPlaylistEntity>[];
     for (final playlist in staged) {
       final previous = existingByRemote[playlist.remoteId];
-      final entity =
-          previous ??
-          NetworkPlaylistEntity()
-            ..serverId = serverId
-            ..remoteId = playlist.remoteId
-            ..createdAt = now;
+      final entity = previous ?? NetworkPlaylistEntity()
+        ..serverId = serverId
+        ..remoteId = playlist.remoteId
+        ..createdAt = now;
       entity
-        ..playlistId = 'subsonic:$serverId:${playlist.remoteId}'
+        ..playlistId = '${playlist.protocol}:$serverId:${playlist.remoteId}'
         ..name = playlist.name
         ..songIds = List<String>.of(playlist.songIds)
+        ..remoteEntryIds = List<String>.of(playlist.remoteEntryIds)
         ..coverPath = playlist.coverPath ?? previous?.coverPath
-        ..sourcePath = 'subsonic://$serverId/${playlist.remoteId}'
+        ..sourcePath = '${playlist.protocol}://$serverId/${playlist.remoteId}'
         ..songAddedAtJson =
             playlist.songAddedAtJson ?? previous?.songAddedAtJson
         ..updatedAt = now;

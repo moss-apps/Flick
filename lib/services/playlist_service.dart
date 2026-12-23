@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/services.dart';
 import 'package:isar_community/isar.dart';
 import 'package:path_provider/path_provider.dart';
@@ -11,6 +12,7 @@ import 'package:flick/data/repositories/song_repository.dart';
 import 'package:flick/models/playlist.dart';
 import 'package:flick/models/song.dart';
 import 'package:flick/core/utils/dev_log.dart';
+import 'package:flick/services/sources/jellyfin_service.dart';
 import 'package:flick/services/sources/subsonic_service.dart';
 import 'package:flick/l10n/l10n.dart';
 
@@ -49,6 +51,14 @@ class PlaylistSourceFile {
   const PlaylistSourceFile({required this.sourcePath, this.displayName});
 }
 
+typedef _RemotePlaylist = ({
+  String? name,
+  List<Map<String, dynamic>> entries,
+  List<String> songIds,
+  List<String> entryIds,
+  bool hasNonAudio,
+});
+
 class PlaylistService {
   static const String _playlistsKey = 'playlists';
   static const String _playlistCoversDirectoryName = 'playlist_covers';
@@ -83,6 +93,234 @@ class PlaylistService {
   SongRepository get _repo => _songRepository ??= SongRepository();
 
   SubsonicService get _subsonic => _subsonicService ?? SubsonicService.instance;
+  JellyfinService get _jellyfin => JellyfinService.instance;
+
+  bool _isJellyfin(Playlist playlist) =>
+      playlist.networkScheme == 'jellyfin' || playlist.networkScheme == 'emby';
+
+  bool _sameMembership(Playlist a, Playlist b) =>
+      listEquals(a.songIds, b.songIds) &&
+      listEquals(a.remoteEntryIds, b.remoteEntryIds);
+
+  bool _matchesMirror(NetworkPlaylistEntity row, Playlist playlist) =>
+      row.playlistId == playlist.id &&
+      row.name == playlist.name &&
+      listEquals(row.songIds, playlist.songIds) &&
+      listEquals(row.remoteEntryIds, playlist.remoteEntryIds);
+
+  Future<Playlist?> _writeNetworkMirror(
+    Playlist playlist, {
+    Playlist? expected,
+  }) async {
+    final isar = Database.instance;
+    final serverId = playlist.networkServerId!;
+    final remoteId = playlist.networkRemoteId!;
+    final saved = await isar.writeTxn(() async {
+      final previous = await isar.networkPlaylistEntitys.getByServerIdRemoteId(
+        serverId,
+        remoteId,
+      );
+      if (expected != null &&
+          (previous == null ||
+              (!_matchesMirror(previous, expected) &&
+                  !_matchesMirror(previous, playlist)))) {
+        return null;
+      }
+      final updated = previous == null
+          ? playlist
+          : playlist.copyWith(
+              id: previous.playlistId,
+              createdAt: previous.createdAt,
+              coverPath: previous.coverPath,
+              clearCoverPath: previous.coverPath == null,
+            );
+      await isar.networkPlaylistEntitys.put(
+        NetworkSyncRepository.networkPlaylistEntityFromPlaylist(
+          serverId,
+          updated,
+          existing: previous,
+        ),
+      );
+      return updated;
+    });
+    if (saved == null) {
+      await reloadFromDatabase();
+      return null;
+    }
+    final index = _playlists.indexWhere(
+      (item) => item.sourcePath == saved.sourcePath,
+    );
+    if (index == -1) {
+      _playlists.add(saved);
+    } else {
+      _playlists[index] = saved;
+    }
+    return saved;
+  }
+
+  Future<Playlist?> _savePlaylistEdit(Playlist before, Playlist updated) async {
+    if (before.isNetworkSource) {
+      // A sync may have published while the server request was in flight.
+      // Reflect the edit on its own mirror without overwriting newer snapshots.
+      return _writeNetworkMirror(updated, expected: before);
+    }
+    final index = _playlists.indexWhere((item) => item.id == before.id);
+    if (index == -1) return null;
+    _playlists[index] = updated;
+    await _savePlaylists(persistNetwork: false);
+    return updated;
+  }
+
+  Future<List<String>?> _localRemoteIds(Playlist playlist) async {
+    final serverId = playlist.networkServerId;
+    if (serverId == null) return null;
+    final songs = await _repo.getSongsByIds(playlist.songIds);
+    final result = <String>[];
+    for (final id in playlist.songIds) {
+      final song = songs[id];
+      final remoteId = song?.remoteId;
+      if (remoteId == null || song!.remoteServerId != serverId) return null;
+      result.add(remoteId);
+    }
+    return result;
+  }
+
+  Future<_RemotePlaylist?> _readRemotePlaylist(
+    Playlist playlist,
+    NetworkServerEntity server, {
+    bool fetchName = false,
+  }) async {
+    final id = playlist.networkRemoteId;
+    if (id == null) return null;
+    if (_isJellyfin(playlist)) {
+      final detail = await _jellyfin.getPlaylist(
+        server,
+        id,
+        fallbackName: fetchName ? null : playlist.name,
+      );
+      return (
+        name: detail.name,
+        entries: detail.entries,
+        songIds: [for (final item in detail.entries) item['Id'] as String],
+        entryIds: detail.entryIds,
+        hasNonAudio: detail.hasNonAudio,
+      );
+    }
+    final detail = await _subsonic.getPlaylistDetails(server, id);
+    if (detail == null) return null;
+    return (
+      name: detail.name,
+      entries: detail.entries,
+      songIds: [for (final item in detail.entries) item['id'] as String],
+      entryIds: const <String>[],
+      hasNonAudio: false,
+    );
+  }
+
+  Future<_RemotePlaylist?> _checkedRemotePlaylist(
+    Playlist playlist,
+    NetworkServerEntity server, {
+    bool checkName = false,
+  }) async {
+    final local = await _localRemoteIds(playlist);
+    if (local == null) return null;
+    final remote = await _readRemotePlaylist(
+      playlist,
+      server,
+      fetchName: checkName,
+    );
+    if (remote == null ||
+        !listEquals(remote.songIds, local) ||
+        (checkName && remote.name != playlist.name.trim())) {
+      return null;
+    }
+    final previousEntries = playlist.remoteEntryIds;
+    if (previousEntries.length == local.length &&
+        remote.entryIds.length == local.length) {
+      for (var i = 0; i < previousEntries.length; i++) {
+        final previous = previousEntries[i];
+        // Older mirrors may contain the media id where the server omitted
+        // the occurrence id. It cannot validate an actual occurrence.
+        if (previous.isEmpty || previous == local[i]) continue;
+        if (previous != remote.entryIds[i]) return null;
+      }
+    }
+    return remote;
+  }
+
+  /// Create a local, detached copy of a server playlist (including its local
+  /// cover, when present). Used to keep a user's changes on conflict or before
+  /// removing a server playlist.
+  Future<Playlist?> saveNetworkPlaylistCopy(
+    String playlistId, {
+    String? intendedName,
+    List<String>? intendedSongIds,
+  }) async {
+    await _ensureLoaded();
+    final original = _findPlaylistById(playlistId);
+    if (original == null) return null;
+    final baseName = intendedName ?? original.name;
+    var name = '$baseName (copy)';
+    var suffix = 2;
+    while (_playlistNameExists(name)) {
+      name = '$baseName (copy $suffix)';
+      suffix++;
+    }
+    final now = DateTime.now();
+    final id = 'local-copy-${now.microsecondsSinceEpoch}';
+    final oldCover = original.coverPath;
+    String? coverPath;
+    if (oldCover != null && await File(oldCover).exists()) {
+      try {
+        coverPath = (await _copyCoverFile(id, oldCover)).path;
+      } catch (e) {
+        devLog('[PlaylistService] Could not copy playlist cover: $e');
+      }
+    }
+    final copy = Playlist(
+      id: id,
+      name: name,
+      songIds: List<String>.of(intendedSongIds ?? original.songIds),
+      createdAt: now,
+      updatedAt: now,
+      coverPath: coverPath,
+      songAddedAt: Map<String, DateTime>.of(original.songAddedAt),
+    );
+    _playlists.add(copy);
+    try {
+      await _savePlaylists(persistNetwork: false);
+    } catch (_) {
+      _playlists.remove(copy);
+      await _deleteCoverFile(coverPath);
+      rethrow;
+    }
+    return copy;
+  }
+
+  Future<Playlist?> reloadNetworkPlaylist(String playlistId) async {
+    await _ensureLoaded();
+    final playlist = _findPlaylistById(playlistId);
+    if (playlist == null || !playlist.isNetworkSource) return null;
+    final server = await _networkServerFor(playlist);
+    if (server == null) return null;
+    final remote = await _readRemotePlaylist(playlist, server, fetchName: true);
+    final name = remote?.name;
+    if (remote == null || name == null) return null;
+    final buildSong = _isJellyfin(playlist)
+        ? JellyfinService.buildSongEntity
+        : SubsonicService.buildSongEntity;
+    final byRemote = await _repo.ensureNetworkPlaylistSongs([
+      for (final entry in remote.entries) buildSong(server, entry),
+    ]);
+    return upsertNetworkPlaylist(
+      serverId: server.id,
+      remoteId: playlist.networkRemoteId!,
+      name: name,
+      protocol: playlist.networkScheme!,
+      songIds: [for (final id in remote.songIds) byRemote[id]!],
+      remoteEntryIds: remote.entryIds,
+    );
+  }
 
   Future<void> _ensureLoaded() async {
     if (_isLoaded) return;
@@ -124,6 +362,7 @@ class PlaylistService {
             ..playlistId = playlist.id
             ..name = playlist.name
             ..songIds = List<String>.of(playlist.songIds)
+            ..remoteEntryIds = List<String>.of(playlist.remoteEntryIds)
             ..coverPath = playlist.coverPath
             ..sourcePath = playlist.sourcePath
             ..songAddedAtJson = _encodeSongAddedAt(playlist.songAddedAt)
@@ -175,9 +414,8 @@ class PlaylistService {
     );
   }
 
-  /// Create a playlist. With [serverId] set, the playlist is created on that
-  /// Subsonic server first and a local mirror is stored; otherwise it's a
-  /// purely local playlist (as before).
+  /// Create a local playlist or, with [serverId], create it on the server
+  /// first and store a local mirror.
   Future<Playlist?> createPlaylist(String name, {int? serverId}) async {
     await _ensureLoaded();
     final trimmedName = name.trim();
@@ -188,16 +426,20 @@ class PlaylistService {
       final server = await Database.networkServers.get(serverId);
       if (server == null) return null;
       try {
-        final created = await _subsonic.createPlaylist(
-          server,
-          name: trimmedName,
-        );
-        final remoteId = created?['id']?.toString();
+        final isJellyfin =
+            server.protocol == 'jellyfin' || server.protocol == 'emby';
+        final remoteId = isJellyfin
+            ? await _jellyfin.createPlaylist(server, trimmedName)
+            : (await _subsonic.createPlaylist(
+                server,
+                name: trimmedName,
+              ))?['id']?.toString();
         if (remoteId == null) return null;
         return await upsertNetworkPlaylist(
           serverId: serverId,
           remoteId: remoteId,
           name: trimmedName,
+          protocol: server.protocol,
         );
       } catch (e) {
         devLog('[PlaylistService] Remote create failed: $e');
@@ -214,12 +456,15 @@ class PlaylistService {
     );
 
     _playlists.add(playlist);
-    await _savePlaylists();
+    await _savePlaylists(persistNetwork: false);
 
     return playlist;
   }
 
-  Future<Playlist?> updatePlaylist(Playlist playlist) async {
+  Future<Playlist?> updatePlaylist(
+    Playlist playlist, {
+    Playlist? expected,
+  }) async {
     await _ensureLoaded();
 
     final index = _playlists.indexWhere((p) => p.id == playlist.id);
@@ -232,15 +477,39 @@ class PlaylistService {
       return null;
     }
 
+    final stored = _playlists[index];
+    var remoteEntryIds = playlist.remoteEntryIds;
     if (playlist.isNetworkSource) {
       final server = await _networkServerFor(playlist);
       if (server == null) return null;
+      if (!_sameMembership(playlist, stored) ||
+          (expected != null &&
+              (expected.name != stored.name ||
+                  !_sameMembership(expected, stored)))) {
+        return null;
+      }
       try {
-        await _subsonic.updatePlaylist(
+        final remote = await _checkedRemotePlaylist(
+          stored,
           server,
-          playlist.networkRemoteId!,
-          name: trimmedName,
+          checkName: true,
         );
+        if (remote == null) return null;
+        remoteEntryIds = remote.entryIds;
+        if (_isJellyfin(playlist)) {
+          await _jellyfin.updatePlaylistName(
+            server,
+            playlist.networkRemoteId!,
+            trimmedName,
+            expectedName: remote.name,
+          );
+        } else {
+          await _subsonic.updatePlaylist(
+            server,
+            playlist.networkRemoteId!,
+            name: trimmedName,
+          );
+        }
       } catch (e) {
         devLog('[PlaylistService] Remote rename failed: $e');
         return null;
@@ -249,12 +518,10 @@ class PlaylistService {
 
     final updated = playlist.copyWith(
       name: trimmedName,
+      remoteEntryIds: remoteEntryIds,
       updatedAt: DateTime.now(),
     );
-    _playlists[index] = updated;
-    await _savePlaylists();
-
-    return updated;
+    return _savePlaylistEdit(stored, updated);
   }
 
   /// Copy [sourceImagePath] into durable app storage and use it as [playlistId]'s
@@ -263,67 +530,75 @@ class PlaylistService {
     String playlistId,
     String sourceImagePath,
   ) async {
-    await _ensureLoaded();
-
-    final index = _playlists.indexWhere((p) => p.id == playlistId);
-    if (index == -1) return false;
-
-    final source = File(sourceImagePath);
-    if (!await source.exists()) return false;
-
-    final original = _playlists[index];
-    final oldCoverPath = original.coverPath;
-    File? copiedFile;
-    try {
-      final directory = await _playlistCoversDirectory();
-      final safeId = playlistId.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_');
-      final extension = _coverFileExtension(sourceImagePath);
-      final stamp = DateTime.now().microsecondsSinceEpoch;
-      copiedFile = File(
-        '${directory.path}${Platform.pathSeparator}${safeId}_$stamp$extension',
-      );
-      await source.copy(copiedFile.path);
-
-      _playlists[index] = _playlists[index].copyWith(
-        coverPath: copiedFile.path,
-        updatedAt: DateTime.now(),
-      );
-      await _savePlaylists();
-    } catch (e) {
-      devLog('[PlaylistService] Could not set playlist cover: $e');
-      _playlists[index] = original;
-      if (copiedFile != null) {
-        await _deleteCoverFile(copiedFile.path);
-      }
+    if (await getPlaylist(playlistId) == null ||
+        !await File(sourceImagePath).exists()) {
       return false;
     }
 
-    final newCoverPath = _playlists[index].coverPath;
-    if (oldCoverPath != null && oldCoverPath != newCoverPath) {
-      await _deleteCoverFile(oldCoverPath);
+    File? copiedFile;
+    try {
+      copiedFile = await _copyCoverFile(playlistId, sourceImagePath);
+      if (await _changePlaylistCover(playlistId, copiedFile.path)) return true;
+    } catch (e) {
+      devLog('[PlaylistService] Could not set playlist cover: $e');
     }
-    return true;
+    await _deleteCoverFile(copiedFile?.path);
+    return false;
   }
 
   /// Clear [playlistId]'s custom cover and delete its stored image.
   Future<bool> removePlaylistCover(String playlistId) async {
-    await _ensureLoaded();
-
-    final index = _playlists.indexWhere((p) => p.id == playlistId);
-    if (index == -1) return false;
-
-    final original = _playlists[index];
-    final oldCoverPath = original.coverPath;
-    _playlists[index] = original.copyWith(clearCoverPath: true);
     try {
-      await _savePlaylists();
+      return await _changePlaylistCover(playlistId, null);
     } catch (e) {
       devLog('[PlaylistService] Could not remove playlist cover: $e');
-      _playlists[index] = original;
       return false;
     }
+  }
 
-    await _deleteCoverFile(oldCoverPath);
+  Future<bool> _changePlaylistCover(String playlistId, String? path) async {
+    final playlist = await getPlaylist(playlistId);
+    if (playlist == null) return false;
+
+    final now = DateTime.now();
+    var previousPath = playlist.coverPath;
+    final persistInDatabase = playlist.isNetworkSource && Database.isOpen;
+    if (persistInDatabase) {
+      final isar = Database.instance;
+      final saved = await isar.writeTxn(() async {
+        final row = await isar.networkPlaylistEntitys.getByServerIdRemoteId(
+          playlist.networkServerId!,
+          playlist.networkRemoteId!,
+        );
+        if (row == null) return false;
+        previousPath = row.coverPath;
+        row
+          ..coverPath = path
+          ..updatedAt = now;
+        await isar.networkPlaylistEntitys.put(row);
+        return true;
+      });
+      if (!saved) return false;
+    }
+
+    final index = _playlists.indexWhere((p) => p.id == playlistId);
+    if (index != -1) {
+      final original = _playlists[index];
+      _playlists[index] = original.copyWith(
+        coverPath: path,
+        clearCoverPath: path == null,
+        updatedAt: now,
+      );
+      if (!persistInDatabase) {
+        try {
+          await _savePlaylists(persistNetwork: false);
+        } catch (_) {
+          _playlists[index] = original;
+          rethrow;
+        }
+      }
+    }
+    if (previousPath != path) await _deleteCoverFile(previousPath);
     return true;
   }
 
@@ -337,6 +612,16 @@ class PlaylistService {
       await directory.create(recursive: true);
     }
     return directory;
+  }
+
+  Future<File> _copyCoverFile(String playlistId, String path) async {
+    final directory = await _playlistCoversDirectory();
+    final safeId = playlistId.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_');
+    final extension = _coverFileExtension(path);
+    final stamp = DateTime.now().microsecondsSinceEpoch;
+    return File(path).copy(
+      '${directory.path}${Platform.pathSeparator}${safeId}_$stamp$extension',
+    );
   }
 
   String _coverFileExtension(String sourcePath) {
@@ -362,23 +647,43 @@ class PlaylistService {
     }
   }
 
-  Future<bool> deletePlaylist(String id) async {
+  Future<bool> deletePlaylist(String id, {Playlist? expected}) async {
     await _ensureLoaded();
 
-    Playlist? playlist;
-    for (final p in _playlists) {
-      if (p.id == id) {
-        playlist = p;
-        break;
-      }
-    }
+    final playlist = _findPlaylistById(id);
     if (playlist == null) return false;
 
+    var coverPath = playlist.coverPath;
     if (playlist.isNetworkSource) {
       final server = await _networkServerFor(playlist);
       if (server == null) return false;
+      if (expected != null &&
+          (expected.name != playlist.name ||
+              !_sameMembership(expected, playlist))) {
+        return false;
+      }
       try {
-        await _subsonic.deletePlaylist(server, playlist.networkRemoteId!);
+        final remote = await _checkedRemotePlaylist(
+          playlist,
+          server,
+          checkName: true,
+        );
+        if (remote == null || remote.hasNonAudio) return false;
+        if (_isJellyfin(playlist)) {
+          await _jellyfin.deletePlaylist(server, playlist.networkRemoteId!);
+        } else {
+          await _subsonic.deletePlaylist(server, playlist.networkRemoteId!);
+        }
+        final isar = Database.instance;
+        coverPath = await isar.writeTxn(() async {
+          final row = await isar.networkPlaylistEntitys.getByServerIdRemoteId(
+            server.id,
+            playlist.networkRemoteId!,
+          );
+          if (row == null) return coverPath;
+          await isar.networkPlaylistEntitys.delete(row.id);
+          return row.coverPath;
+        });
       } catch (e) {
         devLog('[PlaylistService] Remote delete failed: $e');
         return false;
@@ -386,8 +691,10 @@ class PlaylistService {
     }
 
     _playlists.removeWhere((p) => p.id == id);
-    await _savePlaylists();
-    await _deleteCoverFile(playlist.coverPath);
+    if (!playlist.isNetworkSource) {
+      await _savePlaylists(persistNetwork: false);
+    }
+    await _deleteCoverFile(coverPath);
     return true;
   }
 
@@ -400,17 +707,27 @@ class PlaylistService {
     final playlist = _playlists[index];
     if (playlist.songIds.contains(songId)) return true;
 
+    var entryIds = playlist.remoteEntryIds;
     if (playlist.isNetworkSource) {
       final remoteId = await _remoteIdForSong(playlist, songId);
       if (remoteId == null) return false;
       final server = await _networkServerFor(playlist);
       if (server == null) return false;
       try {
-        await _subsonic.updatePlaylist(
-          server,
-          playlist.networkRemoteId!,
-          songIdsToAdd: [remoteId],
-        );
+        final remote = await _checkedRemotePlaylist(playlist, server);
+        if (remote == null) return false;
+        if (_isJellyfin(playlist)) {
+          await _jellyfin.addPlaylistItems(server, playlist.networkRemoteId!, [
+            remoteId,
+          ]);
+          entryIds = [...remote.entryIds, ''];
+        } else {
+          await _subsonic.updatePlaylist(
+            server,
+            playlist.networkRemoteId!,
+            songIdsToAdd: [remoteId],
+          );
+        }
       } catch (e) {
         devLog('[PlaylistService] Remote add failed: $e');
         return false;
@@ -419,59 +736,68 @@ class PlaylistService {
 
     final updated = playlist.copyWith(
       songIds: [...playlist.songIds, songId],
+      remoteEntryIds: entryIds,
       songAddedAt: {...playlist.songAddedAt, songId: DateTime.now()},
       updatedAt: DateTime.now(),
     );
 
-    _playlists[index] = updated;
-    await _savePlaylists();
-
-    return true;
+    return await _savePlaylistEdit(playlist, updated) != null;
   }
 
   Future<bool> reorderSongs(
     String playlistId,
     int oldIndex,
-    int newIndex,
-  ) async {
+    int newIndex, {
+    Playlist? expected,
+  }) async {
     await _ensureLoaded();
 
     final index = _playlists.indexWhere((p) => p.id == playlistId);
     if (index == -1) return false;
 
     final playlist = _playlists[index];
-    final songIds = List<String>.from(playlist.songIds);
-    var adjustedNew = newIndex;
-    if (oldIndex < adjustedNew) adjustedNew -= 1;
-    final item = songIds.removeAt(oldIndex);
-    songIds.insert(adjustedNew, item);
+    final length = playlist.songIds.length;
+    if ((expected != null && !_sameMembership(expected, playlist)) ||
+        oldIndex < 0 ||
+        oldIndex >= length ||
+        newIndex < 0 ||
+        newIndex > length) {
+      return false;
+    }
+    final adjustedNew = oldIndex < newIndex ? newIndex - 1 : newIndex;
+    if (oldIndex == adjustedNew) return true;
 
+    var entryIds = playlist.remoteEntryIds;
     if (playlist.isNetworkSource) {
       final server = await _networkServerFor(playlist);
       if (server == null) return false;
-      final songs = await _repo.getAllSongs();
-      final byId = {for (final s in songs) s.id: s};
-      final remoteIds = <String>[];
-      var resolvable = true;
-      for (final id in songIds) {
-        final song = byId[id];
-        if (song == null ||
-            song.remoteId == null ||
-            song.remoteServerId != playlist.networkServerId) {
-          resolvable = false;
-          break;
-        }
-        remoteIds.add(song.remoteId!);
-      }
-      if (!resolvable) return false;
       try {
-        // Subsonic has no reorder call; full-replace the server playlist.
-        await _subsonic.createPlaylist(
+        final jellyfin = _isJellyfin(playlist);
+        final remote = await _checkedRemotePlaylist(
+          playlist,
           server,
-          playlistId: playlist.networkRemoteId,
-          name: playlist.name,
-          songIds: remoteIds,
+          checkName: !jellyfin,
         );
+        if (remote == null || remote.hasNonAudio) return false;
+        if (jellyfin) {
+          final entryId = remote.entryIds[oldIndex];
+          if (entryId.isEmpty) return false;
+          await _jellyfin.movePlaylistEntry(
+            server,
+            playlist.networkRemoteId!,
+            entryId,
+            adjustedNew,
+          );
+          entryIds = _moved(remote.entryIds, oldIndex, adjustedNew);
+        } else {
+          // Subsonic has no reorder call; full-replace the server playlist.
+          await _subsonic.createPlaylist(
+            server,
+            playlistId: playlist.networkRemoteId,
+            name: playlist.name,
+            songIds: _moved(remote.songIds, oldIndex, adjustedNew),
+          );
+        }
       } catch (e) {
         devLog('[PlaylistService] Remote reorder failed: $e');
         return false;
@@ -479,51 +805,83 @@ class PlaylistService {
     }
 
     final updated = playlist.copyWith(
-      songIds: songIds,
+      songIds: _moved(playlist.songIds, oldIndex, adjustedNew),
+      remoteEntryIds: entryIds,
       updatedAt: DateTime.now(),
     );
 
-    _playlists[index] = updated;
-    await _savePlaylists();
-
-    return true;
+    return await _savePlaylistEdit(playlist, updated) != null;
   }
 
-  Future<bool> removeSongFromPlaylist(String playlistId, String songId) async {
+  static List<String> _moved(List<String> ids, int from, int to) {
+    final reordered = List<String>.of(ids);
+    final item = reordered.removeAt(from);
+    reordered.insert(to, item);
+    return reordered;
+  }
+
+  Future<bool> removeSongFromPlaylist(
+    String playlistId,
+    String songId, {
+    int? occurrenceIndex,
+    Playlist? expected,
+  }) async {
     await _ensureLoaded();
 
     final index = _playlists.indexWhere((p) => p.id == playlistId);
     if (index == -1) return false;
 
     final playlist = _playlists[index];
+    if (expected != null && !_sameMembership(expected, playlist)) {
+      return false;
+    }
+    final localIndex = occurrenceIndex ?? playlist.songIds.indexOf(songId);
+    if (localIndex < 0 ||
+        localIndex >= playlist.songIds.length ||
+        playlist.songIds[localIndex] != songId) {
+      return false;
+    }
 
+    var entryIds = playlist.remoteEntryIds;
     if (playlist.isNetworkSource) {
-      final remoteId = await _remoteIdForSong(playlist, songId);
-      if (remoteId == null) return false;
       final server = await _networkServerFor(playlist);
       if (server == null) return false;
       try {
-        await _subsonic.updatePlaylist(
-          server,
-          playlist.networkRemoteId!,
-          songIdsToRemove: [remoteId],
-        );
+        final remote = await _checkedRemotePlaylist(playlist, server);
+        if (remote == null) return false;
+        if (_isJellyfin(playlist)) {
+          final entryId = remote.entryIds[localIndex];
+          if (entryId.isEmpty) return false;
+          await _jellyfin.removePlaylistEntries(
+            server,
+            playlist.networkRemoteId!,
+            [entryId],
+          );
+          entryIds = List<String>.of(remote.entryIds)..removeAt(localIndex);
+        } else {
+          await _subsonic.updatePlaylist(
+            server,
+            playlist.networkRemoteId!,
+            songIndexesToRemove: [localIndex],
+          );
+        }
       } catch (e) {
         devLog('[PlaylistService] Remote remove failed: $e');
         return false;
       }
     }
 
+    final updatedIds = List<String>.of(playlist.songIds)..removeAt(localIndex);
+    final addedAt = Map<String, DateTime>.from(playlist.songAddedAt);
+    if (!updatedIds.contains(songId)) addedAt.remove(songId);
     final updated = playlist.copyWith(
-      songIds: playlist.songIds.where((id) => id != songId).toList(),
-      songAddedAt: {...playlist.songAddedAt}..remove(songId),
+      songIds: updatedIds,
+      remoteEntryIds: entryIds,
+      songAddedAt: addedAt,
       updatedAt: DateTime.now(),
     );
 
-    _playlists[index] = updated;
-    await _savePlaylists();
-
-    return true;
+    return await _savePlaylistEdit(playlist, updated) != null;
   }
 
   // --- Network (Subsonic) playlist mirrors ---------------------------------
@@ -535,11 +893,13 @@ class PlaylistService {
     required int serverId,
     required String remoteId,
     required String name,
+    String protocol = Playlist.networkSourceScheme,
     List<String> songIds = const [],
+    List<String> remoteEntryIds = const [],
     bool saveAfter = true,
   }) async {
     await _ensureLoaded();
-    final sourcePath = '${Playlist.networkSourceScheme}://$serverId/$remoteId';
+    final sourcePath = Playlist.networkSourcePath(protocol, serverId, remoteId);
     final now = DateTime.now();
     final existing = _findPlaylistBySourcePath(sourcePath);
 
@@ -548,25 +908,31 @@ class PlaylistService {
       playlist = existing.copyWith(
         name: name,
         songIds: songIds,
+        remoteEntryIds: remoteEntryIds,
         updatedAt: now,
         sourcePath: sourcePath,
       );
-      final index = _playlists.indexWhere((item) => item.id == existing.id);
-      if (index >= 0) {
-        _playlists[index] = playlist;
-      }
     } else {
       playlist = Playlist(
-        id: '${Playlist.networkSourceScheme}:$serverId:$remoteId',
+        id: Playlist.networkPlaylistId(protocol, serverId, remoteId),
         name: name,
         songIds: songIds,
+        remoteEntryIds: remoteEntryIds,
         createdAt: now,
         updatedAt: now,
         sourcePath: sourcePath,
       );
-      _playlists.add(playlist);
     }
 
+    if (saveAfter && Database.isOpen) {
+      return (await _writeNetworkMirror(playlist))!;
+    }
+    final index = _playlists.indexWhere((item) => item.id == playlist.id);
+    if (index == -1) {
+      _playlists.add(playlist);
+    } else {
+      _playlists[index] = playlist;
+    }
     if (saveAfter) {
       await _savePlaylists();
     }
@@ -579,24 +945,17 @@ class PlaylistService {
     Set<String> keepPaths,
   ) async {
     await _ensureLoaded();
-    final prefix = '${Playlist.networkSourceScheme}://$serverId/';
+    bool belongsToServer(Playlist p) =>
+        p.networkServerId?.toString() == serverId &&
+        p.networkScheme != null &&
+        !keepPaths.contains(p.sourcePath);
     final removedCovers = _playlists
-        .where(
-          (p) =>
-              p.sourcePath != null &&
-              p.sourcePath!.startsWith(prefix) &&
-              !keepPaths.contains(p.sourcePath),
-        )
+        .where(belongsToServer)
         .map((p) => p.coverPath)
         .whereType<String>()
         .toList();
     final before = _playlists.length;
-    _playlists.removeWhere(
-      (p) =>
-          p.sourcePath != null &&
-          p.sourcePath!.startsWith(prefix) &&
-          !keepPaths.contains(p.sourcePath),
-    );
+    _playlists.removeWhere(belongsToServer);
     if (_playlists.length != before) {
       await _savePlaylists();
       for (final path in removedCovers) {
@@ -623,17 +982,10 @@ class PlaylistService {
   /// server as [playlist]. Null when untranslatable (local song, other server,
   /// or unknown id).
   Future<String?> _remoteIdForSong(Playlist playlist, String songId) async {
-    final songs = await _repo.getAllSongs();
-    for (final song in songs) {
-      if (song.id == songId) {
-        if (song.remoteId != null &&
-            song.remoteServerId == playlist.networkServerId) {
-          return song.remoteId;
-        }
-        return null;
-      }
-    }
-    return null;
+    final song = await _repo.getSongById(songId);
+    return song?.remoteServerId == playlist.networkServerId
+        ? song?.remoteId
+        : null;
   }
 
   Future<PlaylistImportResult?> importM3uPlaylist() async {
@@ -1018,6 +1370,13 @@ class PlaylistService {
     return _ResolvedM3uImport(ids: ids, unmatchedEntries: unmatched);
   }
 
+  Playlist? _findPlaylistById(String id) {
+    for (final playlist in _playlists) {
+      if (playlist.id == id) return playlist;
+    }
+    return null;
+  }
+
   Playlist? _findPlaylistBySourcePath(String sourcePath) {
     try {
       return _playlists.firstWhere(
@@ -1251,7 +1610,7 @@ class PlaylistService {
     return File(sourcePath).readAsString();
   }
 
-  Future<void> _savePlaylists() async {
+  Future<void> _savePlaylists({bool persistNetwork = true}) async {
     final prefs = await SharedPreferences.getInstance();
     if (!Database.isOpen) {
       final jsonString = json.encode(
@@ -1266,7 +1625,7 @@ class PlaylistService {
       _playlistsKey,
       json.encode(local.map((p) => p.toJson()).toList()),
     );
-    await _persistNetworkPlaylistsToIsar();
+    if (persistNetwork) await _persistNetworkPlaylistsToIsar();
   }
 
   Future<void> _persistNetworkPlaylistsToIsar() async {
@@ -1275,7 +1634,8 @@ class PlaylistService {
     await isar.writeTxn(() async {
       final existing = await isar.networkPlaylistEntitys.where().findAll();
       final byKey = {
-        for (final entity in existing) '${entity.serverId}/${entity.remoteId}': entity,
+        for (final entity in existing)
+          '${entity.serverId}/${entity.remoteId}': entity,
       };
       final keep = <String>{};
       final toPut = <NetworkPlaylistEntity>[];
@@ -1285,23 +1645,18 @@ class PlaylistService {
         if (serverId == null || remoteId == null) continue;
         final key = '$serverId/$remoteId';
         keep.add(key);
-        final previous = byKey[key];
-        final entity = NetworkPlaylistEntity()
-          ..id = previous?.id ?? Isar.autoIncrement
-          ..serverId = serverId
-          ..remoteId = remoteId
-          ..playlistId = playlist.id
-          ..name = playlist.name
-          ..songIds = List<String>.of(playlist.songIds)
-          ..coverPath = playlist.coverPath
-          ..sourcePath = playlist.sourcePath
-          ..songAddedAtJson = _encodeSongAddedAt(playlist.songAddedAt)
-          ..createdAt = previous?.createdAt ?? playlist.createdAt
-          ..updatedAt = playlist.updatedAt;
-        toPut.add(entity);
+        toPut.add(
+          NetworkSyncRepository.networkPlaylistEntityFromPlaylist(
+            serverId,
+            playlist,
+            existing: byKey[key],
+          ),
+        );
       }
       final deleteIds = existing
-          .where((entity) => !keep.contains('${entity.serverId}/${entity.remoteId}'))
+          .where(
+            (entity) => !keep.contains('${entity.serverId}/${entity.remoteId}'),
+          )
           .map((entity) => entity.id)
           .toList();
       if (deleteIds.isNotEmpty) {
@@ -1316,8 +1671,7 @@ class PlaylistService {
   static String? _encodeSongAddedAt(Map<String, DateTime> map) {
     if (map.isEmpty) return null;
     return json.encode({
-      for (final entry in map.entries)
-        entry.key: entry.value.toIso8601String(),
+      for (final entry in map.entries) entry.key: entry.value.toIso8601String(),
     });
   }
 

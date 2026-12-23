@@ -90,6 +90,45 @@ class FolderRepository {
     });
   }
 
+  /// Refreshes volume state after the user re-selects an existing folder.
+  ///
+  /// Preferences can be restored by Android backup while the Isar database is
+  /// excluded, leaving a saved folder URI without its database row. Create the
+  /// missing row rather than silently doing nothing, preserving all existing
+  /// fields (including per-folder Deep Scan overrides and song counts) when it
+  /// is already present.
+  Future<void> restoreFolderRecord({
+    required String uri,
+    required String displayName,
+    required DateTime dateAdded,
+    required bool? isRemovable,
+    required String? mediaStoreVolume,
+    required String state,
+  }) async {
+    await _isar.writeTxn(() async {
+      final existing = await _isar.folderEntitys
+          .filter()
+          .uriEqualTo(uri)
+          .findFirst();
+      if (existing != null) {
+        existing
+          ..isRemovable = isRemovable
+          ..mediaStoreVolume = mediaStoreVolume
+          ..volumeState = state;
+        await _isar.folderEntitys.put(existing);
+        return;
+      }
+      final restored = FolderEntity()
+        ..uri = uri
+        ..displayName = displayName
+        ..dateAdded = dateAdded
+        ..isRemovable = isRemovable
+        ..mediaStoreVolume = mediaStoreVolume
+        ..volumeState = state;
+      await _isar.folderEntitys.put(restored);
+    });
+  }
+
   /// Delete a folder by URI.
   Future<void> deleteFolder(String uri) async {
     await _isar.writeTxn(() async {

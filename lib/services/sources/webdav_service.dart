@@ -13,6 +13,7 @@ import '../../l10n/english_l10n.dart';
 import '../library_scanner_service.dart' show ScanProgress;
 import '../network_cache_service.dart';
 import '../network_transfer_service.dart';
+import '../resumable_download.dart';
 import '../network_connection/connection_result.dart';
 import '../network_sync/context.dart';
 import '../network_sync/failure.dart';
@@ -20,6 +21,7 @@ import '../network_sync/network_sync_models.dart';
 import 'network_credential_store.dart';
 import 'network_browse.dart';
 import 'network_endpoint_policy.dart';
+import 'network_server_capabilities.dart';
 import 'network_source_service.dart';
 
 /// WebDAV client. Recursive PROPFIND walk of the share, HTTP Basic auth.
@@ -32,7 +34,11 @@ import 'network_source_service.dart';
 /// derived from the filename, album from the parent folder, artist from the
 /// grandparent (or Unknown). Full tag extraction would require downloading each
 /// file, out of scope for the first cut.
-class WebdavService implements NetworkSourceService, NetworkBrowseService {
+class WebdavService
+    implements
+        NetworkSourceService,
+        NetworkBrowseService,
+        NetworkCapabilityProvider {
   WebdavService._({
     http.Client? client,
     SongRepository? songRepository,
@@ -169,12 +175,13 @@ class WebdavService implements NetworkSourceService, NetworkBrowseService {
     NetworkServerEntity server,
     Uri uri, {
     int depth = 1,
+    String body = _propfindBody,
   }) async {
     final request = http.Request('PROPFIND', uri)
       ..headers['Depth'] = '$depth'
       ..headers['Content-Type'] = 'application/xml; charset=utf-8'
       ..headers['Authorization'] = await _basicAuth(server)
-      ..body = _propfindBody;
+      ..body = body;
     final streamed = await _client
         .send(request)
         .timeout(const Duration(seconds: 30));
@@ -289,6 +296,189 @@ class WebdavService implements NetworkSourceService, NetworkBrowseService {
     return results;
   }
 
+  _DavSyncResult? _parseSyncCollection(String body, String requestedHref) {
+    if (body.trim().isEmpty) return null;
+    XmlDocument doc;
+    try {
+      doc = XmlDocument.parse(body);
+    } catch (_) {
+      return null;
+    }
+    final root = doc.rootElement;
+    if (root.name.local != 'multistatus') return null;
+    final token = root.childElements
+        .where((e) => e.name.local == 'sync-token')
+        .firstOrNull
+        ?.innerText
+        .trim();
+    if (token == null || token.isEmpty) return null;
+    final entries = <_DavEntry>[];
+    final deleted = <String>[];
+    for (final response in root.childElements.where(
+      (e) => e.name.local == 'response',
+    )) {
+      final href = _childText(response, 'href');
+      if (href == null || href.isEmpty) return null;
+      final decoded = _tryDecode(href);
+      final directStatus = _childText(response, 'status');
+      if (_samePath(decoded, requestedHref)) {
+        // RFC 6578 §3.6: a 507 on the request URI means the report was
+        // truncated and the returned interim token is only a continuation.
+        // Fall back to a complete bounded walk instead of treating this page
+        // as a finished delta.
+        if (directStatus != null) {
+          final code = _statusCode(directStatus);
+          if (code == null || code < 200 || code >= 300) return null;
+        }
+        for (final propstat in response.childElements.where(
+          (e) => e.name.local == 'propstat',
+        )) {
+          final statusText = _childText(propstat, 'status');
+          if (statusText == null) continue;
+          final code = _statusCode(statusText);
+          if (code == null ||
+              (code < 200 && code != 404) ||
+              (code >= 300 && code != 404)) {
+            return null;
+          }
+        }
+        continue;
+      }
+      if (directStatus != null) {
+        final code = _statusCode(directStatus);
+        if (code == 404 || code == 410) {
+          deleted.add(decoded);
+          continue;
+        }
+        if (code == null || code < 200 || code >= 300) return null;
+      }
+      var isCollection = false;
+      int? size;
+      String? revision;
+      var usable = false;
+      for (final propstat in response.childElements.where(
+        (e) => e.name.local == 'propstat',
+      )) {
+        final statusText = _childText(propstat, 'status');
+        final code = statusText == null ? 200 : _statusCode(statusText);
+        if (code == null || code < 200 || code >= 300) {
+          if (code == 404) continue;
+          return null;
+        }
+        final prop = propstat.childElements
+            .where((e) => e.name.local == 'prop')
+            .firstOrNull;
+        if (prop == null) continue;
+        usable = true;
+        if (prop.childElements.any(
+          (e) =>
+              e.name.local == 'resourcetype' &&
+              e.childElements.any((c) => c.name.local == 'collection'),
+        )) {
+          isCollection = true;
+        }
+        final sizeText = prop.childElements
+            .where((e) => e.name.local == 'getcontentlength')
+            .firstOrNull
+            ?.innerText
+            .trim();
+        if (sizeText != null && sizeText.isNotEmpty) {
+          final parsed = int.tryParse(sizeText);
+          if (parsed == null || parsed < 0) return null;
+          size = parsed;
+        }
+        final etag = prop.childElements
+            .where((e) => e.name.local == 'getetag')
+            .firstOrNull
+            ?.innerText
+            .trim();
+        final modified = prop.childElements
+            .where((e) => e.name.local == 'getlastmodified')
+            .firstOrNull
+            ?.innerText
+            .trim();
+        if (etag != null && etag.isNotEmpty) revision = etag;
+        if (revision == null && modified != null && modified.isNotEmpty) {
+          revision = modified;
+        }
+      }
+      if (directStatus == null && !usable) return null;
+      if (isCollection) {
+        // A new/changed/deleted collection may contain unseen children. Only a
+        // full bounded walk can prove the subtree inventory.
+        return null;
+      }
+      entries.add(
+        _DavEntry(
+          href: decoded,
+          isCollection: false,
+          size: size,
+          revision: revision,
+        ),
+      );
+    }
+    return _DavSyncResult(
+      token: token,
+      entries: entries,
+      deletedHrefs: deleted,
+    );
+  }
+
+  static const _syncTokenBody =
+      '<?xml version="1.0" encoding="utf-8"?>'
+      '<D:propfind xmlns:D="DAV:"><D:prop><D:sync-token/></D:prop>'
+      '</D:propfind>';
+
+  Future<String?> _fetchSyncToken(NetworkServerEntity server, Uri uri) async {
+    try {
+      final response = await _propfind(
+        server,
+        uri,
+        depth: 0,
+        body: _syncTokenBody,
+      );
+      if (response.statusCode != 207 && response.statusCode != 200) {
+        return null;
+      }
+      final doc = XmlDocument.parse(response.body);
+      for (final element in doc.findAllElements('sync-token', namespace: '*')) {
+        final token = element.innerText.trim();
+        if (token.isNotEmpty) return token;
+      }
+    } catch (_) {
+      // Servers without RFC 6578 simply keep using bounded PROPFIND walks.
+    }
+    return null;
+  }
+
+  Future<http.Response> _syncCollection(
+    NetworkServerEntity server,
+    Uri uri,
+    String token,
+  ) async {
+    final escaped = token
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;');
+    final body =
+        '<?xml version="1.0" encoding="utf-8"?>'
+        '<D:sync-collection xmlns:D="DAV:">'
+        '<D:sync-token>$escaped</D:sync-token>'
+        '<D:sync-level>infinite</D:sync-level>'
+        '<D:prop><D:getcontentlength/><D:getlastmodified/>'
+        '<D:getetag/><D:resourcetype/></D:prop>'
+        '</D:sync-collection>';
+    final request = http.Request('REPORT', uri)
+      ..headers['Depth'] = 'infinity'
+      ..headers['Content-Type'] = 'application/xml; charset=utf-8'
+      ..headers['Authorization'] = await _basicAuth(server)
+      ..body = body;
+    final streamed = await _client
+        .send(request)
+        .timeout(const Duration(seconds: 30));
+    return http.Response.fromStream(streamed);
+  }
+
   String? _childText(XmlElement parent, String localName) {
     final element = parent.childElements
         .where((e) => e.name.local == localName)
@@ -332,6 +522,45 @@ class WebdavService implements NetworkSourceService, NetworkBrowseService {
   static bool isCoverPath(String href) => WebdavService._()._isCoverName(href);
 
   // --- ping ---------------------------------------------------------------
+
+  @override
+  Future<NetworkServerCapabilities> capabilities(
+    NetworkServerEntity server,
+  ) async {
+    final endpoint = NetworkEndpointPolicy.requireAllowed(server);
+    final request = http.Request('OPTIONS', endpoint)
+      ..followRedirects = false
+      ..headers['Authorization'] = await _basicAuth(server);
+    final response = await _client
+        .send(request)
+        .timeout(const Duration(seconds: 20));
+    await response.stream.listen(null).cancel();
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw _statusFailure(response.statusCode, response.headers);
+    }
+    final dav = (response.headers['dav'] ?? '')
+        .split(',')
+        .map((value) => value.trim().toLowerCase())
+        .toSet();
+    final allow = (response.headers['allow'] ?? '').toUpperCase();
+    final range = (response.headers['accept-ranges'] ?? '').toLowerCase();
+    return NetworkServerCapabilities(
+      serverType: 'WebDAV',
+      playlists: NetworkCapabilityState.unsupported,
+      editablePlaylists: NetworkCapabilityState.unsupported,
+      favorites: NetworkCapabilityState.unsupported,
+      playbackReporting: NetworkCapabilityState.unsupported,
+      rangeRequests: range.contains('bytes') || allow.contains('GET')
+          ? NetworkCapabilityState.supported
+          : NetworkCapabilityState.unknown,
+      metadataExtraction: NetworkCapabilityState.supported,
+      differentialSync: dav.contains('sync-collection')
+          ? NetworkCapabilityState.supported
+          : dav.contains('1')
+          ? NetworkCapabilityState.unsupported
+          : NetworkCapabilityState.unknown,
+    );
+  }
 
   @override
   Future<bool> ping(NetworkServerEntity server) async {
@@ -434,26 +663,24 @@ class WebdavService implements NetworkSourceService, NetworkBrowseService {
         // decode once, then re-encode at the request boundary.
         final href = _tryDecode(remoteId);
         final uri = _requestUri(server, href);
-        final request = http.Request('GET', uri)
-          ..followRedirects = false
-          ..headers['Authorization'] = await _basicAuth(server);
-        final response = await _client
-            .send(request)
-            .timeout(const Duration(minutes: 5));
-        if (response.statusCode != 200) {
-          await response.stream.listen(null).cancel();
-          throw WebdavNetworkException(
-            'HTTP ${response.statusCode} for stream',
-          );
-        }
-        return streamAudioResponseToCache(
-          response: response,
+        return ResumableAudioDownload.download(
           cache: _cache,
           serverId: server.id,
           remoteId: remoteId,
+          resources: [uri],
           extension: extension,
           cancelToken: jobToken,
           onProgress: report,
+          open: (resource, {rangeStart, ifRange}) async {
+            final request = http.Request('GET', resource)
+              ..followRedirects = false
+              ..headers['Authorization'] = await _basicAuth(server);
+            if (rangeStart != null) {
+              request.headers['Range'] = 'bytes=$rangeStart-';
+            }
+            if (ifRange != null) request.headers['If-Range'] = ifRange;
+            return _client.send(request).timeout(const Duration(minutes: 5));
+          },
         );
       },
     );
@@ -473,6 +700,57 @@ class WebdavService implements NetworkSourceService, NetworkBrowseService {
       url: uri.toString(),
       headers: {'Authorization': await _basicAuth(server)},
     );
+  }
+
+  /// Fetch at most [maxBytes] from the start of a remote file for metadata
+  /// enrichment. Never downloads an entire large original when Range works.
+  Future<List<int>> readPrefix(
+    NetworkServerEntity server,
+    String remoteId, {
+    int maxBytes = 512 * 1024,
+    NetworkTransferCancelToken? cancelToken,
+  }) async {
+    if (maxBytes <= 0) return const [];
+    cancelToken?.throwIfCancelled();
+    final href = _tryDecode(remoteId);
+    final uri = _requestUri(server, href);
+    final auth = await _basicAuth(server);
+    cancelToken?.throwIfCancelled();
+    final abort = Completer<void>();
+    void abortRequest() {
+      if (!abort.isCompleted) abort.complete();
+    }
+
+    final request =
+        http.AbortableRequest('GET', uri, abortTrigger: abort.future)
+          ..followRedirects = false
+          ..headers['Authorization'] = auth
+          ..headers['Range'] = 'bytes=0-${maxBytes - 1}';
+    const timeout = Duration(seconds: 30);
+    final timer = Timer(timeout, abortRequest);
+    cancelToken?.onCancel(abortRequest);
+    try {
+      final response = await _client.send(request).timeout(timeout);
+      if (response.statusCode != 200 && response.statusCode != 206) {
+        await response.stream.listen(null).cancel();
+        throw WebdavNetworkException(
+          'HTTP ${response.statusCode} for metadata range',
+        );
+      }
+      final bytes = <int>[];
+      await for (final chunk in response.stream.timeout(timeout)) {
+        cancelToken?.throwIfCancelled();
+        final remaining = maxBytes - bytes.length;
+        bytes.addAll(chunk.length <= remaining ? chunk : chunk.take(remaining));
+        if (bytes.length >= maxBytes) break;
+      }
+      cancelToken?.throwIfCancelled();
+      return bytes;
+    } finally {
+      timer.cancel();
+      cancelToken?.removeCancelListener(abortRequest);
+      abortRequest();
+    }
   }
 
   // --- Library walk -------------------------------------------------------
@@ -541,6 +819,114 @@ class WebdavService implements NetworkSourceService, NetworkBrowseService {
     var songsFound = 0;
     var filesProcessed = 0;
     var totalDirs = 1;
+
+    bool withinRoot(String href) {
+      if (rootPath == '/') return true;
+      final normalizedRoot = normDir(rootPath);
+      final normalizedHref = normDir(href);
+      return normalizedHref == normalizedRoot ||
+          normalizedHref.startsWith('$normalizedRoot/');
+    }
+
+    // RFC 6578 fast path: only a previously validated token and an entire-server
+    // scope may use deltas. Any expiry, changed collection, unexpected status
+    // or malformed token falls through to the existing full PROPFIND walk.
+    if (ctx.mode == NetworkSyncMode.incremental &&
+        ctx.hasCompletedCheckpoint &&
+        ctx.initialCursor != null &&
+        ctx.initialCursor!.isNotEmpty &&
+        selectedRoots == null) {
+      _DavSyncResult? delta;
+      try {
+        await ctx.checkCancelled();
+        final response = await _syncCollection(
+          server,
+          endpoint,
+          ctx.initialCursor!,
+        );
+        if (response.statusCode == 207 || response.statusCode == 200) {
+          delta = _parseSyncCollection(response.body, rootPath);
+        }
+      } on NetworkSyncCancelledException {
+        rethrow;
+      } catch (_) {
+        delta = null;
+      }
+      if (delta != null) {
+        final inScope =
+            delta.entries.every((e) => withinRoot(e.href)) &&
+            delta.deletedHrefs.every(withinRoot);
+        if (inScope) {
+          await ctx.checkCancelled();
+          final observations = <NetworkSongObservation>[];
+          for (final entry in delta.entries) {
+            if (!_isAudio(entry.href)) continue;
+            final remoteId = Uri.encodeComponent(entry.href);
+            observations.add(
+              NetworkSongObservation(
+                entity: _songEntity(
+                  server: server,
+                  href: entry.href,
+                  remoteId: remoteId,
+                  size: entry.size,
+                  album: _lastPathSegment(_parentPath(entry.href)),
+                  artist: _grandparentSegment(_parentPath(entry.href)),
+                  coverHref: null,
+                ),
+                revision: entry.revision,
+              ),
+            );
+          }
+          if (observations.isNotEmpty) await ctx.writeSongs(observations);
+          await ctx.flushSongs();
+          ctx.markDelta(
+            deletedRemoteIds: [
+              for (final href in delta.deletedHrefs) Uri.encodeComponent(href),
+            ],
+            deletedPrefixes: delta.deletedHrefs,
+          );
+          ctx.setCursor(delta.token);
+          ctx.reportProgress(
+            NetworkSyncProgressUpdate(
+              stage: NetworkSyncStage.fetchingTracks,
+              songsFoundDelta: observations.length,
+              itemsProcessedDelta: observations.length,
+            ),
+          );
+          if (observations.isNotEmpty) {
+            yield ScanProgress(
+              songsFound: observations.length,
+              totalFiles: observations.length,
+              filesProcessed: observations.length,
+              phase: 'Syncing ${server.label}',
+              isComplete: true,
+            );
+          }
+          ctx.reportProgress(
+            const NetworkSyncProgressUpdate(
+              stage: NetworkSyncStage.reconciling,
+            ),
+          );
+          await ctx.checkCancelled();
+          return;
+        }
+      }
+    }
+
+    // Capture the collection state before walking it. Asking for a token after
+    // the crawl can advance past changes made to directories already visited,
+    // causing the next delta to omit them permanently.
+    String? baselineSyncToken;
+    if (selectedRoots == null) {
+      try {
+        await ctx.checkCancelled();
+        baselineSyncToken = await _fetchSyncToken(server, endpoint);
+      } on NetworkSyncCancelledException {
+        rethrow;
+      } catch (_) {
+        baselineSyncToken = null;
+      }
+    }
 
     while (queueIndex < queue.length) {
       await ctx.checkCancelled();
@@ -675,6 +1061,12 @@ class WebdavService implements NetworkSourceService, NetworkBrowseService {
     }
 
     await ctx.flushSongs();
+    if (!ctx.incomplete &&
+        selectedRoots == null &&
+        baselineSyncToken != null &&
+        baselineSyncToken.isNotEmpty) {
+      ctx.setCursor(baselineSyncToken);
+    }
     if (!ctx.incomplete) {
       ctx.reportProgress(
         const NetworkSyncProgressUpdate(stage: NetworkSyncStage.reconciling),
@@ -936,6 +1328,15 @@ class WebdavService implements NetworkSourceService, NetworkBrowseService {
     return slash >= 0 ? p.substring(slash + 1) : p;
   }
 
+  String _parentPath(String href) {
+    var p = href;
+    while (p.endsWith('/') && p.length > 1) {
+      p = p.substring(0, p.length - 1);
+    }
+    final slash = p.lastIndexOf('/');
+    return slash <= 0 ? '/' : p.substring(0, slash);
+  }
+
   String _grandparentSegment(String path) {
     var p = path;
     while (p.endsWith('/') && p.length > 1) {
@@ -948,6 +1349,18 @@ class WebdavService implements NetworkSourceService, NetworkBrowseService {
     final artist = _lastPathSegment(parent);
     return artist.isEmpty ? 'Unknown' : artist;
   }
+}
+
+class _DavSyncResult {
+  const _DavSyncResult({
+    required this.token,
+    required this.entries,
+    required this.deletedHrefs,
+  });
+
+  final String token;
+  final List<_DavEntry> entries;
+  final List<String> deletedHrefs;
 }
 
 class _DavEntry {

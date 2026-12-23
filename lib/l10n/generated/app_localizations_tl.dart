@@ -4007,6 +4007,37 @@ class AppLocalizationsTl extends AppLocalizations {
   String get favorites => 'Mga paborito';
 
   @override
+  String get serverIntegration => 'Integrasyon ng server';
+
+  @override
+  String get syncFavorites => 'I-sync ang mga paborito';
+
+  @override
+  String get syncFavoritesSubtitle =>
+      'Panatilihing naka-sync ang mga paborito sa server na ito. Naka-off bilang default.';
+
+  @override
+  String get reportPlayback => 'Iulat ang pag-play';
+
+  @override
+  String get reportPlaybackSubtitle =>
+      'Ibahagi ang kasalukuyang tinutugtog at aktibidad sa pakikinig sa server na ito. Naka-off bilang default.';
+
+  @override
+  String get fullRescan => 'Buong muling pag-scan';
+
+  @override
+  String get fullRescanSubtitle =>
+      'Muling buuin ang imbentaryo ng aklatan ng server na ito';
+
+  @override
+  String get metadataEnrichment => 'Pagpapayaman ng metadata';
+
+  @override
+  String get metadataEnrichmentSubtitle =>
+      'Magbasa ng limitadong bahagi ng file pagkatapos ng listahan upang punan ang mga tag at detalye ng audio. Naka-off bilang default.';
+
+  @override
   String get favoritesYouHaveNotRevisitedLately =>
       'Mga paboritong hindi mo pa nababalikan kamakailan';
 
@@ -11971,6 +12002,86 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get sdCardStorage => 'SD card';
+
+  @override
+  String get upnpResourceUnavailable => 'Hindi available ang resource ng UPnP';
+
+  @override
+  String get saveLocalCopy => 'I-save ang lokal na kopya';
+
+  @override
+  String get reloadFromServer => 'I-reload mula sa server';
+
+  @override
+  String get reloadedPlaylistFromServer =>
+      'Na-reload ang playlist mula sa server.';
+
+  @override
+  String get couldNotReloadPlaylist => 'Hindi ma-reload ang playlist.';
+
+  @override
+  String get playlistSavedLocally =>
+      'Naka-save ang lokal na kopya sa iyong mga playlist.';
+
+  @override
+  String get playlistChangedReorder =>
+      'Nagbago ang playlist sa server. Hindi na-save ang bagong ayos.';
+
+  @override
+  String get playlistChangedRemove =>
+      'Nagbago ang playlist sa server. Hindi natanggal ang kanta.';
+
+  @override
+  String get couldNotReorderPlaylist => 'Hindi maayos ang playlist.';
+
+  @override
+  String get couldNotRemoveSong => 'Hindi matanggal ang kanta.';
+
+  @override
+  String get couldNotDeletePlaylist => 'Hindi matanggal ang playlist.';
+
+  @override
+  String get downloadCompleteTitle => 'Kumpleto ang download';
+
+  @override
+  String downloadCompleteBody(String title) {
+    return 'Available offline na ang $title';
+  }
+
+  @override
+  String get downloadsCompleteTitle => 'Kumpleto ang mga download';
+
+  @override
+  String downloadsCompleteBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count kanta ang available offline',
+      one: '$count kanta ang available offline',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get downloadsFinishedTitle => 'Tapos na ang mga download';
+
+  @override
+  String downloadsFinishedBody(int completed, int failed) {
+    return '$completed na-download, $failed ang nabigo';
+  }
+
+  @override
+  String get restoreFolderAccess => 'Ibalik ang access sa folder';
+
+  @override
+  String scanMetadataProgress(int processed, int total) {
+    return '$processed ng $total metadata file';
+  }
+
+  @override
+  String scanCueTracksFound(int count) {
+    return '$count CUE track';
+  }
 }
 
 /// The translations for Tagalog, using the Tagalog Baybayin Alibata script (`tl_Tglg`).

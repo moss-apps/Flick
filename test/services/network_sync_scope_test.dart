@@ -4,9 +4,12 @@ import 'dart:io';
 import 'package:flick/data/database.dart';
 import 'package:flick/data/repositories/network_sync_repository.dart';
 import 'package:flick/data/repositories/song_repository.dart';
+import 'package:flick/services/library_scanner_service.dart' show ScanProgress;
 import 'package:flick/services/network_sync/context.dart';
 import 'package:flick/services/network_sync/network_sync_models.dart';
+import 'package:flick/services/network_sync/runner.dart';
 import 'package:flick/services/network_sync/writer.dart';
+import 'package:flick/services/sources/network_source_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:isar_community/isar.dart';
 
@@ -35,6 +38,19 @@ NetworkSongObservation _observation(String id, String rootId) =>
       revision: 'rev-$id',
       rootId: rootId,
     );
+
+class _Source extends Fake implements NetworkSourceService {
+  _Source(this.walk);
+  final Future<void> Function(NetworkSyncContext) walk;
+
+  @override
+  Stream<ScanProgress> syncLibrary(
+    NetworkServerEntity server, {
+    NetworkSyncContext? context,
+  }) async* {
+    await walk(context!);
+  }
+}
 
 void main() {
   final corePath = findIsarCoreLibrary();
@@ -71,26 +87,33 @@ void main() {
     await tempDir.delete(recursive: true);
   });
 
-  Future<void> startJob(
+  Future<NetworkSyncJobEntity> queueJob(
     NetworkSyncRepository repo,
     NetworkServerEntity server,
-    int generation,
-  ) async {
+    int generation, {
+    NetworkSyncMode mode = NetworkSyncMode.full,
+  }) async {
     final now = DateTime.now();
     final job = NetworkSyncJobEntity()
       ..serverId = server.id
       ..status = 'queued'
       ..stage = 'connecting'
-      ..mode = 'full'
+      ..mode = mode.name
       ..protocol = server.protocol
       ..generation = generation
       ..queuedAt = now
       ..configFingerprint = NetworkSyncRepository.configFingerprint(server);
-    await isar.writeTxn(() async {
-      final existing = await isar.networkSyncJobEntitys.getByServerId(server.id);
-      if (existing != null) await isar.networkSyncJobEntitys.delete(existing.id);
-      await isar.networkSyncJobEntitys.put(job);
-    });
+    await repo.deleteJob(server.id);
+    await repo.putJob(job);
+    return job;
+  }
+
+  Future<void> startJob(
+    NetworkSyncRepository repo,
+    NetworkServerEntity server,
+    int generation,
+  ) async {
+    await queueJob(repo, server, generation);
     await repo.startJob(
       server.id,
       generation,
@@ -98,6 +121,105 @@ void main() {
       configFingerprint: NetworkSyncRepository.configFingerprint(server),
     );
   }
+
+  Future<void> runSync(
+    NetworkServerEntity server,
+    NetworkSyncRepository repo,
+    int generation,
+    NetworkSyncMode mode,
+    Future<void> Function(NetworkSyncContext) walk,
+  ) async {
+    final job = await queueJob(repo, server, generation, mode: mode);
+    final result = await NetworkSyncRunner(
+      repository: repo,
+      writer: NetworkSyncWriter(isar: isar, repository: repo),
+      serviceResolver: (_) => _Source(walk),
+    ).run(server: server, queuedJob: job, onUpdate: (_) {});
+    expect(result.status, NetworkSyncStatus.success, reason: result.failureCode);
+  }
+
+  test(
+    'playlist-only sync leaves a pending selection and library intact',
+    () async {
+      final server = _server()..protocol = 'jellyfin';
+      await isar.writeTxn(() => isar.networkServerEntitys.put(server));
+      final repo = NetworkSyncRepository(isar: isar);
+      final songs = SongRepository(isar: isar);
+      await runSync(server, repo, 1, NetworkSyncMode.full, (context) {
+        return context.writeSongs([
+          _observation('a', 'rootA'),
+          _observation('b', 'rootB'),
+        ]);
+      });
+      final pending = await repo.setPendingScope(
+        server.id,
+        isEntire: false,
+        rootIds: ['rootA'],
+      );
+
+      await runSync(server, repo, 2, NetworkSyncMode.playlistsOnly, (context) async {
+        expect(context.selectedRootIds, isNull);
+        await context.writeSongs([
+          NetworkSongObservation(entity: _song('c'), playlistReference: true),
+        ]);
+        await context.flushSongs();
+        context.markPlaylistsAuthoritative();
+      });
+
+      final scope = (await repo.getScopeEntity(server.id))!;
+      expect(scope.hasPendingScope, isTrue);
+      expect(scope.activeIsEntire, isTrue);
+      expect(scope.revision, pending.revision);
+      expect(scope.pendingRootIds, ['rootA']);
+      expect((await songs.getAllSongs()).map((s) => s.remoteId), ['a', 'b']);
+      expect((await songs.getNetworkSongByRemoteId(server.id, 'c')), isNotNull);
+    },
+    skip: corePath == null ? 'Isar native core unavailable' : false,
+  );
+
+  test(
+    'a playlist retains a moved track without confirming its old selected root',
+    () async {
+      final server = _server()..protocol = 'jellyfin';
+      await isar.writeTxn(() => isar.networkServerEntitys.put(server));
+      final repo = NetworkSyncRepository(isar: isar);
+      final songs = SongRepository(isar: isar);
+      await runSync(server, repo, 1, NetworkSyncMode.full, (context) {
+        return context.writeSongs([
+          _observation('stays', 'rootA'),
+          _observation('moves', 'rootA'),
+        ]);
+      });
+      final moved = (await songs.getNetworkSongByRemoteId(server.id, 'moves'))!;
+      final movedId = moved.id.toString();
+      await repo.setPendingScope(server.id, isEntire: false, rootIds: ['rootA']);
+
+      await runSync(server, repo, 2, NetworkSyncMode.full, (context) async {
+        await context.writeSongs([
+          _observation('stays', 'rootA'),
+          NetworkSongObservation(
+            entity: _song('moves'),
+            playlistReference: true,
+          ),
+        ]);
+        context.stagePlaylist(
+          StagedNetworkPlaylist(
+            serverId: server.id,
+            remoteId: 'playlist',
+            name: 'Playlist',
+            protocol: server.protocol,
+            songIds: [movedId],
+          ),
+        );
+        context.markPlaylistsAuthoritative();
+      });
+
+      expect((await songs.getAllSongs()).map((s) => s.remoteId), ['stays']);
+      expect((await songs.getSongsByIds([movedId])).keys, [movedId]);
+      expect(await isar.networkSyncEntryEntitys.getByServerIdRemoteId(1, 'moves'), isNull);
+    },
+    skip: corePath == null ? 'Isar native core unavailable' : false,
+  );
 
   test(
     'scoped sync hides excluded tracks, keeps edits and restores on re-selection',

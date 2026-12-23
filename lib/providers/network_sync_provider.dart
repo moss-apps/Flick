@@ -5,15 +5,18 @@ import 'package:isar_community/isar.dart';
 
 import '../data/database.dart';
 import '../data/repositories/network_sync_repository.dart';
+import '../services/favorites_service.dart';
 import '../services/network_cache_service.dart';
+import '../services/network_metadata_enrichment_service.dart';
 import '../services/network_sync/network_sync_models.dart';
 import '../services/network_sync/retry_policy.dart';
 import '../services/network_sync/runner.dart';
 import '../services/network_sync/writer.dart';
 import '../services/playlist_service.dart';
+import 'connectivity_provider.dart';
+import 'favorites_provider.dart';
 import 'playlist_provider.dart';
-import 'songs_provider.dart'
-    show libraryChangeRevisionProvider, songsProvider;
+import 'songs_provider.dart' show libraryChangeRevisionProvider, songsProvider;
 
 class NetworkSyncState {
   const NetworkSyncState({
@@ -33,8 +36,7 @@ class NetworkSyncState {
   NetworkSyncJobSnapshot? get activeJob =>
       activeServerId == null ? null : jobs[activeServerId];
 
-  bool get hasActiveJob =>
-      activeServerId != null || queue.isNotEmpty;
+  bool get hasActiveJob => activeServerId != null || queue.isNotEmpty;
 
   NetworkSyncState copyWith({
     Map<int, NetworkSyncJobSnapshot>? jobs,
@@ -104,6 +106,12 @@ class NetworkSyncCoordinator extends Notifier<NetworkSyncState> {
 
   @override
   NetworkSyncState build() {
+    ref.listen<ConnectivityStatus>(connectivityProvider, (previous, next) {
+      if (next == ConnectivityStatus.online &&
+          previous != ConnectivityStatus.online) {
+        unawaited(_recoverFavorites());
+      }
+    });
     ref.onDispose(() {
       _disposed = true;
       _uiTimer?.cancel();
@@ -119,8 +127,7 @@ class NetworkSyncCoordinator extends Notifier<NetworkSyncState> {
     final isar = _injectedIsar ?? (Database.isOpen ? Database.instance : null);
     if (isar == null) return;
     _isar = isar;
-    _repository =
-        _injectedRepository ?? NetworkSyncRepository(isar: isar);
+    _repository = _injectedRepository ?? NetworkSyncRepository(isar: isar);
     _writer =
         _injectedWriter ??
         NetworkSyncWriter(
@@ -135,6 +142,17 @@ class NetworkSyncCoordinator extends Notifier<NetworkSyncState> {
           writer: _writer!,
           retryPolicy: _retryPolicy,
         );
+  }
+
+  Future<void> _recoverFavorites() async {
+    try {
+      await FavoritesService().synchronizeEnabledServers();
+    } catch (_) {
+      // Favorite recovery is best effort; network sync state is independent.
+    }
+    if (!_disposed && ref.mounted) {
+      ref.invalidate(favoritesProvider);
+    }
   }
 
   Future<void> _bootstrap() async {
@@ -226,7 +244,8 @@ class NetworkSyncCoordinator extends Notifier<NetworkSyncState> {
         // synced schedules one follow-up full sync after this run completes.
         final existingMode = NetworkSyncMode.parse(existing.mode);
         if (existingMode == NetworkSyncMode.playlistsOnly &&
-            (mode == NetworkSyncMode.full || mode == NetworkSyncMode.automatic)) {
+            (mode == NetworkSyncMode.full ||
+                mode == NetworkSyncMode.automatic)) {
           _deferredRequests[serverId] = mode;
         }
         return _jobs[serverId];
@@ -285,7 +304,9 @@ class NetworkSyncCoordinator extends Notifier<NetworkSyncState> {
     return enqueue(serverId, mode: NetworkSyncMode.playlistsOnly);
   }
 
-  Future<int> syncAll({NetworkSyncMode mode = NetworkSyncMode.automatic}) async {
+  Future<int> syncAll({
+    NetworkSyncMode mode = NetworkSyncMode.automatic,
+  }) async {
     await _bootstrapFuture;
     await _ensureInitialized();
     final isar = _isar;
@@ -309,7 +330,11 @@ class NetworkSyncCoordinator extends Notifier<NetworkSyncState> {
     final servers = await isar.networkServerEntitys.where().findAll();
     var count = 0;
     for (final server in servers) {
-      if (server.protocol != 'subsonic') continue;
+      if (server.protocol != 'subsonic' &&
+          server.protocol != 'jellyfin' &&
+          server.protocol != 'emby') {
+        continue;
+      }
       final job = _jobs[server.id];
       if (job != null && job.status.isActive) continue;
       await enqueue(server.id, mode: NetworkSyncMode.playlistsOnly);
@@ -383,11 +408,7 @@ class NetworkSyncCoordinator extends Notifier<NetworkSyncState> {
     final repo = _repository;
     if (repo == null) return;
     await waitForServerIdle(serverId);
-    await repo.setPendingScope(
-      serverId,
-      isEntire: isEntire,
-      rootIds: rootIds,
-    );
+    await repo.setPendingScope(serverId, isEntire: isEntire, rootIds: rootIds);
     await enqueue(serverId, mode: NetworkSyncMode.full);
   }
 
@@ -475,11 +496,33 @@ class NetworkSyncCoordinator extends Notifier<NetworkSyncState> {
           await PlaylistService.instance.reloadFromDatabase();
           final callback = onSyncCommitted;
           if (callback != null) await callback(serverId);
+          try {
+            await FavoritesService().synchronizeFavorites(server);
+          } catch (_) {
+            // A favorite failure must not roll back a committed library sync.
+          }
           if (!_disposed && ref.mounted) {
             ref.invalidate(playlistsProvider);
             ref.invalidate(networkServersProvider);
             ref.invalidate(songsProvider);
             ref.invalidate(libraryChangeRevisionProvider);
+            ref.invalidate(favoritesProvider);
+          }
+          if (server.protocol == 'smb' || server.protocol == 'webdav') {
+            unawaited(() async {
+              try {
+                await NetworkMetadataEnrichmentService.instance.enrichServer(
+                  server,
+                );
+                if (!_disposed && ref.mounted) {
+                  ref.invalidate(songsProvider);
+                  ref.invalidate(libraryChangeRevisionProvider);
+                }
+              } catch (_) {
+                // Enrichment is a background improvement; listing success is
+                // already committed and must remain visible.
+              }
+            }());
           }
         }
         final deferred = _deferredRequests.remove(serverId);

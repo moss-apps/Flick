@@ -34,6 +34,8 @@ object NetworkDownloadBackground {
     private const val JOB_ID = 4109
     const val NOTIFICATION_CHANNEL = "flick_network_downloads"
     const val NOTIFICATION_ID = 4109
+    const val COMPLETION_NOTIFICATION_CHANNEL = "flick_network_downloads_complete"
+    const val COMPLETION_NOTIFICATION_ID = 4110
 
     @Volatile
     var stopRequested = false
@@ -43,6 +45,18 @@ object NetworkDownloadBackground {
 
     @Volatile
     private var activeJob: JobParameters? = null
+
+    @Volatile
+    private var progressTitle = ""
+
+    @Volatile
+    private var progressText = ""
+
+    @Volatile
+    private var progressReceivedBytes = 0L
+
+    @Volatile
+    private var progressTotalBytes = 0L
 
     fun register(context: Context, engine: FlutterEngine) {
         val appContext = context.applicationContext
@@ -58,14 +72,34 @@ object NetworkDownloadBackground {
                         finish(appContext)
                         result.success(null)
                     }
+                    "progress" -> {
+                        val title = call.argument<String>("title")?.trim().orEmpty()
+                        val text = call.argument<String>("text")?.trim().orEmpty()
+                        val received =
+                            call.argument<Number>("receivedBytes")?.toLong() ?: 0L
+                        val total = call.argument<Number>("totalBytes")?.toLong() ?: 0L
+                        updateProgress(appContext, title, text, received, total)
+                        result.success(null)
+                    }
+                    "complete" -> {
+                        val title = call.argument<String>("title")?.trim().orEmpty()
+                        val body = call.argument<String>("body")?.trim().orEmpty()
+                        showCompletion(appContext, title, body)
+                        result.success(null)
+                    }
                     else -> result.notImplemented()
                 }
             }
     }
 
     fun schedule(context: Context, wifiOnly: Boolean) {
+        val startingNewRun = !hasActiveDownloads
         stopRequested = false
         hasActiveDownloads = true
+        if (startingNewRun) {
+            resetProgress()
+            cancelCompletion(context)
+        }
         ensureChannel(context)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             val scheduler = context.getSystemService(JobScheduler::class.java)
@@ -121,6 +155,7 @@ object NetworkDownloadBackground {
                 .cancel(NOTIFICATION_ID)
         } catch (_: Exception) {
         }
+        resetProgress()
     }
 
     fun attachJob(params: JobParameters) {
@@ -190,6 +225,106 @@ object NetworkDownloadBackground {
         manager.createNotificationChannel(channel)
     }
 
+    fun ensureCompletionChannel(context: Context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val manager = context.getSystemService(NotificationManager::class.java)
+        val channel = NotificationChannel(
+            COMPLETION_NOTIFICATION_CHANNEL,
+            "Download complete",
+            NotificationManager.IMPORTANCE_DEFAULT,
+        )
+        channel.description = "Notifications when offline downloads finish"
+        manager.createNotificationChannel(channel)
+    }
+
+    private fun resetProgress() {
+        progressTitle = ""
+        progressText = ""
+        progressReceivedBytes = 0L
+        progressTotalBytes = 0L
+    }
+
+    private fun openAppIntent(context: Context): PendingIntent {
+        val intent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        return PendingIntent.getActivity(
+            context,
+            1,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
+
+    fun updateProgress(
+        context: Context,
+        title: String,
+        text: String,
+        receivedBytes: Long,
+        totalBytes: Long,
+    ) {
+        progressTitle = title
+        progressText = text
+        progressReceivedBytes = receivedBytes.coerceAtLeast(0L)
+        progressTotalBytes = totalBytes.coerceAtLeast(0L)
+        publishProgress(context)
+    }
+
+    private fun publishProgress(context: Context) {
+        ensureChannel(context)
+        val notification = buildNotification(context)
+        val params = activeJob
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && params != null) {
+            val service = NetworkDownloadJobService.instance
+            if (service != null) {
+                try {
+                    service.setNotification(
+                        params,
+                        NOTIFICATION_ID,
+                        notification,
+                        JobService.JOB_END_NOTIFICATION_POLICY_DETACH,
+                    )
+                    return
+                } catch (_: Exception) {
+                }
+            }
+        }
+        try {
+            context.getSystemService(NotificationManager::class.java)
+                .notify(NOTIFICATION_ID, notification)
+        } catch (_: Exception) {
+        }
+    }
+
+    fun showCompletion(context: Context, title: String, body: String) {
+        ensureCompletionChannel(context)
+        val resolvedTitle = title.ifBlank { "Download complete" }
+        val resolvedBody = body.ifBlank { "Your music is available offline" }
+        val notification = NotificationCompat.Builder(context, COMPLETION_NOTIFICATION_CHANNEL)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(resolvedTitle)
+            .setContentText(resolvedBody)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(resolvedBody))
+            .setAutoCancel(true)
+            .setContentIntent(openAppIntent(context))
+            .setCategory(NotificationCompat.CATEGORY_STATUS)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .build()
+        try {
+            context.getSystemService(NotificationManager::class.java)
+                .notify(COMPLETION_NOTIFICATION_ID, notification)
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun cancelCompletion(context: Context) {
+        try {
+            context.getSystemService(NotificationManager::class.java)
+                .cancel(COMPLETION_NOTIFICATION_ID)
+        } catch (_: Exception) {
+        }
+    }
+
     fun buildNotification(context: Context): Notification {
         ensureChannel(context)
         val cancelIntent = PendingIntent.getBroadcast(
@@ -198,14 +333,29 @@ object NetworkDownloadBackground {
             Intent(context, NetworkDownloadCancelReceiver::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        return NotificationCompat.Builder(context, NOTIFICATION_CHANNEL)
+        val builder = NotificationCompat.Builder(context, NOTIFICATION_CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle("Flick")
-            .setContentText("Downloading music for offline use")
+            .setContentTitle(progressTitle.ifBlank { "Flick" })
+            .setContentText(
+                progressText.ifBlank { "Downloading music for offline use" },
+            )
+            .setContentIntent(openAppIntent(context))
+            .setCategory(NotificationCompat.CATEGORY_PROGRESS)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setShowWhen(false)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .addAction(0, "Cancel", cancelIntent)
-            .build()
+        if (progressTotalBytes > 0L) {
+            val percent = (
+                (progressReceivedBytes.coerceAtLeast(0L) * 100L) /
+                    progressTotalBytes
+                ).coerceIn(0L, 100L).toInt()
+            builder.setProgress(100, percent, false)
+        } else {
+            builder.setProgress(0, 0, true)
+        }
+        return builder.build()
     }
 }
 

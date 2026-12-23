@@ -390,6 +390,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   (String, String) dco_decode_record_string_string(dynamic raw);
 
   @protected
+  RemoteTagReadResult dco_decode_remote_tag_read_result(dynamic raw);
+
+  @protected
   ReplayGainTagFields dco_decode_replay_gain_tag_fields(dynamic raw);
 
   @protected
@@ -886,6 +889,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   (String, String) sse_decode_record_string_string(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  RemoteTagReadResult sse_decode_remote_tag_read_result(
     SseDeserializer deserializer,
   );
 
@@ -1489,6 +1497,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_record_string_string(
     (String, String) self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_remote_tag_read_result(
+    RemoteTagReadResult self,
     SseSerializer serializer,
   );
 

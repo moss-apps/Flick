@@ -6,7 +6,7 @@
 import '../frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `addr`, `client_config`, `commit`, `connect`, `create`, `error_code`, `failure`, `should_skip_directory_error`, `skippable_subdirectory_error`, `split_account`
+// These functions are ignored because they are not marked as `pub`: `addr`, `client_config`, `commit`, `connect`, `create`, `error_code`, `failure`, `should_skip_directory_error`, `skippable_subdirectory_error`, `split_account`, `unix_ms`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `PendingDownload`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `drop`, `fmt`, `fmt`
 
@@ -107,6 +107,28 @@ Future<Uint8List> smbReadFile({
   pass: pass,
 );
 
+/// Read a bounded byte range from one SMB file using positioned reads.
+/// Intended for metadata enrichment; callers enforce the per-file byte budget.
+Future<Uint8List> smbReadRange({
+  required String host,
+  required int port,
+  required String share,
+  required String path,
+  required String user,
+  required String pass,
+  required BigInt offset,
+  required BigInt length,
+}) => RustLib.instance.api.crateApiSmbApiSmbReadRange(
+  host: host,
+  port: port,
+  share: share,
+  path: path,
+  user: user,
+  pass: pass,
+  offset: offset,
+  length: length,
+);
+
 /// Download to a staging file, then atomically publish only a complete file.
 Stream<SmbProgress> smbDownloadFile({
   required String host,
@@ -130,6 +152,9 @@ class SmbEntry {
   final String name;
   final String path;
   final BigInt size;
+
+  /// Last modification time in Unix milliseconds when the server supplied it.
+  final BigInt? modifiedMs;
   final bool isDir;
 
   /// "entry" for files/directories, "directoryComplete" after a directory
@@ -141,6 +166,7 @@ class SmbEntry {
     required this.name,
     required this.path,
     required this.size,
+    this.modifiedMs,
     required this.isDir,
     required this.eventKind,
   });
@@ -150,6 +176,7 @@ class SmbEntry {
       name.hashCode ^
       path.hashCode ^
       size.hashCode ^
+      modifiedMs.hashCode ^
       isDir.hashCode ^
       eventKind.hashCode;
 
@@ -161,6 +188,7 @@ class SmbEntry {
           name == other.name &&
           path == other.path &&
           size == other.size &&
+          modifiedMs == other.modifiedMs &&
           isDir == other.isDir &&
           eventKind == other.eventKind;
 }

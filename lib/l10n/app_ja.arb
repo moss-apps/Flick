@@ -13459,5 +13459,75 @@
   "downloadInProgress": "オフラインコピーをダウンロード中",
   "librarySourceDownloaded": "ダウンロード済み",
   "internalStorage": "内部ストレージ",
-  "sdCardStorage": "SD カード"
+  "sdCardStorage": "SD カード",
+  "serverIntegration": "サーバー連携",
+  "syncFavorites": "お気に入りを同期",
+  "syncFavoritesSubtitle": "このサーバーとお気に入りを同期します。既定ではオフです。",
+  "reportPlayback": "再生を報告",
+  "reportPlaybackSubtitle": "再生中の曲と視聴履歴をこのサーバーと共有します。既定ではオフです。",
+  "fullRescan": "完全再スキャン",
+  "fullRescanSubtitle": "このサーバーのライブラリ目録を再構築します",
+  "metadataEnrichment": "メタデータの補完",
+  "metadataEnrichmentSubtitle": "一覧取得後にファイルの先頭を限定的に読み取り、タグと音声情報を補完します。既定ではオフです。",
+  "upnpResourceUnavailable": "UPnP リソースを利用できません",
+  "saveLocalCopy": "ローカルコピーを保存",
+  "reloadFromServer": "サーバーから再読み込み",
+  "reloadedPlaylistFromServer": "サーバーからプレイリストを再読み込みしました。",
+  "couldNotReloadPlaylist": "プレイリストを再読み込みできませんでした。",
+  "playlistSavedLocally": "プレイリストにローカルコピーを保存しました。",
+  "playlistChangedReorder": "サーバー上でプレイリストが変更されました。並び順は保存されませんでした。",
+  "playlistChangedRemove": "サーバー上でプレイリストが変更されました。曲は削除されませんでした。",
+  "couldNotReorderPlaylist": "プレイリストを並べ替えできませんでした。",
+  "couldNotRemoveSong": "曲を削除できませんでした。",
+  "couldNotDeletePlaylist": "プレイリストを削除できませんでした。",
+  "downloadCompleteTitle": "ダウンロード完了",
+  "downloadCompleteBody": "{title} をオフラインで利用できます",
+  "@downloadCompleteBody": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadsCompleteTitle": "ダウンロードが完了しました",
+  "downloadsCompleteBody": "{count} 曲をオフラインで利用できます",
+  "@downloadsCompleteBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "downloadsFinishedTitle": "ダウンロード終了",
+  "downloadsFinishedBody": "{completed} 件完了、{failed} 件失敗",
+  "@downloadsFinishedBody": {
+    "placeholders": {
+      "completed": {
+        "type": "int"
+      },
+      "failed": {
+        "type": "int"
+      }
+    }
+  },
+  "restoreFolderAccess": "フォルダへのアクセスを復元",
+  "scanMetadataProgress": "メタデータ {processed}/{total} ファイル",
+  "scanCueTracksFound": "{count} 個の CUE トラック",
+  "@scanMetadataProgress": {
+    "placeholders": {
+      "processed": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "@scanCueTracksFound": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

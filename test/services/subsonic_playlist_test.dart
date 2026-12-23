@@ -148,14 +148,15 @@ void main() {
         'pl-9',
         name: 'Renamed',
         songIdsToAdd: ['s-1', 's-2'],
-        songIdsToRemove: ['s-3'],
+        songIndexesToRemove: [0, 2],
       );
 
       expect(captured.path, '/subsonic/rest/updatePlaylist.view');
       expect(captured.queryParameters['playlistId'], 'pl-9');
       expect(captured.queryParameters['name'], 'Renamed');
       expect(captured.queryParametersAll['songIdToAdd'], ['s-1', 's-2']);
-      expect(captured.queryParametersAll['songIdToRemove'], ['s-3']);
+      expect(captured.queryParametersAll['songIndexToRemove'], ['0', '2']);
+      expect(captured.queryParameters.containsKey('songIdToRemove'), isFalse);
     });
 
     test('deletePlaylist sends the playlist id', () async {

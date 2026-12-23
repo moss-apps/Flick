@@ -38,9 +38,7 @@ class _ScanProgressDashboardState extends State<ScanProgressDashboard>
   late final AnimationController _vinylController;
   final Stopwatch _stopwatch = Stopwatch();
   Timer? _elapsedTimer;
-  final ValueNotifier<Duration> _elapsedNotifier = ValueNotifier(
-    Duration.zero,
-  );
+  final ValueNotifier<Duration> _elapsedNotifier = ValueNotifier(Duration.zero);
 
   @override
   void initState() {
@@ -168,10 +166,7 @@ class _ScanProgressDashboardState extends State<ScanProgressDashboard>
                               )
                             : l10n.loadingArtwork2
                       : totalFiles > 0
-                      ? l10n.files(
-                          progress?.filesProcessed ?? 0,
-                          totalFiles,
-                        )
+                      ? l10n.files(progress?.filesProcessed ?? 0, totalFiles)
                       : (progress?.filesProcessed ?? 0) > 0
                       ? l10n.filesChecked(progress!.filesProcessed)
                       : l10n.countingFiles,
@@ -188,6 +183,35 @@ class _ScanProgressDashboardState extends State<ScanProgressDashboard>
                         ? l10n.scanTracksAvailableEnriching(tracksAvailable)
                         : l10n.scanTracksAvailable(tracksAvailable),
                     key: const ValueKey('scan-tracks-available'),
+                    style: const TextStyle(
+                      fontFamily: 'GoogleSansFlex',
+                      fontSize: 12,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ],
+                if (progress?.metadataTotal != null &&
+                    progress!.metadataTotal! > 0) ...[
+                  const SizedBox(height: AppConstants.spacingXs),
+                  Text(
+                    l10n.scanMetadataProgress(
+                      progress.metadataProcessed ?? 0,
+                      progress.metadataTotal!,
+                    ),
+                    key: const ValueKey('scan-metadata-progress'),
+                    style: const TextStyle(
+                      fontFamily: 'GoogleSansFlex',
+                      fontSize: 12,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ],
+                if (progress?.cueTrackCount != null &&
+                    progress!.cueTrackCount! > 0) ...[
+                  const SizedBox(height: AppConstants.spacingXs),
+                  Text(
+                    l10n.scanCueTracksFound(progress.cueTrackCount!),
+                    key: const ValueKey('scan-cue-tracks'),
                     style: const TextStyle(
                       fontFamily: 'GoogleSansFlex',
                       fontSize: 12,
@@ -244,10 +268,7 @@ class _ScanProgressDashboardState extends State<ScanProgressDashboard>
                       ),
                       _buildScanStat(
                         l10n.rate,
-                        _formatRate(
-                          progress?.filesProcessed ?? 0,
-                          elapsed,
-                        ),
+                        _formatRate(progress?.filesProcessed ?? 0, elapsed),
                         LucideIcons.gauge,
                       ),
                       _buildScanStat(
@@ -382,11 +403,7 @@ class _ScanProgressDashboardState extends State<ScanProgressDashboard>
     );
   }
 
-  Widget _buildPhaseRow(
-    AppLocalizations l10n,
-    String? phase,
-    bool bgRunning,
-  ) {
+  Widget _buildPhaseRow(AppLocalizations l10n, String? phase, bool bgRunning) {
     final text = bgRunning
         ? l10n.finishingMetadataEnrichment
         : (phase ?? l10n.initializing);

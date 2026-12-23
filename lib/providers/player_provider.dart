@@ -9,6 +9,7 @@ import '../models/playback_context.dart';
 import '../models/shuffle_mode.dart';
 import '../models/song.dart';
 import '../services/player_service.dart';
+import '../services/network_playback_reporting_service.dart';
 import 'package:flick/core/utils/dev_log.dart';
 
 // Re-export LoopMode from player_service
@@ -113,9 +114,14 @@ final playerVolumeProvider = Provider<double>((ref) {
 /// Notifier that bridges PlayerService ValueNotifiers to Riverpod state.
 class PlayerNotifier extends Notifier<PlayerState> {
   late PlayerService _service;
+  final NetworkPlaybackReportingService _playbackReporting =
+      NetworkPlaybackReportingService();
   Song? _lastTrackedSong;
   int _lastTrackedPositionSeconds = 0;
   int _lastTrackedDurationSeconds = 0;
+  bool _lastReportedPlaying = false;
+  int _lastPeriodicProgressMs = 0;
+  bool _trackSessionActive = false;
 
   /// Accumulated actual listen time for the current track (ignores seeks).
   int _accumulatedListenSeconds = 0;
@@ -147,36 +153,59 @@ class PlayerNotifier extends Notifier<PlayerState> {
     DateTime lastPositionSync = DateTime.now();
     const positionThrottle = Duration(milliseconds: 250);
 
+    void endTrackSession() {
+      final song = _lastTrackedSong;
+      if (!_trackSessionActive || song == null) return;
+      _trackSessionActive = false;
+      _handleTrackEnded(
+        endedSong: song,
+        listenedSeconds: _accumulatedListenSeconds,
+        trackDurationSeconds: _lastTrackedDurationSeconds,
+      );
+    }
+
+    void startTrackSession(Song song, Duration position) {
+      _trackSessionActive = true;
+      _accumulatedListenSeconds = 0;
+      _lastTrackedPositionSeconds = position.inSeconds;
+      _lastPeriodicProgressMs = position.inMilliseconds;
+      _handleTrackStarted(song);
+    }
+
     // Listen to ValueNotifiers and update state (except position/bufferedPosition)
     void syncState() {
       final latestSong = _service.currentSongNotifier.value;
       final latestDurationSeconds = _service.durationNotifier.value.inSeconds;
-
-      if (_lastTrackedSong != null && latestSong?.id != _lastTrackedSong!.id) {
-        _handleTrackEnded(
-          endedSong: _lastTrackedSong!,
-          listenedSeconds: _accumulatedListenSeconds,
-          trackDurationSeconds: _lastTrackedDurationSeconds,
-        );
-      }
-
-      if (latestSong != null && latestSong.id != _lastTrackedSong?.id) {
-        _handleTrackStarted(latestSong);
-        _accumulatedListenSeconds = 0;
-        _lastTrackedPositionSeconds = _service.positionNotifier.value.inSeconds;
-      }
-
+      final nowPlaying = _service.isPlayingNotifier.value;
       final isSameTrack =
           latestSong != null && latestSong.id == _lastTrackedSong?.id;
+      if (!isSameTrack) {
+        endTrackSession();
+        _lastTrackedDurationSeconds = latestDurationSeconds;
+        if (latestSong != null) startTrackSession(latestSong, Duration.zero);
+      } else if (nowPlaying != _lastReportedPlaying) {
+        final position = _service.positionNotifier.value;
+        if (!_trackSessionActive && nowPlaying) {
+          startTrackSession(latestSong, position);
+        } else if (_trackSessionActive && latestSong.isNetworkSource) {
+          unawaited(
+            _playbackReporting.onPlayingChanged(
+              latestSong,
+              nowPlaying,
+              position.inMilliseconds,
+            ),
+          );
+        }
+      }
 
       // Latch duration to highest value for the same track. During gapless
       // transitions the player may briefly reset duration to 0 before the
       // song notifier fires, which would wipe the stored value.
-      if (!isSameTrack) {
-        _lastTrackedDurationSeconds = latestDurationSeconds;
-      } else if (latestDurationSeconds > _lastTrackedDurationSeconds) {
+      if (isSameTrack && latestDurationSeconds > _lastTrackedDurationSeconds) {
         _lastTrackedDurationSeconds = latestDurationSeconds;
       }
+
+      _lastReportedPlaying = nowPlaying;
 
       _lastTrackedSong = latestSong;
 
@@ -208,12 +237,31 @@ class PlayerNotifier extends Notifier<PlayerState> {
       final isSameTrack =
           latestSong != null && latestSong.id == _lastTrackedSong?.id;
 
-      if (isSameTrack) {
+      if (isSameTrack && _trackSessionActive) {
         // Accumulate actual listen time: only count small position deltas
         // (≤ 3s) as real playback. Larger jumps indicate seeks.
         final delta = latestPositionSeconds - _lastTrackedPositionSeconds;
         if (delta > 0 && delta <= 3) {
           _accumulatedListenSeconds += delta;
+        } else if (delta > 3 || delta < -3) {
+          _lastPeriodicProgressMs = latestPosition.inMilliseconds;
+          if (latestSong.isNetworkSource) {
+            unawaited(
+              _playbackReporting.onSeek(latestSong, _lastPeriodicProgressMs),
+            );
+          }
+        }
+
+        if (latestSong.isNetworkSource &&
+            _service.isPlayingNotifier.value &&
+            latestPosition.inMilliseconds - _lastPeriodicProgressMs >= 10000) {
+          _lastPeriodicProgressMs = latestPosition.inMilliseconds;
+          unawaited(
+            _playbackReporting.onProgress(
+              latestSong,
+              latestPosition.inMilliseconds,
+            ),
+          );
         }
 
         final positionAdvanced =
@@ -246,8 +294,22 @@ class PlayerNotifier extends Notifier<PlayerState> {
       }
     }
 
+    void onTrackCompleted() {
+      endTrackSession();
+      _accumulatedListenSeconds = 0;
+    }
+
+    void onTrackRestarted() {
+      final song = _lastTrackedSong;
+      if (song != null && !_trackSessionActive) {
+        startTrackSession(song, Duration.zero);
+      }
+    }
+
     // Add listeners
     _service.currentSongNotifier.addListener(syncState);
+    _service.trackCompletionNotifier.addListener(onTrackCompleted);
+    _service.trackRestartNotifier.addListener(onTrackRestarted);
     _service.isPlayingNotifier.addListener(syncState);
     _service.positionNotifier.addListener(syncPosition);
     _service.durationNotifier.addListener(syncState);
@@ -264,6 +326,8 @@ class PlayerNotifier extends Notifier<PlayerState> {
     // Cleanup listeners when provider is disposed
     ref.onDispose(() {
       _service.currentSongNotifier.removeListener(syncState);
+      _service.trackCompletionNotifier.removeListener(onTrackCompleted);
+      _service.trackRestartNotifier.removeListener(onTrackRestarted);
       _service.isPlayingNotifier.removeListener(syncState);
       _service.positionNotifier.removeListener(syncPosition);
       _service.durationNotifier.removeListener(syncState);
@@ -285,6 +349,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
     if (song.isExternal) {
       return;
     }
+    unawaited(_playbackReporting.onTrackStarted(song));
     unawaited(
       ref
           .read(lastFmScrobbleProvider.notifier)
@@ -320,6 +385,14 @@ class PlayerNotifier extends Notifier<PlayerState> {
       return;
     }
     unawaited(
+      _playbackReporting.onTrackEnded(
+        endedSong,
+        listenedSeconds: listenedSeconds,
+        trackDurationSeconds: trackDurationSeconds,
+        positionMs: _lastTrackedPositionSeconds * 1000,
+      ),
+    );
+    unawaited(
       ref
           .read(lastFmScrobbleProvider.notifier)
           .onTrackEnded(
@@ -348,7 +421,11 @@ class PlayerNotifier extends Notifier<PlayerState> {
   }
 
   /// Play a song, optionally with a playlist context.
-  Future<void> play(Song song, {List<Song>? playlist, PlaybackContext? context}) async {
+  Future<void> play(
+    Song song, {
+    List<Song>? playlist,
+    PlaybackContext? context,
+  }) async {
     await _service.play(song, playlist: playlist, context: context);
   }
 

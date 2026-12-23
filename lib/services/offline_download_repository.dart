@@ -239,6 +239,62 @@ class OfflineDownloadRepository {
     }
   }
 
+  /// Move a permanent download, its pending job and every owner membership to
+  /// a new stable remote identity. Used for the UPnP URL-id migration so saved
+  /// originals remain playable and owned by the same track/album/playlist.
+  Future<void> migrateRemoteIdentity({
+    required int serverId,
+    required String oldRemoteId,
+    required String newRemoteId,
+  }) async {
+    if (oldRemoteId == newRemoteId) return;
+    final oldKey = familyKey(serverId, oldRemoteId);
+    final newKey = familyKey(serverId, newRemoteId);
+    final oldRow = await _isar.offlineDownloadEntitys.getByIdentityKey(oldKey);
+    final oldJob = await _isar.offlineDownloadJobEntitys.getByIdentityKey(oldKey);
+    final existingNew = await _isar.offlineDownloadEntitys
+        .getByIdentityKey(newKey);
+    final memberships = await _isar.offlineDownloadMembershipEntitys
+        .where()
+        .downloadKeyEqualTo(oldKey)
+        .findAll();
+    if (oldRow == null && oldJob == null && memberships.isEmpty) return;
+    await _isar.writeTxn(() async {
+      if (oldRow != null && existingNew == null) {
+        oldRow
+          ..identityKey = newKey
+          ..remoteId = newRemoteId;
+        await _isar.offlineDownloadEntitys.put(oldRow);
+      }
+      if (oldJob != null) {
+        final duplicate = await _isar.offlineDownloadJobEntitys
+            .getByIdentityKey(newKey);
+        if (duplicate == null) {
+          oldJob
+            ..identityKey = newKey
+            ..remoteId = newRemoteId;
+          await _isar.offlineDownloadJobEntitys.put(oldJob);
+        } else {
+          await _isar.offlineDownloadJobEntitys.delete(oldJob.id);
+        }
+      }
+      for (final membership in memberships) {
+        final owner = membership.ownerKey;
+        final newMembershipKey = '$owner|$newKey';
+        final duplicate = await _isar.offlineDownloadMembershipEntitys
+            .getByIdentityKey(newMembershipKey);
+        if (duplicate == null) {
+          membership
+            ..identityKey = newMembershipKey
+            ..downloadKey = newKey;
+          await _isar.offlineDownloadMembershipEntitys.put(membership);
+        } else {
+          await _isar.offlineDownloadMembershipEntitys.delete(membership.id);
+        }
+      }
+    });
+  }
+
   Future<void> removeDownload(int serverId, String remoteId) async {
     final key = familyKey(serverId, remoteId);
     await _isar.writeTxn(() async {

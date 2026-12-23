@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -45,24 +46,34 @@ class _NetworkStorageScreenState extends ConsumerState<NetworkStorageScreen> {
   final Map<int, ({int cache, int permanent})> _serverUsage = {};
   bool _loading = true;
   bool _clearing = false;
+  late final StreamSubscription<void> _downloadChanges;
 
   @override
   void initState() {
     super.initState();
-    _manager.addListener(_onManagerChanged);
+    _downloadChanges = OfflineDownloadManager.changes.stream.listen(
+      (_) => unawaited(_load()),
+    );
     _load();
   }
 
   @override
   void dispose() {
-    _manager.removeListener(_onManagerChanged);
+    unawaited(_downloadChanges.cancel());
     super.dispose();
   }
 
-  void _onManagerChanged() {
-    if (!mounted) return;
-    setState(() {});
-    _load();
+  String get _manageDownloadsSubtitle {
+    final jobs = _manager.jobs;
+    final running = jobs.where((job) => job.status == 'running').firstOrNull;
+    if (running != null) {
+      final progress = _manager.progress[running.identityKey];
+      return formatDownloadProgressText(
+        receivedBytes: progress?.receivedBytes ?? running.receivedBytes,
+        totalBytes: progress?.totalBytes ?? running.totalBytes,
+      );
+    }
+    return '${l10n.downloadQueue} · ${jobs.length}';
   }
 
   Future<void> _load() async {
@@ -267,13 +278,14 @@ class _NetworkStorageScreenState extends ConsumerState<NetworkStorageScreen> {
                       onTap: _pickVolume,
                     ),
                     const SettingsDivider(),
-                    ActionButton(
-                      icon: LucideIcons.listMusic,
-                      title: l10n.manageDownloads,
-                      subtitle:
-                          '${l10n.downloadQueue} · '
-                          '${_manager.jobs.length}',
-                      onTap: _openQueue,
+                    ListenableBuilder(
+                      listenable: _manager,
+                      builder: (context, _) => ActionButton(
+                        icon: LucideIcons.listMusic,
+                        title: l10n.manageDownloads,
+                        subtitle: _manageDownloadsSubtitle,
+                        onTap: _openQueue,
+                      ),
                     ),
                   ],
                 ),
@@ -473,7 +485,17 @@ class _NetworkDownloadManagerScreenState
 
   Widget _buildJobTile(BuildContext context, OfflineDownloadJobEntity job) {
     final progress = _manager.progress[job.identityKey];
-    final fraction = progress?.fraction;
+    final receivedBytes = progress?.receivedBytes ?? job.receivedBytes;
+    final totalBytes = progress?.totalBytes ?? job.totalBytes;
+    final fraction = totalBytes > 0
+        ? (receivedBytes / totalBytes).clamp(0.0, 1.0)
+        : null;
+    final statusLabel = job.status == 'running'
+        ? formatDownloadProgressText(
+            receivedBytes: receivedBytes,
+            totalBytes: totalBytes,
+          )
+        : _statusLabel(job);
     final failed = job.status == 'failed';
     final canRetry =
         failed ||
@@ -503,7 +525,7 @@ class _NetworkDownloadManagerScreenState
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                     Text(
-                      _statusLabel(job),
+                      statusLabel,
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: context.adaptiveTextTertiary,
                       ),

@@ -19,6 +19,15 @@ class NetworkSyncEntryEntity {
   /// Protocol revision (ETag, listing size, update token) when available.
   String? contentRevision;
 
+  /// Tags/server metadata revision; separate from audio content.
+  String? metadataRevision;
+
+  /// Membership/listing revision observed for this item.
+  String? inventoryRevision;
+
+  /// Favorites/play counts/playback position revision.
+  String? userStateRevision;
+
   DateTime? observedAt;
 
   /// Sync roots/libraries that contained this item during the last scan.

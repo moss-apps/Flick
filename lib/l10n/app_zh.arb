@@ -3599,5 +3599,51 @@
   "downloadInProgress": "正在下载离线副本",
   "librarySourceDownloaded": "已下载",
   "internalStorage": "内部存储",
-  "sdCardStorage": "SD 卡"
+  "sdCardStorage": "SD 卡",
+  "serverIntegration": "服务器集成",
+  "syncFavorites": "同步收藏",
+  "syncFavoritesSubtitle": "与此服务器保持收藏同步。默认关闭。",
+  "reportPlayback": "报告播放",
+  "reportPlaybackSubtitle": "与此服务器分享正在播放和收听活动。默认关闭。",
+  "fullRescan": "完全重新扫描",
+  "fullRescanSubtitle": "重建此服务器的音乐库清单",
+  "metadataEnrichment": "元数据补全",
+  "metadataEnrichmentSubtitle": "列出文件后读取有限的文件开头以补全标签和音频信息。默认关闭。",
+  "upnpResourceUnavailable": "UPnP 资源不可用",
+  "saveLocalCopy": "保存本地副本",
+  "reloadFromServer": "从服务器重新加载",
+  "reloadedPlaylistFromServer": "已从服务器重新加载播放列表。",
+  "couldNotReloadPlaylist": "无法重新加载播放列表。",
+  "playlistSavedLocally": "已将本地副本保存到你的播放列表。",
+  "playlistChangedReorder": "服务器上的播放列表已更改。新的排序未保存。",
+  "playlistChangedRemove": "服务器上的播放列表已更改。歌曲未被移除。",
+  "couldNotReorderPlaylist": "无法重新排序播放列表。",
+  "couldNotRemoveSong": "无法移除歌曲。",
+  "couldNotDeletePlaylist": "无法删除播放列表。",
+  "downloadCompleteTitle": "下载完成",
+  "downloadCompleteBody": "{title} 可离线使用",
+  "downloadsCompleteTitle": "下载已完成",
+  "downloadsCompleteBody": "{count} 首曲目可离线使用",
+  "downloadsFinishedTitle": "下载已结束",
+  "downloadsFinishedBody": "{completed} 首已完成，{failed} 首失败",
+  "restoreFolderAccess": "恢复文件夹访问权限",
+  "scanMetadataProgress": "元数据 {processed}/{total} 个文件",
+  "scanCueTracksFound": "{count} 首 CUE 曲目",
+  "@scanMetadataProgress": {
+    "placeholders": {
+      "processed": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "@scanCueTracksFound": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

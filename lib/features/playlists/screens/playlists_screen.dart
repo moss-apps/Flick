@@ -70,9 +70,7 @@ class PlaylistsScreen extends ConsumerWidget {
       backgroundColor: Colors.transparent,
       body: Stack(
         children: [
-          Positioned.fill(
-            child: AmbientBackground(song: currentSong),
-          ),
+          Positioned.fill(child: AmbientBackground(song: currentSong)),
           SafeArea(
             bottom: false,
             child: Column(
@@ -85,7 +83,11 @@ class PlaylistsScreen extends ConsumerWidget {
                     error: (e, _) => _buildErrorState(context, e.toString()),
                     data: (state) => state.playlists.isEmpty
                         ? _buildEmptyState(context)
-                        : _buildPlaylists(ref, state.playlists, gridView ?? false),
+                        : _buildPlaylists(
+                            ref,
+                            state.playlists,
+                            gridView ?? false,
+                          ),
                   ),
                 ),
               ],
@@ -93,7 +95,6 @@ class PlaylistsScreen extends ConsumerWidget {
           ),
         ],
       ),
-
     );
   }
 
@@ -110,12 +111,12 @@ class PlaylistsScreen extends ConsumerWidget {
       child: Row(
         children: [
           if (Navigator.of(context).canPop()) ...[
-          SurfaceIconButton.icon(
-            icon: LucideIcons.chevronLeft,
-            onPressed: () => Navigator.of(context).pop(),
-            iconColor: context.adaptiveTextPrimary,
-          ),
-          const SizedBox(width: AppConstants.spacingMd),
+            SurfaceIconButton.icon(
+              icon: LucideIcons.chevronLeft,
+              onPressed: () => Navigator.of(context).pop(),
+              iconColor: context.adaptiveTextPrimary,
+            ),
+            const SizedBox(width: AppConstants.spacingMd),
           ],
           Expanded(
             child: Column(
@@ -335,7 +336,9 @@ class PlaylistsScreen extends ConsumerWidget {
     bool showGrid,
   ) {
     final servers = ref.watch(networkServersProvider).value ?? [];
-    final serverLabels = {for (final server in servers) server.id: server.label};
+    final serverLabels = {
+      for (final server in servers) server.id: server.label,
+    };
     final songs = showGrid ? ref.watch(songsProvider).value?.songs : null;
     final songById = <String, Song>{
       if (songs != null)
@@ -359,14 +362,47 @@ class PlaylistsScreen extends ConsumerWidget {
         onRename: () => PlaylistRenameAction.show(context, ref, playlist),
         onDelete: () async {
           final confirm = await _showDeleteDialog(context, ref);
-          if (confirm) {
-            await ref
-                .read(playlistsProvider.notifier)
-                .deletePlaylist(playlist.id);
-          }
+          if (!confirm || !context.mounted) return;
+          final deleted = await ref
+              .read(playlistsProvider.notifier)
+              .deletePlaylist(playlist.id, expected: playlist);
+          if (deleted || !context.mounted) return;
+          ScaffoldMessenger.maybeOf(context)?.showFlickSnackBar(
+            SnackBar(
+              content: Text(context.l10n.couldNotDeletePlaylist),
+              action: playlist.isNetworkSource
+                  ? SnackBarAction(
+                      label: context.l10n.reloadFromServer,
+                      onPressed: () async {
+                        if (!context.mounted) return;
+                        Playlist? reloaded;
+                        try {
+                          reloaded = await ref
+                              .read(playlistServiceProvider)
+                              .reloadNetworkPlaylist(playlist.id);
+                        } catch (_) {
+                          // Network failure leaves the cached mirror intact.
+                        }
+                        if (!context.mounted) return;
+                        if (reloaded != null) ref.invalidate(playlistsProvider);
+                        ScaffoldMessenger.maybeOf(context)?.showFlickSnackBar(
+                          SnackBar(
+                            content: Text(
+                              reloaded == null
+                                  ? context.l10n.couldNotReloadPlaylist
+                                  : context.l10n.reloadedPlaylistFromServer,
+                            ),
+                          ),
+                        );
+                      },
+                    )
+                  : null,
+            ),
+          );
         },
         onSetCover: () => PlaylistCoverActions.choose(context, ref, playlist),
-        onRemoveCover: () => PlaylistCoverActions.remove(context, ref, playlist),
+        onRemoveCover: () =>
+            PlaylistCoverActions.remove(context, ref, playlist),
         onExportM3u: () => _exportPlaylist(context, ref, playlist, utf8: false),
         onExportM3u8: () => _exportPlaylist(context, ref, playlist, utf8: true),
       );
@@ -458,8 +494,13 @@ class PlaylistsScreen extends ConsumerWidget {
     final l10n = context.l10n.englishForFilipino;
     final controller = TextEditingController();
     final serversAsync = ref.watch(networkServersProvider);
-    final servers = serversAsync.value
-            ?.where((s) => s.protocol == NetworkProtocol.subsonic)
+    final servers =
+        serversAsync.value
+            ?.where(
+              (s) =>
+                  s.protocol == NetworkProtocol.subsonic ||
+                  s.protocol == NetworkProtocol.jellyfin,
+            )
             .toList() ??
         const [];
     // ponytail: 0 = "this device"; Isar ids start at 1 so it never collides.
@@ -549,15 +590,16 @@ class PlaylistsScreen extends ConsumerWidget {
   }) async {
     if (name.trim().isEmpty) {
       ScaffoldMessenger.of(context).showFlickSnackBar(
-        SnackBar(content: Text(l10n.englishForFilipino.pleaseEnterAPlaylistName)),
+        SnackBar(
+          content: Text(l10n.englishForFilipino.pleaseEnterAPlaylistName),
+        ),
       );
       return;
     }
 
-    final playlist = await ref.read(playlistsProvider.notifier).createPlaylist(
-      name,
-      serverId: serverId == 0 ? null : serverId,
-    );
+    final playlist = await ref
+        .read(playlistsProvider.notifier)
+        .createPlaylist(name, serverId: serverId == 0 ? null : serverId);
 
     if (playlist == null) {
       if (context.mounted) {
@@ -576,7 +618,9 @@ class PlaylistsScreen extends ConsumerWidget {
 
     if (context.mounted) {
       ScaffoldMessenger.of(context).showFlickSnackBar(
-        SnackBar(content: Text(l10n.englishForFilipino.playlistCreated(playlist.name))),
+        SnackBar(
+          content: Text(l10n.englishForFilipino.playlistCreated(playlist.name)),
+        ),
       );
     }
   }
@@ -598,9 +642,11 @@ class PlaylistsScreen extends ConsumerWidget {
       );
     } catch (e) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showFlickSnackBar(SnackBar(content: Text(l10n.englishForFilipino.serverPlaylistSyncFailed(e))));
+      ScaffoldMessenger.of(context).showFlickSnackBar(
+        SnackBar(
+          content: Text(l10n.englishForFilipino.serverPlaylistSyncFailed(e)),
+        ),
+      );
     }
   }
 
@@ -619,15 +665,19 @@ class PlaylistsScreen extends ConsumerWidget {
       ScaffoldMessenger.of(context).showFlickSnackBar(
         SnackBar(
           content: Text(
-            l10n.englishForFilipino.importedWithSongs(result.playlist.name, result.importedSongs, unmatchedText),
+            l10n.englishForFilipino.importedWithSongs(
+              result.playlist.name,
+              result.importedSongs,
+              unmatchedText,
+            ),
           ),
         ),
       );
     } catch (e) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showFlickSnackBar(SnackBar(content: Text(l10n.englishForFilipino.importFailed(e))));
+      ScaffoldMessenger.of(context).showFlickSnackBar(
+        SnackBar(content: Text(l10n.englishForFilipino.importFailed(e))),
+      );
     }
   }
 
@@ -646,15 +696,18 @@ class PlaylistsScreen extends ConsumerWidget {
       ScaffoldMessenger.of(context).showFlickSnackBar(
         SnackBar(
           content: Text(
-            l10n.englishForFilipino.exportedSongsTo(result.exportedSongs, result.fileName),
+            l10n.englishForFilipino.exportedSongsTo(
+              result.exportedSongs,
+              result.fileName,
+            ),
           ),
         ),
       );
     } catch (e) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showFlickSnackBar(SnackBar(content: Text(l10n.englishForFilipino.exportFailed(e))));
+      ScaffoldMessenger.of(context).showFlickSnackBar(
+        SnackBar(content: Text(l10n.englishForFilipino.exportFailed(e))),
+      );
     }
   }
 }
@@ -914,7 +967,11 @@ class _PlaylistCover extends ConsumerWidget {
     );
   }
 
-  Widget _buildGridArt(BuildContext context, List<String> artworkPaths, double size) {
+  Widget _buildGridArt(
+    BuildContext context,
+    List<String> artworkPaths,
+    double size,
+  ) {
     return GridView.count(
       primary: false,
       crossAxisCount: 2,

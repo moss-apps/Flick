@@ -3959,6 +3959,36 @@ class AppLocalizationsEn extends AppLocalizations {
   String get favorites => 'Favorites';
 
   @override
+  String get serverIntegration => 'Server integration';
+
+  @override
+  String get syncFavorites => 'Sync favorites';
+
+  @override
+  String get syncFavoritesSubtitle =>
+      'Keep favorites in sync with this server. Off by default.';
+
+  @override
+  String get reportPlayback => 'Report playback';
+
+  @override
+  String get reportPlaybackSubtitle =>
+      'Share now playing and listening activity with this server. Off by default.';
+
+  @override
+  String get fullRescan => 'Full rescan';
+
+  @override
+  String get fullRescanSubtitle => 'Rebuild this server\'s library inventory';
+
+  @override
+  String get metadataEnrichment => 'Metadata enrichment';
+
+  @override
+  String get metadataEnrichmentSubtitle =>
+      'Read bounded file prefixes after listing to fill tags and audio details. Off by default.';
+
+  @override
   String get favoritesYouHaveNotRevisitedLately =>
       'Favorites you have not revisited lately';
 
@@ -11856,4 +11886,82 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sdCardStorage => 'SD card';
+
+  @override
+  String get upnpResourceUnavailable => 'UPnP resource unavailable';
+
+  @override
+  String get saveLocalCopy => 'Save local copy';
+
+  @override
+  String get reloadFromServer => 'Reload from server';
+
+  @override
+  String get reloadedPlaylistFromServer => 'Reloaded playlist from server.';
+
+  @override
+  String get couldNotReloadPlaylist => 'Could not reload the playlist.';
+
+  @override
+  String get playlistSavedLocally => 'Saved a local copy in your playlists.';
+
+  @override
+  String get playlistChangedReorder =>
+      'The playlist changed on the server. Reorder was not saved.';
+
+  @override
+  String get playlistChangedRemove =>
+      'The playlist changed on the server. The song was not removed.';
+
+  @override
+  String get couldNotReorderPlaylist => 'Could not reorder the playlist.';
+
+  @override
+  String get couldNotRemoveSong => 'Could not remove the song.';
+
+  @override
+  String get couldNotDeletePlaylist => 'Could not delete the playlist.';
+
+  @override
+  String get downloadCompleteTitle => 'Download complete';
+
+  @override
+  String downloadCompleteBody(String title) {
+    return '$title is available offline';
+  }
+
+  @override
+  String get downloadsCompleteTitle => 'Downloads complete';
+
+  @override
+  String downloadsCompleteBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count tracks are available offline',
+      one: '$count track is available offline',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get downloadsFinishedTitle => 'Downloads finished';
+
+  @override
+  String downloadsFinishedBody(int completed, int failed) {
+    return '$completed downloaded, $failed failed';
+  }
+
+  @override
+  String get restoreFolderAccess => 'Restore folder access';
+
+  @override
+  String scanMetadataProgress(int processed, int total) {
+    return '$processed of $total metadata files';
+  }
+
+  @override
+  String scanCueTracksFound(int count) {
+    return '$count CUE tracks';
+  }
 }
