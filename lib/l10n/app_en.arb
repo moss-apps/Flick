@@ -13509,5 +13509,25 @@
         "type": "int"
       }
     }
+  },
+  "restoreFolderAccess": "Restore folder access",
+  "scanMetadataProgress": "{processed} of {total} metadata files",
+  "@scanMetadataProgress": {
+    "placeholders": {
+      "processed": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "scanCueTracksFound": "{count} CUE tracks",
+  "@scanCueTracksFound": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   }
 }

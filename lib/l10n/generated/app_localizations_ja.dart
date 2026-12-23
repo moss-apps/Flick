@@ -11388,4 +11388,17 @@ class AppLocalizationsJa extends AppLocalizations {
   String downloadsFinishedBody(int completed, int failed) {
     return '$completed 件完了、$failed 件失敗';
   }
+
+  @override
+  String get restoreFolderAccess => 'フォルダへのアクセスを復元';
+
+  @override
+  String scanMetadataProgress(int processed, int total) {
+    return 'メタデータ $processed/$total ファイル';
+  }
+
+  @override
+  String scanCueTracksFound(int count) {
+    return '$count 個の CUE トラック';
+  }
 }

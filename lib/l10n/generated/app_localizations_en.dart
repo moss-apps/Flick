@@ -11951,4 +11951,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String downloadsFinishedBody(int completed, int failed) {
     return '$completed downloaded, $failed failed';
   }
+
+  @override
+  String get restoreFolderAccess => 'Restore folder access';
+
+  @override
+  String scanMetadataProgress(int processed, int total) {
+    return '$processed of $total metadata files';
+  }
+
+  @override
+  String scanCueTracksFound(int count) {
+    return '$count CUE tracks';
+  }
 }

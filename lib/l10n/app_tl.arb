@@ -3620,5 +3620,25 @@
   "downloadsCompleteTitle": "Kumpleto ang mga download",
   "downloadsCompleteBody": "{count, plural, =1{{count} kanta ang available offline} other{{count} kanta ang available offline}}",
   "downloadsFinishedTitle": "Tapos na ang mga download",
-  "downloadsFinishedBody": "{completed} na-download, {failed} ang nabigo"
+  "downloadsFinishedBody": "{completed} na-download, {failed} ang nabigo",
+  "restoreFolderAccess": "Ibalik ang access sa folder",
+  "scanMetadataProgress": "{processed} ng {total} metadata file",
+  "scanCueTracksFound": "{count} CUE track",
+  "@scanMetadataProgress": {
+    "placeholders": {
+      "processed": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "@scanCueTracksFound": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

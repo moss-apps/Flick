@@ -3625,5 +3625,25 @@
   "downloadsCompleteTitle": "下载已完成",
   "downloadsCompleteBody": "{count} 首曲目可离线使用",
   "downloadsFinishedTitle": "下载已结束",
-  "downloadsFinishedBody": "{completed} 首已完成，{failed} 首失败"
+  "downloadsFinishedBody": "{completed} 首已完成，{failed} 首失败",
+  "restoreFolderAccess": "恢复文件夹访问权限",
+  "scanMetadataProgress": "元数据 {processed}/{total} 个文件",
+  "scanCueTracksFound": "{count} 首 CUE 曲目",
+  "@scanMetadataProgress": {
+    "placeholders": {
+      "processed": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "@scanCueTracksFound": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

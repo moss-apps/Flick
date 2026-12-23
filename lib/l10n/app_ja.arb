@@ -13509,5 +13509,25 @@
         "type": "int"
       }
     }
+  },
+  "restoreFolderAccess": "フォルダへのアクセスを復元",
+  "scanMetadataProgress": "メタデータ {processed}/{total} ファイル",
+  "scanCueTracksFound": "{count} 個の CUE トラック",
+  "@scanMetadataProgress": {
+    "placeholders": {
+      "processed": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "@scanCueTracksFound": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   }
 }

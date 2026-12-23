@@ -12094,4 +12094,17 @@ class AppLocalizationsFr extends AppLocalizations {
   String downloadsFinishedBody(int completed, int failed) {
     return '$completed téléchargés, $failed échoués';
   }
+
+  @override
+  String get restoreFolderAccess => 'Restaurer l’accès au dossier';
+
+  @override
+  String scanMetadataProgress(int processed, int total) {
+    return '$processed sur $total fichiers de métadonnées';
+  }
+
+  @override
+  String scanCueTracksFound(int count) {
+    return '$count pistes CUE';
+  }
 }

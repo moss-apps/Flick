@@ -13469,5 +13469,25 @@
         "type": "int"
       }
     }
+  },
+  "restoreFolderAccess": "Restaurar acceso a la carpeta",
+  "scanMetadataProgress": "{processed} de {total} archivos de metadatos",
+  "scanCueTracksFound": "{count} pistas CUE",
+  "@scanMetadataProgress": {
+    "placeholders": {
+      "processed": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "@scanCueTracksFound": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   }
 }

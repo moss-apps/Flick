@@ -11086,4 +11086,17 @@ class AppLocalizationsZh extends AppLocalizations {
   String downloadsFinishedBody(int completed, int failed) {
     return '$completed 首已完成，$failed 首失败';
   }
+
+  @override
+  String get restoreFolderAccess => '恢复文件夹访问权限';
+
+  @override
+  String scanMetadataProgress(int processed, int total) {
+    return '元数据 $processed/$total 个文件';
+  }
+
+  @override
+  String scanCueTracksFound(int count) {
+    return '$count 首 CUE 曲目';
+  }
 }

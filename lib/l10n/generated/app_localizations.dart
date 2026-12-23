@@ -20291,6 +20291,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{completed} downloaded, {failed} failed'**
   String downloadsFinishedBody(int completed, int failed);
+
+  /// No description provided for @restoreFolderAccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore folder access'**
+  String get restoreFolderAccess;
+
+  /// No description provided for @scanMetadataProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'{processed} of {total} metadata files'**
+  String scanMetadataProgress(int processed, int total);
+
+  /// No description provided for @scanCueTracksFound.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} CUE tracks'**
+  String scanCueTracksFound(int count);
 }
 
 class _AppLocalizationsDelegate

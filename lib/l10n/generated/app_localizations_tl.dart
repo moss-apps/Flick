@@ -12069,6 +12069,19 @@ class AppLocalizationsTl extends AppLocalizations {
   String downloadsFinishedBody(int completed, int failed) {
     return '$completed na-download, $failed ang nabigo';
   }
+
+  @override
+  String get restoreFolderAccess => 'Ibalik ang access sa folder';
+
+  @override
+  String scanMetadataProgress(int processed, int total) {
+    return '$processed ng $total metadata file';
+  }
+
+  @override
+  String scanCueTracksFound(int count) {
+    return '$count CUE track';
+  }
 }
 
 /// The translations for Tagalog, using the Tagalog Baybayin Alibata script (`tl_Tglg`).
