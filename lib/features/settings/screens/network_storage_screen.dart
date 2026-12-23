@@ -41,8 +41,11 @@ class _NetworkStorageScreenState extends ConsumerState<NetworkStorageScreen> {
   int _cacheFiles = 0;
   int _offlineBytes = 0;
   int _offlineFiles = 0;
+  int _offlineUnavailableFiles = 0;
+  int _waitingDownloads = 0;
   List<NetworkServerEntity> _servers = const [];
   List<OfflineStorageVolume> _volumes = const [];
+  List<OfflineDownloadEntity> _flaggedDownloads = const [];
   final Map<int, ({int cache, int permanent})> _serverUsage = {};
   bool _loading = true;
   bool _clearing = false;
@@ -51,6 +54,8 @@ class _NetworkStorageScreenState extends ConsumerState<NetworkStorageScreen> {
   @override
   void initState() {
     super.initState();
+    _manager.addListener(_onManagerChanged);
+    _waitingDownloads = _countWaitingDownloads();
     _downloadChanges = OfflineDownloadManager.changes.stream.listen(
       (_) => unawaited(_load()),
     );
@@ -59,8 +64,20 @@ class _NetworkStorageScreenState extends ConsumerState<NetworkStorageScreen> {
 
   @override
   void dispose() {
+    _manager.removeListener(_onManagerChanged);
     unawaited(_downloadChanges.cancel());
     super.dispose();
+  }
+
+  int _countWaitingDownloads() =>
+      _manager.jobs.where((job) => job.status.startsWith('waiting_')).length;
+
+  void _onManagerChanged() {
+    if (!mounted) return;
+    final waiting = _countWaitingDownloads();
+    if (waiting != _waitingDownloads) {
+      setState(() => _waitingDownloads = waiting);
+    }
   }
 
   String get _manageDownloadsSubtitle {
@@ -80,6 +97,13 @@ class _NetworkStorageScreenState extends ConsumerState<NetworkStorageScreen> {
     try {
       final cache = await _cache.usageTotal();
       final offline = await _offline.usageTotal();
+      final rows = await _offline.listAll();
+      final flagged = rows
+          .where(
+            (row) =>
+                row.available && (row.updateAvailable || row.sourceMissing),
+          )
+          .toList();
       final servers = Database.isOpen
           ? await Database.networkServers.where().findAll()
           : <NetworkServerEntity>[];
@@ -96,8 +120,11 @@ class _NetworkStorageScreenState extends ConsumerState<NetworkStorageScreen> {
         _cacheFiles = cache.files;
         _offlineBytes = offline.bytes;
         _offlineFiles = offline.files;
+        _offlineUnavailableFiles = offline.unavailableFiles;
+        _waitingDownloads = _countWaitingDownloads();
         _servers = servers;
         _volumes = volumes;
+        _flaggedDownloads = flagged;
         _serverUsage
           ..clear()
           ..addAll(usage);
@@ -148,7 +175,9 @@ class _NetworkStorageScreenState extends ConsumerState<NetworkStorageScreen> {
             for (final volume in _volumes)
               ListTile(
                 leading: Icon(
-                  volume.isInternal ? LucideIcons.smartphone : LucideIcons.hardDrive,
+                  volume.isInternal
+                      ? LucideIcons.smartphone
+                      : LucideIcons.hardDrive,
                 ),
                 title: Text(_volumeLabel(volume)),
                 subtitle: Text(
@@ -225,9 +254,9 @@ class _NetworkStorageScreenState extends ConsumerState<NetworkStorageScreen> {
     try {
       await _cache.clearAll();
       if (mounted) {
-        ScaffoldMessenger.of(context).showFlickSnackBar(
-          SnackBar(content: Text(l10n.clearedCache)),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showFlickSnackBar(SnackBar(content: Text(l10n.clearedCache)));
       }
     } finally {
       if (mounted) setState(() => _clearing = false);
@@ -240,6 +269,55 @@ class _NetworkStorageScreenState extends ConsumerState<NetworkStorageScreen> {
       MaterialPageRoute(builder: (_) => const NetworkDownloadManagerScreen()),
     );
     await _load();
+  }
+
+  Future<void> _refreshDownloadRow(OfflineDownloadEntity row) async {
+    await _manager.enqueueTrack(_offline.toSong(row));
+    if (!mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showFlickSnackBar(SnackBar(content: Text(l10n.downloadQueued)));
+  }
+
+  Future<void> _refreshAvailableUpdates() async {
+    final rows = _flaggedDownloads
+        .where(
+          (row) => row.available && row.updateAvailable && !row.sourceMissing,
+        )
+        .toList();
+    for (final row in rows) {
+      await _manager.enqueueTrack(_offline.toSong(row));
+    }
+    if (!mounted || rows.isEmpty) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showFlickSnackBar(SnackBar(content: Text(l10n.downloadQueued)));
+  }
+
+  Future<void> _removeFlaggedDownload(OfflineDownloadEntity row) async {
+    final confirmed = await FlickDialogs.confirm(
+      context,
+      title: l10n.removeDownloadConfirmTitle,
+      message: l10n.removeDownloadConfirmBody,
+      confirmLabel: l10n.removeDownload,
+      destructive: true,
+    );
+    if (confirmed != true || !mounted) return;
+    await _manager.removeTrackDownload(_offline.toSong(row));
+    if (!mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showFlickSnackBar(SnackBar(content: Text(l10n.downloadRemoved)));
+    await _load();
+  }
+
+  String _rowTitle(OfflineDownloadEntity row) {
+    try {
+      final title = _offline.toSong(row).title;
+      return title.isEmpty ? l10n.downloadedMusic : title;
+    } catch (_) {
+      return l10n.downloadedMusic;
+    }
   }
 
   @override
@@ -266,12 +344,22 @@ class _NetworkStorageScreenState extends ConsumerState<NetworkStorageScreen> {
                           '${formatNetworkBytes(_offlineBytes)} · '
                           '${l10n.song2(_offlineFiles)}',
                     ),
+                    if (_offlineUnavailableFiles > 0) ...[
+                      const SettingsDivider(),
+                      InfoSetting(
+                        icon: LucideIcons.hardDrive,
+                        title: l10n.offlineStorageUnavailable,
+                        subtitle: l10n.networkStorageUnavailableFiles(
+                          _offlineUnavailableFiles,
+                        ),
+                      ),
+                    ],
                     const SettingsDivider(),
                     ActionButton(
                       icon: LucideIcons.folder,
                       title: l10n.downloadLocation,
                       subtitle: usedVolume == null
-                          ? l10n.waitingForSdCard
+                          ? l10n.networkStorageNoVolume
                           : '${_volumeLabel(usedVolume)} · '
                                 '${formatNetworkBytes(usedVolume.availableBytes)} '
                                 '${l10n.availableSpace}',
@@ -287,8 +375,84 @@ class _NetworkStorageScreenState extends ConsumerState<NetworkStorageScreen> {
                         onTap: _openQueue,
                       ),
                     ),
+                    if (_waitingDownloads > 0) ...[
+                      const SettingsDivider(),
+                      InfoSetting(
+                        icon: LucideIcons.hourglass,
+                        title: l10n.manageDownloads,
+                        subtitle: l10n.networkStorageWaitingJobs,
+                      ),
+                    ],
+                    const SettingsDivider(),
+                    _StorageNote(
+                      icon: LucideIcons.folderSymlink,
+                      text: l10n.networkStorageChangeLocationNote,
+                    ),
+                    const SettingsDivider(),
+                    _StorageNote(
+                      icon: LucideIcons.shieldCheck,
+                      text: l10n.networkStorageReserveNote,
+                    ),
                   ],
                 ),
+                if (_flaggedDownloads.isNotEmpty) ...[
+                  const SizedBox(height: AppConstants.spacingLg),
+                  SettingsSectionHeader(l10n.networkStorageFlaggedDownloads),
+                  SettingsCard(
+                    children: [
+                      if (_flaggedDownloads.any(
+                        (row) =>
+                            row.available &&
+                            row.updateAvailable &&
+                            !row.sourceMissing,
+                      )) ...[
+                        _StorageNote(
+                          icon: LucideIcons.refreshCw,
+                          text: l10n.networkStorageUpdateAvailableHint,
+                        ),
+                        const SettingsDivider(),
+                        ActionButton(
+                          icon: LucideIcons.refreshCw,
+                          title: l10n.networkStorageRefreshDownloads,
+                          subtitle: l10n.downloadQueued,
+                          onTap: _refreshAvailableUpdates,
+                        ),
+                        const SettingsDivider(),
+                      ],
+                      if (_flaggedDownloads.any(
+                        (row) => row.available && row.sourceMissing,
+                      )) ...[
+                        _StorageNote(
+                          icon: LucideIcons.alertTriangle,
+                          text: l10n.networkStorageSourceMissingHint,
+                        ),
+                        const SettingsDivider(),
+                      ],
+                      for (var i = 0; i < _flaggedDownloads.length; i++) ...[
+                        if (i > 0) const SettingsDivider(),
+                        _FlaggedDownloadTile(
+                          title: _rowTitle(_flaggedDownloads[i]),
+                          updateAvailable:
+                              _flaggedDownloads[i].available &&
+                              _flaggedDownloads[i].updateAvailable &&
+                              !_flaggedDownloads[i].sourceMissing,
+                          sourceMissing: _flaggedDownloads[i].sourceMissing,
+                          onRefresh:
+                              _flaggedDownloads[i].available &&
+                                  _flaggedDownloads[i].updateAvailable &&
+                                  !_flaggedDownloads[i].sourceMissing
+                              ? () => unawaited(
+                                  _refreshDownloadRow(_flaggedDownloads[i]),
+                                )
+                              : null,
+                          onRemove: () => unawaited(
+                            _removeFlaggedDownload(_flaggedDownloads[i]),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ],
                 const SizedBox(height: AppConstants.spacingLg),
                 SettingsSectionHeader(l10n.streamingCache),
                 SettingsCard(
@@ -315,6 +479,11 @@ class _NetworkStorageScreenState extends ConsumerState<NetworkStorageScreen> {
                       title: l10n.clearCache,
                       subtitle: l10n.clearCacheConfirmBody,
                       onTap: _clearing ? null : _clearCache,
+                    ),
+                    const SettingsDivider(),
+                    _StorageNote(
+                      icon: LucideIcons.info,
+                      text: l10n.networkStorageCacheNote,
                     ),
                   ],
                 ),
@@ -459,12 +628,7 @@ class _NetworkDownloadManagerScreenState
               ],
             ),
           if (jobs.any(
-            (j) =>
-                j.status == 'failed' ||
-                j.status == 'paused' ||
-                j.status == 'waiting_storage' ||
-                j.status == 'waiting_sd' ||
-                j.status == 'waiting_wifi',
+            (j) => j.status == 'failed' || j.status == 'paused',
           )) ...[
             const SizedBox(height: AppConstants.spacingSm),
             ActionButton(
@@ -556,6 +720,106 @@ class _NetworkDownloadManagerScreenState
             const SizedBox(height: AppConstants.spacingSm),
             LinearProgressIndicator(value: fraction),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+class _StorageNote extends StatelessWidget {
+  const _StorageNote({required this.icon, required this.text});
+
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.all(AppConstants.spacingLg),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 16, color: context.adaptiveTextTertiary),
+          const SizedBox(width: AppConstants.spacingSm),
+          Expanded(
+            child: Text(
+              text,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: context.adaptiveTextTertiary,
+                height: 1.35,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FlaggedDownloadTile extends StatelessWidget {
+  const _FlaggedDownloadTile({
+    required this.title,
+    required this.updateAvailable,
+    required this.sourceMissing,
+    required this.onRefresh,
+    required this.onRemove,
+  });
+
+  final String title;
+  final bool updateAvailable;
+  final bool sourceMissing;
+  final VoidCallback? onRefresh;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final status = sourceMissing
+        ? l10n.offlineServerCopyMissing
+        : l10n.offlineUpdateAvailable;
+    return Padding(
+      padding: const EdgeInsets.all(AppConstants.spacingLg),
+      child: Row(
+        children: [
+          SettingsIcon(
+            icon: sourceMissing
+                ? LucideIcons.alertTriangle
+                : LucideIcons.refreshCw,
+            color: sourceMissing ? AppColors.error : AppColors.milestoneGold,
+          ),
+          const SizedBox(width: AppConstants.spacingMd),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    color: context.adaptiveTextPrimary,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  status,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: context.adaptiveTextTertiary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (updateAvailable && onRefresh != null)
+            IconButton(
+              tooltip: l10n.networkStorageRefreshDownloads,
+              icon: const Icon(LucideIcons.refreshCw, size: 18),
+              onPressed: onRefresh,
+            ),
+          IconButton(
+            tooltip: l10n.removeDownload,
+            icon: const Icon(LucideIcons.trash2, size: 18),
+            onPressed: onRemove,
+          ),
         ],
       ),
     );
