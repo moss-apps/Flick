@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -9,11 +11,15 @@ import '../../../core/utils/app_haptics.dart';
 import '../../../data/database.dart';
 import '../../../l10n/settings_l10n.dart';
 import '../../../providers/network_server_provider.dart';
+import '../../../providers/favorites_provider.dart';
 import '../../../providers/library_source_provider.dart';
 import '../../../providers/network_sync_provider.dart';
 import '../../../providers/playlist_provider.dart';
 import '../../../providers/songs_provider.dart';
+import '../../../services/favorites_service.dart';
 import '../../../services/network_connection/connection_result.dart';
+import '../../../services/network_metadata_enrichment_service.dart';
+import '../../../services/network_playback_reporting_service.dart';
 import '../../../services/network_sync/failure.dart';
 import '../../../services/network_sync/network_sync_models.dart';
 import '../../../services/sources/network_source_service.dart';
@@ -44,6 +50,74 @@ class _NetworkServerDetailScreenState
     extends ConsumerState<NetworkServerDetailScreen> {
   late NetworkServerEntity _server = widget.server;
   bool _removing = false;
+  bool _favoriteSync = false;
+  bool _reporting = false;
+  bool _metadataEnrichment = false;
+  bool _integrationLoading = true;
+
+  bool get _supportsAccountFeatures =>
+      _server.protocol == NetworkProtocol.subsonic ||
+      _server.protocol == NetworkProtocol.jellyfin;
+
+  bool get _supportsEnrichment =>
+      _server.protocol == NetworkProtocol.smb ||
+      _server.protocol == NetworkProtocol.webdav;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_loadIntegrationSettings());
+  }
+
+  Future<void> _loadIntegrationSettings() async {
+    final favorites = FavoritesService();
+    final reporting = NetworkPlaybackReportingService();
+    final enabled = await favorites.isServerFavoriteSyncEnabled(_server.id);
+    final report = await reporting.isServerReportingEnabled(_server.id);
+    final enrichment = _supportsEnrichment
+        ? await NetworkMetadataEnrichmentService.instance.isServerEnabled(
+            _server.id,
+          )
+        : false;
+    if (!mounted) return;
+    setState(() {
+      _favoriteSync = enabled;
+      _reporting = report;
+      _metadataEnrichment = enrichment;
+      _integrationLoading = false;
+    });
+  }
+
+  Future<void> _toggleMetadataEnrichment(bool value) async {
+    setState(() => _metadataEnrichment = value);
+    await NetworkMetadataEnrichmentService.instance.setServerEnabled(
+      _server.id,
+      value,
+    );
+  }
+
+  Future<void> _toggleFavoriteSync(bool value) async {
+    setState(() => _favoriteSync = value);
+    try {
+      await FavoritesService().setServerFavoriteSyncEnabled(
+        _server.id,
+        value,
+        server: _server,
+      );
+      if (mounted) ref.invalidate(favoritesProvider);
+    } catch (_) {
+      // Enabling may fail offline: keep the switch on and queue local changes
+      // for the next successful sync.
+    }
+  }
+
+  Future<void> _toggleReporting(bool value) async {
+    setState(() => _reporting = value);
+    await NetworkPlaybackReportingService().setServerReportingEnabled(
+      _server.id,
+      value,
+    );
+  }
 
   void _invalidateAll() {
     ref.invalidate(networkServersProvider);
@@ -141,7 +215,9 @@ class _NetworkServerDetailScreenState
     final job = syncState.jobFor(_server.id);
     final coordinator = ref.read(networkSyncProvider.notifier);
     final lastSynced = _server.lastSyncedAt;
-    final supportsPlaylists = _server.protocol == NetworkProtocol.subsonic;
+    final supportsPlaylists =
+        _server.protocol == NetworkProtocol.subsonic ||
+        _server.protocol == NetworkProtocol.jellyfin;
 
     return SettingsScaffold(
       title: _server.label,
@@ -250,6 +326,16 @@ class _NetworkServerDetailScreenState
                 onTap: () {
                   AppHaptics.tap();
                   coordinator.enqueue(_server.id);
+                },
+              ),
+              const SettingsDivider(),
+              ActionButton(
+                icon: LucideIcons.refreshCcw,
+                title: l10n.fullRescan,
+                subtitle: l10n.fullRescanSubtitle,
+                onTap: () {
+                  AppHaptics.tap();
+                  coordinator.enqueue(_server.id, mode: NetworkSyncMode.full);
                 },
               ),
               const SettingsDivider(),
@@ -366,6 +452,42 @@ class _NetworkServerDetailScreenState
               ),
             ],
           ),
+          if (_supportsAccountFeatures || _supportsEnrichment) ...[
+            const SizedBox(height: AppConstants.spacingLg),
+            SettingsSectionHeader(l10n.serverIntegration),
+            SettingsCard(
+              children: [
+                if (_supportsAccountFeatures) ...[
+                  _IntegrationSwitchTile(
+                    icon: LucideIcons.heart,
+                    title: l10n.syncFavorites,
+                    subtitle: l10n.syncFavoritesSubtitle,
+                    value: _favoriteSync,
+                    enabled: !_integrationLoading,
+                    onChanged: _toggleFavoriteSync,
+                  ),
+                  const SettingsDivider(),
+                  _IntegrationSwitchTile(
+                    icon: LucideIcons.activity,
+                    title: l10n.reportPlayback,
+                    subtitle: l10n.reportPlaybackSubtitle,
+                    value: _reporting,
+                    enabled: !_integrationLoading,
+                    onChanged: _toggleReporting,
+                  ),
+                ],
+                if (_supportsEnrichment)
+                  _IntegrationSwitchTile(
+                    icon: LucideIcons.tags,
+                    title: l10n.metadataEnrichment,
+                    subtitle: l10n.metadataEnrichmentSubtitle,
+                    value: _metadataEnrichment,
+                    enabled: !_integrationLoading,
+                    onChanged: _toggleMetadataEnrichment,
+                  ),
+              ],
+            ),
+          ],
           const SizedBox(height: AppConstants.spacingLg),
           SettingsSectionHeader(l10n.networkSyncSettings),
           SettingsCard(
@@ -452,6 +574,65 @@ class _NetworkServerDetailScreenState
               style: TextButton.styleFrom(
                 foregroundColor: networkConnectionErrorColor,
               ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _IntegrationSwitchTile extends StatelessWidget {
+  const _IntegrationSwitchTile({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.value,
+    required this.enabled,
+    required this.onChanged,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final bool value;
+  final bool enabled;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.all(AppConstants.spacingLg),
+      child: Row(
+        children: [
+          SettingsIcon(icon: icon, color: context.adaptiveTextSecondary),
+          const SizedBox(width: AppConstants.spacingMd),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    color: context.adaptiveTextPrimary,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: context.adaptiveTextTertiary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: AppConstants.spacingSm),
+          IgnorePointer(
+            ignoring: !enabled,
+            child: Opacity(
+              opacity: enabled ? 1 : 0.5,
+              child: CustomSwitch(value: value, onChanged: onChanged),
             ),
           ),
         ],

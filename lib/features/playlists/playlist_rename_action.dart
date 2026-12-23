@@ -31,14 +31,31 @@ class PlaylistRenameAction {
 
     final success = await ref
         .read(playlistsProvider.notifier)
-        .renamePlaylist(playlist.id, name);
+        .renamePlaylist(playlist.id, name, expected: playlist);
 
     messenger?.showFlickSnackBar(
       SnackBar(
         content: Text(
-          success ? l10n.englishForFilipino.playlistRenamed(name) : l10n.englishForFilipino.couldNotRenamePlaylist,
+          success
+              ? l10n.englishForFilipino.playlistRenamed(name)
+              : l10n.englishForFilipino.couldNotRenamePlaylist,
         ),
         behavior: SnackBarBehavior.floating,
+        action: !success && playlist.isNetworkSource
+            ? SnackBarAction(
+                label: l10n.saveLocalCopy,
+                onPressed: () async {
+                  await ref
+                      .read(playlistServiceProvider)
+                      .saveNetworkPlaylistCopy(
+                        playlist.id,
+                        intendedName: name.trim(),
+                        intendedSongIds: playlist.songIds,
+                      );
+                  if (context.mounted) ref.invalidate(playlistsProvider);
+                },
+              )
+            : null,
       ),
     );
 

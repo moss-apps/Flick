@@ -1,4 +1,7 @@
 import 'dart:async';
+import 'dart:collection';
+
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flick/widgets/common/flick_snackbar.dart';
 
 import 'package:flutter/material.dart';
@@ -67,6 +70,11 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen>
   bool _showAppBarActions = false;
 
   List<Song> _songs = [];
+  List<int> _songPositions = [];
+  Playlist? _displayedPlaylist;
+  (Playlist, List<int>)? _dragMembership;
+  int _loadRevision = 0;
+  bool _editingMembership = false;
   bool _isLoading = true;
   Color? _playlistColor;
   PlaylistSortOption _sortOption = PlaylistSortOption.manual;
@@ -101,7 +109,9 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen>
   }
 
   Playlist get _currentPlaylist {
-    return ref.watch(playlistProvider(widget.playlist.id)) ?? widget.playlist;
+    return ref.read(playlistsProvider).value?.getPlaylist(widget.playlist.id) ??
+        _displayedPlaylist ??
+        widget.playlist;
   }
 
   Duration get _totalDuration {
@@ -167,20 +177,11 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen>
 
   void _setSortOption(PlaylistSortOption option) {
     if (option == _sortOption) return;
-    final playlist = _currentPlaylist;
     final byId = {for (final song in _songs) song.id: song};
-    final baseSongs = <Song>[
-      for (final id in playlist.songIds)
-        if (byId.containsKey(id)) byId[id]!,
-    ];
-    final reorderedSongs = sortPlaylistSongs(
-      songs: baseSongs,
-      playlist: playlist,
-      option: option,
-    );
     setState(() {
       _sortOption = option;
-      _songs = reorderedSongs;
+      final playlist = _displayedPlaylist;
+      if (playlist != null) _setVisibleSongs(playlist, byId);
     });
     unawaited(
       SharedPreferences.getInstance().then(
@@ -189,43 +190,37 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen>
     );
   }
 
-  Future<void> _loadSongs() async {
-    final playlist = _currentPlaylist;
-    if (playlist.songIds.isEmpty) {
-      if (mounted) {
-        setState(() {
-          _songs = [];
-          _isLoading = false;
-        });
-        unawaited(_extractPlaylistColor(playlist));
-      }
-      return;
+  void _setVisibleSongs(Playlist playlist, Map<String, Song> byId) {
+    final positions = <String, Queue<int>>{};
+    final songs = <Song>[];
+    for (var i = 0; i < playlist.songIds.length; i++) {
+      final id = playlist.songIds[i];
+      final song = byId[id];
+      if (song == null) continue;
+      songs.add(song);
+      (positions[id] ??= Queue<int>()).addLast(i);
     }
-
-    final allSongs = await _songRepository.getAllSongs();
-    final playlistSongs = allSongs
-        .where((song) => playlist.songIds.contains(song.id))
-        .toList();
-
-    playlistSongs.sort((a, b) {
-      final indexA = playlist.songIds.indexOf(a.id);
-      final indexB = playlist.songIds.indexOf(b.id);
-      return indexA.compareTo(indexB);
-    });
-
-    final sortedSongs = sortPlaylistSongs(
-      songs: playlistSongs,
+    _songs = sortPlaylistSongs(
+      songs: songs,
       playlist: playlist,
       option: _sortOption,
     );
+    _songPositions = [
+      for (final song in _songs) positions[song.id]!.removeFirst(),
+    ];
+  }
 
-    if (mounted) {
-      setState(() {
-        _songs = sortedSongs;
-        _isLoading = false;
-      });
-    }
-
+  Future<void> _loadSongs({Playlist? snapshot}) async {
+    if (!mounted) return;
+    final playlist = snapshot ?? _currentPlaylist;
+    final revision = ++_loadRevision;
+    final byId = await _songRepository.getSongsByIds(playlist.songIds);
+    if (!mounted || revision != _loadRevision) return;
+    setState(() {
+      _displayedPlaylist = playlist;
+      _setVisibleSongs(playlist, byId);
+      _isLoading = false;
+    });
     unawaited(_extractPlaylistColor(playlist));
   }
 
@@ -239,18 +234,17 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen>
     }
 
     final songIds = playlist.songIds;
-    if (songIds.isEmpty) return;
+    if (_songs.isEmpty) return;
 
     final mostPlayed = await _recentlyPlayedRepository.getMostPlayedSongAmong(
       songIds,
     );
+    if (!mounted || _songs.isEmpty) return;
     final topSong =
         mostPlayed ??
         _songs.firstWhere(
           (s) => s.albumArt != null && s.albumArt!.isNotEmpty,
-          orElse: () => _songs.isEmpty
-              ? throw StateError('empty playlist')
-              : _songs.first,
+          orElse: () => _songs.first,
         );
 
     String? source = topSong.albumArt;
@@ -389,6 +383,150 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen>
     await PlaylistRenameAction.show(context, ref, _currentPlaylist);
   }
 
+  Future<void> _saveNetworkCopy({List<String>? intendedSongIds}) async {
+    final copy = await ref
+        .read(playlistServiceProvider)
+        .saveNetworkPlaylistCopy(
+          widget.playlist.id,
+          intendedSongIds: intendedSongIds,
+        );
+    if (!mounted) return;
+    if (copy != null) {
+      ref.invalidate(playlistsProvider);
+      ScaffoldMessenger.maybeOf(
+        context,
+      )?.showFlickSnackBar(SnackBar(content: Text(l10n.playlistSavedLocally)));
+    }
+  }
+
+  Future<void> _reloadNetworkPlaylist() async {
+    try {
+      final updated = await ref
+          .read(playlistServiceProvider)
+          .reloadNetworkPlaylist(widget.playlist.id);
+      if (!mounted) return;
+      if (updated == null) {
+        _showNetworkEditFailed(l10n.couldNotReloadPlaylist);
+        return;
+      }
+      ref.invalidate(playlistsProvider);
+      await _loadSongs(snapshot: updated);
+      if (!mounted) return;
+      ScaffoldMessenger.maybeOf(context)?.showFlickSnackBar(
+        SnackBar(content: Text(l10n.reloadedPlaylistFromServer)),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.maybeOf(context)?.showFlickSnackBar(
+        SnackBar(content: Text(l10n.couldNotReloadPlaylist)),
+      );
+    }
+  }
+
+  void _showNetworkEditFailed(String message, {List<String>? intendedSongIds}) {
+    if (!mounted) return;
+    final playlist = _currentPlaylist;
+    ScaffoldMessenger.maybeOf(context)?.showFlickSnackBar(
+      SnackBar(
+        content: Text(message),
+        action: playlist.isNetworkSource
+            ? SnackBarAction(
+                label: l10n.saveLocalCopy,
+                onPressed: () => unawaited(
+                  _saveNetworkCopy(intendedSongIds: intendedSongIds),
+                ),
+              )
+            : null,
+      ),
+    );
+  }
+
+  Future<void> _reorderSongs(int oldIndex, int newIndex) async {
+    final drag = _dragMembership;
+    _dragMembership = null;
+    if (drag == null ||
+        _editingMembership ||
+        _sortOption != PlaylistSortOption.manual ||
+        oldIndex == newIndex ||
+        oldIndex + 1 == newIndex) {
+      return;
+    }
+    final (playlist, positions) = drag;
+    if (oldIndex < 0 ||
+        oldIndex >= positions.length ||
+        newIndex < 0 ||
+        newIndex > positions.length) {
+      return;
+    }
+    final from = positions[oldIndex];
+    final to = newIndex == positions.length
+        ? positions.last + 1
+        : positions[newIndex];
+    final intended = List<String>.of(playlist.songIds);
+    final moved = intended.removeAt(from);
+    intended.insert(from < to ? to - 1 : to, moved);
+    _editingMembership = true;
+    try {
+      final ok = await ref
+          .read(playlistsProvider.notifier)
+          .reorderSongs(playlist.id, from, to, expected: playlist);
+      if (!mounted) return;
+      if (!ok) {
+        _showNetworkEditFailed(
+          playlist.isNetworkSource
+              ? l10n.playlistChangedReorder
+              : l10n.couldNotReorderPlaylist,
+          intendedSongIds: intended,
+        );
+        return;
+      }
+      await _refreshMembership();
+    } finally {
+      _editingMembership = false;
+    }
+  }
+
+  Future<void> _removeSong(Playlist? playlist, Song song, int position) async {
+    if (playlist == null ||
+        _editingMembership ||
+        position >= playlist.songIds.length ||
+        playlist.songIds[position] != song.id) {
+      return;
+    }
+    _editingMembership = true;
+    try {
+      final ok = await ref
+          .read(playlistsProvider.notifier)
+          .removeSongFromPlaylist(
+            playlist.id,
+            song.id,
+            occurrenceIndex: position,
+            expected: playlist,
+          );
+      if (!mounted) return;
+      if (!ok) {
+        _showNetworkEditFailed(
+          playlist.isNetworkSource
+              ? l10n.playlistChangedRemove
+              : l10n.couldNotRemoveSong,
+          intendedSongIds: List<String>.of(playlist.songIds)
+            ..removeAt(position),
+        );
+        return;
+      }
+      await _refreshMembership();
+    } finally {
+      _editingMembership = false;
+    }
+  }
+
+  Future<void> _refreshMembership() async {
+    final playlist = await ref
+        .read(playlistServiceProvider)
+        .getPlaylist(widget.playlist.id);
+    if (mounted && playlist != null) await _loadSongs(snapshot: playlist);
+  }
+
   Future<void> _refreshCoverColor() async {
     final playlist = await ref
         .read(playlistServiceProvider)
@@ -432,6 +570,18 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen>
     DetailMoreSheet.show(
       context,
       items: [
+        if (_currentPlaylist.isNetworkSource) ...[
+          DetailMoreSheetItem(
+            icon: LucideIcons.copy,
+            label: l10n.saveLocalCopy,
+            onTap: _saveNetworkCopy,
+          ),
+          DetailMoreSheetItem(
+            icon: LucideIcons.refreshCw,
+            label: l10n.reloadFromServer,
+            onTap: _reloadNetworkPlaylist,
+          ),
+        ],
         DetailMoreSheetItem(
           icon: LucideIcons.pencilLine,
           label: l10n.englishForFilipino.rename,
@@ -491,7 +641,21 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen>
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(playlistsProvider, (_, next) {
+      final latest = next.value?.getPlaylist(widget.playlist.id);
+      final displayed = _displayedPlaylist;
+      if (latest != null &&
+          !_editingMembership &&
+          (displayed == null ||
+              !listEquals(latest.songIds, displayed.songIds) ||
+              !listEquals(latest.remoteEntryIds, displayed.remoteEntryIds))) {
+        unawaited(_loadSongs(snapshot: latest));
+      }
+    });
     final playlist = _currentPlaylist;
+    final displayed = _displayedPlaylist;
+    final songs = _songs;
+    final positions = _songPositions;
     final allPlaylists =
         ref.watch(playlistsProvider).value?.playlists ?? const <Playlist>[];
     final otherPlaylists = allPlaylists
@@ -632,45 +796,27 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen>
                                 child: child,
                               );
                             },
-                            onReorder: (oldIndex, newIndex) {
-                              if (_sortOption != PlaylistSortOption.manual) {
-                                return;
-                              }
-                              ref
-                                  .read(playlistsProvider.notifier)
-                                  .reorderSongs(
-                                    widget.playlist.id,
-                                    oldIndex,
-                                    newIndex,
-                                  );
-                              setState(() {
-                                var adjustedNew = newIndex;
-                                if (oldIndex < adjustedNew) adjustedNew -= 1;
-                                final item = _songs.removeAt(oldIndex);
-                                _songs.insert(adjustedNew, item);
-                              });
+                            onReorderStart: (_) {
+                              _dragMembership = displayed == null
+                                  ? null
+                                  : (displayed, positions);
                             },
+                            onReorder: _reorderSongs,
                             itemBuilder: (context, index) {
-                              final song = _songs[index];
+                              final song = songs[index];
+                              final position = positions[index];
                               return _SongTile(
-                                key: ValueKey(song.id),
+                                key: ValueKey('${song.id}:$position'),
                                 song: song,
                                 index: _sortOption == PlaylistSortOption.manual
                                     ? index
                                     : null,
                                 onTap: () => _playSong(song),
-                                onRemove: () async {
-                                  await ref
-                                      .read(playlistsProvider.notifier)
-                                      .removeSongFromPlaylist(
-                                        widget.playlist.id,
-                                        song.id,
-                                      );
-                                  _loadSongs();
-                                },
+                                onRemove: () =>
+                                    _removeSong(displayed, song, position),
                               );
                             },
-                            itemCount: _songs.length,
+                            itemCount: songs.length,
                           ),
                         ),
                       ],
@@ -725,9 +871,9 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen>
       songs: _songs,
     );
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showFlickSnackBar(
-      SnackBar(content: Text(l10n.downloadQueued)),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showFlickSnackBar(SnackBar(content: Text(l10n.downloadQueued)));
   }
 
   Future<void> _removePlaylistDownloads() async {
@@ -745,9 +891,9 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen>
     );
     ref.invalidate(songsProvider);
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showFlickSnackBar(
-      SnackBar(content: Text(l10n.downloadRemoved)),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showFlickSnackBar(SnackBar(content: Text(l10n.downloadRemoved)));
   }
 
   Widget _buildOverlayTopBar(BuildContext context, Color bg) {
