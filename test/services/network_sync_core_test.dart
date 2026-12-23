@@ -196,6 +196,34 @@ void main() {
         NetworkSyncFailureCode.invalidResponse);
   });
 
+  group('retryAfterFromHeaders', () {
+    test('parses integer seconds case-insensitively', () {
+      expect(
+        retryAfterFromHeaders({'Retry-After': '12'}),
+        const Duration(seconds: 12),
+      );
+      expect(
+        retryAfterFromHeaders({'retry-after': ' 0 '}),
+        Duration.zero,
+      );
+    });
+
+    test('parses HTTP-date values and clamps past dates to zero', () {
+      final future = DateTime.now().toUtc().add(const Duration(seconds: 45));
+      final parsed = retryAfterFromHeaders({
+        'Retry-After': HttpDate.format(future),
+      });
+      expect(parsed, isNotNull);
+      expect(parsed!.inSeconds, inInclusiveRange(35, 50));
+
+      final past = DateTime.now().toUtc().subtract(const Duration(minutes: 5));
+      expect(
+        retryAfterFromHeaders({'retry-after': HttpDate.format(past)}),
+        Duration.zero,
+      );
+    });
+  });
+
   test('context records incomplete failure without throwing', () async {
     final server = _server();
     final context = NetworkSyncContext(
