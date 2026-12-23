@@ -58,7 +58,9 @@ void main() {
   setUpAll(() async {
     if (corePath == null) return;
     Isar.initializeIsarCore(libraries: {Abi.current(): corePath});
-    tempDir = await Directory.systemTemp.createTemp('flick_network_management_');
+    tempDir = await Directory.systemTemp.createTemp(
+      'flick_network_management_',
+    );
     isar = await Isar.open(
       [
         SongEntitySchema,
@@ -70,6 +72,8 @@ void main() {
         NetworkSyncJobEntitySchema,
         NetworkSyncCheckpointEntitySchema,
         NetworkSyncEntryEntitySchema,
+        NetworkSyncHistoryEntitySchema,
+        NetworkSyncScheduleEntitySchema,
         NetworkPlaylistEntitySchema,
       ],
       directory: tempDir.path,
@@ -86,7 +90,9 @@ void main() {
       storage: const FlutterSecureStorage(),
       flush: () async => true,
     );
-    cacheRoot = await Directory.systemTemp.createTemp('flick_cache_management_');
+    cacheRoot = await Directory.systemTemp.createTemp(
+      'flick_cache_management_',
+    );
   });
 
   tearDownAll(() async {
@@ -111,44 +117,40 @@ void main() {
     );
   }
 
-  test(
-    'library summary counts distinct trimmed metadata and bytes',
-    () async {
-      if (corePath == null) return;
-      await isar.writeTxn(() async {
-        await isar.songEntitys.putAll([
-          _song(
-            7,
-            'r1',
-            artist: 'Artist A',
-            album: 'Album X',
-            folder: 'Rock',
-            fileSize: 100,
-          ),
-          _song(
-            7,
-            'r2',
-            artist: 'Artist B',
-            album: ' Album X ',
-            folderUri: 'content://folder',
-            fileSize: 250,
-          ),
-          _song(7, 'r3', artist: 'Artist A', album: '', folder: 'Rock'),
-          _song(8, 'other', artist: 'Other', album: 'Other', fileSize: 999),
-        ]);
-      });
-      final service = await createService();
+  test('library summary counts distinct trimmed metadata and bytes', () async {
+    if (corePath == null) return;
+    await isar.writeTxn(() async {
+      await isar.songEntitys.putAll([
+        _song(
+          7,
+          'r1',
+          artist: 'Artist A',
+          album: 'Album X',
+          folder: 'Rock',
+          fileSize: 100,
+        ),
+        _song(
+          7,
+          'r2',
+          artist: 'Artist B',
+          album: ' Album X ',
+          folderUri: 'content://folder',
+          fileSize: 250,
+        ),
+        _song(7, 'r3', artist: 'Artist A', album: '', folder: 'Rock'),
+        _song(8, 'other', artist: 'Other', album: 'Other', fileSize: 999),
+      ]);
+    });
+    final service = await createService();
 
-      final summary = await service.loadLibrarySummary(7);
+    final summary = await service.loadLibrarySummary(7);
 
-      expect(summary.songs, 3);
-      expect(summary.albums, 1);
-      expect(summary.artists, 2);
-      expect(summary.folders, 2);
-      expect(summary.totalBytes, 450);
-    },
-    skip: corePath == null ? 'Isar native core unavailable' : false,
-  );
+    expect(summary.songs, 3);
+    expect(summary.albums, 1);
+    expect(summary.artists, 2);
+    expect(summary.folders, 2);
+    expect(summary.totalBytes, 450);
+  }, skip: corePath == null ? 'Isar native core unavailable' : false);
 
   test(
     'storage summary reports cached audio and permanent placeholders',
@@ -185,6 +187,38 @@ void main() {
           _song(7, 'r2'),
           _song(8, 'keep'),
         ]);
+        await isar.networkSyncScheduleEntitys.putAll([
+          NetworkSyncScheduleEntity()
+            ..serverId = 7
+            ..enabled = true
+            ..nextEligibleAt = DateTime.now(),
+          NetworkSyncScheduleEntity()
+            ..serverId = 8
+            ..enabled = true
+            ..nextEligibleAt = DateTime.now(),
+        ]);
+        await isar.networkSyncHistoryEntitys.putAll([
+          NetworkSyncHistoryEntity()
+            ..serverId = 7
+            ..generation = 1
+            ..trigger = 'manual'
+            ..protocol = 'subsonic'
+            ..requestedMode = 'full'
+            ..status = 'success'
+            ..stage = 'finalizing'
+            ..finishedAt = DateTime.now()
+            ..durationMs = 1000,
+          NetworkSyncHistoryEntity()
+            ..serverId = 8
+            ..generation = 1
+            ..trigger = 'manual'
+            ..protocol = 'subsonic'
+            ..requestedMode = 'full'
+            ..status = 'success'
+            ..stage = 'finalizing'
+            ..finishedAt = DateTime.now()
+            ..durationMs = 1000,
+        ]);
       });
       final cache = NetworkCacheService(rootDirectory: cacheRoot);
       await cache.stash(7, 'r1', List.filled(10, 1), extension: 'flac');
@@ -203,17 +237,11 @@ void main() {
       expect(preparedServerId, 7);
       expect(await isar.networkServerEntitys.get(7), isNull);
       expect(
-        await isar.songEntitys
-            .where()
-            .remoteServerIdEqualTo(7)
-            .count(),
+        await isar.songEntitys.where().remoteServerIdEqualTo(7).count(),
         0,
       );
       expect(
-        await isar.songEntitys
-            .where()
-            .remoteServerIdEqualTo(8)
-            .count(),
+        await isar.songEntitys.where().remoteServerIdEqualTo(8).count(),
         1,
       );
       await expectLater(
@@ -222,6 +250,22 @@ void main() {
       );
       expect((await cache.usageForServer(7)).files, 0);
       expect((await cache.usageForServer(8)).files, 1);
+      expect(await isar.networkSyncScheduleEntitys.getByServerId(7), isNull);
+      expect(
+        await isar.networkSyncHistoryEntitys
+            .filter()
+            .serverIdEqualTo(7)
+            .count(),
+        0,
+      );
+      expect(await isar.networkSyncScheduleEntitys.getByServerId(8), isNotNull);
+      expect(
+        await isar.networkSyncHistoryEntitys
+            .filter()
+            .serverIdEqualTo(8)
+            .count(),
+        1,
+      );
 
       final second = await service.removeServer(server);
       expect(second.removedFromDatabase, isFalse);
