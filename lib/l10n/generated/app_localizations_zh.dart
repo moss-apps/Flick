@@ -10831,9 +10831,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get librarySourceManageSources => '管理网络来源';
 
   @override
-  String get librarySourceSyncedServer => '已同步服务器';
-
-  @override
   String get genreBrowserTitle => '流派';
 
   @override
@@ -10876,4 +10873,133 @@ class AppLocalizationsZh extends AppLocalizations {
   String networkBrowseSelectedRoots(Object count) {
     return '已选择 $count 项';
   }
+
+  @override
+  String get networkStorage => '网络存储';
+
+  @override
+  String get offlineDownloadsSection => '离线下载';
+
+  @override
+  String get downloadedMusic => '已下载音乐';
+
+  @override
+  String get downloadLocation => '下载位置';
+
+  @override
+  String get availableSpace => '可用空间';
+
+  @override
+  String get manageDownloads => '管理下载';
+
+  @override
+  String get streamingCache => '流媒体缓存';
+
+  @override
+  String get cacheUsage => '缓存占用';
+
+  @override
+  String get cacheLimit => '缓存上限';
+
+  @override
+  String get clearCache => '清除缓存';
+
+  @override
+  String get clearCacheConfirmTitle => '清除流媒体缓存？';
+
+  @override
+  String get clearCacheConfirmBody => '临时的缓存音频将被删除，永久离线下载会保留。';
+
+  @override
+  String get clearedCache => '流媒体缓存已清除';
+
+  @override
+  String get networkPreferences => '网络偏好设置';
+
+  @override
+  String get downloadWifiOnly => '仅通过 Wi-Fi 下载';
+
+  @override
+  String get downloadWifiOnlySubtitle => '仅在连接 Wi-Fi 或以太网时下载离线音乐。';
+
+  @override
+  String get prefetchWifiOnly => '仅通过 Wi-Fi 预取';
+
+  @override
+  String get prefetchWifiOnlySubtitle => '仅在连接 Wi-Fi 或以太网时准备接下来的曲目。';
+
+  @override
+  String get storageByServer => '按服务器统计存储';
+
+  @override
+  String get downloadForOffline => '下载以供离线使用';
+
+  @override
+  String get removeDownload => '移除下载';
+
+  @override
+  String get removeDownloadConfirmTitle => '移除已保存的副本？';
+
+  @override
+  String get removeDownloadConfirmBody => '已保存的原始文件将从此设备删除。';
+
+  @override
+  String get downloadQueued => '已加入离线下载队列';
+
+  @override
+  String get downloadRemoved => '已移除离线下载';
+
+  @override
+  String get downloadQueue => '下载队列';
+
+  @override
+  String get waitingForWifi => '等待 Wi-Fi';
+
+  @override
+  String get waitingForStorage => '等待存储空间';
+
+  @override
+  String get waitingForSdCard => '等待 SD 卡';
+
+  @override
+  String get failedDownloads => '失败的下载';
+
+  @override
+  String get clearQueue => '清除队列';
+
+  @override
+  String get offlineAvailable => '可离线使用';
+
+  @override
+  String get offlineUpdateAvailable => '有可用更新';
+
+  @override
+  String get offlineServerCopyMissing => '服务器副本已不存在';
+
+  @override
+  String get offlineStorageUnavailable => 'SD 卡不可用';
+
+  @override
+  String get downloadAlbumForOffline => '下载专辑以供离线使用';
+
+  @override
+  String get downloadPlaylistForOffline => '下载播放列表以供离线使用';
+
+  @override
+  String get removeAlbumDownloads => '移除专辑下载';
+
+  @override
+  String get removePlaylistDownloads => '移除播放列表下载';
+
+  @override
+  String get downloadInProgress => '正在下载离线副本';
+
+  @override
+  String get librarySourceDownloaded => '已下载';
+
+  @override
+  String get internalStorage => '内部存储';
+
+  @override
+  String get sdCardStorage => 'SD 卡';
 }

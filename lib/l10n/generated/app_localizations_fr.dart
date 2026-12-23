@@ -11817,9 +11817,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get librarySourceManageSources => 'Gérer les sources réseau';
 
   @override
-  String get librarySourceSyncedServer => 'Serveur synchronisé';
-
-  @override
   String get genreBrowserTitle => 'Genres';
 
   @override
@@ -11866,4 +11863,138 @@ class AppLocalizationsFr extends AppLocalizations {
   String networkBrowseSelectedRoots(Object count) {
     return '$count sélectionnés';
   }
+
+  @override
+  String get networkStorage => 'Stockage réseau';
+
+  @override
+  String get offlineDownloadsSection => 'Téléchargements hors ligne';
+
+  @override
+  String get downloadedMusic => 'Musique téléchargée';
+
+  @override
+  String get downloadLocation => 'Emplacement des téléchargements';
+
+  @override
+  String get availableSpace => 'Espace disponible';
+
+  @override
+  String get manageDownloads => 'Gérer les téléchargements';
+
+  @override
+  String get streamingCache => 'Cache de streaming';
+
+  @override
+  String get cacheUsage => 'Utilisation du cache';
+
+  @override
+  String get cacheLimit => 'Limite du cache';
+
+  @override
+  String get clearCache => 'Vider le cache';
+
+  @override
+  String get clearCacheConfirmTitle => 'Vider le cache de streaming ?';
+
+  @override
+  String get clearCacheConfirmBody =>
+      'Les fichiers audio temporaires en cache seront supprimés. Les téléchargements hors ligne permanents sont conservés.';
+
+  @override
+  String get clearedCache => 'Cache de streaming vidé';
+
+  @override
+  String get networkPreferences => 'Préférences réseau';
+
+  @override
+  String get downloadWifiOnly => 'Télécharger uniquement en Wi-Fi';
+
+  @override
+  String get downloadWifiOnlySubtitle =>
+      'Attendre le Wi-Fi ou Ethernet avant de télécharger de la musique hors ligne.';
+
+  @override
+  String get prefetchWifiOnly => 'Précharger uniquement en Wi-Fi';
+
+  @override
+  String get prefetchWifiOnlySubtitle =>
+      'Attendre le Wi-Fi ou Ethernet avant de préparer les pistes suivantes.';
+
+  @override
+  String get storageByServer => 'Stockage par serveur';
+
+  @override
+  String get downloadForOffline => 'Télécharger hors ligne';
+
+  @override
+  String get removeDownload => 'Supprimer le téléchargement';
+
+  @override
+  String get removeDownloadConfirmTitle => 'Supprimer la copie enregistrée ?';
+
+  @override
+  String get removeDownloadConfirmBody =>
+      'L’original enregistré sera supprimé de cet appareil.';
+
+  @override
+  String get downloadQueued => 'En file pour téléchargement hors ligne';
+
+  @override
+  String get downloadRemoved => 'Téléchargement hors ligne supprimé';
+
+  @override
+  String get downloadQueue => 'File de téléchargement';
+
+  @override
+  String get waitingForWifi => 'En attente du Wi-Fi';
+
+  @override
+  String get waitingForStorage => 'En attente d’espace de stockage';
+
+  @override
+  String get waitingForSdCard => 'En attente de la carte SD';
+
+  @override
+  String get failedDownloads => 'Téléchargements échoués';
+
+  @override
+  String get clearQueue => 'Vider la file';
+
+  @override
+  String get offlineAvailable => 'Disponible hors ligne';
+
+  @override
+  String get offlineUpdateAvailable => 'Mise à jour disponible';
+
+  @override
+  String get offlineServerCopyMissing => 'Copie serveur absente';
+
+  @override
+  String get offlineStorageUnavailable => 'Carte SD indisponible';
+
+  @override
+  String get downloadAlbumForOffline => 'Télécharger l’album hors ligne';
+
+  @override
+  String get downloadPlaylistForOffline => 'Télécharger la liste hors ligne';
+
+  @override
+  String get removeAlbumDownloads => 'Supprimer les téléchargements de l’album';
+
+  @override
+  String get removePlaylistDownloads =>
+      'Supprimer les téléchargements de la liste';
+
+  @override
+  String get downloadInProgress => 'Téléchargement de la copie hors ligne';
+
+  @override
+  String get librarySourceDownloaded => 'Téléchargés';
+
+  @override
+  String get internalStorage => 'Stockage interne';
+
+  @override
+  String get sdCardStorage => 'Carte SD';
 }

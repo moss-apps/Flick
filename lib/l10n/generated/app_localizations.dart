@@ -19794,12 +19794,6 @@ abstract class AppLocalizations {
   /// **'Manage network sources'**
   String get librarySourceManageSources;
 
-  /// No description provided for @librarySourceSyncedServer.
-  ///
-  /// In en, this message translates to:
-  /// **'Synced server'**
-  String get librarySourceSyncedServer;
-
   /// No description provided for @genreBrowserTitle.
   ///
   /// In en, this message translates to:
@@ -19883,6 +19877,264 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count} selected'**
   String networkBrowseSelectedRoots(Object count);
+
+  /// No description provided for @networkStorage.
+  ///
+  /// In en, this message translates to:
+  /// **'Network storage'**
+  String get networkStorage;
+
+  /// No description provided for @offlineDownloadsSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline downloads'**
+  String get offlineDownloadsSection;
+
+  /// No description provided for @downloadedMusic.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloaded music'**
+  String get downloadedMusic;
+
+  /// No description provided for @downloadLocation.
+  ///
+  /// In en, this message translates to:
+  /// **'Download location'**
+  String get downloadLocation;
+
+  /// No description provided for @availableSpace.
+  ///
+  /// In en, this message translates to:
+  /// **'Available space'**
+  String get availableSpace;
+
+  /// No description provided for @manageDownloads.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage downloads'**
+  String get manageDownloads;
+
+  /// No description provided for @streamingCache.
+  ///
+  /// In en, this message translates to:
+  /// **'Streaming cache'**
+  String get streamingCache;
+
+  /// No description provided for @cacheUsage.
+  ///
+  /// In en, this message translates to:
+  /// **'Cache usage'**
+  String get cacheUsage;
+
+  /// No description provided for @cacheLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Cache limit'**
+  String get cacheLimit;
+
+  /// No description provided for @clearCache.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear cache'**
+  String get clearCache;
+
+  /// No description provided for @clearCacheConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear streaming cache?'**
+  String get clearCacheConfirmTitle;
+
+  /// No description provided for @clearCacheConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Temporary cached audio will be removed. Permanent offline downloads are kept.'**
+  String get clearCacheConfirmBody;
+
+  /// No description provided for @clearedCache.
+  ///
+  /// In en, this message translates to:
+  /// **'Streaming cache cleared'**
+  String get clearedCache;
+
+  /// No description provided for @networkPreferences.
+  ///
+  /// In en, this message translates to:
+  /// **'Network preferences'**
+  String get networkPreferences;
+
+  /// No description provided for @downloadWifiOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Download over Wi-Fi only'**
+  String get downloadWifiOnly;
+
+  /// No description provided for @downloadWifiOnlySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Wait for Wi-Fi or Ethernet before downloading offline music.'**
+  String get downloadWifiOnlySubtitle;
+
+  /// No description provided for @prefetchWifiOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Prefetch over Wi-Fi only'**
+  String get prefetchWifiOnly;
+
+  /// No description provided for @prefetchWifiOnlySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Wait for Wi-Fi or Ethernet before preparing upcoming tracks.'**
+  String get prefetchWifiOnlySubtitle;
+
+  /// No description provided for @storageByServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Storage by server'**
+  String get storageByServer;
+
+  /// No description provided for @downloadForOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Download for offline'**
+  String get downloadForOffline;
+
+  /// No description provided for @removeDownload.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove download'**
+  String get removeDownload;
+
+  /// No description provided for @removeDownloadConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove saved copy?'**
+  String get removeDownloadConfirmTitle;
+
+  /// No description provided for @removeDownloadConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The saved original will be deleted from this device.'**
+  String get removeDownloadConfirmBody;
+
+  /// No description provided for @downloadQueued.
+  ///
+  /// In en, this message translates to:
+  /// **'Queued for offline download'**
+  String get downloadQueued;
+
+  /// No description provided for @downloadRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline download removed'**
+  String get downloadRemoved;
+
+  /// No description provided for @downloadQueue.
+  ///
+  /// In en, this message translates to:
+  /// **'Download queue'**
+  String get downloadQueue;
+
+  /// No description provided for @waitingForWifi.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for Wi-Fi'**
+  String get waitingForWifi;
+
+  /// No description provided for @waitingForStorage.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for storage'**
+  String get waitingForStorage;
+
+  /// No description provided for @waitingForSdCard.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for SD card'**
+  String get waitingForSdCard;
+
+  /// No description provided for @failedDownloads.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed downloads'**
+  String get failedDownloads;
+
+  /// No description provided for @clearQueue.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear queue'**
+  String get clearQueue;
+
+  /// No description provided for @offlineAvailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Available offline'**
+  String get offlineAvailable;
+
+  /// No description provided for @offlineUpdateAvailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Update available'**
+  String get offlineUpdateAvailable;
+
+  /// No description provided for @offlineServerCopyMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Server copy missing'**
+  String get offlineServerCopyMissing;
+
+  /// No description provided for @offlineStorageUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'SD card unavailable'**
+  String get offlineStorageUnavailable;
+
+  /// No description provided for @downloadAlbumForOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Download album for offline'**
+  String get downloadAlbumForOffline;
+
+  /// No description provided for @downloadPlaylistForOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Download playlist for offline'**
+  String get downloadPlaylistForOffline;
+
+  /// No description provided for @removeAlbumDownloads.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove album downloads'**
+  String get removeAlbumDownloads;
+
+  /// No description provided for @removePlaylistDownloads.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove playlist downloads'**
+  String get removePlaylistDownloads;
+
+  /// No description provided for @downloadInProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading offline copy'**
+  String get downloadInProgress;
+
+  /// No description provided for @librarySourceDownloaded.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloaded'**
+  String get librarySourceDownloaded;
+
+  /// No description provided for @internalStorage.
+  ///
+  /// In en, this message translates to:
+  /// **'Internal storage'**
+  String get internalStorage;
+
+  /// No description provided for @sdCardStorage.
+  ///
+  /// In en, this message translates to:
+  /// **'SD card'**
+  String get sdCardStorage;
 }
 
 class _AppLocalizationsDelegate
