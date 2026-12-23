@@ -12,6 +12,7 @@
         <exclude domain="root" path="app_flutter/flick_player.isar" />
         <exclude domain="root" path="app_flutter/flick_player.isar.lock" />
         <exclude domain="file" path="logs/" />
+        <exclude domain="file" path="network_downloads/" />
 
         <exclude domain="sharedpref" path="FlutterSecureStorage.xml" />
         <exclude domain="sharedpref" path="FlutterSecureStorageConfiguration.xml" />
@@ -34,6 +35,7 @@
         <exclude domain="root" path="app_flutter/flick_player.isar" />
         <exclude domain="root" path="app_flutter/flick_player.isar.lock" />
         <exclude domain="file" path="logs/" />
+        <exclude domain="file" path="network_downloads/" />
 
         <exclude domain="sharedpref" path="FlutterSecureStorage.xml" />
         <exclude domain="sharedpref" path="FlutterSecureStorageConfiguration.xml" />

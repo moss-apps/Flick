@@ -19,6 +19,9 @@
     <!-- getApplicationSupportDirectory()/logs/flick_log.jsonl -->
     <exclude domain="file" path="logs/" />
 
+    <!-- Permanent network originals must never be backed up or copied to a new device. -->
+    <exclude domain="file" path="network_downloads/" />
+
     <!--
       flutter_secure_storage ciphertext is useless without the Android Keystore
       key, and restoring it can make the plugin report a corrupt store. Exclude
