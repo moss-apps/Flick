@@ -219,6 +219,9 @@ void main() {
   });
 
   test('late EOF cannot restart a new play of the same CUE range', () async {
+    final lifecycle = <String>[];
+    player.trackCompletionNotifier.addListener(() => lifecycle.add('ended'));
+    player.trackRestartNotifier.addListener(() => lifecycle.add('restarted'));
     await player.setLoopMode(LoopMode.one);
     final outgoing = rust.currentSource!;
 
@@ -227,6 +230,7 @@ void main() {
     await replay;
     await lateEof;
     expect(manager.plays, [_first]);
+    expect(lifecycle, isEmpty);
 
     final replayed = rust.currentSource!;
     expect(replayed.path, outgoing.path);
@@ -240,6 +244,7 @@ void main() {
     await player.play(_first);
     expect(manager.plays, [_first, _first, _second, _first]);
     expect(player.currentSongNotifier.value, _first);
+    expect(lifecycle, ['ended', 'restarted']);
   });
 
   for (final fadeEventDelivered in [true, false]) {

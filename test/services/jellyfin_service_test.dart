@@ -1,11 +1,13 @@
 import 'dart:convert';
 
 import 'package:flick/data/entities/network_server_entity.dart';
+import 'package:flick/services/network_sync/failure.dart';
 import 'package:flick/services/sources/jellyfin_service.dart';
 import 'package:flick/services/sources/network_credential_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'network_credential_fixture.dart';
 
@@ -20,6 +22,8 @@ NetworkServerEntity _server({String? token, String? password}) {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   group('auth', () {
     test('resolveToken posts AuthenticateByName and stores JSON credentials',
         () async {
@@ -177,5 +181,74 @@ void main() {
     )..baseUrl = 'https://other.example.com';
 
     expect(await service.ping(server), isFalse);
+  });
+
+  test('playlist inventory rejects a shrinking total between pages', () async {
+    final offsets = <String?>[];
+    final service = JellyfinService.create(client: MockClient((request) async {
+      final offset = request.url.queryParameters['StartIndex'];
+      offsets.add(offset);
+      return http.Response(jsonEncode({
+        'Items': offset == '0' ? [{'Id': 'p1', 'Name': 'First'}] : [],
+        'TotalRecordCount': offset == '0' ? 2 : 1,
+      }), 200);
+    }));
+
+    await expectLater(
+      service.getPlaylists(
+        _server(token: jsonEncode({'userId': 'user-1', 'token': 'tok-xyz'})),
+      ),
+      throwsA(isA<NetworkSyncFailure>().having(
+        (failure) => failure.code, 'code', NetworkSyncFailureCode.invalidResponse,
+      )),
+    );
+    expect(offsets, ['0', '1']);
+  });
+
+  test('Emby creation and rename use the Emby API', () async {
+    SharedPreferences.setMockInitialValues({});
+    final calls = <(String, String)>[];
+    const item = {
+      'Id': 'p1',
+      'Type': 'Playlist',
+      'Name': 'First',
+      'Overview': 'Keep this description',
+      'LockData': true,
+    };
+    final service = JellyfinService.create(client: MockClient((request) async {
+      final call = (request.method, request.url.path);
+      calls.add(call);
+      switch (call) {
+        case ('GET', '/system/Info'):
+          return http.Response('{"ProductName":"Emby Server"}', 200);
+        case ('POST', '/Playlists'):
+          expect(request.body, isEmpty);
+          expect(request.url.queryParameters, {
+            'Name': 'First',
+            'Ids': 'a,b',
+            'MediaType': 'Audio',
+          });
+          return http.Response('{"Id":"p1"}', 200);
+        case ('GET', '/Users/user-1/Items/p1'):
+          return http.Response(jsonEncode(item), 200);
+        case ('POST', '/Items/p1'):
+          expect(jsonDecode(request.body), {...item, 'Name': 'Renamed'});
+          return http.Response('', 204);
+        default:
+          fail('Unexpected request: $call');
+      }
+    }));
+    final server = _server(
+      token: jsonEncode({'userId': 'user-1', 'token': 'tok-xyz'}),
+    );
+
+    expect(await service.createPlaylist(server, 'First', songIds: ['a', 'b']), 'p1');
+    await service.updatePlaylistName(server, 'p1', 'Renamed', expectedName: 'First');
+    expect(calls, [
+      ('GET', '/system/Info'),
+      ('POST', '/Playlists'),
+      ('GET', '/Users/user-1/Items/p1'),
+      ('POST', '/Items/p1'),
+    ]);
   });
 }

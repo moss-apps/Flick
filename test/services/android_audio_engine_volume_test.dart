@@ -7,17 +7,22 @@ import 'package:just_audio/just_audio.dart' as just_audio;
 
 class _Player extends Fake implements just_audio.AudioPlayer {
   final positions = StreamController<Duration>.broadcast(sync: true);
+  final discontinuities =
+      StreamController<just_audio.PositionDiscontinuity>.broadcast(sync: true);
   final volumes = <double>[];
   Completer<void>? playCompletion;
   Completer<void>? sourcePreparation;
   bool failSourcePreparation = false;
   double _volume = 1.0;
   bool _playing = false;
+  just_audio.LoopMode _loopMode = just_audio.LoopMode.off;
 
   @override
   double get volume => _volume;
   @override
   bool get playing => _playing;
+  @override
+  just_audio.LoopMode get loopMode => _loopMode;
   @override
   double get speed => 1.0;
   @override
@@ -33,6 +38,9 @@ class _Player extends Fake implements just_audio.AudioPlayer {
 
   @override
   Stream<Duration> get positionStream => positions.stream;
+  @override
+  Stream<just_audio.PositionDiscontinuity> get positionDiscontinuityStream =>
+      discontinuities.stream;
   @override
   Stream<Duration> get bufferedPositionStream => const Stream.empty();
   @override
@@ -76,7 +84,7 @@ class _Player extends Fake implements just_audio.AudioPlayer {
   @override
   Future<void> setSpeed(double speed) async {}
   @override
-  Future<void> setLoopMode(just_audio.LoopMode mode) async {}
+  Future<void> setLoopMode(just_audio.LoopMode mode) async => _loopMode = mode;
   @override
   Future<void> play() {
     _playing = true;
@@ -90,6 +98,7 @@ class _Player extends Fake implements just_audio.AudioPlayer {
   @override
   Future<void> dispose() async {
     if (!positions.isClosed) await positions.close();
+    if (!discontinuities.isClosed) await discontinuities.close();
   }
 }
 
@@ -148,6 +157,40 @@ _fixture({double initialVolume = 0.8}) {
 }
 
 void main() {
+  testWidgets('native Repeat One reports a repeat only for auto-advance', (
+    tester,
+  ) async {
+    final f = _fixture();
+    var repeats = 0;
+    f.engine.onTrackRepeated = () => repeats++;
+    await f.engine.load(_firstSong);
+    await f.first.setLoopMode(just_audio.LoopMode.one);
+    await f.engine.play();
+
+    final end = just_audio.PlaybackEvent(
+      currentIndex: 0,
+      updatePosition: const Duration(milliseconds: 2990),
+    );
+    final restart = just_audio.PlaybackEvent(currentIndex: 0);
+    f.first.discontinuities.add(
+      just_audio.PositionDiscontinuity(
+        just_audio.PositionDiscontinuityReason.seek,
+        end,
+        restart,
+      ),
+    );
+    expect(repeats, 0);
+    f.first.discontinuities.add(
+      just_audio.PositionDiscontinuity(
+        just_audio.PositionDiscontinuityReason.autoAdvance,
+        end,
+        restart,
+      ),
+    );
+    expect(repeats, 1);
+    await tester.runAsync(f.engine.dispose);
+  });
+
   testWidgets('safety gain controls both slots and survives every ramp tick', (
     tester,
   ) async {

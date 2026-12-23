@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:isar_community/isar.dart';
 import 'package:flick/data/database.dart';
 import 'package:flick/data/repositories/network_sync_repository.dart';
+import 'package:flick/data/repositories/song_repository.dart';
 import 'package:flick/services/network_sync/context.dart';
 import 'package:flick/services/network_sync/network_sync_models.dart';
 import 'package:flick/services/network_sync/writer.dart';
@@ -164,6 +165,49 @@ void main() {
       expect(row.sampleRate, isNull);
       expect(row.bitDepth, isNull);
       expect(row.fileSize, 200);
+    },
+    skip: corePath == null ? 'Isar native core unavailable' : false,
+  );
+
+  test(
+    'metadata enrichment rejects a replacement with the same size and opt-out',
+    () async {
+      final server = _server();
+      await isar.writeTxn(() => isar.networkServerEntitys.put(server));
+      final repo = NetworkSyncRepository(isar: isar);
+      final songs = SongRepository(isar: isar);
+      final writer = NetworkSyncWriter(isar: isar, repository: repo);
+      for (var generation = 1; generation <= 2; generation++) {
+        await startJob(repo, server, generation: generation);
+        await writer.writeObservations(
+          server: server,
+          generation: generation,
+          observations: [
+            NetworkSongObservation(entity: _song('a'), revision: 'etag-$generation'),
+          ],
+        );
+      }
+
+      Future<bool> apply(int generation, {bool Function()? isCancelled}) =>
+          songs.applyRemoteMetadataEnrichment(
+            serverId: server.id,
+            remoteId: 'a',
+            expectedFileSize: 100,
+            expectedGeneration: generation,
+            contentRevision: 'etag-$generation',
+            isCancelled: isCancelled,
+            title: 'Embedded title',
+          );
+
+      expect(await apply(1), isFalse);
+      var checks = 0;
+      expect(await apply(2, isCancelled: () => ++checks > 1), isFalse);
+      expect((await songs.getNetworkSongByRemoteId(server.id, 'a'))!.title, 'a');
+
+      expect(await apply(2), isTrue);
+      final enriched = await songs.getNetworkSongByRemoteId(server.id, 'a');
+      expect(enriched!.title, 'Embedded title');
+      expect(enriched.remoteMetadataRevision, 'etag-2');
     },
     skip: corePath == null ? 'Isar native core unavailable' : false,
   );
