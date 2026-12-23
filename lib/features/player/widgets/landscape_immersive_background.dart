@@ -337,17 +337,11 @@ Path _artworkCurve(Size size, PlayerPaneSide side, {double curve = 1.0}) {
     return width * (side == PlayerPaneSide.left ? distance : 1 - distance);
   }
 
+  // A single cubic keeps the sweep curvature-continuous. Two joined cubics
+  // left a visible tangent kink around the middle of the curve.
   return Path()
     ..moveTo(x(0.78), 0)
-    ..cubicTo(
-      x(0.97),
-      height * 0.14,
-      x(1.04),
-      height * 0.33,
-      x(0.98),
-      height * 0.49,
-    )
-    ..cubicTo(x(0.93), height * 0.69, x(0.77), height * 0.91, x(0.42), height);
+    ..cubicTo(x(1.21), height * 0.28, x(0.97), height * 0.86, x(0.42), height);
 }
 
 class _ArtworkClipper extends CustomClipper<Path> {

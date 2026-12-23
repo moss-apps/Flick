@@ -5,6 +5,7 @@ import 'package:flick/core/constants/app_constants.dart';
 import 'package:flick/features/player/widgets/album_color_helpers.dart';
 import 'package:flick/features/player/widgets/diffuse_wallpaper_background.dart';
 import 'package:flick/models/song.dart';
+import 'package:flick/widgets/common/animated_album_art.dart';
 import 'package:flick/widgets/common/cached_image_widget.dart';
 import 'package:flick/widgets/common/flick_artwork_placeholder.dart';
 
@@ -87,6 +88,7 @@ class PortraitApertureBackground extends StatefulWidget {
     required this.song,
     required this.albumColor,
     required this.backgroundBlend,
+    this.animatedArtwork = false,
     this.metadataTop,
   });
 
@@ -129,6 +131,9 @@ class PortraitApertureBackground extends StatefulWidget {
   final Song song;
   final Color? albumColor;
   final double backgroundBlend;
+
+  /// Enables the animated cover inside the aperture when artwork is available.
+  final bool animatedArtwork;
 
   /// Window-relative top of the rendered immersive metadata group, when known.
   final double? metadataTop;
@@ -248,7 +253,24 @@ class _PortraitApertureBackgroundState
             ),
           ),
         ),
-        if (hasArtwork)
+        if (widget.animatedArtwork && hasArtwork)
+          AnimatedAlbumArt(
+            imagePath: song.albumArt,
+            audioSourcePath: song.filePath,
+            dominantColor: widget.albumColor,
+            placeholder: placeholder,
+            errorWidget: placeholder,
+            albumName: song.album,
+            artistName:
+                (song.albumArtist != null &&
+                    song.albumArtist!.trim().isNotEmpty)
+                ? song.albumArtist
+                : song.artist,
+            representativeSongTitle: song.title,
+            preferVertical: true,
+            motionEnabled: true,
+          )
+        else if (hasArtwork)
           CachedImageWidget(
             imagePath: song.albumArt,
             audioSourcePath: song.filePath,

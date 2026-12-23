@@ -115,6 +115,18 @@ class _SongCardState extends State<SongCard> {
   double? _cardFaceFocus;
   Widget? _portraitBackground;
 
+  static const _badgeTextStyle = TextStyle(
+    fontSize: 10,
+    fontWeight: FontWeight.w600,
+    color: Colors.white,
+    letterSpacing: 0.5,
+  );
+  static const _metadataTextStyle = TextStyle(
+    fontSize: 11,
+    fontWeight: FontWeight.w400,
+    color: Colors.white70,
+  );
+
   /// Resolves the per-card tint for [OrbitCardBackgroundStyle.albumColorGradient].
   /// The future is rebuilt only when the song or background style changes; the
   /// service caches extracted colors, so later resolutions are instant.
@@ -826,30 +838,140 @@ class _SongCardState extends State<SongCard> {
           overflow: TextOverflow.ellipsis,
         ),
         const SizedBox(height: AppConstants.spacingXs),
-        Row(
-          children: [
-            Flexible(child: _buildMetadataBadge(widget.song.fileType)),
-            const SizedBox(width: AppConstants.spacingXs),
-            Flexible(child: _buildMetadataText(widget.song.formattedDuration)),
-            if (widget.song.resolution != null &&
-                widget.song.resolution != 'Unknown') ...[
-              const SizedBox(width: AppConstants.spacingXs),
-              _buildMetadataText('•'),
-              const SizedBox(width: AppConstants.spacingXs),
-              Flexible(child: _buildMetadataText(widget.song.resolution!)),
-            ],
-          ],
+        LayoutBuilder(
+          builder: (context, constraints) {
+            return _buildMetadataRow(context, constraints.maxWidth);
+          },
         ),
       ],
     );
   }
 
-  Widget _buildMetadataBadge(String text) {
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppConstants.spacingXs,
-        vertical: 2,
+  Widget _buildMetadataRow(BuildContext context, double maxWidth) {
+    const gap = AppConstants.spacingXs;
+    const compactPadding = gap / 2;
+    const borderWidth = 1.0;
+    const safetyMargin = 0.5;
+    final song = widget.song;
+    final resolution = song.resolution;
+    final hasResolution = resolution != null && resolution != 'Unknown';
+    final badgeTextWidth = _measureText(
+      context,
+      song.fileType,
+      _badgeTextStyle,
+    );
+    final durationWidth = _measureText(
+      context,
+      song.formattedDuration,
+      _metadataTextStyle,
+    );
+    final normalBadgeWidth =
+        badgeTextWidth + AppConstants.spacingXs * 2 + borderWidth;
+    final compactBadgeWidth = badgeTextWidth + compactPadding * 2 + borderWidth;
+    final normalBadge = _buildMetadataBadge(song.fileType);
+    final compactBadge = _buildMetadataBadge(
+      song.fileType,
+      horizontalPadding: compactPadding,
+    );
+    final duration = _buildMetadataText(song.formattedDuration);
+
+    if (!maxWidth.isFinite) {
+      return Row(
+        children: [
+          normalBadge,
+          const SizedBox(width: gap),
+          duration,
+          if (hasResolution) ...[
+            const SizedBox(width: gap),
+            _buildMetadataText('•'),
+            const SizedBox(width: gap),
+            _buildMetadataText(resolution),
+          ],
+        ],
+      );
+    }
+
+    if (normalBadgeWidth + gap + durationWidth + safetyMargin <= maxWidth) {
+      final remaining = maxWidth - normalBadgeWidth - gap - durationWidth;
+      final bulletWidth = _measureText(context, '•', _metadataTextStyle);
+      final minResolutionWidth = _measureText(
+        context,
+        '000',
+        _metadataTextStyle,
+      );
+      final showResolution =
+          hasResolution &&
+          remaining >=
+              gap + bulletWidth + gap + minResolutionWidth + safetyMargin;
+      if (!showResolution) {
+        return Row(
+          children: [
+            normalBadge,
+            const SizedBox(width: gap),
+            duration,
+          ],
+        );
+      }
+      return Row(
+        children: [
+          normalBadge,
+          const SizedBox(width: gap),
+          duration,
+          const SizedBox(width: gap),
+          _buildMetadataText('•'),
+          const SizedBox(width: gap),
+          Expanded(child: _buildMetadataText(resolution)),
+        ],
+      );
+    }
+
+    if (compactBadgeWidth + gap + durationWidth + safetyMargin <= maxWidth) {
+      return Row(
+        children: [
+          compactBadge,
+          const SizedBox(width: gap),
+          duration,
+        ],
+      );
+    }
+
+    // Last-resort fit for extremely narrow cards: keep the badge and duration
+    // intact on one line and scale them together instead of wrapping glyphs.
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          compactBadge,
+          const SizedBox(width: gap),
+          duration,
+        ],
       ),
+    );
+  }
+
+  double _measureText(BuildContext context, String text, TextStyle style) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: DefaultTextStyle.of(context).style.merge(style),
+      ),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final width = painter.width;
+    painter.dispose();
+    return width;
+  }
+
+  Widget _buildMetadataBadge(
+    String text, {
+    double horizontalPadding = AppConstants.spacingXs,
+  }) {
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: horizontalPadding, vertical: 2),
       decoration: BoxDecoration(
         color: Colors.white24,
         borderRadius: BorderRadius.circular(AppConstants.radiusXs),
@@ -858,27 +980,16 @@ class _SongCardState extends State<SongCard> {
           width: 0.5,
         ),
       ),
-      child: Text(
-        text,
-        style: const TextStyle(
-          fontSize: 10,
-          fontWeight: FontWeight.w600,
-          color: Colors.white,
-          letterSpacing: 0.5,
-        ),
-      ),
+      child: Text(text, style: _badgeTextStyle, maxLines: 1, softWrap: false),
     );
   }
 
   Widget _buildMetadataText(String text) {
     return Text(
       text,
-      style: const TextStyle(
-        fontSize: 11,
-        fontWeight: FontWeight.w400,
-        color: Colors.white70,
-      ),
+      style: _metadataTextStyle,
       maxLines: 1,
+      softWrap: false,
       overflow: TextOverflow.ellipsis,
     );
   }
