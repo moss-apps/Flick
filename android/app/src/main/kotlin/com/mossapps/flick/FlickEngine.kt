@@ -45,6 +45,8 @@ object FlickEngine {
             engine.plugins.add(FlickDiffuseWallpaperPlugin())
             BatterySaverBridge.attach(appContext, engine)
             registerNetworkCredentialChannel(appContext, engine)
+            NetworkStorageBridge.register(appContext, engine)
+            NetworkDownloadBackground.register(appContext, engine)
             PlaybackStaging(appContext).attach(engine.dartExecutor.binaryMessenger)
             registerPlayerChannel(appContext, engine)
             registerTvListeningChannel(appContext, engine)
