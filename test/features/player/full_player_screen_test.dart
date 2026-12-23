@@ -634,7 +634,7 @@ void main() {
         expect(tester.getRect(close).left, greaterThan(artworkRect.right));
         expect(tester.getRect(nowPlaying).left, greaterThan(artworkRect.right));
         expect(tester.getRect(overflow).left, greaterThan(artworkRect.right));
-        expect(tester.getRect(controls).bottom, 392 - insets.bottom - 8);
+        expect(tester.getRect(controls).bottom, 392 - insets.bottom - 8 - 10);
         final line = find.byType(LineSeekBar);
         expectStackedTimeline(line);
         expect(
@@ -917,7 +917,7 @@ void main() {
         );
         expect(
           tester.getRect(controls).bottom,
-          closeTo(450 - insets.bottom - 8, 0.01),
+          closeTo(450 - insets.bottom - 8 - 10, 0.01),
         );
 
         final previous = tester.getRect(

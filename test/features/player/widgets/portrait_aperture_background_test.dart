@@ -5,6 +5,7 @@ import 'package:flick/features/player/widgets/diffuse_wallpaper_background.dart'
 import 'package:flick/features/player/widgets/portrait_aperture_background.dart';
 import 'package:flick/models/song.dart';
 import 'package:flick/services/diffuse_wallpaper_service.dart';
+import 'package:flick/widgets/common/animated_album_art.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -31,6 +32,46 @@ void main() {
       ),
     );
   }
+
+  testWidgets('animated artwork enables album motion art inside the aperture', (
+    tester,
+  ) async {
+    const animatedSong = Song(
+      id: 'portrait-motion-art-track',
+      title: 'Motion track',
+      artist: 'Test artist',
+      album: 'Test album',
+      duration: Duration(minutes: 3),
+      fileType: 'FLAC',
+      filePath: '/library/motion-track.flac',
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MediaQuery(
+          // Keep MotionArtView dormant so this widget test does not need the
+          // full Isar/PlayerService harness; we only assert the wiring.
+          data: const MediaQueryData(disableAnimations: true),
+          child: const PortraitApertureBackground(
+            song: animatedSong,
+            albumColor: Color(0xFF3A7BD5),
+            backgroundBlend: 0.8,
+            animatedArtwork: true,
+          ),
+        ),
+      ),
+    );
+
+    final art = tester.widget<AnimatedAlbumArt>(find.byType(AnimatedAlbumArt));
+    expect(art.motionEnabled, isTrue);
+    expect(art.albumName, animatedSong.album);
+    expect(art.artistName, animatedSong.artist);
+    expect(art.representativeSongTitle, animatedSong.title);
+    expect(art.preferVertical, isTrue);
+
+    // Dispose before MotionArtView's debounce lookup starts.
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 
   testWidgets('the curve bows below the halfway point on portrait windows', (
     tester,

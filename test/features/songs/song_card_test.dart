@@ -15,6 +15,8 @@ const _song = Song(
 
 Widget _host({
   Song song = _song,
+  double width = 320,
+  double textScale = 1,
   double scale = 1,
   double opacity = 1,
   bool isSelected = false,
@@ -28,11 +30,17 @@ Widget _host({
   VoidCallback? onSwipeLeft,
   VoidCallback? onSwipeRight,
 }) => MaterialApp(
+  builder: (context, child) => MediaQuery(
+    data: MediaQuery.of(
+      context,
+    ).copyWith(textScaler: TextScaler.linear(textScale)),
+    child: child!,
+  ),
   home: Scaffold(
     body: Center(
       child: SongCard(
         song: song,
-        width: 320,
+        width: width,
         scale: scale,
         opacity: opacity,
         isSelected: isSelected,
@@ -50,6 +58,15 @@ Widget _host({
       ),
     ),
   ),
+);
+
+const _resolvedSong = Song(
+  id: 'resolved-card-song',
+  title: 'Resolved song',
+  artist: 'Resolved artist',
+  duration: Duration(minutes: 4),
+  fileType: 'FLAC',
+  resolution: '24-bit / 96kHz',
 );
 
 void main() {
@@ -256,4 +273,79 @@ void main() {
     expect(favorites, 1);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('narrow card keeps file type intact and drops resolution', (
+    tester,
+  ) async {
+    const narrowSong = Song(
+      id: 'narrow-card-song',
+      title: 'Narrow title',
+      artist: 'Narrow artist',
+      duration: Duration(minutes: 4),
+      fileType: 'OPUS',
+      resolution: '24-bit / 96kHz',
+    );
+    await tester.pumpWidget(_host(song: narrowSong, width: 200));
+
+    expect(find.text('OPUS'), findsOneWidget);
+    expect(find.text('04:00'), findsOneWidget);
+    expect(find.text('24-bit / 96kHz'), findsNothing);
+    expect(find.text('•'), findsNothing);
+    _expectSingleLine(tester, 'OPUS');
+    _expectSingleLine(tester, '04:00');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('wide card retains resolution alongside badge and duration', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_host(song: _resolvedSong, width: 480));
+
+    expect(find.text('FLAC'), findsOneWidget);
+    expect(find.text('04:00'), findsOneWidget);
+    expect(find.text('24-bit / 96kHz'), findsOneWidget);
+    _expectSingleLine(tester, 'FLAC');
+    _expectSingleLine(tester, '04:00');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('extremely narrow card scales metadata onto one line', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_host(song: _resolvedSong, width: 180));
+
+    expect(find.text('FLAC'), findsOneWidget);
+    expect(find.text('04:00'), findsOneWidget);
+    expect(find.text('24-bit / 96kHz'), findsNothing);
+    _expectSingleLine(tester, 'FLAC');
+    _expectSingleLine(tester, '04:00');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('large text scaling keeps file type on one line', (tester) async {
+    await tester.pumpWidget(
+      _host(song: _resolvedSong, width: 236, textScale: 1.5),
+    );
+
+    expect(find.text('FLAC'), findsOneWidget);
+    expect(find.text('04:00'), findsOneWidget);
+    _expectSingleLine(tester, 'FLAC');
+    _expectSingleLine(tester, '04:00');
+    expect(tester.takeException(), isNull);
+  });
+}
+
+void _expectSingleLine(WidgetTester tester, String text) {
+  final paragraph = tester.renderObject<RenderParagraph>(
+    find.descendant(of: find.text(text), matching: find.byType(RichText)),
+  );
+  final boxes = paragraph.getBoxesForSelection(
+    TextSelection(baseOffset: 0, extentOffset: text.length),
+  );
+  expect(boxes, isNotEmpty);
+  expect(
+    boxes.every((box) => (box.top - boxes.first.top).abs() < 1),
+    isTrue,
+    reason: '$text must stay on one line',
+  );
 }
