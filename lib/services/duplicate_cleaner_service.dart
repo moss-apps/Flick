@@ -182,19 +182,16 @@ class DuplicateCleanerService {
 
   /// Normalize a title + artist combination for comparison.
   String _normalizeKey(String title, String artist) {
-    // Remove common variations and normalize
-    final normalizedTitle = title
-        .toLowerCase()
-        .trim()
-        .replaceAll(RegExp(r'\s+'), ' ')
-        .replaceAll(RegExp(r'[^\w\s]'), ''); // Remove special chars
+    String normalize(String value) {
+      final lowered = value.toLowerCase().trim();
+      final stripped = lowered
+          .replaceAll(RegExp(r'[^\p{L}\p{N}\s]', unicode: true), '')
+          .replaceAll(RegExp(r'\s+'), ' ')
+          .trim();
+      if (stripped.isNotEmpty) return stripped;
+      return lowered.replaceAll(RegExp(r'\s+'), ' ');
+    }
 
-    final normalizedArtist = artist
-        .toLowerCase()
-        .trim()
-        .replaceAll(RegExp(r'\s+'), ' ')
-        .replaceAll(RegExp(r'[^\w\s]'), '');
-
-    return '$normalizedTitle|$normalizedArtist';
+    return '${normalize(title)}|${normalize(artist)}';
   }
 }
