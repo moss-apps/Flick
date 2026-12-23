@@ -23,6 +23,7 @@ import 'package:flick/widgets/common/blurred_song_background.dart';
 import 'package:flick/widgets/common/surface_icon_button.dart';
 import 'package:flick/widgets/common/cached_image_widget.dart';
 import 'package:flick/widgets/common/flick_artwork_placeholder.dart';
+import 'package:flick/widgets/common/offline_download_badge.dart';
 import 'package:flick/widgets/common/glass_bottom_sheet.dart';
 import 'package:flick/l10n/l10n.dart';
 import 'package:flick/widgets/common/baybayin_text.dart';
@@ -1829,6 +1830,7 @@ class _SongTile extends StatelessWidget {
                   ],
                 ),
               ),
+              OfflineDownloadBadge(song: song),
               const SizedBox(width: AppConstants.spacingSm),
               Text(
                 song.formattedDuration,
