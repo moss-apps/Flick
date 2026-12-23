@@ -1,11 +1,11 @@
 import 'dart:async';
 
 import 'package:flick/data/database.dart';
-import 'package:flick/services/library_scanner_service.dart'
-    show ScanProgress;
+import 'package:flick/services/library_scanner_service.dart' show ScanProgress;
 import 'package:flick/services/network_connection/connection_result.dart';
 import 'package:flick/services/network_connection/network_connection_service.dart';
 import 'package:flick/services/network_sync/context.dart';
+import 'package:flick/services/network_transfer_service.dart';
 import 'package:flick/services/network_sync/failure.dart';
 import 'package:flick/services/sources/network_source_service.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -75,6 +75,8 @@ class _FakeSource extends NetworkSourceService {
     String remoteId, {
     String? extension,
     void Function(double progress)? onProgress,
+    NetworkTransferCancelToken? cancelToken,
+    bool durable = false,
   }) async => '';
 
   @override
@@ -98,21 +100,24 @@ void main() {
     expect(result.authenticated, isFalse);
   });
 
-  test('successful check records elapsed time and all access getters', () async {
-    final service = NetworkConnectionService(
-      serviceFor: (_) => _FakeSource(),
-    );
+  test(
+    'successful check records elapsed time and all access getters',
+    () async {
+      final service = NetworkConnectionService(
+        serviceFor: (_) => _FakeSource(),
+      );
 
-    final result = await service.check(_server());
+      final result = await service.check(_server());
 
-    expect(result.success, isTrue);
-    expect(result.failureCode, isNull);
-    expect(result.failedStage, NetworkConnectionStage.complete);
-    expect(result.elapsed, greaterThanOrEqualTo(Duration.zero));
-    expect(result.reachable, isTrue);
-    expect(result.authenticated, isTrue);
-    expect(result.libraryAccessible, isTrue);
-  });
+      expect(result.success, isTrue);
+      expect(result.failureCode, isNull);
+      expect(result.failedStage, NetworkConnectionStage.complete);
+      expect(result.elapsed, greaterThanOrEqualTo(Duration.zero));
+      expect(result.reachable, isTrue);
+      expect(result.authenticated, isTrue);
+      expect(result.libraryAccessible, isTrue);
+    },
+  );
 
   test('default diagnoseConnection wraps ping false with SMB detail', () async {
     final source = _FakeSource(pingResult: false, failureDetail: 'SMB fail');
@@ -141,25 +146,28 @@ void main() {
     expect(result.authenticated, isFalse);
   });
 
-  test('permission failure during library access stays at library stage', () async {
-    final source = _FakeSource(
-      result: NetworkConnectionResult(
-        checkedAt: DateTime.now(),
-        elapsed: const Duration(milliseconds: 5),
-        failureCode: NetworkSyncFailureCode.permissionDenied,
-        failedStage: NetworkConnectionStage.library,
-      ),
-    );
-    final service = NetworkConnectionService(serviceFor: (_) => source);
+  test(
+    'permission failure during library access stays at library stage',
+    () async {
+      final source = _FakeSource(
+        result: NetworkConnectionResult(
+          checkedAt: DateTime.now(),
+          elapsed: const Duration(milliseconds: 5),
+          failureCode: NetworkSyncFailureCode.permissionDenied,
+          failedStage: NetworkConnectionStage.library,
+        ),
+      );
+      final service = NetworkConnectionService(serviceFor: (_) => source);
 
-    final result = await service.check(_server());
+      final result = await service.check(_server());
 
-    expect(result.failureCode, NetworkSyncFailureCode.permissionDenied);
-    expect(result.failedStage, NetworkConnectionStage.library);
-    expect(result.reachable, isTrue);
-    expect(result.authenticated, isTrue);
-    expect(result.libraryAccessible, isFalse);
-  });
+      expect(result.failureCode, NetworkSyncFailureCode.permissionDenied);
+      expect(result.failedStage, NetworkConnectionStage.library);
+      expect(result.reachable, isTrue);
+      expect(result.authenticated, isTrue);
+      expect(result.libraryAccessible, isFalse);
+    },
+  );
 
   test('unreachable failures report the connecting stage', () async {
     final source = _FakeSource(

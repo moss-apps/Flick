@@ -136,14 +136,67 @@ void main() {
     },
   );
 
+  test('leased playback files are protected from LRU eviction', () async {
+    final leased = await service.stash(
+      1,
+      'playing',
+      List.filled(80, 0),
+      extension: 'flac',
+    );
+    await File(leased).setLastModified(base);
+    final lease = NetworkCacheService.retainPath(leased);
+    final other = await service.stash(
+      1,
+      'newer',
+      List.filled(40, 0),
+      extension: 'flac',
+    );
+    await File(other).setLastModified(base.add(const Duration(seconds: 1)));
+
+    await service.stash(1, 'trigger', [1], extension: 'flac');
+    expect(await File(leased).exists(), isTrue);
+
+    lease.release();
+    await service.stash(1, 'trigger2', List.filled(40, 1), extension: 'flac');
+    expect(await File(leased).exists(), isFalse);
+  });
+
+  test('clearAll preserves leased playback and in-flight staging', () async {
+    final leased = await service.stash(
+      1,
+      'playing',
+      List.filled(20, 0),
+      extension: 'flac',
+    );
+    final other = await service.stash(
+      1,
+      'other',
+      List.filled(20, 1),
+      extension: 'flac',
+    );
+    final dest = await service.pathFor(1, 'pending');
+    final staging = File(
+      '${File(dest).parent.path}/.${File(dest).uri.pathSegments.last}.1.part',
+    );
+    await staging.writeAsBytes([9]);
+    final lease = NetworkCacheService.retainPath(leased);
+
+    await service.clearAll();
+
+    expect(await File(leased).exists(), isTrue);
+    expect(await File(other).exists(), isFalse);
+    expect(await staging.exists(), isTrue);
+    lease.release();
+    await service.clearAll();
+    expect(await File(leased).exists(), isFalse);
+  });
+
   test('usageForServer counts only published audio files', () async {
     await service.stash(1, 'songA', List.filled(10, 1), extension: 'flac');
     await service.stash(1, 'songB', List.filled(20, 2), extension: 'mp3');
     await service.stash(2, 'otherServer', List.filled(30, 3));
     final dest = await service.pathFor(1, 'pending');
-    final hidden = File(
-      '${File(dest).parent.path}/.hidden.part',
-    );
+    final hidden = File('${File(dest).parent.path}/.hidden.part');
     await hidden.writeAsBytes(List.filled(50, 4));
     final oldStylePart = File('$dest.part');
     await oldStylePart.writeAsBytes(List.filled(50, 5));
