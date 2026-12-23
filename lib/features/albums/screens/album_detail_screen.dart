@@ -22,6 +22,8 @@ import 'package:flick/providers/apple_music_provider.dart';
 import 'package:flick/services/album_art_service.dart';
 import 'package:flick/services/apple_music/apple_music_metadata_service.dart';
 import 'package:flick/services/color_extraction_service.dart';
+import 'package:flick/services/offline_download_manager.dart';
+import 'package:flick/services/offline_download_repository.dart';
 import 'package:flick/services/player_service.dart';
 import 'package:flick/widgets/common/cached_image_widget.dart';
 import 'package:flick/widgets/common/animated_album_art.dart';
@@ -36,6 +38,7 @@ import 'package:flick/features/player/widgets/add_to_playlist_sheet.dart';
 import 'package:flick/features/player/widgets/sleep_timer_bottom_sheet.dart';
 import 'package:flick/features/songs/widgets/song_actions_button.dart';
 import 'package:flick/providers/favorites_provider.dart';
+import 'package:flick/providers/songs_provider.dart';
 import 'package:flick/providers/app_preferences_provider.dart';
 import 'package:flick/l10n/l10n.dart';
 
@@ -692,6 +695,47 @@ class _AlbumDetailScreenState extends ConsumerState<AlbumDetailScreen>
     );
   }
 
+  List<Song> get _downloadableSongs => widget.songs
+      .where((s) => s.remoteServerId != null && s.remoteId != null)
+      .toList();
+
+  Future<void> _downloadAlbum() async {
+    final songs = _downloadableSongs;
+    if (songs.isEmpty) return;
+    final serverId = songs.first.remoteServerId!;
+    await OfflineDownloadManager.instance.enqueueAlbum(
+      serverId: serverId,
+      albumName: widget.albumName,
+      songs: songs,
+    );
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showFlickSnackBar(
+      SnackBar(content: Text(l10n.downloadQueued)),
+    );
+  }
+
+  Future<void> _removeAlbumDownloads() async {
+    final songs = _downloadableSongs;
+    if (songs.isEmpty) return;
+    final confirmed = await FlickDialogs.confirm(
+      context,
+      title: l10n.removeDownloadConfirmTitle,
+      message: l10n.removeDownloadConfirmBody,
+      confirmLabel: l10n.removeAlbumDownloads,
+      destructive: true,
+    );
+    if (confirmed != true || !mounted) return;
+    final serverId = songs.first.remoteServerId!;
+    await OfflineDownloadManager.instance.removeOwner(
+      OfflineDownloadRepository.albumOwner(serverId, widget.albumName),
+    );
+    ref.invalidate(songsProvider);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showFlickSnackBar(
+      SnackBar(content: Text(l10n.downloadRemoved)),
+    );
+  }
+
   Widget _buildOverlayTopBar(BuildContext context, Color bg) {
     return Positioned(
       top: 0,
@@ -764,6 +808,31 @@ class _AlbumDetailScreenState extends ConsumerState<AlbumDetailScreen>
                   ),
                   onPressed: _shuffleAll,
                 ),
+                if (_downloadableSongs.isNotEmpty)
+                  PopupMenuButton<String>(
+                    icon: Icon(
+                      LucideIcons.ellipsisVertical,
+                      color: context.adaptiveTextPrimary,
+                      size: 20,
+                    ),
+                    onSelected: (value) {
+                      if (value == 'download') {
+                        unawaited(_downloadAlbum());
+                      } else if (value == 'remove') {
+                        unawaited(_removeAlbumDownloads());
+                      }
+                    },
+                    itemBuilder: (menuContext) => [
+                      PopupMenuItem(
+                        value: 'download',
+                        child: Text(l10n.downloadAlbumForOffline),
+                      ),
+                      PopupMenuItem(
+                        value: 'remove',
+                        child: Text(l10n.removeAlbumDownloads),
+                      ),
+                    ],
+                  ),
               ],
             ),
           ),

@@ -26,6 +26,7 @@ import '../widgets/settings_widgets.dart';
 import 'network_connection_diagnostics_screen.dart';
 import 'network_server_browse_screen.dart';
 import 'network_server_edit_screen.dart';
+import 'network_storage_screen.dart';
 
 /// Per-server management hub: connection health, library/storage summaries,
 /// sync controls, diagnostics, and safe removal.
@@ -348,6 +349,20 @@ class _NetworkServerDetailScreenState
                     : formatNetworkBytes(
                         summaryAsync.value!.storage.permanentBytes,
                       ),
+              ),
+              const SettingsDivider(),
+              ActionButton(
+                icon: LucideIcons.hardDrive,
+                title: l10n.networkStorage,
+                subtitle: l10n.manageDownloads,
+                onTap: () async {
+                  await Navigator.of(context).push<void>(
+                    MaterialPageRoute(
+                      builder: (_) => const NetworkStorageScreen(),
+                    ),
+                  );
+                  if (mounted) _invalidateAll();
+                },
               ),
             ],
           ),

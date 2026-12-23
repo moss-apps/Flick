@@ -14,6 +14,7 @@ import 'package:flick/services/app_preferences_service.dart';
 import 'package:flick/services/display_mode_service.dart';
 import 'package:flick/services/external_playback_service.dart';
 import 'package:flick/services/permission_service.dart';
+import 'package:flick/services/offline_download_manager.dart';
 import 'package:flick/services/player_service.dart';
 import 'package:flick/services/playback_cache_maintenance.dart';
 import 'package:flick/services/process_exit_diagnostics_service.dart';
@@ -77,6 +78,9 @@ Future<void> main() async {
   unawaited(ProcessExitDiagnosticsService().reportPreviousExits());
 
   await Database.init();
+  // Offline downloads resume from persisted Isar jobs; this also loads saved
+  // cache/storage/network preferences before any playback or sync work.
+  unawaited(OfflineDownloadManager.instance.initialize());
   // Move legacy plaintext network secrets into Keystore-backed storage before
   // any startup network work reads them. A server's migration failure leaves
   // that row unchanged and does not prevent local playback.

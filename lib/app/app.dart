@@ -58,6 +58,7 @@ import 'package:flick/widgets/uac2/volume_key_hud.dart';
 import 'package:flick/models/song.dart';
 import 'package:flick/services/library_scanner_service.dart';
 import 'package:flick/services/music_folder_service.dart';
+import 'package:flick/services/offline_download_manager.dart';
 import 'package:flick/services/player_service.dart';
 import 'package:flick/services/scanner/extraction_scheduler.dart';
 import 'package:flick/services/app_preferences_service.dart';
@@ -730,6 +731,8 @@ class _MainShellState extends ConsumerState<MainShell>
         devLog('[ListenBrainz] queue flush on resume failed: $e');
       });
       ref.read(autoLibrarySyncServiceProvider).notifyResumed();
+      // An SD card may have been inserted or removed while Flick was away.
+      unawaited(OfflineDownloadManager.instance.refreshStorage());
     }
   }
 
@@ -1221,8 +1224,7 @@ class _MainShellState extends ConsumerState<MainShell>
                                   .firstOrNull;
                           return FloatingScanProgress(
                             networkSyncJob: active,
-                            onCancelNetworkSync:
-                                active?.canCancel == true
+                            onCancelNetworkSync: active?.canCancel == true
                                 ? () => ref
                                       .read(networkSyncProvider.notifier)
                                       .cancel(active!.serverId)

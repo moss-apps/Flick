@@ -17,6 +17,8 @@ import 'package:flick/widgets/common/flick_dialog.dart';
 import 'package:flick/models/song.dart';
 import 'package:flick/providers/providers.dart';
 import 'package:flick/services/music_folder_service.dart';
+import 'package:flick/services/offline_download_manager.dart';
+import 'package:flick/services/offline_download_repository.dart';
 import 'package:flick/services/player_service.dart';
 import 'package:flick/widgets/common/cached_image_widget.dart';
 import 'package:flick/widgets/common/glass_bottom_sheet.dart';
@@ -141,6 +143,10 @@ class SongActionsBottomSheet extends ConsumerWidget {
               _showAddToPlaylistSheet(context);
             },
           ),
+          if (song.isNetworkSource &&
+              song.remoteServerId != null &&
+              song.remoteId != null)
+            _buildOfflineDownloadAction(context, ref, song),
           if (labSongEligible(song))
             _buildActionTile(
               context: context,
@@ -223,6 +229,83 @@ class SongActionsBottomSheet extends ConsumerWidget {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildOfflineDownloadAction(
+    BuildContext context,
+    WidgetRef ref,
+    Song song,
+  ) {
+    final l10n = context.l10n.englishForFilipino;
+    return FutureBuilder(
+      future: OfflineDownloadRepository().getByTrack(
+        song.remoteServerId!,
+        song.remoteId!,
+      ),
+      builder: (context, snapshot) {
+        final row = snapshot.data;
+        final saved = row != null || song.localDownloadPath != null;
+        final status = row == null
+            ? (song.hasPermanentDownload
+                  ? (song.downloadAvailable
+                        ? l10n.offlineAvailable
+                        : l10n.offlineStorageUnavailable)
+                  : null)
+            : !row.available
+            ? l10n.offlineStorageUnavailable
+            : row.sourceMissing
+            ? l10n.offlineServerCopyMissing
+            : row.updateAvailable
+            ? l10n.offlineUpdateAvailable
+            : l10n.offlineAvailable;
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _buildActionTile(
+              context: context,
+              icon: LucideIcons.download,
+              label: l10n.downloadForOffline,
+              subtitle: status,
+              onTap: () async {
+                Navigator.pop(context);
+                await OfflineDownloadManager.instance.enqueueTrack(song);
+                if (rootContext.mounted) {
+                  ScaffoldMessenger.of(rootContext).showFlickSnackBar(
+                    SnackBar(content: Text(l10n.downloadQueued)),
+                  );
+                }
+              },
+            ),
+            if (saved)
+              _buildActionTile(
+                context: context,
+                icon: LucideIcons.trash2,
+                label: l10n.removeDownload,
+                onTap: () async {
+                  final confirmed = await FlickDialogs.confirm(
+                    context,
+                    title: l10n.removeDownloadConfirmTitle,
+                    message: l10n.removeDownloadConfirmBody,
+                    confirmLabel: l10n.removeDownload,
+                    destructive: true,
+                  );
+                  if (confirmed != true || !context.mounted) return;
+                  Navigator.pop(context);
+                  await OfflineDownloadManager.instance.removeTrackDownload(
+                    song,
+                  );
+                  ref.invalidate(songsProvider);
+                  if (rootContext.mounted) {
+                    ScaffoldMessenger.of(rootContext).showFlickSnackBar(
+                      SnackBar(content: Text(l10n.downloadRemoved)),
+                    );
+                  }
+                },
+              ),
+          ],
+        );
+      },
     );
   }
 
@@ -336,6 +419,7 @@ class SongActionsBottomSheet extends ConsumerWidget {
     required IconData icon,
     required String label,
     required VoidCallback onTap,
+    String? subtitle,
     bool highlighted = false,
   }) {
     return Material(
@@ -367,14 +451,28 @@ class SongActionsBottomSheet extends ConsumerWidget {
               ),
               const SizedBox(width: 12),
               Expanded(
-                child: Text(
-                  label,
-                  style: TextStyle(
-                    fontFamily: 'GoogleSansFlex',
-                    fontSize: 15,
-                    fontWeight: FontWeight.w500,
-                    color: context.adaptiveTextPrimary,
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      label,
+                      style: TextStyle(
+                        fontFamily: 'GoogleSansFlex',
+                        fontSize: 15,
+                        fontWeight: FontWeight.w500,
+                        color: context.adaptiveTextPrimary,
+                      ),
+                    ),
+                    if (subtitle != null)
+                      Text(
+                        subtitle,
+                        style: TextStyle(
+                          fontFamily: 'GoogleSansFlex',
+                          fontSize: 12,
+                          color: context.adaptiveTextTertiary,
+                        ),
+                      ),
+                  ],
                 ),
               ),
               Icon(

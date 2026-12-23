@@ -25,6 +25,7 @@ import '../widgets/settings_widgets.dart';
 import 'network_discovery_screen.dart';
 import 'network_server_detail_screen.dart';
 import 'network_server_type_screen.dart';
+import 'network_storage_screen.dart';
 
 /// Manage configured network music servers (Subsonic, Jellyfin, WebDAV,
 /// UPnP/DLNA, SMB).
@@ -163,6 +164,17 @@ class _NetworkSourcesScreenState extends ConsumerState<NetworkSourcesScreen> {
               title: l10n.englishForFilipino.addServer,
               subtitle: l10n.connectAMusicServer,
               onTap: _openAddServer,
+            ),
+            const SizedBox(height: AppConstants.spacingSm),
+            ActionButton(
+              icon: LucideIcons.hardDrive,
+              title: l10n.englishForFilipino.networkStorage,
+              subtitle: l10n.englishForFilipino.manageDownloads,
+              onTap: () => Navigator.of(context).push<void>(
+                MaterialPageRoute(
+                  builder: (_) => const NetworkStorageScreen(),
+                ),
+              ),
             ),
           ],
         ],

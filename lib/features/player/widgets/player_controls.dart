@@ -16,6 +16,7 @@ import 'package:flick/features/player/widgets/adaptive_player_layout.dart';
 import 'package:flick/features/player/widgets/album_color_helpers.dart';
 import 'package:flick/features/player/widgets/shuffle_mode_sheet.dart';
 import 'package:flick/features/player/widgets/loop_mode_sheet.dart';
+import 'package:flick/features/player/widgets/network_playback_progress.dart';
 
 import 'package:flick/l10n/l10n.dart';
 
@@ -369,6 +370,10 @@ class PlayerControls extends StatelessWidget {
                     )
                   : const SizedBox.shrink(),
             ),
+          ),
+          NetworkPlaybackProgress(
+            playerService: playerService,
+            compact: compact,
           ),
           transportBlock,
         ],

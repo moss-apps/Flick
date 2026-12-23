@@ -3,6 +3,7 @@ import 'package:isar_community/isar.dart';
 import '../../core/utils/audio_metadata_utils.dart';
 import '../../core/utils/string_sort_utils.dart';
 import '../database.dart';
+import '../../services/offline_download_repository.dart';
 import '../../models/library_source.dart';
 import '../../models/song.dart';
 import '../../models/album_completeness.dart';
@@ -144,8 +145,7 @@ class SongRepository {
         songs.sort((a, b) => compareCaseInsensitive(a.title, b.title));
         return songs;
       case Downloaded():
-        // Permanent downloads land in Phase 4b.
-        return const [];
+        return OfflineDownloadRepository(isar: _isar).downloadedSongs();
     }
   }
 
@@ -1280,7 +1280,7 @@ class SongRepository {
       AllMusic() => true,
       OnDevice() => !song.isNetworkSource,
       ServerSource(:final serverId) => song.remoteServerId == serverId,
-      Downloaded() => false,
+      Downloaded() => song.hasPermanentDownload,
     };
   }
 
