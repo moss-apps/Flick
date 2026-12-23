@@ -153,6 +153,8 @@ pub struct SmbEntry {
     pub name: String,
     pub path: String,
     pub size: u64,
+    /// Last modification time in Unix milliseconds when the server supplied it.
+    pub modified_ms: Option<u64>,
     pub is_dir: bool,
     /// "entry" for files/directories, "directoryComplete" after a directory
     /// was listed successfully, "skipped" when a subtree was not traversed,
@@ -165,6 +167,11 @@ pub struct SmbProgress {
     pub received: u64,
     pub total: u64,
     pub is_complete: bool,
+}
+
+fn unix_ms(time: Option<std::time::SystemTime>) -> Option<u64> {
+    time.and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|d| d.as_millis() as u64)
 }
 
 /// Format `host:port` for smb2. Bare IPv6 literals are bracketed so the
@@ -239,6 +246,7 @@ pub async fn smb_list_share(
                     name: String::new(),
                     path: dir,
                     size: 0,
+                    modified_ms: None,
                     is_dir: true,
                     event_kind: "skipped".to_string(),
                 })
@@ -263,6 +271,7 @@ pub async fn smb_list_share(
                 name: e.name.clone(),
                 path: child_path.clone(),
                 size: e.size,
+                modified_ms: unix_ms(e.modified.to_system_time()),
                 is_dir: e.is_directory,
                 event_kind: "entry".to_string(),
             })
@@ -274,6 +283,7 @@ pub async fn smb_list_share(
                         name: e.name.clone(),
                         path: child_path,
                         size: e.size,
+                        modified_ms: unix_ms(e.modified.to_system_time()),
                         is_dir: true,
                         event_kind: "skipped".to_string(),
                     })
@@ -287,6 +297,7 @@ pub async fn smb_list_share(
             name: String::new(),
             path: dir,
             size: 0,
+            modified_ms: None,
             is_dir: true,
             event_kind: "directoryComplete".to_string(),
         })
@@ -296,6 +307,7 @@ pub async fn smb_list_share(
         name: String::new(),
         path: String::new(),
         size: u64::from(skipped),
+        modified_ms: None,
         is_dir: false,
         event_kind: "done".to_string(),
     })
@@ -356,6 +368,7 @@ pub async fn smb_list_directory(
                 name: entry.name,
                 path: child_path,
                 size: entry.size,
+                modified_ms: unix_ms(entry.modified.to_system_time()),
                 is_dir: entry.is_directory,
                 event_kind: "entry".to_string(),
             }
@@ -386,6 +399,35 @@ pub async fn smb_read_file(
         .read_file_pipelined(&mut tree, &path)
         .await
         .map_err(|e| failure("read", e))?;
+    Ok(bytes)
+}
+
+/// Read a bounded byte range from one SMB file using positioned reads.
+/// Intended for metadata enrichment; callers enforce the per-file byte budget.
+pub async fn smb_read_range(
+    host: String,
+    port: u16,
+    share: String,
+    path: String,
+    user: String,
+    pass: String,
+    offset: u64,
+    length: u64,
+) -> anyhow::Result<Vec<u8>> {
+    let mut client = connect(&host, port, &user, &pass).await?;
+    let tree = client
+        .connect_share(&share)
+        .await
+        .map_err(|e| failure("share", e))?;
+    let reader = client
+        .open_file_reader(&tree, &path)
+        .await
+        .map_err(|e| failure("read", e))?;
+    let bytes = reader
+        .read_at(offset, length)
+        .await
+        .map_err(|e| failure("read", e))?;
+    let _ = reader.close().await;
     Ok(bytes)
 }
 
