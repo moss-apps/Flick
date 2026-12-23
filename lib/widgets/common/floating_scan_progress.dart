@@ -556,6 +556,9 @@ class _FloatingScanProgressState extends State<FloatingScanProgress>
                         loadingArtwork: loadingArtwork,
                         tracksAvailable: tracksAvailable,
                         enrichmentRunning: enrichmentRunning,
+                        metadataProcessed: scanProgress?.metadataProcessed,
+                        metadataTotal: scanProgress?.metadataTotal,
+                        cueTrackCount: scanProgress?.cueTrackCount ?? 0,
                         statusOverride: usingNetwork
                             ? (total > 0
                                   ? l10n.englishForFilipino
@@ -706,6 +709,9 @@ class _FloatingScanProgressState extends State<FloatingScanProgress>
     bool loadingArtwork = false,
     int tracksAvailable = 0,
     bool enrichmentRunning = false,
+    int? metadataProcessed,
+    int? metadataTotal,
+    int cueTrackCount = 0,
     String? statusOverride,
     VoidCallback? actionOverride,
     String? actionLabelOverride,
@@ -760,6 +766,9 @@ class _FloatingScanProgressState extends State<FloatingScanProgress>
                   loadingArtwork: loadingArtwork,
                   tracksAvailable: tracksAvailable,
                   enrichmentRunning: enrichmentRunning,
+                  metadataProcessed: metadataProcessed,
+                  metadataTotal: metadataTotal,
+                  cueTrackCount: cueTrackCount,
                   statusOverride: statusOverride,
                   actionOverride: actionOverride,
                   actionLabelOverride: actionLabelOverride,
@@ -787,6 +796,9 @@ class _FloatingScanProgressState extends State<FloatingScanProgress>
     bool loadingArtwork = false,
     int tracksAvailable = 0,
     bool enrichmentRunning = false,
+    int? metadataProcessed,
+    int? metadataTotal,
+    int cueTrackCount = 0,
     String? statusOverride,
     VoidCallback? actionOverride,
     String? actionLabelOverride,
@@ -880,6 +892,30 @@ class _FloatingScanProgressState extends State<FloatingScanProgress>
                     ? l10n.scanTracksAvailableEnriching(tracksAvailable)
                     : l10n.scanTracksAvailable(tracksAvailable),
                 key: const ValueKey('floating-tracks-available'),
+                style: const TextStyle(
+                  fontFamily: 'GoogleSansFlex',
+                  fontSize: 11,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ],
+            if (metadataTotal != null && metadataTotal > 0) ...[
+              const SizedBox(height: 2),
+              Text(
+                l10n.scanMetadataProgress(metadataProcessed ?? 0, metadataTotal),
+                key: const ValueKey('floating-metadata-progress'),
+                style: const TextStyle(
+                  fontFamily: 'GoogleSansFlex',
+                  fontSize: 11,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ],
+            if (cueTrackCount > 0) ...[
+              const SizedBox(height: 2),
+              Text(
+                l10n.scanCueTracksFound(cueTrackCount),
+                key: const ValueKey('floating-cue-tracks'),
                 style: const TextStyle(
                   fontFamily: 'GoogleSansFlex',
                   fontSize: 11,

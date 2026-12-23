@@ -12,12 +12,18 @@ class _Import extends MusicFolderImportNotifier {
   @override
   MusicFolderImportState build() => const MusicFolderImportState();
 
-  void show(MusicFolderImportStatus status) {
+  void show(MusicFolderImportStatus status, {ScanIssue? issue}) {
     state = MusicFolderImportState(
       status: status,
       folderUri: 'content://music',
       folderName: 'Music',
-      progress: ScanProgress(songsFound: 2, filesProcessed: 2, totalFiles: 3),
+      issue: issue,
+      progress: ScanProgress(
+        songsFound: 2,
+        filesProcessed: 2,
+        totalFiles: 3,
+        issues: issue == null ? const [] : [issue],
+      ),
     );
   }
 }
@@ -114,5 +120,42 @@ void main() {
         expect(find.byType(FilledButton), findsOneWidget, reason: status.name);
       }
     }
+  });
+
+  testWidgets('lost folder permission offers restore instead of a stale retry', (
+    tester,
+  ) async {
+    final importer = _Import();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          musicFolderImportProvider.overrideWith(() => importer),
+          librarySongCountProvider.overrideWith((ref) async => 0),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.darkTheme,
+          locale: const Locale('zh'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const Scaffold(body: MusicFolderImportPanel()),
+        ),
+      ),
+    );
+    final copy = lookupFlickLocalizations(const Locale('zh'));
+    importer.show(
+      MusicFolderImportStatus.unavailable,
+      issue: ScanIssue(
+        kind: ScanIssueKind.permission,
+        message: 'Folder access was lost',
+        folderName: 'Music',
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text(copy.retry), findsNothing);
+    expect(
+      find.widgetWithText(FilledButton, copy.restoreFolderAccess),
+      findsOneWidget,
+    );
   });
 }

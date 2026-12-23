@@ -212,6 +212,13 @@ class ScanProgress {
   final int? enrichmentCompleted;
   final int? enrichmentTotal;
 
+  /// Foreground metadata work, tracked separately from file discovery.
+  final int? metadataProcessed;
+  final int? metadataTotal;
+
+  /// Tracks derived from CUE sheets during this scan, including in-progress work.
+  final int? cueTrackCount;
+
   final ScanStage? stage;
   final ScanOutcome? outcome;
   final List<ScanIssue> issues;
@@ -238,6 +245,9 @@ class ScanProgress {
     this.enrichmentRunning = false,
     this.enrichmentCompleted,
     this.enrichmentTotal,
+    this.metadataProcessed,
+    this.metadataTotal,
+    this.cueTrackCount,
     this.stage,
     this.outcome,
     this.issues = const [],
@@ -303,6 +313,9 @@ class ScanProgress {
     bool? enrichmentRunning,
     int? enrichmentCompleted,
     int? enrichmentTotal,
+    int? metadataProcessed,
+    int? metadataTotal,
+    int? cueTrackCount,
     ScanStage? stage,
     ScanOutcome? outcome,
     List<ScanIssue>? issues,
@@ -330,6 +343,9 @@ class ScanProgress {
       enrichmentRunning: enrichmentRunning ?? this.enrichmentRunning,
       enrichmentCompleted: enrichmentCompleted ?? this.enrichmentCompleted,
       enrichmentTotal: enrichmentTotal ?? this.enrichmentTotal,
+      metadataProcessed: metadataProcessed ?? this.metadataProcessed,
+      metadataTotal: metadataTotal ?? this.metadataTotal,
+      cueTrackCount: cueTrackCount ?? this.cueTrackCount,
       stage: stage ?? this.stage,
       outcome: outcome ?? this.outcome,
       issues: issues ?? this.issues,
@@ -2585,6 +2601,7 @@ class LibraryScannerService {
     }
 
     final idsToDelete = <int>[];
+    final cueReplacements = <({int rawId, List<SongEntity> tracks})>[];
     final entitiesToUpsert = <SongEntity>[];
 
     for (final entry in cueMap.entries) {
@@ -2595,7 +2612,6 @@ class LibraryScannerService {
       if (file == null) continue;
 
       final rawExisting = rawExistingMap[audioPath];
-      if (rawExisting != null) idsToDelete.add(rawExisting.id);
 
       // CUE tracks with no per-track/sheet performer inherit the audio file's
       // individual artist tags. MediaStore's indexed row only exposes a single
@@ -2639,6 +2655,7 @@ class LibraryScannerService {
             relativeFolderPathFor(folderPath, file.filePath),
       );
 
+      final keptCueEntities = <SongEntity>[];
       for (final entity in cueEntities) {
         if (_shouldIgnoreDiscoveredTrack(
           fileSizeBytes: entity.fileSize,
@@ -2647,7 +2664,15 @@ class LibraryScannerService {
         )) {
           continue;
         }
-        entitiesToUpsert.add(entity);
+        keptCueEntities.add(entity);
+      }
+      if (rawExisting != null) {
+        cueReplacements.add((
+          rawId: rawExisting.id,
+          tracks: keptCueEntities,
+        ));
+      } else {
+        entitiesToUpsert.addAll(keptCueEntities);
       }
     }
 
@@ -2671,6 +2696,18 @@ class LibraryScannerService {
         items: idsToDelete.length,
       );
     }
+    for (final replacement in cueReplacements) {
+      final writeStopwatch = Stopwatch()..start();
+      await _songRepository.replaceRawSongWithCueTracks(
+        replacement.rawId,
+        replacement.tracks,
+      );
+      baseline?.recordStage(
+        'dbWrite',
+        writeStopwatch.elapsed,
+        items: replacement.tracks.length,
+      );
+    }
     if (entitiesToUpsert.isNotEmpty) {
       final writeStopwatch = Stopwatch()..start();
       await _songRepository.upsertSongs(entitiesToUpsert);
@@ -2685,28 +2722,13 @@ class LibraryScannerService {
     await _folderRepository.updateFolderScanInfo(folderUri, finalCount);
   }
 
-  /// Instant SAF path: surfaces new files immediately with filename-derived
-  /// metadata, then defers accurate retrieval to the background. Used for
-  /// non-deep scans where appearing fast matters more than perfect metadata.
-  Stream<ScanProgress> _scanFolderAndroidInstant({
+  Future<List<SongEntity>> _buildSafInstantSongs({
     required String folderUri,
-    required String displayName,
     required Map<String, AudioFileInfo> fastScanMap,
     required Map<String, SongEntity> existingMap,
     required List<String> urisToProcess,
-    required int initialSongCount,
-    required int totalFiles,
-    required int deletedSongs,
-    required Stopwatch totalStopwatch,
     required LibraryScanPreferences scanPreferences,
-    Map<String, MetadataPlan> metadataPlansByUri = const {},
-    required String? unavailableMessage,
-    ScanBaselineTrace? baseline,
-    ScanToken? authority,
-  }) async* {
-    if (!_isAuthoritativeCurrent(authority)) return;
-    const scanEngine = 'SAF (instant)';
-    baseline?.markEngine(scanEngine);
+  }) async {
     final newBatch = <SongEntity>[];
     for (final uri in urisToProcess) {
       if (existingMap.containsKey(uri)) continue; // already visible
@@ -2744,19 +2766,96 @@ class LibraryScannerService {
           ..metadataComplete = false,
       );
     }
+    return newBatch;
+  }
 
-    if (newBatch.isNotEmpty) {
-      final writeStopwatch = Stopwatch()..start();
-      await _songRepository.upsertSongs(newBatch);
-      baseline?.recordStage(
-        'dbWrite',
-        writeStopwatch.elapsed,
-        items: newBatch.length,
-      );
-      baseline?.markBatchCommitted(newBatch.length);
-    }
+  Future<int> _commitSafInstantNewSongs({
+    required String folderUri,
+    required Map<String, AudioFileInfo> fastScanMap,
+    required Map<String, SongEntity> existingMap,
+    required List<String> urisToProcess,
+    required LibraryScanPreferences scanPreferences,
+    required int availableTracksBefore,
+    ScanBaselineTrace? baseline,
+  }) async {
+    final newBatch = await _buildSafInstantSongs(
+      folderUri: folderUri,
+      fastScanMap: fastScanMap,
+      existingMap: existingMap,
+      urisToProcess: urisToProcess,
+      scanPreferences: scanPreferences,
+    );
+    if (newBatch.isEmpty) return 0;
+    final writeStopwatch = Stopwatch()..start();
+    await _songRepository.upsertSongs(newBatch);
+    baseline?.recordStage(
+      'dbWrite',
+      writeStopwatch.elapsed,
+      items: newBatch.length,
+    );
+    baseline?.markBatchCommitted(
+      newBatch.length,
+      availableTracks: availableTracksBefore + newBatch.length,
+    );
+    return newBatch.length;
+  }
 
-    final newSongs = newBatch.length;
+  void _scheduleSafBackgroundEnrichment({
+    required String folderUri,
+    required String displayName,
+    required List<String> uris,
+    required LibraryScanPreferences scanPreferences,
+    Map<String, MetadataPlan> metadataPlansByUri = const {},
+    ScanBaselineTrace? baseline,
+  }) {
+    if (uris.isEmpty) return;
+    _runDetachedScanTask(
+      displayName,
+      'deferred metadata',
+      () => _enrichSafMetadataInBackground(
+        uris: uris,
+        folderUri: folderUri,
+        displayName: displayName,
+        scanPreferences: scanPreferences,
+        metadataPlansByUri: metadataPlansByUri,
+        baseline: baseline,
+      ),
+      trace: baseline,
+    );
+  }
+
+  /// Instant SAF path: surfaces new files immediately with filename-derived
+  /// metadata, then defers accurate retrieval to the background. Used for
+  /// non-deep scans where appearing fast matters more than perfect metadata.
+  Stream<ScanProgress> _scanFolderAndroidInstant({
+    required String folderUri,
+    required String displayName,
+    required Map<String, AudioFileInfo> fastScanMap,
+    required Map<String, SongEntity> existingMap,
+    required List<String> urisToProcess,
+    required int initialSongCount,
+    required int totalFiles,
+    required int deletedSongs,
+    required Stopwatch totalStopwatch,
+    required LibraryScanPreferences scanPreferences,
+    Map<String, MetadataPlan> metadataPlansByUri = const {},
+    required String? unavailableMessage,
+    ScanBaselineTrace? baseline,
+    ScanToken? authority,
+  }) async* {
+    if (!_isAuthoritativeCurrent(authority)) return;
+    const scanEngine = 'SAF (instant)';
+    baseline?.markEngine(scanEngine);
+    final newSongs = await _commitSafInstantNewSongs(
+      folderUri: folderUri,
+      fastScanMap: fastScanMap,
+      existingMap: existingMap,
+      urisToProcess: urisToProcess,
+      scanPreferences: scanPreferences,
+      availableTracksBefore: initialSongCount,
+      baseline: baseline,
+    );
+
     baseline
       ?..setCounter('discovered', totalFiles)
       ..setCounter('existingTracks', existingMap.length)
@@ -2765,7 +2864,7 @@ class LibraryScannerService {
       ..setCounter('deleted', deletedSongs)
       ..setCounter('metadataRequested', urisToProcess.length);
     yield ScanProgress(
-      songsFound: initialSongCount + newBatch.length,
+      songsFound: initialSongCount + newSongs,
       totalFiles: totalFiles,
       filesProcessed: totalFiles,
       currentFolder: displayName,
@@ -2773,39 +2872,29 @@ class LibraryScannerService {
       phase: 'Upserting songs',
       newSongs: newSongs,
       deletedSongs: deletedSongs,
-      availableTracks: initialSongCount + newBatch.length,
+      availableTracks: initialSongCount + newSongs,
       stage: ScanStage.discovering,
       outcome: ScanOutcome.running,
       isComplete: false,
     );
 
-    final detachedTasks = <Future<void>>[];
-    detachedTasks.add(
-      _runDetachedScanTask(
-        displayName,
-        'deferred metadata',
-        () => _enrichSafMetadataInBackground(
-          uris: urisToProcess,
-          folderUri: folderUri,
-          displayName: displayName,
-          scanPreferences: scanPreferences,
-          metadataPlansByUri: metadataPlansByUri,
-          baseline: baseline,
-        ),
-        trace: baseline,
-      ),
+    _scheduleSafBackgroundEnrichment(
+      folderUri: folderUri,
+      displayName: displayName,
+      uris: urisToProcess,
+      scanPreferences: scanPreferences,
+      metadataPlansByUri: metadataPlansByUri,
+      baseline: baseline,
     );
 
     final finalCount = await _songRepository.countSongsInFolder(folderUri);
     await _folderRepository.updateFolderScanInfo(folderUri, finalCount);
 
-    detachedTasks.add(
-      _runDetachedScanTask(
-        displayName,
-        'SAF playlist sync',
-        () => _syncPlaylistSourcesForFolder(folderUri, scanPreferences),
-        trace: baseline,
-      ),
+    _runDetachedScanTask(
+      displayName,
+      'SAF playlist sync',
+      () => _syncPlaylistSourcesForFolder(folderUri, scanPreferences),
+      trace: baseline,
     );
 
     if (!_isAuthoritativeCurrent(authority)) return;
@@ -3386,17 +3475,27 @@ class LibraryScannerService {
     // 3. Process Metadata in Chunks
     int processed = 0;
 
-    // UX Metric: Total files found in filesystem
-    int totalFiles = fastScanFiles.length;
+    // Progress counts audio files, not CUE/log sidecars. Counting sidecars as
+    // completed work made a fresh mixed library appear stuck at "5 of 934"
+    // while all 929 audio files were still waiting for metadata.
+    final audioFileCount = fastScanFiles
+        .where((file) => _looksLikeSupportedAudioExtension(file.extension))
+        .length;
+    final int totalFiles = audioFileCount;
 
     // UX Metric: Initial "Songs Found" = Existing - Deleted
     int initialSongCount = activeSongs.length - deletedSongs;
 
-    // Unchanged files are already accounted for on the progress bar; the
+    // Unchanged audio files are already accounted for on the progress bar; the
     // metadata loop below adds the ones that actually get re-read.
     final initiallyAccounted = (totalFiles - urisToProcess.length).clamp(
       0,
       totalFiles,
+    );
+
+    final cueTrackCount = cueMap.values.fold<int>(
+      0,
+      (count, sheet) => count + sheet.tracks.length,
     );
 
     // Report initial state after diff
@@ -3409,12 +3508,23 @@ class LibraryScannerService {
       phase: 'Reading metadata',
       deletedSongs: deletedSongs,
       availableTracks: initialSongCount,
+      metadataProcessed: 0,
+      metadataTotal: urisToProcess.length,
+      cueTrackCount: cueTrackCount,
       stage: ScanStage.readingMetadata,
       outcome: ScanOutcome.running,
       isComplete: false,
     );
 
-    if (deferMetadata && cueMap.isEmpty) {
+    final cueSourceUris = cueMap.keys.toSet();
+    final ordinaryUris = urisToProcess
+        .where((uri) => !cueSourceUris.contains(uri))
+        .toList(growable: false);
+    final cueSourceUrisToProcess = urisToProcess
+        .where(cueSourceUris.contains)
+        .toList(growable: false);
+
+    if (deferMetadata && cueSourceUrisToProcess.isEmpty) {
       yield* _scanFolderAndroidInstant(
         folderUri: folderUri,
         displayName: displayName,
@@ -3434,14 +3544,68 @@ class LibraryScannerService {
       return;
     }
 
+    var pendingMetadataUris = urisToProcess;
+    var instantOrdinarySongs = 0;
+    if (deferMetadata) {
+      // A single CUE sheet must not delay every ordinary song in the folder.
+      // Commit ordinary files immediately, then extract only CUE-referenced
+      // audio accurately in the foreground so track splitting stays reliable.
+      pendingMetadataUris = cueSourceUrisToProcess;
+      if (ordinaryUris.isNotEmpty) {
+        instantOrdinarySongs = await _commitSafInstantNewSongs(
+          folderUri: folderUri,
+          fastScanMap: fastScanMap,
+          existingMap: rawExistingMap,
+          urisToProcess: ordinaryUris,
+          scanPreferences: scanPreferences,
+          availableTracksBefore: initialSongCount,
+          baseline: baseline,
+        );
+        if (!_isAuthoritativeCurrent(authority)) return;
+        newSongs += instantOrdinarySongs;
+        _scheduleSafBackgroundEnrichment(
+          folderUri: folderUri,
+          displayName: displayName,
+          uris: ordinaryUris,
+          scanPreferences: scanPreferences,
+          metadataPlansByUri: metadataPlansByUri,
+          baseline: baseline,
+        );
+        if (instantOrdinarySongs > 0 || pendingMetadataUris.isNotEmpty) {
+          yield ScanProgress(
+            songsFound: initialSongCount + instantOrdinarySongs,
+            totalFiles: totalFiles,
+            filesProcessed: initiallyAccounted + ordinaryUris.length,
+            currentFolder: displayName,
+            scanEngine: scanEngine,
+            phase: 'Upserting songs',
+            newSongs: instantOrdinarySongs,
+            deletedSongs: deletedSongs,
+            availableTracks: initialSongCount + instantOrdinarySongs,
+            metadataProcessed: 0,
+            metadataTotal: pendingMetadataUris.length,
+            cueTrackCount: cueTrackCount,
+            stage: pendingMetadataUris.isEmpty
+                ? ScanStage.completed
+                : ScanStage.readingMetadata,
+            outcome: ScanOutcome.running,
+            isComplete: false,
+          );
+        }
+      }
+    }
+
     final metadataBatchSize = _recommendedMetadataBatchSize(
-      urisToProcess.length,
+      pendingMetadataUris.length,
     );
     final token = _scanCancellation;
+    final metadataTotal = pendingMetadataUris.length;
+    var metadataProcessed = 0;
+    final instantAccounted = deferMetadata ? ordinaryUris.length : 0;
 
     for (
       var start = 0;
-      start < urisToProcess.length;
+      start < pendingMetadataUris.length;
       start += metadataBatchSize
     ) {
       if (_isCancelled ||
@@ -3449,8 +3613,11 @@ class LibraryScannerService {
           !_isAuthoritativeCurrent(authority)) {
         break;
       }
-      final end = (start + metadataBatchSize).clamp(0, urisToProcess.length);
-      final chunkUris = urisToProcess.sublist(start, end);
+      final end = (start + metadataBatchSize).clamp(
+        0,
+        pendingMetadataUris.length,
+      );
+      final chunkUris = pendingMetadataUris.sublist(start, end);
 
       final chunkStopwatch = Stopwatch()..start();
       final metadataList = await _fetchMetadataChunk(
@@ -3477,6 +3644,7 @@ class LibraryScannerService {
 
       final batch = <SongEntity>[];
       final idsToDelete = <int>[];
+      final cueReplacements = <({int rawId, List<SongEntity> tracks})>[];
       final metadataByUri = <String, AudioFileInfo>{
         if (metadataList != null)
           for (final meta in metadataList) meta.uri: meta,
@@ -3507,11 +3675,7 @@ class LibraryScannerService {
         final ripLog = logMap[basic.uri];
 
         if (cueSheet != null) {
-          // Delete raw entity for this audio file if present
           final rawExisting = rawExistingMap[basic.uri];
-          if (rawExisting != null) {
-            idsToDelete.add(rawExisting.id);
-          }
 
           // Build composite-key map so _buildCueTrackEntities can
           // preserve IDs of existing CUE tracks across rescans.
@@ -3540,6 +3704,7 @@ class LibraryScannerService {
             relativeFolderPath: basic.relativeFolderPath,
           );
 
+          final keptCueEntities = <SongEntity>[];
           for (final entity in cueEntities) {
             if (_shouldIgnoreDiscoveredTrack(
               fileSizeBytes: entity.fileSize,
@@ -3548,7 +3713,19 @@ class LibraryScannerService {
             )) {
               continue;
             }
-            batch.add(entity);
+            keptCueEntities.add(entity);
+          }
+          if (rawExisting != null) {
+            // Replace the raw row and insert CUE offsets atomically so process
+            // death cannot leave the album with no playable tracks.
+            cueReplacements.add((
+              rawId: rawExisting.id,
+              tracks: keptCueEntities,
+            ));
+            modifiedSongs++;
+          } else {
+            batch.addAll(keptCueEntities);
+            if (keptCueEntities.isNotEmpty) newSongs++;
           }
           if (cueEntities.isNotEmpty && cueEntities.first.metadataComplete) {
             chunkSuccessCount++;
@@ -3727,6 +3904,20 @@ class LibraryScannerService {
       }
       deletedSongs += idsToDelete.length;
 
+      for (final replacement in cueReplacements) {
+        final writeStopwatch = Stopwatch()..start();
+        await _songRepository.replaceRawSongWithCueTracks(
+          replacement.rawId,
+          replacement.tracks,
+        );
+        baseline?.recordStage(
+          'dbWrite',
+          writeStopwatch.elapsed,
+          items: replacement.tracks.length,
+        );
+        baseline?.markBatchCommitted(replacement.tracks.length);
+      }
+
       if (batch.isNotEmpty) {
         final writeStopwatch = Stopwatch()..start();
         await _songRepository.upsertSongs(batch);
@@ -3739,19 +3930,28 @@ class LibraryScannerService {
       }
 
       processed += chunkUris.length;
-
+      metadataProcessed += chunkUris.length;
+      final availableNow = initialSongCount + instantOrdinarySongs + processed;
       yield ScanProgress(
-        songsFound: initialSongCount + processed,
+        songsFound: availableNow,
         totalFiles: totalFiles,
-        filesProcessed: initiallyAccounted + processed,
-        currentFile: batch.isNotEmpty ? batch.last.title : null,
+        filesProcessed: initiallyAccounted + instantAccounted + processed,
+        currentFile: batch.isNotEmpty
+            ? batch.last.title
+            : cueReplacements.isNotEmpty &&
+                  cueReplacements.last.tracks.isNotEmpty
+            ? cueReplacements.last.tracks.last.title
+            : null,
         currentFolder: displayName,
         scanEngine: scanEngine,
         phase: 'Reading metadata',
         newSongs: newSongs,
         modifiedSongs: modifiedSongs,
         deletedSongs: deletedSongs,
-        availableTracks: initialSongCount + processed,
+        availableTracks: availableNow,
+        metadataProcessed: metadataProcessed,
+        metadataTotal: metadataTotal,
+        cueTrackCount: cueTrackCount,
         stage: ScanStage.readingMetadata,
         isComplete: false,
       );
@@ -3783,6 +3983,9 @@ class LibraryScannerService {
       modifiedSongs: modifiedSongs,
       deletedSongs: deletedSongs,
       availableTracks: finalCount,
+      metadataProcessed: metadataProcessed,
+      metadataTotal: metadataTotal,
+      cueTrackCount: cueTrackCount,
       phase: 'Finishing up',
       stage: ScanStage.finalizing,
       isComplete: false,
@@ -3819,6 +4022,9 @@ class LibraryScannerService {
       modifiedSongs: modifiedSongs,
       deletedSongs: deletedSongs,
       availableTracks: finalCount,
+      metadataProcessed: metadataProcessed,
+      metadataTotal: metadataTotal,
+      cueTrackCount: cueTrackCount,
       backgroundTasksRunning: enriching,
       enrichmentRunning: enriching,
       stage: enriching ? ScanStage.enriching : ScanStage.completed,

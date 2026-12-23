@@ -518,9 +518,13 @@ class MusicFolderService {
           volumeState: storageInfo.state,
         );
         await _saveFolderToPrefs(refreshedFolder);
-        // Preserve the folder's song count and scan info.
-        await FolderRepository().updateFolderVolumeInfo(
+        // Preserve the existing folder's song count, scan info and Deep Scan
+        // override, or recreate the row when Android restored preferences but
+        // not the excluded Isar database.
+        await FolderRepository().restoreFolderRecord(
           uri: folder.uri,
+          displayName: folder.displayName,
+          dateAdded: folder.dateAdded,
           isRemovable: storageInfo.isRemovable,
           mediaStoreVolume: storageInfo.mediaStoreVolume,
           state: storageInfo.state,

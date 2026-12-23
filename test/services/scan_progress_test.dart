@@ -39,6 +39,17 @@ void main() {
     expect(enriching.resolvedStage, ScanStage.enriching);
     expect(enriching.resolvedOutcome, ScanOutcome.completedWithErrors);
     expect(enriching.primaryIssue?.folderName, 'Music');
+
+    final scanned = running.copyWith(
+      filesProcessed: 9,
+      availableTracks: 12,
+      metadataProcessed: 3,
+      metadataTotal: 6,
+      cueTrackCount: 4,
+    );
+    expect(scanned.metadataProcessed, 3);
+    expect(scanned.metadataTotal, 6);
+    expect(scanned.cueTrackCount, 4);
   });
 
   test('resolves legacy progress without explicit stage or outcome', () {
