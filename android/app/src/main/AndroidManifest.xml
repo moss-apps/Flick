@@ -4,6 +4,8 @@
     android:installLocation="auto">
     <!-- Internet permission for Last.fm scrobbling and online features -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- USB Host (optional): for UAC 2.0 DAC/AMP detection on Android -->
     <uses-feature android:name="android.hardware.usb.host" android:required="false" />
     <!-- Storage permissions for music library access -->
@@ -125,6 +127,11 @@
         <!-- User-requested offline downloads: UIDT on Android 14+, dataSync FGS below. -->
         <service
             android:name=".NetworkDownloadJobService"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:exported="false" />
+        <!-- Opt-in scheduled library syncs: ordinary background job, quiet. -->
+        <service
+            android:name=".NetworkSyncJobService"
             android:permission="android.permission.BIND_JOB_SERVICE"
             android:exported="false" />
         <service
