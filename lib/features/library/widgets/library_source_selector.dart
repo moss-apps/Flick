@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../core/constants/app_constants.dart';
 import '../../../core/theme/adaptive_color_provider.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../data/database.dart';
@@ -48,7 +49,10 @@ class LibrarySourceSelector extends ConsumerWidget {
     final selected = ref.watch(librarySourceProvider);
     final label = librarySourceLabel(context, ref, selected);
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppConstants.spacingLg,
+        vertical: 4,
+      ),
       child: Align(
         alignment: Alignment.centerLeft,
         child: Material(

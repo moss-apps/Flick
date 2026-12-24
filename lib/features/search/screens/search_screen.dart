@@ -115,7 +115,12 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           children: [
             // Glass search bar inside gradient container (songs/artists parity).
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+              padding: const EdgeInsets.fromLTRB(
+                AppConstants.spacingLg,
+                16,
+                AppConstants.spacingLg,
+                8,
+              ),
               child: Container(
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
@@ -151,11 +156,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               ),
             ),
             const Padding(
-              padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: LibrarySourceSelector(),
-              ),
+              padding: EdgeInsets.only(bottom: 8),
+              child: LibrarySourceSelector(),
             ),
             // Poweramp-style horizontal chip shelf.
             Padding(
