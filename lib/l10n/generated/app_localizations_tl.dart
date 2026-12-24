@@ -12336,18 +12336,18 @@ class AppLocalizationsTl extends AppLocalizations {
   }
 
   @override
-  String get matchSource => 'Itugma sa source';
+  String get matchSource => 'Match source';
 
   @override
   String get matchSourceFormatDescription =>
-      'Panatilihin ang sample rate at bit depth ng kanta kung sinusuportahan ng DAC';
+      'Keep the song\'s own sample rate and bit depth when the DAC supports it';
 
   @override
-  String get usbDacChooseOutputTitle => 'Nakakonekta ang USB DAC';
+  String get usbDacChooseOutputTitle => 'USB DAC connected';
 
   @override
   String usbDacChooseOutputMessage(String device) {
-    return 'Paano magpapatugtog ang Flick sa $device?';
+    return 'How should Flick play through $device?';
   }
 
   @override
@@ -12355,55 +12355,54 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get usbDacAndroidSharedSubtitle =>
-      'Ginagamit ang USB audio path ng Android at system volume.';
+      'Uses Android\'s USB audio path and system volume.';
 
   @override
-  String get usbDacDirectDsp => 'Direct USB na may DSP';
+  String get usbDacDirectDsp => 'Direct USB with DSP';
 
   @override
   String get usbDacDirectDspSubtitle =>
-      'Direktang kinokontrol ng Flick ang DAC gamit ang EQ, DSP, at software volume. Naka-off ang bit-perfect.';
+      'Flick controls the DAC directly with EQ, DSP, and software volume. Bit-perfect is off.';
 
   @override
   String get usbDacDirectBitPerfect => 'Direct USB bit-perfect';
 
   @override
   String get usbDacDirectBitPerfectSubtitle =>
-      'Lumalampas sa Android mixing at DSP para sa pinakamalinis na path.';
+      'Bypasses Android mixing and DSP for the cleanest path.';
 
   @override
   String get sourceFormat => 'Source format';
 
   @override
-  String get requestedOutputFormat => 'Hiniling na format';
+  String get requestedOutputFormat => 'Requested format';
 
   @override
-  String get negotiatedUsbFormat => 'Napagkasunduang USB format';
+  String get negotiatedUsbFormat => 'Negotiated USB format';
 
   @override
-  String get usbOutputFormatStrategy => 'Strategy ng output format';
+  String get usbOutputFormatStrategy => 'Output format strategy';
 
   @override
-  String get resamplingActiveLabel => 'Aktibo ang resampling';
+  String get resamplingActiveLabel => 'Resampling active';
 
   @override
-  String get resamplingInactiveLabel => 'Walang resampling';
+  String get resamplingInactiveLabel => 'No resampling';
 
   @override
-  String get dspProcessingActive => 'Aktibo ang DSP processing';
+  String get dspProcessingActive => 'DSP processing active';
 
   @override
-  String get bitPerfectProcessingBypassed =>
-      'Bit-perfect path · naka-bypass ang DSP';
+  String get bitPerfectProcessingBypassed => 'Bit-perfect path · DSP bypassed';
 
   @override
   String usbDacOutputModeApplied(String mode, String device) {
-    return 'Naka-enable ang $mode para sa $device.';
+    return '$mode enabled for $device.';
   }
 
   @override
   String usbDacOutputModeFailed(String mode, String device) {
-    return 'Hindi mapalitan ang $device sa $mode. Tingnan ang USB diagnostics.';
+    return 'Could not switch $device to $mode. Check the USB diagnostics.';
   }
 }
 
