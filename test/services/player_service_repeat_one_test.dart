@@ -48,6 +48,9 @@ class _Session extends Fake implements AudioSessionManager {
 
 class _Usb extends Fake implements Uac2Service {
   @override
+  DirectUsbOutputFormatPlan? get lastOutputFormatPlan => null;
+
+  @override
   final bitPerfectEnabledNotifier = ValueNotifier(false);
   @override
   final dapBitPerfectEnabledNotifier = ValueNotifier(false);

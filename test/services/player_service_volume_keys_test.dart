@@ -101,6 +101,9 @@ class _Session extends Fake implements AudioSessionManager {
 }
 
 class _Usb extends Fake implements Uac2Service {
+  @override
+  DirectUsbOutputFormatPlan? get lastOutputFormatPlan => null;
+
   _Usb(this.status);
 
   Uac2DeviceStatus status;

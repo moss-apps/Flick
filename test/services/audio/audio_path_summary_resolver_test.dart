@@ -38,6 +38,7 @@ AudioOutputDiagnostics _diagnostics({
   String? sourceToWireIdentity = 'not_measured',
   String? outputDeviceLabel = 'DAC',
   String? routeLabel = 'USB DAC',
+  bool dspActive = false,
 }) {
   final direct = pathManagement == AudioPathManagement.directUsbExperimental;
   final mode = direct
@@ -78,6 +79,7 @@ AudioOutputDiagnostics _diagnostics({
     dsdEffectiveMode: dsdEffectiveMode,
     dsdTransport: dsdTransport,
     sourceToWireIdentity: sourceToWireIdentity,
+    dspActive: dspActive,
   );
 }
 
@@ -122,6 +124,19 @@ void main() {
       expect(summary.outputRouteLabel, 'USB DAC');
       expect(summary.displayOutputSampleRate, 96000);
       expect(summary.outputRateMatchesSource, isTrue);
+    });
+
+    test('DSP-active direct USB is not reported as bypassed', () {
+      final summary = AudioPathSummaryResolver.resolve(
+        song: _pcmSong,
+        diagnostics: _diagnostics(dspActive: true),
+      );
+
+      expect(summary.processing, isNot(AudioPathProcessingState.bypassed));
+      expect(summary.processing, AudioPathProcessingState.notReported);
+      expect(summary.checkState, AudioPathCheckState.directUsbIncomplete);
+      expect(summary.checksPassed, isFalse);
+      expect(summary.explanation, AudioPathExplanation.directUsbIncomplete);
     });
 
     test('resampling is active and the direct USB checks are incomplete', () {

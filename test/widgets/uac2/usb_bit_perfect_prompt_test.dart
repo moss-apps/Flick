@@ -158,6 +158,39 @@ void main() {
     expect(await service.getDeclinedUsbDevices(), isEmpty);
   });
 
+  test(
+    'remembered per-DAC output mode persists and clears with reset',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final service = Uac2PreferencesService();
+      const keyA = '1:2:S1';
+      const keyB = '3:4:S2';
+
+      expect(await service.getUsbDacOutputMode(keyA), isNull);
+
+      await service.setUsbDacOutputMode(keyA, UsbDacOutputMode.directUsbDsp);
+      await service.setUsbDacOutputMode(keyB, UsbDacOutputMode.androidShared);
+      expect(
+        await service.getUsbDacOutputMode(keyA),
+        UsbDacOutputMode.directUsbDsp,
+      );
+      expect(
+        await service.getUsbDacOutputMode(keyB),
+        UsbDacOutputMode.androidShared,
+      );
+
+      await service.clearUsbDacOutputMode(keyA);
+      expect(await service.getUsbDacOutputMode(keyA), isNull);
+      expect(
+        await service.getUsbDacOutputMode(keyB),
+        UsbDacOutputMode.androidShared,
+      );
+
+      await service.clearAllPreferences();
+      expect(await service.getUsbDacOutputMode(keyB), isNull);
+    },
+  );
+
   test('legacy prompted devices migrate to declined', () async {
     SharedPreferences.setMockInitialValues({});
     final service = Uac2PreferencesService();
