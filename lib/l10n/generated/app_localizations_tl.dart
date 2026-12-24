@@ -1357,7 +1357,7 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get autoNativeDsdOnDapsDop =>
-      'Awtomatiko — native DSD sa mga DAP, DoP para sa mga USB DAC, PCM sa iba';
+      'Awtomatiko (inirerekomenda) — gumagamit ng native DSD, DoP, o PCM conversion batay sa suporta ng device';
 
   @override
   String get autoReconnect => 'Awtomatikong muling kumonekta';
@@ -4259,18 +4259,18 @@ class AppLocalizationsTl extends AppLocalizations {
   String get footerLine => 'Linya sa ibaba';
 
   @override
-  String get forceDop => 'Ipilit ang DoP';
+  String get forceDop => 'Mas gustuhin ang DoP';
 
   @override
   String get forceDopAlwaysUseDsdOver =>
-      'Ipilit ang DoP — laging gamitin ang DSD over PCM (USB DAC)';
+      'Mas gustuhin ang DoP — ipinapadala ang DSD sa PCM carrier patungo sa USB DAC';
 
   @override
-  String get forcePcm => 'Ipilit ang PCM';
+  String get forcePcm => 'I-convert sa PCM';
 
   @override
   String get forcePcmAlwaysConvertDsdTo =>
-      'Ipilit ang PCM — laging i-convert ang DSD sa PCM';
+      'I-convert sa PCM — palaging kino-convert ang DSD sa PCM para sa compatibility at DSP';
 
   @override
   String get format => 'Format';
@@ -5844,11 +5844,11 @@ class AppLocalizationsTl extends AppLocalizations {
   String get nativeDsd => 'Native DSD';
 
   @override
-  String get nativeDsdExperimental => 'Native DSD (eksperimental)';
+  String get nativeDsdExperimental => 'Mas gustuhin ang native DSD';
 
   @override
   String get nativeDsdExperimentalMayBeBuggy =>
-      'Native DSD — eksperimental (maaaring may mga depekto)';
+      'Mas gustuhin ang native DSD — ipinapadala ang raw DSD sa compatible na DAC; bumabalik sa DoP o PCM kung hindi available';
 
   @override
   String get nativeFlickPresetFormat => 'Native na format ng preset ng Flick';

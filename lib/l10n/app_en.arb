@@ -1223,7 +1223,7 @@
   "@autoIdentifyUntaggedAlbums": {
     "description": "lib/features/settings/widgets/apple_music_settings_tile.dart:38"
   },
-  "autoNativeDsdOnDapsDop": "Auto — Native DSD on DAPs, DoP for USB DACs, PCM otherwise",
+  "autoNativeDsdOnDapsDop": "Auto (Recommended) — Uses Native DSD, DoP, or PCM conversion based on device support",
   "@autoNativeDsdOnDapsDop": {
     "description": "lib/features/settings/screens/uac2_preferences_screen.dart:1637"
   },
@@ -4842,19 +4842,19 @@
   "@footerLine": {
     "description": "lib/features/recap/screens/replay_studio_screen.dart:689"
   },
-  "forceDop": "Force DoP",
+  "forceDop": "Prefer DoP",
   "@forceDop": {
     "description": "lib/features/settings/screens/uac2_preferences_screen.dart:1681"
   },
-  "forceDopAlwaysUseDsdOver": "Force DoP — Always use DSD over PCM (USB DAC)",
+  "forceDopAlwaysUseDsdOver": "Prefer DoP — Sends DSD over a PCM carrier to a USB DAC",
   "@forceDopAlwaysUseDsdOver": {
     "description": "lib/features/settings/screens/uac2_preferences_screen.dart:1641"
   },
-  "forcePcm": "Force PCM",
+  "forcePcm": "Convert to PCM",
   "@forcePcm": {
     "description": "lib/features/settings/screens/uac2_preferences_screen.dart:1672"
   },
-  "forcePcmAlwaysConvertDsdTo": "Force PCM — Always convert DSD to PCM",
+  "forcePcmAlwaysConvertDsdTo": "Convert to PCM — Always converts DSD to PCM for compatibility and DSP",
   "@forcePcmAlwaysConvertDsdTo": {
     "description": "lib/features/settings/screens/uac2_preferences_screen.dart:1639"
   },
@@ -6931,11 +6931,11 @@
   "@nativeDsd": {
     "description": "lib/features/player/widgets/bit_perfect_indicator.dart:712"
   },
-  "nativeDsdExperimental": "Native DSD (Experimental)",
+  "nativeDsdExperimental": "Prefer Native DSD",
   "@nativeDsdExperimental": {
     "description": "lib/features/settings/screens/uac2_preferences_screen.dart:1690"
   },
-  "nativeDsdExperimentalMayBeBuggy": "Native DSD — Experimental (may be buggy)",
+  "nativeDsdExperimentalMayBeBuggy": "Prefer Native DSD — Sends raw DSD to a compatible DAC; falls back to DoP or PCM if unavailable",
   "@nativeDsdExperimentalMayBeBuggy": {
     "description": "lib/features/settings/screens/uac2_preferences_screen.dart:1643"
   },

@@ -1233,8 +1233,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get autoIdentifyUntaggedAlbums => '自动识别无标签专辑';
 
   @override
-  String get autoNativeDsdOnDapsDop =>
-      '自动 —— DAP 上使用原生 DSD，USB DAC 使用 DoP，其他情况使用 PCM';
+  String get autoNativeDsdOnDapsDop => '自动（推荐）—— 根据设备支持情况选择原生 DSD、DoP 或 PCM 转换';
 
   @override
   String get autoReconnect => '自动重连';
@@ -3915,16 +3914,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get footerLine => '页脚文字';
 
   @override
-  String get forceDop => '强制 DoP';
+  String get forceDop => '优先 DoP';
 
   @override
-  String get forceDopAlwaysUseDsdOver => '强制 DoP —— 始终使用 DSD over PCM（USB DAC）';
+  String get forceDopAlwaysUseDsdOver =>
+      '优先 DoP —— 将 DSD 封装在 PCM 载波中发送到 USB DAC';
 
   @override
-  String get forcePcm => '强制 PCM';
+  String get forcePcm => '转换为 PCM';
 
   @override
-  String get forcePcmAlwaysConvertDsdTo => '强制 PCM —— 始终将 DSD 转换为 PCM';
+  String get forcePcmAlwaysConvertDsdTo =>
+      '转换为 PCM —— 为兼容性和 DSP 始终将 DSD 转换为 PCM';
 
   @override
   String get format => '格式';
@@ -5395,10 +5396,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get nativeDsd => '原生 DSD';
 
   @override
-  String get nativeDsdExperimental => '原生 DSD（实验性）';
+  String get nativeDsdExperimental => '优先原生 DSD';
 
   @override
-  String get nativeDsdExperimentalMayBeBuggy => '原生 DSD —— 实验性（可能不稳定）';
+  String get nativeDsdExperimentalMayBeBuggy =>
+      '优先原生 DSD —— 将原始 DSD 发送到兼容的 DAC；不可用时回退到 DoP 或 PCM';
 
   @override
   String get nativeFlickPresetFormat => 'Flick 原生预设格式';

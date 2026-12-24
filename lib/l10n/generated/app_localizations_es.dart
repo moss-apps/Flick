@@ -1357,7 +1357,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get autoNativeDsdOnDapsDop =>
-      'Automático: DSD nativo en reproductores de audio digital (DAP), DoP para DAC USB y PCM en los demás casos';
+      'Automático (recomendado): usa DSD nativo, DoP o conversión a PCM según la compatibilidad del dispositivo';
 
   @override
   String get autoReconnect => 'Reconexión automática';
@@ -4263,18 +4263,18 @@ class AppLocalizationsEs extends AppLocalizations {
   String get footerLine => 'Línea de pie';
 
   @override
-  String get forceDop => 'Forzar DoP';
+  String get forceDop => 'Preferir DoP';
 
   @override
   String get forceDopAlwaysUseDsdOver =>
-      'Forzar DoP: usar siempre DSD sobre PCM (DAC USB)';
+      'Preferir DoP: envía DSD sobre una portadora PCM a un DAC USB';
 
   @override
-  String get forcePcm => 'Forzar PCM';
+  String get forcePcm => 'Convertir a PCM';
 
   @override
   String get forcePcmAlwaysConvertDsdTo =>
-      'Forzar PCM: convertir siempre DSD a PCM';
+      'Convertir a PCM: convierte siempre DSD a PCM para mayor compatibilidad y DSP';
 
   @override
   String get format => 'Formato';
@@ -5851,11 +5851,11 @@ class AppLocalizationsEs extends AppLocalizations {
   String get nativeDsd => 'DSD nativo';
 
   @override
-  String get nativeDsdExperimental => 'DSD nativo (experimental)';
+  String get nativeDsdExperimental => 'Preferir DSD nativo';
 
   @override
   String get nativeDsdExperimentalMayBeBuggy =>
-      'DSD nativo: experimental (puede tener errores)';
+      'Preferir DSD nativo: envía DSD sin procesar a un DAC compatible; si no está disponible, usa DoP o PCM';
 
   @override
   String get nativeFlickPresetFormat => 'Formato nativo de preajustes de Flick';

@@ -2322,7 +2322,7 @@ abstract class AppLocalizations {
   /// lib/features/settings/screens/uac2_preferences_screen.dart:1637
   ///
   /// In en, this message translates to:
-  /// **'Auto — Native DSD on DAPs, DoP for USB DACs, PCM otherwise'**
+  /// **'Auto (Recommended) — Uses Native DSD, DoP, or PCM conversion based on device support'**
   String get autoNativeDsdOnDapsDop;
 
   /// lib/widgets/uac2/uac2_connection_manager.dart:183
@@ -7206,25 +7206,25 @@ abstract class AppLocalizations {
   /// lib/features/settings/screens/uac2_preferences_screen.dart:1681
   ///
   /// In en, this message translates to:
-  /// **'Force DoP'**
+  /// **'Prefer DoP'**
   String get forceDop;
 
   /// lib/features/settings/screens/uac2_preferences_screen.dart:1641
   ///
   /// In en, this message translates to:
-  /// **'Force DoP — Always use DSD over PCM (USB DAC)'**
+  /// **'Prefer DoP — Sends DSD over a PCM carrier to a USB DAC'**
   String get forceDopAlwaysUseDsdOver;
 
   /// lib/features/settings/screens/uac2_preferences_screen.dart:1672
   ///
   /// In en, this message translates to:
-  /// **'Force PCM'**
+  /// **'Convert to PCM'**
   String get forcePcm;
 
   /// lib/features/settings/screens/uac2_preferences_screen.dart:1639
   ///
   /// In en, this message translates to:
-  /// **'Force PCM — Always convert DSD to PCM'**
+  /// **'Convert to PCM — Always converts DSD to PCM for compatibility and DSP'**
   String get forcePcmAlwaysConvertDsdTo;
 
   /// lib/features/player/widgets/bit_perfect_indicator.dart:551
@@ -9881,13 +9881,13 @@ abstract class AppLocalizations {
   /// lib/features/settings/screens/uac2_preferences_screen.dart:1690
   ///
   /// In en, this message translates to:
-  /// **'Native DSD (Experimental)'**
+  /// **'Prefer Native DSD'**
   String get nativeDsdExperimental;
 
   /// lib/features/settings/screens/uac2_preferences_screen.dart:1643
   ///
   /// In en, this message translates to:
-  /// **'Native DSD — Experimental (may be buggy)'**
+  /// **'Prefer Native DSD — Sends raw DSD to a compatible DAC; falls back to DoP or PCM if unavailable'**
   String get nativeDsdExperimentalMayBeBuggy;
 
   /// lib/features/settings/screens/equalizer_screen.dart:661

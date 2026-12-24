@@ -1283,7 +1283,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get autoNativeDsdOnDapsDop =>
-      '自動 — DAPではネイティブDSD、USB DACではDoP、それ以外はPCM';
+      '自動（推奨）— デバイスの対応状況に応じてネイティブDSD、DoP、PCM変換を使用';
 
   @override
   String get autoReconnect => '自動再接続';
@@ -4053,16 +4053,16 @@ class AppLocalizationsJa extends AppLocalizations {
   String get footerLine => 'フッター行';
 
   @override
-  String get forceDop => 'DoPを強制する';
+  String get forceDop => 'DoPを優先';
 
   @override
-  String get forceDopAlwaysUseDsdOver => 'DoPを強制 — 常にPCMよりDSDを優先して使用（USB DAC）';
+  String get forceDopAlwaysUseDsdOver => 'DoPを優先 — DSDをPCMキャリアに載せてUSB DACへ送信';
 
   @override
-  String get forcePcm => 'PCMを強制する';
+  String get forcePcm => 'PCMに変換';
 
   @override
-  String get forcePcmAlwaysConvertDsdTo => 'PCM強制 — DSDを常にPCMに変換する';
+  String get forcePcmAlwaysConvertDsdTo => 'PCMに変換 — 互換性とDSPのために常にDSDをPCMへ変換';
 
   @override
   String get format => 'フォーマット';
@@ -5565,11 +5565,11 @@ class AppLocalizationsJa extends AppLocalizations {
   String get nativeDsd => 'ネイティブDSD';
 
   @override
-  String get nativeDsdExperimental => 'ネイティブDSD（実験的機能）';
+  String get nativeDsdExperimental => 'ネイティブDSDを優先';
 
   @override
   String get nativeDsdExperimentalMayBeBuggy =>
-      'ネイティブ DSD — 実験的機能（バグがある可能性があります）';
+      'ネイティブDSDを優先 — 対応DACへ生DSDを送信。利用できない場合はDoPまたはPCMへフォールバック';
 
   @override
   String get nativeFlickPresetFormat => 'Native Flickのプリセット形式';

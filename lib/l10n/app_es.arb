@@ -1223,7 +1223,7 @@
   "@autoIdentifyUntaggedAlbums": {
     "description": "lib/features/settings/widgets/apple_music_settings_tile.dart:38"
   },
-  "autoNativeDsdOnDapsDop": "Automático: DSD nativo en reproductores de audio digital (DAP), DoP para DAC USB y PCM en los demás casos",
+  "autoNativeDsdOnDapsDop": "Automático (recomendado): usa DSD nativo, DoP o conversión a PCM según la compatibilidad del dispositivo",
   "@autoNativeDsdOnDapsDop": {
     "description": "lib/features/settings/screens/uac2_preferences_screen.dart:1637"
   },
@@ -4809,19 +4809,19 @@
   "@footerLine": {
     "description": "lib/features/recap/screens/replay_studio_screen.dart:689"
   },
-  "forceDop": "Forzar DoP",
+  "forceDop": "Preferir DoP",
   "@forceDop": {
     "description": "lib/features/settings/screens/uac2_preferences_screen.dart:1681"
   },
-  "forceDopAlwaysUseDsdOver": "Forzar DoP: usar siempre DSD sobre PCM (DAC USB)",
+  "forceDopAlwaysUseDsdOver": "Preferir DoP: envía DSD sobre una portadora PCM a un DAC USB",
   "@forceDopAlwaysUseDsdOver": {
     "description": "lib/features/settings/screens/uac2_preferences_screen.dart:1641"
   },
-  "forcePcm": "Forzar PCM",
+  "forcePcm": "Convertir a PCM",
   "@forcePcm": {
     "description": "lib/features/settings/screens/uac2_preferences_screen.dart:1672"
   },
-  "forcePcmAlwaysConvertDsdTo": "Forzar PCM: convertir siempre DSD a PCM",
+  "forcePcmAlwaysConvertDsdTo": "Convertir a PCM: convierte siempre DSD a PCM para mayor compatibilidad y DSP",
   "@forcePcmAlwaysConvertDsdTo": {
     "description": "lib/features/settings/screens/uac2_preferences_screen.dart:1639"
   },
@@ -6898,11 +6898,11 @@
   "@nativeDsd": {
     "description": "lib/features/player/widgets/bit_perfect_indicator.dart:712"
   },
-  "nativeDsdExperimental": "DSD nativo (experimental)",
+  "nativeDsdExperimental": "Preferir DSD nativo",
   "@nativeDsdExperimental": {
     "description": "lib/features/settings/screens/uac2_preferences_screen.dart:1690"
   },
-  "nativeDsdExperimentalMayBeBuggy": "DSD nativo: experimental (puede tener errores)",
+  "nativeDsdExperimentalMayBeBuggy": "Preferir DSD nativo: envía DSD sin procesar a un DAC compatible; si no está disponible, usa DoP o PCM",
   "@nativeDsdExperimentalMayBeBuggy": {
     "description": "lib/features/settings/screens/uac2_preferences_screen.dart:1643"
   },
