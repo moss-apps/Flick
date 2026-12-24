@@ -3973,5 +3973,25 @@
         "type": "int"
       }
     }
-  }
+  },
+  "matchSource": "匹配源格式",
+  "matchSourceFormatDescription": "如果 DAC 支持，则保留歌曲自身的采样率和位深",
+  "usbDacChooseOutputTitle": "已连接 USB DAC",
+  "usbDacChooseOutputMessage": "要通过 {device} 以何种方式播放？",
+  "usbDacAndroidShared": "Android 音频（共享混音器）",
+  "usbDacAndroidSharedSubtitle": "使用 Android 的 USB 音频路径和系统音量。",
+  "usbDacDirectDsp": "带 DSP 的直连 USB",
+  "usbDacDirectDspSubtitle": "Flick 直接控制 DAC，提供 EQ、DSP 和软件音量。位完美已关闭。",
+  "usbDacDirectBitPerfect": "直连 USB 位完美",
+  "usbDacDirectBitPerfectSubtitle": "绕过 Android 混音和 DSP，获得最纯净的路径。",
+  "sourceFormat": "源格式",
+  "requestedOutputFormat": "请求格式",
+  "negotiatedUsbFormat": "协商后的 USB 格式",
+  "usbOutputFormatStrategy": "输出格式策略",
+  "resamplingActiveLabel": "正在重采样",
+  "resamplingInactiveLabel": "未重采样",
+  "dspProcessingActive": "DSP 处理已启用",
+  "bitPerfectProcessingBypassed": "位完美路径 · 已绕过 DSP",
+  "usbDacOutputModeApplied": "已为 {device} 启用 {mode}。",
+  "usbDacOutputModeFailed": "无法将 {device} 切换为 {mode}。请检查 USB 诊断。"
 }

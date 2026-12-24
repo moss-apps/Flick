@@ -13857,5 +13857,55 @@
         "type": "int"
       }
     }
+  },
+  "matchSource": "ソースに合わせる",
+  "matchSourceFormatDescription": "DAC が対応していれば曲のサンプルレートとビット深度をそのまま使います",
+  "usbDacChooseOutputTitle": "USB DAC が接続されました",
+  "usbDacChooseOutputMessage": "{device} でどのように再生しますか？",
+  "usbDacAndroidShared": "Android オーディオ（共有ミキサー）",
+  "usbDacAndroidSharedSubtitle": "Android の USB オーディオ経路とシステム音量を使用します。",
+  "usbDacDirectDsp": "DSP 付きダイレクト USB",
+  "usbDacDirectDspSubtitle": "Flick が EQ・DSP・ソフトウェア音量で DAC を直接制御します。ビットパーフェクトはオフです。",
+  "usbDacDirectBitPerfect": "ダイレクト USB ビットパーフェクト",
+  "usbDacDirectBitPerfectSubtitle": "Android のミキシングと DSP を回避し、最もクリーンな経路で再生します。",
+  "sourceFormat": "ソース形式",
+  "requestedOutputFormat": "要求形式",
+  "negotiatedUsbFormat": "ネゴシエートされた USB 形式",
+  "usbOutputFormatStrategy": "出力形式ストラテジー",
+  "resamplingActiveLabel": "リサンプリング中",
+  "resamplingInactiveLabel": "リサンプリングなし",
+  "dspProcessingActive": "DSP 処理が有効",
+  "bitPerfectProcessingBypassed": "ビットパーフェクト経路 · DSP バイパス",
+  "usbDacOutputModeApplied": "{device} で {mode} を有効にしました。",
+  "usbDacOutputModeFailed": "{device} を {mode} に切り替えられませんでした。USB 診断を確認してください。",
+  "@usbDacChooseOutputMessage": {
+    "description": "USB DAC output choice prompt",
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "@usbDacOutputModeApplied": {
+    "description": "USB DAC output mode selection confirmation",
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      },
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "@usbDacOutputModeFailed": {
+    "description": "USB DAC output mode selection failure",
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      },
+      "device": {
+        "type": "String"
+      }
+    }
   }
 }

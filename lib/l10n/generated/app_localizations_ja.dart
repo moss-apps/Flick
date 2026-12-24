@@ -11641,4 +11641,74 @@ class AppLocalizationsJa extends AppLocalizations {
   String offlineDownloadedOfTotal(int downloaded, int total) {
     return '$downloaded / $total をダウンロード済み';
   }
+
+  @override
+  String get matchSource => 'ソースに合わせる';
+
+  @override
+  String get matchSourceFormatDescription =>
+      'DAC が対応していれば曲のサンプルレートとビット深度をそのまま使います';
+
+  @override
+  String get usbDacChooseOutputTitle => 'USB DAC が接続されました';
+
+  @override
+  String usbDacChooseOutputMessage(String device) {
+    return '$device でどのように再生しますか？';
+  }
+
+  @override
+  String get usbDacAndroidShared => 'Android オーディオ（共有ミキサー）';
+
+  @override
+  String get usbDacAndroidSharedSubtitle =>
+      'Android の USB オーディオ経路とシステム音量を使用します。';
+
+  @override
+  String get usbDacDirectDsp => 'DSP 付きダイレクト USB';
+
+  @override
+  String get usbDacDirectDspSubtitle =>
+      'Flick が EQ・DSP・ソフトウェア音量で DAC を直接制御します。ビットパーフェクトはオフです。';
+
+  @override
+  String get usbDacDirectBitPerfect => 'ダイレクト USB ビットパーフェクト';
+
+  @override
+  String get usbDacDirectBitPerfectSubtitle =>
+      'Android のミキシングと DSP を回避し、最もクリーンな経路で再生します。';
+
+  @override
+  String get sourceFormat => 'ソース形式';
+
+  @override
+  String get requestedOutputFormat => '要求形式';
+
+  @override
+  String get negotiatedUsbFormat => 'ネゴシエートされた USB 形式';
+
+  @override
+  String get usbOutputFormatStrategy => '出力形式ストラテジー';
+
+  @override
+  String get resamplingActiveLabel => 'リサンプリング中';
+
+  @override
+  String get resamplingInactiveLabel => 'リサンプリングなし';
+
+  @override
+  String get dspProcessingActive => 'DSP 処理が有効';
+
+  @override
+  String get bitPerfectProcessingBypassed => 'ビットパーフェクト経路 · DSP バイパス';
+
+  @override
+  String usbDacOutputModeApplied(String mode, String device) {
+    return '$device で $mode を有効にしました。';
+  }
+
+  @override
+  String usbDacOutputModeFailed(String mode, String device) {
+    return '$device を $mode に切り替えられませんでした。USB 診断を確認してください。';
+  }
 }

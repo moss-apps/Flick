@@ -11333,4 +11333,71 @@ class AppLocalizationsZh extends AppLocalizations {
   String offlineDownloadedOfTotal(int downloaded, int total) {
     return '已下载 $downloaded/$total';
   }
+
+  @override
+  String get matchSource => '匹配源格式';
+
+  @override
+  String get matchSourceFormatDescription => '如果 DAC 支持，则保留歌曲自身的采样率和位深';
+
+  @override
+  String get usbDacChooseOutputTitle => '已连接 USB DAC';
+
+  @override
+  String usbDacChooseOutputMessage(String device) {
+    return '要通过 $device 以何种方式播放？';
+  }
+
+  @override
+  String get usbDacAndroidShared => 'Android 音频（共享混音器）';
+
+  @override
+  String get usbDacAndroidSharedSubtitle => '使用 Android 的 USB 音频路径和系统音量。';
+
+  @override
+  String get usbDacDirectDsp => '带 DSP 的直连 USB';
+
+  @override
+  String get usbDacDirectDspSubtitle =>
+      'Flick 直接控制 DAC，提供 EQ、DSP 和软件音量。位完美已关闭。';
+
+  @override
+  String get usbDacDirectBitPerfect => '直连 USB 位完美';
+
+  @override
+  String get usbDacDirectBitPerfectSubtitle => '绕过 Android 混音和 DSP，获得最纯净的路径。';
+
+  @override
+  String get sourceFormat => '源格式';
+
+  @override
+  String get requestedOutputFormat => '请求格式';
+
+  @override
+  String get negotiatedUsbFormat => '协商后的 USB 格式';
+
+  @override
+  String get usbOutputFormatStrategy => '输出格式策略';
+
+  @override
+  String get resamplingActiveLabel => '正在重采样';
+
+  @override
+  String get resamplingInactiveLabel => '未重采样';
+
+  @override
+  String get dspProcessingActive => 'DSP 处理已启用';
+
+  @override
+  String get bitPerfectProcessingBypassed => '位完美路径 · 已绕过 DSP';
+
+  @override
+  String usbDacOutputModeApplied(String mode, String device) {
+    return '已为 $device 启用 $mode。';
+  }
+
+  @override
+  String usbDacOutputModeFailed(String mode, String device) {
+    return '无法将 $device 切换为 $mode。请检查 USB 诊断。';
+  }
 }

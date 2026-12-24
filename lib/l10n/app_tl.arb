@@ -3968,5 +3968,25 @@
         "type": "int"
       }
     }
-  }
+  },
+  "matchSource": "Itugma sa source",
+  "matchSourceFormatDescription": "Panatilihin ang sample rate at bit depth ng kanta kung sinusuportahan ng DAC",
+  "usbDacChooseOutputTitle": "Nakakonekta ang USB DAC",
+  "usbDacChooseOutputMessage": "Paano magpapatugtog ang Flick sa {device}?",
+  "usbDacAndroidShared": "Android audio (shared mixer)",
+  "usbDacAndroidSharedSubtitle": "Ginagamit ang USB audio path ng Android at system volume.",
+  "usbDacDirectDsp": "Direct USB na may DSP",
+  "usbDacDirectDspSubtitle": "Direktang kinokontrol ng Flick ang DAC gamit ang EQ, DSP, at software volume. Naka-off ang bit-perfect.",
+  "usbDacDirectBitPerfect": "Direct USB bit-perfect",
+  "usbDacDirectBitPerfectSubtitle": "Lumalampas sa Android mixing at DSP para sa pinakamalinis na path.",
+  "sourceFormat": "Source format",
+  "requestedOutputFormat": "Hiniling na format",
+  "negotiatedUsbFormat": "Napagkasunduang USB format",
+  "usbOutputFormatStrategy": "Strategy ng output format",
+  "resamplingActiveLabel": "Aktibo ang resampling",
+  "resamplingInactiveLabel": "Walang resampling",
+  "dspProcessingActive": "Aktibo ang DSP processing",
+  "bitPerfectProcessingBypassed": "Bit-perfect path · naka-bypass ang DSP",
+  "usbDacOutputModeApplied": "Naka-enable ang {mode} para sa {device}.",
+  "usbDacOutputModeFailed": "Hindi mapalitan ang {device} sa {mode}. Tingnan ang USB diagnostics."
 }

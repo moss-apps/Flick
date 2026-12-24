@@ -12334,6 +12334,77 @@ class AppLocalizationsTl extends AppLocalizations {
   String offlineDownloadedOfTotal(int downloaded, int total) {
     return '$downloaded sa $total ang na-download';
   }
+
+  @override
+  String get matchSource => 'Itugma sa source';
+
+  @override
+  String get matchSourceFormatDescription =>
+      'Panatilihin ang sample rate at bit depth ng kanta kung sinusuportahan ng DAC';
+
+  @override
+  String get usbDacChooseOutputTitle => 'Nakakonekta ang USB DAC';
+
+  @override
+  String usbDacChooseOutputMessage(String device) {
+    return 'Paano magpapatugtog ang Flick sa $device?';
+  }
+
+  @override
+  String get usbDacAndroidShared => 'Android audio (shared mixer)';
+
+  @override
+  String get usbDacAndroidSharedSubtitle =>
+      'Ginagamit ang USB audio path ng Android at system volume.';
+
+  @override
+  String get usbDacDirectDsp => 'Direct USB na may DSP';
+
+  @override
+  String get usbDacDirectDspSubtitle =>
+      'Direktang kinokontrol ng Flick ang DAC gamit ang EQ, DSP, at software volume. Naka-off ang bit-perfect.';
+
+  @override
+  String get usbDacDirectBitPerfect => 'Direct USB bit-perfect';
+
+  @override
+  String get usbDacDirectBitPerfectSubtitle =>
+      'Lumalampas sa Android mixing at DSP para sa pinakamalinis na path.';
+
+  @override
+  String get sourceFormat => 'Source format';
+
+  @override
+  String get requestedOutputFormat => 'Hiniling na format';
+
+  @override
+  String get negotiatedUsbFormat => 'Napagkasunduang USB format';
+
+  @override
+  String get usbOutputFormatStrategy => 'Strategy ng output format';
+
+  @override
+  String get resamplingActiveLabel => 'Aktibo ang resampling';
+
+  @override
+  String get resamplingInactiveLabel => 'Walang resampling';
+
+  @override
+  String get dspProcessingActive => 'Aktibo ang DSP processing';
+
+  @override
+  String get bitPerfectProcessingBypassed =>
+      'Bit-perfect path · naka-bypass ang DSP';
+
+  @override
+  String usbDacOutputModeApplied(String mode, String device) {
+    return 'Naka-enable ang $mode para sa $device.';
+  }
+
+  @override
+  String usbDacOutputModeFailed(String mode, String device) {
+    return 'Hindi mapalitan ang $device sa $mode. Tingnan ang USB diagnostics.';
+  }
 }
 
 /// The translations for Tagalog, using the Tagalog Baybayin Alibata script (`tl_Tglg`).

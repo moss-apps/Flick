@@ -13857,5 +13857,47 @@
         "type": "int"
       }
     }
+  },
+  "matchSource": "Match source",
+  "matchSourceFormatDescription": "Keep the song's own sample rate and bit depth when the DAC supports it",
+  "usbDacChooseOutputTitle": "USB DAC connected",
+  "usbDacChooseOutputMessage": "How should Flick play through {device}?",
+  "usbDacAndroidShared": "Android audio (shared mixer)",
+  "usbDacAndroidSharedSubtitle": "Uses Android's USB audio path and system volume.",
+  "usbDacDirectDsp": "Direct USB with DSP",
+  "usbDacDirectDspSubtitle": "Flick controls the DAC directly with EQ, DSP, and software volume. Bit-perfect is off.",
+  "usbDacDirectBitPerfect": "Direct USB bit-perfect",
+  "usbDacDirectBitPerfectSubtitle": "Bypasses Android mixing and DSP for the cleanest path.",
+  "sourceFormat": "Source format",
+  "requestedOutputFormat": "Requested format",
+  "negotiatedUsbFormat": "Negotiated USB format",
+  "usbOutputFormatStrategy": "Output format strategy",
+  "resamplingActiveLabel": "Resampling active",
+  "resamplingInactiveLabel": "No resampling",
+  "dspProcessingActive": "DSP processing active",
+  "bitPerfectProcessingBypassed": "Bit-perfect path · DSP bypassed",
+  "@usbDacChooseOutputMessage": {
+    "description": "USB DAC output choice prompt",
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "usbDacOutputModeApplied": "{mode} enabled for {device}.",
+  "@usbDacOutputModeApplied": {
+    "description": "USB DAC output mode selection confirmation",
+    "placeholders": {
+      "mode": { "type": "String" },
+      "device": { "type": "String" }
+    }
+  },
+  "usbDacOutputModeFailed": "Could not switch {device} to {mode}. Check the USB diagnostics.",
+  "@usbDacOutputModeFailed": {
+    "description": "USB DAC output mode selection failure",
+    "placeholders": {
+      "mode": { "type": "String" },
+      "device": { "type": "String" }
+    }
   }
 }

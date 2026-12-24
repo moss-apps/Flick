@@ -12346,4 +12346,74 @@ class AppLocalizationsEs extends AppLocalizations {
   String offlineDownloadedOfTotal(int downloaded, int total) {
     return '$downloaded de $total descargados';
   }
+
+  @override
+  String get matchSource => 'Igualar fuente';
+
+  @override
+  String get matchSourceFormatDescription =>
+      'Mantiene la frecuencia y profundidad de bits de la canción si el DAC lo admite';
+
+  @override
+  String get usbDacChooseOutputTitle => 'DAC USB conectado';
+
+  @override
+  String usbDacChooseOutputMessage(String device) {
+    return '¿Cómo debe reproducir Flick mediante $device?';
+  }
+
+  @override
+  String get usbDacAndroidShared => 'Audio de Android (mezclador compartido)';
+
+  @override
+  String get usbDacAndroidSharedSubtitle =>
+      'Usa la ruta de audio USB de Android y el volumen del sistema.';
+
+  @override
+  String get usbDacDirectDsp => 'USB directo con DSP';
+
+  @override
+  String get usbDacDirectDspSubtitle =>
+      'Flick controla el DAC directamente con EQ, DSP y volumen por software. Bit-perfect está desactivado.';
+
+  @override
+  String get usbDacDirectBitPerfect => 'USB directo bit-perfect';
+
+  @override
+  String get usbDacDirectBitPerfectSubtitle =>
+      'Omite la mezcla de Android y el DSP para la ruta más limpia.';
+
+  @override
+  String get sourceFormat => 'Formato de origen';
+
+  @override
+  String get requestedOutputFormat => 'Formato solicitado';
+
+  @override
+  String get negotiatedUsbFormat => 'Formato USB negociado';
+
+  @override
+  String get usbOutputFormatStrategy => 'Estrategia de formato de salida';
+
+  @override
+  String get resamplingActiveLabel => 'Remuestreo activo';
+
+  @override
+  String get resamplingInactiveLabel => 'Sin remuestreo';
+
+  @override
+  String get dspProcessingActive => 'Procesamiento DSP activo';
+
+  @override
+  String get bitPerfectProcessingBypassed => 'Ruta bit-perfect · DSP omitido';
+
+  @override
+  String usbDacOutputModeApplied(String mode, String device) {
+    return '$mode activado para $device.';
+  }
+
+  @override
+  String usbDacOutputModeFailed(String mode, String device) {
+    return 'No se pudo cambiar $device a $mode. Revisa el diagnóstico USB.';
+  }
 }

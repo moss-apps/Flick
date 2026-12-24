@@ -13817,5 +13817,55 @@
         "type": "int"
       }
     }
+  },
+  "matchSource": "Suivre la source",
+  "matchSourceFormatDescription": "Conserve la fréquence et la profondeur de bits du morceau si le DAC les prend en charge",
+  "usbDacChooseOutputTitle": "DAC USB connecté",
+  "usbDacChooseOutputMessage": "Comment Flick doit-il lire via {device} ?",
+  "usbDacAndroidShared": "Audio Android (mixeur partagé)",
+  "usbDacAndroidSharedSubtitle": "Utilise la voie audio USB d'Android et le volume système.",
+  "usbDacDirectDsp": "USB direct avec DSP",
+  "usbDacDirectDspSubtitle": "Flick contrôle le DAC directement avec EQ, DSP et volume logiciel. Le bit-perfect est désactivé.",
+  "usbDacDirectBitPerfect": "USB direct bit-perfect",
+  "usbDacDirectBitPerfectSubtitle": "Contourne le mixeur Android et le DSP pour la voie la plus propre.",
+  "sourceFormat": "Format source",
+  "requestedOutputFormat": "Format demandé",
+  "negotiatedUsbFormat": "Format USB négocié",
+  "usbOutputFormatStrategy": "Stratégie de format de sortie",
+  "resamplingActiveLabel": "Rééchantillonnage actif",
+  "resamplingInactiveLabel": "Aucun rééchantillonnage",
+  "dspProcessingActive": "Traitement DSP actif",
+  "bitPerfectProcessingBypassed": "Voie bit-perfect · DSP contourné",
+  "usbDacOutputModeApplied": "{mode} activé pour {device}.",
+  "usbDacOutputModeFailed": "Impossible de passer {device} en {mode}. Consultez les diagnostics USB.",
+  "@usbDacChooseOutputMessage": {
+    "description": "USB DAC output choice prompt",
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "@usbDacOutputModeApplied": {
+    "description": "USB DAC output mode selection confirmation",
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      },
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "@usbDacOutputModeFailed": {
+    "description": "USB DAC output mode selection failure",
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      },
+      "device": {
+        "type": "String"
+      }
+    }
   }
 }
