@@ -1120,6 +1120,7 @@ class MainActivity: FlutterActivity() {
                     val channels = call.argument<Int>("channels")
                     val isDop = call.argument<Boolean>("isDop") ?: false
                     val isNativeDsd = call.argument<Boolean>("isNativeDsd") ?: false
+                    val fixedSampleRate = call.argument<Boolean>("fixedSampleRate") ?: false
                     if (sampleRate != null && bitDepth != null && channels != null) {
                         result.success(
                             nativeSetRustDirectUsbPlaybackFormat(
@@ -1128,6 +1129,7 @@ class MainActivity: FlutterActivity() {
                                 channels,
                                 isDop,
                                 isNativeDsd,
+                                fixedSampleRate,
                             )
                         )
                     } else {
@@ -1139,7 +1141,7 @@ class MainActivity: FlutterActivity() {
                     }
                 }
                 "clearDirectUsbPlaybackFormat" -> {
-                    result.success(nativeSetRustDirectUsbPlaybackFormat(0, 0, 0, false, false))
+                    result.success(nativeSetRustDirectUsbPlaybackFormat(0, 0, 0, false, false, false))
                 }
                 "deactivateDirectUsb" -> {
                     val stopped = deactivateDirectUsb()
@@ -4965,19 +4967,14 @@ class MainActivity: FlutterActivity() {
     }
 
     private fun currentBestOutputDevice(audioManager: AudioManager?): AudioDeviceInfo? {
-        if (audioManager == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
-            return null
-        }
-
-        return audioManager
-            .getDevices(AudioManager.GET_DEVICES_OUTPUTS)
-            .minByOrNull { device -> outputRoutePriority(device.type) }
+        if (audioManager == null) return null
+        return AudioOutputRouting.bestOutputDevice(audioManager)
     }
 
     private fun describeCurrentOutputRoute(audioManager: AudioManager?): Map<String, Any?> {
         val bestOutput = currentBestOutputDevice(audioManager)
         if (bestOutput != null) {
-            val routeType = routeTypeForAudioDevice(bestOutput.type)
+            val routeType = AudioOutputRouting.routeType(bestOutput.type)
             val label = bestOutput.productName
                 ?.toString()
                 ?.takeIf { it.isNotBlank() }
@@ -5030,10 +5027,10 @@ class MainActivity: FlutterActivity() {
         }
         val physicalOutputs = outputs.filter { device -> isPhysicalAudioOutput(device) }
         val preferredPhysicalOutput = physicalOutputs.minByOrNull { device ->
-            outputRoutePriority(device.type)
+            AudioOutputRouting.routePriority(device.type)
         }
         val hasWiredAudioRoute = physicalOutputs.any { device ->
-            routeTypeForAudioDevice(device.type) == "wired"
+            AudioOutputRouting.routeType(device.type) == "wired"
         }
         // Force-claim can remove the DAC from AudioManager while it stays attached.
         val directUsbDevice = currentActiveDirectUsbDevice()
@@ -5045,7 +5042,7 @@ class MainActivity: FlutterActivity() {
             ?.firstOrNull { device -> isLikelyUsbAudioDevice(device, route["routeLabel"] as? String) }
         val hasAttachedUac2Device = attachedUac2Device != null
         val physicalOutputType = if (directUsbDevice != null) "usb" else preferredPhysicalOutput
-            ?.let { device -> routeTypeForAudioDevice(device.type) }
+            ?.let { device -> AudioOutputRouting.routeType(device.type) }
             ?: if (hasAttachedUac2Device) "usb" else null
         val physicalOutputId = directUsbDevice?.deviceName
             ?: preferredPhysicalOutput?.id?.toString()
@@ -5222,62 +5219,6 @@ class MainActivity: FlutterActivity() {
             "hasProAudio" to hasProAudio,
             "hasLowLatency" to hasLowLatency,
         )
-    }
-
-    private fun outputRoutePriority(type: Int): Int {
-        return when (type) {
-            AudioDeviceInfo.TYPE_USB_DEVICE,
-            AudioDeviceInfo.TYPE_USB_HEADSET,
-            AudioDeviceInfo.TYPE_DOCK -> 0
-            AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
-            AudioDeviceInfo.TYPE_WIRED_HEADSET,
-            AudioDeviceInfo.TYPE_LINE_ANALOG,
-            AudioDeviceInfo.TYPE_LINE_DIGITAL,
-            AudioDeviceInfo.TYPE_HDMI,
-            AudioDeviceInfo.TYPE_HDMI_ARC,
-            AudioDeviceInfo.TYPE_HDMI_EARC,
-            AudioDeviceInfo.TYPE_AUX_LINE,
-            AudioDeviceInfo.TYPE_BUS -> 1
-            AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
-            AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
-            AudioDeviceInfo.TYPE_HEARING_AID,
-            AudioDeviceInfo.TYPE_BLE_HEADSET,
-            AudioDeviceInfo.TYPE_BLE_SPEAKER,
-            AudioDeviceInfo.TYPE_BLE_BROADCAST -> 2
-            AudioDeviceInfo.TYPE_BUILTIN_EARPIECE,
-            AudioDeviceInfo.TYPE_BUILTIN_SPEAKER,
-            AudioDeviceInfo.TYPE_BUILTIN_SPEAKER_SAFE -> 3
-            AudioDeviceInfo.TYPE_REMOTE_SUBMIX -> 4
-            else -> 4
-        }
-    }
-
-    private fun routeTypeForAudioDevice(type: Int): String {
-        return when (type) {
-            AudioDeviceInfo.TYPE_USB_DEVICE,
-            AudioDeviceInfo.TYPE_USB_HEADSET -> "usb"
-            AudioDeviceInfo.TYPE_DOCK -> "dock"
-            AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
-            AudioDeviceInfo.TYPE_WIRED_HEADSET,
-            AudioDeviceInfo.TYPE_LINE_ANALOG,
-            AudioDeviceInfo.TYPE_LINE_DIGITAL,
-            AudioDeviceInfo.TYPE_HDMI,
-            AudioDeviceInfo.TYPE_HDMI_ARC,
-            AudioDeviceInfo.TYPE_HDMI_EARC,
-            AudioDeviceInfo.TYPE_AUX_LINE,
-            AudioDeviceInfo.TYPE_BUS -> "wired"
-            AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
-            AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
-            AudioDeviceInfo.TYPE_HEARING_AID,
-            AudioDeviceInfo.TYPE_BLE_HEADSET,
-            AudioDeviceInfo.TYPE_BLE_SPEAKER,
-            AudioDeviceInfo.TYPE_BLE_BROADCAST -> "bluetooth"
-            AudioDeviceInfo.TYPE_BUILTIN_EARPIECE,
-            AudioDeviceInfo.TYPE_BUILTIN_SPEAKER,
-            AudioDeviceInfo.TYPE_BUILTIN_SPEAKER_SAFE,
-            AudioDeviceInfo.TYPE_REMOTE_SUBMIX -> "internal"
-            else -> "unknown"
-        }
     }
 
     private fun isExternalRouteType(routeType: String): Boolean {
@@ -6145,6 +6086,7 @@ class MainActivity: FlutterActivity() {
         channels: Int,
         isDop: Boolean,
         isNativeDsd: Boolean,
+        fixedSampleRate: Boolean,
     ): Boolean
     private external fun nativeSetRustDirectUsbLockEnabled(enabled: Boolean): Boolean
     private external fun nativeHasRustDirectUsbHardwareVolume(): Boolean

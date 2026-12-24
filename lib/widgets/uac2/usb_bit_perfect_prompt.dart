@@ -132,6 +132,7 @@ class _UsbBitPerfectPromptState extends ConsumerState<UsbBitPerfectPrompt> {
 
   Future<void> _maybeAutoEngage(Uac2DeviceStatus status) async {
     if (_engageInFlight || _engagedDeviceKey != null || !mounted) return;
+    if (!isLiveExternalUsbRoute(status)) return;
     final preferences = ref.read(uac2PreferencesServiceProvider);
     final autoEngage = await preferences.getAutoEngageUsbDacEnabled();
     if (!autoEngage) return;
@@ -144,6 +145,48 @@ class _UsbBitPerfectPromptState extends ConsumerState<UsbBitPerfectPrompt> {
     final declined = (await preferences.getDeclinedUsbDevices()).contains(
       promptKey,
     );
+    if (declined) return;
+
+    final rememberedMode = await preferences.getUsbDacOutputMode(promptKey);
+    if (rememberedMode != null) {
+      final alreadyApplied =
+          (rememberedMode == UsbDacOutputMode.androidShared &&
+              engine == AudioEnginePreference.exoPlayer &&
+              !bitPerfect) ||
+          (rememberedMode == UsbDacOutputMode.directUsbDsp &&
+              engine == AudioEnginePreference.isochronousUsb &&
+              !bitPerfect) ||
+          (rememberedMode == UsbDacOutputMode.directUsbBitPerfect &&
+              engine == AudioEnginePreference.isochronousUsb &&
+              bitPerfect);
+      if (alreadyApplied) {
+        _handledDevices.add(promptKey);
+        return;
+      }
+      if (!mounted) return;
+      _handledDevices.add(promptKey);
+      _engagedDeviceKey = promptKey;
+      _previousEnginePreference = engine;
+      _previousBitPerfectEnabled = bitPerfect;
+      _engageInFlight = true;
+      try {
+        final applied = await ref
+            .read(playerServiceProvider)
+            .applyUsbDacOutputMode(rememberedMode);
+        _invalidateEngineProviders();
+        if (!mounted) return;
+        _showEngagedSnackBar(status, promptKey, applied, rememberedMode);
+      } catch (e) {
+        debugPrint('[USB] Applying remembered DAC mode failed: $e');
+        _engagedDeviceKey = null;
+        _previousEnginePreference = null;
+        _previousBitPerfectEnabled = false;
+      } finally {
+        _engageInFlight = false;
+      }
+      return;
+    }
+
     if (!shouldAutoEngageDirectUsb(
       status,
       bitPerfectEnabled: bitPerfect,
@@ -156,17 +199,28 @@ class _UsbBitPerfectPromptState extends ConsumerState<UsbBitPerfectPrompt> {
     if (!mounted) return;
 
     _engageInFlight = true;
+    final mode = await _showOutputModePrompt(status);
+    if (!mounted) {
+      _engageInFlight = false;
+      return;
+    }
     _handledDevices.add(promptKey);
+    if (mode == null) {
+      _engageInFlight = false;
+      await preferences.addDeclinedUsbDevice(promptKey);
+      return;
+    }
     _engagedDeviceKey = promptKey;
     _previousEnginePreference = engine;
     _previousBitPerfectEnabled = bitPerfect;
     try {
+      await preferences.setUsbDacOutputMode(promptKey, mode);
       final applied = await ref
           .read(playerServiceProvider)
-          .enableUsbDacBitPerfect();
+          .applyUsbDacOutputMode(mode);
       _invalidateEngineProviders();
       if (!mounted) return;
-      _showEngagedSnackBar(status, promptKey, applied);
+      _showEngagedSnackBar(status, promptKey, applied, mode);
     } catch (e) {
       debugPrint('[USB] Auto-engage direct USB failed: $e');
       _engagedDeviceKey = null;
@@ -175,6 +229,69 @@ class _UsbBitPerfectPromptState extends ConsumerState<UsbBitPerfectPrompt> {
     } finally {
       _engageInFlight = false;
     }
+  }
+
+  Future<UsbDacOutputMode?> _showOutputModePrompt(Uac2DeviceStatus status) {
+    return showDialog<UsbDacOutputMode>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(l10n.usbDacChooseOutputTitle),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              l10n.usbDacChooseOutputMessage(status.device.productName),
+              style: Theme.of(dialogContext).textTheme.bodySmall,
+            ),
+            const SizedBox(height: 8),
+            _modeOption(
+              dialogContext,
+              icon: Icons.smartphone_rounded,
+              title: l10n.usbDacAndroidShared,
+              subtitle: l10n.usbDacAndroidSharedSubtitle,
+              mode: UsbDacOutputMode.androidShared,
+            ),
+            _modeOption(
+              dialogContext,
+              icon: Icons.tune_rounded,
+              title: l10n.usbDacDirectDsp,
+              subtitle: l10n.usbDacDirectDspSubtitle,
+              mode: UsbDacOutputMode.directUsbDsp,
+            ),
+            _modeOption(
+              dialogContext,
+              icon: Icons.high_quality_rounded,
+              title: l10n.usbDacDirectBitPerfect,
+              subtitle: l10n.usbDacDirectBitPerfectSubtitle,
+              mode: UsbDacOutputMode.directUsbBitPerfect,
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text(l10n.notNow),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _modeOption(
+    BuildContext context, {
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required UsbDacOutputMode mode,
+  }) {
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: Icon(icon),
+      title: Text(title),
+      subtitle: Text(subtitle),
+      onTap: () => Navigator.of(context).pop(mode),
+    );
   }
 
   Future<void> _restorePreviousEngine() async {
@@ -213,9 +330,9 @@ class _UsbBitPerfectPromptState extends ConsumerState<UsbBitPerfectPrompt> {
   Future<void> _declineAutoEngage(String promptKey) async {
     _restoreTimer?.cancel();
     _restoreTimer = null;
-    await ref
-        .read(uac2PreferencesServiceProvider)
-        .addDeclinedUsbDevice(promptKey);
+    final preferences = ref.read(uac2PreferencesServiceProvider);
+    await preferences.addDeclinedUsbDevice(promptKey);
+    await preferences.clearUsbDacOutputMode(promptKey);
     await _restorePreviousEngine();
   }
 
@@ -255,18 +372,34 @@ class _UsbBitPerfectPromptState extends ConsumerState<UsbBitPerfectPrompt> {
       );
   }
 
+  String _outputModeLabel(UsbDacOutputMode mode) {
+    return switch (mode) {
+      UsbDacOutputMode.androidShared => l10n.usbDacAndroidShared,
+      UsbDacOutputMode.directUsbDsp => l10n.usbDacDirectDsp,
+      UsbDacOutputMode.directUsbBitPerfect => l10n.usbDacDirectBitPerfect,
+    };
+  }
+
   void _showEngagedSnackBar(
     Uac2DeviceStatus status,
     String promptKey,
     bool applied,
+    UsbDacOutputMode mode,
   ) {
+    final modeLabel = _outputModeLabel(mode);
     ScaffoldMessenger.of(context)
       .showFlickSnackBar(
         SnackBar(
           content: Text(
             applied
-                ? l10n.englishForFilipino.bitPerfectUsbDacEnabledFor(status.device.productName)
-                : l10n.englishForFilipino.bitPerfectUsbDacCouldNot2(status.device.productName),
+                ? l10n.usbDacOutputModeApplied(
+                    modeLabel,
+                    status.device.productName,
+                  )
+                : l10n.usbDacOutputModeFailed(
+                    modeLabel,
+                    status.device.productName,
+                  ),
           ),
           behavior: SnackBarBehavior.floating,
           action: SnackBarAction(

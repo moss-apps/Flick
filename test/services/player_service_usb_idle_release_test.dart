@@ -291,6 +291,9 @@ class _Rust extends Fake implements RustAudioService {
 }
 
 class _Usb extends Fake implements Uac2Service {
+  @override
+  DirectUsbOutputFormatPlan? get lastOutputFormatPlan => null;
+
   _Usb(this.events, {required this.hardware});
 
   final List<String> events;

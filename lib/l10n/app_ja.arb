@@ -1223,7 +1223,7 @@
   "@autoIdentifyUntaggedAlbums": {
     "description": "lib/features/settings/widgets/apple_music_settings_tile.dart:38"
   },
-  "autoNativeDsdOnDapsDop": "自動 — DAPではネイティブDSD、USB DACではDoP、それ以外はPCM",
+  "autoNativeDsdOnDapsDop": "自動（推奨）— デバイスの対応状況に応じてネイティブDSD、DoP、PCM変換を使用",
   "@autoNativeDsdOnDapsDop": {
     "description": "lib/features/settings/screens/uac2_preferences_screen.dart:1637"
   },
@@ -4833,19 +4833,19 @@
   "@footerLine": {
     "description": "lib/features/recap/screens/replay_studio_screen.dart:689"
   },
-  "forceDop": "DoPを強制する",
+  "forceDop": "DoPを優先",
   "@forceDop": {
     "description": "lib/features/settings/screens/uac2_preferences_screen.dart:1681"
   },
-  "forceDopAlwaysUseDsdOver": "DoPを強制 — 常にPCMよりDSDを優先して使用（USB DAC）",
+  "forceDopAlwaysUseDsdOver": "DoPを優先 — DSDをPCMキャリアに載せてUSB DACへ送信",
   "@forceDopAlwaysUseDsdOver": {
     "description": "lib/features/settings/screens/uac2_preferences_screen.dart:1641"
   },
-  "forcePcm": "PCMを強制する",
+  "forcePcm": "PCMに変換",
   "@forcePcm": {
     "description": "lib/features/settings/screens/uac2_preferences_screen.dart:1672"
   },
-  "forcePcmAlwaysConvertDsdTo": "PCM強制 — DSDを常にPCMに変換する",
+  "forcePcmAlwaysConvertDsdTo": "PCMに変換 — 互換性とDSPのために常にDSDをPCMへ変換",
   "@forcePcmAlwaysConvertDsdTo": {
     "description": "lib/features/settings/screens/uac2_preferences_screen.dart:1639"
   },
@@ -6922,11 +6922,11 @@
   "@nativeDsd": {
     "description": "lib/features/player/widgets/bit_perfect_indicator.dart:712"
   },
-  "nativeDsdExperimental": "ネイティブDSD（実験的機能）",
+  "nativeDsdExperimental": "ネイティブDSDを優先",
   "@nativeDsdExperimental": {
     "description": "lib/features/settings/screens/uac2_preferences_screen.dart:1690"
   },
-  "nativeDsdExperimentalMayBeBuggy": "ネイティブ DSD — 実験的機能（バグがある可能性があります）",
+  "nativeDsdExperimentalMayBeBuggy": "ネイティブDSDを優先 — 対応DACへ生DSDを送信。利用できない場合はDoPまたはPCMへフォールバック",
   "@nativeDsdExperimentalMayBeBuggy": {
     "description": "lib/features/settings/screens/uac2_preferences_screen.dart:1643"
   },
@@ -13855,6 +13855,56 @@
       },
       "total": {
         "type": "int"
+      }
+    }
+  },
+  "matchSource": "ソースに合わせる",
+  "matchSourceFormatDescription": "DAC が対応していれば曲のサンプルレートとビット深度をそのまま使います",
+  "usbDacChooseOutputTitle": "USB DAC が接続されました",
+  "usbDacChooseOutputMessage": "{device} でどのように再生しますか？",
+  "usbDacAndroidShared": "Android オーディオ（共有ミキサー）",
+  "usbDacAndroidSharedSubtitle": "Android の USB オーディオ経路とシステム音量を使用します。",
+  "usbDacDirectDsp": "DSP 付きダイレクト USB",
+  "usbDacDirectDspSubtitle": "Flick が EQ・DSP・ソフトウェア音量で DAC を直接制御します。ビットパーフェクトはオフです。",
+  "usbDacDirectBitPerfect": "ダイレクト USB ビットパーフェクト",
+  "usbDacDirectBitPerfectSubtitle": "Android のミキシングと DSP を回避し、最もクリーンな経路で再生します。",
+  "sourceFormat": "ソース形式",
+  "requestedOutputFormat": "要求形式",
+  "negotiatedUsbFormat": "ネゴシエートされた USB 形式",
+  "usbOutputFormatStrategy": "出力形式ストラテジー",
+  "resamplingActiveLabel": "リサンプリング中",
+  "resamplingInactiveLabel": "リサンプリングなし",
+  "dspProcessingActive": "DSP 処理が有効",
+  "bitPerfectProcessingBypassed": "ビットパーフェクト経路 · DSP バイパス",
+  "usbDacOutputModeApplied": "{device} で {mode} を有効にしました。",
+  "usbDacOutputModeFailed": "{device} を {mode} に切り替えられませんでした。USB 診断を確認してください。",
+  "@usbDacChooseOutputMessage": {
+    "description": "USB DAC output choice prompt",
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "@usbDacOutputModeApplied": {
+    "description": "USB DAC output mode selection confirmation",
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      },
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "@usbDacOutputModeFailed": {
+    "description": "USB DAC output mode selection failure",
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      },
+      "device": {
+        "type": "String"
       }
     }
   }

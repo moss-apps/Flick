@@ -1283,7 +1283,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get autoNativeDsdOnDapsDop =>
-      '自動 — DAPではネイティブDSD、USB DACではDoP、それ以外はPCM';
+      '自動（推奨）— デバイスの対応状況に応じてネイティブDSD、DoP、PCM変換を使用';
 
   @override
   String get autoReconnect => '自動再接続';
@@ -4053,16 +4053,16 @@ class AppLocalizationsJa extends AppLocalizations {
   String get footerLine => 'フッター行';
 
   @override
-  String get forceDop => 'DoPを強制する';
+  String get forceDop => 'DoPを優先';
 
   @override
-  String get forceDopAlwaysUseDsdOver => 'DoPを強制 — 常にPCMよりDSDを優先して使用（USB DAC）';
+  String get forceDopAlwaysUseDsdOver => 'DoPを優先 — DSDをPCMキャリアに載せてUSB DACへ送信';
 
   @override
-  String get forcePcm => 'PCMを強制する';
+  String get forcePcm => 'PCMに変換';
 
   @override
-  String get forcePcmAlwaysConvertDsdTo => 'PCM強制 — DSDを常にPCMに変換する';
+  String get forcePcmAlwaysConvertDsdTo => 'PCMに変換 — 互換性とDSPのために常にDSDをPCMへ変換';
 
   @override
   String get format => 'フォーマット';
@@ -5565,11 +5565,11 @@ class AppLocalizationsJa extends AppLocalizations {
   String get nativeDsd => 'ネイティブDSD';
 
   @override
-  String get nativeDsdExperimental => 'ネイティブDSD（実験的機能）';
+  String get nativeDsdExperimental => 'ネイティブDSDを優先';
 
   @override
   String get nativeDsdExperimentalMayBeBuggy =>
-      'ネイティブ DSD — 実験的機能（バグがある可能性があります）';
+      'ネイティブDSDを優先 — 対応DACへ生DSDを送信。利用できない場合はDoPまたはPCMへフォールバック';
 
   @override
   String get nativeFlickPresetFormat => 'Native Flickのプリセット形式';
@@ -11640,5 +11640,75 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String offlineDownloadedOfTotal(int downloaded, int total) {
     return '$downloaded / $total をダウンロード済み';
+  }
+
+  @override
+  String get matchSource => 'ソースに合わせる';
+
+  @override
+  String get matchSourceFormatDescription =>
+      'DAC が対応していれば曲のサンプルレートとビット深度をそのまま使います';
+
+  @override
+  String get usbDacChooseOutputTitle => 'USB DAC が接続されました';
+
+  @override
+  String usbDacChooseOutputMessage(String device) {
+    return '$device でどのように再生しますか？';
+  }
+
+  @override
+  String get usbDacAndroidShared => 'Android オーディオ（共有ミキサー）';
+
+  @override
+  String get usbDacAndroidSharedSubtitle =>
+      'Android の USB オーディオ経路とシステム音量を使用します。';
+
+  @override
+  String get usbDacDirectDsp => 'DSP 付きダイレクト USB';
+
+  @override
+  String get usbDacDirectDspSubtitle =>
+      'Flick が EQ・DSP・ソフトウェア音量で DAC を直接制御します。ビットパーフェクトはオフです。';
+
+  @override
+  String get usbDacDirectBitPerfect => 'ダイレクト USB ビットパーフェクト';
+
+  @override
+  String get usbDacDirectBitPerfectSubtitle =>
+      'Android のミキシングと DSP を回避し、最もクリーンな経路で再生します。';
+
+  @override
+  String get sourceFormat => 'ソース形式';
+
+  @override
+  String get requestedOutputFormat => '要求形式';
+
+  @override
+  String get negotiatedUsbFormat => 'ネゴシエートされた USB 形式';
+
+  @override
+  String get usbOutputFormatStrategy => '出力形式ストラテジー';
+
+  @override
+  String get resamplingActiveLabel => 'リサンプリング中';
+
+  @override
+  String get resamplingInactiveLabel => 'リサンプリングなし';
+
+  @override
+  String get dspProcessingActive => 'DSP 処理が有効';
+
+  @override
+  String get bitPerfectProcessingBypassed => 'ビットパーフェクト経路 · DSP バイパス';
+
+  @override
+  String usbDacOutputModeApplied(String mode, String device) {
+    return '$device で $mode を有効にしました。';
+  }
+
+  @override
+  String usbDacOutputModeFailed(String mode, String device) {
+    return '$device を $mode に切り替えられませんでした。USB 診断を確認してください。';
   }
 }

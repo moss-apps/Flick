@@ -353,12 +353,22 @@ class AudioSessionManager {
         info.hasUsbDac ||
         capabilityReportsUsb ||
         looksLikeUsbAudioRoute) {
-      if (EqEngineHint.parametricPeqActive && !bitPerfectEnabled) {
+      if (EqEngineHint.parametricPeqActive &&
+          !bitPerfectEnabled &&
+          audioEnginePreference != AudioEnginePreference.isochronousUsb) {
         _debugLog(
           '[Session] Selected RUST_OBOE because parametric EQ is enabled and '
           'needs the variable-band DSP chain',
         );
         return AudioEngineType.rustOboe;
+      }
+      if (EqEngineHint.parametricPeqActive &&
+          !bitPerfectEnabled &&
+          audioEnginePreference == AudioEnginePreference.isochronousUsb) {
+        _debugLog(
+          '[Session] Keeping USB_DAC_EXPERIMENTAL because Direct USB with DSP '
+          'supports the parametric EQ while bit-perfect is off',
+        );
       }
       if (EqEngineHint.parametricPeqActive) {
         // Bit-perfect asks for a clean direct path and bypasses the DSP chain

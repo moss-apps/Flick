@@ -131,6 +131,47 @@ void main() {
     });
   });
 
+  group('isDirectUsbTrackFormatRefusal', () {
+    test('recognizes format and channel capability refusals', () {
+      expect(
+        isDirectUsbTrackFormatRefusal(
+          'USB DSD output refused (no managed fallback): '
+          'No isochronous OUT endpoint can carry 176400 Hz / 24-bit / 6 ch',
+        ),
+        isTrue,
+      );
+      expect(
+        isDirectUsbTrackFormatRefusal(
+          'Android USB direct requires 6 channels, got 2',
+        ),
+        isTrue,
+      );
+      expect(
+        isDirectUsbTrackFormatRefusal(
+          'DSD wire channel mismatch: source=6, output=2',
+        ),
+        isTrue,
+      );
+    });
+
+    test('does not classify device or transport failures as track refusals', () {
+      expect(
+        isDirectUsbTrackFormatRefusal(
+          'Android USB direct transfer failed: libusb_submit_transfer failed '
+          'with code -4',
+        ),
+        isFalse,
+      );
+      expect(
+        isDirectUsbTrackFormatRefusal(
+          'Failed to restore USB DAC hardware volume before playback',
+        ),
+        isFalse,
+      );
+      expect(isDirectUsbTrackFormatRefusal('USB permission denied'), isFalse);
+    });
+  });
+
   group('shouldOptimisticallySyncSkipForLoopMode', () {
     test('disables optimistic UI skip sync for repeat-one only', () {
       expect(shouldOptimisticallySyncSkipForLoopMode(LoopMode.off), isTrue);

@@ -333,10 +333,6 @@ impl EngineManager {
                     return false;
                 }
 
-                if handle.output_signature() == desired_signature {
-                    return true;
-                }
-
                 #[cfg(target_os = "android")]
                 {
                     let strategy = handle.output_runtime().strategy.as_str();
@@ -351,6 +347,13 @@ impl EngineManager {
                             "[MANAGER] rust engine strategy={} is caller-excluded; forcing recreation",
                             strategy
                         );
+                        return false;
+                    }
+
+                    if handle.output_signature() == desired_signature {
+                        return true;
+                    }
+                    if desired_signature.starts_with("android-uac2:") {
                         return false;
                     }
 
@@ -376,8 +379,8 @@ impl EngineManager {
                         && handle.audio_api_pref() == audio_api_preference;
                 }
 
-                #[allow(unreachable_code)]
-                false
+                #[cfg(not(target_os = "android"))]
+                return handle.output_signature() == desired_signature;
             });
 
             if should_reuse {

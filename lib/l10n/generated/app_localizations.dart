@@ -2322,7 +2322,7 @@ abstract class AppLocalizations {
   /// lib/features/settings/screens/uac2_preferences_screen.dart:1637
   ///
   /// In en, this message translates to:
-  /// **'Auto — Native DSD on DAPs, DoP for USB DACs, PCM otherwise'**
+  /// **'Auto (Recommended) — Uses Native DSD, DoP, or PCM conversion based on device support'**
   String get autoNativeDsdOnDapsDop;
 
   /// lib/widgets/uac2/uac2_connection_manager.dart:183
@@ -7206,25 +7206,25 @@ abstract class AppLocalizations {
   /// lib/features/settings/screens/uac2_preferences_screen.dart:1681
   ///
   /// In en, this message translates to:
-  /// **'Force DoP'**
+  /// **'Prefer DoP'**
   String get forceDop;
 
   /// lib/features/settings/screens/uac2_preferences_screen.dart:1641
   ///
   /// In en, this message translates to:
-  /// **'Force DoP — Always use DSD over PCM (USB DAC)'**
+  /// **'Prefer DoP — Sends DSD over a PCM carrier to a USB DAC'**
   String get forceDopAlwaysUseDsdOver;
 
   /// lib/features/settings/screens/uac2_preferences_screen.dart:1672
   ///
   /// In en, this message translates to:
-  /// **'Force PCM'**
+  /// **'Convert to PCM'**
   String get forcePcm;
 
   /// lib/features/settings/screens/uac2_preferences_screen.dart:1639
   ///
   /// In en, this message translates to:
-  /// **'Force PCM — Always convert DSD to PCM'**
+  /// **'Convert to PCM — Always converts DSD to PCM for compatibility and DSP'**
   String get forcePcmAlwaysConvertDsdTo;
 
   /// lib/features/player/widgets/bit_perfect_indicator.dart:551
@@ -9881,13 +9881,13 @@ abstract class AppLocalizations {
   /// lib/features/settings/screens/uac2_preferences_screen.dart:1690
   ///
   /// In en, this message translates to:
-  /// **'Native DSD (Experimental)'**
+  /// **'Prefer Native DSD'**
   String get nativeDsdExperimental;
 
   /// lib/features/settings/screens/uac2_preferences_screen.dart:1643
   ///
   /// In en, this message translates to:
-  /// **'Native DSD — Experimental (may be buggy)'**
+  /// **'Prefer Native DSD — Sends raw DSD to a compatible DAC; falls back to DoP or PCM if unavailable'**
   String get nativeDsdExperimentalMayBeBuggy;
 
   /// lib/features/settings/screens/equalizer_screen.dart:661
@@ -20735,6 +20735,126 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{downloaded} of {total} downloaded'**
   String offlineDownloadedOfTotal(int downloaded, int total);
+
+  /// No description provided for @matchSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Match source'**
+  String get matchSource;
+
+  /// No description provided for @matchSourceFormatDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep the song\'s own sample rate and bit depth when the DAC supports it'**
+  String get matchSourceFormatDescription;
+
+  /// No description provided for @usbDacChooseOutputTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'USB DAC connected'**
+  String get usbDacChooseOutputTitle;
+
+  /// USB DAC output choice prompt
+  ///
+  /// In en, this message translates to:
+  /// **'How should Flick play through {device}?'**
+  String usbDacChooseOutputMessage(String device);
+
+  /// No description provided for @usbDacAndroidShared.
+  ///
+  /// In en, this message translates to:
+  /// **'Android audio (shared mixer)'**
+  String get usbDacAndroidShared;
+
+  /// No description provided for @usbDacAndroidSharedSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Uses Android\'s USB audio path and system volume.'**
+  String get usbDacAndroidSharedSubtitle;
+
+  /// No description provided for @usbDacDirectDsp.
+  ///
+  /// In en, this message translates to:
+  /// **'Direct USB with DSP'**
+  String get usbDacDirectDsp;
+
+  /// No description provided for @usbDacDirectDspSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Flick controls the DAC directly with EQ, DSP, and software volume. Bit-perfect is off.'**
+  String get usbDacDirectDspSubtitle;
+
+  /// No description provided for @usbDacDirectBitPerfect.
+  ///
+  /// In en, this message translates to:
+  /// **'Direct USB bit-perfect'**
+  String get usbDacDirectBitPerfect;
+
+  /// No description provided for @usbDacDirectBitPerfectSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Bypasses Android mixing and DSP for the cleanest path.'**
+  String get usbDacDirectBitPerfectSubtitle;
+
+  /// No description provided for @sourceFormat.
+  ///
+  /// In en, this message translates to:
+  /// **'Source format'**
+  String get sourceFormat;
+
+  /// No description provided for @requestedOutputFormat.
+  ///
+  /// In en, this message translates to:
+  /// **'Requested format'**
+  String get requestedOutputFormat;
+
+  /// No description provided for @negotiatedUsbFormat.
+  ///
+  /// In en, this message translates to:
+  /// **'Negotiated USB format'**
+  String get negotiatedUsbFormat;
+
+  /// No description provided for @usbOutputFormatStrategy.
+  ///
+  /// In en, this message translates to:
+  /// **'Output format strategy'**
+  String get usbOutputFormatStrategy;
+
+  /// No description provided for @resamplingActiveLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Resampling active'**
+  String get resamplingActiveLabel;
+
+  /// No description provided for @resamplingInactiveLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'No resampling'**
+  String get resamplingInactiveLabel;
+
+  /// No description provided for @dspProcessingActive.
+  ///
+  /// In en, this message translates to:
+  /// **'DSP processing active'**
+  String get dspProcessingActive;
+
+  /// No description provided for @bitPerfectProcessingBypassed.
+  ///
+  /// In en, this message translates to:
+  /// **'Bit-perfect path · DSP bypassed'**
+  String get bitPerfectProcessingBypassed;
+
+  /// USB DAC output mode selection confirmation
+  ///
+  /// In en, this message translates to:
+  /// **'{mode} enabled for {device}.'**
+  String usbDacOutputModeApplied(String mode, String device);
+
+  /// USB DAC output mode selection failure
+  ///
+  /// In en, this message translates to:
+  /// **'Could not switch {device} to {mode}. Check the USB diagnostics.'**
+  String usbDacOutputModeFailed(String mode, String device);
 }
 
 class _AppLocalizationsDelegate

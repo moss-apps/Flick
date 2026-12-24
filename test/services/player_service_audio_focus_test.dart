@@ -67,6 +67,9 @@ class _Manager extends Fake implements AudioEngineManager {
 
 class _Usb extends Fake implements Uac2Service {
   @override
+  DirectUsbOutputFormatPlan? get lastOutputFormatPlan => null;
+
+  @override
   Uac2DeviceStatus? get currentDeviceStatus => null;
   @override
   bool get isBitPerfectEnabledSync => false;

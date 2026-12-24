@@ -1357,7 +1357,7 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get autoNativeDsdOnDapsDop =>
-      'Awtomatiko — native DSD sa mga DAP, DoP para sa mga USB DAC, PCM sa iba';
+      'Awtomatiko (inirerekomenda) — gumagamit ng native DSD, DoP, o PCM conversion batay sa suporta ng device';
 
   @override
   String get autoReconnect => 'Awtomatikong muling kumonekta';
@@ -4259,18 +4259,18 @@ class AppLocalizationsTl extends AppLocalizations {
   String get footerLine => 'Linya sa ibaba';
 
   @override
-  String get forceDop => 'Ipilit ang DoP';
+  String get forceDop => 'Mas gustuhin ang DoP';
 
   @override
   String get forceDopAlwaysUseDsdOver =>
-      'Ipilit ang DoP — laging gamitin ang DSD over PCM (USB DAC)';
+      'Mas gustuhin ang DoP — ipinapadala ang DSD sa PCM carrier patungo sa USB DAC';
 
   @override
-  String get forcePcm => 'Ipilit ang PCM';
+  String get forcePcm => 'I-convert sa PCM';
 
   @override
   String get forcePcmAlwaysConvertDsdTo =>
-      'Ipilit ang PCM — laging i-convert ang DSD sa PCM';
+      'I-convert sa PCM — palaging kino-convert ang DSD sa PCM para sa compatibility at DSP';
 
   @override
   String get format => 'Format';
@@ -5844,11 +5844,11 @@ class AppLocalizationsTl extends AppLocalizations {
   String get nativeDsd => 'Native DSD';
 
   @override
-  String get nativeDsdExperimental => 'Native DSD (eksperimental)';
+  String get nativeDsdExperimental => 'Mas gustuhin ang native DSD';
 
   @override
   String get nativeDsdExperimentalMayBeBuggy =>
-      'Native DSD — eksperimental (maaaring may mga depekto)';
+      'Mas gustuhin ang native DSD — ipinapadala ang raw DSD sa compatible na DAC; bumabalik sa DoP o PCM kung hindi available';
 
   @override
   String get nativeFlickPresetFormat => 'Native na format ng preset ng Flick';
@@ -12333,6 +12333,77 @@ class AppLocalizationsTl extends AppLocalizations {
   @override
   String offlineDownloadedOfTotal(int downloaded, int total) {
     return '$downloaded sa $total ang na-download';
+  }
+
+  @override
+  String get matchSource => 'Itugma sa source';
+
+  @override
+  String get matchSourceFormatDescription =>
+      'Panatilihin ang sample rate at bit depth ng kanta kung sinusuportahan ng DAC';
+
+  @override
+  String get usbDacChooseOutputTitle => 'Nakakonekta ang USB DAC';
+
+  @override
+  String usbDacChooseOutputMessage(String device) {
+    return 'Paano magpapatugtog ang Flick sa $device?';
+  }
+
+  @override
+  String get usbDacAndroidShared => 'Android audio (shared mixer)';
+
+  @override
+  String get usbDacAndroidSharedSubtitle =>
+      'Ginagamit ang USB audio path ng Android at system volume.';
+
+  @override
+  String get usbDacDirectDsp => 'Direct USB na may DSP';
+
+  @override
+  String get usbDacDirectDspSubtitle =>
+      'Direktang kinokontrol ng Flick ang DAC gamit ang EQ, DSP, at software volume. Naka-off ang bit-perfect.';
+
+  @override
+  String get usbDacDirectBitPerfect => 'Direct USB bit-perfect';
+
+  @override
+  String get usbDacDirectBitPerfectSubtitle =>
+      'Lumalampas sa Android mixing at DSP para sa pinakamalinis na path.';
+
+  @override
+  String get sourceFormat => 'Source format';
+
+  @override
+  String get requestedOutputFormat => 'Hiniling na format';
+
+  @override
+  String get negotiatedUsbFormat => 'Napagkasunduang USB format';
+
+  @override
+  String get usbOutputFormatStrategy => 'Strategy ng output format';
+
+  @override
+  String get resamplingActiveLabel => 'Aktibo ang resampling';
+
+  @override
+  String get resamplingInactiveLabel => 'Walang resampling';
+
+  @override
+  String get dspProcessingActive => 'Aktibo ang DSP processing';
+
+  @override
+  String get bitPerfectProcessingBypassed =>
+      'Bit-perfect path · naka-bypass ang DSP';
+
+  @override
+  String usbDacOutputModeApplied(String mode, String device) {
+    return 'Naka-enable ang $mode para sa $device.';
+  }
+
+  @override
+  String usbDacOutputModeFailed(String mode, String device) {
+    return 'Hindi mapalitan ang $device sa $mode. Tingnan ang USB diagnostics.';
   }
 }
 

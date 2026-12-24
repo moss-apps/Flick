@@ -1233,8 +1233,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get autoIdentifyUntaggedAlbums => '自动识别无标签专辑';
 
   @override
-  String get autoNativeDsdOnDapsDop =>
-      '自动 —— DAP 上使用原生 DSD，USB DAC 使用 DoP，其他情况使用 PCM';
+  String get autoNativeDsdOnDapsDop => '自动（推荐）—— 根据设备支持情况选择原生 DSD、DoP 或 PCM 转换';
 
   @override
   String get autoReconnect => '自动重连';
@@ -3915,16 +3914,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get footerLine => '页脚文字';
 
   @override
-  String get forceDop => '强制 DoP';
+  String get forceDop => '优先 DoP';
 
   @override
-  String get forceDopAlwaysUseDsdOver => '强制 DoP —— 始终使用 DSD over PCM（USB DAC）';
+  String get forceDopAlwaysUseDsdOver =>
+      '优先 DoP —— 将 DSD 封装在 PCM 载波中发送到 USB DAC';
 
   @override
-  String get forcePcm => '强制 PCM';
+  String get forcePcm => '转换为 PCM';
 
   @override
-  String get forcePcmAlwaysConvertDsdTo => '强制 PCM —— 始终将 DSD 转换为 PCM';
+  String get forcePcmAlwaysConvertDsdTo =>
+      '转换为 PCM —— 为兼容性和 DSP 始终将 DSD 转换为 PCM';
 
   @override
   String get format => '格式';
@@ -5395,10 +5396,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get nativeDsd => '原生 DSD';
 
   @override
-  String get nativeDsdExperimental => '原生 DSD（实验性）';
+  String get nativeDsdExperimental => '优先原生 DSD';
 
   @override
-  String get nativeDsdExperimentalMayBeBuggy => '原生 DSD —— 实验性（可能不稳定）';
+  String get nativeDsdExperimentalMayBeBuggy =>
+      '优先原生 DSD —— 将原始 DSD 发送到兼容的 DAC；不可用时回退到 DoP 或 PCM';
 
   @override
   String get nativeFlickPresetFormat => 'Flick 原生预设格式';
@@ -11330,5 +11332,72 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String offlineDownloadedOfTotal(int downloaded, int total) {
     return '已下载 $downloaded/$total';
+  }
+
+  @override
+  String get matchSource => '匹配源格式';
+
+  @override
+  String get matchSourceFormatDescription => '如果 DAC 支持，则保留歌曲自身的采样率和位深';
+
+  @override
+  String get usbDacChooseOutputTitle => '已连接 USB DAC';
+
+  @override
+  String usbDacChooseOutputMessage(String device) {
+    return '要通过 $device 以何种方式播放？';
+  }
+
+  @override
+  String get usbDacAndroidShared => 'Android 音频（共享混音器）';
+
+  @override
+  String get usbDacAndroidSharedSubtitle => '使用 Android 的 USB 音频路径和系统音量。';
+
+  @override
+  String get usbDacDirectDsp => '带 DSP 的直连 USB';
+
+  @override
+  String get usbDacDirectDspSubtitle =>
+      'Flick 直接控制 DAC，提供 EQ、DSP 和软件音量。位完美已关闭。';
+
+  @override
+  String get usbDacDirectBitPerfect => '直连 USB 位完美';
+
+  @override
+  String get usbDacDirectBitPerfectSubtitle => '绕过 Android 混音和 DSP，获得最纯净的路径。';
+
+  @override
+  String get sourceFormat => '源格式';
+
+  @override
+  String get requestedOutputFormat => '请求格式';
+
+  @override
+  String get negotiatedUsbFormat => '协商后的 USB 格式';
+
+  @override
+  String get usbOutputFormatStrategy => '输出格式策略';
+
+  @override
+  String get resamplingActiveLabel => '正在重采样';
+
+  @override
+  String get resamplingInactiveLabel => '未重采样';
+
+  @override
+  String get dspProcessingActive => 'DSP 处理已启用';
+
+  @override
+  String get bitPerfectProcessingBypassed => '位完美路径 · 已绕过 DSP';
+
+  @override
+  String usbDacOutputModeApplied(String mode, String device) {
+    return '已为 $device 启用 $mode。';
+  }
+
+  @override
+  String usbDacOutputModeFailed(String mode, String device) {
+    return '无法将 $device 切换为 $mode。请检查 USB 诊断。';
   }
 }

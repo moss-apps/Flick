@@ -96,7 +96,9 @@ abstract final class AudioPathSummaryResolver {
 
   static bool _checksPassed(AudioOutputDiagnostics diagnostics) =>
       diagnostics.capabilityFlags.supportsVerifiedBitPerfect &&
-      !diagnostics.resamplerActive;
+      diagnostics.passthroughAllowed &&
+      !diagnostics.resamplerActive &&
+      !diagnostics.dspActive;
 
   static AudioPathProcessingState _resolveProcessing({
     required Song song,

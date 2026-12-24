@@ -649,6 +649,61 @@ class _Uac2SettingsScreenState extends ConsumerState<Uac2SettingsScreen> {
               diagnostics.backendDescription,
               Icons.memory,
             ),
+            _buildDivider(),
+            _buildInfoRow(
+              context,
+              l10n.usbOutputFormatStrategy,
+              diagnostics.outputFormatStrategy ?? l10n.unknown,
+              Icons.tune,
+            ),
+            _buildDivider(),
+            _buildInfoRow(
+              context,
+              l10n.sourceFormat,
+              _formatDiagnosticsFormat(
+                diagnostics.trackSampleRate,
+                diagnostics.sourceBitDepth,
+                diagnostics.sourceChannels,
+              ),
+              Icons.music_note,
+            ),
+            _buildDivider(),
+            _buildInfoRow(
+              context,
+              l10n.requestedOutputFormat,
+              _formatDiagnosticsFormat(
+                diagnostics.requestedOutputSampleRate,
+                diagnostics.requestedOutputBitDepth,
+                diagnostics.requestedOutputChannels,
+              ),
+              Icons.input,
+            ),
+            _buildDivider(),
+            _buildInfoRow(
+              context,
+              l10n.negotiatedUsbFormat,
+              _formatDiagnosticsFormat(
+                diagnostics.negotiatedOutputSampleRate,
+                diagnostics.negotiatedOutputBitDepth,
+                diagnostics.negotiatedOutputChannels,
+              ),
+              Icons.usb,
+            ),
+            _buildDivider(),
+            _buildInfoRow(
+              context,
+              l10n.audioPathProcessing,
+              diagnostics.dspActive
+                  ? diagnostics.resamplerActive
+                      ? '${l10n.dspProcessingActive} · ${l10n.resamplingActiveLabel}'
+                      : l10n.dspProcessingActive
+                  : diagnostics.resamplerActive
+                  ? l10n.resamplingActiveLabel
+                  : diagnostics.passthroughAllowed
+                  ? l10n.bitPerfectProcessingBypassed
+                  : l10n.resamplingInactiveLabel,
+              Icons.graphic_eq,
+            ),
           ],
           if (status.currentFormat != null) ...[
             _buildDivider(),
@@ -741,6 +796,10 @@ class _Uac2SettingsScreenState extends ConsumerState<Uac2SettingsScreen> {
             _buildDivider(),
             _buildWarningMessage(context, diagnostics.verificationReason!),
           ],
+          if (diagnostics?.formatFallbackReason != null) ...[
+            _buildDivider(),
+            _buildWarningMessage(context, diagnostics!.formatFallbackReason!),
+          ],
           if (diagnostics?.fallbackReason != null) ...[
             _buildDivider(),
             _buildWarningMessage(context, diagnostics!.fallbackReason!),
@@ -767,6 +826,25 @@ class _Uac2SettingsScreenState extends ConsumerState<Uac2SettingsScreen> {
         ],
       ),
     );
+  }
+
+  String _formatDiagnosticsFormat(int? rate, int? depth, int? channels) {
+    if (rate == null && depth == null && channels == null) {
+      return l10n.unknown;
+    }
+    final parts = <String>[];
+    if (rate != null) parts.add(l10n.khz(rate ~/ 1000));
+    if (depth != null) parts.add('$depth-bit');
+    if (channels != null) {
+      parts.add(
+        channels == 1
+            ? l10n.mono
+            : channels == 2
+            ? l10n.stereo
+            : l10n.channels2(channels),
+      );
+    }
+    return parts.join(' · ');
   }
 
   Widget _buildErrorMessage(BuildContext context, String message) {

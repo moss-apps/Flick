@@ -1223,7 +1223,7 @@
   "@autoIdentifyUntaggedAlbums": {
     "description": "lib/features/settings/widgets/apple_music_settings_tile.dart:38"
   },
-  "autoNativeDsdOnDapsDop": "Automático: DSD nativo en reproductores de audio digital (DAP), DoP para DAC USB y PCM en los demás casos",
+  "autoNativeDsdOnDapsDop": "Automático (recomendado): usa DSD nativo, DoP o conversión a PCM según la compatibilidad del dispositivo",
   "@autoNativeDsdOnDapsDop": {
     "description": "lib/features/settings/screens/uac2_preferences_screen.dart:1637"
   },
@@ -4809,19 +4809,19 @@
   "@footerLine": {
     "description": "lib/features/recap/screens/replay_studio_screen.dart:689"
   },
-  "forceDop": "Forzar DoP",
+  "forceDop": "Preferir DoP",
   "@forceDop": {
     "description": "lib/features/settings/screens/uac2_preferences_screen.dart:1681"
   },
-  "forceDopAlwaysUseDsdOver": "Forzar DoP: usar siempre DSD sobre PCM (DAC USB)",
+  "forceDopAlwaysUseDsdOver": "Preferir DoP: envía DSD sobre una portadora PCM a un DAC USB",
   "@forceDopAlwaysUseDsdOver": {
     "description": "lib/features/settings/screens/uac2_preferences_screen.dart:1641"
   },
-  "forcePcm": "Forzar PCM",
+  "forcePcm": "Convertir a PCM",
   "@forcePcm": {
     "description": "lib/features/settings/screens/uac2_preferences_screen.dart:1672"
   },
-  "forcePcmAlwaysConvertDsdTo": "Forzar PCM: convertir siempre DSD a PCM",
+  "forcePcmAlwaysConvertDsdTo": "Convertir a PCM: convierte siempre DSD a PCM para mayor compatibilidad y DSP",
   "@forcePcmAlwaysConvertDsdTo": {
     "description": "lib/features/settings/screens/uac2_preferences_screen.dart:1639"
   },
@@ -6898,11 +6898,11 @@
   "@nativeDsd": {
     "description": "lib/features/player/widgets/bit_perfect_indicator.dart:712"
   },
-  "nativeDsdExperimental": "DSD nativo (experimental)",
+  "nativeDsdExperimental": "Preferir DSD nativo",
   "@nativeDsdExperimental": {
     "description": "lib/features/settings/screens/uac2_preferences_screen.dart:1690"
   },
-  "nativeDsdExperimentalMayBeBuggy": "DSD nativo: experimental (puede tener errores)",
+  "nativeDsdExperimentalMayBeBuggy": "Preferir DSD nativo: envía DSD sin procesar a un DAC compatible; si no está disponible, usa DoP o PCM",
   "@nativeDsdExperimentalMayBeBuggy": {
     "description": "lib/features/settings/screens/uac2_preferences_screen.dart:1643"
   },
@@ -13815,6 +13815,56 @@
       },
       "total": {
         "type": "int"
+      }
+    }
+  },
+  "matchSource": "Igualar fuente",
+  "matchSourceFormatDescription": "Mantiene la frecuencia y profundidad de bits de la canción si el DAC lo admite",
+  "usbDacChooseOutputTitle": "DAC USB conectado",
+  "usbDacChooseOutputMessage": "¿Cómo debe reproducir Flick mediante {device}?",
+  "usbDacAndroidShared": "Audio de Android (mezclador compartido)",
+  "usbDacAndroidSharedSubtitle": "Usa la ruta de audio USB de Android y el volumen del sistema.",
+  "usbDacDirectDsp": "USB directo con DSP",
+  "usbDacDirectDspSubtitle": "Flick controla el DAC directamente con EQ, DSP y volumen por software. Bit-perfect está desactivado.",
+  "usbDacDirectBitPerfect": "USB directo bit-perfect",
+  "usbDacDirectBitPerfectSubtitle": "Omite la mezcla de Android y el DSP para la ruta más limpia.",
+  "sourceFormat": "Formato de origen",
+  "requestedOutputFormat": "Formato solicitado",
+  "negotiatedUsbFormat": "Formato USB negociado",
+  "usbOutputFormatStrategy": "Estrategia de formato de salida",
+  "resamplingActiveLabel": "Remuestreo activo",
+  "resamplingInactiveLabel": "Sin remuestreo",
+  "dspProcessingActive": "Procesamiento DSP activo",
+  "bitPerfectProcessingBypassed": "Ruta bit-perfect · DSP omitido",
+  "usbDacOutputModeApplied": "{mode} activado para {device}.",
+  "usbDacOutputModeFailed": "No se pudo cambiar {device} a {mode}. Revisa el diagnóstico USB.",
+  "@usbDacChooseOutputMessage": {
+    "description": "USB DAC output choice prompt",
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "@usbDacOutputModeApplied": {
+    "description": "USB DAC output mode selection confirmation",
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      },
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "@usbDacOutputModeFailed": {
+    "description": "USB DAC output mode selection failure",
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      },
+      "device": {
+        "type": "String"
       }
     }
   }

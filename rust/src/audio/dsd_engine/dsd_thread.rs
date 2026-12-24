@@ -154,7 +154,7 @@ impl DsdDecoderThread {
             0
         };
 
-        let pcm_decimation = pcm_chain.is_some();
+        let pcm_decimation = matches!(output_mode, DsdOutputMode::PcmDecimation | DsdOutputMode::Auto);
         let source_info = SourceInfo {
             path: path.clone(),
             range: crate::audio::source::PlaybackRange::default(),

@@ -367,6 +367,23 @@ String canonicalPlaybackFileType({required String fileType, String? filePath}) {
 
 /// Prefer a readable source header to PCM library metadata. Missing FLAC
 /// metadata is not a reason to request a guessed 16-bit transport.
+/// Errors that mean this track's DSD/PCM transport cannot be carried by the
+/// attached DAC. They are per-track refusals, not a reason to abandon Direct
+/// USB for the whole session.
+@visibleForTesting
+bool isDirectUsbTrackFormatRefusal(String message) {
+  return message.contains('No isochronous OUT endpoint can carry') ||
+      message.contains('Android USB direct requires ') ||
+      message.contains('Android USB direct does not support') ||
+      message.contains('USB DSD output refused') ||
+      message.contains('USB DSD output unavailable') ||
+      message.contains('USB DSD refused') ||
+      message.contains('DSD wire channel mismatch') ||
+      message.contains('requires PCM transport') ||
+      message.contains('requires explicit feedback endpoint') ||
+      message.contains('requires at least');
+}
+
 @visibleForTesting
 Future<Uac2AudioFormat?> resolveDirectUsbTrackFormat(
   Song song, {
@@ -751,6 +768,7 @@ class PlayerService {
   _UsbReconnectIntent? _usbReconnectIntent;
   _UsbReconnectIntent? _lastActiveUsbPlayback;
   _UsbReconnectAttempt? _activeUsbReconnect;
+  DirectUsbOutputFormatPlan? _lastDirectUsbOutputPlan;
   bool _usbReconnectBlocked = false;
   int _usbPlaybackIntentRevision = 0;
   DateTime? _bluetoothDisconnectedAt;
@@ -1290,9 +1308,8 @@ class PlayerService {
     _UsbReconnectIntent intent,
     int generation,
   ) async {
-    bool isCurrent() =>
-        _usbReconnectIsCurrent(intent, generation) &&
-        _uac2Service.isBitPerfectEnabledSync;
+    // Both Direct USB modes (DSP and bit-perfect) can resume the same DAC.
+    bool isCurrent() => _usbReconnectIsCurrent(intent, generation);
     if (!isCurrent()) return false;
     var triedToPrepare = false;
     var started = false;
@@ -1335,8 +1352,9 @@ class PlayerService {
       if (triedToPrepare && !started) {
         // A failed attempt can have claimed the DAC before engine startup.
         // Do not leave that claim around, or replay on an Android fallback.
-        if (_usbReconnectIsCurrent(intent, generation))
+        if (_usbReconnectIsCurrent(intent, generation)) {
           _usbReconnectIntent = null;
+        }
         await _pauseInternal(preserveUsbResumeIntent: true);
         await _tearDownDirectUsbForRecovery(
           reason: 'direct USB reconnect failed',
@@ -2331,6 +2349,22 @@ class PlayerService {
         }
         await _uac2Service.releaseAndroidDirectUsbRuntime();
       });
+    }
+  }
+
+  /// Apply a selected USB DAC output mode from the connection prompt/settings.
+  Future<bool> applyUsbDacOutputMode(UsbDacOutputMode mode) async {
+    switch (mode) {
+      case UsbDacOutputMode.androidShared:
+        await _uac2Service.setBitPerfectEnabled(false);
+        await setAudioEnginePreference(AudioEnginePreference.exoPlayer);
+        return true;
+      case UsbDacOutputMode.directUsbDsp:
+        await setAudioEnginePreference(AudioEnginePreference.isochronousUsb);
+        final applied = await _uac2Service.setBitPerfectEnabled(false);
+        return applied;
+      case UsbDacOutputMode.directUsbBitPerfect:
+        return enableUsbDacBitPerfect();
     }
   }
 
@@ -4069,12 +4103,32 @@ class PlayerService {
       directUsbState?['requested_playback_sample_rate'] ??
           directUsbState?['requestedPlaybackSampleRate'],
     );
-    final directUsbResamplingActive =
-        directUsbState?['resampling_active'] == true ||
-        directUsbState?['resamplingActive'] == true ||
-        (directUsbRequestedSampleRate != null &&
-            directUsbConfiguredSampleRate != null &&
-            directUsbRequestedSampleRate != directUsbConfiguredSampleRate);
+    final directUsbRequestedBitDepth = _intValue(
+      directUsbState?['requested_playback_bit_depth'] ??
+          directUsbState?['requestedPlaybackBitDepth'],
+    );
+    final directUsbRequestedChannels = _intValue(
+      directUsbState?['requested_playback_channels'] ??
+          directUsbState?['requestedPlaybackChannels'],
+    );
+    final directUsbConfiguredBitDepth = _intValue(
+      directUsbState?['playback_format_bit_depth'] ??
+          directUsbState?['playbackFormatBitDepth'],
+    );
+    final directUsbConfiguredChannels = _intValue(
+      directUsbState?['playback_format_channels'] ??
+          directUsbState?['playbackFormatChannels'],
+    );
+    final directUsbPinned =
+        directUsbState?['requested_playback_format_pinned'] == true ||
+        directUsbState?['requestedPlaybackFormatPinned'] == true;
+    final directUsbResamplingActive = _boolValue(
+      directUsbState?['resampling_active'] ??
+          directUsbState?['resamplingActive'],
+    );
+    final directUsbDspActive = _boolValue(
+      rustAudioState?['direct_usb_pcm_dsp_active'],
+    );
     final directUsbClockReportedSampleRate = _intValue(
       directUsbState?['clock_reported_sample_rate'] ??
           directUsbState?['clockReportedSampleRate'],
@@ -4167,40 +4221,62 @@ class PlayerService {
         pathManagement != AudioPathManagement.directUsbExperimental &&
         pathManagement != AudioPathManagement.alsaDirectDap &&
         pathManagement != AudioPathManagement.managedDirectExclusive;
+    final isDirectUsbPath =
+        pathManagement == AudioPathManagement.directUsbExperimental;
+    final usbFormatPlan = isDirectUsbPath
+        ? (_uac2Service.lastOutputFormatPlan ?? _lastDirectUsbOutputPlan)
+        : null;
+    final usbBitPerfectSelected =
+        isDirectUsbPath && _uac2Service.isBitPerfectEnabledSync;
     final requestedOutputSampleRate =
+        usbFormatPlan?.requestedFormat.sampleRate ??
+        (isDirectUsbPath ? directUsbRequestedSampleRate : null) ??
         (!usesRustDiagnostics ? trackFormat?.sampleRate : null) ??
         engineRequestedSampleRate ??
-        (pathManagement == AudioPathManagement.directUsbExperimental
+        (isDirectUsbPath
             ? directUsbConfiguredSampleRate
             : engineConfiguredSampleRate ?? trackFormat?.sampleRate);
     final reportedOutputSampleRate = !usesRustDiagnostics
         ? null
         : directUsbActive
-        ? directUsbClockReportedSampleRate
+        ? (directUsbClockVerificationPassed &&
+                  (directUsbClockReportedSampleRate ?? 0) > 0
+              ? directUsbClockReportedSampleRate
+              : null)
         : engineActualSampleRate ?? engineConfiguredSampleRate;
-    final isDsdOutput =
-        dsdEffectiveMode != null ||
+    final rawDsdOutput =
+        dsdEffectiveMode == 'native' ||
+        dsdEffectiveMode == 'dop' ||
         outputStrategy == 'usb_dsd_native' ||
         outputStrategy == 'dsd_native' ||
         outputStrategy == 'dsd_dop';
+    final hasDsdSource = dsdEffectiveMode != null || rawDsdOutput;
     final trackRateDiffersFromOutput =
-        !isDsdOutput &&
+        !hasDsdSource &&
         trackFormat?.sampleRate != null &&
         reportedOutputSampleRate != null &&
         trackFormat!.sampleRate != reportedOutputSampleRate;
-    final resamplerActive =
-        (usesRustDiagnostics && engineResamplerActive) ||
-        (!usbIdle && directUsbResamplingActive) ||
-        (usesRustDiagnostics && trackRateDiffersFromOutput) ||
-        (requestedOutputSampleRate != null &&
-            usesRustDiagnostics &&
-            reportedOutputSampleRate != null &&
-            requestedOutputSampleRate != reportedOutputSampleRate);
+    final resamplerActive = isDirectUsbPath
+        ? !usbIdle && (directUsbResamplingActive ?? trackRateDiffersFromOutput)
+        : usesRustDiagnostics &&
+              (engineResamplerActive ||
+                  trackRateDiffersFromOutput ||
+                  (requestedOutputSampleRate != null &&
+                      reportedOutputSampleRate != null &&
+                      requestedOutputSampleRate != reportedOutputSampleRate));
+    final dspActive =
+        directUsbActive &&
+        !rawDsdOutput &&
+        (directUsbDspActive ??
+            (!usbBitPerfectSelected && !directUsbBitPerfectVerified));
     // Passthrough is only truthful when no conversion step is active. The
     // engine-side flag describes its own requested/opened rates and cannot see
     // a decoder resample performed before the engine boundary.
     final passthroughAllowed =
-        usesRustDiagnostics && enginePassthroughAllowed && !resamplerActive;
+        usesRustDiagnostics &&
+        enginePassthroughAllowed &&
+        !resamplerActive &&
+        !dspActive;
     // These checks describe the active configuration, clock and framing.
     // They are not an independent byte-for-byte comparison against the source.
     final effectiveBitPerfect =
@@ -4212,6 +4288,47 @@ class PlayerService {
                   usbStreamStable &&
                   !resamplerActive)
             : (usesRustDiagnostics && passthroughAllowed && !resamplerActive));
+    final outputFormatStrategy = !isDirectUsbPath
+        ? 'Android shared'
+        : usbBitPerfectSelected
+        ? 'Bit-perfect'
+        : switch (usbFormatPlan?.strategy) {
+            DirectUsbOutputStrategy.matchSource => 'Match source',
+            DirectUsbOutputStrategy.highestQuality => 'Highest quality',
+            DirectUsbOutputStrategy.compatibility => 'Compatibility',
+            DirectUsbOutputStrategy.custom => 'Custom',
+            null => 'Match source',
+          };
+    final outputFormatPinned = isDirectUsbPath && directUsbPinned;
+    final formatFallbackReasons = [?usbFormatPlan?.fallbackReason];
+    if (directUsbActive && !rawDsdOutput) {
+      final fixed = usbFormatPlan?.fixedSampleRate == true;
+      final expected = fixed ? usbFormatPlan!.outputFormat : null;
+      final expectedRate = expected?.sampleRate ?? directUsbRequestedSampleRate;
+      final expectedDepth = expected?.bitDepth ?? directUsbRequestedBitDepth;
+      final expectedChannels = expected?.channels ?? directUsbRequestedChannels;
+      final actualRate =
+          reportedOutputSampleRate ?? directUsbConfiguredSampleRate;
+      if (fixed && !directUsbPinned) {
+        formatFallbackReasons.add('The fixed PCM format is not active');
+      }
+      if ((actualRate != null &&
+              expectedRate != null &&
+              actualRate != expectedRate) ||
+          (directUsbConfiguredBitDepth != null &&
+              expectedDepth != null &&
+              directUsbConfiguredBitDepth != expectedDepth) ||
+          (directUsbConfiguredChannels != null &&
+              expectedChannels != null &&
+              directUsbConfiguredChannels != expectedChannels)) {
+        formatFallbackReasons.add(
+          'USB negotiated PCM differs from the selected format',
+        );
+      }
+    }
+    final formatFallbackReason = formatFallbackReasons.isEmpty
+        ? null
+        : formatFallbackReasons.join('; ');
     final verificationReason = usbIdle
         ? 'USB stream released while paused'
         : directUsbTransportInterrupted
@@ -4551,6 +4668,32 @@ class PlayerService {
       sourceToWireIdentity: usesRustDiagnostics
           ? directUsbSourceToWireIdentity ?? 'not_measured'
           : null,
+      sourceBitDepth: trackFormat?.bitDepth,
+      sourceChannels: trackFormat?.channels,
+      requestedOutputBitDepth:
+          usbFormatPlan?.requestedFormat.bitDepth ??
+          directUsbRequestedBitDepth ??
+          trackFormat?.bitDepth,
+      requestedOutputChannels:
+          usbFormatPlan?.requestedFormat.channels ??
+          directUsbRequestedChannels ??
+          trackFormat?.channels,
+      negotiatedOutputSampleRate:
+          directUsbConfiguredSampleRate ??
+          usbFormatPlan?.outputFormat.sampleRate ??
+          reportedOutputSampleRate,
+      negotiatedOutputBitDepth:
+          directUsbConfiguredBitDepth ??
+          usbFormatPlan?.outputFormat.bitDepth ??
+          _uac2Service.currentDeviceStatus?.currentFormat?.bitDepth,
+      negotiatedOutputChannels:
+          directUsbConfiguredChannels ??
+          usbFormatPlan?.outputFormat.channels ??
+          _uac2Service.currentDeviceStatus?.currentFormat?.channels,
+      outputFormatStrategy: outputFormatStrategy,
+      formatFallbackReason: formatFallbackReason,
+      outputFormatPinned: outputFormatPinned,
+      dspActive: dspActive,
     );
     unawaited(_reconcileVolumeForTier(_determineCurrentTier()));
 
@@ -4625,6 +4768,13 @@ class PlayerService {
       'transportUnverified=$transportUnverified, '
       'driftMs=${driftMsFromTarget ?? -999}, '
       'resampler=$resamplerActive, passthrough=$passthroughAllowed, '
+      'formatStrategy=$outputFormatStrategy, pinned=$outputFormatPinned, '
+      'sourceRate=${trackFormat?.sampleRate ?? -1}, sourceDepth=${trackFormat?.bitDepth ?? -1}, '
+      'requestedDepth=${usbFormatPlan?.requestedFormat.bitDepth ?? directUsbRequestedBitDepth}, '
+      'nativeRequestedRate=$directUsbRequestedSampleRate, nativeRequestedDepth=$directUsbRequestedBitDepth, '
+      'negotiatedRate=${directUsbConfiguredSampleRate ?? reportedOutputSampleRate}, '
+      'negotiatedDepth=$directUsbConfiguredBitDepth, dsp=$dspActive, '
+      'formatFallback=${formatFallbackReason ?? 'none'}, '
       'transport=${transportFormat ?? 'none'}/${transportBitResolution ?? -1}/'
       '${transportSubslot ?? -1}, refusal=${directUsbRefusalReason ?? 'none'}, '
       'verifyReason=${verificationReason ?? 'none'}, '
@@ -4924,6 +5074,22 @@ class PlayerService {
       if (_activeUsbReconnect != null ||
           _usbIdleSuspended ||
           _resumingIdleUsbOutput) {
+        return;
+      }
+      if (Platform.isAndroid &&
+          !_midStreamUsbFallbackActive &&
+          currentEngineType == AudioEngineType.usbDacExperimental &&
+          isDirectUsbTrackFormatRefusal(message)) {
+        _debugLog(
+          '[USB] Direct USB refused track format: $message; keeping Direct '
+          'USB selected for compatible tracks',
+        );
+        unawaited(
+          _refreshAudioOutputDiagnostics(
+            reason: 'direct USB track format refused',
+            activeSong: currentSongNotifier.value,
+          ),
+        );
         return;
       }
       if (Platform.isAndroid &&
@@ -6031,7 +6197,7 @@ class PlayerService {
       await _refreshRustCapabilityInfo();
 
       Uac2AudioFormat? directUsbFormat;
-      var preferredSampleRate = await _resolvePreferredRustSampleRate(
+      final preferredSampleRate = await _resolvePreferredRustSampleRate(
         playbackMode,
       );
       if (playbackMode == AudioEngineType.usbDacExperimental) {
@@ -6047,13 +6213,12 @@ class PlayerService {
         }
 
         directUsbFormat =
+            _uac2Service.lastOutputFormatPlan?.outputFormat ??
             _uac2Service.currentDeviceStatus?.currentFormat ??
             _uac2Service.lastKnownFormat;
-        // Do NOT overwrite preferredSampleRate from the DAC's stored format.
-        // The stored format may be stale (hardcoded 48000 from initial DAC
-        // registration) or report 0 Hz (broken readback). The Rust engine
-        // already has the track's actual sample rate via
-        // requested_playback_format; passing null here lets it use that.
+        await _rustAudioService.setPipelineModePassthrough(
+          _uac2Service.isBitPerfectEnabledSync,
+        );
       }
 
       try {
@@ -6100,7 +6265,9 @@ class PlayerService {
   Future<int?> _resolvePreferredRustSampleRate(
     AudioEngineType playbackMode,
   ) async {
-    if (!Platform.isAndroid || playbackMode != AudioEngineType.rustOboe) {
+    if (!Platform.isAndroid) return null;
+    // Direct USB opens the native format staged by Uac2Service.
+    if (playbackMode != AudioEngineType.rustOboe) {
       return null;
     }
 
@@ -6147,6 +6314,8 @@ class PlayerService {
     Uac2FormatPreference formatPreference,
   ) async {
     switch (formatPreference) {
+      case Uac2FormatPreference.source:
+        return null;
       case Uac2FormatPreference.highestQuality:
         final capabilityInfo = await _uac2Service
             .getAndroidAudioCapabilityInfo();
@@ -6160,6 +6329,29 @@ class PlayerService {
         final customFormat = await _preferencesService.loadPreferredFormat();
         return customFormat?.sampleRate ?? 48000;
     }
+  }
+
+  Future<({DirectUsbOutputStrategy strategy, Uac2AudioFormat? customFormat})>
+  _loadDirectUsbOutputPreference() async {
+    if (_uac2Service.isBitPerfectEnabledSync ||
+        !await _preferencesService.getAudioFormatEnabled()) {
+      return (
+        strategy: DirectUsbOutputStrategy.matchSource,
+        customFormat: null,
+      );
+    }
+    final strategy = switch (await _preferencesService.getFormatPreference()) {
+      Uac2FormatPreference.source => DirectUsbOutputStrategy.matchSource,
+      Uac2FormatPreference.highestQuality =>
+        DirectUsbOutputStrategy.highestQuality,
+      Uac2FormatPreference.compatibility =>
+        DirectUsbOutputStrategy.compatibility,
+      Uac2FormatPreference.custom => DirectUsbOutputStrategy.custom,
+    };
+    final customFormat = strategy == DirectUsbOutputStrategy.custom
+        ? await _preferencesService.loadPreferredFormat()
+        : null;
+    return (strategy: strategy, customFormat: customFormat);
   }
 
   /// Ensures USB DAC is registered with Rust before engine preparation.
@@ -6192,15 +6384,20 @@ class PlayerService {
         '[Engine] Preparing USB DAC for playback (registered=$alreadyRegistered, hasFormat=$hasPlaybackFormat)',
       );
 
-      // Use prepareAndroidExperimentalUsbPlayback which handles device selection,
-      // registration, and format setting all in one
-      // Try 48000 Hz first as it's more commonly supported than 44100 Hz
+      // Recover the saved strategy on the newly registered DAC. A cached
+      // output rate may be a fallback or the previous track's DSD carrier.
+      final preference = await _loadDirectUsbOutputPreference();
       final format =
+          _uac2Service.lastOutputFormatPlan?.sourceFormat ??
+          _lastDirectUsbOutputPlan?.sourceFormat ??
+          _deriveUac2FormatFromSong(currentSongNotifier.value) ??
           _uac2Service.currentDeviceStatus?.currentFormat ??
-          Uac2AudioFormat(sampleRate: 48000, bitDepth: 16, channels: 2);
+          const Uac2AudioFormat(sampleRate: 48000, bitDepth: 16, channels: 2);
 
       final prepared = await _uac2Service.prepareAndroidExperimentalUsbPlayback(
         format: format,
+        outputStrategy: preference.strategy,
+        customFormat: preference.customFormat,
       );
 
       if (!prepared) {
@@ -6381,7 +6578,10 @@ class PlayerService {
     required Object initialError,
     required Uac2AudioFormat currentFormat,
   }) async {
-    if (!_isDirectUsbClockSetupFailure(initialError.toString())) {
+    final plan = _uac2Service.lastOutputFormatPlan;
+    if (currentFormat.isDsdStream ||
+        plan?.sourceFormat.isDsdStream == true ||
+        !_isDirectUsbClockSetupFailure(initialError.toString())) {
       return false;
     }
     if (await _uac2Service.isBitPerfectEnabled()) {
@@ -6410,15 +6610,15 @@ class PlayerService {
 
     final reset = await _uac2Service.resetAndroidDirectUsbPath(
       format: fallbackFormat,
+      fixedSampleRate: plan?.fixedSampleRate ?? false,
     );
     if (!reset) {
       return false;
     }
 
     await _refreshRustCapabilityInfo();
-    await _rustAudioService.prepareEngine(
-      preferredSampleRate: fallbackFormat.sampleRate,
-    );
+    await _rustAudioService.setPipelineModePassthrough(false);
+    await _rustAudioService.prepareEngine();
     return true;
   }
 
@@ -6669,6 +6869,9 @@ class PlayerService {
     }
 
     final engineForSong = _routeEngineForSong(normalizedEngine, song);
+    if (engineForSong != AudioEngineType.usbDacExperimental) {
+      _lastDirectUsbOutputPlan = null;
+    }
 
     switch (engineForSong) {
       case AudioEngineType.normalAndroid:
@@ -6709,42 +6912,96 @@ class PlayerService {
           const failure =
               'track format is unavailable before USB engine startup';
           if (reconnect != null) throw StateError(failure);
-          await _uac2Service.markAndroidDirectUsbFallback(failure);
-          await _uac2Service.releaseAndroidDirectUsbRuntime();
-          await _rustAudioService.setHighResMode(false);
-          await _sessionManager.recordFallback(
-            requestedMode: normalizedEngine,
-            fallbackMode: AudioEngineType.normalAndroid,
-            reason: failure,
+          _debugLog(
+            '[Engine] Direct USB refused unavailable track format; keeping '
+            'Direct USB selected for compatible tracks',
           );
-          return AudioEngineType.normalAndroid;
+          throw StateError('Direct USB track format refused: $failure');
         }
 
         final alreadyInUsbMode =
             _sessionManager.initializedMode ==
                 AudioEngineType.usbDacExperimental &&
             _rustEngine != null;
-        final requestedUsbOutputFormat = alreadyInUsbMode
-            ? await _uac2Service.suggestAndroidExperimentalUsbOutputFormat(
-                requested: trackFormat,
-              )
-            : trackFormat;
+        final bitPerfectUsb = _uac2Service.isBitPerfectEnabledSync;
+        DirectUsbOutputFormatPlan? outputPlan;
+        DirectUsbOutputStrategy? outputStrategy;
+        Uac2AudioFormat? customFormat;
+        if (!bitPerfectUsb) {
+          final preference = await _loadDirectUsbOutputPreference();
+          outputStrategy = preference.strategy;
+          customFormat = preference.customFormat;
+          outputPlan = await _uac2Service.resolveAndroidDirectUsbOutputPlan(
+            sourceFormat: trackFormat,
+            strategy: outputStrategy,
+            customFormat: customFormat,
+          );
+        }
+        final Uac2AudioFormat targetUsbOutputFormat;
+        if (outputPlan != null) {
+          targetUsbOutputFormat = outputPlan.outputFormat;
+        } else {
+          targetUsbOutputFormat =
+              (alreadyInUsbMode
+                  ? await _uac2Service
+                        .suggestAndroidExperimentalUsbOutputFormat(
+                          requested: trackFormat,
+                        )
+                  : null) ??
+              trackFormat;
+        }
         final currentUsbFormat =
             _uac2Service.lastKnownFormat ??
             _uac2Service.currentDeviceStatus?.currentFormat;
-        final targetUsbOutputFormat = requestedUsbOutputFormat ?? trackFormat;
-        final formatMatches =
+        final previousPlan = _uac2Service.lastOutputFormatPlan;
+        final strategyMatches = outputPlan == null
+            ? previousPlan == null ||
+                  (!previousPlan.fixedSampleRate &&
+                      previousPlan.strategy ==
+                          DirectUsbOutputStrategy.matchSource)
+            : previousPlan != null &&
+                  previousPlan.strategy == outputPlan.strategy &&
+                  previousPlan.fixedSampleRate == outputPlan.fixedSampleRate &&
+                  _sameUac2Format(
+                    previousPlan.requestedFormat,
+                    outputPlan.requestedFormat,
+                  );
+        final formatToReuse =
+            strategyMatches &&
+                previousPlan != null &&
+                previousPlan.fixedSampleRate &&
+                previousPlan.fallbackReason != null
+            ? previousPlan.outputFormat
+            : targetUsbOutputFormat;
+        var formatMatches =
             reconnect == null &&
             alreadyInUsbMode &&
             _uac2Service.currentDeviceStatus?.directUsbRegistered == true &&
-            _sameUac2Format(currentUsbFormat, targetUsbOutputFormat);
+            _sameUac2Format(currentUsbFormat, formatToReuse) &&
+            strategyMatches;
+        if (formatMatches && outputPlan?.fixedSampleRate == true) {
+          final debugState = await _uac2Service.getAndroidPlaybackDebugState();
+          final usb = _mapValue(
+            _mapValue(debugState?['rustAudioState'])?['direct_usb'],
+          );
+          formatMatches =
+              usb?['registered'] == true &&
+              usb?['requested_playback_format_pinned'] == true &&
+              usb?['requested_playback_sample_rate'] ==
+                  formatToReuse.sampleRate &&
+              usb?['requested_playback_bit_depth'] == formatToReuse.bitDepth &&
+              usb?['requested_playback_channels'] == formatToReuse.channels;
+        }
 
         if (formatMatches) {
+          _lastDirectUsbOutputPlan = previousPlan ?? outputPlan;
           _debugLog(
             '[Engine] USB engine already active with matching format '
-            '(${targetUsbOutputFormat.sampleRate}Hz/'
-            '${targetUsbOutputFormat.bitDepth}-bit/'
-            '${targetUsbOutputFormat.channels}ch), skipping re-preparation',
+            '(${formatToReuse.sampleRate}Hz/'
+            '${formatToReuse.bitDepth}-bit/'
+            '${formatToReuse.channels}ch, '
+            'pinned=${outputPlan?.fixedSampleRate ?? false}), '
+            'skipping re-preparation',
           );
           _sessionManager.clearFallbackReason();
           return normalizedEngine;
@@ -6755,14 +7012,24 @@ class PlayerService {
         }
         final prepared = await _uac2Service
             .prepareAndroidExperimentalUsbPlayback(
-              format: targetUsbOutputFormat,
+              format: outputPlan != null ? trackFormat : targetUsbOutputFormat,
               reconnect: reconnect,
+              outputStrategy: outputPlan == null ? null : outputStrategy,
+              customFormat: customFormat,
+              fixedSampleRate: outputPlan?.fixedSampleRate ?? false,
             );
         if (!prepared) {
           final failure =
               _uac2Service.currentDeviceStatus?.errorMessage ??
               'experimental direct USB path could not be prepared';
           if (reconnect != null) throw StateError(failure);
+          if (isDirectUsbTrackFormatRefusal(failure)) {
+            _debugLog(
+              '[Engine] Direct USB refused track format during preparation: '
+              '$failure; keeping Direct USB selected for compatible tracks',
+            );
+            throw StateError('Direct USB track format refused: $failure');
+          }
           await _uac2Service.markAndroidDirectUsbFallback(failure);
           await _uac2Service.releaseAndroidDirectUsbRuntime();
           await _rustAudioService.setHighResMode(false);
@@ -6778,10 +7045,15 @@ class PlayerService {
             _uac2Service.currentDeviceStatus?.currentFormat ??
             _uac2Service.lastKnownFormat ??
             trackFormat;
+        final preparedPlan = _uac2Service.lastOutputFormatPlan;
+        final pinChanged =
+            previousPlan?.fixedSampleRate != preparedPlan?.fixedSampleRate;
+        _lastDirectUsbOutputPlan = preparedPlan ?? outputPlan;
         final needsDirectUsbPrewarm =
             alreadyInUsbMode &&
             !_usbIdleReleased &&
-            !_sameUac2Format(currentUsbFormat, preparedUsbFormat);
+            (!_sameUac2Format(currentUsbFormat, preparedUsbFormat) ||
+                pinChanged);
         if (needsDirectUsbPrewarm && _rustAudioService.isInitialized) {
           _debugLog(
             '[Engine] Prewarming active USB engine for '
@@ -6789,9 +7061,18 @@ class PlayerService {
             '${preparedUsbFormat.channels}ch before playback',
           );
           _uac2Service.setPrewarming();
-          await _rustAudioService.prepareEngine(
-            preferredSampleRate: preparedUsbFormat.sampleRate,
-          );
+          await _rustAudioService.setPipelineModePassthrough(bitPerfectUsb);
+          try {
+            await _rustAudioService.prepareEngine();
+          } catch (error) {
+            if (reconnect != null ||
+                !await _retryAndroidDirectUsbPreparationWithFallbackRate(
+                  initialError: error,
+                  currentFormat: preparedUsbFormat,
+                )) {
+              rethrow;
+            }
+          }
           await _applyRustPlaybackProcessingPolicy(
             normalizedEngine,
             song: song,
@@ -7951,6 +8232,19 @@ class PlayerService {
     return false;
   }
 
+  @visibleForTesting
+  Future<bool> handleDirectUsbStartupRefusalForTesting(
+    Object error, {
+    Song? song,
+    Duration initialPosition = Duration.zero,
+    bool autoResumeAfterFallback = true,
+  }) => _handleDirectUsbStartupRefusal(
+    error,
+    song: song,
+    initialPosition: initialPosition,
+    autoResumeAfterFallback: autoResumeAfterFallback,
+  );
+
   Future<bool> _handleDirectUsbStartupRefusal(
     Object error, {
     required Song? song,
@@ -7958,7 +8252,7 @@ class PlayerService {
     bool autoResumeAfterFallback = true,
   }) async {
     if (_reservedAudioOutput != null) return false;
-    if (!Platform.isAndroid ||
+    if (!(Platform.isAndroid || _testDirectUsb) ||
         currentEngineType != AudioEngineType.usbDacExperimental) {
       return false;
     }
@@ -7992,6 +8286,14 @@ class PlayerService {
         );
         return true;
       }
+    }
+
+    if (isDirectUsbTrackFormatRefusal(message)) {
+      _debugLog(
+        '[Engine] Direct USB refused this track format: $message. Keeping '
+        'Direct USB selected for the next compatible track.',
+      );
+      return false;
     }
 
     await _uac2Service.markAndroidDirectUsbFallback(message);

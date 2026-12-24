@@ -1357,7 +1357,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get autoNativeDsdOnDapsDop =>
-      'Automático: DSD nativo en reproductores de audio digital (DAP), DoP para DAC USB y PCM en los demás casos';
+      'Automático (recomendado): usa DSD nativo, DoP o conversión a PCM según la compatibilidad del dispositivo';
 
   @override
   String get autoReconnect => 'Reconexión automática';
@@ -4263,18 +4263,18 @@ class AppLocalizationsEs extends AppLocalizations {
   String get footerLine => 'Línea de pie';
 
   @override
-  String get forceDop => 'Forzar DoP';
+  String get forceDop => 'Preferir DoP';
 
   @override
   String get forceDopAlwaysUseDsdOver =>
-      'Forzar DoP: usar siempre DSD sobre PCM (DAC USB)';
+      'Preferir DoP: envía DSD sobre una portadora PCM a un DAC USB';
 
   @override
-  String get forcePcm => 'Forzar PCM';
+  String get forcePcm => 'Convertir a PCM';
 
   @override
   String get forcePcmAlwaysConvertDsdTo =>
-      'Forzar PCM: convertir siempre DSD a PCM';
+      'Convertir a PCM: convierte siempre DSD a PCM para mayor compatibilidad y DSP';
 
   @override
   String get format => 'Formato';
@@ -5851,11 +5851,11 @@ class AppLocalizationsEs extends AppLocalizations {
   String get nativeDsd => 'DSD nativo';
 
   @override
-  String get nativeDsdExperimental => 'DSD nativo (experimental)';
+  String get nativeDsdExperimental => 'Preferir DSD nativo';
 
   @override
   String get nativeDsdExperimentalMayBeBuggy =>
-      'DSD nativo: experimental (puede tener errores)';
+      'Preferir DSD nativo: envía DSD sin procesar a un DAC compatible; si no está disponible, usa DoP o PCM';
 
   @override
   String get nativeFlickPresetFormat => 'Formato nativo de preajustes de Flick';
@@ -12345,5 +12345,75 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String offlineDownloadedOfTotal(int downloaded, int total) {
     return '$downloaded de $total descargados';
+  }
+
+  @override
+  String get matchSource => 'Igualar fuente';
+
+  @override
+  String get matchSourceFormatDescription =>
+      'Mantiene la frecuencia y profundidad de bits de la canción si el DAC lo admite';
+
+  @override
+  String get usbDacChooseOutputTitle => 'DAC USB conectado';
+
+  @override
+  String usbDacChooseOutputMessage(String device) {
+    return '¿Cómo debe reproducir Flick mediante $device?';
+  }
+
+  @override
+  String get usbDacAndroidShared => 'Audio de Android (mezclador compartido)';
+
+  @override
+  String get usbDacAndroidSharedSubtitle =>
+      'Usa la ruta de audio USB de Android y el volumen del sistema.';
+
+  @override
+  String get usbDacDirectDsp => 'USB directo con DSP';
+
+  @override
+  String get usbDacDirectDspSubtitle =>
+      'Flick controla el DAC directamente con EQ, DSP y volumen por software. Bit-perfect está desactivado.';
+
+  @override
+  String get usbDacDirectBitPerfect => 'USB directo bit-perfect';
+
+  @override
+  String get usbDacDirectBitPerfectSubtitle =>
+      'Omite la mezcla de Android y el DSP para la ruta más limpia.';
+
+  @override
+  String get sourceFormat => 'Formato de origen';
+
+  @override
+  String get requestedOutputFormat => 'Formato solicitado';
+
+  @override
+  String get negotiatedUsbFormat => 'Formato USB negociado';
+
+  @override
+  String get usbOutputFormatStrategy => 'Estrategia de formato de salida';
+
+  @override
+  String get resamplingActiveLabel => 'Remuestreo activo';
+
+  @override
+  String get resamplingInactiveLabel => 'Sin remuestreo';
+
+  @override
+  String get dspProcessingActive => 'Procesamiento DSP activo';
+
+  @override
+  String get bitPerfectProcessingBypassed => 'Ruta bit-perfect · DSP omitido';
+
+  @override
+  String usbDacOutputModeApplied(String mode, String device) {
+    return '$mode activado para $device.';
+  }
+
+  @override
+  String usbDacOutputModeFailed(String mode, String device) {
+    return 'No se pudo cambiar $device a $mode. Revisa el diagnóstico USB.';
   }
 }

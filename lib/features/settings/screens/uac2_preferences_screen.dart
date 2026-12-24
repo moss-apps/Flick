@@ -108,7 +108,6 @@ class _Uac2PreferencesScreenState extends ConsumerState<Uac2PreferencesScreen> {
                             l10n.englishForFilipino.experimental,
                             'experimental',
                           ),
-                          _buildExperimentalWarning(context),
                           _buildDsdOptions(
                             context,
                             preferencesService,
@@ -752,8 +751,9 @@ class _Uac2PreferencesScreenState extends ConsumerState<Uac2PreferencesScreen> {
     AudioEnginePreference current, {
     AudioOutputDiagnostics? diagnostics,
   }) async {
+    final bitPerfectEnabled = await service.getBitPerfectEnabled();
     final dapBothOff = diagnostics?.detectedDap == true &&
-        !(await service.getBitPerfectEnabled()) &&
+        !bitPerfectEnabled &&
         !(await service.getDapBitPerfectEnabled());
     final effective =
         (dapBothOff && current == AudioEnginePreference.exoPlayer)
@@ -850,19 +850,50 @@ class _Uac2PreferencesScreenState extends ConsumerState<Uac2PreferencesScreen> {
               const SizedBox(height: AppConstants.spacingSm),
               _buildAudioEngineOption(
                 dialogContext,
-                title: l10n.englishForFilipino.isochronousUsb,
-                subtitle:
-                    l10n.directLibusbIsochronousUsbEngineBest,
-                selected: effective == AudioEnginePreference.isochronousUsb,
+                title: l10n.usbDacDirectDsp,
+                subtitle: l10n.usbDacDirectDspSubtitle,
+                selected:
+                    effective == AudioEnginePreference.isochronousUsb &&
+                    !bitPerfectEnabled,
                 onTap: () async {
-                  await PlayerService().setAudioEnginePreference(
-                    AudioEnginePreference.isochronousUsb,
+                  await PlayerService().applyUsbDacOutputMode(
+                    UsbDacOutputMode.directUsbDsp,
                   );
                   ref.invalidate(audioEnginePreferenceProvider);
+                  ref.invalidate(uac2BitPerfectEnabledProvider);
+                  ref.invalidate(uac2ExclusiveDacModeProvider);
+                  ref.invalidate(killIsochronousUsbOnQuitProvider);
                   if (dialogContext.mounted) {
                     Navigator.of(dialogContext).pop();
                   }
-                  if (current != AudioEnginePreference.isochronousUsb &&
+                  if ((current != AudioEnginePreference.isochronousUsb ||
+                          bitPerfectEnabled) &&
+                      context.mounted) {
+                    setState(() => _pendingEngineRestart = true);
+                  }
+                },
+              ),
+              const SizedBox(height: AppConstants.spacingSm),
+              _buildAudioEngineOption(
+                dialogContext,
+                title: l10n.usbDacDirectBitPerfect,
+                subtitle: l10n.usbDacDirectBitPerfectSubtitle,
+                selected:
+                    effective == AudioEnginePreference.isochronousUsb &&
+                    bitPerfectEnabled,
+                onTap: () async {
+                  await PlayerService().applyUsbDacOutputMode(
+                    UsbDacOutputMode.directUsbBitPerfect,
+                  );
+                  ref.invalidate(audioEnginePreferenceProvider);
+                  ref.invalidate(uac2BitPerfectEnabledProvider);
+                  ref.invalidate(uac2ExclusiveDacModeProvider);
+                  ref.invalidate(killIsochronousUsbOnQuitProvider);
+                  if (dialogContext.mounted) {
+                    Navigator.of(dialogContext).pop();
+                  }
+                  if ((current != AudioEnginePreference.isochronousUsb ||
+                          !bitPerfectEnabled) &&
                       context.mounted) {
                     setState(() => _pendingEngineRestart = true);
                   }
@@ -1230,6 +1261,8 @@ class _Uac2PreferencesScreenState extends ConsumerState<Uac2PreferencesScreen> {
 
   String _getFormatPreferenceLabel(Uac2FormatPreference pref) {
     switch (pref) {
+      case Uac2FormatPreference.source:
+        return l10n.matchSource;
       case Uac2FormatPreference.highestQuality:
         return l10n.highestQuality;
       case Uac2FormatPreference.compatibility:
@@ -1257,6 +1290,15 @@ class _Uac2PreferencesScreenState extends ConsumerState<Uac2PreferencesScreen> {
               l10n.changingSampleRateBitDepthOr,
             ),
             const SizedBox(height: AppConstants.spacingMd),
+            _buildFormatOption(
+              context,
+              Uac2FormatPreference.source,
+              l10n.matchSource,
+              l10n.matchSourceFormatDescription,
+              current,
+              service,
+            ),
+            const SizedBox(height: AppConstants.spacingSm),
             _buildFormatOption(
               context,
               Uac2FormatPreference.highestQuality,
@@ -1619,40 +1661,17 @@ class _Uac2PreferencesScreenState extends ConsumerState<Uac2PreferencesScreen> {
     });
   }
 
-  Widget _buildExperimentalWarning(BuildContext context) {
-    const warnColor = Colors.amber;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppConstants.spacingSm),
-      child: Container(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppConstants.spacingMd,
-          vertical: AppConstants.spacingSm,
-        ),
-        decoration: BoxDecoration(
-          color: warnColor.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(AppConstants.radiusMd),
-          border: Border.all(
-            color: warnColor.withValues(alpha: 0.35),
-          ),
-        ),
-        child: Row(
-          children: [
-            Icon(Icons.warning_amber_rounded, size: 16, color: warnColor),
-            const SizedBox(width: AppConstants.spacingSm),
-            Expanded(
-              child: Text(
-                l10n.notRecommendedForNormalUsageDsd,
-                style: TextStyle(
-                  color: warnColor.withValues(alpha: 0.9),
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
+  String _dsdOutputModeTitle(DsdOutputMode mode) {
+    switch (mode) {
+      case DsdOutputMode.auto:
+        return l10n.englishForFilipino.auto;
+      case DsdOutputMode.forcePcm:
+        return l10n.englishForFilipino.forcePcm;
+      case DsdOutputMode.forceDop:
+        return l10n.englishForFilipino.forceDop;
+      case DsdOutputMode.native:
+        return l10n.englishForFilipino.nativeDsdExperimental;
+    }
   }
 
   String _dsdOutputModeSubtitle(DsdOutputMode mode) {
@@ -1668,7 +1687,6 @@ class _Uac2PreferencesScreenState extends ConsumerState<Uac2PreferencesScreen> {
     }
   }
 
-
   void _showDsdOutputModeDialog(
     BuildContext context,
     Uac2PreferencesService service,
@@ -1682,45 +1700,25 @@ class _Uac2PreferencesScreenState extends ConsumerState<Uac2PreferencesScreen> {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            _buildDsdOptionTile(
-              dialogContext,
-              title: l10n.englishForFilipino.auto,
-              subtitle: l10n.comingSoon,
-              enabled: false,
-              selected: false,
-              onTap: () {},
-            ),
-            const SizedBox(height: AppConstants.spacingSm),
-            _buildDsdOptionTile(
-              dialogContext,
-              title: l10n.englishForFilipino.forcePcm,
-              subtitle: l10n.comingSoon,
-              enabled: false,
-              selected: false,
-              onTap: () {},
-            ),
-            const SizedBox(height: AppConstants.spacingSm),
-            _buildDsdOptionTile(
-              dialogContext,
-              title: l10n.englishForFilipino.forceDop,
-              subtitle: l10n.comingSoon,
-              enabled: false,
-              selected: false,
-              onTap: () {},
-            ),
-            const SizedBox(height: AppConstants.spacingSm),
-            _buildDsdOptionTile(
-              dialogContext,
-              title: l10n.englishForFilipino.nativeDsdExperimental,
-              subtitle:
-                  l10n.rawDsdStreamToDacRequires,
-              selected: current == DsdOutputMode.native,
-              onTap: () async {
-                await service.setDsdOutputMode(DsdOutputMode.native);
-                ref.invalidate(dsdOutputModeProvider);
-                if (dialogContext.mounted) Navigator.of(dialogContext).pop();
-              },
-            ),
+            for (final (index, mode) in const [
+              DsdOutputMode.auto,
+              DsdOutputMode.native,
+              DsdOutputMode.forceDop,
+              DsdOutputMode.forcePcm,
+            ].indexed) ...[
+              if (index > 0) const SizedBox(height: AppConstants.spacingSm),
+              _buildDsdOptionTile(
+                dialogContext,
+                title: _dsdOutputModeTitle(mode),
+                subtitle: _dsdOutputModeSubtitle(mode),
+                selected: current == mode,
+                onTap: () async {
+                  await service.setDsdOutputMode(mode);
+                  ref.invalidate(dsdOutputModeProvider);
+                  if (dialogContext.mounted) Navigator.of(dialogContext).pop();
+                },
+              ),
+            ],
           ],
         ),
         actions: [

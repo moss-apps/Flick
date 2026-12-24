@@ -161,6 +161,9 @@ class _Usb extends Fake implements Uac2Service {
   Uac2AudioFormat? get lastKnownFormat => status.currentFormat;
 
   @override
+  DirectUsbOutputFormatPlan? lastOutputFormatPlan;
+
+  @override
   Future<List<Uac2DeviceInfo>> listDevices({bool refresh = false}) async {
     freshQueries.add(refresh);
     return attached ? [candidate] : [];
@@ -200,6 +203,9 @@ class _Usb extends Fake implements Uac2Service {
     required Uac2AudioFormat format,
     Set<int> disallowedSampleRates = const <int>{},
     ({Uac2DeviceInfo device, bool Function() isCurrent})? reconnect,
+    DirectUsbOutputStrategy? outputStrategy,
+    Uac2AudioFormat? customFormat,
+    bool fixedSampleRate = false,
   }) async {
     if (reconnect == null || !reconnect.isCurrent()) return false;
     activations++;
@@ -714,6 +720,26 @@ void main() {
     });
 
     test(
+      'unsupported multichannel DSD keeps Direct USB selected for the next track',
+      () async {
+        session.initializedModeNotifier.value =
+            AudioEngineType.usbDacExperimental;
+        final handled = await player.handleDirectUsbStartupRefusalForTesting(
+          StateError(
+            'USB DSD output refused (no managed fallback): '
+            'No isochronous OUT endpoint can carry 176400 Hz / 24-bit / 6 ch',
+          ),
+          song: _song,
+        );
+        expect(handled, isFalse);
+        expect(session.selectedMode, AudioEngineType.usbDacExperimental);
+        expect(session.initializedMode, AudioEngineType.usbDacExperimental);
+        expect(usb.runtimeReleases, 0);
+        expect(playback.starts, isEmpty);
+      },
+    );
+
+    test(
       'detach invalidates an attach still waiting in the playback queue',
       () async {
         player.isPlayingNotifier.value = true;
@@ -793,6 +819,7 @@ void main() {
       expect(player.currentSongNotifier.value, isNull);
 
       usb.permission!.complete(); // Accept Android's exclusive USB prompt.
+      await tester.tap(find.text('Direct USB bit-perfect'));
       await tester.pumpAndSettle();
 
       expect(player.currentVolume, 0.4);
@@ -1549,7 +1576,7 @@ void main() {
       await player.refreshAudioOutputDiagnosticsForTesting();
       final diagnostics = player.audioOutputDiagnosticsNotifier.value!;
       expect(diagnostics.trackSampleRate, 44100);
-      expect(diagnostics.requestedOutputSampleRate, 48000);
+      expect(diagnostics.requestedOutputSampleRate, 44100);
       expect(diagnostics.reportedOutputSampleRate, 48000);
       expect(diagnostics.resamplerActive, isTrue);
       expect(diagnostics.passthroughAllowed, isFalse);
@@ -1558,6 +1585,82 @@ void main() {
         diagnostics.verificationReason,
         'source was resampled before USB',
       );
+    },
+  );
+
+  test(
+    'fixed USB diagnostics distinguish planned and active formats',
+    () async {
+      const source = Uac2AudioFormat(
+        sampleRate: 44100,
+        bitDepth: 16,
+        channels: 2,
+      );
+      const fixed = Uac2AudioFormat(
+        sampleRate: 192000,
+        bitDepth: 24,
+        channels: 2,
+      );
+      final usb = _Usb()
+        ..lastOutputFormatPlan = const DirectUsbOutputFormatPlan(
+          strategy: DirectUsbOutputStrategy.custom,
+          sourceFormat: source,
+          requestedFormat: fixed,
+          outputFormat: fixed,
+          fixedSampleRate: true,
+        );
+      final player = _player(AudioEngineType.usbDacExperimental, usb);
+      player.currentSongNotifier.value = _song;
+      final usbState = <String, Object>{
+        'requested_playback_sample_rate': source.sampleRate,
+        'requested_playback_bit_depth': source.bitDepth,
+        'playback_format_sample_rate': source.sampleRate,
+        'playback_format_bit_depth': source.bitDepth,
+        'clock_reported_sample_rate': source.sampleRate,
+        'clock_verification_passed': true,
+        'requested_playback_format_pinned': false,
+        'resampling_active': false,
+      };
+      final rustState = <String, Object>{
+        'engine': {
+          'direct_usb_active': true,
+          'output_strategy': 'usb_direct',
+          'resampler_active': true,
+        },
+        'direct_usb': usbState,
+        'direct_usb_pcm_dsp_active': false,
+      };
+      usb.playbackDebugState = {'rustAudioState': rustState};
+
+      await player.refreshAudioOutputDiagnosticsForTesting();
+      var diagnostics = player.audioOutputDiagnosticsNotifier.value!;
+      expect(diagnostics.requestedOutputSampleRate, fixed.sampleRate);
+      expect(diagnostics.requestedOutputBitDepth, fixed.bitDepth);
+      expect(diagnostics.negotiatedOutputSampleRate, source.sampleRate);
+      expect(diagnostics.reportedOutputSampleRate, source.sampleRate);
+      expect(diagnostics.outputFormatPinned, isFalse);
+      expect(diagnostics.formatFallbackReason, contains('fixed PCM format'));
+      expect(diagnostics.resamplerActive, isFalse);
+      expect(diagnostics.dspActive, isFalse);
+
+      usbState.addAll({
+        'requested_playback_sample_rate': fixed.sampleRate,
+        'requested_playback_bit_depth': fixed.bitDepth,
+        'playback_format_sample_rate': fixed.sampleRate,
+        'playback_format_bit_depth': fixed.bitDepth,
+        'clock_reported_sample_rate': fixed.sampleRate,
+        'requested_playback_format_pinned': true,
+        'resampling_active': true,
+      });
+      rustState['direct_usb_pcm_dsp_active'] = true;
+      await player.refreshAudioOutputDiagnosticsForTesting();
+      diagnostics = player.audioOutputDiagnosticsNotifier.value!;
+      expect(diagnostics.negotiatedOutputSampleRate, fixed.sampleRate);
+      expect(diagnostics.reportedOutputSampleRate, fixed.sampleRate);
+      expect(diagnostics.outputFormatPinned, isTrue);
+      expect(diagnostics.formatFallbackReason, isNull);
+      expect(diagnostics.resamplerActive, isTrue);
+      expect(diagnostics.dspActive, isTrue);
     },
   );
 

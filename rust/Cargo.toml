@@ -94,6 +94,11 @@ hound = "3.5"
 # Optimize release builds for size/code layout. Do not set `strip` here:
 # Android's packaging step strips the library, so keep the unstripped Rust
 # build output for native crash symbolication (see docs/RELEASING.md).
+[patch.crates-io]
+# Local patch adds Android 17 LE Audio device types (BLE hearing aid / central)
+# so output selection does not fall back to the built-in speaker.
+oboe = { path = "vendor/oboe" }
+
 [profile.release]
 lto = "thin"
 codegen-units = 1

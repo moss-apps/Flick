@@ -7,9 +7,12 @@ import 'package:flick/services/uac2_service.dart';
 import 'package:flick/core/utils/dev_log.dart';
 import 'package:flick/src/rust/audio/engine.dart' show AudioApiPreference;
 
-enum Uac2FormatPreference { highestQuality, compatibility, custom }
+enum Uac2FormatPreference { source, highestQuality, compatibility, custom }
 
 enum AudioEnginePreference { exoPlayer, rustOboe, isochronousUsb }
+
+/// Output mode remembered per USB DAC from the connection prompt.
+enum UsbDacOutputMode { androidShared, directUsbDsp, directUsbBitPerfect }
 
 enum UsbVolumeAuthority { hardware, software }
 
@@ -57,6 +60,7 @@ class Uac2PreferencesService {
   static const _keyUsbSoftwareVolume = 'uac2_usb_software_volume';
   static const _keyUsbDeviceVolumes = 'uac2_usb_device_volumes';
   static const _keyUsbDeviceVolumeAuthorities = 'uac2_usb_device_volume_authorities';
+  static const _keyUsbDeviceOutputModes = 'uac2_usb_device_output_modes';
 
   /// Safe first-use level for a USB DAC that has never had a level saved.
   static const double defaultUsbDacVolume = 0.40;
@@ -964,6 +968,57 @@ class Uac2PreferencesService {
     }
   }
 
+  Map<String, dynamic> _readUsbDeviceOutputModes(SharedPreferences prefs) {
+    final raw = prefs.getString(_keyUsbDeviceOutputModes);
+    if (raw == null || raw.isEmpty) return <String, dynamic>{};
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is Map) return Map<String, dynamic>.from(decoded);
+    } catch (e) {
+      devLog('Failed to decode USB DAC output modes: $e');
+    }
+    return <String, dynamic>{};
+  }
+
+  Future<UsbDacOutputMode?> getUsbDacOutputMode(String promptKey) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final value = _readUsbDeviceOutputModes(prefs)[promptKey];
+      if (value is! String) return null;
+      return UsbDacOutputMode.values
+          .where((mode) => mode.name == value)
+          .firstOrNull;
+    } catch (e) {
+      devLog('Failed to load USB DAC output mode: $e');
+      return null;
+    }
+  }
+
+  Future<void> setUsbDacOutputMode(
+    String promptKey,
+    UsbDacOutputMode mode,
+  ) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final modes = _readUsbDeviceOutputModes(prefs);
+      modes[promptKey] = mode.name;
+      await prefs.setString(_keyUsbDeviceOutputModes, jsonEncode(modes));
+    } catch (e) {
+      devLog('Failed to save USB DAC output mode: $e');
+    }
+  }
+
+  Future<void> clearUsbDacOutputMode(String promptKey) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final modes = _readUsbDeviceOutputModes(prefs);
+      if (modes.remove(promptKey) == null) return;
+      await prefs.setString(_keyUsbDeviceOutputModes, jsonEncode(modes));
+    } catch (e) {
+      devLog('Failed to clear USB DAC output mode: $e');
+    }
+  }
+
   Future<bool> getAutoEngageUsbDacEnabled() async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -1001,6 +1056,7 @@ await prefs.remove(_keyAudioEnginePreference);
       await prefs.remove(_keyUsbSoftwareVolume);
       await prefs.remove(_keyUsbDeviceVolumes);
       await prefs.remove(_keyUsbDeviceVolumeAuthorities);
+      await prefs.remove(_keyUsbDeviceOutputModes);
     await prefs.remove(_keyKillIsochronousUsbOnQuit);
     await prefs.remove(_keyGaplessPlaybackEnabled);
     await prefs.remove(_keyDuckOnInterruption);
