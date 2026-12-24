@@ -3797,6 +3797,9 @@ fn open_android_output_stream(
         AudioDeviceType::BluetoothA2DP
             | AudioDeviceType::BluetoothSCO
             | AudioDeviceType::BleBroadcast
+            | AudioDeviceType::BleCentral
+            | AudioDeviceType::BleCentralBroadcast
+            | AudioDeviceType::BleHearingAid
             | AudioDeviceType::BleHeadset
             | AudioDeviceType::BleSpeaker
             | AudioDeviceType::HearingAid
@@ -4237,6 +4240,9 @@ fn android_output_device_priority(device_type: AudioDeviceType) -> u8 {
         AudioDeviceType::BluetoothA2DP
         | AudioDeviceType::BluetoothSCO
         | AudioDeviceType::BleBroadcast
+        | AudioDeviceType::BleCentral
+        | AudioDeviceType::BleCentralBroadcast
+        | AudioDeviceType::BleHearingAid
         | AudioDeviceType::BleHeadset
         | AudioDeviceType::BleSpeaker
         | AudioDeviceType::HearingAid => 2,

@@ -53,6 +53,9 @@ fn output_device_priority(device_type: oboe::AudioDeviceType) -> u8 {
         oboe::AudioDeviceType::BluetoothA2DP
         | oboe::AudioDeviceType::BluetoothSCO
         | oboe::AudioDeviceType::BleBroadcast
+        | oboe::AudioDeviceType::BleCentral
+        | oboe::AudioDeviceType::BleCentralBroadcast
+        | oboe::AudioDeviceType::BleHearingAid
         | oboe::AudioDeviceType::BleHeadset
         | oboe::AudioDeviceType::BleSpeaker
         | oboe::AudioDeviceType::HearingAid => 2,
