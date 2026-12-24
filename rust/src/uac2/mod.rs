@@ -89,9 +89,15 @@ mod tests;
 
 #[cfg(all(feature = "uac2", target_os = "android"))]
 pub(crate) use android_direct::{
-    capture_usb_idle_resume, forget_usb_idle_resume, has_usb_idle_resume, owns_usb_idle_resume,
-    with_live_usb_idle_resume, with_live_usb_reconnect,
+    android_direct_pcm_passthrough, android_direct_playback_format, capture_usb_idle_resume,
+    forget_usb_idle_resume, has_usb_idle_resume, negotiate_android_direct_output_sample_rate,
+    owns_usb_idle_resume, preview_android_direct_output_sample_rate,
+    set_android_usb_pcm_passthrough, with_live_usb_idle_resume, with_live_usb_reconnect,
 };
+#[cfg(all(feature = "uac2", target_os = "android"))]
+pub use rate_policy::AndroidDirectUsbPlaybackFormat;
+#[cfg(all(feature = "uac2", target_os = "android"))]
+pub(crate) use rate_policy::DirectUsbFormatRequest;
 #[cfg(all(feature = "uac2", target_os = "android"))]
 pub use android_direct::{
     android_app_router_status_json, is_android_app_router_active, push_android_app_router_pcm,
@@ -104,11 +110,11 @@ pub use android_direct::{
     android_direct_set_hardware_volume,
     android_direct_usb_enabled, android_direct_verify_hardware_volume_health, clear_android_usb_device,
     create_android_usb_backend, force_release_usb_session, is_usb_session_active,
-    mark_android_usb_fallback, negotiate_android_direct_output_sample_rate,
-    register_android_usb_device, set_android_direct_usb_enabled, set_android_usb_dop_mode,
-    set_android_usb_dsd_native_mode, set_android_usb_lock_enabled, set_android_usb_playback_format,
+    mark_android_usb_fallback, register_android_usb_device, set_android_direct_usb_enabled,
+    set_android_usb_lock_enabled, set_android_usb_playback_format,
+    set_android_usb_playback_format_pinned,
     validate_android_direct_request, wait_for_android_usb_session_stop, AndroidDirectUsbBackend,
-    AndroidDirectUsbDebugState, AndroidDirectUsbDevice, AndroidDirectUsbPlaybackFormat,
+    AndroidDirectUsbDebugState, AndroidDirectUsbDevice,
 };
 #[cfg(feature = "uac2")]
 pub use audio_format::{

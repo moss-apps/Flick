@@ -20,6 +20,9 @@ use crate::uac2::payload_audit_latch::PayloadAuditLatch;
 use crate::uac2::pcm_wire::{
     apply_gain_and_quantize, encode_usb_pcm_slots, linear_pcm_i32_to_i16, DsdTransportMode,
 };
+use crate::uac2::rate_policy::{
+    AndroidDirectUsbPlaybackFormat, DirectUsbFormatRequest, DirectUsbPcmPreference,
+};
 use crate::uac2::volume_control::{
     parse_uac2_volume_ranges, quantize_slider_volume, quantize_volume, read_hardware_volume_snapshot,
     volume_bounds, volume_slider_floor, AudioControlProtocol, HardwareVolumeSnapshot, VolumeRange,
@@ -119,6 +122,7 @@ const ANDROID_USB_CLOCK_SETTLE_DELAY_MS_DEFAULT: u64 = 20;
 const ANDROID_USB_FEEDBACK_TIMEOUT_MS: u32 = 50;
 const ANDROID_USB_FEEDBACK_POLL_WINDOW_MS: u32 = 16;
 const ANDROID_USB_FEEDBACK_STALE_WARN_MS: u64 = 500;
+const ANDROID_USB_FEEDBACK_REJECTION_LIMIT: u64 = 3;
 const ANDROID_USB_PAYLOAD_FLICKER_GRACE_MS: u64 = 1500;
 const ANDROID_USB_LOUD_RENDER_LOG_THRESHOLD: f32 = 0.1;
 const ANDROID_USB_LOUD_TRANSFER_LOG_INTERVAL: u64 = 32;
@@ -438,19 +442,6 @@ impl FeatureUnitControl for AndroidDirectUsbDevice {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct AndroidDirectUsbPlaybackFormat {
-    pub sample_rate: u32,
-    pub bit_depth: u8,
-    pub channels: u16,
-    pub is_dop: bool,
-    pub dsd_transport: DsdTransportMode,
-    /// DSD 1-bit sample rate (e.g. 2_822_400 for DSD64). Set only when
-    /// dsd_transport == Native. The wire rate is computed as
-    /// `dsd_bit_rate / (8 * subslot_size)` after the alt-setting is chosen.
-    pub dsd_bit_rate: u32,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum DacMode {
     FullControl,
     FixedClock,
@@ -490,6 +481,7 @@ pub struct AndroidDirectUsbDebugState {
     pub requested_playback_sample_rate: Option<u32>,
     pub requested_playback_bit_depth: Option<u8>,
     pub requested_playback_channels: Option<u16>,
+    pub requested_playback_format_pinned: bool,
     pub device_name: Option<String>,
     pub product_name: Option<String>,
     pub playback_format_sample_rate: Option<u32>,
@@ -584,6 +576,8 @@ struct AndroidDirectUsbState {
     device: AndroidDirectUsbDevice,
     requested_playback_format: Option<AndroidDirectUsbPlaybackFormat>,
     playback_format: Option<AndroidDirectUsbPlaybackFormat>,
+    pcm_preference: DirectUsbPcmPreference,
+    pcm_passthrough: bool,
     lock_requested: bool,
     stream_active: bool,
     active_transport: Option<AndroidDirectUsbActiveTransport>,
@@ -767,6 +761,9 @@ struct AndroidDirectUsbRuntimeStats {
     data_urb_timeouts: AtomicU64,
     /// Remains set for this stream after a loss, timeout or fatal error.
     transport_unverified: AtomicBool,
+    /// Live feedback health: set while asynchronous feedback is absent, stale
+    /// or persistently rejected, cleared again by a valid accepted report.
+    feedback_unverified: AtomicBool,
     completed_transfers: AtomicU64,
     last_transfer_turnaround_us: AtomicU64,
     max_transfer_turnaround_us: AtomicU64,
@@ -1382,6 +1379,7 @@ struct FeedbackCounters {
     timeouts: u64,
     errors: u64,
     rejected: u64,
+    consecutive_rejected: u64,
     last_report_at: Option<Instant>,
     last_frames_per_packet: Option<f64>,
     last_estimated_sample_rate: Option<f64>,
@@ -1409,6 +1407,7 @@ fn pump_feedback_transfer(
                     {
                         if scheduler.update_feedback_frames_per_packet(frames_per_packet) {
                             counters.reports = counters.reports.saturating_add(1);
+                            counters.consecutive_rejected = 0;
                             counters.last_report_at = Some(completed_at);
                             counters.last_frames_per_packet = Some(frames_per_packet);
                             counters.last_estimated_sample_rate = Some(estimated_sample_rate);
@@ -1426,6 +1425,8 @@ fn pump_feedback_transfer(
                             }
                         } else {
                             counters.rejected = counters.rejected.saturating_add(1);
+                            counters.consecutive_rejected =
+                                counters.consecutive_rejected.saturating_add(1);
                             if counters.rejected <= 4 || counters.rejected % 64 == 0 {
                                 dev_eprintln!(
                                     "[USB] Feedback endpoint 0x{:02x} rejected implausible framesPerPacket={:.4} (nominal dataService={}us)",
@@ -1437,6 +1438,8 @@ fn pump_feedback_transfer(
                         }
                     } else {
                         counters.rejected = counters.rejected.saturating_add(1);
+                        counters.consecutive_rejected =
+                            counters.consecutive_rejected.saturating_add(1);
                         if counters.rejected <= 4 || counters.rejected % 64 == 0 {
                             dev_eprintln!(
                                 "[USB] Feedback endpoint 0x{:02x} rejected malformed report length={}",
@@ -1512,6 +1515,7 @@ impl AndroidDirectUsbRuntimeStats {
             zero_packets: AtomicU64::new(0),
             data_urb_timeouts: AtomicU64::new(0),
             transport_unverified: AtomicBool::new(false),
+            feedback_unverified: AtomicBool::new(false),
             completed_transfers: AtomicU64::new(0),
             last_transfer_turnaround_us: AtomicU64::new(0),
             max_transfer_turnaround_us: AtomicU64::new(0),
@@ -1524,6 +1528,12 @@ impl AndroidDirectUsbRuntimeStats {
 
     fn transport_unverified(&self) -> bool {
         self.transport_unverified.load(Ordering::Acquire)
+            || self.feedback_unverified.load(Ordering::Acquire)
+    }
+
+    fn set_feedback_timing_unverified(&self, unverified: bool) {
+        self.feedback_unverified
+            .store(unverified, Ordering::Release);
     }
 
     fn buffer_fill_ms(&self) -> u32 {
@@ -1693,6 +1703,36 @@ fn effective_ring_rate(playback_format: &AndroidDirectUsbPlaybackFormat) -> u32 
     } else {
         playback_format.sample_rate
     }
+}
+
+/// Native DSD clocks and isochronous packet sizes count wire frames, not DSD
+/// data bytes. One wire frame carries one subslot byte per channel.
+fn native_dsd_wire_rate(dsd_bit_rate: u32, subslot_size: u8) -> Option<u32> {
+    if !matches!(subslot_size, 1 | 2 | 4) || dsd_bit_rate == 0 {
+        return None;
+    }
+    let wire_rate = dsd_bit_rate / (8 * u32::from(subslot_size));
+    (wire_rate > 0).then_some(wire_rate)
+}
+
+fn feedback_timing_unverified(
+    expected: bool,
+    consecutive_rejected: u64,
+    reports: u64,
+    feedback_age: Option<Duration>,
+    stream_age: Duration,
+) -> bool {
+    if !expected {
+        return false;
+    }
+    if consecutive_rejected >= ANDROID_USB_FEEDBACK_REJECTION_LIMIT {
+        return true;
+    }
+    let stale_after = Duration::from_millis(ANDROID_USB_FEEDBACK_STALE_WARN_MS);
+    if reports == 0 {
+        return stream_age >= stale_after;
+    }
+    feedback_age.is_none_or(|age| age >= stale_after)
 }
 
 pub struct AndroidDirectUsbBackend {
@@ -2240,6 +2280,8 @@ pub fn register_android_usb_device(device: AndroidDirectUsbDevice) -> Result<(),
         device,
         requested_playback_format: None,
         playback_format: None,
+        pcm_preference: DirectUsbPcmPreference::default(),
+        pcm_passthrough: false,
         lock_requested: true,
         stream_active: false,
         active_transport: None,
@@ -2309,6 +2351,13 @@ pub fn android_direct_queue_hardware_volume_restore(
 pub fn set_android_usb_playback_format(
     playback_format: Option<AndroidDirectUsbPlaybackFormat>,
 ) -> Result<(), String> {
+    set_android_usb_playback_format_pinned(playback_format, false)
+}
+
+pub fn set_android_usb_playback_format_pinned(
+    playback_format: Option<AndroidDirectUsbPlaybackFormat>,
+    pinned: bool,
+) -> Result<(), String> {
     let mut guard = DIRECT_USB_STATE.lock();
     let Some(state) = guard.as_mut() else {
         return if playback_format.is_some() {
@@ -2318,19 +2367,11 @@ pub fn set_android_usb_playback_format(
         };
     };
 
-    let sanitized = playback_format.map(|format| {
-        let format = sanitize_android_usb_playback_format(format);
-        match state.dac_clock_policy {
-            DacClockPolicy::Force48kHzOnly => {}
-            DacClockPolicy::RequireVerifiedRate | DacClockPolicy::AllowUnverified => {}
-        }
-        format
-    });
-
-    if USB_SESSION_ACTIVE.load(Ordering::SeqCst)
-        && state.playback_format == sanitized
-        && state.requested_playback_format == sanitized
-    {
+    let sanitized = playback_format.map(sanitize_android_usb_playback_format);
+    let unchanged = state.requested_playback_format.zip(sanitized)
+        .is_some_and(|(current, requested)| current.matches_request(requested));
+    state.pcm_preference.update(sanitized, pinned);
+    if state.stream_active && unchanged {
         dev_eprintln!(
             "[USB] Keeping active direct USB verification state for unchanged playback format"
         );
@@ -2354,86 +2395,26 @@ pub fn set_android_usb_playback_format(
     Ok(())
 }
 
-pub fn set_android_usb_dop_mode(
-    is_dop: bool,
-    carrier_rate: u32,
-    bit_depth: u8,
-) -> Result<(), String> {
+/// Retain the user's USB processing mode through backend recreation. Return
+/// whether a direct DAC is registered to receive this policy.
+pub(crate) fn set_android_usb_pcm_passthrough(passthrough: bool) -> bool {
+    if !android_direct_usb_enabled() {
+        return false;
+    }
     let mut guard = DIRECT_USB_STATE.lock();
     let Some(state) = guard.as_mut() else {
-        return Err("No Android direct USB DAC is registered".to_string());
+        return false;
     };
-
-    let current = state
-        .playback_format
-        .unwrap_or(AndroidDirectUsbPlaybackFormat {
-            sample_rate: carrier_rate,
-            bit_depth,
-            channels: 2,
-            is_dop: false,
-            dsd_transport: DsdTransportMode::None,
-            dsd_bit_rate: 0,
-        });
-
-    let transport = if is_dop {
-        DsdTransportMode::DoP
-    } else {
-        DsdTransportMode::None
-    };
-    let dop_format = AndroidDirectUsbPlaybackFormat {
-        sample_rate: carrier_rate,
-        bit_depth: if is_dop { bit_depth } else { current.bit_depth },
-        channels: current.channels,
-        is_dop,
-        dsd_transport: transport,
-        dsd_bit_rate: 0,
-    };
-    let sanitized = sanitize_android_usb_playback_format(dop_format);
-
-    state.playback_format = Some(sanitized);
-    state.requested_playback_format = Some(sanitized);
-    state.clock_status = None;
-    state.clock_control_attempted = false;
-    state.clock_control_succeeded = false;
-    state.clock_verification_passed = false;
-    Ok(())
+    state.pcm_passthrough = passthrough;
+    true
 }
 
-pub fn set_android_usb_dsd_native_mode(dsd_bit_rate: u32) -> Result<(), String> {
-    let mut guard = DIRECT_USB_STATE.lock();
-    let Some(state) = guard.as_mut() else {
-        return Err("No Android direct USB DAC is registered".to_string());
-    };
+pub(crate) fn android_direct_pcm_passthrough() -> bool {
+    DIRECT_USB_STATE.lock().as_ref().is_some_and(|state| state.pcm_passthrough)
+}
 
-    let wire_rate = dsd_bit_rate / (8 * 4); // DSD_U32 default wire rate
-    let current = state
-        .playback_format
-        .unwrap_or(AndroidDirectUsbPlaybackFormat {
-            sample_rate: wire_rate,
-            bit_depth: 1,
-            channels: 2,
-            is_dop: false,
-            dsd_transport: DsdTransportMode::None,
-            dsd_bit_rate: 0,
-        });
-
-    let native_format = AndroidDirectUsbPlaybackFormat {
-        sample_rate: wire_rate,
-        bit_depth: 1,
-        channels: current.channels,
-        is_dop: false,
-        dsd_transport: DsdTransportMode::Native,
-        dsd_bit_rate,
-    };
-    let sanitized = sanitize_android_usb_playback_format(native_format);
-
-    state.playback_format = Some(sanitized);
-    state.requested_playback_format = Some(sanitized);
-    state.clock_status = None;
-    state.clock_control_attempted = false;
-    state.clock_control_succeeded = false;
-    state.clock_verification_passed = false;
-    Ok(())
+pub(crate) fn android_direct_playback_format() -> Option<AndroidDirectUsbPlaybackFormat> {
+    DIRECT_USB_STATE.lock().as_ref()?.playback_format
 }
 
 pub fn set_android_usb_lock_enabled(enabled: bool) -> Result<(), String> {
@@ -2504,7 +2485,7 @@ pub fn android_direct_output_signature(preferred_sample_rate: Option<u32>) -> Op
     // signature over this — the engine will re-negotiate the clock during
     // stream setup. If we return None here, the engine falls back to the
     // android-shared path and audio goes to the wrong output.
-    if preferred_sample_rate != Some(playback_format.sample_rate) {
+    let effective_rate = if preferred_sample_rate != Some(playback_format.sample_rate) {
         let skip_clock_validation = crate::uac2::quirk::QUIRK_DATABASE.has_quirk(
             state.device.vendor_id,
             state.device.product_id,
@@ -2514,26 +2495,24 @@ pub fn android_direct_output_signature(preferred_sample_rate: Option<u32>) -> Op
         if !skip_clock_validation {
             return None;
         }
-        // Use the preferred rate in the signature so the engine gets recreated
-        // at the correct rate, and update the stored format to match.
-        let effective_rate = preferred_sample_rate.unwrap_or(playback_format.sample_rate);
-        return Some(format!(
-            "android-uac2:{}:{}:{}:{}:{}",
-            state.device.fd,
-            effective_rate,
-            playback_format.bit_depth,
-            playback_format.channels,
-            state.device.device_name.as_deref().unwrap_or("usb"),
-        ));
-    }
+        preferred_sample_rate.unwrap_or(playback_format.sample_rate)
+    } else {
+        playback_format.sample_rate
+    };
+    let transport = match playback_format.dsd_transport {
+        DsdTransportMode::None => String::new(),
+        DsdTransportMode::DoP => ":dsd-dop".to_string(),
+        DsdTransportMode::Native => format!(":dsd-native:{}", playback_format.dsd_bit_rate),
+    };
 
     Some(format!(
-        "android-uac2:{}:{}:{}:{}:{}",
+        "android-uac2:{}:{}:{}:{}:{}{}",
         state.device.fd,
-        playback_format.sample_rate,
+        effective_rate,
         playback_format.bit_depth,
         playback_format.channels,
         state.device.device_name.as_deref().unwrap_or("usb"),
+        transport,
     ))
 }
 
@@ -2656,6 +2635,7 @@ pub fn android_direct_debug_state() -> AndroidDirectUsbDebugState {
         requested_playback_channels: state
             .requested_playback_format
             .map(|format| format.channels),
+        requested_playback_format_pinned: state.pcm_preference.is_pinned_for(state.requested_playback_format),
         device_name: state.device.device_name,
         product_name: Some(state.device.product_name),
         playback_format_sample_rate: state.playback_format.map(|format| format.sample_rate),
@@ -2699,10 +2679,9 @@ pub fn android_direct_debug_state() -> AndroidDirectUsbDebugState {
             DacMode::FixedClock => "fixedClock".to_string(),
             DacMode::AdaptiveStreaming => "adaptiveStreaming".to_string(),
         }),
-        resampling_active: state
-            .requested_playback_format
-            .zip(state.playback_format)
-            .is_some_and(|(requested, effective)| requested.sample_rate != effective.sample_rate),
+        resampling_active: state.stream_active
+            && state.playback_format.is_some_and(AndroidDirectUsbPlaybackFormat::is_pcm)
+            && PCM_SOURCE_RESAMPLED.load(Ordering::Acquire),
         last_error: state.last_error,
         direct_mode_refusal_reason: state.direct_mode_refusal_reason,
         usb_stream_stable: state.usb_stream_stable && !transport_unverified,
@@ -2806,7 +2785,53 @@ pub fn android_direct_preferred_sample_rate(preferred_sample_rate: Option<u32>) 
         .or(preferred_sample_rate)
 }
 
-pub fn negotiate_android_direct_output_sample_rate(
+fn active_effective_format(
+    state: &AndroidDirectUsbState,
+    requested: AndroidDirectUsbPlaybackFormat,
+) -> AndroidDirectUsbPlaybackFormat {
+    let Some(active) = state.playback_format else {
+        return requested;
+    };
+    if active.matches_request(requested) {
+        return active;
+    }
+    // Retain the verified PCM fallback for an unchanged request, or when
+    // the active stream's only difference is an unsupported PCM rate.
+    let rate_only = active.is_pcm() && requested.is_pcm()
+        && active == AndroidDirectUsbPlaybackFormat { sample_rate: active.sample_rate, ..requested };
+    let same_request = state.requested_playback_format == Some(requested);
+    let unsupported = state.capability_model.as_ref().is_some_and(|model| {
+        !model.alt_settings.is_empty() && !capability_model_supports_playback_format(model, requested)
+    });
+    if rate_only && (same_request || unsupported) {
+        active
+    } else {
+        requested
+    }
+}
+
+/// Queue planning must not change the current wire or its verification state.
+pub(crate) fn preview_android_direct_output_sample_rate(
+    request: DirectUsbFormatRequest,
+    preferred_sample_rate: Option<u32>,
+) -> Option<u32> {
+    if !android_direct_usb_enabled() {
+        return preferred_sample_rate;
+    }
+    let guard = DIRECT_USB_STATE.lock();
+    let Some(state) = guard.as_ref() else {
+        return preferred_sample_rate;
+    };
+    let requested = state.pcm_preference.resolve(
+        request,
+        state.requested_playback_format.or(state.playback_format),
+        preferred_sample_rate,
+    )?;
+    Some(active_effective_format(state, requested).sample_rate)
+}
+
+pub(crate) fn negotiate_android_direct_output_sample_rate(
+    request: DirectUsbFormatRequest,
     preferred_sample_rate: Option<u32>,
 ) -> Result<Option<u32>, String> {
     if !android_direct_usb_enabled() {
@@ -2822,74 +2847,39 @@ pub fn negotiate_android_direct_output_sample_rate(
         let Some(state) = guard.as_mut() else {
             return Ok(preferred_sample_rate);
         };
-        let Some(mut requested_format) = state.requested_playback_format.or(state.playback_format)
-        else {
+        let Some(requested_format) = state.pcm_preference.resolve(
+            request,
+            state.requested_playback_format.or(state.playback_format),
+            preferred_sample_rate,
+        ) else {
             return Ok(preferred_sample_rate);
         };
-        if let Some(rate) = preferred_sample_rate {
-            requested_format.sample_rate = rate.max(8_000);
-            // A caller-supplied rate is a PCM request: don't inherit DSD
-            // transport flags or the engine keeps claiming the DSD alt
-            // setting. DSD modes re-stamp these at engine create.
-            if requested_format.is_dop || requested_format.dsd_transport != DsdTransportMode::None
-            {
-                requested_format.is_dop = false;
-                requested_format.dsd_transport = DsdTransportMode::None;
-                requested_format.dsd_bit_rate = 0;
-                if requested_format.bit_depth == 1 {
-                    requested_format.bit_depth = 24;
-                }
-            }
+
+        if let Some(ticket) = crate::api::audio_api::armed_usb_idle_resume() {
+            let idle = state.idle_resume.filter(|idle| idle.ticket == ticket
+                && state.lock_requested
+                && state.playback_format == Some(idle.format)
+                && (idle.format.matches_request(requested_format)
+                    || state.requested_playback_format.is_some_and(|staged| staged.matches_request(requested_format))))
+                .ok_or("USB idle resume no longer matches the expected DAC and format")?;
+            return Ok(Some(idle.format.sample_rate));
         }
 
-        if state.stream_active || USB_SESSION_ACTIVE.load(Ordering::SeqCst) {
-            state.requested_playback_format = Some(requested_format);
-            // The active path used to accept any requested rate and overwrite
-            // the effective wire format. A 44.1 kHz track on a 48 kHz-only DAC
-            // then forced an engine recreate at an unsupported rate and a
-            // silent Android-managed fallback. Only switch the wire format
-            // when the capability model proves the active stream can carry it;
-            // otherwise keep the working rate and let the decoder resample.
-            let requested_supported = state.capability_model.as_ref().map_or(true, |model| {
-                model.alt_settings.is_empty()
-                    || capability_model_supports_playback_format(model, requested_format)
-            });
-            if requested_supported {
-                if state.playback_format.map(|f| f.sample_rate)
-                    != Some(requested_format.sample_rate)
-                {
-                    state.playback_format = Some(requested_format);
-                }
-                return Ok(Some(requested_format.sample_rate));
-            }
-            // Only a PCM sample-rate change may keep the existing wire format.
-            // Bit-depth/channel/DSD changes must go through the normal engine
-            // recreate path instead of silently leaving a mismatched stream.
-            let rate_only_change = !requested_format.is_dop
-                && requested_format.dsd_transport == DsdTransportMode::None
-                && state.playback_format.is_some_and(|current| {
-                    !current.is_dop
-                        && current.dsd_transport == DsdTransportMode::None
-                        && current.bit_depth == requested_format.bit_depth
-                        && current.channels == requested_format.channels
-                        && current.sample_rate != requested_format.sample_rate
-                });
-            if rate_only_change {
-                let effective_rate = state
-                    .playback_format
-                    .map(|f| f.sample_rate)
-                    .unwrap_or(requested_format.sample_rate);
+        if state.stream_active || is_usb_session_active() {
+            let effective = active_effective_format(state, requested_format);
+            if effective.is_pcm() && effective.sample_rate != requested_format.sample_rate {
                 log::warn!(
-                    "[USB] Requested {} Hz is not supported by the active direct USB stream; keeping {} Hz wire rate and resampling at the decoder",
-                    requested_format.sample_rate,
-                    effective_rate,
+                    "[USB] Requested {} Hz differs from the negotiated {} Hz PCM wire rate",
+                    requested_format.sample_rate, effective.sample_rate,
                 );
-                return Ok(Some(effective_rate));
             }
-            if state.playback_format.map(|f| f.sample_rate) != Some(requested_format.sample_rate) {
-                state.playback_format = Some(requested_format);
-            }
-            return Ok(Some(requested_format.sample_rate));
+            state.requested_playback_format = Some(if effective.matches_request(requested_format) {
+                effective
+            } else {
+                requested_format
+            });
+            state.playback_format = Some(effective);
+            return Ok(Some(effective.sample_rate));
         }
 
         state.requested_playback_format = Some(requested_format);
@@ -3005,22 +2995,21 @@ fn negotiate_android_direct_playback_format(
         // byte rate, so normalize to the candidate's actual wire rate before
         // programming the clock. The engine's native path already passes the
         // wire rate and remains unchanged by this calculation.
-        if requested_format.dsd_transport == DsdTransportMode::Native
-            && requested_format.dsd_bit_rate > 0
-            && candidate.subslot_size > 0
-        {
-            let wire_rate =
-                requested_format.dsd_bit_rate / (8 * u32::from(candidate.subslot_size));
-            if wire_rate > 0 && requested_format.sample_rate != wire_rate {
-                dev_eprintln!(
-                    "[USB] native DSD prewarm normalized rate {} Hz -> wire rate {} Hz \
-                     (bit_rate={}, subslot={})",
-                    requested_format.sample_rate,
-                    wire_rate,
-                    requested_format.dsd_bit_rate,
-                    candidate.subslot_size,
-                );
-                requested_format.sample_rate = wire_rate;
+        if requested_format.dsd_transport == DsdTransportMode::Native {
+            if let Some(wire_rate) =
+                native_dsd_wire_rate(requested_format.dsd_bit_rate, candidate.subslot_size)
+            {
+                if requested_format.sample_rate != wire_rate {
+                    dev_eprintln!(
+                        "[USB] native DSD prewarm normalized rate {} Hz -> wire rate {} Hz \
+                         (bit_rate={}, subslot={})",
+                        requested_format.sample_rate,
+                        wire_rate,
+                        requested_format.dsd_bit_rate,
+                        candidate.subslot_size,
+                    );
+                    requested_format.sample_rate = wire_rate;
+                }
             }
         }
 
@@ -3278,6 +3267,9 @@ fn choose_adaptive_sample_rate(
     speed: Speed,
     requested_format: AndroidDirectUsbPlaybackFormat,
 ) -> Result<Option<u32>, String> {
+    if !requested_format.is_pcm() {
+        return Ok(None);
+    }
     let has_rate_evidence = current_rate.is_some()
         || supported_ranges.is_some_and(|ranges| !ranges.is_empty())
         || capability_model
@@ -3352,7 +3344,7 @@ fn sanitize_android_usb_playback_format(
             _ => 24,
         }
     } else if playback_format.dsd_transport == DsdTransportMode::Native {
-        playback_format.bit_depth
+        1
     } else {
         match playback_format.bit_depth {
             16 | 24 | 32 => playback_format.bit_depth,
@@ -5182,15 +5174,15 @@ fn create_android_usb_backend_inner(
     if playback_format.dsd_transport == DsdTransportMode::Native {
         // Native DSD clock frames contain subslot_size bytes per channel.
         // The producer still supplies interleaved byte-rate samples.
-        if !matches!(candidate.subslot_size, 1 | 2 | 4)
-            || playback_format.dsd_bit_rate == 0 {
+        let Some(wire_rate) =
+            native_dsd_wire_rate(playback_format.dsd_bit_rate, candidate.subslot_size)
+        else {
             let error = "USB native DSD refused: invalid subslot or source bit rate".to_string();
             set_last_error(Some(error.clone()));
             set_direct_mode_refusal_reason(Some(error.clone()));
             cleanup_claimed_handle(claimed_handle, None, lock_requested);
             return Err(error);
-        }
-        let wire_rate = playback_format.dsd_bit_rate / (8 * u32::from(candidate.subslot_size));
+        };
         playback_format.sample_rate = wire_rate;
         requested_playback_format.sample_rate = wire_rate;
         if let Some(current) = DIRECT_USB_STATE.lock().as_mut() {
@@ -6298,6 +6290,7 @@ fn create_android_usb_backend_inner(
                     claimed_handle,
                     candidate,
                     state,
+                    playback_format,
                     event_tx,
                     usb_buffer,
                     usb_stats,
@@ -7361,10 +7354,12 @@ fn log_iso_timeout_snapshot(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn run_usb_output_loop(
     claimed_handle: AndroidDirectUsbClaimedHandle,
     candidate: AndroidIsoStreamCandidate,
     state: AndroidDirectUsbState,
+    playback_format: AndroidDirectUsbPlaybackFormat,
     event_tx: Sender<AudioEvent>,
     pcm_buffer: Arc<Mutex<AndroidDirectUsbPcmRingBuffer>>,
     runtime_stats: Arc<AndroidDirectUsbRuntimeStats>,
@@ -7377,7 +7372,6 @@ fn run_usb_output_loop(
         handle,
         claimed_interfaces,
     } = claimed_handle;
-    let playback_format = state.playback_format.unwrap();
     USB_DSD_PAYLOAD_LATCH.lock().reset();
     USB_PCM_PAYLOAD_LATCH.lock().reset();
     reset_pcm_carrier_state();
@@ -7479,6 +7473,9 @@ fn run_usb_output_loop(
             bus_cushion_ms,
         );
     }
+    let feedback_timing_expected =
+        candidate.sync_type == SyncType::Asynchronous && feedback_endpoint.is_some();
+    let mut feedback_rejection_warned = false;
     runtime_stats
         .transfer_queue_depth
         .store(transfer_slot_count, Ordering::Relaxed);
@@ -7703,6 +7700,29 @@ fn run_usb_output_loop(
                 &mut feedback_counters,
                 &stop,
             );
+        }
+        let feedback_timing_bad = feedback_timing_unverified(
+            feedback_timing_expected,
+            feedback_counters.consecutive_rejected,
+            feedback_counters.reports,
+            feedback_counters
+                .last_report_at
+                .map(|reported_at| reported_at.elapsed()),
+            stream_started_at.elapsed(),
+        );
+        runtime_stats.set_feedback_timing_unverified(feedback_timing_bad);
+        if feedback_timing_expected
+            && feedback_counters.consecutive_rejected >= ANDROID_USB_FEEDBACK_REJECTION_LIMIT
+        {
+            if !feedback_rejection_warned {
+                dev_eprintln!(
+                    "[USB] Feedback timing unverified: {} consecutive reports rejected; packet timing remains unverified until a valid report arrives",
+                    feedback_counters.consecutive_rejected,
+                );
+                feedback_rejection_warned = true;
+            }
+        } else if feedback_counters.consecutive_rejected == 0 {
+            feedback_rejection_warned = false;
         }
 
         ready_completions.clear();
@@ -7952,7 +7972,7 @@ fn run_usb_output_loop(
                     runtime_stats.data_urb_timeouts.load(Ordering::Relaxed),
                     runtime_stats.transport_unverified(),
                 );
-                let feedback_stale = feedback_slot.is_some()
+                let feedback_stale = feedback_timing_expected
                     && if feedback_counters.reports == 0 {
                         stream_started_at.elapsed()
                             >= Duration::from_millis(ANDROID_USB_FEEDBACK_STALE_WARN_MS)
@@ -7981,7 +8001,9 @@ fn run_usb_output_loop(
             let timing_settled = verdict.counts_as_successful_transfer()
                 && !completed_underrun
                 && successful_transfers >= geometry.stable_transfers;
-            set_usb_stream_stable(timing_settled && !loss_tracker.is_latched());
+            set_usb_stream_stable(
+                timing_settled && !loss_tracker.is_latched() && !feedback_timing_bad,
+            );
             if timing_settled && !logged_usb_stabilized {
                 if feedback_slot.is_none() {
                     scheduler.lock_to_nominal_packet_timing();
@@ -10321,6 +10343,53 @@ mod dsd_bitperfect_tests {
     }
 
     #[test]
+    fn native_dsd_wire_rate_scales_with_subslot_size() {
+        assert_eq!(native_dsd_wire_rate(2_822_400, 4), Some(88_200));
+        assert_eq!(native_dsd_wire_rate(5_644_800, 4), Some(176_400));
+        assert_eq!(native_dsd_wire_rate(2_822_400, 2), Some(176_400));
+        assert_eq!(native_dsd_wire_rate(2_822_400, 1), Some(352_800));
+        assert_eq!(native_dsd_wire_rate(2_822_400, 3), None);
+        assert_eq!(native_dsd_wire_rate(0, 4), None);
+        assert_eq!(native_dsd_wire_rate(16, 4), None);
+    }
+
+    #[test]
+    fn native_dsd_wire_rate_scheduler_accepts_feedback_and_schedules_wire_frames() {
+        let geometry = IsoQueueGeometry::for_stream(125, true);
+        let mut dsd64 = IsoPacketScheduler::with_geometry(88_200, 8, 125, geometry);
+        let mut stale_dsd64 = IsoPacketScheduler::with_geometry(352_800, 8, 125, geometry);
+        assert!(!stale_dsd64.update_feedback_frames_per_packet(11.0251));
+        assert!(dsd64.update_feedback_frames_per_packet(11.0251));
+        let mut dsd64_frames = Vec::new();
+        for _ in 0..2 {
+            dsd64_frames.extend(
+                dsd64
+                    .next_transfer_packet_bytes()
+                    .into_iter()
+                    .map(|bytes| bytes / 8),
+            );
+        }
+        assert_eq!(dsd64_frames.len(), geometry.packets_per_transfer * 2);
+        assert_eq!(dsd64_frames[0], 11);
+        assert!(dsd64_frames.contains(&12));
+        assert!(dsd64_frames.iter().all(|frames| matches!(frames, 11 | 12)));
+
+        let mut dsd128 = IsoPacketScheduler::with_geometry(176_400, 8, 125, geometry);
+        let mut stale_dsd128 = IsoPacketScheduler::with_geometry(705_600, 8, 125, geometry);
+        assert!(!stale_dsd128.update_feedback_frames_per_packet(22.0503));
+        assert!(dsd128.update_feedback_frames_per_packet(22.0503));
+        let dsd128_frames: Vec<usize> = dsd128
+            .next_transfer_packet_bytes()
+            .into_iter()
+            .map(|bytes| bytes / 8)
+            .collect();
+        assert_eq!(dsd128_frames.len(), geometry.packets_per_transfer);
+        assert_eq!(dsd128_frames[0], 22);
+        assert!(dsd128_frames.contains(&23));
+        assert!(dsd128_frames.iter().all(|frames| matches!(frames, 22 | 23)));
+    }
+
+    #[test]
     fn feedback_uses_usb_speed_timebase_not_feedback_poll_interval() {
         // UAC2 high-speed feedback is samples per microframe. A report of 44.1
         // at a 125 us data service interval is 352.8 kHz, regardless of whether
@@ -10385,6 +10454,8 @@ mod transport_loss_tests {
             },
             requested_playback_format: Some(pcm_format()),
             playback_format: Some(pcm_format()),
+            pcm_preference: DirectUsbPcmPreference::default(),
+            pcm_passthrough: false,
             lock_requested: true,
             stream_active: true,
             active_transport: None,
@@ -10524,6 +10595,63 @@ mod transport_loss_tests {
         let frames = lost_frame_budget(44_100, ANDROID_USB_MAX_LOST_AUDIO_MS);
         assert_eq!(frames, 4_410);
         assert_eq!(ANDROID_USB_MAX_CONSECUTIVE_LOSSY_URBS, 3);
+    }
+
+    #[test]
+    fn feedback_timing_is_only_unverified_when_expected_and_missing_or_rejected() {
+        let stale = Duration::from_millis(ANDROID_USB_FEEDBACK_STALE_WARN_MS);
+        let fresh = Duration::from_millis(100);
+        assert!(!feedback_timing_unverified(
+            false,
+            99,
+            0,
+            None,
+            Duration::from_secs(10),
+        ));
+        assert!(!feedback_timing_unverified(true, 0, 0, None, fresh));
+        assert!(feedback_timing_unverified(true, 0, 0, None, stale));
+        assert!(!feedback_timing_unverified(
+            true,
+            0,
+            1,
+            Some(fresh),
+            Duration::from_secs(10),
+        ));
+        assert!(feedback_timing_unverified(true, 0, 1, Some(stale), fresh));
+        assert!(feedback_timing_unverified(
+            true,
+            ANDROID_USB_FEEDBACK_REJECTION_LIMIT,
+            4,
+            Some(fresh),
+            fresh,
+        ));
+        assert!(!feedback_timing_unverified(
+            true,
+            ANDROID_USB_FEEDBACK_REJECTION_LIMIT - 1,
+            4,
+            Some(fresh),
+            fresh,
+        ));
+    }
+
+    #[test]
+    fn rejected_feedback_releases_bit_perfect_until_a_valid_report_recovers() {
+        let _guard = PCM_AUDIT_TEST_MUTEX.lock();
+        let stats = new_stream_stats();
+        let state = streaming_state(Arc::clone(&stats));
+        assert!(direct_path_is_bit_perfect(&state));
+
+        stats.set_feedback_timing_unverified(true);
+        assert!(stats.transport_unverified());
+        assert!(!direct_path_is_bit_perfect(&state));
+        assert_eq!(
+            bit_perfect_release_reason(&state),
+            "USB transport interrupted or unverified"
+        );
+
+        stats.set_feedback_timing_unverified(false);
+        assert!(!stats.transport_unverified());
+        assert!(direct_path_is_bit_perfect(&state));
     }
 }
 
