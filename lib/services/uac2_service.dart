@@ -116,6 +116,42 @@ class Uac2AudioFormat {
   String get bitDepthLabel => isDsdStream ? '1-bit (DSD)' : '${bitDepth}bit';
 }
 
+enum DirectUsbOutputStrategy {
+  matchSource,
+  highestQuality,
+  compatibility,
+  custom,
+}
+
+/// Dart-side record of the requested Direct USB format and the format sent
+/// to the engine. The live USB state reports what the DAC accepted.
+class DirectUsbOutputFormatPlan {
+  final DirectUsbOutputStrategy strategy;
+  final Uac2AudioFormat sourceFormat;
+  final Uac2AudioFormat requestedFormat;
+  final Uac2AudioFormat outputFormat;
+  final bool fixedSampleRate;
+  final String? fallbackReason;
+
+  const DirectUsbOutputFormatPlan({
+    required this.strategy,
+    required this.sourceFormat,
+    required this.requestedFormat,
+    required this.outputFormat,
+    required this.fixedSampleRate,
+    this.fallbackReason,
+  });
+}
+
+String describeUac2Format(Uac2AudioFormat format) {
+  final mode = format.isNativeDsd
+      ? 'native DSD'
+      : format.isDop
+      ? 'DoP'
+      : '${format.bitDepth}-bit';
+  return '${format.sampleRate} Hz / $mode / ${format.channels}ch';
+}
+
 class Uac2UsbSampleRateRange {
   final int min;
   final int max;
@@ -433,6 +469,9 @@ class Uac2Service {
   Timer? _androidRouteRefreshDebounceTimer;
 
   Uac2DeviceStatus? get currentDeviceStatus => _currentDeviceStatus;
+
+  DirectUsbOutputFormatPlan? _lastOutputFormatPlan;
+  DirectUsbOutputFormatPlan? get lastOutputFormatPlan => _lastOutputFormatPlan;
 
   /// True once this app has registered and claimed a direct-USB DAC. Android's
   /// audio route stops looking like USB after the force-claim detaches the
@@ -1072,10 +1111,141 @@ class Uac2Service {
     }
   }
 
+  /// Resolves the requested Direct USB format from the user's format strategy
+  /// against the DAC's advertised capabilities. Pure and testable.
+  static DirectUsbOutputFormatPlan resolveAndroidDirectUsbOutputFormat({
+    required Uac2AudioFormat sourceFormat,
+    required DirectUsbOutputStrategy strategy,
+    Uac2AudioFormat? customFormat,
+    Uac2DeviceCapabilities? capabilities,
+    Set<int> disallowedSampleRates = const <int>{},
+  }) {
+    var effectiveStrategy = strategy;
+    var requested = sourceFormat;
+    var fixed = false;
+    String? fallback;
+
+    if (sourceFormat.isDsdStream) {
+      // DSD transport is selected by the DSD output mode, not PCM sample-rate
+      // resampling. Match the DSD format so DSD playback stays intact.
+      effectiveStrategy = DirectUsbOutputStrategy.matchSource;
+    } else if (effectiveStrategy != DirectUsbOutputStrategy.matchSource) {
+      switch (effectiveStrategy) {
+        case DirectUsbOutputStrategy.matchSource:
+          break;
+        case DirectUsbOutputStrategy.highestQuality:
+          final rates =
+              (capabilities?.supportedSampleRates ?? const <int>[])
+                  .where(
+                    (rate) => rate > 0 && !disallowedSampleRates.contains(rate),
+                  )
+                  .toList()
+                ..sort();
+          final depths =
+              (capabilities?.supportedBitDepths ?? const <int>[])
+                  .where((depth) => depth > 0)
+                  .toList()
+                ..sort();
+          final channels =
+              (capabilities?.supportedChannels ?? const <int>[])
+                  .where((value) => value > 0)
+                  .toList()
+                ..sort();
+          if (rates.isEmpty || depths.isEmpty) {
+            effectiveStrategy = DirectUsbOutputStrategy.matchSource;
+            fallback =
+                'DAC capabilities are unavailable; matched the source format instead of pinning a highest-quality format';
+          } else {
+            requested = Uac2AudioFormat(
+              sampleRate: rates.last,
+              bitDepth: depths.last,
+              channels: channels.contains(2)
+                  ? 2
+                  : (channels.isNotEmpty ? channels.first : 2),
+            );
+            fixed = true;
+          }
+        case DirectUsbOutputStrategy.compatibility:
+          requested = const Uac2AudioFormat(
+            sampleRate: 48000,
+            bitDepth: 16,
+            channels: 2,
+          );
+          fixed = true;
+        case DirectUsbOutputStrategy.custom:
+          if (customFormat == null) {
+            requested = const Uac2AudioFormat(
+              sampleRate: 48000,
+              bitDepth: 16,
+              channels: 2,
+            );
+            fallback =
+                'No custom format is saved; using the 48 kHz / 16-bit compatibility format';
+          } else {
+            requested = customFormat;
+          }
+          fixed = true;
+      }
+    }
+
+    final output =
+        chooseAndroidExperimentalUsbOutputFormat(
+          requested,
+          capabilities,
+          disallowedSampleRates: disallowedSampleRates,
+        ) ??
+        requested;
+    final changed =
+        output.sampleRate != requested.sampleRate ||
+        output.bitDepth != requested.bitDepth ||
+        output.channels != requested.channels ||
+        output.isDop != requested.isDop ||
+        output.isNativeDsd != requested.isNativeDsd;
+    if (changed) {
+      final detail = effectiveStrategy == DirectUsbOutputStrategy.matchSource
+          ? 'Source ${describeUac2Format(sourceFormat)} is not supported by this DAC; using ${describeUac2Format(output)}'
+          : 'Requested ${describeUac2Format(requested)} is not supported by this DAC; using ${describeUac2Format(output)}';
+      fallback = fallback == null ? detail : '$fallback; $detail';
+    }
+
+    return DirectUsbOutputFormatPlan(
+      strategy: effectiveStrategy,
+      sourceFormat: sourceFormat,
+      requestedFormat: requested,
+      outputFormat: output,
+      fixedSampleRate: fixed,
+      fallbackReason: fallback,
+    );
+  }
+
+  Future<DirectUsbOutputFormatPlan> resolveAndroidDirectUsbOutputPlan({
+    required Uac2AudioFormat sourceFormat,
+    required DirectUsbOutputStrategy strategy,
+    Uac2AudioFormat? customFormat,
+    Set<int> disallowedSampleRates = const <int>{},
+  }) async {
+    final device =
+        currentDeviceStatus?.device ??
+        await _resolvePreferredAndroidActivationDevice(null);
+    final capabilities = device == null
+        ? null
+        : await getDeviceCapabilities(device);
+    return resolveAndroidDirectUsbOutputFormat(
+      sourceFormat: sourceFormat,
+      strategy: strategy,
+      customFormat: customFormat,
+      capabilities: capabilities,
+      disallowedSampleRates: disallowedSampleRates,
+    );
+  }
+
   Future<bool> prepareAndroidExperimentalUsbPlayback({
     required Uac2AudioFormat format,
     Set<int> disallowedSampleRates = const <int>{},
     ({Uac2DeviceInfo device, bool Function() isCurrent})? reconnect,
+    DirectUsbOutputStrategy? outputStrategy,
+    Uac2AudioFormat? customFormat,
+    bool fixedSampleRate = false,
   }) async {
     if (!Platform.isAndroid) {
       return false;
@@ -1104,11 +1274,45 @@ class Uac2Service {
     }
 
     final capabilities = await getDeviceCapabilities(resolvedDevice);
-    final selectedFormat = chooseAndroidExperimentalUsbOutputFormat(
-      format,
-      capabilities,
-      disallowedSampleRates: disallowedSampleRates,
-    );
+    DirectUsbOutputFormatPlan? plan;
+    Uac2AudioFormat? selectedFormat;
+    var pinOutputFormat = fixedSampleRate && !format.isDsdStream;
+    if (outputStrategy != null) {
+      plan = resolveAndroidDirectUsbOutputFormat(
+        sourceFormat: format,
+        strategy: outputStrategy,
+        customFormat: customFormat,
+        capabilities: capabilities,
+        disallowedSampleRates: disallowedSampleRates,
+      );
+      selectedFormat = plan.outputFormat;
+      pinOutputFormat = plan.fixedSampleRate;
+    } else {
+      selectedFormat = chooseAndroidExperimentalUsbOutputFormat(
+        format,
+        capabilities,
+        disallowedSampleRates: disallowedSampleRates,
+      );
+      final changed =
+          selectedFormat != null &&
+          (selectedFormat.sampleRate != format.sampleRate ||
+              selectedFormat.bitDepth != format.bitDepth ||
+              selectedFormat.channels != format.channels ||
+              selectedFormat.isDop != format.isDop ||
+              selectedFormat.isNativeDsd != format.isNativeDsd);
+      plan = selectedFormat == null
+          ? null
+          : DirectUsbOutputFormatPlan(
+              strategy: DirectUsbOutputStrategy.matchSource,
+              sourceFormat: format,
+              requestedFormat: format,
+              outputFormat: selectedFormat,
+              fixedSampleRate: pinOutputFormat,
+              fallbackReason: changed
+                  ? 'Source ${describeUac2Format(format)} is not supported by this DAC; using ${describeUac2Format(selectedFormat)}'
+                  : null,
+            );
+    }
     if (selectedFormat == null) {
       devLog(
         'Uac2Service.prepareAndroidExperimentalUsbPlayback: no compatible '
@@ -1117,19 +1321,10 @@ class Uac2Service {
       );
       return false;
     }
-    final usingFallbackFormat =
-        selectedFormat.sampleRate != format.sampleRate ||
-        selectedFormat.bitDepth != format.bitDepth ||
-        selectedFormat.channels != format.channels ||
-        selectedFormat.isDop != format.isDop ||
-        selectedFormat.isNativeDsd != format.isNativeDsd;
-    if (usingFallbackFormat) {
+    if (plan?.fallbackReason != null) {
       devLog(
-        'Uac2Service.prepareAndroidExperimentalUsbPlayback: using fallback '
-        'direct USB output ${selectedFormat.sampleRate}Hz/'
-        '${selectedFormat.bitDepth}-bit/${selectedFormat.channels}ch for '
-        'requested ${format.sampleRate}Hz/${format.bitDepth}-bit/'
-        '${format.channels}ch',
+        'Uac2Service.prepareAndroidExperimentalUsbPlayback: '
+        '${plan!.fallbackReason}',
       );
     }
     if (capabilities != null && !selectedFormat.isNativeDsd) {
@@ -1167,6 +1362,7 @@ class Uac2Service {
             'channels': selectedFormat.channels,
             'isDop': selectedFormat.isDop,
             'isNativeDsd': selectedFormat.isNativeDsd,
+            'fixedSampleRate': pinOutputFormat,
           });
       if (applied != true) {
         devLog(
@@ -1181,6 +1377,8 @@ class Uac2Service {
       return false;
     }
 
+    if (reconnect?.isCurrent() == false) return false;
+    _lastOutputFormatPlan = plan;
     await _refreshAndroidRouteStatus(
       preferredDevice: resolvedDevice,
       formatOverride: selectedFormat,
@@ -1388,7 +1586,10 @@ class Uac2Service {
     return deduped.toList();
   }
 
-  Future<bool> resetAndroidDirectUsbPath({Uac2AudioFormat? format}) async {
+  Future<bool> resetAndroidDirectUsbPath({
+    Uac2AudioFormat? format,
+    bool fixedSampleRate = false,
+  }) async {
     if (!Platform.isAndroid) {
       return false;
     }
@@ -1399,6 +1600,7 @@ class Uac2Service {
       return false;
     }
 
+    final previousPlan = _lastOutputFormatPlan;
     await releaseAndroidDirectUsbRuntime();
     final selected = await selectDevice(resolvedDevice);
     if (!selected) {
@@ -1406,6 +1608,7 @@ class Uac2Service {
     }
 
     if (format != null) {
+      final pinOutputFormat = fixedSampleRate && !format.isDsdStream;
       try {
         final applied = await _channel
             .invokeMethod<bool>('setDirectUsbPlaybackFormat', {
@@ -1414,6 +1617,7 @@ class Uac2Service {
               'channels': format.channels,
               'isDop': format.isDop,
               'isNativeDsd': format.isNativeDsd,
+              'fixedSampleRate': pinOutputFormat,
             });
         if (applied != true) {
           devLog(
@@ -1426,6 +1630,17 @@ class Uac2Service {
       } catch (e) {
         devLog('Uac2Service.resetAndroidDirectUsbPath format apply failed: $e');
         return false;
+      }
+      if (previousPlan != null) {
+        _lastOutputFormatPlan = DirectUsbOutputFormatPlan(
+          strategy: previousPlan.strategy,
+          sourceFormat: previousPlan.sourceFormat,
+          requestedFormat: previousPlan.requestedFormat,
+          outputFormat: format,
+          fixedSampleRate: pinOutputFormat,
+          fallbackReason:
+              'DAC clock setup failed at ${previousPlan.outputFormat.sampleRate} Hz; using ${describeUac2Format(format)}',
+        );
       }
     }
 
@@ -1443,6 +1658,7 @@ class Uac2Service {
       return;
     }
 
+    _lastOutputFormatPlan = null;
     _hardwareVolumeRestore.reset();
     final preferredDevice = await _resolvePreferredAndroidDevice(null);
     await _setAndroidDirectUsbPlaybackActive(false);
