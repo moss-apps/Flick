@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flick/core/constants/app_constants.dart';
 import 'package:flick/core/utils/responsive.dart';
 import 'package:flick/models/album_color_mode.dart';
+import 'package:flick/models/immersive_full_view_card_style.dart';
 import 'package:flick/models/player_layout_profile.dart';
 import 'package:flick/models/player_screen_mode.dart';
 import 'package:flick/models/song.dart';
@@ -578,13 +579,15 @@ class SongStage extends ConsumerWidget {
   }
 
   Widget _buildImmersiveFullViewLayout(BuildContext context) {
-    final profile = layoutProfile;
     final metrics = PlayerLayoutMetrics.maybeOf(context);
     final fullViewScale =
-        profile?.immersiveFullViewScale ?? immersiveFullViewScale;
-    final showTitle = profile?.showTitle ?? immersiveShowTitle;
-    final showArtist = profile?.showArtist ?? immersiveShowArtist;
-    final showAlbum = profile?.showAlbum ?? false;
+        layoutProfile?.immersiveFullViewScale ?? immersiveFullViewScale;
+    // The maximized card keeps its own presentation defaults so the regular
+    // player's metadata customization cannot reshape it.
+    const style = ImmersiveFullViewCardStyle.defaults;
+    final showTitle = style.showTitle;
+    final showArtist = style.showArtist;
+    final showAlbum = style.showAlbum;
     final hasAlbum = song.album != null && song.album!.trim().isNotEmpty;
     final artworkSize = metrics == null
         ? context.responsive(56.0, 60.0, 64.0) * fullViewScale
@@ -645,34 +648,23 @@ class SongStage extends ConsumerWidget {
             Expanded(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: profile != null
-                    ? CrossAxisAlignment.stretch
-                    : CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (showTitle && (profile?.titleTopSpacing ?? 0) > 0)
-                    SizedBox(height: profile!.titleTopSpacing),
+                  if (showTitle && style.titleTopSpacing > 0)
+                    SizedBox(height: style.titleTopSpacing),
                   if (showTitle)
                     Text(
                       song.title,
-                      textAlign: profile != null
-                          ? _textAlign(profile.titleAlignment)
-                          : TextAlign.start,
+                      textAlign: _textAlign(style.titleAlignment),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontFamily: 'GoogleSansFlex',
                         fontSize: metrics != null
-                            ? metrics.titleSize *
-                                  0.8 *
-                                  (profile?.titleScale ?? 1)
-                            : profile != null
-                            ? context.scaleSize(
+                            ? metrics.titleSize * 0.8 * style.titleScale
+                            : context.scaleSize(
                                 context.responsive(18.0, 19.0, 21.0) *
-                                    profile.titleScale,
-                              )
-                            : context.responsiveText(
-                                context.responsive(18.0, 19.0, 21.0) *
-                                    immersiveTextScale,
+                                    style.titleScale,
                               ),
                         fontWeight: FontWeight.w700,
                         color: Colors.white,
@@ -683,32 +675,23 @@ class SongStage extends ConsumerWidget {
                     SizedBox(
                       height:
                           (showTitle ? context.responsive(6.0, 7.0, 8.0) : 0) +
-                          (profile?.artistTopSpacing ?? 0),
+                          style.artistTopSpacing,
                     ),
                   if (showArtist)
                     GestureDetector(
                       onTap: () => onNavigateToArtistDetail(song),
                       child: Text(
                         song.artist,
-                        textAlign: profile != null
-                            ? _textAlign(profile.artistAlignment)
-                            : TextAlign.start,
+                        textAlign: _textAlign(style.artistAlignment),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontFamily: 'GoogleSansFlex',
                           fontSize: metrics != null
-                              ? metrics.artistSize *
-                                    0.85 *
-                                    (profile?.artistScale ?? 1)
-                              : profile != null
-                              ? context.scaleSize(
+                              ? metrics.artistSize * 0.85 * style.artistScale
+                              : context.scaleSize(
                                   context.responsive(13.0, 14.0, 15.0) *
-                                      profile.artistScale,
-                                )
-                              : context.responsiveText(
-                                  context.responsive(13.0, 14.0, 15.0) *
-                                      immersiveTextScale,
+                                      style.artistScale,
                                 ),
                           fontWeight: FontWeight.w500,
                           color: Colors.white.withValues(alpha: 0.78),
@@ -719,31 +702,22 @@ class SongStage extends ConsumerWidget {
                     SizedBox(
                       height:
                           ((showTitle || showArtist) ? 6.0 : 0) +
-                          (profile?.albumTopSpacing ?? 0),
+                          style.albumTopSpacing,
                     ),
                     GestureDetector(
                       onTap: () => onNavigateToAlbumDetail(song),
                       child: Text(
                         song.album!,
-                        textAlign: profile != null
-                            ? _textAlign(profile.albumAlignment)
-                            : TextAlign.start,
+                        textAlign: _textAlign(style.albumAlignment),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontFamily: 'GoogleSansFlex',
                           fontSize: metrics != null
-                              ? metrics.albumSize *
-                                    0.85 *
-                                    (profile?.albumScale ?? 1)
-                              : profile != null
-                              ? context.scaleSize(
+                              ? metrics.albumSize * 0.85 * style.albumScale
+                              : context.scaleSize(
                                   context.responsive(11.0, 12.0, 13.0) *
-                                      profile.albumScale,
-                                )
-                              : context.responsiveText(
-                                  context.responsive(11.0, 12.0, 13.0) *
-                                      immersiveTextScale,
+                                      style.albumScale,
                                 ),
                           fontWeight: FontWeight.w500,
                           color: Colors.white.withValues(alpha: 0.68),
