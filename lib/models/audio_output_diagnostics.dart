@@ -156,6 +156,17 @@ class AudioOutputDiagnostics {
     this.verificationStage,
     this.verificationReasons = const [],
     this.sourceToWireIdentity,
+    this.sourceBitDepth,
+    this.sourceChannels,
+    this.requestedOutputBitDepth,
+    this.requestedOutputChannels,
+    this.negotiatedOutputSampleRate,
+    this.negotiatedOutputBitDepth,
+    this.negotiatedOutputChannels,
+    this.outputFormatStrategy,
+    this.formatFallbackReason,
+    this.outputFormatPinned = false,
+    this.dspActive = false,
   });
 
   final AudioEngineType selectedMode;
@@ -205,6 +216,31 @@ class AudioOutputDiagnostics {
   /// Source-to-wire identity state. Currently always `not_measured`: the app
   /// does not hash or compare the source samples against the USB payload.
   final String? sourceToWireIdentity;
+
+  /// Source track format, separate from what was requested from the DAC.
+  final int? sourceBitDepth;
+  final int? sourceChannels;
+
+  /// Requested output format (Direct USB format strategy / source format).
+  final int? requestedOutputBitDepth;
+  final int? requestedOutputChannels;
+
+  /// Format actually negotiated on the USB wire.
+  final int? negotiatedOutputSampleRate;
+  final int? negotiatedOutputBitDepth;
+  final int? negotiatedOutputChannels;
+
+  /// Human-readable format strategy that selected the current output format.
+  final String? outputFormatStrategy;
+
+  /// Why the requested format could not be used and what the DAC accepted.
+  final String? formatFallbackReason;
+
+  /// True when the output sample rate is pinned by the format strategy.
+  final bool outputFormatPinned;
+
+  /// True when Flick's DSP processing is active on the direct USB path.
+  final bool dspActive;
 
   BitPerfectEvidenceScope get verificationScope {
     switch (pathManagement) {
