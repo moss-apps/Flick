@@ -480,7 +480,7 @@ abstract class AppLocalizations {
   /// No description provided for @lockScreenVisualizerOpenFailed.
   ///
   /// In en, this message translates to:
-  /// **'Could not open. Keep Flick unlocked, use Standard or Flick Audio Engine PCM, and allow microphone access if requested.'**
+  /// **'Could not open. Keep Flick unlocked, use Standard (just_audio) or Flick\'s High Quality Engine PCM, and allow microphone access if requested.'**
   String get lockScreenVisualizerOpenFailed;
 
   /// No description provided for @lockScreenVisualizerSimulatedTitle.
@@ -2988,7 +2988,7 @@ abstract class AppLocalizations {
   /// lib/features/settings/screens/uac2_preferences_screen.dart:873
   ///
   /// In en, this message translates to:
-  /// **'Both bit-perfect options are off on this DAP, so the standard engine is unavailable. You can still use Rust via Oboe or Isochronous USB.'**
+  /// **'Both bit-perfect options are off on this DAP, so Standard (just_audio) is unavailable. You can still use Flick\'s High Quality Engine or Flick\'s Bit-Perfect Engine.'**
   String get bothBitPerfectOptionsAreOff;
 
   /// lib/features/recap/screens/replay_studio_screen.dart:628
@@ -5124,7 +5124,7 @@ abstract class AppLocalizations {
   /// lib/features/settings/screens/audio_settings_screen.dart:372
   ///
   /// In en, this message translates to:
-  /// **'Crossfade is most reliable on the Standard engine. On the high-quality (Rust) engine it can be unstable — switch to Standard for consistent crossfades.'**
+  /// **'Crossfade is most reliable on Standard (just_audio). On Flick\'s High Quality Engine it can be unstable — switch to Standard (just_audio) for consistent crossfades.'**
   String get crossfadeIsMostReliableOnThe;
 
   /// lib/features/settings/screens/audio_settings_screen.dart:395
@@ -5148,7 +5148,7 @@ abstract class AppLocalizations {
   /// lib/features/settings/screens/audio_settings_screen.dart:453
   ///
   /// In en, this message translates to:
-  /// **'Crossfeed runs on the high-quality (Rust) engine only. The Standard engine plays without it.'**
+  /// **'Crossfeed runs on Flick\'s High Quality Engine only. Standard (just_audio) plays without it.'**
   String get crossfeedRunsOnTheHighQuality;
 
   /// lib/models/song.dart:348
@@ -5736,7 +5736,7 @@ abstract class AppLocalizations {
   /// lib/features/settings/screens/uac2_preferences_screen.dart:830
   ///
   /// In en, this message translates to:
-  /// **'Direct libusb isochronous USB engine. Works with Bit-perfect (USB DAC) to send supported audio directly to an external DAC.'**
+  /// **'Direct libusb isochronous USB path. Works with Bit-perfect (USB DAC) to send supported audio directly to an external DAC.'**
   String get directLibusbIsochronousUsbEngineBest;
 
   /// lib/widgets/uac2/uac2_player_status.dart:224
@@ -7704,13 +7704,13 @@ abstract class AppLocalizations {
   /// lib/features/menu/screens/menu_screen.dart:497
   ///
   /// In en, this message translates to:
-  /// **'Flick Audio Engine'**
+  /// **'Flick\'s High Quality Engine'**
   String get highQuality;
 
   /// lib/features/menu/screens/menu_screen.dart:390
   ///
   /// In en, this message translates to:
-  /// **'Flick Audio Engine'**
+  /// **'Flick\'s High Quality Engine'**
   String get highQualityEngine;
 
   /// lib/features/settings/screens/bluetooth_settings_screen.dart:487
@@ -8088,7 +8088,7 @@ abstract class AppLocalizations {
   /// lib/features/settings/screens/uac2_preferences_screen.dart:828
   ///
   /// In en, this message translates to:
-  /// **'Isochronous USB'**
+  /// **'Flick\'s Bit-Perfect Engine'**
   String get isochronousUsb;
 
   /// lib/features/settings/screens/orbit_settings_screen.dart:62
@@ -8148,13 +8148,13 @@ abstract class AppLocalizations {
   /// lib/features/settings/screens/uac2_preferences_screen.dart:758
   ///
   /// In en, this message translates to:
-  /// **'just_audio / ExoPlayer'**
+  /// **'Standard (just_audio)'**
   String get justAudioExoplayer;
 
   /// lib/features/settings/screens/uac2_preferences_screen.dart:629
   ///
   /// In en, this message translates to:
-  /// **'just_audio / ExoPlayer (default)'**
+  /// **'Standard (just_audio)'**
   String get justAudioExoplayerDefault;
 
   /// lib/features/recently_added/screens/recently_added_screen.dart:491
@@ -10505,7 +10505,7 @@ abstract class AppLocalizations {
   /// lib/features/settings/screens/equalizer_screen.dart:3911
   ///
   /// In en, this message translates to:
-  /// **'On Android, the standard just_audio playback path now applies native counterparts for EQ, dynamics, balance, and spatial FX on supported devices. The Rust engine still delivers the most exact version of these controls, so some Android results are approximate.'**
+  /// **'On Android, Standard (just_audio) now applies native counterparts for EQ, dynamics, balance, and spatial FX on supported devices. Flick\'s High Quality Engine still delivers the most exact version of these controls, so some Android results are approximate.'**
   String get onAndroidTheStandardJustAudio;
 
   /// lib/features/menu/screens/menu_screen.dart:1748
@@ -12479,13 +12479,13 @@ abstract class AppLocalizations {
   /// lib/features/settings/screens/bluetooth_settings_screen.dart:419
   ///
   /// In en, this message translates to:
-  /// **'Routes Bluetooth through the hi-res Rust engine'**
+  /// **'Routes Bluetooth through Flick\'s High Quality Engine (hi-res)'**
   String get routesBluetoothThroughTheHiRes;
 
   /// lib/features/settings/screens/bluetooth_settings_screen.dart:434
   ///
   /// In en, this message translates to:
-  /// **'Routes Bluetooth through the Rust engine'**
+  /// **'Routes Bluetooth through Flick\'s High Quality Engine'**
   String get routesBluetoothThroughTheRustEngine;
 
   /// lib/features/settings/screens/app_info_settings_screen.dart:612
@@ -12503,13 +12503,13 @@ abstract class AppLocalizations {
   /// lib/features/settings/screens/uac2_preferences_screen.dart:794
   ///
   /// In en, this message translates to:
-  /// **'Rust via Oboe'**
+  /// **'Flick\'s High Quality Engine'**
   String get rustViaOboe;
 
   /// lib/models/audio_engine_type.dart:39
   ///
   /// In en, this message translates to:
-  /// **'Rust via Oboe (high-res)'**
+  /// **'Flick\'s High Quality Engine (high-res)'**
   String get rustViaOboeHighRes;
 
   /// lib/features/player/widgets/lyrics_word_timeline.dart:192
@@ -14543,7 +14543,7 @@ abstract class AppLocalizations {
   /// lib/features/menu/screens/menu_screen.dart:386
   ///
   /// In en, this message translates to:
-  /// **'Standard Engine'**
+  /// **'Standard (just_audio)'**
   String get standardEngine;
 
   /// lib/models/song.dart:321
@@ -15107,13 +15107,13 @@ abstract class AppLocalizations {
   /// lib/features/settings/screens/uac2_preferences_screen.dart:541
   ///
   /// In en, this message translates to:
-  /// **'The Isochronous USB engine will be stopped when the app quits.'**
+  /// **'Flick\'s Bit-Perfect Engine will be stopped when the app quits.'**
   String get theIsochronousUsbEngineWillBe;
 
   /// lib/features/settings/screens/uac2_preferences_screen.dart:542
   ///
   /// In en, this message translates to:
-  /// **'The Isochronous USB engine will stay alive when the app quits.'**
+  /// **'Flick\'s Bit-Perfect Engine will stay alive when the app quits.'**
   String get theIsochronousUsbEngineWillStay;
 
   /// lib/features/menu/screens/menu_screen.dart:889
@@ -16323,13 +16323,13 @@ abstract class AppLocalizations {
   /// No description provided for @visualizerUnavailableBitPerfectBody.
   ///
   /// In en, this message translates to:
-  /// **'Bit-perfect mode bypasses processing on the direct USB path, so there is no processed stream to analyze. Switch to the Flick Audio Engine to use the live visualizer.'**
+  /// **'Bit-perfect mode bypasses processing on the direct USB path, so there is no processed stream to analyze. Switch to Flick\'s High Quality Engine to use the live visualizer.'**
   String get visualizerUnavailableBitPerfectBody;
 
   /// No description provided for @visualizerSwitchToHighQuality.
   ///
   /// In en, this message translates to:
-  /// **'Switch to Flick Audio Engine'**
+  /// **'Switch to Flick\'s High Quality Engine'**
   String get visualizerSwitchToHighQuality;
 
   /// No description provided for @visualizerKeepBitPerfect.
@@ -16347,7 +16347,7 @@ abstract class AppLocalizations {
   /// No description provided for @visualizerSourceRustBody.
   ///
   /// In en, this message translates to:
-  /// **'Computed from the Flick Audio Engine PCM stream. No microphone permission is needed.'**
+  /// **'Computed from Flick\'s High Quality Engine PCM stream. No microphone permission is needed.'**
   String get visualizerSourceRustBody;
 
   /// No description provided for @visualizerSourceLiveAndroid.
@@ -16377,7 +16377,7 @@ abstract class AppLocalizations {
   /// No description provided for @visualizerStandardMicBody.
   ///
   /// In en, this message translates to:
-  /// **'Android\'s visualizer reads the Standard Engine\'s output mix. Flick does not record or store audio. The Flick Audio Engine uses Flick\'s own FFT and does not need this permission.'**
+  /// **'Android\'s visualizer reads the output mix from Standard (just_audio). Flick does not record or store audio. Flick\'s High Quality Engine uses Flick\'s own FFT and does not need this permission.'**
   String get visualizerStandardMicBody;
 
   /// No description provided for @visualizerUnavailableDsdTitle.
@@ -16395,7 +16395,7 @@ abstract class AppLocalizations {
   /// No description provided for @visualizerPermissionDenied.
   ///
   /// In en, this message translates to:
-  /// **'Microphone permission was denied. Android\'s visualizer cannot read the Standard Engine output without it.'**
+  /// **'Microphone permission was denied. Android\'s visualizer cannot read the Standard (just_audio) output without it.'**
   String get visualizerPermissionDenied;
 
   /// No description provided for @visualizerPausedBitPerfect.

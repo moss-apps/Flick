@@ -433,7 +433,7 @@ class _MenuScreenState extends ConsumerState<MenuScreen>
         LucideIcons.audioLines,
       ),
       AudioEnginePreference.isochronousUsb => (
-        l10n.bitPerfectUsbDac,
+        l10n.isochronousUsb,
         LucideIcons.usb,
       ),
     };
@@ -525,7 +525,7 @@ class _MenuScreenState extends ConsumerState<MenuScreen>
             const SizedBox(height: AppConstants.spacingMd),
             _buildEngineOption(
               context,
-              title: l10n.standard,
+              title: l10n.standardEngine,
               subtitle: l10n.defaultAndroidPlayerPlaysEverything,
               icon: LucideIcons.smartphone,
               selected: current == AudioEnginePreference.exoPlayer,
@@ -553,7 +553,7 @@ class _MenuScreenState extends ConsumerState<MenuScreen>
             const SizedBox(height: AppConstants.spacingSm),
             _buildEngineOption(
               context,
-              title: l10n.bitPerfectUsbDac,
+              title: l10n.isochronousUsb,
               subtitle: l10n.studioGradeOutputForExternalDacs,
               icon: LucideIcons.usb,
               selected: current == AudioEnginePreference.isochronousUsb,

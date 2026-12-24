@@ -219,7 +219,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get lockScreenVisualizerOpenFailed =>
-      '開くことができませんでした。「Flick」のロックを解除したままにし、「標準」または「高音質」のPCMを使用し、要求された場合はマイクへのアクセスを許可してください。';
+      '開くことができませんでした。「Flick」のロックを解除したままにし、標準（just_audio）またはFlickのハイクオリティエンジンのPCMを使用し、要求された場合はマイクへのアクセスを許可してください。';
 
   @override
   String get lockScreenVisualizerSimulatedTitle => 'シミュレーションによるAOD（実験的）';
@@ -1652,7 +1652,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get bothBitPerfectOptionsAreOff =>
-      'このDAPでは、2つのビットパーフェクトオプションがどちらもオフになっているため、標準のエンジンは利用できません。ただし、OboeまたはアイソクロナスUSBを介してRustを使用することは可能です。';
+      'このDAPでは、2つのビットパーフェクトオプションがどちらもオフになっているため、標準（just_audio）は利用できません。FlickのハイクオリティエンジンまたはFlickのビットパーフェクトエンジンは引き続き使用できます。';
 
   @override
   String get bottom => '下部';
@@ -2858,7 +2858,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get crossfadeIsMostReliableOnThe =>
-      'クロスフェードは、Standardエンジンで最も安定して動作します。高品質（Rust）エンジンでは不安定になる場合があります。安定したクロスフェードを実現するには、Standardに切り替えてください。';
+      'クロスフェードは、標準（just_audio）で最も安定して動作します。Flickのハイクオリティエンジンでは不安定になる場合があります。安定したクロスフェードを実現するには、標準（just_audio）に切り替えてください。';
 
   @override
   String get crossfeed => 'クロスフィード';
@@ -2871,7 +2871,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get crossfeedRunsOnTheHighQuality =>
-      'Crossfeedは、高品質（Rust）エンジンでのみ動作します。Standardエンジンでは、Crossfeedなしで動作します。';
+      'Crossfeedは、Flickのハイクオリティエンジンでのみ動作します。標準（just_audio）では、Crossfeedなしで再生されます。';
 
   @override
   String get crystalCaverns => 'クリスタル・キャバーンズ';
@@ -3213,7 +3213,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get directLibusbIsochronousUsbEngineBest =>
-      'libusbのアイソクロナスUSBエンジンを直接制御します。外部DACでの再生を確実に実現するには、Bit-perfect（USB DAC）との組み合わせが最適です。';
+      'libusbのアイソクロナスUSBパスを直接制御します。ビットパーフェクト（USB DAC）と組み合わせると、対応するオーディオを外部DACへ直接送信できます。';
 
   @override
   String get directUsb => 'USB直接接続';
@@ -4329,10 +4329,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get highPass => 'ハイパス';
 
   @override
-  String get highQuality => '高品質';
+  String get highQuality => 'Flickのハイクオリティエンジン';
 
   @override
-  String get highQualityEngine => '高品質なエンジン';
+  String get highQualityEngine => 'Flickのハイクオリティエンジン';
 
   @override
   String get highQualityWidelySupported => '高品質で、幅広いサポートが受けられる';
@@ -4553,7 +4553,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get isochronousUsb => 'アイソクロナスUSB';
+  String get isochronousUsb => 'Flickのビットパーフェクトエンジン';
 
   @override
   String get itemSpacing => '項目の間隔';
@@ -4585,10 +4585,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get jun => 'ジュン';
 
   @override
-  String get justAudioExoplayer => 'just_audio / ExoPlayer';
+  String get justAudioExoplayer => '標準（just_audio）';
 
   @override
-  String get justAudioExoplayerDefault => 'just_audio / ExoPlayer（デフォルト）';
+  String get justAudioExoplayerDefault => '標準（just_audio、デフォルト）';
 
   @override
   String get justNow => 'ついさっき';
@@ -5904,7 +5904,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get onAndroidTheStandardJustAudio =>
-      'Androidでは、標準の「just_audio」再生パスにおいて、対応デバイスではEQ、ダイナミクス、バランス、空間エフェクトにネイティブの処理が適用されるようになりました。Rustエンジンによる処理が依然としてこれらのコントロールの最も正確な結果を提供するため、Androidでの結果の一部は近似値となります。';
+      'Androidでは、標準（just_audio）が、対応デバイスでEQ、ダイナミクス、バランス、空間エフェクトのネイティブ相当処理を適用するようになりました。Flickのハイクオリティエンジンは引き続きこれらのコントロールの最も正確な結果を提供するため、Androidでの結果の一部は近似値となります。';
 
   @override
   String get onRepeat => 'リピート再生';
@@ -7000,11 +7000,11 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get routesBluetoothThroughTheHiRes =>
-      '高解像度のRustエンジンを介してBluetooth通信を行う';
+      'BluetoothをFlickのハイクオリティエンジン（高解像度）経由でルーティングします';
 
   @override
   String get routesBluetoothThroughTheRustEngine =>
-      'Rustエンジンを通じてBluetooth通信を行う';
+      'BluetoothをFlickのハイクオリティエンジン経由でルーティングします';
 
   @override
   String get runAnotherPlayStoreUpdateScan => '今すぐPlayストアの更新スキャンをもう一度実行してください';
@@ -7013,10 +7013,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get runAnotherUpdateScanRightNow => '今すぐもう一度更新スキャンを実行してください';
 
   @override
-  String get rustViaOboe => 'Rust（Oboe経由）';
+  String get rustViaOboe => 'Flickのハイクオリティエンジン';
 
   @override
-  String get rustViaOboeHighRes => 'オーボエによる『Rust』（高解像度）';
+  String get rustViaOboeHighRes => 'Flickのハイクオリティエンジン（高解像度）';
 
   @override
   String s(Object arg1) {
@@ -8176,7 +8176,7 @@ class AppLocalizationsJa extends AppLocalizations {
       'Android による標準の Bluetooth ルーティング';
 
   @override
-  String get standardEngine => '標準エンジン';
+  String get standardEngine => '標準（just_audio）';
 
   @override
   String get starlightSerenade => 'スターライト・セレナーデ';
@@ -8488,11 +8488,12 @@ class AppLocalizationsJa extends AppLocalizations {
       'オーディオエンジンは、音楽の再生方法を決定します。各オプションでは、信頼性、音質、互換性のバランスがそれぞれ異なります。';
 
   @override
-  String get theIsochronousUsbEngineWillBe => 'アプリを終了すると、アイソクロナスUSBエンジンは停止します。';
+  String get theIsochronousUsbEngineWillBe =>
+      'アプリを終了すると、Flickのビットパーフェクトエンジンは停止します。';
 
   @override
   String get theIsochronousUsbEngineWillStay =>
-      'アイソクロナスUSBエンジンは、アプリが終了しても動作し続けます。';
+      'Flickのビットパーフェクトエンジンは、アプリが終了しても動作し続けます。';
 
   @override
   String get theNamesShowingUpAgainAnd => '最近のキューに何度も繰り返し表示される名前。';
@@ -9177,10 +9178,10 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get visualizerUnavailableBitPerfectBody =>
-      'ビットパーフェクトでは、元のオーディオがDACに直接送信されるため、Flickが分析すべき処理済みのストリームは存在しません。「High Quality Engine」に切り替えると、ライブビジュアライザーをご利用いただけます。';
+      'ビットパーフェクトでは、元のオーディオがDACに直接送信されるため、Flickが分析すべき処理済みのストリームは存在しません。Flickのハイクオリティエンジンに切り替えると、ライブビジュアライザーをご利用いただけます。';
 
   @override
-  String get visualizerSwitchToHighQuality => '高品質エンジンに切り替える';
+  String get visualizerSwitchToHighQuality => 'Flickのハイクオリティエンジンに切り替える';
 
   @override
   String get visualizerKeepBitPerfect => 'ビット単位で正確に保持する';
@@ -9190,7 +9191,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get visualizerSourceRustBody =>
-      'High QualityエンジンのPCMストリームから算出されます。マイクの権限は必要ありません。';
+      'FlickのハイクオリティエンジンのPCMストリームから算出されます。マイクの権限は必要ありません。';
 
   @override
   String get visualizerSourceLiveAndroid => '出典：Live（Android）';
@@ -9206,7 +9207,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get visualizerStandardMicBody =>
-      'Androidのビジュアライザーは、スタンダード・エンジンの出力ミックスを読み取ります。Flickはオーディオを録音・保存しません。ハイクオリティ・エンジンはFlick独自のFFTを使用するため、この権限は必要ありません。';
+      'Androidのビジュアライザーは、標準（just_audio）の出力ミックスを読み取ります。Flickはオーディオを録音・保存しません。FlickのハイクオリティエンジンはFlick独自のFFTを使用するため、この権限は必要ありません。';
 
   @override
   String get visualizerUnavailableDsdTitle => 'DSDではビジュアライザーが利用できません';
@@ -9217,7 +9218,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get visualizerPermissionDenied =>
-      'マイクのアクセス許可が拒否されました。この許可がないと、AndroidのビジュアライザーはStandard Engineの出力を読み取ることができません。';
+      'マイクのアクセス許可が拒否されました。この許可がないと、Androidのビジュアライザーは標準（just_audio）の出力を読み取ることができません。';
 
   @override
   String get visualizerPausedBitPerfect =>

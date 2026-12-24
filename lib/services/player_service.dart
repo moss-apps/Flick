@@ -4241,7 +4241,7 @@ class PlayerService {
             _ => 'Adaptive',
           };
     final backendDescription = !usesRustDiagnostics
-        ? 'just_audio / ExoPlayer'
+        ? 'Standard (just_audio)'
         : switch (outputStrategy) {
             'usb_dsd_native' => 'Rust engine via USB direct native DSD',
             'usb_direct' => 'Rust engine via libusb direct USB',

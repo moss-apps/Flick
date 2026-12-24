@@ -214,7 +214,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get lockScreenVisualizerOpenFailed =>
-      '无法打开。请保持 Flick 解锁，使用标准或 Flick 音频引擎 PCM，并按需允许麦克风权限。';
+      '无法打开。请保持 Flick 解锁，使用标准（just_audio）或 Flick 高品质引擎 PCM，并按需允许麦克风权限。';
 
   @override
   String get lockScreenVisualizerSimulatedTitle => '模拟息屏显示（实验性）';
@@ -1596,7 +1596,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get bothBitPerfectOptionsAreOff =>
-      '此 DAP 上两个位完美选项均已关闭，因此标准引擎不可用。你仍可使用通过 Oboe 的 Rust 或等时 USB。';
+      '此 DAP 上两个位完美选项均已关闭，因此标准（just_audio）不可用。你仍可使用 Flick 高品质引擎或 Flick 位完美引擎。';
 
   @override
   String get bottom => '底部';
@@ -2744,7 +2744,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get crossfadeIsMostReliableOnThe =>
-      '淡入淡出在「标准」引擎上最可靠。在高质量（Rust）引擎上可能不稳定——想要稳定的淡入淡出请切到「标准」。';
+      '淡入淡出在标准（just_audio）上最可靠。在 Flick 高品质引擎上可能不稳定——想要稳定的淡入淡出请切换到标准（just_audio）。';
 
   @override
   String get crossfeed => '交叉馈送';
@@ -2757,7 +2757,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get crossfeedRunsOnTheHighQuality =>
-      '交叉馈送仅在高质量（Rust）引擎上可用。「标准」引擎不提供此功能。';
+      '交叉馈送仅在 Flick 高品质引擎上可用。标准（just_audio）不提供此功能。';
 
   @override
   String get crystalCaverns => '水晶洞窟';
@@ -3091,7 +3091,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get directLibusbIsochronousUsbEngineBest =>
-      '直接调用 libusb 的等时 USB 引擎。可配合位完美（USB DAC）将受支持的音频直接发送到外接 DAC。';
+      '直接调用 libusb 的等时 USB 路径。可配合位完美（USB DAC）将受支持的音频直接发送到外接 DAC。';
 
   @override
   String get directUsb => 'USB 直连';
@@ -4182,10 +4182,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get highPass => '高通';
 
   @override
-  String get highQuality => 'Flick 音频引擎';
+  String get highQuality => 'Flick 高品质引擎';
 
   @override
-  String get highQualityEngine => 'Flick 音频引擎';
+  String get highQualityEngine => 'Flick 高品质引擎';
 
   @override
   String get highQualityWidelySupported => '高效，广泛支持';
@@ -4398,7 +4398,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get isochronousUsb => '等时 USB';
+  String get isochronousUsb => 'Flick 位完美引擎';
 
   @override
   String get itemSpacing => '项目间距';
@@ -4430,10 +4430,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get jun => '6 月';
 
   @override
-  String get justAudioExoplayer => 'just_audio / ExoPlayer';
+  String get justAudioExoplayer => '标准（just_audio）';
 
   @override
-  String get justAudioExoplayerDefault => 'just_audio / ExoPlayer（默认）';
+  String get justAudioExoplayerDefault => '标准（just_audio，默认）';
 
   @override
   String get justNow => '刚刚';
@@ -5727,7 +5727,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get onAndroidTheStandardJustAudio =>
-      '在 Android 上，标准的 just_audio 播放路径现在会在受支持的设备上应用 EQ、动态、平衡与空间音效的原生对应实现。Rust 引擎仍能提供这些控制最精确的版本，因此部分 Android 上的效果只是近似。';
+      '在 Android 上，标准（just_audio）现在会在受支持的设备上应用 EQ、动态、平衡与空间音效的原生对应实现。Flick 高品质引擎仍能提供这些控制最精确的版本，因此部分 Android 上的效果只是近似。';
 
   @override
   String get onRepeat => '循环热播';
@@ -6794,10 +6794,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get route => '路由';
 
   @override
-  String get routesBluetoothThroughTheHiRes => '通过高解析 Rust 引擎路由 Bluetooth';
+  String get routesBluetoothThroughTheHiRes =>
+      '通过 Flick 高品质引擎（高解析）路由 Bluetooth';
 
   @override
-  String get routesBluetoothThroughTheRustEngine => '通过 Rust 引擎路由 Bluetooth';
+  String get routesBluetoothThroughTheRustEngine =>
+      '通过 Flick 高品质引擎路由 Bluetooth';
 
   @override
   String get runAnotherPlayStoreUpdateScan => '立即再次扫描 Play Store 更新';
@@ -6806,10 +6808,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get runAnotherUpdateScanRightNow => '立即再次扫描更新';
 
   @override
-  String get rustViaOboe => '通过 Oboe 使用 Rust';
+  String get rustViaOboe => 'Flick 高品质引擎';
 
   @override
-  String get rustViaOboeHighRes => '通过 Oboe 使用 Rust（高解析）';
+  String get rustViaOboeHighRes => 'Flick 高品质引擎（高解析）';
 
   @override
   String s(Object arg1) {
@@ -7930,7 +7932,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get standardBluetoothRoutingViaAndroid => '经 Android 的标准 Bluetooth 路由';
 
   @override
-  String get standardEngine => '标准引擎';
+  String get standardEngine => '标准（just_audio）';
 
   @override
   String get starlightSerenade => '星光小夜曲';
@@ -8237,10 +8239,10 @@ class AppLocalizationsZh extends AppLocalizations {
       '音频引擎决定音乐的播放方式。各选项在功能、兼容性和可靠性之间各有取舍。';
 
   @override
-  String get theIsochronousUsbEngineWillBe => '应用退出时，同步 USB 引擎将停止。';
+  String get theIsochronousUsbEngineWillBe => '应用退出时，Flick 位完美引擎将停止。';
 
   @override
-  String get theIsochronousUsbEngineWillStay => '应用退出时，同步 USB 引擎将保持运行。';
+  String get theIsochronousUsbEngineWillStay => '应用退出时，Flick 位完美引擎将保持运行。';
 
   @override
   String get theNamesShowingUpAgainAnd => '在你的近期队列中反复出现的名字。';
@@ -8918,10 +8920,10 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get visualizerUnavailableBitPerfectBody =>
-      '位完美模式会在 USB 直通路径上绕过处理，因此没有可分析的处理后音频流。切换到 Flick 音频引擎即可使用实时可视化。';
+      '位完美模式会在 USB 直通路径上绕过处理，因此没有可分析的处理后音频流。切换到 Flick 高品质引擎即可使用实时可视化。';
 
   @override
-  String get visualizerSwitchToHighQuality => '切换到 Flick 音频引擎';
+  String get visualizerSwitchToHighQuality => '切换到 Flick 高品质引擎';
 
   @override
   String get visualizerKeepBitPerfect => '保留位完美';
@@ -8930,7 +8932,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get visualizerSourceLiveFft => '来源：实时 FFT（Rust）';
 
   @override
-  String get visualizerSourceRustBody => '根据 Flick 音频引擎的 PCM 流计算，无需麦克风权限。';
+  String get visualizerSourceRustBody => '根据 Flick 高品质引擎的 PCM 流计算，无需麦克风权限。';
 
   @override
   String get visualizerSourceLiveAndroid => '来源：实时（Android）';
@@ -8946,7 +8948,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get visualizerStandardMicBody =>
-      'Android 可视化器读取标准引擎的输出混音。Flick 不会录制或存储音频。Flick 音频引擎使用自带的 FFT，不需要此权限。';
+      'Android 可视化器读取标准（just_audio）的输出混音。Flick 不会录制或存储音频。Flick 高品质引擎使用自带的 FFT，不需要此权限。';
 
   @override
   String get visualizerUnavailableDsdTitle => 'DSD 无法使用可视化';
@@ -8957,7 +8959,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get visualizerPermissionDenied =>
-      '麦克风权限被拒绝。没有该权限，Android 可视化无法读取标准引擎输出。';
+      '麦克风权限被拒绝。没有该权限，Android 可视化无法读取标准（just_audio）输出。';
 
   @override
   String get visualizerPausedBitPerfect => '位完美模式下可视化已暂停。';

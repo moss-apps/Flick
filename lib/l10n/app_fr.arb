@@ -88,7 +88,7 @@
   "lockScreenVisualizerHint": "Touchez l’écran ou utilisez Retour pour fermer. Votre appareil reste verrouillé. Cette vue ne s’anime pas sur l’AOD système.",
   "lockScreenVisualizerNoTrack": "Lancez une chanson dans Flick pour voir son spectre.",
   "lockScreenVisualizerPaused": "Lecture en pause",
-  "lockScreenVisualizerOpenFailed": "Impossible d’ouvrir. Gardez Flick déverrouillé, utilisez le PCM Standard ou du moteur audio Flick et autorisez l’accès au micro si demandé.",
+  "lockScreenVisualizerOpenFailed": "Impossible d’ouvrir. Gardez Flick déverrouillé, utilisez le PCM Standard (just_audio) ou du Moteur haute qualité de Flick et autorisez l’accès au micro si demandé.",
   "lockScreenVisualizerSimulatedTitle": "AOD simulé (expérimental)",
   "lockScreenVisualizerSimulatedDescription": "Réveille l’écran lorsque vous le verrouillez pendant la lecture d’une chanson et affiche le même visualiseur. Il ne s’agit pas de l’AOD système : l’écran reste allumé, consomme plus de batterie et nécessite l’autorisation Superposition. S’arrête après 30 minutes ou si la batterie est faible.",
   "lockScreenVisualizerSimulatedPermission": "Autorisez la superposition sur les autres applications dans les réglages système pour utiliser l’AOD simulé.",
@@ -1659,7 +1659,7 @@
   "@border": {
     "description": "lib/features/settings/widgets/mini_player_customization.dart:208"
   },
-  "bothBitPerfectOptionsAreOff": "Les deux options bit-perfect sont désactivées sur cette DAP, le moteur standard n’est donc pas disponible. Vous pouvez toujours utiliser Rust via Oboe ou Isochronous USB.",
+  "bothBitPerfectOptionsAreOff": "Les deux options bit-perfect sont désactivées sur cette DAP, Standard (just_audio) n’est donc pas disponible. Vous pouvez toujours utiliser le Moteur haute qualité de Flick ou le Moteur Bit-Perfect de Flick.",
   "@bothBitPerfectOptionsAreOff": {
     "description": "lib/features/settings/screens/uac2_preferences_screen.dart:873"
   },
@@ -3183,7 +3183,7 @@
   "@crossfade": {
     "description": "lib/features/settings/screens/audio_settings_screen.dart:318"
   },
-  "crossfadeIsMostReliableOnThe": "Le fondu enchaîné est plus fiable avec le moteur Standard. Avec le moteur haute qualité (Rust), il peut être instable.",
+  "crossfadeIsMostReliableOnThe": "Le fondu enchaîné est plus fiable avec Standard (just_audio). Avec le Moteur haute qualité de Flick, il peut être instable — passez à Standard (just_audio) pour des fondus enchaînés réguliers.",
   "@crossfadeIsMostReliableOnThe": {
     "description": "lib/features/settings/screens/audio_settings_screen.dart:372"
   },
@@ -3199,7 +3199,7 @@
   "@crossfeedEasy": {
     "description": "lib/features/settings/screens/audio_settings_screen.dart:396"
   },
-  "crossfeedRunsOnTheHighQuality": "Le crossfeed est disponible uniquement avec le moteur haute qualité (Rust). Il n’est pas appliqué avec le moteur Standard.",
+  "crossfeedRunsOnTheHighQuality": "Le crossfeed est disponible uniquement avec le Moteur haute qualité de Flick. Standard (just_audio) lit sans cet effet.",
   "@crossfeedRunsOnTheHighQuality": {
     "description": "lib/features/settings/screens/audio_settings_screen.dart:453"
   },
@@ -3679,7 +3679,7 @@
   "@directAlsaOutputIsActiveAnd": {
     "description": "lib/features/settings/screens/uac2_preferences_screen.dart:1047"
   },
-  "directLibusbIsochronousUsbEngineBest": "Moteur USB isochrone à libusb direct. Fonctionne avec Bit-perfect (DAC USB) pour envoyer l’audio pris en charge directement vers un DAC externe.",
+  "directLibusbIsochronousUsbEngineBest": "Chemin USB isochrone à libusb direct. Fonctionne avec Bit-perfect (DAC USB) pour envoyer l’audio pris en charge directement vers un DAC externe.",
   "@directLibusbIsochronousUsbEngineBest": {
     "description": "lib/features/settings/screens/uac2_preferences_screen.dart:830"
   },
@@ -5183,11 +5183,11 @@
   "@highPass": {
     "description": "lib/providers/equalizer_provider.dart:35"
   },
-  "highQuality": "Moteur audio Flick",
+  "highQuality": "Moteur haute qualité de Flick",
   "@highQuality": {
     "description": "lib/features/menu/screens/menu_screen.dart:497"
   },
-  "highQualityEngine": "Moteur audio Flick",
+  "highQualityEngine": "Moteur haute qualité de Flick",
   "@highQualityEngine": {
     "description": "lib/features/menu/screens/menu_screen.dart:390"
   },
@@ -5503,7 +5503,7 @@
       }
     }
   },
-  "isochronousUsb": "Isochrone USB",
+  "isochronousUsb": "Moteur Bit-Perfect de Flick",
   "@isochronousUsb": {
     "description": "lib/features/settings/screens/uac2_preferences_screen.dart:828"
   },
@@ -5548,11 +5548,11 @@
   "@jun": {
     "description": "lib/features/milestone/screens/milestones_screen.dart:507"
   },
-  "justAudioExoplayer": "just_audio / ExoPlayer",
+  "justAudioExoplayer": "Standard (just_audio)",
   "@justAudioExoplayer": {
     "description": "lib/features/settings/screens/uac2_preferences_screen.dart:758"
   },
-  "justAudioExoplayerDefault": "just_audio / ExoPlayer (par défaut)",
+  "justAudioExoplayerDefault": "Standard (just_audio, par défaut)",
   "@justAudioExoplayerDefault": {
     "description": "lib/features/settings/screens/uac2_preferences_screen.dart:629"
   },
@@ -7355,7 +7355,7 @@
   "@offline": {
     "description": "lib/features/settings/screens/app_info_settings_screen.dart:158"
   },
-  "onAndroidTheStandardJustAudio": "Sur le Android, le chemin de lecture standard just_audio applique désormais des équivalents natifs pour l’égalisation, la dynamique, la balance et les effets spatiaux sur les appareils pris en charge. Le moteur Rust fournit toujours la version la plus exacte de ces commandes, donc certains résultats du Android sont approximatifs.",
+  "onAndroidTheStandardJustAudio": "Sur Android, Standard (just_audio) applique désormais des équivalents natifs pour l’égalisation, la dynamique, la balance et les effets spatiaux sur les appareils pris en charge. Le Moteur haute qualité de Flick fournit toujours la version la plus exacte de ces commandes, donc certains résultats sur Android sont approximatifs.",
   "@onAndroidTheStandardJustAudio": {
     "description": "lib/features/settings/screens/equalizer_screen.dart:3911"
   },
@@ -8853,11 +8853,11 @@
   "@route": {
     "description": "lib/features/player/widgets/bit_perfect_indicator.dart:654"
   },
-  "routesBluetoothThroughTheHiRes": "Achemine le Bluetooth via le moteur haute résolution Rust",
+  "routesBluetoothThroughTheHiRes": "Achemine le Bluetooth via le Moteur haute qualité de Flick (haute résolution)",
   "@routesBluetoothThroughTheHiRes": {
     "description": "lib/features/settings/screens/bluetooth_settings_screen.dart:419"
   },
-  "routesBluetoothThroughTheRustEngine": "Achemine le Bluetooth via le moteur Rust",
+  "routesBluetoothThroughTheRustEngine": "Achemine le Bluetooth via le Moteur haute qualité de Flick",
   "@routesBluetoothThroughTheRustEngine": {
     "description": "lib/features/settings/screens/bluetooth_settings_screen.dart:434"
   },
@@ -8869,11 +8869,11 @@
   "@runAnotherUpdateScanRightNow": {
     "description": "lib/features/settings/screens/app_info_settings_screen.dart:613"
   },
-  "rustViaOboe": "Rust via Oboe",
+  "rustViaOboe": "Moteur haute qualité de Flick",
   "@rustViaOboe": {
     "description": "lib/features/settings/screens/uac2_preferences_screen.dart:794"
   },
-  "rustViaOboeHighRes": "Rust via Oboe (haute résolution)",
+  "rustViaOboeHighRes": "Moteur haute qualité de Flick (haute résolution)",
   "@rustViaOboeHighRes": {
     "description": "lib/models/audio_engine_type.dart:39"
   },
@@ -10438,7 +10438,7 @@
   "@standardBluetoothRoutingViaAndroid": {
     "description": "lib/features/settings/screens/bluetooth_settings_screen.dart:420"
   },
-  "standardEngine": "Moteur standard",
+  "standardEngine": "Standard (just_audio)",
   "@standardEngine": {
     "description": "lib/features/menu/screens/menu_screen.dart:386"
   },
@@ -10859,11 +10859,11 @@
   "@theAudioEngineDeterminesHowYour": {
     "description": "lib/features/menu/screens/menu_screen.dart:473"
   },
-  "theIsochronousUsbEngineWillBe": "Le moteur isochrone USB sera arrêté à la fermeture de l’application.",
+  "theIsochronousUsbEngineWillBe": "Le Moteur Bit-Perfect de Flick sera arrêté à la fermeture de l’application.",
   "@theIsochronousUsbEngineWillBe": {
     "description": "lib/features/settings/screens/uac2_preferences_screen.dart:541"
   },
-  "theIsochronousUsbEngineWillStay": "Le moteur isochrone USB restera actif lorsque l’application se fermera.",
+  "theIsochronousUsbEngineWillStay": "Le Moteur Bit-Perfect de Flick restera actif lorsque l’application se fermera.",
   "@theIsochronousUsbEngineWillStay": {
     "description": "lib/features/settings/screens/uac2_preferences_screen.dart:542"
   },
@@ -11821,19 +11821,19 @@
   "visualizerAnimationsOffSystem": "« Supprimer les animations » est activé dans les réglages d’accessibilité Android. Le visualiseur reste immobile jusqu’à la réactivation des animations.",
   "visualizerAnimationsOffTitle": "Le visualiseur est en pause",
   "visualizerUnavailableBitPerfectTitle": "Visualiseur indisponible en mode bit-perfect",
-  "visualizerUnavailableBitPerfectBody": "Le mode bit-perfect contourne le traitement sur le chemin USB direct, il n’y a donc pas de flux traité à analyser. Passez au moteur audio Flick pour utiliser le visualiseur en direct.",
-  "visualizerSwitchToHighQuality": "Passer au moteur audio Flick",
+  "visualizerUnavailableBitPerfectBody": "Le mode bit-perfect contourne le traitement sur le chemin USB direct, il n’y a donc pas de flux traité à analyser. Passez au Moteur haute qualité de Flick pour utiliser le visualiseur en direct.",
+  "visualizerSwitchToHighQuality": "Passer au Moteur haute qualité de Flick",
   "visualizerKeepBitPerfect": "Conserver le bit-perfect",
   "visualizerSourceLiveFft": "Source : FFT en direct (Rust)",
-  "visualizerSourceRustBody": "Calculé à partir du flux PCM du moteur audio Flick. Aucune autorisation de microphone n’est nécessaire.",
+  "visualizerSourceRustBody": "Calculé à partir du flux PCM du Moteur haute qualité de Flick. Aucune autorisation de microphone n’est nécessaire.",
   "visualizerSourceLiveAndroid": "Source : direct (Android)",
   "visualizerSourceUnavailable": "Source : indisponible",
   "visualizerSourceDsdUnavailable": "Source : indisponible pour le DSD",
   "visualizerStandardMicTitle": "Autorisation microphone requise",
-  "visualizerStandardMicBody": "Le visualiseur Android lit le mix de sortie du moteur Standard. Flick n’enregistre ni ne stocke l’audio. Le moteur audio Flick utilise sa propre FFT et n’a pas besoin de cette autorisation.",
+  "visualizerStandardMicBody": "Le visualiseur Android lit le mix de sortie de Standard (just_audio). Flick n’enregistre ni ne stocke l’audio. Le Moteur haute qualité de Flick utilise sa propre FFT et n’a pas besoin de cette autorisation.",
   "visualizerUnavailableDsdTitle": "Visualiseur indisponible pour le DSD",
   "visualizerUnavailableDsdBody": "Le DSD natif et DoP est envoyé directement à votre DAC ; il n’y a donc aucun flux PCM à analyser. Le visualiseur revient pour les pistes PCM.",
-  "visualizerPermissionDenied": "L’autorisation microphone a été refusée. Le visualiseur Android ne peut pas lire la sortie du moteur standard sans elle.",
+  "visualizerPermissionDenied": "L’autorisation microphone a été refusée. Le visualiseur Android ne peut pas lire la sortie de Standard (just_audio) sans elle.",
   "visualizerPausedBitPerfect": "Visualiseur en pause en mode bit-perfect.",
   "visualizerPausedDsd": "Visualiseur en pause pour la lecture DSD.",
   "visualizerBlocks": "Blocs de décoloration",
