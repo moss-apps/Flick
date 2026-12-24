@@ -1120,6 +1120,7 @@ class MainActivity: FlutterActivity() {
                     val channels = call.argument<Int>("channels")
                     val isDop = call.argument<Boolean>("isDop") ?: false
                     val isNativeDsd = call.argument<Boolean>("isNativeDsd") ?: false
+                    val fixedSampleRate = call.argument<Boolean>("fixedSampleRate") ?: false
                     if (sampleRate != null && bitDepth != null && channels != null) {
                         result.success(
                             nativeSetRustDirectUsbPlaybackFormat(
@@ -1128,6 +1129,7 @@ class MainActivity: FlutterActivity() {
                                 channels,
                                 isDop,
                                 isNativeDsd,
+                                fixedSampleRate,
                             )
                         )
                     } else {
@@ -1139,7 +1141,7 @@ class MainActivity: FlutterActivity() {
                     }
                 }
                 "clearDirectUsbPlaybackFormat" -> {
-                    result.success(nativeSetRustDirectUsbPlaybackFormat(0, 0, 0, false, false))
+                    result.success(nativeSetRustDirectUsbPlaybackFormat(0, 0, 0, false, false, false))
                 }
                 "deactivateDirectUsb" -> {
                     val stopped = deactivateDirectUsb()
@@ -6084,6 +6086,7 @@ class MainActivity: FlutterActivity() {
         channels: Int,
         isDop: Boolean,
         isNativeDsd: Boolean,
+        fixedSampleRate: Boolean,
     ): Boolean
     private external fun nativeSetRustDirectUsbLockEnabled(enabled: Boolean): Boolean
     private external fun nativeHasRustDirectUsbHardwareVolume(): Boolean
