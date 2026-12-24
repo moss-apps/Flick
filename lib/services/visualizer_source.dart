@@ -15,7 +15,7 @@ enum VisualizerSourceMode {
   /// Flick's Rust engine taps the PCM it renders and computes an FFT.
   rustFft,
 
-  /// Android's Visualizer effect is attached to the Standard Engine session.
+  /// Android's Visualizer effect is attached to the Standard (just_audio) session.
   android,
 
   /// The current engine sends audio directly to the DAC and exposes no PCM.
