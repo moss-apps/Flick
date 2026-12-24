@@ -34,6 +34,21 @@ String networkSyncModeLabel(NetworkSyncMode mode) => switch (mode) {
   NetworkSyncMode.playlistsOnly => l10n.networkSyncModePlaylistsOnly,
 };
 
+String networkSyncTriggerLabel(NetworkSyncTrigger trigger) => switch (trigger) {
+  NetworkSyncTrigger.manual => l10n.networkSyncTriggerManual,
+  NetworkSyncTrigger.scheduled => l10n.networkSyncTriggerScheduled,
+  NetworkSyncTrigger.retry => l10n.networkSyncTriggerRetry,
+  NetworkSyncTrigger.syncAll => l10n.networkSyncTriggerSyncAll,
+  NetworkSyncTrigger.scopeChange => l10n.networkSyncTriggerScopeChange,
+};
+
+String? networkSyncReconciliationLabel(String? value) => switch (value) {
+  'authoritativeInventory' => l10n.networkSyncReconciliationAuthoritative,
+  'delta' => l10n.networkSyncReconciliationDelta,
+  'unchanged' => l10n.networkSyncReconciliationUnchanged,
+  _ => null,
+};
+
 String networkSyncFailureLabel(String? codeName) {
   final code = NetworkSyncFailureCode.parse(codeName);
   return switch (code) {

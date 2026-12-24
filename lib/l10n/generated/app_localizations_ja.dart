@@ -11401,4 +11401,243 @@ class AppLocalizationsJa extends AppLocalizations {
   String scanCueTracksFound(int count) {
     return '$count 個の CUE トラック';
   }
+
+  @override
+  String get networkAutoSync => '自動同期';
+
+  @override
+  String get networkAutoSyncSubtitle =>
+      'このサーバーのライブラリをスケジュールに従ってバックグラウンドで更新します。';
+
+  @override
+  String get networkAutoSyncRequiresSync => '自動同期を有効にする前に、ライブラリを一度同期してください。';
+
+  @override
+  String get networkAutoSyncFrequency => '頻度';
+
+  @override
+  String networkAutoSyncEveryHours(int hours) {
+    return '$hours 時間ごと';
+  }
+
+  @override
+  String get networkAutoSyncWifiOnly => 'Wi-Fi またはイーサネットのみ';
+
+  @override
+  String get networkAutoSyncWifiOnlySubtitle => 'モバイルデータ、VPN、不明な接続は使用しません。';
+
+  @override
+  String get networkAutoSyncChargingOnly => '充電中のみ';
+
+  @override
+  String get networkAutoSyncChargingOnlySubtitle => 'スマートフォンが充電されるまで待機します。';
+
+  @override
+  String get networkAutoSyncLastSuccess => '直近の成功したライブラリ同期';
+
+  @override
+  String get networkAutoSyncNextEligible => '次回実行可能な同期';
+
+  @override
+  String get networkAutoSyncWaiting => '待機中';
+
+  @override
+  String get networkAutoSyncWaitingOffline => '接続を待機中';
+
+  @override
+  String get networkAutoSyncWaitingWifi => 'Wi-Fi またはイーサネットを待機中';
+
+  @override
+  String get networkAutoSyncWaitingCharging => '充電を待機中';
+
+  @override
+  String get networkAutoSyncWaitingSuspended => '自動同期は一時停止中です';
+
+  @override
+  String get networkAutoSyncWaitingPendingScope => '選択した同期範囲を確認するまで待機中';
+
+  @override
+  String get networkAutoSyncWaitingNotDue => '次の間隔を待機中';
+
+  @override
+  String get networkAutoSyncPausedAuth =>
+      'サインインに失敗したため一時停止しています。認証情報を更新してから再開してください。';
+
+  @override
+  String get networkAutoSyncPausedEmpty =>
+      'サーバーが空のライブラリを返したため一時停止しています。サーバーを確認してから再開してください。';
+
+  @override
+  String get networkAutoSyncResume => '自動同期を再開';
+
+  @override
+  String get networkAutoSyncAndroidNote =>
+      'Doze モード中、バッテリー残量が少ない場合、または Flick が強制停止された場合、Android はバックグラウンド同期を遅らせることがあります。成功したスケジュール同期は通知を表示しません。';
+
+  @override
+  String get networkAutoSyncSaveFailed => '自動同期の設定を保存できませんでした。';
+
+  @override
+  String get networkSyncTriggerManual => '手動';
+
+  @override
+  String get networkSyncTriggerScheduled => 'スケジュール';
+
+  @override
+  String get networkSyncTriggerRetry => '再試行';
+
+  @override
+  String get networkSyncTriggerSyncAll => 'すべて同期';
+
+  @override
+  String get networkSyncTriggerScopeChange => '範囲の変更';
+
+  @override
+  String get networkSyncReconciliationAuthoritative => '完全な一覧';
+
+  @override
+  String get networkSyncReconciliationDelta => '変更された項目';
+
+  @override
+  String get networkSyncReconciliationUnchanged => 'トラックの変更なし';
+
+  @override
+  String get networkSyncHistory => '同期履歴';
+
+  @override
+  String get networkSyncHistorySubtitle => '最近の手動およびスケジュール実行';
+
+  @override
+  String get networkSyncHistoryEmpty => '同期の実行履歴はまだありません';
+
+  @override
+  String get networkSyncHistoryViewAll => 'すべて表示';
+
+  @override
+  String get networkSyncHistoryClear => '履歴を消去';
+
+  @override
+  String get networkSyncHistoryClearConfirm =>
+      'このサーバーの同期履歴をすべて削除しますか？現在のライブラリとダウンロードは保持されます。';
+
+  @override
+  String get networkSyncHistoryCleared => '同期履歴を消去しました';
+
+  @override
+  String get networkSyncHistoryCounters => '変更';
+
+  @override
+  String networkSyncHistoryChanges(int added, int updated, int removed) {
+    return '追加 $added · 更新 $updated · 削除 $removed';
+  }
+
+  @override
+  String networkSyncHistoryRetries(int count) {
+    return '再試行 $count 回';
+  }
+
+  @override
+  String get networkSyncHistoryDuration => '所要時間';
+
+  @override
+  String networkSyncHistoryDurationValue(int seconds) {
+    return '$seconds 秒';
+  }
+
+  @override
+  String get networkSyncHistoryCommitted => 'ライブラリを更新しました';
+
+  @override
+  String get networkSyncHistoryNotCommitted => 'ライブラリは変更されていません';
+
+  @override
+  String networkSyncHistoryRunTitle(int generation) {
+    return '同期実行 #$generation';
+  }
+
+  @override
+  String get networkSyncHistoryRequestedMode => '要求モード';
+
+  @override
+  String get networkSyncHistoryEffectiveMode => '適用モード';
+
+  @override
+  String get networkSyncHistoryReconciliation => '照合';
+
+  @override
+  String get networkSyncHistoryProtocol => 'プロトコル';
+
+  @override
+  String get networkSyncHistoryTrigger => 'トリガー';
+
+  @override
+  String get networkSyncHistoryFinishedAt => '完了';
+
+  @override
+  String get networkSyncActionUpdateCredentials => '認証情報を更新';
+
+  @override
+  String get networkSyncActionTestConnection => '接続をテスト';
+
+  @override
+  String get networkSyncActionCheckAccess => 'サーバーへのアクセスを確認';
+
+  @override
+  String get networkSyncActionRunDiagnostics => '診断を実行';
+
+  @override
+  String get networkSyncActionManageStorage => 'ストレージを管理';
+
+  @override
+  String get networkSyncActionRetrySync => '同期を再試行';
+
+  @override
+  String get networkSyncActionReviewLibrary => 'ライブラリを確認';
+
+  @override
+  String get networkSyncCredentialsUpdatedMessage =>
+      '認証情報を更新しました。今すぐ同期を再試行するか、一時停止中の自動同期を再開してください。';
+
+  @override
+  String get networkStorageReserveNote =>
+      '再生やシステム更新が失敗しないよう、Flick はダウンロードボリュームに 512 MiB の空き容量を確保します。';
+
+  @override
+  String get networkStorageCacheNote =>
+      '一時キャッシュを消去すると容量が空き、永久オフラインダウンロードは保持されます。';
+
+  @override
+  String networkStorageUnavailableFiles(int count) {
+    return 'ストレージボリュームがオフラインのため、$count 個のダウンロード済みファイルを利用できません。';
+  }
+
+  @override
+  String get networkStorageSourceMissingHint =>
+      'これらのトラックはサーバーに存在しません。確認して古いダウンロードを削除してください。';
+
+  @override
+  String get networkStorageUpdateAvailableHint =>
+      'サーバーに新しいコピーがあります。ダウンロードを更新してください。';
+
+  @override
+  String get networkStorageRefreshDownloads => '利用可能な更新を更新';
+
+  @override
+  String get networkStorageNoVolume =>
+      'ダウンロード先のストレージを利用できません。SD カードを接続するか、別の場所を選択してください。';
+
+  @override
+  String get networkStorageWaitingJobs => '一部のダウンロードがストレージまたは Wi-Fi を待機しています。';
+
+  @override
+  String get networkStorageChangeLocationNote =>
+      '場所の変更は新しいダウンロードにのみ適用され、既存のダウンロードは現在の場所に残ります。';
+
+  @override
+  String get networkStorageFlaggedDownloads => '対応が必要なダウンロード';
+
+  @override
+  String offlineDownloadedOfTotal(int downloaded, int total) {
+    return '$downloaded / $total をダウンロード済み';
+  }
 }

@@ -11964,4 +11964,249 @@ class AppLocalizationsEn extends AppLocalizations {
   String scanCueTracksFound(int count) {
     return '$count CUE tracks';
   }
+
+  @override
+  String get networkAutoSync => 'Automatic sync';
+
+  @override
+  String get networkAutoSyncSubtitle =>
+      'Refresh this server\'s library in the background on a schedule.';
+
+  @override
+  String get networkAutoSyncRequiresSync =>
+      'Run a library sync once before enabling automatic sync.';
+
+  @override
+  String get networkAutoSyncFrequency => 'Frequency';
+
+  @override
+  String networkAutoSyncEveryHours(int hours) {
+    return 'Every $hours hours';
+  }
+
+  @override
+  String get networkAutoSyncWifiOnly => 'Wi-Fi or Ethernet only';
+
+  @override
+  String get networkAutoSyncWifiOnlySubtitle =>
+      'Skip mobile data, VPN and unknown connections.';
+
+  @override
+  String get networkAutoSyncChargingOnly => 'Only while charging';
+
+  @override
+  String get networkAutoSyncChargingOnlySubtitle =>
+      'Wait until the phone is charging.';
+
+  @override
+  String get networkAutoSyncLastSuccess => 'Last successful library sync';
+
+  @override
+  String get networkAutoSyncNextEligible => 'Next eligible sync';
+
+  @override
+  String get networkAutoSyncWaiting => 'Waiting';
+
+  @override
+  String get networkAutoSyncWaitingOffline => 'Waiting for a connection';
+
+  @override
+  String get networkAutoSyncWaitingWifi => 'Waiting for Wi-Fi or Ethernet';
+
+  @override
+  String get networkAutoSyncWaitingCharging => 'Waiting for charging';
+
+  @override
+  String get networkAutoSyncWaitingSuspended => 'Automatic sync is paused';
+
+  @override
+  String get networkAutoSyncWaitingPendingScope =>
+      'Waiting until you review the selected sync scope';
+
+  @override
+  String get networkAutoSyncWaitingNotDue => 'Waiting for the next interval';
+
+  @override
+  String get networkAutoSyncPausedAuth =>
+      'Paused because sign-in failed. Update credentials, then resume.';
+
+  @override
+  String get networkAutoSyncPausedEmpty =>
+      'Paused because the server returned an empty library. Check the server, then resume.';
+
+  @override
+  String get networkAutoSyncResume => 'Resume automatic sync';
+
+  @override
+  String get networkAutoSyncAndroidNote =>
+      'Android may delay background syncs while the phone is in Doze mode, low on battery or when Flick is force-stopped. Successful scheduled syncs stay quiet.';
+
+  @override
+  String get networkAutoSyncSaveFailed =>
+      'Could not save automatic sync settings.';
+
+  @override
+  String get networkSyncTriggerManual => 'Manual';
+
+  @override
+  String get networkSyncTriggerScheduled => 'Scheduled';
+
+  @override
+  String get networkSyncTriggerRetry => 'Retry';
+
+  @override
+  String get networkSyncTriggerSyncAll => 'Sync all';
+
+  @override
+  String get networkSyncTriggerScopeChange => 'Scope change';
+
+  @override
+  String get networkSyncReconciliationAuthoritative => 'Full inventory';
+
+  @override
+  String get networkSyncReconciliationDelta => 'Changed items';
+
+  @override
+  String get networkSyncReconciliationUnchanged => 'No track changes';
+
+  @override
+  String get networkSyncHistory => 'Sync history';
+
+  @override
+  String get networkSyncHistorySubtitle => 'Recent manual and scheduled runs';
+
+  @override
+  String get networkSyncHistoryEmpty => 'No sync runs recorded yet';
+
+  @override
+  String get networkSyncHistoryViewAll => 'View all';
+
+  @override
+  String get networkSyncHistoryClear => 'Clear history';
+
+  @override
+  String get networkSyncHistoryClearConfirm =>
+      'Remove all sync history for this server? Current library and downloads are kept.';
+
+  @override
+  String get networkSyncHistoryCleared => 'Sync history cleared';
+
+  @override
+  String get networkSyncHistoryCounters => 'Changes';
+
+  @override
+  String networkSyncHistoryChanges(int added, int updated, int removed) {
+    return '$added added · $updated updated · $removed removed';
+  }
+
+  @override
+  String networkSyncHistoryRetries(int count) {
+    return '$count retries';
+  }
+
+  @override
+  String get networkSyncHistoryDuration => 'Duration';
+
+  @override
+  String networkSyncHistoryDurationValue(int seconds) {
+    return '${seconds}s';
+  }
+
+  @override
+  String get networkSyncHistoryCommitted => 'Library updated';
+
+  @override
+  String get networkSyncHistoryNotCommitted => 'Library unchanged';
+
+  @override
+  String networkSyncHistoryRunTitle(int generation) {
+    return 'Sync run #$generation';
+  }
+
+  @override
+  String get networkSyncHistoryRequestedMode => 'Requested mode';
+
+  @override
+  String get networkSyncHistoryEffectiveMode => 'Applied mode';
+
+  @override
+  String get networkSyncHistoryReconciliation => 'Reconciliation';
+
+  @override
+  String get networkSyncHistoryProtocol => 'Protocol';
+
+  @override
+  String get networkSyncHistoryTrigger => 'Trigger';
+
+  @override
+  String get networkSyncHistoryFinishedAt => 'Finished';
+
+  @override
+  String get networkSyncActionUpdateCredentials => 'Update credentials';
+
+  @override
+  String get networkSyncActionTestConnection => 'Test connection';
+
+  @override
+  String get networkSyncActionCheckAccess => 'Check server access';
+
+  @override
+  String get networkSyncActionRunDiagnostics => 'Run diagnostics';
+
+  @override
+  String get networkSyncActionManageStorage => 'Manage storage';
+
+  @override
+  String get networkSyncActionRetrySync => 'Retry sync';
+
+  @override
+  String get networkSyncActionReviewLibrary => 'Review library';
+
+  @override
+  String get networkSyncCredentialsUpdatedMessage =>
+      'Credentials updated. Retry the sync now, or resume automatic sync if it was paused.';
+
+  @override
+  String get networkStorageReserveNote =>
+      'Flick keeps 512 MiB free on the download volume so playback and system updates do not fail.';
+
+  @override
+  String get networkStorageCacheNote =>
+      'Clearing temporary cache frees space and keeps permanent offline downloads.';
+
+  @override
+  String networkStorageUnavailableFiles(int count) {
+    return '$count downloaded files are unavailable because their storage volume is offline.';
+  }
+
+  @override
+  String get networkStorageSourceMissingHint =>
+      'The server no longer has these tracks. Review them to remove stale downloads.';
+
+  @override
+  String get networkStorageUpdateAvailableHint =>
+      'Newer copies are available on the server. Refresh downloads to update them.';
+
+  @override
+  String get networkStorageRefreshDownloads => 'Refresh available updates';
+
+  @override
+  String get networkStorageNoVolume =>
+      'Download storage is unavailable. Connect the SD card or choose another location.';
+
+  @override
+  String get networkStorageWaitingJobs =>
+      'Some downloads are waiting for storage or Wi-Fi.';
+
+  @override
+  String get networkStorageChangeLocationNote =>
+      'Changing location affects new downloads only; existing downloads stay where they are.';
+
+  @override
+  String get networkStorageFlaggedDownloads => 'Downloads needing attention';
+
+  @override
+  String offlineDownloadedOfTotal(int downloaded, int total) {
+    return '$downloaded of $total downloaded';
+  }
 }

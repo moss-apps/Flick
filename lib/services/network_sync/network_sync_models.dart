@@ -9,10 +9,7 @@ enum NetworkSyncStatus {
   cancelled;
 
   bool get isTerminal =>
-      this == success ||
-      this == partial ||
-      this == failed ||
-      this == cancelled;
+      this == success || this == partial || this == failed || this == cancelled;
 
   bool get isActive => this == queued || this == running;
 
@@ -33,6 +30,22 @@ enum NetworkSyncStage {
       values.firstWhere((e) => e.name == value, orElse: () => connecting);
 }
 
+enum NetworkSyncTrigger {
+  manual,
+  scheduled,
+  retry,
+  syncAll,
+  scopeChange;
+
+  bool get isUserInitiated =>
+      this == manual || this == retry || this == syncAll || this == scopeChange;
+
+  static NetworkSyncTrigger parse(String? value) => values.firstWhere(
+    (e) => e.name == value,
+    orElse: () => NetworkSyncTrigger.manual,
+  );
+}
+
 enum NetworkSyncMode {
   automatic,
   full,
@@ -48,11 +61,7 @@ enum NetworkSyncMode {
 /// Only [authoritativeInventory] may infer deletions from absence. [delta]
 /// applies the returned changes and explicit deletions while retaining every
 /// other row. [unchanged] performs no track writes at all.
-enum NetworkSyncReconciliation {
-  authoritativeInventory,
-  delta,
-  unchanged,
-}
+enum NetworkSyncReconciliation { authoritativeInventory, delta, unchanged }
 
 /// One remote song observed during a walk. [revision] is an optional
 /// protocol-provided content marker (WebDAV ETag, SMB size, ...). Metadata and
@@ -140,6 +149,13 @@ class NetworkSyncJobSnapshot {
     required this.status,
     required this.stage,
     required this.mode,
+    this.trigger = NetworkSyncTrigger.manual,
+    this.effectiveMode,
+    this.reconciliation,
+    this.songsAdded = 0,
+    this.songsUpdated = 0,
+    this.songsRemoved = 0,
+    this.retryCount = 0,
     required this.protocol,
     required this.generation,
     required this.queuedAt,
@@ -161,6 +177,13 @@ class NetworkSyncJobSnapshot {
   final NetworkSyncStatus status;
   final NetworkSyncStage stage;
   final NetworkSyncMode mode;
+  final NetworkSyncTrigger trigger;
+  final NetworkSyncMode? effectiveMode;
+  final NetworkSyncReconciliation? reconciliation;
+  final int songsAdded;
+  final int songsUpdated;
+  final int songsRemoved;
+  final int retryCount;
   final String protocol;
   final int generation;
   final DateTime queuedAt;

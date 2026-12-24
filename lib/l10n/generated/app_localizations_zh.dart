@@ -11099,4 +11099,234 @@ class AppLocalizationsZh extends AppLocalizations {
   String scanCueTracksFound(int count) {
     return '$count 首 CUE 曲目';
   }
+
+  @override
+  String get networkAutoSync => '自动同步';
+
+  @override
+  String get networkAutoSyncSubtitle => '按计划在后台刷新此服务器的媒体库。';
+
+  @override
+  String get networkAutoSyncRequiresSync => '启用自动同步前，请先运行一次媒体库同步。';
+
+  @override
+  String get networkAutoSyncFrequency => '频率';
+
+  @override
+  String networkAutoSyncEveryHours(int hours) {
+    return '每 $hours 小时';
+  }
+
+  @override
+  String get networkAutoSyncWifiOnly => '仅限 Wi-Fi 或以太网';
+
+  @override
+  String get networkAutoSyncWifiOnlySubtitle => '跳过移动数据、VPN 和未知连接。';
+
+  @override
+  String get networkAutoSyncChargingOnly => '仅在充电时';
+
+  @override
+  String get networkAutoSyncChargingOnlySubtitle => '等待手机开始充电。';
+
+  @override
+  String get networkAutoSyncLastSuccess => '上次成功的媒体库同步';
+
+  @override
+  String get networkAutoSyncNextEligible => '下次符合条件的同步';
+
+  @override
+  String get networkAutoSyncWaiting => '等待中';
+
+  @override
+  String get networkAutoSyncWaitingOffline => '等待网络连接';
+
+  @override
+  String get networkAutoSyncWaitingWifi => '等待 Wi-Fi 或以太网';
+
+  @override
+  String get networkAutoSyncWaitingCharging => '等待充电';
+
+  @override
+  String get networkAutoSyncWaitingSuspended => '自动同步已暂停';
+
+  @override
+  String get networkAutoSyncWaitingPendingScope => '等待你检查已选的同步范围';
+
+  @override
+  String get networkAutoSyncWaitingNotDue => '等待下一个间隔';
+
+  @override
+  String get networkAutoSyncPausedAuth => '因登录失败而暂停。请更新凭据，然后恢复。';
+
+  @override
+  String get networkAutoSyncPausedEmpty => '因服务器返回空媒体库而暂停。请检查服务器，然后恢复。';
+
+  @override
+  String get networkAutoSyncResume => '恢复自动同步';
+
+  @override
+  String get networkAutoSyncAndroidNote =>
+      '当手机处于 Doze 模式、电量低或 Flick 被强行停止时，Android 可能会延迟后台同步。成功的计划同步不会发出通知。';
+
+  @override
+  String get networkAutoSyncSaveFailed => '无法保存自动同步设置。';
+
+  @override
+  String get networkSyncTriggerManual => '手动';
+
+  @override
+  String get networkSyncTriggerScheduled => '计划';
+
+  @override
+  String get networkSyncTriggerRetry => '重试';
+
+  @override
+  String get networkSyncTriggerSyncAll => '全部同步';
+
+  @override
+  String get networkSyncTriggerScopeChange => '范围更改';
+
+  @override
+  String get networkSyncReconciliationAuthoritative => '完整清单';
+
+  @override
+  String get networkSyncReconciliationDelta => '已更改的项目';
+
+  @override
+  String get networkSyncReconciliationUnchanged => '没有曲目更改';
+
+  @override
+  String get networkSyncHistory => '同步历史';
+
+  @override
+  String get networkSyncHistorySubtitle => '最近的手动和计划运行';
+
+  @override
+  String get networkSyncHistoryEmpty => '尚未记录同步运行';
+
+  @override
+  String get networkSyncHistoryViewAll => '查看全部';
+
+  @override
+  String get networkSyncHistoryClear => '清除历史';
+
+  @override
+  String get networkSyncHistoryClearConfirm => '移除此服务器的所有同步历史？当前媒体库和下载会保留。';
+
+  @override
+  String get networkSyncHistoryCleared => '同步历史已清除';
+
+  @override
+  String get networkSyncHistoryCounters => '更改';
+
+  @override
+  String networkSyncHistoryChanges(int added, int updated, int removed) {
+    return '新增 $added · 更新 $updated · 移除 $removed';
+  }
+
+  @override
+  String networkSyncHistoryRetries(int count) {
+    return '重试 $count 次';
+  }
+
+  @override
+  String get networkSyncHistoryDuration => '时长';
+
+  @override
+  String networkSyncHistoryDurationValue(int seconds) {
+    return '$seconds 秒';
+  }
+
+  @override
+  String get networkSyncHistoryCommitted => '媒体库已更新';
+
+  @override
+  String get networkSyncHistoryNotCommitted => '媒体库未更改';
+
+  @override
+  String networkSyncHistoryRunTitle(int generation) {
+    return '同步运行 #$generation';
+  }
+
+  @override
+  String get networkSyncHistoryRequestedMode => '请求的模式';
+
+  @override
+  String get networkSyncHistoryEffectiveMode => '实际应用的模式';
+
+  @override
+  String get networkSyncHistoryReconciliation => '核对';
+
+  @override
+  String get networkSyncHistoryProtocol => '协议';
+
+  @override
+  String get networkSyncHistoryTrigger => '触发方式';
+
+  @override
+  String get networkSyncHistoryFinishedAt => '完成时间';
+
+  @override
+  String get networkSyncActionUpdateCredentials => '更新凭据';
+
+  @override
+  String get networkSyncActionTestConnection => '测试连接';
+
+  @override
+  String get networkSyncActionCheckAccess => '检查服务器访问权限';
+
+  @override
+  String get networkSyncActionRunDiagnostics => '运行诊断';
+
+  @override
+  String get networkSyncActionManageStorage => '管理存储';
+
+  @override
+  String get networkSyncActionRetrySync => '重试同步';
+
+  @override
+  String get networkSyncActionReviewLibrary => '检查媒体库';
+
+  @override
+  String get networkSyncCredentialsUpdatedMessage =>
+      '凭据已更新。立即重试同步，或在自动同步已暂停时恢复它。';
+
+  @override
+  String get networkStorageReserveNote =>
+      'Flick 会在下载卷上保留 512 MiB 可用空间，以免播放和系统更新失败。';
+
+  @override
+  String get networkStorageCacheNote => '清除临时缓存可释放空间，并保留永久离线下载。';
+
+  @override
+  String networkStorageUnavailableFiles(int count) {
+    return '有 $count 个已下载文件因存储卷离线而不可用。';
+  }
+
+  @override
+  String get networkStorageSourceMissingHint => '服务器上已没有这些曲目。请检查并移除过期的下载。';
+
+  @override
+  String get networkStorageUpdateAvailableHint => '服务器上有较新的副本。刷新下载即可更新。';
+
+  @override
+  String get networkStorageRefreshDownloads => '刷新可用更新';
+
+  @override
+  String get networkStorageNoVolume => '下载存储不可用。请连接 SD 卡或选择其他位置。';
+
+  @override
+  String get networkStorageWaitingJobs => '部分下载正在等待存储或 Wi-Fi。';
+
+  @override
+  String get networkStorageChangeLocationNote => '更改位置仅影响新下载；现有下载会保留在原处。';
+
+  @override
+  String get networkStorageFlaggedDownloads => '需要处理的下载';
+
+  @override
+  String offlineDownloadedOfTotal(int downloaded, int total) {
+    return '已下载 $downloaded/$total';
+  }
 }

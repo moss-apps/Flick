@@ -10,6 +10,7 @@ import 'package:flick/features/player/widgets/audio_visualizer.dart';
 import 'package:flick/providers/providers.dart';
 import 'package:flick/widgets/common/cached_image_widget.dart';
 import 'package:flick/widgets/common/flick_artwork_placeholder.dart';
+import 'package:flick/widgets/common/offline_download_badge.dart';
 
 class FloatingMiniPlayer extends ConsumerStatefulWidget {
   const FloatingMiniPlayer({super.key});
@@ -104,7 +105,9 @@ class _FloatingMiniPlayerState extends ConsumerState<FloatingMiniPlayer>
     _longPressTimer = Timer(_longPressDelay, () {
       if (!mounted) return;
       _isLongPress = true;
-      unawaited(NavigationHelper.navigateToFullPlayer(context, heroTag: _heroTag));
+      unawaited(
+        NavigationHelper.navigateToFullPlayer(context, heroTag: _heroTag),
+      );
     });
   }
 
@@ -352,18 +355,31 @@ class _FloatingMiniPlayerState extends ConsumerState<FloatingMiniPlayer>
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
                                           ),
-                                          Text(
-                                            currentSong.artist,
-                                            style: TextStyle(
-                                              fontFamily: 'GoogleSansFlex',
-                                              fontSize: 9,
-                                              color:
-                                                  context.adaptiveTextSecondary,
-                                              fontWeight: FontWeight.w500,
-                                              height: 1.2,
-                                            ),
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
+                                          Row(
+                                            children: [
+                                              Flexible(
+                                                child: Text(
+                                                  currentSong.artist,
+                                                  style: TextStyle(
+                                                    fontFamily:
+                                                        'GoogleSansFlex',
+                                                    fontSize: 9,
+                                                    color: context
+                                                        .adaptiveTextSecondary,
+                                                    fontWeight: FontWeight.w500,
+                                                    height: 1.2,
+                                                  ),
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                ),
+                                              ),
+                                              const SizedBox(width: 3),
+                                              OfflineDownloadBadge(
+                                                song: currentSong,
+                                                iconSize: 10,
+                                              ),
+                                            ],
                                           ),
                                         ],
                                       ),

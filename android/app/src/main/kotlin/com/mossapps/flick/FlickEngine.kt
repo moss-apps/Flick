@@ -30,7 +30,7 @@ object FlickEngine {
     private const val PLAYER_CHANNEL = "com.mossapps.flick/player"
 
     /** The cached engine, created, prepared and started on first use. */
-    fun ensure(context: Context): FlutterEngine {
+    fun ensure(context: Context, backgroundSync: Boolean = false): FlutterEngine {
         val cache = FlutterEngineCache.getInstance()
         cache.get(ENGINE_ID)?.let { return it }
         val appContext = context.applicationContext
@@ -47,10 +47,14 @@ object FlickEngine {
             registerNetworkCredentialChannel(appContext, engine)
             NetworkStorageBridge.register(appContext, engine)
             NetworkDownloadBackground.register(appContext, engine)
+            NetworkSyncBackground.register(appContext, engine)
             PlaybackStaging(appContext).attach(engine.dartExecutor.binaryMessenger)
             registerPlayerChannel(appContext, engine)
             registerTvListeningChannel(appContext, engine)
             if (BuildConfig.FLAVOR == "full") CarChannel.attach(engine)
+            if (backgroundSync) {
+                NetworkSyncBackground.markBackgroundLaunch()
+            }
             engine.dartExecutor.executeDartEntrypoint(
                 DartExecutor.DartEntrypoint.createDefault()
             )

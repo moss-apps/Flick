@@ -38,9 +38,17 @@ class NetworkSyncWriteResult {
   const NetworkSyncWriteResult({
     required this.written,
     required this.changedContentIds,
+    this.addedCount = 0,
+    this.updatedCount = 0,
   });
   final int written;
   final List<String> changedContentIds;
+  final int addedCount;
+  final int updatedCount;
+}
+
+class _ScheduledLibraryWipeException implements Exception {
+  const _ScheduledLibraryWipeException();
 }
 
 /// Applies streamed observations in bounded Isar transactions and performs the
@@ -102,6 +110,8 @@ class NetworkSyncWriter {
     final now = DateTime.now();
     final changedContentIds = <String>[];
     var written = 0;
+    var addedCount = 0;
+    var updatedCount = 0;
 
     await _isar.writeTxn(() async {
       for (var start = 0; start < batch.length; start += _lookupChunk) {
@@ -139,6 +149,7 @@ class NetworkSyncWriter {
             if (existing == null) {
               listing.hiddenBySourceScope = true;
               toPut.add(listing);
+              addedCount++;
               written++;
             }
             continue;
@@ -203,6 +214,11 @@ class NetworkSyncWriter {
           }
           if (needsSongPut) {
             toPut.add(merged);
+            if (existing == null) {
+              addedCount++;
+            } else {
+              updatedCount++;
+            }
           }
 
           final entry = previousEntry ?? NetworkSyncEntryEntity()
@@ -250,7 +266,19 @@ class NetworkSyncWriter {
     return NetworkSyncWriteResult(
       written: written,
       changedContentIds: changedContentIds,
+      addedCount: addedCount,
+      updatedCount: updatedCount,
     );
+  }
+
+  Future<int> _visibleSongCount(int serverId) async {
+    // Legacy rows upgraded from earlier schemas may not have the backfilled
+    // bool, so avoid a persisted bool filter and count visible rows in Dart.
+    final rows = await _isar.songEntitys
+        .filter()
+        .remoteServerIdEqualTo(serverId)
+        .findAll();
+    return rows.where((song) => !song.hiddenBySourceScope).length;
   }
 
   /// Atomically verifies ownership/config/cancellation and commits stale-track
@@ -264,88 +292,35 @@ class NetworkSyncWriter {
     final expectedFingerprint = NetworkSyncRepository.configFingerprint(server);
     final now = DateTime.now();
 
-    return _isar.writeTxn<NetworkSyncFinalizeResult>(() async {
-      final job = await _isar.networkSyncJobEntitys.getByServerId(server.id);
-      if (job == null ||
-          job.generation != generation ||
-          NetworkSyncStatus.parse(job.status) != NetworkSyncStatus.running) {
-        return const NetworkSyncFinalizeResult(
-          NetworkSyncFinalizeOutcome.notOwner,
-          failure: NetworkSyncFailure(NetworkSyncFailureCode.interrupted),
-        );
-      }
-      if (job.cancelRequested) {
-        return const NetworkSyncFinalizeResult(
-          NetworkSyncFinalizeOutcome.cancelled,
-          failure: NetworkSyncFailure(NetworkSyncFailureCode.interrupted),
-        );
-      }
-      final storedServer = await _isar.networkServerEntitys.get(server.id);
-      if (storedServer == null) {
-        return const NetworkSyncFinalizeResult(
-          NetworkSyncFinalizeOutcome.serverMissing,
-          failure: NetworkSyncFailure(
-            NetworkSyncFailureCode.configurationChanged,
-          ),
-        );
-      }
-      if (NetworkSyncRepository.configFingerprint(storedServer) !=
-              job.configFingerprint ||
-          job.configFingerprint != expectedFingerprint) {
-        return const NetworkSyncFinalizeResult(
-          NetworkSyncFinalizeOutcome.configurationChanged,
-          failure: NetworkSyncFailure(
-            NetworkSyncFailureCode.configurationChanged,
-          ),
-        );
-      }
-      if (!context.wasAuthoritative || context.incomplete) {
-        return NetworkSyncFinalizeResult(
-          NetworkSyncFinalizeOutcome.incomplete,
-          failure:
-              context.incompleteFailure ??
-              const NetworkSyncFailure(
-                NetworkSyncFailureCode.incompleteTraversal,
-              ),
-        );
-      }
-
-      if (mode == NetworkSyncMode.playlistsOnly) {
-        if (context.playlistsAuthoritative) {
-          await _publishStagedPlaylists(
-            serverId: server.id,
-            staged: context.stagedPlaylists,
-            now: now,
+    try {
+      return await _isar.writeTxn<NetworkSyncFinalizeResult>(() async {
+        final job = await _isar.networkSyncJobEntitys.getByServerId(server.id);
+        if (job == null ||
+            job.generation != generation ||
+            NetworkSyncStatus.parse(job.status) != NetworkSyncStatus.running) {
+          return const NetworkSyncFinalizeResult(
+            NetworkSyncFinalizeOutcome.notOwner,
+            failure: NetworkSyncFailure(NetworkSyncFailureCode.interrupted),
           );
         }
-        final checkpoint = await _updateCheckpoint(
-          server: storedServer,
-          generation: generation,
-          context: context,
-          now: now,
-          advanceTrackCheckpoint: false,
-        );
-        await _isar.networkSyncCheckpointEntitys.put(checkpoint);
-        job
-          ..status = NetworkSyncStatus.success.name
-          ..stage = NetworkSyncStage.finalizing.name
-          ..failureCode = null
-          ..currentItem = null
-          ..updatedAt = now
-          ..finishedAt = now;
-        await _isar.networkSyncJobEntitys.put(job);
-        storedServer.lastSyncedAt = now;
-        await _isar.networkServerEntitys.put(storedServer);
-        return const NetworkSyncFinalizeResult(
-          NetworkSyncFinalizeOutcome.success,
-        );
-      }
-
-      if (context.scopeTracking) {
-        final storedScope = await _isar.networkSyncScopeEntitys.getByServerId(
-          server.id,
-        );
-        if ((storedScope?.revision ?? 0) != context.scopeRevision) {
+        if (job.cancelRequested) {
+          return const NetworkSyncFinalizeResult(
+            NetworkSyncFinalizeOutcome.cancelled,
+            failure: NetworkSyncFailure(NetworkSyncFailureCode.interrupted),
+          );
+        }
+        final storedServer = await _isar.networkServerEntitys.get(server.id);
+        if (storedServer == null) {
+          return const NetworkSyncFinalizeResult(
+            NetworkSyncFinalizeOutcome.serverMissing,
+            failure: NetworkSyncFailure(
+              NetworkSyncFailureCode.configurationChanged,
+            ),
+          );
+        }
+        if (NetworkSyncRepository.configFingerprint(storedServer) !=
+                job.configFingerprint ||
+            job.configFingerprint != expectedFingerprint) {
           return const NetworkSyncFinalizeResult(
             NetworkSyncFinalizeOutcome.configurationChanged,
             failure: NetworkSyncFailure(
@@ -353,37 +328,239 @@ class NetworkSyncWriter {
             ),
           );
         }
-      }
-
-      if (context.reconciliation == NetworkSyncReconciliation.delta) {
-        if (!context.hasCompletedCheckpoint ||
-            context.mode == NetworkSyncMode.full) {
-          return const NetworkSyncFinalizeResult(
+        if (!context.wasAuthoritative || context.incomplete) {
+          return NetworkSyncFinalizeResult(
             NetworkSyncFinalizeOutcome.incomplete,
-            failure: NetworkSyncFailure(
-              NetworkSyncFailureCode.incompleteTraversal,
-            ),
+            failure:
+                context.incompleteFailure ??
+                const NetworkSyncFailure(
+                  NetworkSyncFailureCode.incompleteTraversal,
+                ),
           );
         }
-        await _removeDeltaRows(
-          server.id,
-          context.deltaDeletedRemoteIds,
-          context.deltaDeletedPrefixes,
-        );
-        await _reconcileOfflineDownloads(server);
-        await _publishScopeVisibility(
-          serverId: server.id,
-          scopeIsEntire: context.scopeIsEntire,
-          scopeRootIds: context.scopeRootIds,
-          now: now,
-        );
-        if (context.playlistsAuthoritative) {
+
+        final isScheduled =
+            NetworkSyncTrigger.parse(job.trigger) ==
+            NetworkSyncTrigger.scheduled;
+        job
+          ..effectiveMode = mode.name
+          ..reconciliation = context.reconciliation.name
+          ..songsRemoved ??= 0;
+
+        if (mode == NetworkSyncMode.playlistsOnly) {
+          if (context.playlistsAuthoritative) {
+            await _publishStagedPlaylists(
+              serverId: server.id,
+              staged: context.stagedPlaylists,
+              now: now,
+            );
+          }
+          final checkpoint = await _updateCheckpoint(
+            server: storedServer,
+            generation: generation,
+            context: context,
+            now: now,
+            advanceTrackCheckpoint: false,
+          );
+          await _isar.networkSyncCheckpointEntitys.put(checkpoint);
+          job
+            ..status = NetworkSyncStatus.success.name
+            ..stage = NetworkSyncStage.finalizing.name
+            ..failureCode = null
+            ..currentItem = null
+            ..updatedAt = now
+            ..finishedAt = now;
+          job.songsRemoved = 0;
+          await _isar.networkSyncJobEntitys.put(job);
+          await NetworkSyncRepository.recordHistoryInTxn(_isar, job, now: now);
+          storedServer.lastSyncedAt = now;
+          await _isar.networkServerEntitys.put(storedServer);
+          return const NetworkSyncFinalizeResult(
+            NetworkSyncFinalizeOutcome.success,
+          );
+        }
+
+        final visibleBefore = isScheduled
+            ? await _visibleSongCount(server.id)
+            : 0;
+
+        if (context.scopeTracking) {
+          final storedScope = await _isar.networkSyncScopeEntitys.getByServerId(
+            server.id,
+          );
+          if ((storedScope?.revision ?? 0) != context.scopeRevision ||
+              (isScheduled && (storedScope?.hasPendingScope ?? false))) {
+            return const NetworkSyncFinalizeResult(
+              NetworkSyncFinalizeOutcome.configurationChanged,
+              failure: NetworkSyncFailure(
+                NetworkSyncFailureCode.configurationChanged,
+              ),
+            );
+          }
+        }
+
+        if (context.reconciliation == NetworkSyncReconciliation.delta) {
+          if (!context.hasCompletedCheckpoint ||
+              context.mode == NetworkSyncMode.full) {
+            return const NetworkSyncFinalizeResult(
+              NetworkSyncFinalizeOutcome.incomplete,
+              failure: NetworkSyncFailure(
+                NetworkSyncFailureCode.incompleteTraversal,
+              ),
+            );
+          }
+          final removed = await _removeDeltaRows(
+            server.id,
+            context.deltaDeletedRemoteIds,
+            context.deltaDeletedPrefixes,
+          );
+          job.songsRemoved = removed;
+          await _reconcileOfflineDownloads(server);
+          await _publishScopeVisibility(
+            serverId: server.id,
+            scopeIsEntire: context.scopeIsEntire,
+            scopeRootIds: context.scopeRootIds,
+            now: now,
+          );
+          if (context.playlistsAuthoritative) {
+            await _publishStagedPlaylists(
+              serverId: server.id,
+              staged: context.stagedPlaylists,
+              now: now,
+            );
+          }
+          if (isScheduled && visibleBefore > 0) {
+            if (await _visibleSongCount(server.id) == 0) {
+              throw const _ScheduledLibraryWipeException();
+            }
+          }
+          final checkpoint = await _updateCheckpoint(
+            server: storedServer,
+            generation: generation,
+            context: context,
+            now: now,
+            advanceTrackCheckpoint: true,
+          );
+          await _isar.networkSyncCheckpointEntitys.put(checkpoint);
+          job
+            ..status = NetworkSyncStatus.success.name
+            ..stage = NetworkSyncStage.finalizing.name
+            ..failureCode = null
+            ..currentItem = null
+            ..updatedAt = now
+            ..finishedAt = now;
+          await _isar.networkSyncJobEntitys.put(job);
+          await NetworkSyncRepository.recordHistoryInTxn(_isar, job, now: now);
+          storedServer.lastSyncedAt = now;
+          await _isar.networkServerEntitys.put(storedServer);
+          return const NetworkSyncFinalizeResult(
+            NetworkSyncFinalizeOutcome.success,
+          );
+        }
+
+        if (!context.unchanged) {
+          final observedCount = await _isar.networkSyncEntryEntitys
+              .filter()
+              .serverIdEqualTo(server.id)
+              .and()
+              .generationEqualTo(generation)
+              .count();
+          final existingCount = await _isar.songEntitys
+              .where()
+              .remoteServerIdEqualTo(server.id)
+              .count();
+          final existingCheckpoint = await _isar.networkSyncCheckpointEntitys
+              .getByServerId(server.id);
+
+          if (observedCount == 0 && existingCount > 0) {
+            if (isScheduled) {
+              throw const _ScheduledLibraryWipeException();
+            }
+            if (existingCheckpoint?.zeroGuardPending != true) {
+              final guard = existingCheckpoint ?? NetworkSyncCheckpointEntity()
+                ..serverId = server.id
+                ..protocol = server.protocol
+                ..generation = generation;
+              guard
+                ..protocol = server.protocol
+                ..configFingerprint = job.configFingerprint
+                ..zeroGuardPending = true
+                ..lastAttemptAt = now
+                ..lastFailureCode = NetworkSyncFailureCode.emptyLibrary.name
+                ..updatedAt = now;
+              await _isar.networkSyncCheckpointEntitys.put(guard);
+              job
+                ..status = NetworkSyncStatus.failed.name
+                ..failureCode = NetworkSyncFailureCode.emptyLibrary.name
+                ..currentItem = null
+                ..updatedAt = now
+                ..finishedAt = now;
+              job
+                ..effectiveMode = mode.name
+                ..reconciliation = context.reconciliation.name
+                ..songsRemoved = 0;
+              await _isar.networkSyncJobEntitys.put(job);
+              await NetworkSyncRepository.recordHistoryInTxn(
+                _isar,
+                job,
+                now: now,
+              );
+              return const NetworkSyncFinalizeResult(
+                NetworkSyncFinalizeOutcome.emptyLibraryRefused,
+                failure: NetworkSyncFailure(
+                  NetworkSyncFailureCode.emptyLibrary,
+                ),
+              );
+            }
+          }
+
+          final selectedRootSet = context.scopeRootIds.toSet();
+          job.songsRemoved = await _deleteStaleSongs(
+            server.id,
+            generation,
+            scopeIsEntire: context.scopeIsEntire,
+            selectedRootIds: selectedRootSet,
+            playlistSongIds: {
+              for (final playlist in context.stagedPlaylists)
+                ...playlist.songIds,
+            },
+          );
+          await _deleteStaleEntries(
+            server.id,
+            generation,
+            scopeIsEntire: context.scopeIsEntire,
+            selectedRootIds: selectedRootSet,
+          );
+          await _reconcileOfflineDownloads(server);
+          if (context.playlistsAuthoritative) {
+            await _publishStagedPlaylists(
+              serverId: server.id,
+              staged: context.stagedPlaylists,
+              now: now,
+            );
+          }
+        } else if (context.playlistsAuthoritative) {
           await _publishStagedPlaylists(
             serverId: server.id,
             staged: context.stagedPlaylists,
             now: now,
           );
         }
+
+        if (context.scopeTracking && !context.unchanged) {
+          await _publishScopeVisibility(
+            serverId: server.id,
+            scopeIsEntire: context.scopeIsEntire,
+            scopeRootIds: context.scopeRootIds,
+            now: now,
+          );
+        }
+        if (isScheduled && visibleBefore > 0) {
+          if (await _visibleSongCount(server.id) == 0) {
+            throw const _ScheduledLibraryWipeException();
+          }
+        }
+
         final checkpoint = await _updateCheckpoint(
           server: storedServer,
           generation: generation,
@@ -400,118 +577,49 @@ class NetworkSyncWriter {
           ..updatedAt = now
           ..finishedAt = now;
         await _isar.networkSyncJobEntitys.put(job);
+        await NetworkSyncRepository.recordHistoryInTxn(_isar, job, now: now);
         storedServer.lastSyncedAt = now;
         await _isar.networkServerEntitys.put(storedServer);
         return const NetworkSyncFinalizeResult(
           NetworkSyncFinalizeOutcome.success,
         );
-      }
-
-      if (!context.unchanged) {
-        final observedCount = await _isar.networkSyncEntryEntitys
-            .filter()
-            .serverIdEqualTo(server.id)
-            .and()
-            .generationEqualTo(generation)
-            .count();
-        final existingCount = await _isar.songEntitys
-            .where()
-            .remoteServerIdEqualTo(server.id)
-            .count();
-        final existingCheckpoint = await _isar.networkSyncCheckpointEntitys
-            .getByServerId(server.id);
-
-        if (observedCount == 0 && existingCount > 0) {
-          if (existingCheckpoint?.zeroGuardPending != true) {
-            final guard = existingCheckpoint ?? NetworkSyncCheckpointEntity()
-              ..serverId = server.id
-              ..protocol = server.protocol
-              ..generation = generation;
-            guard
-              ..protocol = server.protocol
-              ..configFingerprint = job.configFingerprint
-              ..zeroGuardPending = true
-              ..lastAttemptAt = now
-              ..lastFailureCode = NetworkSyncFailureCode.emptyLibrary.name
-              ..updatedAt = now;
-            await _isar.networkSyncCheckpointEntitys.put(guard);
-            job
-              ..status = NetworkSyncStatus.failed.name
-              ..failureCode = NetworkSyncFailureCode.emptyLibrary.name
-              ..currentItem = null
-              ..updatedAt = now
-              ..finishedAt = now;
-            await _isar.networkSyncJobEntitys.put(job);
-            return const NetworkSyncFinalizeResult(
-              NetworkSyncFinalizeOutcome.emptyLibraryRefused,
-              failure: NetworkSyncFailure(NetworkSyncFailureCode.emptyLibrary),
-            );
-          }
-        }
-
-        final selectedRootSet = context.scopeRootIds.toSet();
-        await _deleteStaleSongs(
+      });
+    } on _ScheduledLibraryWipeException {
+      // The outer transaction rolled back every song/playlist/scope mutation.
+      // Persist only the sanitized refusal and history, without touching
+      // checkpoint.zeroGuardPending.
+      return _isar.writeTxn<NetworkSyncFinalizeResult>(() async {
+        final current = await _isar.networkSyncJobEntitys.getByServerId(
           server.id,
-          generation,
-          scopeIsEntire: context.scopeIsEntire,
-          selectedRootIds: selectedRootSet,
-          playlistSongIds: {
-            for (final playlist in context.stagedPlaylists) ...playlist.songIds,
-          },
         );
-        await _deleteStaleEntries(
-          server.id,
-          generation,
-          scopeIsEntire: context.scopeIsEntire,
-          selectedRootIds: selectedRootSet,
-        );
-        await _reconcileOfflineDownloads(server);
-        if (context.playlistsAuthoritative) {
-          await _publishStagedPlaylists(
-            serverId: server.id,
-            staged: context.stagedPlaylists,
-            now: now,
+        if (current != null &&
+            current.generation == generation &&
+            NetworkSyncStatus.parse(current.status) ==
+                NetworkSyncStatus.running) {
+          current
+            ..status = NetworkSyncStatus.failed.name
+            ..stage = NetworkSyncStage.finalizing.name
+            ..failureCode = NetworkSyncFailureCode.emptyLibrary.name
+            ..currentItem = null
+            ..effectiveMode = mode.name
+            ..reconciliation = context.reconciliation.name
+            ..songsRemoved = 0
+            ..cancelRequested = false
+            ..updatedAt = now
+            ..finishedAt = DateTime.now();
+          await _isar.networkSyncJobEntitys.put(current);
+          await NetworkSyncRepository.recordHistoryInTxn(
+            _isar,
+            current,
+            now: current.finishedAt,
           );
         }
-      } else if (context.playlistsAuthoritative) {
-        await _publishStagedPlaylists(
-          serverId: server.id,
-          staged: context.stagedPlaylists,
-          now: now,
+        return const NetworkSyncFinalizeResult(
+          NetworkSyncFinalizeOutcome.emptyLibraryRefused,
+          failure: NetworkSyncFailure(NetworkSyncFailureCode.emptyLibrary),
         );
-      }
-
-      if (context.scopeTracking && !context.unchanged) {
-        await _publishScopeVisibility(
-          serverId: server.id,
-          scopeIsEntire: context.scopeIsEntire,
-          scopeRootIds: context.scopeRootIds,
-          now: now,
-        );
-      }
-
-      final checkpoint = await _updateCheckpoint(
-        server: storedServer,
-        generation: generation,
-        context: context,
-        now: now,
-        advanceTrackCheckpoint: true,
-      );
-      await _isar.networkSyncCheckpointEntitys.put(checkpoint);
-      job
-        ..status = NetworkSyncStatus.success.name
-        ..stage = NetworkSyncStage.finalizing.name
-        ..failureCode = null
-        ..currentItem = null
-        ..updatedAt = now
-        ..finishedAt = now;
-      await _isar.networkSyncJobEntitys.put(job);
-      storedServer.lastSyncedAt = now;
-      await _isar.networkServerEntitys.put(storedServer);
-      return const NetworkSyncFinalizeResult(
-        NetworkSyncFinalizeOutcome.success,
-      );
-    });
+      });
+    }
   }
 
   Future<NetworkSyncCheckpointEntity> _updateCheckpoint({
@@ -546,7 +654,7 @@ class NetworkSyncWriter {
     return checkpoint;
   }
 
-  Future<void> _deleteStaleSongs(
+  Future<int> _deleteStaleSongs(
     int serverId,
     int generation, {
     required bool scopeIsEntire,
@@ -603,7 +711,7 @@ class NetworkSyncWriter {
       }
       if (rows.length < _lookupChunk) break;
     }
-    if (staleIds.isEmpty) return;
+    if (staleIds.isEmpty) return 0;
     final deleteIds = <Id>[];
     for (final id in staleIds) {
       final remoteId = staleRemoteById[id];
@@ -631,6 +739,7 @@ class NetworkSyncWriter {
     if (deleteIds.isNotEmpty) {
       await _isar.songEntitys.deleteAll(deleteIds);
     }
+    return staleIds.length;
   }
 
   static String? _normalizeSmbRevision(String? revision) {
@@ -819,12 +928,12 @@ class NetworkSyncWriter {
     await _isar.networkSyncScopeEntitys.put(scope);
   }
 
-  Future<void> _removeDeltaRows(
+  Future<int> _removeDeltaRows(
     int serverId,
     List<String> remoteIds,
     List<String> deletedPrefixes,
   ) async {
-    if (remoteIds.isEmpty && deletedPrefixes.isEmpty) return;
+    if (remoteIds.isEmpty && deletedPrefixes.isEmpty) return 0;
     final targets = <String>{...remoteIds};
     if (deletedPrefixes.isNotEmpty) {
       final prefixes = deletedPrefixes
@@ -864,6 +973,7 @@ class NetworkSyncWriter {
         if (matches(entry.remoteId)) targets.add(entry.remoteId);
       }
     }
+    var removedRows = 0;
     for (final remoteId in targets) {
       final row = await _isar.songEntitys
           .filter()
@@ -881,6 +991,7 @@ class NetworkSyncWriter {
         // Older test schemas may not include the Phase 4 collections.
       }
       if (row != null) {
+        removedRows++;
         if (hasDownload) {
           row.hiddenBySourceScope = true;
           await _isar.songEntitys.put(row);
@@ -896,6 +1007,7 @@ class NetworkSyncWriter {
         await _isar.networkSyncEntryEntitys.delete(entry.id);
       }
     }
+    return removedRows;
   }
 
   static bool _networkListingDiffers(

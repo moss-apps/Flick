@@ -46,6 +46,28 @@ class NetworkSyncJobEntity {
   bool cancelRequested = false;
   bool finalizationStarted = false;
 
+  /// Nullable Phase 6 fields so existing databases upgrade without backfill.
+  /// Null trigger means `manual`; null requestedMode falls back to [mode].
+  ///
+  /// `@Name('z...')` keeps these properties after every Phase 5 property in
+  /// Isar's alphabetical schema order, preserving existing property ids.
+  @Name('zTrigger')
+  String? trigger;
+  @Name('zRequestedMode')
+  String? requestedMode;
+  @Name('zEffectiveMode')
+  String? effectiveMode;
+  @Name('zReconciliation')
+  String? reconciliation;
+  @Name('zSongsAdded')
+  int? songsAdded;
+  @Name('zSongsUpdated')
+  int? songsUpdated;
+  @Name('zSongsRemoved')
+  int? songsRemoved;
+  @Name('zRetryCount')
+  int? retryCount;
+
   int get progressProcessed => itemsProcessed;
   int get progressTotal => totalItems;
   double? get progressFraction =>

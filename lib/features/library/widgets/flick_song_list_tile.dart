@@ -11,6 +11,7 @@ import '../../../l10n/l10n.dart';
 import '../../../models/song.dart';
 import '../../../widgets/common/cached_image_widget.dart';
 import '../../../widgets/common/flick_artwork_placeholder.dart';
+import '../../../widgets/common/offline_download_badge.dart';
 
 /// Flick's gradient card row used by the Songs library and shared browsers.
 class FlickSongListTile extends StatelessWidget {
@@ -170,6 +171,11 @@ class FlickSongListTile extends StatelessWidget {
                     ),
                   ],
                 ),
+              ),
+              OfflineDownloadBadge(
+                song: song,
+                enabled:
+                    leadingIcon == null || leadingIcon == LucideIcons.music2,
               ),
               if (resolvedTrailingText.isNotEmpty) ...[
                 const SizedBox(width: AppConstants.spacingSm),

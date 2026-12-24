@@ -36,7 +36,10 @@ class NetworkSyncRunner {
   }) async {
     final serverId = server.id;
     final generation = queuedJob.generation;
-    final requestedMode = NetworkSyncMode.parse(queuedJob.mode);
+    final trigger = NetworkSyncTrigger.parse(queuedJob.trigger);
+    final requestedMode = trigger == NetworkSyncTrigger.scheduled
+        ? NetworkSyncMode.automatic
+        : NetworkSyncMode.parse(queuedJob.requestedMode ?? queuedJob.mode);
     final fingerprint = NetworkSyncRepository.configFingerprint(server);
 
     var job = await _repository.startJob(
@@ -47,10 +50,11 @@ class NetworkSyncRunner {
     );
     if (job == null) {
       final current = await _repository.getJob(serverId);
-      return current ??
-          NetworkSyncRepository.jobToSnapshot(queuedJob);
+      return current ?? NetworkSyncRepository.jobToSnapshot(queuedJob);
     }
     job.configFingerprint = fingerprint;
+    var songsAddedTotal = 0;
+    var songsUpdatedTotal = 0;
 
     NetworkSyncJobSnapshot snapshot() =>
         NetworkSyncRepository.jobToSnapshot(job!);
@@ -68,22 +72,21 @@ class NetworkSyncRunner {
       final current = await _repository.getJobEntity(serverId);
       if (current == null ||
           current.generation != generation ||
-          NetworkSyncStatus.parse(current.status) != NetworkSyncStatus.running) {
+          NetworkSyncStatus.parse(current.status) !=
+              NetworkSyncStatus.running) {
         return;
       }
-      final updated = await _repository.updateRunningJob(
-        serverId,
-        generation,
-        (row) {
-          row
-            ..stage = job!.stage
-            ..songsFound = job.songsFound
-            ..songsProcessed = job.songsProcessed
-            ..totalItems = job.totalItems
-            ..itemsProcessed = job.itemsProcessed
-            ..currentItem = job.currentItem;
-        },
-      );
+      final updated = await _repository.updateRunningJob(serverId, generation, (
+        row,
+      ) {
+        row
+          ..stage = job!.stage
+          ..songsFound = job.songsFound
+          ..songsProcessed = job.songsProcessed
+          ..totalItems = job.totalItems
+          ..itemsProcessed = job.itemsProcessed
+          ..currentItem = job.currentItem;
+      });
       if (updated != null) {
         job!.cancelRequested = updated.cancelRequested;
         job.finalizationStarted = updated.finalizationStarted;
@@ -94,7 +97,8 @@ class NetworkSyncRunner {
       final current = await _repository.getJobEntity(serverId);
       if (current == null ||
           current.generation != generation ||
-          NetworkSyncStatus.parse(current.status) != NetworkSyncStatus.running ||
+          NetworkSyncStatus.parse(current.status) !=
+              NetworkSyncStatus.running ||
           current.finalizationStarted) {
         return true;
       }
@@ -125,6 +129,19 @@ class NetworkSyncRunner {
         checkpoint.complete;
     final scope = await _repository.getScopeEntity(serverId);
     final pendingScope = scope?.hasPendingScope ?? false;
+    if (trigger == NetworkSyncTrigger.scheduled && pendingScope) {
+      // Scheduled maintenance never applies or clears a user's pending scope
+      // edit. Cancel the queued generation cleanly without walking.
+      final finished = await _repository.finishJob(
+        serverId,
+        generation,
+        NetworkSyncStatus.cancelled,
+        retryCount: 0,
+      );
+      if (finished != null) job = finished;
+      emit();
+      return snapshot();
+    }
     final applyPendingScope =
         pendingScope && requestedMode != NetworkSyncMode.playlistsOnly;
     final targetIsEntire = applyPendingScope
@@ -142,7 +159,8 @@ class NetworkSyncRunner {
             : NetworkSyncMode.full,
     };
 
-    final context = NetworkSyncContext(
+    late final NetworkSyncContext context;
+    context = NetworkSyncContext(
       server: server,
       generation: generation,
       mode: effectiveMode,
@@ -187,7 +205,11 @@ class NetworkSyncRunner {
           generation: generation,
           observations: observations,
         );
+        songsAddedTotal += result.addedCount;
+        songsUpdatedTotal += result.updatedCount;
         job!
+          ..songsAdded = songsAddedTotal
+          ..songsUpdated = songsUpdatedTotal
           ..songsProcessed += result.written
           ..songsFound = job.songsFound < job.songsProcessed
               ? job.songsProcessed
@@ -196,6 +218,28 @@ class NetworkSyncRunner {
         await persistProgress();
       },
     );
+
+    Future<NetworkSyncJobEntity?> finishSafe(
+      NetworkSyncStatus status, {
+      NetworkSyncStage? stage,
+      String? failureCode,
+    }) {
+      return _repository.finishJob(
+        serverId,
+        generation,
+        status,
+        stage: stage,
+        failureCode: failureCode,
+        effectiveMode: context.mode,
+        reconciliation: context.reconciliation,
+        retryCount: context.retryCount,
+        songsAdded: songsAddedTotal,
+        songsUpdated: songsUpdatedTotal,
+        songsFound: job?.songsFound,
+        songsProcessed: job?.songsProcessed,
+      );
+    }
+
     try {
       await transitionStage(NetworkSyncStage.connecting);
       final service = _serviceResolver(server.protocol);
@@ -225,9 +269,7 @@ class NetworkSyncRunner {
         final status = job.songsProcessed > 0
             ? NetworkSyncStatus.partial
             : NetworkSyncStatus.failed;
-        final finished = await _repository.finishJob(
-          serverId,
-          generation,
+        final finished = await finishSafe(
           status,
           stage: job.stage == NetworkSyncStage.finalizing.name
               ? NetworkSyncStage.reconciling
@@ -246,13 +288,23 @@ class NetworkSyncRunner {
         ..stage = NetworkSyncStage.finalizing.name
         ..finalizationStarted = true;
       emit();
+      final progressSnapshot = job;
       final finalizing = await _repository.updateRunningJob(
         serverId,
         generation,
         (row) {
           row
             ..stage = NetworkSyncStage.finalizing.name
-            ..finalizationStarted = true;
+            ..finalizationStarted = true
+            ..effectiveMode = effectiveMode.name
+            ..reconciliation = context.reconciliation.name
+            ..songsAdded = songsAddedTotal
+            ..songsUpdated = songsUpdatedTotal
+            ..retryCount = context.retryCount
+            ..songsFound = progressSnapshot.songsFound
+            ..songsProcessed = progressSnapshot.songsProcessed
+            ..totalItems = progressSnapshot.totalItems
+            ..itemsProcessed = progressSnapshot.itemsProcessed;
         },
       );
       if (finalizing == null) {
@@ -287,11 +339,7 @@ class NetworkSyncRunner {
             generation: generation,
             failureCode: NetworkSyncFailureCode.interrupted,
           );
-          final finished = await _repository.finishJob(
-            serverId,
-            generation,
-            NetworkSyncStatus.cancelled,
-          );
+          final finished = await finishSafe(NetworkSyncStatus.cancelled);
           if (finished != null) job = finished;
           emit();
           return snapshot();
@@ -306,9 +354,7 @@ class NetworkSyncRunner {
             generation: generation,
             failureCode: failure.code,
           );
-          final finished = await _repository.finishJob(
-            serverId,
-            generation,
+          final finished = await finishSafe(
             NetworkSyncStatus.failed,
             failureCode: failure.code.name,
           );
@@ -320,7 +366,8 @@ class NetworkSyncRunner {
       final current = await _repository.getJobEntity(serverId);
       if (current == null ||
           current.generation != generation ||
-          NetworkSyncStatus.parse(current.status) != NetworkSyncStatus.running) {
+          NetworkSyncStatus.parse(current.status) !=
+              NetworkSyncStatus.running) {
         if (current != null) job = current;
         emit();
         return snapshot();
@@ -330,23 +377,17 @@ class NetworkSyncRunner {
         generation: generation,
         failureCode: NetworkSyncFailureCode.interrupted,
       );
-      final finished = await _repository.finishJob(
-        serverId,
-        generation,
-        NetworkSyncStatus.cancelled,
-      );
+      final finished = await finishSafe(NetworkSyncStatus.cancelled);
       if (finished != null) job = finished;
       emit();
       return snapshot();
     } catch (e) {
-      final failure = classifyNetworkSyncFailure(
-        e,
-        protocol: server.protocol,
-      );
+      final failure = classifyNetworkSyncFailure(e, protocol: server.protocol);
       final current = await _repository.getJobEntity(serverId);
       if (current == null ||
           current.generation != generation ||
-          NetworkSyncStatus.parse(current.status) != NetworkSyncStatus.running) {
+          NetworkSyncStatus.parse(current.status) !=
+              NetworkSyncStatus.running) {
         if (current != null) job = current;
         emit();
         return snapshot();
@@ -357,9 +398,7 @@ class NetworkSyncRunner {
         failureCode: failure.code,
       );
       final partial = context.incomplete && job!.songsProcessed > 0;
-      final finished = await _repository.finishJob(
-        serverId,
-        generation,
+      final finished = await finishSafe(
         partial ? NetworkSyncStatus.partial : NetworkSyncStatus.failed,
         stage: NetworkSyncStage.parse(job!.stage),
         failureCode: failure.code.name,

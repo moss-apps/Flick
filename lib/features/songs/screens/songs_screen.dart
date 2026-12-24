@@ -38,6 +38,7 @@ import 'package:flick/models/orbit_card_background_style.dart';
 import 'package:flick/widgets/common/glass_search_bar.dart';
 import 'package:flick/widgets/common/cached_image_widget.dart';
 import 'package:flick/widgets/common/flick_artwork_placeholder.dart';
+import 'package:flick/widgets/common/offline_download_badge.dart';
 import 'package:flick/widgets/common/glass_bottom_sheet.dart';
 import 'package:flick/widgets/common/surface_icon_button.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -2453,6 +2454,7 @@ class _SongListTile extends StatelessWidget {
                   ],
                 ),
               ),
+              OfflineDownloadBadge(song: song),
               const SizedBox(width: AppConstants.spacingSm),
               Text(song.formattedDuration, style: durationStyle),
             ],
@@ -3522,7 +3524,6 @@ class _SongsHeaderOverlay extends StatelessWidget {
 }
 
 class _SongsHeaderOverlayDelegate extends MultiChildLayoutDelegate {
-
   @override
   void performLayout(Size size) {
     final headerSize = layoutChild(
@@ -3554,12 +3555,8 @@ class _SongsTabClipper extends CustomClipper<Rect> {
   final double bottomOverflow;
 
   @override
-  Rect getClip(Size size) => Rect.fromLTRB(
-    0,
-    top,
-    size.width,
-    size.height + max(0.0, bottomOverflow),
-  );
+  Rect getClip(Size size) =>
+      Rect.fromLTRB(0, top, size.width, size.height + max(0.0, bottomOverflow));
 
   @override
   bool shouldReclip(covariant _SongsTabClipper oldClipper) =>

@@ -258,6 +258,7 @@ class MainActivity: FlutterActivity() {
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        NetworkSyncBackground.attachUi(this, flutterEngine)
         DiscordPresenceBridge.attach(this)
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,

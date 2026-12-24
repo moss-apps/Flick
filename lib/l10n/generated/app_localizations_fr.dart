@@ -12107,4 +12107,260 @@ class AppLocalizationsFr extends AppLocalizations {
   String scanCueTracksFound(int count) {
     return '$count pistes CUE';
   }
+
+  @override
+  String get networkAutoSync => 'Synchronisation automatique';
+
+  @override
+  String get networkAutoSyncSubtitle =>
+      'Actualisez la bibliothèque de ce serveur en arrière-plan selon un planning.';
+
+  @override
+  String get networkAutoSyncRequiresSync =>
+      'Lancez une synchronisation de la bibliothèque une fois avant d’activer la synchronisation automatique.';
+
+  @override
+  String get networkAutoSyncFrequency => 'Fréquence';
+
+  @override
+  String networkAutoSyncEveryHours(int hours) {
+    return 'Toutes les $hours heures';
+  }
+
+  @override
+  String get networkAutoSyncWifiOnly => 'Wi-Fi ou Ethernet uniquement';
+
+  @override
+  String get networkAutoSyncWifiOnlySubtitle =>
+      'Ignorer les données mobiles, les VPN et les connexions inconnues.';
+
+  @override
+  String get networkAutoSyncChargingOnly => 'Uniquement en charge';
+
+  @override
+  String get networkAutoSyncChargingOnlySubtitle =>
+      'Attendre que le téléphone soit en charge.';
+
+  @override
+  String get networkAutoSyncLastSuccess =>
+      'Dernière synchronisation réussie de la bibliothèque';
+
+  @override
+  String get networkAutoSyncNextEligible =>
+      'Prochaine synchronisation éligible';
+
+  @override
+  String get networkAutoSyncWaiting => 'En attente';
+
+  @override
+  String get networkAutoSyncWaitingOffline => 'En attente d’une connexion';
+
+  @override
+  String get networkAutoSyncWaitingWifi => 'En attente de Wi-Fi ou Ethernet';
+
+  @override
+  String get networkAutoSyncWaitingCharging => 'En attente de charge';
+
+  @override
+  String get networkAutoSyncWaitingSuspended =>
+      'La synchronisation automatique est en pause';
+
+  @override
+  String get networkAutoSyncWaitingPendingScope =>
+      'En attente que vous vérifiiez la portée de synchronisation sélectionnée';
+
+  @override
+  String get networkAutoSyncWaitingNotDue =>
+      'En attente du prochain intervalle';
+
+  @override
+  String get networkAutoSyncPausedAuth =>
+      'En pause car la connexion a échoué. Mettez à jour les identifiants, puis reprenez.';
+
+  @override
+  String get networkAutoSyncPausedEmpty =>
+      'En pause car le serveur a renvoyé une bibliothèque vide. Vérifiez le serveur, puis reprenez.';
+
+  @override
+  String get networkAutoSyncResume =>
+      'Reprendre la synchronisation automatique';
+
+  @override
+  String get networkAutoSyncAndroidNote =>
+      'Android peut retarder les synchronisations en arrière-plan lorsque le téléphone est en mode Doze, que la batterie est faible ou que Flick est arrêté de force. Les synchronisations planifiées réussies restent silencieuses.';
+
+  @override
+  String get networkAutoSyncSaveFailed =>
+      'Impossible d’enregistrer les paramètres de synchronisation automatique.';
+
+  @override
+  String get networkSyncTriggerManual => 'Manuel';
+
+  @override
+  String get networkSyncTriggerScheduled => 'Planifiée';
+
+  @override
+  String get networkSyncTriggerRetry => 'Nouvelle tentative';
+
+  @override
+  String get networkSyncTriggerSyncAll => 'Tout synchroniser';
+
+  @override
+  String get networkSyncTriggerScopeChange => 'Modification de portée';
+
+  @override
+  String get networkSyncReconciliationAuthoritative => 'Inventaire complet';
+
+  @override
+  String get networkSyncReconciliationDelta => 'Éléments modifiés';
+
+  @override
+  String get networkSyncReconciliationUnchanged =>
+      'Aucune modification de piste';
+
+  @override
+  String get networkSyncHistory => 'Historique de synchronisation';
+
+  @override
+  String get networkSyncHistorySubtitle =>
+      'Exécutions récentes manuelles et planifiées';
+
+  @override
+  String get networkSyncHistoryEmpty =>
+      'Aucune exécution de synchronisation enregistrée';
+
+  @override
+  String get networkSyncHistoryViewAll => 'Tout afficher';
+
+  @override
+  String get networkSyncHistoryClear => 'Effacer l’historique';
+
+  @override
+  String get networkSyncHistoryClearConfirm =>
+      'Supprimer tout l’historique de synchronisation de ce serveur ? La bibliothèque et les téléchargements actuels sont conservés.';
+
+  @override
+  String get networkSyncHistoryCleared =>
+      'Historique de synchronisation effacé';
+
+  @override
+  String get networkSyncHistoryCounters => 'Modifications';
+
+  @override
+  String networkSyncHistoryChanges(int added, int updated, int removed) {
+    return '$added ajoutés · $updated mis à jour · $removed supprimés';
+  }
+
+  @override
+  String networkSyncHistoryRetries(int count) {
+    return '$count nouvelles tentatives';
+  }
+
+  @override
+  String get networkSyncHistoryDuration => 'Durée';
+
+  @override
+  String networkSyncHistoryDurationValue(int seconds) {
+    return '$seconds s';
+  }
+
+  @override
+  String get networkSyncHistoryCommitted => 'Bibliothèque mise à jour';
+
+  @override
+  String get networkSyncHistoryNotCommitted => 'Bibliothèque inchangée';
+
+  @override
+  String networkSyncHistoryRunTitle(int generation) {
+    return 'Exécution de synchronisation #$generation';
+  }
+
+  @override
+  String get networkSyncHistoryRequestedMode => 'Mode demandé';
+
+  @override
+  String get networkSyncHistoryEffectiveMode => 'Mode appliqué';
+
+  @override
+  String get networkSyncHistoryReconciliation => 'Rapprochement';
+
+  @override
+  String get networkSyncHistoryProtocol => 'Protocole';
+
+  @override
+  String get networkSyncHistoryTrigger => 'Déclencheur';
+
+  @override
+  String get networkSyncHistoryFinishedAt => 'Terminé';
+
+  @override
+  String get networkSyncActionUpdateCredentials =>
+      'Mettre à jour les identifiants';
+
+  @override
+  String get networkSyncActionTestConnection => 'Tester la connexion';
+
+  @override
+  String get networkSyncActionCheckAccess => 'Vérifier l’accès au serveur';
+
+  @override
+  String get networkSyncActionRunDiagnostics => 'Lancer les diagnostics';
+
+  @override
+  String get networkSyncActionManageStorage => 'Gérer le stockage';
+
+  @override
+  String get networkSyncActionRetrySync => 'Relancer la synchronisation';
+
+  @override
+  String get networkSyncActionReviewLibrary => 'Vérifier la bibliothèque';
+
+  @override
+  String get networkSyncCredentialsUpdatedMessage =>
+      'Identifiants mis à jour. Relancez la synchronisation maintenant ou reprenez la synchronisation automatique si elle était en pause.';
+
+  @override
+  String get networkStorageReserveNote =>
+      'Flick conserve 512 Mio libres sur le volume de téléchargement pour éviter les échecs de lecture et de mises à jour système.';
+
+  @override
+  String get networkStorageCacheNote =>
+      'Effacer le cache temporaire libère de l’espace et conserve les téléchargements hors ligne permanents.';
+
+  @override
+  String networkStorageUnavailableFiles(int count) {
+    return '$count fichiers téléchargés sont indisponibles car leur volume de stockage est hors ligne.';
+  }
+
+  @override
+  String get networkStorageSourceMissingHint =>
+      'Le serveur ne dispose plus de ces pistes. Vérifiez-les pour supprimer les téléchargements obsolètes.';
+
+  @override
+  String get networkStorageUpdateAvailableHint =>
+      'Des copies plus récentes sont disponibles sur le serveur. Actualisez les téléchargements pour les mettre à jour.';
+
+  @override
+  String get networkStorageRefreshDownloads =>
+      'Actualiser les mises à jour disponibles';
+
+  @override
+  String get networkStorageNoVolume =>
+      'Le stockage des téléchargements est indisponible. Connectez la carte SD ou choisissez un autre emplacement.';
+
+  @override
+  String get networkStorageWaitingJobs =>
+      'Certains téléchargements attendent du stockage ou du Wi-Fi.';
+
+  @override
+  String get networkStorageChangeLocationNote =>
+      'Changer d’emplacement n’affecte que les nouveaux téléchargements ; les existants restent là où ils sont.';
+
+  @override
+  String get networkStorageFlaggedDownloads => 'Téléchargements à vérifier';
+
+  @override
+  String offlineDownloadedOfTotal(int downloaded, int total) {
+    return '$downloaded sur $total téléchargés';
+  }
 }

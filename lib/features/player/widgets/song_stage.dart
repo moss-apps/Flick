@@ -26,6 +26,7 @@ import 'package:flick/features/player/widgets/visualizer_art_box.dart';
 import 'package:flick/features/player/widgets/waveform_layer.dart';
 import 'package:flick/widgets/common/cached_image_widget.dart';
 import 'package:flick/widgets/common/flick_artwork_placeholder.dart';
+import 'package:flick/widgets/common/offline_download_badge.dart';
 
 /// Which part of the stage a layout needs.
 ///
@@ -1897,21 +1898,37 @@ class SongStage extends ConsumerWidget {
         if (showArtist)
           GestureDetector(
             onTap: () => onNavigateToArtistDetail(song),
-            child: Text(
-              song.artist,
-              textAlign: profile != null
-                  ? _textAlign(profile.artistAlignment)
-                  : landscape
-                  ? TextAlign.start
-                  : TextAlign.center,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontFamily: 'GoogleSansFlex',
-                fontSize: effectiveArtistSize,
-                fontWeight: FontWeight.w500,
-                color: Colors.white.withValues(alpha: 0.78),
-              ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: landscape
+                  ? MainAxisAlignment.start
+                  : MainAxisAlignment.center,
+              children: [
+                Flexible(
+                  child: Text(
+                    song.artist,
+                    textAlign: profile != null
+                        ? _textAlign(profile.artistAlignment)
+                        : landscape
+                        ? TextAlign.start
+                        : TextAlign.center,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: 'GoogleSansFlex',
+                      fontSize: effectiveArtistSize,
+                      fontWeight: FontWeight.w500,
+                      color: Colors.white.withValues(alpha: 0.78),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 5),
+                OfflineDownloadBadge(
+                  song: song,
+                  iconSize: 12,
+                  onDarkBackground: true,
+                ),
+              ],
             ),
           ),
         if (showAlbum &&
@@ -2120,6 +2137,14 @@ class SongStage extends ConsumerWidget {
                     ),
                   ),
                 ),
+              if (showArtist) ...[
+                const SizedBox(width: 5),
+                OfflineDownloadBadge(
+                  song: song,
+                  iconSize: 12,
+                  onDarkBackground: true,
+                ),
+              ],
               if (showArtist && showAlbumSlot) const SizedBox(width: 8),
               if (showAlbumSlot)
                 Flexible(

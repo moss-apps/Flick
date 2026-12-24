@@ -339,6 +339,10 @@ class MusicNotificationService : Service() {
             android.util.Log.d("MusicNotification", "Task removed but downloads are active; staying alive")
             return
         }
+        if (NetworkSyncBackground.hasActiveSync) {
+            android.util.Log.d("MusicNotification", "Task removed but scheduled sync is active; staying alive")
+            return
+        }
         android.util.Log.d("MusicNotification", "Task removed, shutting down app process")
         shutdownForTaskRemoval()
     }

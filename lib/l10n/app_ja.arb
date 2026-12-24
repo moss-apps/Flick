@@ -13529,5 +13529,333 @@
         "type": "int"
       }
     }
+  },
+  "networkAutoSync": "自動同期",
+  "@networkAutoSync": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncSubtitle": "このサーバーのライブラリをスケジュールに従ってバックグラウンドで更新します。",
+  "@networkAutoSyncSubtitle": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncRequiresSync": "自動同期を有効にする前に、ライブラリを一度同期してください。",
+  "@networkAutoSyncRequiresSync": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncFrequency": "頻度",
+  "@networkAutoSyncFrequency": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncEveryHours": "{hours} 時間ごと",
+  "@networkAutoSyncEveryHours": {
+    "description": "Network sync scheduling, history and offline storage UI",
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "networkAutoSyncWifiOnly": "Wi-Fi またはイーサネットのみ",
+  "@networkAutoSyncWifiOnly": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncWifiOnlySubtitle": "モバイルデータ、VPN、不明な接続は使用しません。",
+  "@networkAutoSyncWifiOnlySubtitle": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncChargingOnly": "充電中のみ",
+  "@networkAutoSyncChargingOnly": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncChargingOnlySubtitle": "スマートフォンが充電されるまで待機します。",
+  "@networkAutoSyncChargingOnlySubtitle": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncLastSuccess": "直近の成功したライブラリ同期",
+  "@networkAutoSyncLastSuccess": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncNextEligible": "次回実行可能な同期",
+  "@networkAutoSyncNextEligible": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncWaiting": "待機中",
+  "@networkAutoSyncWaiting": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncWaitingOffline": "接続を待機中",
+  "@networkAutoSyncWaitingOffline": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncWaitingWifi": "Wi-Fi またはイーサネットを待機中",
+  "@networkAutoSyncWaitingWifi": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncWaitingCharging": "充電を待機中",
+  "@networkAutoSyncWaitingCharging": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncWaitingSuspended": "自動同期は一時停止中です",
+  "@networkAutoSyncWaitingSuspended": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncWaitingPendingScope": "選択した同期範囲を確認するまで待機中",
+  "@networkAutoSyncWaitingPendingScope": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncWaitingNotDue": "次の間隔を待機中",
+  "@networkAutoSyncWaitingNotDue": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncPausedAuth": "サインインに失敗したため一時停止しています。認証情報を更新してから再開してください。",
+  "@networkAutoSyncPausedAuth": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncPausedEmpty": "サーバーが空のライブラリを返したため一時停止しています。サーバーを確認してから再開してください。",
+  "@networkAutoSyncPausedEmpty": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncResume": "自動同期を再開",
+  "@networkAutoSyncResume": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncAndroidNote": "Doze モード中、バッテリー残量が少ない場合、または Flick が強制停止された場合、Android はバックグラウンド同期を遅らせることがあります。成功したスケジュール同期は通知を表示しません。",
+  "@networkAutoSyncAndroidNote": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncSaveFailed": "自動同期の設定を保存できませんでした。",
+  "@networkAutoSyncSaveFailed": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncTriggerManual": "手動",
+  "@networkSyncTriggerManual": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncTriggerScheduled": "スケジュール",
+  "@networkSyncTriggerScheduled": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncTriggerRetry": "再試行",
+  "@networkSyncTriggerRetry": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncTriggerSyncAll": "すべて同期",
+  "@networkSyncTriggerSyncAll": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncTriggerScopeChange": "範囲の変更",
+  "@networkSyncTriggerScopeChange": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncReconciliationAuthoritative": "完全な一覧",
+  "@networkSyncReconciliationAuthoritative": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncReconciliationDelta": "変更された項目",
+  "@networkSyncReconciliationDelta": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncReconciliationUnchanged": "トラックの変更なし",
+  "@networkSyncReconciliationUnchanged": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncHistory": "同期履歴",
+  "@networkSyncHistory": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncHistorySubtitle": "最近の手動およびスケジュール実行",
+  "@networkSyncHistorySubtitle": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncHistoryEmpty": "同期の実行履歴はまだありません",
+  "@networkSyncHistoryEmpty": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncHistoryViewAll": "すべて表示",
+  "@networkSyncHistoryViewAll": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncHistoryClear": "履歴を消去",
+  "@networkSyncHistoryClear": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncHistoryClearConfirm": "このサーバーの同期履歴をすべて削除しますか？現在のライブラリとダウンロードは保持されます。",
+  "@networkSyncHistoryClearConfirm": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncHistoryCleared": "同期履歴を消去しました",
+  "@networkSyncHistoryCleared": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncHistoryCounters": "変更",
+  "@networkSyncHistoryCounters": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncHistoryChanges": "追加 {added} · 更新 {updated} · 削除 {removed}",
+  "@networkSyncHistoryChanges": {
+    "description": "Network sync scheduling, history and offline storage UI",
+    "placeholders": {
+      "added": {
+        "type": "int"
+      },
+      "updated": {
+        "type": "int"
+      },
+      "removed": {
+        "type": "int"
+      }
+    }
+  },
+  "networkSyncHistoryRetries": "再試行 {count} 回",
+  "@networkSyncHistoryRetries": {
+    "description": "Network sync scheduling, history and offline storage UI",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "networkSyncHistoryDuration": "所要時間",
+  "@networkSyncHistoryDuration": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncHistoryDurationValue": "{seconds} 秒",
+  "@networkSyncHistoryDurationValue": {
+    "description": "Network sync scheduling, history and offline storage UI",
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "networkSyncHistoryCommitted": "ライブラリを更新しました",
+  "@networkSyncHistoryCommitted": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncHistoryNotCommitted": "ライブラリは変更されていません",
+  "@networkSyncHistoryNotCommitted": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncHistoryRunTitle": "同期実行 #{generation}",
+  "@networkSyncHistoryRunTitle": {
+    "description": "Network sync scheduling, history and offline storage UI",
+    "placeholders": {
+      "generation": {
+        "type": "int"
+      }
+    }
+  },
+  "networkSyncHistoryRequestedMode": "要求モード",
+  "@networkSyncHistoryRequestedMode": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncHistoryEffectiveMode": "適用モード",
+  "@networkSyncHistoryEffectiveMode": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncHistoryReconciliation": "照合",
+  "@networkSyncHistoryReconciliation": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncHistoryProtocol": "プロトコル",
+  "@networkSyncHistoryProtocol": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncHistoryTrigger": "トリガー",
+  "@networkSyncHistoryTrigger": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncHistoryFinishedAt": "完了",
+  "@networkSyncHistoryFinishedAt": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncActionUpdateCredentials": "認証情報を更新",
+  "@networkSyncActionUpdateCredentials": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncActionTestConnection": "接続をテスト",
+  "@networkSyncActionTestConnection": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncActionCheckAccess": "サーバーへのアクセスを確認",
+  "@networkSyncActionCheckAccess": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncActionRunDiagnostics": "診断を実行",
+  "@networkSyncActionRunDiagnostics": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncActionManageStorage": "ストレージを管理",
+  "@networkSyncActionManageStorage": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncActionRetrySync": "同期を再試行",
+  "@networkSyncActionRetrySync": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncActionReviewLibrary": "ライブラリを確認",
+  "@networkSyncActionReviewLibrary": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncCredentialsUpdatedMessage": "認証情報を更新しました。今すぐ同期を再試行するか、一時停止中の自動同期を再開してください。",
+  "@networkSyncCredentialsUpdatedMessage": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkStorageReserveNote": "再生やシステム更新が失敗しないよう、Flick はダウンロードボリュームに 512 MiB の空き容量を確保します。",
+  "@networkStorageReserveNote": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkStorageCacheNote": "一時キャッシュを消去すると容量が空き、永久オフラインダウンロードは保持されます。",
+  "@networkStorageCacheNote": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkStorageUnavailableFiles": "ストレージボリュームがオフラインのため、{count} 個のダウンロード済みファイルを利用できません。",
+  "@networkStorageUnavailableFiles": {
+    "description": "Network sync scheduling, history and offline storage UI",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "networkStorageSourceMissingHint": "これらのトラックはサーバーに存在しません。確認して古いダウンロードを削除してください。",
+  "@networkStorageSourceMissingHint": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkStorageUpdateAvailableHint": "サーバーに新しいコピーがあります。ダウンロードを更新してください。",
+  "@networkStorageUpdateAvailableHint": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkStorageRefreshDownloads": "利用可能な更新を更新",
+  "@networkStorageRefreshDownloads": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkStorageNoVolume": "ダウンロード先のストレージを利用できません。SD カードを接続するか、別の場所を選択してください。",
+  "@networkStorageNoVolume": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkStorageWaitingJobs": "一部のダウンロードがストレージまたは Wi-Fi を待機しています。",
+  "@networkStorageWaitingJobs": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkStorageChangeLocationNote": "場所の変更は新しいダウンロードにのみ適用され、既存のダウンロードは現在の場所に残ります。",
+  "@networkStorageChangeLocationNote": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkStorageFlaggedDownloads": "対応が必要なダウンロード",
+  "@networkStorageFlaggedDownloads": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "offlineDownloadedOfTotal": "{downloaded} / {total} をダウンロード済み",
+  "@offlineDownloadedOfTotal": {
+    "description": "Network sync scheduling, history and offline storage UI",
+    "placeholders": {
+      "downloaded": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
   }
 }

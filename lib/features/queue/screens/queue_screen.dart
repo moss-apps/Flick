@@ -11,6 +11,7 @@ import 'package:flick/widgets/common/blurred_song_background.dart';
 import 'package:flick/widgets/common/cached_image_widget.dart';
 import 'package:flick/widgets/common/flick_artwork_placeholder.dart';
 import 'package:flick/widgets/common/surface_icon_button.dart';
+import 'package:flick/widgets/common/offline_download_badge.dart';
 import 'package:flick/l10n/l10n.dart';
 import 'package:flick/widgets/common/baybayin_text.dart';
 
@@ -103,115 +104,35 @@ class _QueueScreenState extends ConsumerState<QueueScreen> {
         child: SafeArea(
           bottom: false,
           child: Column(
-          children: [
-            if (_selectionMode)
-              _buildSelectionHeader(upNext.length + queue.length)
-            else
-              _Header(
-                queueCount: upNext.length + queue.length,
-                canClear: upNext.isNotEmpty || queue.isNotEmpty,
-                onClear: () async {
-                  await ref.read(playerProvider.notifier).clearAllUpcoming();
-                },
-                onSelectMode: () => _enterSelectionMode(null),
-              ),
-            Expanded(
-              child: upNext.isEmpty && currentSong == null
-                  ? const _EmptyQueue()
-                  : CustomScrollView(
-                      slivers: [
-                        if (currentSong != null)
-                          SliverToBoxAdapter(
-                            child: Padding(
-                              padding: const EdgeInsets.fromLTRB(
-                                AppConstants.spacingLg,
-                                0,
-                                AppConstants.spacingLg,
-                                AppConstants.spacingMd,
+            children: [
+              if (_selectionMode)
+                _buildSelectionHeader(upNext.length + queue.length)
+              else
+                _Header(
+                  queueCount: upNext.length + queue.length,
+                  canClear: upNext.isNotEmpty || queue.isNotEmpty,
+                  onClear: () async {
+                    await ref.read(playerProvider.notifier).clearAllUpcoming();
+                  },
+                  onSelectMode: () => _enterSelectionMode(null),
+                ),
+              Expanded(
+                child: upNext.isEmpty && currentSong == null
+                    ? const _EmptyQueue()
+                    : CustomScrollView(
+                        slivers: [
+                          if (currentSong != null)
+                            SliverToBoxAdapter(
+                              child: Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  AppConstants.spacingLg,
+                                  0,
+                                  AppConstants.spacingLg,
+                                  AppConstants.spacingMd,
+                                ),
+                                child: _NowPlayingCard(song: currentSong),
                               ),
-                              child: _NowPlayingCard(song: currentSong),
                             ),
-                          ),
-                        SliverToBoxAdapter(
-                          child: Padding(
-                            padding: const EdgeInsets.fromLTRB(
-                              AppConstants.spacingLg,
-                              0,
-                              AppConstants.spacingLg,
-                              AppConstants.spacingSm,
-                            ),
-                            child: Text(
-                              l10n.upNext,
-                              style: Theme.of(context).textTheme.titleMedium
-                                  ?.copyWith(
-                                    color: context.adaptiveTextSecondary,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                            ),
-                          ),
-                        ),
-                        if (upNext.isEmpty)
-                          const SliverToBoxAdapter(child: _EmptyUpcomingState())
-                        else
-                          SliverPadding(
-                            padding: const EdgeInsets.fromLTRB(
-                              AppConstants.spacingLg,
-                              0,
-                              AppConstants.spacingLg,
-                              AppConstants.spacingLg,
-                            ),
-                            sliver: _selectionMode
-                                ? SliverList.builder(
-                                    itemCount: upNext.length,
-                                    itemBuilder: (context, index) {
-                                      final song = upNext[index];
-                                      final key = _upNextKey(index);
-                                      final isSelected =
-                                          _selectedKeys.contains(key);
-                                      return _UpcomingTile(
-                                        song: song,
-                                        index: index,
-                                        isSelectionMode: true,
-                                        isSelected: isSelected,
-                                        onTap: () => _toggleSelection(key),
-                                        onLongPress: () {},
-                                      );
-                                    },
-                                  )
-                                : SliverReorderableList(
-                                    itemCount: upNext.length,
-                                    onReorder: (oldIndex, newIndex) async {
-                                      final targetIndex = newIndex > oldIndex
-                                          ? newIndex - 1
-                                          : newIndex;
-                                      await ref
-                                          .read(playerProvider.notifier)
-                                          .moveUpNextItem(oldIndex, targetIndex);
-                                    },
-                                    itemBuilder: (context, index) {
-                                      final song = upNext[index];
-                                      return _UpcomingTile(
-                                        key: ValueKey('upnext-${song.id}-$index'),
-                                        song: song,
-                                        index: index,
-                                        onTap: () async {
-                                          await ref
-                                              .read(playerProvider.notifier)
-                                              .playFromUpNextIndex(index);
-                                        },
-                                        onLongPress: () =>
-                                            _enterSelectionMode(
-                                                _upNextKey(index)),
-                                        onRemove: () async {
-                                          await ref
-                                              .read(playerProvider.notifier)
-                                              .removeFromUpNext(index);
-                                        },
-                                      );
-                                    },
-                                  ),
-                          ),
-                        if (queue.isNotEmpty)
                           SliverToBoxAdapter(
                             child: Padding(
                               padding: const EdgeInsets.fromLTRB(
@@ -221,7 +142,7 @@ class _QueueScreenState extends ConsumerState<QueueScreen> {
                                 AppConstants.spacingSm,
                               ),
                               child: Text(
-                                l10n.manualQueue,
+                                l10n.upNext,
                                 style: Theme.of(context).textTheme.titleMedium
                                     ?.copyWith(
                                       color: context.adaptiveTextSecondary,
@@ -230,89 +151,183 @@ class _QueueScreenState extends ConsumerState<QueueScreen> {
                               ),
                             ),
                           ),
-                        if (queue.isNotEmpty)
-                          SliverPadding(
-                            padding: const EdgeInsets.fromLTRB(
-                              AppConstants.spacingLg,
-                              0,
-                              AppConstants.spacingLg,
-                              AppConstants.navBarHeight + 120,
+                          if (upNext.isEmpty)
+                            const SliverToBoxAdapter(
+                              child: _EmptyUpcomingState(),
+                            )
+                          else
+                            SliverPadding(
+                              padding: const EdgeInsets.fromLTRB(
+                                AppConstants.spacingLg,
+                                0,
+                                AppConstants.spacingLg,
+                                AppConstants.spacingLg,
+                              ),
+                              sliver: _selectionMode
+                                  ? SliverList.builder(
+                                      itemCount: upNext.length,
+                                      itemBuilder: (context, index) {
+                                        final song = upNext[index];
+                                        final key = _upNextKey(index);
+                                        final isSelected = _selectedKeys
+                                            .contains(key);
+                                        return _UpcomingTile(
+                                          song: song,
+                                          index: index,
+                                          isSelectionMode: true,
+                                          isSelected: isSelected,
+                                          onTap: () => _toggleSelection(key),
+                                          onLongPress: () {},
+                                        );
+                                      },
+                                    )
+                                  : SliverReorderableList(
+                                      itemCount: upNext.length,
+                                      onReorder: (oldIndex, newIndex) async {
+                                        final targetIndex = newIndex > oldIndex
+                                            ? newIndex - 1
+                                            : newIndex;
+                                        await ref
+                                            .read(playerProvider.notifier)
+                                            .moveUpNextItem(
+                                              oldIndex,
+                                              targetIndex,
+                                            );
+                                      },
+                                      itemBuilder: (context, index) {
+                                        final song = upNext[index];
+                                        return _UpcomingTile(
+                                          key: ValueKey(
+                                            'upnext-${song.id}-$index',
+                                          ),
+                                          song: song,
+                                          index: index,
+                                          onTap: () async {
+                                            await ref
+                                                .read(playerProvider.notifier)
+                                                .playFromUpNextIndex(index);
+                                          },
+                                          onLongPress: () =>
+                                              _enterSelectionMode(
+                                                _upNextKey(index),
+                                              ),
+                                          onRemove: () async {
+                                            await ref
+                                                .read(playerProvider.notifier)
+                                                .removeFromUpNext(index);
+                                          },
+                                        );
+                                      },
+                                    ),
                             ),
-                            sliver: _selectionMode
-                                ? SliverList.builder(
-                                    itemCount: queue.length,
-                                    itemBuilder: (context, index) {
-                                      final song = queue[index];
-                                      final key = _queueKey(index);
-                                      final isSelected =
-                                          _selectedKeys.contains(key);
-                                      return _QueueTile(
-                                        key: ValueKey(
-                                            'queue-sel-${song.id}-$index'),
-                                        song: song,
-                                        index: index,
-                                        isSelectionMode: true,
-                                        isSelected: isSelected,
-                                        onTap: () =>
-                                            _toggleSelection(key),
-                                        onLongPress: () {},
-                                        onRemove: () async {
-                                          await ref
-                                              .read(playerProvider.notifier)
-                                              .removeFromQueue(index);
-                                        },
-                                        onMoveToNext: null,
-                                      );
-                                    },
-                                  )
-                                : SliverReorderableList(
-                                    itemCount: queue.length,
-                                    onReorder: (oldIndex, newIndex) async {
-                                      final targetIndex = newIndex > oldIndex
-                                          ? newIndex - 1
-                                          : newIndex;
-                                      await ref
-                                          .read(playerProvider.notifier)
-                                          .moveQueueItem(oldIndex, targetIndex);
-                                    },
-                                    itemBuilder: (context, index) {
-                                      final song = queue[index];
-                                      return _QueueTile(
-                                        key: ValueKey('${song.id}-$index'),
-                                        song: song,
-                                        index: index,
-                                        onTap: () async {
-                                          await ref
-                                              .read(playerProvider.notifier)
-                                              .playFromQueueIndex(index);
-                                        },
-                                        onLongPress: () =>
-                                            _enterSelectionMode(
-                                                _queueKey(index)),
-                                        onRemove: () async {
-                                          await ref
-                                              .read(playerProvider.notifier)
-                                              .removeFromQueue(index);
-                                        },
-                                        onMoveToNext: index == 0
-                                            ? null
-                                            : () async {
-                                                await ref
-                                                    .read(playerProvider
-                                                        .notifier)
-                                                    .moveQueueItemToNext(
-                                                        index);
-                                              },
-                                      );
-                                    },
-                                  ),
-                          ),
-                      ],
-                    ),
-            ),
-          ],
+                          if (queue.isNotEmpty)
+                            SliverToBoxAdapter(
+                              child: Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  AppConstants.spacingLg,
+                                  0,
+                                  AppConstants.spacingLg,
+                                  AppConstants.spacingSm,
+                                ),
+                                child: Text(
+                                  l10n.manualQueue,
+                                  style: Theme.of(context).textTheme.titleMedium
+                                      ?.copyWith(
+                                        color: context.adaptiveTextSecondary,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                ),
+                              ),
+                            ),
+                          if (queue.isNotEmpty)
+                            SliverPadding(
+                              padding: const EdgeInsets.fromLTRB(
+                                AppConstants.spacingLg,
+                                0,
+                                AppConstants.spacingLg,
+                                AppConstants.navBarHeight + 120,
+                              ),
+                              sliver: _selectionMode
+                                  ? SliverList.builder(
+                                      itemCount: queue.length,
+                                      itemBuilder: (context, index) {
+                                        final song = queue[index];
+                                        final key = _queueKey(index);
+                                        final isSelected = _selectedKeys
+                                            .contains(key);
+                                        return _QueueTile(
+                                          key: ValueKey(
+                                            'queue-sel-${song.id}-$index',
+                                          ),
+                                          song: song,
+                                          index: index,
+                                          isSelectionMode: true,
+                                          isSelected: isSelected,
+                                          onTap: () => _toggleSelection(key),
+                                          onLongPress: () {},
+                                          onRemove: () async {
+                                            await ref
+                                                .read(playerProvider.notifier)
+                                                .removeFromQueue(index);
+                                          },
+                                          onMoveToNext: null,
+                                        );
+                                      },
+                                    )
+                                  : SliverReorderableList(
+                                      itemCount: queue.length,
+                                      onReorder: (oldIndex, newIndex) async {
+                                        final targetIndex = newIndex > oldIndex
+                                            ? newIndex - 1
+                                            : newIndex;
+                                        await ref
+                                            .read(playerProvider.notifier)
+                                            .moveQueueItem(
+                                              oldIndex,
+                                              targetIndex,
+                                            );
+                                      },
+                                      itemBuilder: (context, index) {
+                                        final song = queue[index];
+                                        return _QueueTile(
+                                          key: ValueKey('${song.id}-$index'),
+                                          song: song,
+                                          index: index,
+                                          onTap: () async {
+                                            await ref
+                                                .read(playerProvider.notifier)
+                                                .playFromQueueIndex(index);
+                                          },
+                                          onLongPress: () =>
+                                              _enterSelectionMode(
+                                                _queueKey(index),
+                                              ),
+                                          onRemove: () async {
+                                            await ref
+                                                .read(playerProvider.notifier)
+                                                .removeFromQueue(index);
+                                          },
+                                          onMoveToNext: index == 0
+                                              ? null
+                                              : () async {
+                                                  await ref
+                                                      .read(
+                                                        playerProvider.notifier,
+                                                      )
+                                                      .moveQueueItemToNext(
+                                                        index,
+                                                      );
+                                                },
+                                        );
+                                      },
+                                    ),
+                            ),
+                        ],
+                      ),
+              ),
+            ],
+          ),
         ),
-      ),
       ),
     );
   }
@@ -346,15 +361,15 @@ class _QueueScreenState extends ConsumerState<QueueScreen> {
                   fallback: l10n.queue,
                   header: true,
                   style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                        fontWeight: FontWeight.w600,
-                        color: context.adaptiveTextPrimary,
-                      ),
+                    fontWeight: FontWeight.w600,
+                    color: context.adaptiveTextPrimary,
+                  ),
                 ),
                 Text(
                   l10n.selectedOfSong(count, queueCount),
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: context.adaptiveTextTertiary,
-                      ),
+                    color: context.adaptiveTextTertiary,
+                  ),
                 ),
               ],
             ),
@@ -418,15 +433,15 @@ class _Header extends StatelessWidget {
                   fallback: l10n.queue,
                   header: true,
                   style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                        fontWeight: FontWeight.w600,
-                        color: context.adaptiveTextPrimary,
-                      ),
+                    fontWeight: FontWeight.w600,
+                    color: context.adaptiveTextPrimary,
+                  ),
                 ),
                 Text(
                   l10n.upcomingSong(queueCount),
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: context.adaptiveTextTertiary,
-                      ),
+                    color: context.adaptiveTextTertiary,
+                  ),
                 ),
               ],
             ),
@@ -465,17 +480,17 @@ class _EmptyQueue extends StatelessWidget {
             Text(
               l10n.queueIsEmpty,
               style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                    color: context.adaptiveTextSecondary,
-                    fontWeight: FontWeight.w600,
-                  ),
+                color: context.adaptiveTextSecondary,
+                fontWeight: FontWeight.w600,
+              ),
             ),
             const SizedBox(height: AppConstants.spacingSm),
             Text(
               l10n.addSongsFromThePlayerOr,
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: context.adaptiveTextTertiary,
-                  ),
+                color: context.adaptiveTextTertiary,
+              ),
             ),
           ],
         ),
@@ -515,8 +530,8 @@ class _EmptyUpcomingState extends StatelessWidget {
               child: Text(
                 l10n.noUpcomingQueueItemsYet,
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: context.adaptiveTextSecondary,
-                    ),
+                  color: context.adaptiveTextSecondary,
+                ),
               ),
             ),
           ],
@@ -558,9 +573,9 @@ class _NowPlayingCard extends StatelessWidget {
                 Text(
                   l10n.nowPlaying2,
                   style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                        color: AppColors.accent,
-                        fontWeight: FontWeight.w700,
-                      ),
+                    color: AppColors.accent,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
                 const SizedBox(height: 2),
                 Text(
@@ -568,9 +583,9 @@ class _NowPlayingCard extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                        color: context.adaptiveTextPrimary,
-                        fontWeight: FontWeight.w700,
-                      ),
+                    color: context.adaptiveTextPrimary,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
                 const SizedBox(height: 2),
                 Text(
@@ -578,8 +593,8 @@ class _NowPlayingCard extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: context.adaptiveTextSecondary,
-                      ),
+                    color: context.adaptiveTextSecondary,
+                  ),
                 ),
               ],
             ),
@@ -678,9 +693,9 @@ class _UpcomingTile extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                              color: context.adaptiveTextPrimary,
-                              fontWeight: FontWeight.w600,
-                            ),
+                          color: context.adaptiveTextPrimary,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                       const SizedBox(height: 2),
                       Text(
@@ -688,7 +703,8 @@ class _UpcomingTile extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: context.adaptiveTextSecondary),
+                          color: context.adaptiveTextSecondary,
+                        ),
                       ),
                     ],
                   ),
@@ -697,8 +713,8 @@ class _UpcomingTile extends StatelessWidget {
                   Text(
                     song.formattedDuration,
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: context.adaptiveTextTertiary,
-                        ),
+                      color: context.adaptiveTextTertiary,
+                    ),
                   ),
               ],
             ),
@@ -718,9 +734,7 @@ class _UpcomingTile extends StatelessWidget {
           color: Colors.redAccent.withValues(alpha: 0.18),
           border: Border.all(color: Colors.redAccent.withValues(alpha: 0.35)),
         ),
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppConstants.spacingLg,
-        ),
+        padding: const EdgeInsets.symmetric(horizontal: AppConstants.spacingLg),
         alignment: Alignment.centerRight,
         child: const Icon(LucideIcons.trash2, color: Colors.redAccent),
       ),
@@ -822,9 +836,9 @@ class _QueueTile extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                              color: context.adaptiveTextPrimary,
-                              fontWeight: FontWeight.w600,
-                            ),
+                          color: context.adaptiveTextPrimary,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                       const SizedBox(height: 2),
                       Text(
@@ -832,7 +846,8 @@ class _QueueTile extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: context.adaptiveTextSecondary),
+                          color: context.adaptiveTextSecondary,
+                        ),
                       ),
                     ],
                   ),
@@ -883,9 +898,7 @@ class _QueueTile extends StatelessWidget {
           color: Colors.redAccent.withValues(alpha: 0.18),
           border: Border.all(color: Colors.redAccent.withValues(alpha: 0.35)),
         ),
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppConstants.spacingLg,
-        ),
+        padding: const EdgeInsets.symmetric(horizontal: AppConstants.spacingLg),
         alignment: Alignment.centerRight,
         child: const Icon(LucideIcons.trash2, color: Colors.redAccent),
       ),
@@ -902,27 +915,50 @@ class _Artwork extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(AppConstants.radiusMd),
-      child: SizedBox(
-        width: 48,
-        height: 48,
-        child: CachedImageWidget(
-          imagePath: song.albumArt,
-          audioSourcePath: song.filePath,
-          fit: BoxFit.cover,
-          useThumbnail: true,
-          thumbnailWidth: 96,
-          thumbnailHeight: 96,
-          placeholder: const ColoredBox(
-            color: AppColors.surface,
-            child: FlickArtworkPlaceholder(size: 22, opacity: 0.9),
+    return SizedBox(
+      width: 48,
+      height: 48,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(AppConstants.radiusMd),
+            child: SizedBox(
+              width: 48,
+              height: 48,
+              child: CachedImageWidget(
+                imagePath: song.albumArt,
+                audioSourcePath: song.filePath,
+                fit: BoxFit.cover,
+                useThumbnail: true,
+                thumbnailWidth: 96,
+                thumbnailHeight: 96,
+                placeholder: const ColoredBox(
+                  color: AppColors.surface,
+                  child: FlickArtworkPlaceholder(size: 22, opacity: 0.9),
+                ),
+                errorWidget: const ColoredBox(
+                  color: AppColors.surface,
+                  child: FlickArtworkPlaceholder(size: 22, opacity: 0.9),
+                ),
+              ),
+            ),
           ),
-          errorWidget: const ColoredBox(
-            color: AppColors.surface,
-            child: FlickArtworkPlaceholder(size: 22, opacity: 0.9),
+          Positioned(
+            top: 2,
+            right: 2,
+            child: DecoratedBox(
+              decoration: const BoxDecoration(
+                color: Colors.black54,
+                shape: BoxShape.circle,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(2),
+                child: OfflineDownloadBadge(song: song, iconSize: 11),
+              ),
+            ),
           ),
-        ),
+        ],
       ),
     );
   }

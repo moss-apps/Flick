@@ -12082,6 +12082,257 @@ class AppLocalizationsTl extends AppLocalizations {
   String scanCueTracksFound(int count) {
     return '$count CUE track';
   }
+
+  @override
+  String get networkAutoSync => 'Awtomatikong pag-sync';
+
+  @override
+  String get networkAutoSyncSubtitle =>
+      'I-refresh ang library ng server na ito sa background ayon sa iskedyul.';
+
+  @override
+  String get networkAutoSyncRequiresSync =>
+      'Magpatakbo muna ng library sync bago paganahin ang awtomatikong pag-sync.';
+
+  @override
+  String get networkAutoSyncFrequency => 'Dalas';
+
+  @override
+  String networkAutoSyncEveryHours(int hours) {
+    return 'Bawat $hours oras';
+  }
+
+  @override
+  String get networkAutoSyncWifiOnly => 'Wi-Fi o Ethernet lamang';
+
+  @override
+  String get networkAutoSyncWifiOnlySubtitle =>
+      'Laktawan ang mobile data, VPN at hindi kilalang koneksyon.';
+
+  @override
+  String get networkAutoSyncChargingOnly => 'Habang nagcha-charge lamang';
+
+  @override
+  String get networkAutoSyncChargingOnlySubtitle =>
+      'Maghintay hanggang magcha-charge ang telepono.';
+
+  @override
+  String get networkAutoSyncLastSuccess => 'Huling matagumpay na library sync';
+
+  @override
+  String get networkAutoSyncNextEligible =>
+      'Susunod na karapat-dapat na pag-sync';
+
+  @override
+  String get networkAutoSyncWaiting => 'Naghihintay';
+
+  @override
+  String get networkAutoSyncWaitingOffline => 'Naghihintay ng koneksyon';
+
+  @override
+  String get networkAutoSyncWaitingWifi => 'Naghihintay ng Wi-Fi o Ethernet';
+
+  @override
+  String get networkAutoSyncWaitingCharging => 'Naghihintay ng pagcha-charge';
+
+  @override
+  String get networkAutoSyncWaitingSuspended =>
+      'Naka-pause ang awtomatikong pag-sync';
+
+  @override
+  String get networkAutoSyncWaitingPendingScope =>
+      'Naghihintay hanggang suriin mo ang napiling saklaw ng pag-sync';
+
+  @override
+  String get networkAutoSyncWaitingNotDue => 'Naghihintay ng susunod na agwat';
+
+  @override
+  String get networkAutoSyncPausedAuth =>
+      'Naka-pause dahil nabigo ang pag-sign in. I-update ang credentials, pagkatapos ay i-resume.';
+
+  @override
+  String get networkAutoSyncPausedEmpty =>
+      'Naka-pause dahil nagbalik ng walang laman na library ang server. Suriin ang server, pagkatapos ay i-resume.';
+
+  @override
+  String get networkAutoSyncResume => 'I-resume ang awtomatikong pag-sync';
+
+  @override
+  String get networkAutoSyncAndroidNote =>
+      'Maaaring i-delay ng Android ang background sync kapag nasa Doze mode ang telepono, mababa ang battery o force-stopped ang Flick. Tahimik ang mga matagumpay na naka-iskedyul na pag-sync.';
+
+  @override
+  String get networkAutoSyncSaveFailed =>
+      'Hindi ma-save ang mga setting ng awtomatikong pag-sync.';
+
+  @override
+  String get networkSyncTriggerManual => 'Manwal';
+
+  @override
+  String get networkSyncTriggerScheduled => 'Naka-iskedyul';
+
+  @override
+  String get networkSyncTriggerRetry => 'Subukan muli';
+
+  @override
+  String get networkSyncTriggerSyncAll => 'I-sync lahat';
+
+  @override
+  String get networkSyncTriggerScopeChange => 'Pagbabago ng saklaw';
+
+  @override
+  String get networkSyncReconciliationAuthoritative => 'Buong imbentaryo';
+
+  @override
+  String get networkSyncReconciliationDelta => 'Mga binagong item';
+
+  @override
+  String get networkSyncReconciliationUnchanged => 'Walang pagbabago sa track';
+
+  @override
+  String get networkSyncHistory => 'Kasaysayan ng pag-sync';
+
+  @override
+  String get networkSyncHistorySubtitle =>
+      'Mga kamakailang manual at naka-iskedyul na pagtakbo';
+
+  @override
+  String get networkSyncHistoryEmpty =>
+      'Wala pang naitalang pagtakbo ng pag-sync';
+
+  @override
+  String get networkSyncHistoryViewAll => 'Tingnan lahat';
+
+  @override
+  String get networkSyncHistoryClear => 'Burahin ang kasaysayan';
+
+  @override
+  String get networkSyncHistoryClearConfirm =>
+      'Alisin ang lahat ng kasaysayan ng pag-sync para sa server na ito? Mananatili ang kasalukuyang library at mga download.';
+
+  @override
+  String get networkSyncHistoryCleared => 'Nabura ang kasaysayan ng pag-sync';
+
+  @override
+  String get networkSyncHistoryCounters => 'Mga pagbabago';
+
+  @override
+  String networkSyncHistoryChanges(int added, int updated, int removed) {
+    return 'Nagdagdag ng $added · Nag-update ng $updated · Nag-alis ng $removed';
+  }
+
+  @override
+  String networkSyncHistoryRetries(int count) {
+    return '$count pagsubok muli';
+  }
+
+  @override
+  String get networkSyncHistoryDuration => 'Tagal';
+
+  @override
+  String networkSyncHistoryDurationValue(int seconds) {
+    return '$seconds seg';
+  }
+
+  @override
+  String get networkSyncHistoryCommitted => 'Na-update ang library';
+
+  @override
+  String get networkSyncHistoryNotCommitted => 'Hindi nagbago ang library';
+
+  @override
+  String networkSyncHistoryRunTitle(int generation) {
+    return 'Pagtakbo ng pag-sync #$generation';
+  }
+
+  @override
+  String get networkSyncHistoryRequestedMode => 'Hiniling na mode';
+
+  @override
+  String get networkSyncHistoryEffectiveMode => 'Inilapat na mode';
+
+  @override
+  String get networkSyncHistoryReconciliation => 'Pagkakasundo';
+
+  @override
+  String get networkSyncHistoryProtocol => 'Protokol';
+
+  @override
+  String get networkSyncHistoryTrigger => 'Nag-trigger';
+
+  @override
+  String get networkSyncHistoryFinishedAt => 'Tapos na';
+
+  @override
+  String get networkSyncActionUpdateCredentials => 'I-update ang credentials';
+
+  @override
+  String get networkSyncActionTestConnection => 'Subukan ang koneksyon';
+
+  @override
+  String get networkSyncActionCheckAccess => 'Suriin ang access sa server';
+
+  @override
+  String get networkSyncActionRunDiagnostics => 'Patakbuhin ang diagnostics';
+
+  @override
+  String get networkSyncActionManageStorage => 'Pamahalaan ang storage';
+
+  @override
+  String get networkSyncActionRetrySync => 'Subukan muli ang pag-sync';
+
+  @override
+  String get networkSyncActionReviewLibrary => 'Suriin ang library';
+
+  @override
+  String get networkSyncCredentialsUpdatedMessage =>
+      'Na-update ang credentials. Subukan muli ang pag-sync ngayon, o i-resume ang awtomatikong pag-sync kung naka-pause ito.';
+
+  @override
+  String get networkStorageReserveNote =>
+      'Nagtatabi ang Flick ng 512 MiB na libre sa download volume para hindi mabigo ang pag-play at mga system update.';
+
+  @override
+  String get networkStorageCacheNote =>
+      'Ang pag-clear ng pansamantalang cache ay nagpapalabas ng espasyo at pinapanatili ang mga permanenteng offline download.';
+
+  @override
+  String networkStorageUnavailableFiles(int count) {
+    return 'Hindi available ang $count na na-download na file dahil offline ang storage volume nila.';
+  }
+
+  @override
+  String get networkStorageSourceMissingHint =>
+      'Wala na sa server ang mga track na ito. Suriin ang mga ito para alisin ang lumang download.';
+
+  @override
+  String get networkStorageUpdateAvailableHint =>
+      'May mga mas bagong kopya sa server. I-refresh ang mga download para i-update ang mga ito.';
+
+  @override
+  String get networkStorageRefreshDownloads =>
+      'I-refresh ang mga available na update';
+
+  @override
+  String get networkStorageNoVolume =>
+      'Hindi available ang download storage. Ikonekta ang SD card o pumili ng ibang lokasyon.';
+
+  @override
+  String get networkStorageWaitingJobs =>
+      'May mga download na naghihintay ng storage o Wi-Fi.';
+
+  @override
+  String get networkStorageChangeLocationNote =>
+      'Ang pagpapalit ng lokasyon ay para sa mga bagong download lamang; mananatili sa kinaroroonan ang mga existing download.';
+
+  @override
+  String get networkStorageFlaggedDownloads =>
+      'Mga download na kailangan ng atensyon';
+
+  @override
+  String offlineDownloadedOfTotal(int downloaded, int total) {
+    return '$downloaded sa $total ang na-download';
+  }
 }
 
 /// The translations for Tagalog, using the Tagalog Baybayin Alibata script (`tl_Tglg`).

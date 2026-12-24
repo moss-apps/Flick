@@ -20309,6 +20309,432 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count} CUE tracks'**
   String scanCueTracksFound(int count);
+
+  /// Network sync scheduling, history and offline storage UI
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic sync'**
+  String get networkAutoSync;
+
+  /// Network sync scheduling, history and offline storage UI
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh this server\'s library in the background on a schedule.'**
+  String get networkAutoSyncSubtitle;
+
+  /// Network sync scheduling, history and offline storage UI
+  ///
+  /// In en, this message translates to:
+  /// **'Run a library sync once before enabling automatic sync.'**
+  String get networkAutoSyncRequiresSync;
+
+  /// Network sync scheduling, history and offline storage UI
+  ///
+  /// In en, this message translates to:
+  /// **'Frequency'**
+  String get networkAutoSyncFrequency;
+
+  /// Network sync scheduling, history and offline storage UI
+  ///
+  /// In en, this message translates to:
+  /// **'Every {hours} hours'**
+  String networkAutoSyncEveryHours(int hours);
+
+  /// Network sync scheduling, history and offline storage UI
+  ///
+  /// In en, this message translates to:
+  /// **'Wi-Fi or Ethernet only'**
+  String get networkAutoSyncWifiOnly;
+
+  /// Network sync scheduling, history and offline storage UI
+  ///
+  /// In en, this message translates to:
+  /// **'Skip mobile data, VPN and unknown connections.'**
+  String get networkAutoSyncWifiOnlySubtitle;
+
+  /// Network sync scheduling, history and offline storage UI
+  ///
+  /// In en, this message translates to:
+  /// **'Only while charging'**
+  String get networkAutoSyncChargingOnly;
+
+  /// Network sync scheduling, history and offline storage UI
+  ///
+  /// In en, this message translates to:
+  /// **'Wait until the phone is charging.'**
+  String get networkAutoSyncChargingOnlySubtitle;
+
+  /// Network sync scheduling, history and offline storage UI
+  ///
+  /// In en, this message translates to:
+  /// **'Last successful library sync'**
+  String get networkAutoSyncLastSuccess;
+
+  /// Network sync scheduling, history and offline storage UI
+  ///
+  /// In en, this message translates to:
+  /// **'Next eligible sync'**
+  String get networkAutoSyncNextEligible;
+
+  /// Network sync scheduling, history and offline storage UI
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting'**
+  String get networkAutoSyncWaiting;
+
+  /// Network sync scheduling, history and offline storage UI
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for a connection'**
+  String get networkAutoSyncWaitingOffline;
+
+  /// Network sync scheduling, history and offline storage UI
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for Wi-Fi or Ethernet'**
+  String get networkAutoSyncWaitingWifi;
+
+  /// Network sync scheduling, history and offline storage UI
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for charging'**
+  String get networkAutoSyncWaitingCharging;
+
+  /// Network sync scheduling, history and offline storage UI
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic sync is paused'**
+  String get networkAutoSyncWaitingSuspended;
+
+  /// Network sync scheduling, history and offline storage UI
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting until you review the selected sync scope'**
+  String get networkAutoSyncWaitingPendingScope;
+
+  /// Network sync scheduling, history and offline storage UI
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for the next interval'**
+  String get networkAutoSyncWaitingNotDue;
+
+  /// Network sync scheduling, history and offline storage UI
+  ///
+  /// In en, this message translates to:
+  /// **'Paused because sign-in failed. Update credentials, then resume.'**
+  String get networkAutoSyncPausedAuth;
+
+  /// Network sync scheduling, history and offline storage UI
+  ///
+  /// In en, this message translates to:
+  /// **'Paused because the server returned an empty library. Check the server, then resume.'**
+  String get networkAutoSyncPausedEmpty;
+
+  /// Network sync scheduling, history and offline storage UI
+  ///
+  /// In en, this message translates to:
+  /// **'Resume automatic sync'**
+  String get networkAutoSyncResume;
+
+  /// Network sync scheduling, history and offline storage UI
+  ///
+  /// In en, this message translates to:
+  /// **'Android may delay background syncs while the phone is in Doze mode, low on battery or when Flick is force-stopped. Successful scheduled syncs stay quiet.'**
+  String get networkAutoSyncAndroidNote;
+
+  /// Network sync scheduling, history and offline storage UI
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save automatic sync settings.'**
+  String get networkAutoSyncSaveFailed;
+
+  /// Network sync scheduling, history and offline storage UI
+  ///
+  /// In en, this message translates to:
+  /// **'Manual'**
+  String get networkSyncTriggerManual;
+
+  /// Network sync scheduling, history and offline storage UI
+  ///
+  /// In en, this message translates to:
+  /// **'Scheduled'**
+  String get networkSyncTriggerScheduled;
+
+  /// Network sync scheduling, history and offline storage UI
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get networkSyncTriggerRetry;
+
+  /// Network sync scheduling, history and offline storage UI
+  ///
+  /// In en, this message translates to:
+  /// **'Sync all'**
+  String get networkSyncTriggerSyncAll;
+
+  /// Network sync scheduling, history and offline storage UI
+  ///
+  /// In en, this message translates to:
+  /// **'Scope change'**
+  String get networkSyncTriggerScopeChange;
+
+  /// Network sync scheduling, history and offline storage UI
+  ///
+  /// In en, this message translates to:
+  /// **'Full inventory'**
+  String get networkSyncReconciliationAuthoritative;
+
+  /// Network sync scheduling, history and offline storage UI
+  ///
+  /// In en, this message translates to:
+  /// **'Changed items'**
+  String get networkSyncReconciliationDelta;
+
+  /// Network sync scheduling, history and offline storage UI
+  ///
+  /// In en, this message translates to:
+  /// **'No track changes'**
+  String get networkSyncReconciliationUnchanged;
+
+  /// Network sync scheduling, history and offline storage UI
+  ///
+  /// In en, this message translates to:
+  /// **'Sync history'**
+  String get networkSyncHistory;
+
+  /// Network sync scheduling, history and offline storage UI
+  ///
+  /// In en, this message translates to:
+  /// **'Recent manual and scheduled runs'**
+  String get networkSyncHistorySubtitle;
+
+  /// Network sync scheduling, history and offline storage UI
+  ///
+  /// In en, this message translates to:
+  /// **'No sync runs recorded yet'**
+  String get networkSyncHistoryEmpty;
+
+  /// Network sync scheduling, history and offline storage UI
+  ///
+  /// In en, this message translates to:
+  /// **'View all'**
+  String get networkSyncHistoryViewAll;
+
+  /// Network sync scheduling, history and offline storage UI
+  ///
+  /// In en, this message translates to:
+  /// **'Clear history'**
+  String get networkSyncHistoryClear;
+
+  /// Network sync scheduling, history and offline storage UI
+  ///
+  /// In en, this message translates to:
+  /// **'Remove all sync history for this server? Current library and downloads are kept.'**
+  String get networkSyncHistoryClearConfirm;
+
+  /// Network sync scheduling, history and offline storage UI
+  ///
+  /// In en, this message translates to:
+  /// **'Sync history cleared'**
+  String get networkSyncHistoryCleared;
+
+  /// Network sync scheduling, history and offline storage UI
+  ///
+  /// In en, this message translates to:
+  /// **'Changes'**
+  String get networkSyncHistoryCounters;
+
+  /// Network sync scheduling, history and offline storage UI
+  ///
+  /// In en, this message translates to:
+  /// **'{added} added · {updated} updated · {removed} removed'**
+  String networkSyncHistoryChanges(int added, int updated, int removed);
+
+  /// Network sync scheduling, history and offline storage UI
+  ///
+  /// In en, this message translates to:
+  /// **'{count} retries'**
+  String networkSyncHistoryRetries(int count);
+
+  /// Network sync scheduling, history and offline storage UI
+  ///
+  /// In en, this message translates to:
+  /// **'Duration'**
+  String get networkSyncHistoryDuration;
+
+  /// Network sync scheduling, history and offline storage UI
+  ///
+  /// In en, this message translates to:
+  /// **'{seconds}s'**
+  String networkSyncHistoryDurationValue(int seconds);
+
+  /// Network sync scheduling, history and offline storage UI
+  ///
+  /// In en, this message translates to:
+  /// **'Library updated'**
+  String get networkSyncHistoryCommitted;
+
+  /// Network sync scheduling, history and offline storage UI
+  ///
+  /// In en, this message translates to:
+  /// **'Library unchanged'**
+  String get networkSyncHistoryNotCommitted;
+
+  /// Network sync scheduling, history and offline storage UI
+  ///
+  /// In en, this message translates to:
+  /// **'Sync run #{generation}'**
+  String networkSyncHistoryRunTitle(int generation);
+
+  /// Network sync scheduling, history and offline storage UI
+  ///
+  /// In en, this message translates to:
+  /// **'Requested mode'**
+  String get networkSyncHistoryRequestedMode;
+
+  /// Network sync scheduling, history and offline storage UI
+  ///
+  /// In en, this message translates to:
+  /// **'Applied mode'**
+  String get networkSyncHistoryEffectiveMode;
+
+  /// Network sync scheduling, history and offline storage UI
+  ///
+  /// In en, this message translates to:
+  /// **'Reconciliation'**
+  String get networkSyncHistoryReconciliation;
+
+  /// Network sync scheduling, history and offline storage UI
+  ///
+  /// In en, this message translates to:
+  /// **'Protocol'**
+  String get networkSyncHistoryProtocol;
+
+  /// Network sync scheduling, history and offline storage UI
+  ///
+  /// In en, this message translates to:
+  /// **'Trigger'**
+  String get networkSyncHistoryTrigger;
+
+  /// Network sync scheduling, history and offline storage UI
+  ///
+  /// In en, this message translates to:
+  /// **'Finished'**
+  String get networkSyncHistoryFinishedAt;
+
+  /// Network sync scheduling, history and offline storage UI
+  ///
+  /// In en, this message translates to:
+  /// **'Update credentials'**
+  String get networkSyncActionUpdateCredentials;
+
+  /// Network sync scheduling, history and offline storage UI
+  ///
+  /// In en, this message translates to:
+  /// **'Test connection'**
+  String get networkSyncActionTestConnection;
+
+  /// Network sync scheduling, history and offline storage UI
+  ///
+  /// In en, this message translates to:
+  /// **'Check server access'**
+  String get networkSyncActionCheckAccess;
+
+  /// Network sync scheduling, history and offline storage UI
+  ///
+  /// In en, this message translates to:
+  /// **'Run diagnostics'**
+  String get networkSyncActionRunDiagnostics;
+
+  /// Network sync scheduling, history and offline storage UI
+  ///
+  /// In en, this message translates to:
+  /// **'Manage storage'**
+  String get networkSyncActionManageStorage;
+
+  /// Network sync scheduling, history and offline storage UI
+  ///
+  /// In en, this message translates to:
+  /// **'Retry sync'**
+  String get networkSyncActionRetrySync;
+
+  /// Network sync scheduling, history and offline storage UI
+  ///
+  /// In en, this message translates to:
+  /// **'Review library'**
+  String get networkSyncActionReviewLibrary;
+
+  /// Network sync scheduling, history and offline storage UI
+  ///
+  /// In en, this message translates to:
+  /// **'Credentials updated. Retry the sync now, or resume automatic sync if it was paused.'**
+  String get networkSyncCredentialsUpdatedMessage;
+
+  /// Network sync scheduling, history and offline storage UI
+  ///
+  /// In en, this message translates to:
+  /// **'Flick keeps 512 MiB free on the download volume so playback and system updates do not fail.'**
+  String get networkStorageReserveNote;
+
+  /// Network sync scheduling, history and offline storage UI
+  ///
+  /// In en, this message translates to:
+  /// **'Clearing temporary cache frees space and keeps permanent offline downloads.'**
+  String get networkStorageCacheNote;
+
+  /// Network sync scheduling, history and offline storage UI
+  ///
+  /// In en, this message translates to:
+  /// **'{count} downloaded files are unavailable because their storage volume is offline.'**
+  String networkStorageUnavailableFiles(int count);
+
+  /// Network sync scheduling, history and offline storage UI
+  ///
+  /// In en, this message translates to:
+  /// **'The server no longer has these tracks. Review them to remove stale downloads.'**
+  String get networkStorageSourceMissingHint;
+
+  /// Network sync scheduling, history and offline storage UI
+  ///
+  /// In en, this message translates to:
+  /// **'Newer copies are available on the server. Refresh downloads to update them.'**
+  String get networkStorageUpdateAvailableHint;
+
+  /// Network sync scheduling, history and offline storage UI
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh available updates'**
+  String get networkStorageRefreshDownloads;
+
+  /// Network sync scheduling, history and offline storage UI
+  ///
+  /// In en, this message translates to:
+  /// **'Download storage is unavailable. Connect the SD card or choose another location.'**
+  String get networkStorageNoVolume;
+
+  /// Network sync scheduling, history and offline storage UI
+  ///
+  /// In en, this message translates to:
+  /// **'Some downloads are waiting for storage or Wi-Fi.'**
+  String get networkStorageWaitingJobs;
+
+  /// Network sync scheduling, history and offline storage UI
+  ///
+  /// In en, this message translates to:
+  /// **'Changing location affects new downloads only; existing downloads stay where they are.'**
+  String get networkStorageChangeLocationNote;
+
+  /// Network sync scheduling, history and offline storage UI
+  ///
+  /// In en, this message translates to:
+  /// **'Downloads needing attention'**
+  String get networkStorageFlaggedDownloads;
+
+  /// Network sync scheduling, history and offline storage UI
+  ///
+  /// In en, this message translates to:
+  /// **'{downloaded} of {total} downloaded'**
+  String offlineDownloadedOfTotal(int downloaded, int total);
 }
 
 class _AppLocalizationsDelegate

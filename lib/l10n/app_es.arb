@@ -13489,5 +13489,333 @@
         "type": "int"
       }
     }
+  },
+  "networkAutoSync": "Sincronización automática",
+  "@networkAutoSync": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncSubtitle": "Actualiza la biblioteca de este servidor en segundo plano según una programación.",
+  "@networkAutoSyncSubtitle": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncRequiresSync": "Ejecuta una sincronización de la biblioteca una vez antes de activar la sincronización automática.",
+  "@networkAutoSyncRequiresSync": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncFrequency": "Frecuencia",
+  "@networkAutoSyncFrequency": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncEveryHours": "Cada {hours} horas",
+  "@networkAutoSyncEveryHours": {
+    "description": "Network sync scheduling, history and offline storage UI",
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "networkAutoSyncWifiOnly": "Solo Wi-Fi o Ethernet",
+  "@networkAutoSyncWifiOnly": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncWifiOnlySubtitle": "Omitir datos móviles, VPN y conexiones desconocidas.",
+  "@networkAutoSyncWifiOnlySubtitle": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncChargingOnly": "Solo mientras se carga",
+  "@networkAutoSyncChargingOnly": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncChargingOnlySubtitle": "Esperar hasta que el teléfono se esté cargando.",
+  "@networkAutoSyncChargingOnlySubtitle": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncLastSuccess": "Última sincronización correcta de la biblioteca",
+  "@networkAutoSyncLastSuccess": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncNextEligible": "Próxima sincronización elegible",
+  "@networkAutoSyncNextEligible": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncWaiting": "Esperando",
+  "@networkAutoSyncWaiting": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncWaitingOffline": "Esperando una conexión",
+  "@networkAutoSyncWaitingOffline": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncWaitingWifi": "Esperando Wi-Fi o Ethernet",
+  "@networkAutoSyncWaitingWifi": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncWaitingCharging": "Esperando la carga",
+  "@networkAutoSyncWaitingCharging": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncWaitingSuspended": "La sincronización automática está en pausa",
+  "@networkAutoSyncWaitingSuspended": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncWaitingPendingScope": "Esperando a que revises el alcance de sincronización seleccionado",
+  "@networkAutoSyncWaitingPendingScope": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncWaitingNotDue": "Esperando el siguiente intervalo",
+  "@networkAutoSyncWaitingNotDue": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncPausedAuth": "En pausa porque falló el inicio de sesión. Actualiza las credenciales y luego reanuda.",
+  "@networkAutoSyncPausedAuth": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncPausedEmpty": "En pausa porque el servidor devolvió una biblioteca vacía. Revisa el servidor y luego reanuda.",
+  "@networkAutoSyncPausedEmpty": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncResume": "Reanudar sincronización automática",
+  "@networkAutoSyncResume": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncAndroidNote": "Android puede retrasar las sincronizaciones en segundo plano cuando el teléfono está en modo Doze, tiene poca batería o Flick se detuvo forzosamente. Las sincronizaciones programadas correctas no muestran notificaciones.",
+  "@networkAutoSyncAndroidNote": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncSaveFailed": "No se pudo guardar la configuración de sincronización automática.",
+  "@networkAutoSyncSaveFailed": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncTriggerManual": "Manual",
+  "@networkSyncTriggerManual": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncTriggerScheduled": "Programada",
+  "@networkSyncTriggerScheduled": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncTriggerRetry": "Reintento",
+  "@networkSyncTriggerRetry": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncTriggerSyncAll": "Sincronizar todo",
+  "@networkSyncTriggerSyncAll": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncTriggerScopeChange": "Cambio de alcance",
+  "@networkSyncTriggerScopeChange": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncReconciliationAuthoritative": "Inventario completo",
+  "@networkSyncReconciliationAuthoritative": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncReconciliationDelta": "Elementos modificados",
+  "@networkSyncReconciliationDelta": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncReconciliationUnchanged": "Sin cambios en las pistas",
+  "@networkSyncReconciliationUnchanged": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncHistory": "Historial de sincronización",
+  "@networkSyncHistory": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncHistorySubtitle": "Ejecuciones recientes manuales y programadas",
+  "@networkSyncHistorySubtitle": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncHistoryEmpty": "Aún no hay ejecuciones de sincronización registradas",
+  "@networkSyncHistoryEmpty": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncHistoryViewAll": "Ver todo",
+  "@networkSyncHistoryViewAll": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncHistoryClear": "Borrar historial",
+  "@networkSyncHistoryClear": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncHistoryClearConfirm": "¿Eliminar todo el historial de sincronización de este servidor? La biblioteca y las descargas actuales se conservan.",
+  "@networkSyncHistoryClearConfirm": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncHistoryCleared": "Historial de sincronización borrado",
+  "@networkSyncHistoryCleared": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncHistoryCounters": "Cambios",
+  "@networkSyncHistoryCounters": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncHistoryChanges": "{added} añadidos · {updated} actualizados · {removed} eliminados",
+  "@networkSyncHistoryChanges": {
+    "description": "Network sync scheduling, history and offline storage UI",
+    "placeholders": {
+      "added": {
+        "type": "int"
+      },
+      "updated": {
+        "type": "int"
+      },
+      "removed": {
+        "type": "int"
+      }
+    }
+  },
+  "networkSyncHistoryRetries": "{count} reintentos",
+  "@networkSyncHistoryRetries": {
+    "description": "Network sync scheduling, history and offline storage UI",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "networkSyncHistoryDuration": "Duración",
+  "@networkSyncHistoryDuration": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncHistoryDurationValue": "{seconds} s",
+  "@networkSyncHistoryDurationValue": {
+    "description": "Network sync scheduling, history and offline storage UI",
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "networkSyncHistoryCommitted": "Biblioteca actualizada",
+  "@networkSyncHistoryCommitted": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncHistoryNotCommitted": "Biblioteca sin cambios",
+  "@networkSyncHistoryNotCommitted": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncHistoryRunTitle": "Ejecución de sincronización #{generation}",
+  "@networkSyncHistoryRunTitle": {
+    "description": "Network sync scheduling, history and offline storage UI",
+    "placeholders": {
+      "generation": {
+        "type": "int"
+      }
+    }
+  },
+  "networkSyncHistoryRequestedMode": "Modo solicitado",
+  "@networkSyncHistoryRequestedMode": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncHistoryEffectiveMode": "Modo aplicado",
+  "@networkSyncHistoryEffectiveMode": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncHistoryReconciliation": "Reconciliación",
+  "@networkSyncHistoryReconciliation": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncHistoryProtocol": "Protocolo",
+  "@networkSyncHistoryProtocol": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncHistoryTrigger": "Desencadenante",
+  "@networkSyncHistoryTrigger": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncHistoryFinishedAt": "Finalizado",
+  "@networkSyncHistoryFinishedAt": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncActionUpdateCredentials": "Actualizar credenciales",
+  "@networkSyncActionUpdateCredentials": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncActionTestConnection": "Probar conexión",
+  "@networkSyncActionTestConnection": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncActionCheckAccess": "Comprobar acceso al servidor",
+  "@networkSyncActionCheckAccess": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncActionRunDiagnostics": "Ejecutar diagnósticos",
+  "@networkSyncActionRunDiagnostics": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncActionManageStorage": "Administrar almacenamiento",
+  "@networkSyncActionManageStorage": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncActionRetrySync": "Reintentar sincronización",
+  "@networkSyncActionRetrySync": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncActionReviewLibrary": "Revisar biblioteca",
+  "@networkSyncActionReviewLibrary": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncCredentialsUpdatedMessage": "Credenciales actualizadas. Reintenta la sincronización ahora o reanuda la sincronización automática si estaba en pausa.",
+  "@networkSyncCredentialsUpdatedMessage": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkStorageReserveNote": "Flick mantiene 512 MiB libres en el volumen de descargas para que la reproducción y las actualizaciones del sistema no fallen.",
+  "@networkStorageReserveNote": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkStorageCacheNote": "Borrar la caché temporal libera espacio y conserva las descargas sin conexión permanentes.",
+  "@networkStorageCacheNote": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkStorageUnavailableFiles": "{count} archivos descargados no están disponibles porque su volumen de almacenamiento está desconectado.",
+  "@networkStorageUnavailableFiles": {
+    "description": "Network sync scheduling, history and offline storage UI",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "networkStorageSourceMissingHint": "El servidor ya no tiene estas pistas. Revísalas para eliminar descargas obsoletas.",
+  "@networkStorageSourceMissingHint": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkStorageUpdateAvailableHint": "Hay copias más recientes en el servidor. Actualiza las descargas para ponerlas al día.",
+  "@networkStorageUpdateAvailableHint": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkStorageRefreshDownloads": "Actualizar actualizaciones disponibles",
+  "@networkStorageRefreshDownloads": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkStorageNoVolume": "El almacenamiento de descargas no está disponible. Conecta la tarjeta SD o elige otra ubicación.",
+  "@networkStorageNoVolume": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkStorageWaitingJobs": "Algunas descargas están esperando almacenamiento o Wi-Fi.",
+  "@networkStorageWaitingJobs": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkStorageChangeLocationNote": "Cambiar la ubicación solo afecta a las descargas nuevas; las existentes permanecen donde están.",
+  "@networkStorageChangeLocationNote": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkStorageFlaggedDownloads": "Descargas que requieren atención",
+  "@networkStorageFlaggedDownloads": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "offlineDownloadedOfTotal": "{downloaded} de {total} descargados",
+  "@offlineDownloadedOfTotal": {
+    "description": "Network sync scheduling, history and offline storage UI",
+    "placeholders": {
+      "downloaded": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
   }
 }

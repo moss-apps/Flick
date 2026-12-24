@@ -17,6 +17,7 @@ import 'package:flick/services/player_service.dart';
 import 'package:flick/widgets/common/cached_image_widget.dart';
 import 'package:flick/widgets/common/flick_artwork_placeholder.dart';
 import 'package:flick/widgets/common/glass_search_bar.dart';
+import 'package:flick/widgets/common/offline_download_badge.dart';
 import 'package:flick/features/songs/widgets/song_actions_bottom_sheet.dart';
 import 'package:flick/features/search/models/search_category.dart';
 import 'package:flick/features/search/models/global_search_results.dart';
@@ -98,13 +99,13 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     });
 
     final enabled = ref.watch(searchFilterProvider);
-    final isAllEnabled =
-        enabled.length == SearchCategory.values.length;
+    final isAllEnabled = enabled.length == SearchCategory.values.length;
     final repoQuery = _debouncedQuery;
     final hasInput = _controller.text.trim().isNotEmpty;
     final hasQuery = repoQuery.isNotEmpty;
-    final resultsAsync =
-        hasQuery ? ref.watch(globalSearchResultsProvider(repoQuery)) : null;
+    final resultsAsync = hasQuery
+        ? ref.watch(globalSearchResultsProvider(repoQuery))
+        : null;
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -364,13 +365,15 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       if (!enabled.contains(cat) || count == 0) return;
       final expanded = _isExpanded(cat);
       final showSeeAll = count > _previewLimit;
-      slivers.add(_SectionHeader(
-        category: cat,
-        count: count,
-        showSeeAll: showSeeAll,
-        expanded: expanded,
-        onToggle: () => _toggleExpanded(cat),
-      ));
+      slivers.add(
+        _SectionHeader(
+          category: cat,
+          count: count,
+          showSeeAll: showSeeAll,
+          expanded: expanded,
+          onToggle: () => _toggleExpanded(cat),
+        ),
+      );
       slivers.addAll(buildItems());
       if (showSeeAll && !expanded) {
         slivers.add(
@@ -624,7 +627,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
 
   void _openPlaylist(BuildContext context, dynamic playlist) {
     Navigator.of(context, rootNavigator: true).push(
-      MaterialPageRoute(builder: (_) => PlaylistDetailScreen(playlist: playlist)),
+      MaterialPageRoute(
+        builder: (_) => PlaylistDetailScreen(playlist: playlist),
+      ),
     );
   }
 }
@@ -694,7 +699,10 @@ class _SectionHeader extends StatelessWidget {
                 onTap: onToggle,
                 behavior: HitTestBehavior.opaque,
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 4,
+                    vertical: 2,
+                  ),
                   child: Text(
                     expanded ? l10n.showLess : l10n.seeAll,
                     style: TextStyle(
@@ -779,6 +787,7 @@ class _SongTile extends ConsumerWidget {
           color: context.adaptiveTextTertiary,
         ),
       ),
+      trailing: OfflineDownloadBadge(song: song),
       onTap: () => onPlay(song, playlistForMode),
       onLongPress: () => SongActionsBottomSheet.show(context, song),
     );
@@ -1051,8 +1060,9 @@ class _PlaylistTile extends ConsumerWidget {
       );
     } else if (songsState != null) {
       final ids = (playlist.songIds as List).cast<String>().toSet();
-      final playlistSongs =
-          songsState.songs.where((s) => ids.contains(s.id)).toList();
+      final playlistSongs = songsState.songs
+          .where((s) => ids.contains(s.id))
+          .toList();
       final arts = playlistSongs
           .map((s) => s.albumArt)
           .where((a) => a != null && a.isNotEmpty)

@@ -27,12 +27,14 @@ import '../../../widgets/common/flick_dialog.dart';
 import '../widgets/network_connection_widgets.dart';
 import '../widgets/network_protocol_meta.dart';
 import '../widgets/network_sync_details_sheet.dart';
+import '../widgets/network_sync_schedule_section.dart';
 import '../widgets/network_sync_status.dart';
 import '../widgets/settings_widgets.dart';
 import 'network_connection_diagnostics_screen.dart';
 import 'network_server_browse_screen.dart';
 import 'network_server_edit_screen.dart';
 import 'network_storage_screen.dart';
+import 'network_sync_history_screen.dart';
 
 /// Per-server management hub: connection health, library/storage summaries,
 /// sync controls, diagnostics, and safe removal.
@@ -143,7 +145,9 @@ class _NetworkServerDetailScreenState
 
   Future<void> _edit() async {
     final changed = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => NetworkServerEditScreen(server: _server)),
+      MaterialPageRoute(
+        builder: (_) => NetworkServerEditScreen(server: _server),
+      ),
     );
     if (changed == true && mounted) {
       _invalidateAll();
@@ -198,9 +202,7 @@ class _NetworkServerDetailScreenState
   @override
   Widget build(BuildContext context) {
     final meta = networkProtocolMetaFor(l10n, _server.protocol);
-    final connectionAsync = ref.watch(
-      networkServerConnectionProvider(_server),
-    );
+    final connectionAsync = ref.watch(networkServerConnectionProvider(_server));
     final checking = connectionAsync.isLoading && !connectionAsync.hasValue;
     final connection = connectionAsync.hasError
         ? NetworkConnectionResult(
@@ -262,9 +264,7 @@ class _NetworkServerDetailScreenState
                                 children: [
                                   Text(
                                     meta.label,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .bodySmall
+                                    style: Theme.of(context).textTheme.bodySmall
                                         ?.copyWith(
                                           color: context.adaptiveTextSecondary,
                                           fontWeight: FontWeight.w600,
@@ -429,7 +429,8 @@ class _NetworkServerDetailScreenState
               InfoSetting(
                 icon: LucideIcons.download,
                 title: l10n.networkPermanentDownloads,
-                subtitle: summaryAsync.value == null ||
+                subtitle:
+                    summaryAsync.value == null ||
                         summaryAsync.value!.storage.permanentBytes == 0
                     ? l10n.networkNoOfflineDownloads
                     : formatNetworkBytes(
@@ -489,6 +490,8 @@ class _NetworkServerDetailScreenState
             ),
           ],
           const SizedBox(height: AppConstants.spacingLg),
+          NetworkSyncScheduleSection(server: _server),
+          const SizedBox(height: AppConstants.spacingLg),
           SettingsSectionHeader(l10n.networkSyncSettings),
           SettingsCard(
             children: [
@@ -508,10 +511,7 @@ class _NetworkServerDetailScreenState
                       AppConstants.spacingLg,
                       AppConstants.spacingMd,
                     ),
-                    child: NetworkSyncProgressSummary(
-                      job: job,
-                      compact: true,
-                    ),
+                    child: NetworkSyncProgressSummary(job: job, compact: true),
                   ),
                   if (job.status == NetworkSyncStatus.running && job.canCancel)
                     Padding(
@@ -532,10 +532,8 @@ class _NetworkServerDetailScreenState
                   icon: LucideIcons.info,
                   title: l10n.networkSyncDetails,
                   subtitle: l10n.networkSyncMode,
-                  onTap: () => showNetworkSyncDetailsSheet(
-                    context,
-                    server: _server,
-                  ),
+                  onTap: () =>
+                      showNetworkSyncDetailsSheet(context, server: _server),
                 ),
                 const SettingsDivider(),
               ],
@@ -547,6 +545,8 @@ class _NetworkServerDetailScreenState
               ),
             ],
           ),
+          const SizedBox(height: AppConstants.spacingLg),
+          NetworkSyncHistorySection(server: _server),
           const SizedBox(height: AppConstants.spacingLg),
           SettingsSectionHeader(l10n.editServer),
           SettingsCard(

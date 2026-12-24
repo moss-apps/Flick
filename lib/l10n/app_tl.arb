@@ -3640,5 +3640,333 @@
         "type": "int"
       }
     }
+  },
+  "networkAutoSync": "Awtomatikong pag-sync",
+  "@networkAutoSync": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncSubtitle": "I-refresh ang library ng server na ito sa background ayon sa iskedyul.",
+  "@networkAutoSyncSubtitle": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncRequiresSync": "Magpatakbo muna ng library sync bago paganahin ang awtomatikong pag-sync.",
+  "@networkAutoSyncRequiresSync": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncFrequency": "Dalas",
+  "@networkAutoSyncFrequency": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncEveryHours": "Bawat {hours} oras",
+  "@networkAutoSyncEveryHours": {
+    "description": "Network sync scheduling, history and offline storage UI",
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "networkAutoSyncWifiOnly": "Wi-Fi o Ethernet lamang",
+  "@networkAutoSyncWifiOnly": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncWifiOnlySubtitle": "Laktawan ang mobile data, VPN at hindi kilalang koneksyon.",
+  "@networkAutoSyncWifiOnlySubtitle": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncChargingOnly": "Habang nagcha-charge lamang",
+  "@networkAutoSyncChargingOnly": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncChargingOnlySubtitle": "Maghintay hanggang magcha-charge ang telepono.",
+  "@networkAutoSyncChargingOnlySubtitle": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncLastSuccess": "Huling matagumpay na library sync",
+  "@networkAutoSyncLastSuccess": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncNextEligible": "Susunod na karapat-dapat na pag-sync",
+  "@networkAutoSyncNextEligible": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncWaiting": "Naghihintay",
+  "@networkAutoSyncWaiting": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncWaitingOffline": "Naghihintay ng koneksyon",
+  "@networkAutoSyncWaitingOffline": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncWaitingWifi": "Naghihintay ng Wi-Fi o Ethernet",
+  "@networkAutoSyncWaitingWifi": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncWaitingCharging": "Naghihintay ng pagcha-charge",
+  "@networkAutoSyncWaitingCharging": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncWaitingSuspended": "Naka-pause ang awtomatikong pag-sync",
+  "@networkAutoSyncWaitingSuspended": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncWaitingPendingScope": "Naghihintay hanggang suriin mo ang napiling saklaw ng pag-sync",
+  "@networkAutoSyncWaitingPendingScope": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncWaitingNotDue": "Naghihintay ng susunod na agwat",
+  "@networkAutoSyncWaitingNotDue": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncPausedAuth": "Naka-pause dahil nabigo ang pag-sign in. I-update ang credentials, pagkatapos ay i-resume.",
+  "@networkAutoSyncPausedAuth": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncPausedEmpty": "Naka-pause dahil nagbalik ng walang laman na library ang server. Suriin ang server, pagkatapos ay i-resume.",
+  "@networkAutoSyncPausedEmpty": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncResume": "I-resume ang awtomatikong pag-sync",
+  "@networkAutoSyncResume": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncAndroidNote": "Maaaring i-delay ng Android ang background sync kapag nasa Doze mode ang telepono, mababa ang battery o force-stopped ang Flick. Tahimik ang mga matagumpay na naka-iskedyul na pag-sync.",
+  "@networkAutoSyncAndroidNote": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkAutoSyncSaveFailed": "Hindi ma-save ang mga setting ng awtomatikong pag-sync.",
+  "@networkAutoSyncSaveFailed": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncTriggerManual": "Manwal",
+  "@networkSyncTriggerManual": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncTriggerScheduled": "Naka-iskedyul",
+  "@networkSyncTriggerScheduled": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncTriggerRetry": "Subukan muli",
+  "@networkSyncTriggerRetry": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncTriggerSyncAll": "I-sync lahat",
+  "@networkSyncTriggerSyncAll": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncTriggerScopeChange": "Pagbabago ng saklaw",
+  "@networkSyncTriggerScopeChange": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncReconciliationAuthoritative": "Buong imbentaryo",
+  "@networkSyncReconciliationAuthoritative": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncReconciliationDelta": "Mga binagong item",
+  "@networkSyncReconciliationDelta": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncReconciliationUnchanged": "Walang pagbabago sa track",
+  "@networkSyncReconciliationUnchanged": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncHistory": "Kasaysayan ng pag-sync",
+  "@networkSyncHistory": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncHistorySubtitle": "Mga kamakailang manual at naka-iskedyul na pagtakbo",
+  "@networkSyncHistorySubtitle": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncHistoryEmpty": "Wala pang naitalang pagtakbo ng pag-sync",
+  "@networkSyncHistoryEmpty": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncHistoryViewAll": "Tingnan lahat",
+  "@networkSyncHistoryViewAll": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncHistoryClear": "Burahin ang kasaysayan",
+  "@networkSyncHistoryClear": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncHistoryClearConfirm": "Alisin ang lahat ng kasaysayan ng pag-sync para sa server na ito? Mananatili ang kasalukuyang library at mga download.",
+  "@networkSyncHistoryClearConfirm": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncHistoryCleared": "Nabura ang kasaysayan ng pag-sync",
+  "@networkSyncHistoryCleared": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncHistoryCounters": "Mga pagbabago",
+  "@networkSyncHistoryCounters": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncHistoryChanges": "Nagdagdag ng {added} · Nag-update ng {updated} · Nag-alis ng {removed}",
+  "@networkSyncHistoryChanges": {
+    "description": "Network sync scheduling, history and offline storage UI",
+    "placeholders": {
+      "added": {
+        "type": "int"
+      },
+      "updated": {
+        "type": "int"
+      },
+      "removed": {
+        "type": "int"
+      }
+    }
+  },
+  "networkSyncHistoryRetries": "{count} pagsubok muli",
+  "@networkSyncHistoryRetries": {
+    "description": "Network sync scheduling, history and offline storage UI",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "networkSyncHistoryDuration": "Tagal",
+  "@networkSyncHistoryDuration": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncHistoryDurationValue": "{seconds} seg",
+  "@networkSyncHistoryDurationValue": {
+    "description": "Network sync scheduling, history and offline storage UI",
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "networkSyncHistoryCommitted": "Na-update ang library",
+  "@networkSyncHistoryCommitted": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncHistoryNotCommitted": "Hindi nagbago ang library",
+  "@networkSyncHistoryNotCommitted": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncHistoryRunTitle": "Pagtakbo ng pag-sync #{generation}",
+  "@networkSyncHistoryRunTitle": {
+    "description": "Network sync scheduling, history and offline storage UI",
+    "placeholders": {
+      "generation": {
+        "type": "int"
+      }
+    }
+  },
+  "networkSyncHistoryRequestedMode": "Hiniling na mode",
+  "@networkSyncHistoryRequestedMode": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncHistoryEffectiveMode": "Inilapat na mode",
+  "@networkSyncHistoryEffectiveMode": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncHistoryReconciliation": "Pagkakasundo",
+  "@networkSyncHistoryReconciliation": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncHistoryProtocol": "Protokol",
+  "@networkSyncHistoryProtocol": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncHistoryTrigger": "Nag-trigger",
+  "@networkSyncHistoryTrigger": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncHistoryFinishedAt": "Tapos na",
+  "@networkSyncHistoryFinishedAt": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncActionUpdateCredentials": "I-update ang credentials",
+  "@networkSyncActionUpdateCredentials": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncActionTestConnection": "Subukan ang koneksyon",
+  "@networkSyncActionTestConnection": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncActionCheckAccess": "Suriin ang access sa server",
+  "@networkSyncActionCheckAccess": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncActionRunDiagnostics": "Patakbuhin ang diagnostics",
+  "@networkSyncActionRunDiagnostics": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncActionManageStorage": "Pamahalaan ang storage",
+  "@networkSyncActionManageStorage": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncActionRetrySync": "Subukan muli ang pag-sync",
+  "@networkSyncActionRetrySync": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncActionReviewLibrary": "Suriin ang library",
+  "@networkSyncActionReviewLibrary": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkSyncCredentialsUpdatedMessage": "Na-update ang credentials. Subukan muli ang pag-sync ngayon, o i-resume ang awtomatikong pag-sync kung naka-pause ito.",
+  "@networkSyncCredentialsUpdatedMessage": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkStorageReserveNote": "Nagtatabi ang Flick ng 512 MiB na libre sa download volume para hindi mabigo ang pag-play at mga system update.",
+  "@networkStorageReserveNote": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkStorageCacheNote": "Ang pag-clear ng pansamantalang cache ay nagpapalabas ng espasyo at pinapanatili ang mga permanenteng offline download.",
+  "@networkStorageCacheNote": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkStorageUnavailableFiles": "Hindi available ang {count} na na-download na file dahil offline ang storage volume nila.",
+  "@networkStorageUnavailableFiles": {
+    "description": "Network sync scheduling, history and offline storage UI",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "networkStorageSourceMissingHint": "Wala na sa server ang mga track na ito. Suriin ang mga ito para alisin ang lumang download.",
+  "@networkStorageSourceMissingHint": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkStorageUpdateAvailableHint": "May mga mas bagong kopya sa server. I-refresh ang mga download para i-update ang mga ito.",
+  "@networkStorageUpdateAvailableHint": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkStorageRefreshDownloads": "I-refresh ang mga available na update",
+  "@networkStorageRefreshDownloads": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkStorageNoVolume": "Hindi available ang download storage. Ikonekta ang SD card o pumili ng ibang lokasyon.",
+  "@networkStorageNoVolume": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkStorageWaitingJobs": "May mga download na naghihintay ng storage o Wi-Fi.",
+  "@networkStorageWaitingJobs": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkStorageChangeLocationNote": "Ang pagpapalit ng lokasyon ay para sa mga bagong download lamang; mananatili sa kinaroroonan ang mga existing download.",
+  "@networkStorageChangeLocationNote": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "networkStorageFlaggedDownloads": "Mga download na kailangan ng atensyon",
+  "@networkStorageFlaggedDownloads": {
+    "description": "Network sync scheduling, history and offline storage UI"
+  },
+  "offlineDownloadedOfTotal": "{downloaded} sa {total} ang na-download",
+  "@offlineDownloadedOfTotal": {
+    "description": "Network sync scheduling, history and offline storage UI",
+    "placeholders": {
+      "downloaded": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
   }
 }

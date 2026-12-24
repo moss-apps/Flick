@@ -57,6 +57,7 @@ class _EmbeddedMiniPlayerState extends ConsumerState<EmbeddedMiniPlayer> {
     return MiniPlayerBar(
       config: config,
       songId: song.id,
+      song: song,
       title: song.title,
       artist: song.artist,
       albumArt: song.albumArt,

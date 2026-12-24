@@ -9,6 +9,8 @@ import 'package:flick/core/theme/adaptive_color_provider.dart';
 import 'package:flick/core/theme/flick_outline.dart';
 import 'package:flick/l10n/l10n.dart';
 import 'package:flick/models/mini_player_config.dart';
+import 'package:flick/models/song.dart';
+import 'package:flick/widgets/common/offline_download_badge.dart';
 import 'package:flick/widgets/navigation/bottom_bar_geometry.dart';
 import 'package:flick/widgets/common/cached_image_widget.dart';
 import 'package:flick/widgets/common/flick_artwork_placeholder.dart';
@@ -17,6 +19,7 @@ import 'package:flick/widgets/common/marquee_widget.dart';
 class MiniPlayerBar extends StatelessWidget {
   final MiniPlayerConfig config;
   final String songId;
+  final Song? song;
   final String title;
   final String artist;
   final String? albumArt;
@@ -39,6 +42,7 @@ class MiniPlayerBar extends StatelessWidget {
     super.key,
     required this.config,
     required this.songId,
+    this.song,
     required this.title,
     required this.artist,
     this.albumArt,
@@ -240,24 +244,39 @@ class MiniPlayerBar extends StatelessWidget {
               _title(context, titleStyle),
               if (config.showArtist) ...[
                 const SizedBox(height: 2),
-                Text(
-                  artist,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontFamily: 'GoogleSansFlex',
-                    fontWeight: FontWeight.w500,
-                    fontSize: 12 * config.textScale,
-                    height: 1.15,
-                    color: context.adaptiveTextSecondary,
-                  ),
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        artist,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontFamily: 'GoogleSansFlex',
+                          fontWeight: FontWeight.w500,
+                          fontSize: 12 * config.textScale,
+                          height: 1.15,
+                          color: context.adaptiveTextSecondary,
+                        ),
+                      ),
+                    ),
+                    if (song != null) ...[
+                      const SizedBox(width: 4),
+                      OfflineDownloadBadge(song: song!, iconSize: 11),
+                    ],
+                  ],
                 ),
               ],
             ],
           ),
         ),
         if (config.showPrevious)
-          _control(context, LucideIcons.skipBack, l10n.previousSong, onPrevious),
+          _control(
+            context,
+            LucideIcons.skipBack,
+            l10n.previousSong,
+            onPrevious,
+          ),
         _control(
           context,
           isPlaying ? LucideIcons.pause : LucideIcons.play,

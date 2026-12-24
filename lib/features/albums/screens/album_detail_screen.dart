@@ -29,6 +29,7 @@ import 'package:flick/widgets/common/cached_image_widget.dart';
 import 'package:flick/widgets/common/animated_album_art.dart';
 import 'package:flick/widgets/common/scroll_fade_wrapper.dart';
 import 'package:flick/widgets/common/song_tile_thumbnail.dart';
+import 'package:flick/widgets/common/offline_download_badge.dart';
 import 'package:flick/widgets/common/detail_header.dart';
 import 'package:flick/widgets/common/detail_description.dart';
 import 'package:flick/widgets/common/fetched_description.dart';
@@ -120,9 +121,8 @@ class _AlbumDetailScreenState extends ConsumerState<AlbumDetailScreen>
   String _sourceIdentity(Song song) =>
       song.remoteServerId != null ? 'server:${song.remoteServerId}' : 'local';
 
-  String get _detailSourceIdentity => widget.songs.isEmpty
-      ? 'local'
-      : _sourceIdentity(widget.songs.first);
+  String get _detailSourceIdentity =>
+      widget.songs.isEmpty ? 'local' : _sourceIdentity(widget.songs.first);
 
   List<AlbumGroup> _sameSourceAlbums(List<AlbumGroup> albums) => albums
       .where(
@@ -133,27 +133,20 @@ class _AlbumDetailScreenState extends ConsumerState<AlbumDetailScreen>
       .toList();
 
   Future<void> _loadExtras() async {
-    final allAlbums = _sameSourceAlbums(
-      await _songRepository.getAlbumGroups(),
-    );
+    final allAlbums = _sameSourceAlbums(await _songRepository.getAlbumGroups());
     final allArtists = await _songRepository.getSongsByArtist();
     final completeness = _completenessFor(allAlbums);
 
-    final moreAlbums =
-        allAlbums
-            .where(
-              (a) =>
-                  !a.songs.any(
-                    (s) => widget.songs.any((w) => w.id == s.id),
-                  ) &&
-                  (a.albumArtist.toLowerCase() ==
-                      widget.albumArtist.toLowerCase()),
-            )
-            .toList();
+    final moreAlbums = allAlbums
+        .where(
+          (a) =>
+              !a.songs.any((s) => widget.songs.any((w) => w.id == s.id)) &&
+              (a.albumArtist.toLowerCase() == widget.albumArtist.toLowerCase()),
+        )
+        .toList();
 
-    final moreArtists =
-        Map<String, List<Song>>.from(allArtists)
-          ..remove(widget.albumArtist);
+    final moreArtists = Map<String, List<Song>>.from(allArtists)
+      ..remove(widget.albumArtist);
 
     if (mounted) {
       setState(() {
@@ -292,7 +285,11 @@ class _AlbumDetailScreenState extends ConsumerState<AlbumDetailScreen>
   );
 
   void _playSong(Song song) {
-    widget.playerService.play(song, playlist: widget.songs, context: _albumContext);
+    widget.playerService.play(
+      song,
+      playlist: widget.songs,
+      context: _albumContext,
+    );
     NavigationHelper.navigateToFullPlayer(
       context,
       heroTag: 'album_song_${song.id}',
@@ -301,14 +298,22 @@ class _AlbumDetailScreenState extends ConsumerState<AlbumDetailScreen>
 
   void _playAll() {
     if (widget.songs.isEmpty) return;
-    widget.playerService.play(widget.songs.first, playlist: widget.songs, context: _albumContext);
+    widget.playerService.play(
+      widget.songs.first,
+      playlist: widget.songs,
+      context: _albumContext,
+    );
     NavigationHelper.navigateToFullPlayer(context, heroTag: 'album_play_all');
   }
 
   void _shuffleAll() {
     if (widget.songs.isEmpty) return;
     final shuffled = List<Song>.from(widget.songs)..shuffle();
-    widget.playerService.play(shuffled.first, playlist: shuffled, context: _albumContext);
+    widget.playerService.play(
+      shuffled.first,
+      playlist: shuffled,
+      context: _albumContext,
+    );
     NavigationHelper.navigateToFullPlayer(context, heroTag: 'album_shuffle');
   }
 
@@ -337,7 +342,8 @@ class _AlbumDetailScreenState extends ConsumerState<AlbumDetailScreen>
 
   Future<void> _toggleFavoriteAll() async {
     if (widget.songs.isEmpty) return;
-    final favIds = ref.read(favoritesProvider).value?.favoriteIds ?? const <String>{};
+    final favIds =
+        ref.read(favoritesProvider).value?.favoriteIds ?? const <String>{};
     final notifier = ref.read(favoritesProvider.notifier);
     final isAll = widget.songs.every((s) => favIds.contains(s.id));
     if (isAll) {
@@ -466,8 +472,10 @@ class _AlbumDetailScreenState extends ConsumerState<AlbumDetailScreen>
     );
     final updated = await ref
         .read(
-          appleMusicAlbumProvider((widget.albumName, widget.albumArtist))
-              .notifier,
+          appleMusicAlbumProvider((
+            widget.albumName,
+            widget.albumArtist,
+          )).notifier,
         )
         .refresh();
     if (!mounted) return;
@@ -534,159 +542,187 @@ class _AlbumDetailScreenState extends ConsumerState<AlbumDetailScreen>
         return Stack(
           children: [
             Scaffold(
-          backgroundColor: resolvedBg,
-          body: AdaptiveColorProvider(
-            backgroundColor: resolvedBg,
-            albumDominantColor: _albumColor,
-              child: NotificationListener<ScrollNotification>(
-                onNotification: onScrollNotification,
-                child: CustomScrollView(
-                controller: _scrollController,
-              slivers: [
-                DetailHeader(
-                  expanded: prefs.detailHeaderArtExpanded,
-                  centeredTitle: prefs.detailHeaderCenteredTitle,
-                  artBuilder: _buildArtLayer,
-                  artColor: _albumColor,
-                  title: widget.albumName,
-                  subtitle: widget.albumArtist,
-                  meta: _metaLine,
-                  lossless: _hasLossless,
-                  metadataBadge: _completenessLoaded && _completeness.isComplete
-                      ? AlbumVerifiedBadge(completeness: _completeness)
-                      : null,
-                  fadeTo: resolvedBg,
-                  onBack: () => Navigator.of(context).pop(),
-                ),
-                const SliverToBoxAdapter(
-                  child: SizedBox(height: AppConstants.spacingMd),
-                ),
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppConstants.spacingLg,
-                      vertical: AppConstants.spacingXxs,
-                    ),
-                    child: DetailActionCapsule(
-                      isFavorite: _isAllFavorites,
-                      onToggleFavorite: _toggleFavoriteAll,
-                      onShuffle: _shuffleAll,
-                      onPlay: _playAll,
-                      onQueue: _queueAll,
-                      onMore: _showMore,
-                       primaryColor: _albumColor,
-                     ),
-                   ),
-                 ),
-                  if (_completenessLoaded && !_completeness.isComplete)
-                    SliverToBoxAdapter(
-                      child: AlbumCompletenessStatusWidget(
-                        completeness: _completeness,
+              backgroundColor: resolvedBg,
+              body: AdaptiveColorProvider(
+                backgroundColor: resolvedBg,
+                albumDominantColor: _albumColor,
+                child: NotificationListener<ScrollNotification>(
+                  onNotification: onScrollNotification,
+                  child: CustomScrollView(
+                    controller: _scrollController,
+                    slivers: [
+                      DetailHeader(
+                        expanded: prefs.detailHeaderArtExpanded,
+                        centeredTitle: prefs.detailHeaderCenteredTitle,
+                        artBuilder: _buildArtLayer,
+                        artColor: _albumColor,
+                        title: widget.albumName,
+                        subtitle: widget.albumArtist,
+                        meta: _metaLine,
+                        lossless: _hasLossless,
+                        metadataBadge:
+                            _completenessLoaded && _completeness.isComplete
+                            ? AlbumVerifiedBadge(completeness: _completeness)
+                            : null,
+                        fadeTo: resolvedBg,
+                        onBack: () => Navigator.of(context).pop(),
                       ),
-                    ),
-                  SliverToBoxAdapter(
-                    child: DetailDescription(descriptionKey: _descriptionKey),
-                  ),
-                  const SliverToBoxAdapter(
-                    child: SizedBox(height: AppConstants.spacingMd),
-                  ),
-                  if (albumNotes != null && albumNotes.isNotEmpty)
-                    _buildSectionTitle(context, l10n.aboutThisAlbum),
-                 if (albumNotes != null && albumNotes.isNotEmpty)
-                     SliverToBoxAdapter(
-                       child: FetchedDescription(
-                         text: albumNotes,
-                         sheetTitle: l10n.aboutThisAlbum,
-                       ),
-                     ),
-                 const SliverToBoxAdapter(
-                   child: SizedBox(height: AppConstants.spacingLg),
-                 ),
-                 _buildSectionTitle(context, l10n.songs14),
-                SliverPadding(
-                  padding: EdgeInsets.only(
-                    bottom: AppConstants.navBarHeight + 80,
-                  ),
-                  sliver: SliverList(
-                    delegate: SliverChildBuilderDelegate((context, index) {
-                      final song = widget.songs[index];
-                      return _SongTile(
-                        song: song,
-                        onTap: () => _playSong(song),
-                      );
-                    }, childCount: widget.songs.length),
+                      const SliverToBoxAdapter(
+                        child: SizedBox(height: AppConstants.spacingMd),
+                      ),
+                      SliverToBoxAdapter(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppConstants.spacingLg,
+                            vertical: AppConstants.spacingXxs,
+                          ),
+                          child: DetailActionCapsule(
+                            isFavorite: _isAllFavorites,
+                            onToggleFavorite: _toggleFavoriteAll,
+                            onShuffle: _shuffleAll,
+                            onPlay: _playAll,
+                            onQueue: _queueAll,
+                            onMore: _showMore,
+                            primaryColor: _albumColor,
+                          ),
+                        ),
+                      ),
+                      SliverToBoxAdapter(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppConstants.spacingLg,
+                            vertical: AppConstants.spacingXxs,
+                          ),
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: OfflineDownloadSummaryLabel(
+                              songs: widget.songs,
+                            ),
+                          ),
+                        ),
+                      ),
+                      if (_completenessLoaded && !_completeness.isComplete)
+                        SliverToBoxAdapter(
+                          child: AlbumCompletenessStatusWidget(
+                            completeness: _completeness,
+                          ),
+                        ),
+                      SliverToBoxAdapter(
+                        child: DetailDescription(
+                          descriptionKey: _descriptionKey,
+                        ),
+                      ),
+                      const SliverToBoxAdapter(
+                        child: SizedBox(height: AppConstants.spacingMd),
+                      ),
+                      if (albumNotes != null && albumNotes.isNotEmpty)
+                        _buildSectionTitle(context, l10n.aboutThisAlbum),
+                      if (albumNotes != null && albumNotes.isNotEmpty)
+                        SliverToBoxAdapter(
+                          child: FetchedDescription(
+                            text: albumNotes,
+                            sheetTitle: l10n.aboutThisAlbum,
+                          ),
+                        ),
+                      const SliverToBoxAdapter(
+                        child: SizedBox(height: AppConstants.spacingLg),
+                      ),
+                      _buildSectionTitle(context, l10n.songs14),
+                      SliverPadding(
+                        padding: EdgeInsets.only(
+                          bottom: AppConstants.navBarHeight + 80,
+                        ),
+                        sliver: SliverList(
+                          delegate: SliverChildBuilderDelegate((
+                            context,
+                            index,
+                          ) {
+                            final song = widget.songs[index];
+                            return _SongTile(
+                              song: song,
+                              onTap: () => _playSong(song),
+                            );
+                          }, childCount: widget.songs.length),
+                        ),
+                      ),
+                      if (_moreAlbums.isNotEmpty &&
+                          ref
+                              .watch(appPreferencesProvider)
+                              .showMoreFromArtist) ...[
+                        _buildSectionTitle(
+                          context,
+                          l10n.moreFrom(widget.albumArtist),
+                        ),
+                        SliverToBoxAdapter(
+                          child: SizedBox(
+                            height: 200,
+                            child: ListView.separated(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppConstants.spacingLg,
+                              ),
+                              scrollDirection: Axis.horizontal,
+                              itemCount: _moreAlbums.length,
+                              separatorBuilder: (_, __) =>
+                                  const SizedBox(width: AppConstants.spacingMd),
+                              itemBuilder: (context, index) {
+                                final album = _moreAlbums[index];
+                                return _AlbumCard(
+                                  albumName: album.albumName,
+                                  albumArtist: album.albumArtist,
+                                  songCount: album.songs.length,
+                                  albumArt: _getArt(album.songs),
+                                  albumArtSourcePath: _getSourcePath(
+                                    album.songs,
+                                  ),
+                                  onTap: () => _openAlbum(album),
+                                );
+                              },
+                            ),
+                          ),
+                        ),
+                      ],
+                      if (_moreArtists.isNotEmpty &&
+                          ref
+                              .watch(appPreferencesProvider)
+                              .showMoreArtists) ...[
+                        const SliverToBoxAdapter(
+                          child: SizedBox(height: AppConstants.spacingLg),
+                        ),
+                        _buildSectionTitle(context, l10n.moreArtists2),
+                        SliverToBoxAdapter(
+                          child: SizedBox(
+                            height: 160,
+                            child: ListView.separated(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppConstants.spacingLg,
+                              ),
+                              scrollDirection: Axis.horizontal,
+                              itemCount: _moreArtists.length,
+                              separatorBuilder: (_, __) =>
+                                  const SizedBox(width: AppConstants.spacingMd),
+                              itemBuilder: (context, index) {
+                                final entry = _moreArtists.entries
+                                    .toList()[index];
+                                return _ArtistCard(
+                                  artistName: entry.key,
+                                  songs: entry.value,
+                                  onTap: () =>
+                                      _openArtist(entry.key, entry.value),
+                                );
+                              },
+                            ),
+                          ),
+                        ),
+                      ],
+                      const SliverToBoxAdapter(
+                        child: SizedBox(
+                          height: AppConstants.navBarHeight + 120,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                if (_moreAlbums.isNotEmpty &&
-                    ref.watch(appPreferencesProvider).showMoreFromArtist) ...[
-                  _buildSectionTitle(
-                    context,
-                    l10n.moreFrom(widget.albumArtist),
-                  ),
-                  SliverToBoxAdapter(
-                    child: SizedBox(
-                      height: 200,
-                      child: ListView.separated(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppConstants.spacingLg,
-                        ),
-                        scrollDirection: Axis.horizontal,
-                        itemCount: _moreAlbums.length,
-                        separatorBuilder: (_, __) => const SizedBox(
-                          width: AppConstants.spacingMd,
-                        ),
-                        itemBuilder: (context, index) {
-                          final album = _moreAlbums[index];
-                          return _AlbumCard(
-                            albumName: album.albumName,
-                            albumArtist: album.albumArtist,
-                            songCount: album.songs.length,
-                            albumArt: _getArt(album.songs),
-                            albumArtSourcePath: _getSourcePath(album.songs),
-                            onTap: () => _openAlbum(album),
-                          );
-                        },
-                      ),
-                    ),
-                  ),
-                ],
-                if (_moreArtists.isNotEmpty &&
-                    ref.watch(appPreferencesProvider).showMoreArtists) ...[
-                  const SliverToBoxAdapter(
-                    child: SizedBox(height: AppConstants.spacingLg),
-                  ),
-                  _buildSectionTitle(context, l10n.moreArtists2),
-                  SliverToBoxAdapter(
-                    child: SizedBox(
-                      height: 160,
-                      child: ListView.separated(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppConstants.spacingLg,
-                        ),
-                        scrollDirection: Axis.horizontal,
-                        itemCount: _moreArtists.length,
-                        separatorBuilder: (_, __) => const SizedBox(
-                          width: AppConstants.spacingMd,
-                        ),
-                        itemBuilder: (context, index) {
-                          final entry = _moreArtists.entries.toList()[index];
-                          return _ArtistCard(
-                            artistName: entry.key,
-                            songs: entry.value,
-                            onTap: () => _openArtist(entry.key, entry.value),
-                          );
-                        },
-                      ),
-                    ),
-                  ),
-                ],
-                const SliverToBoxAdapter(
-                  child: SizedBox(height: AppConstants.navBarHeight + 120),
-                ),
-              ],
               ),
-              ),
-            ),
             ),
             _buildOverlayTopBar(context, resolvedBg),
           ],
@@ -709,9 +745,9 @@ class _AlbumDetailScreenState extends ConsumerState<AlbumDetailScreen>
       songs: songs,
     );
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showFlickSnackBar(
-      SnackBar(content: Text(l10n.downloadQueued)),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showFlickSnackBar(SnackBar(content: Text(l10n.downloadQueued)));
   }
 
   Future<void> _removeAlbumDownloads() async {
@@ -731,9 +767,9 @@ class _AlbumDetailScreenState extends ConsumerState<AlbumDetailScreen>
     );
     ref.invalidate(songsProvider);
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showFlickSnackBar(
-      SnackBar(content: Text(l10n.downloadRemoved)),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showFlickSnackBar(SnackBar(content: Text(l10n.downloadRemoved)));
   }
 
   Widget _buildOverlayTopBar(BuildContext context, Color bg) {
@@ -768,9 +804,7 @@ class _AlbumDetailScreenState extends ConsumerState<AlbumDetailScreen>
                         alignment: Alignment.centerLeft,
                         child: Text(
                           widget.albumName,
-                          style: Theme.of(context)
-                              .textTheme
-                              .bodySmall
+                          style: Theme.of(context).textTheme.bodySmall
                               ?.copyWith(
                                 color: context.adaptiveTextPrimary,
                                 fontWeight: FontWeight.w600,
@@ -780,12 +814,9 @@ class _AlbumDetailScreenState extends ConsumerState<AlbumDetailScreen>
                       ),
                       Text(
                         l10n.songs(widget.albumArtist, widget.songs.length),
-                        style: Theme.of(context)
-                            .textTheme
-                            .bodySmall
-                            ?.copyWith(
-                              color: context.adaptiveTextSecondary,
-                            ),
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: context.adaptiveTextSecondary,
+                        ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -1088,7 +1119,10 @@ class _ArtistCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final uniqueAlbums = songs.map((s) => s.album ?? l10n.unknown).toSet().length;
+    final uniqueAlbums = songs
+        .map((s) => s.album ?? l10n.unknown)
+        .toSet()
+        .length;
 
     return GestureDetector(
       onTap: onTap,
@@ -1116,9 +1150,7 @@ class _ArtistCard extends StatelessWidget {
                   placeholder: Center(
                     child: Text(
                       _getInitials(artistName),
-                      style: Theme.of(
-                        context,
-                      ).textTheme.titleLarge?.copyWith(
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
                         color: context.adaptiveTextSecondary,
                         fontWeight: FontWeight.bold,
                       ),
@@ -1127,9 +1159,7 @@ class _ArtistCard extends StatelessWidget {
                   errorWidget: Center(
                     child: Text(
                       _getInitials(artistName),
-                      style: Theme.of(
-                        context,
-                      ).textTheme.titleLarge?.copyWith(
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
                         color: context.adaptiveTextSecondary,
                         fontWeight: FontWeight.bold,
                       ),

@@ -3,6 +3,7 @@ import 'dart:collection';
 
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flick/widgets/common/flick_snackbar.dart';
+import 'package:flick/widgets/common/offline_download_badge.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -722,6 +723,18 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen>
                             onQueue: _queueAll,
                             onMore: _showMore,
                             primaryColor: _playlistColor,
+                          ),
+                        ),
+                      ),
+                      SliverToBoxAdapter(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppConstants.spacingLg,
+                            vertical: AppConstants.spacingXxs,
+                          ),
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: OfflineDownloadSummaryLabel(songs: _songs),
                           ),
                         ),
                       ),

@@ -10,7 +10,9 @@ import 'entities/network_playlist_entity.dart';
 import 'entities/network_server_entity.dart';
 import 'entities/network_sync_checkpoint_entity.dart';
 import 'entities/network_sync_entry_entity.dart';
+import 'entities/network_sync_history_entity.dart';
 import 'entities/network_sync_job_entity.dart';
+import 'entities/network_sync_schedule_entity.dart';
 import 'entities/network_sync_scope_entity.dart';
 import 'entities/offline_download_entity.dart';
 import 'entities/offline_download_job_entity.dart';
@@ -26,7 +28,9 @@ export 'entities/network_playlist_entity.dart';
 export 'entities/network_server_entity.dart';
 export 'entities/network_sync_checkpoint_entity.dart';
 export 'entities/network_sync_entry_entity.dart';
+export 'entities/network_sync_history_entity.dart';
 export 'entities/network_sync_job_entity.dart';
+export 'entities/network_sync_schedule_entity.dart';
 export 'entities/network_sync_scope_entity.dart';
 export 'entities/offline_download_entity.dart';
 export 'entities/offline_download_job_entity.dart';
@@ -73,6 +77,8 @@ class Database {
       NetworkSyncJobEntitySchema,
       NetworkSyncCheckpointEntitySchema,
       NetworkSyncEntryEntitySchema,
+      NetworkSyncHistoryEntitySchema,
+      NetworkSyncScheduleEntitySchema,
       NetworkSyncScopeEntitySchema,
       NetworkPlaylistEntitySchema,
       OfflineDownloadEntitySchema,
@@ -209,6 +215,12 @@ class Database {
 
   static IsarCollection<NetworkPlaylistEntity> get networkPlaylists =>
       _instance!.networkPlaylistEntitys;
+
+  static IsarCollection<NetworkSyncScheduleEntity> get networkSyncSchedules =>
+      instance.networkSyncScheduleEntitys;
+
+  static IsarCollection<NetworkSyncHistoryEntity> get networkSyncHistory =>
+      instance.networkSyncHistoryEntitys;
 
   static IsarCollection<OfflineDownloadEntity> get offlineDownloads =>
       instance.offlineDownloadEntitys;
