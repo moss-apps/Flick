@@ -318,6 +318,7 @@ pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeSetRustDirectU
     channels: jint,
     is_dop: jboolean,
     is_native_dsd: jboolean,
+    fixed_sample_rate: jboolean,
 ) -> jboolean {
     let dsd_transport = if is_dop {
         crate::uac2::DsdTransportMode::DoP
@@ -343,7 +344,10 @@ pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeSetRustDirectU
         })
     };
 
-    match crate::uac2::set_android_usb_playback_format(playback_format) {
+    match crate::uac2::set_android_usb_playback_format_pinned(
+        playback_format,
+        fixed_sample_rate,
+    ) {
         Ok(()) => true,
         Err(error) => {
             dev_eprintln!(
@@ -365,6 +369,7 @@ pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeSetRustDirectU
     _channels: jint,
     _is_dop: jboolean,
     _is_native_dsd: jboolean,
+    _fixed_sample_rate: jboolean,
 ) -> jboolean {
     false
 }
@@ -634,10 +639,17 @@ pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeGetRustAudioDe
 ) -> jstring {
     let engine_state = crate::api::audio_api::audio_get_runtime_debug_json_state();
     let direct_usb_state = crate::uac2::android_direct_debug_state();
+    let direct_usb_pcm_dsp_active = crate::api::audio_api::read_audio_engine(|handle| {
+        handle.output_runtime().direct_usb_active
+            && handle.dsd_output_mode()
+                == crate::audio::dsd_engine::dsd::DsdOutputMode::PcmDecimation
+            && !handle.is_passthrough()
+    });
     let payload = serde_json::json!({
         "engine": engine_state,
         "device_profile": crate::audio::device::current_device_profile(),
         "direct_usb": direct_usb_state,
+        "direct_usb_pcm_dsp_active": direct_usb_pcm_dsp_active,
         "dsd_callback": crate::api::audio_api::dsd_callback_debug_json(),
         "managed_output": crate::api::audio_api::managed_output_debug_json(),
     });
