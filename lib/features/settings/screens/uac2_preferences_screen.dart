@@ -751,8 +751,9 @@ class _Uac2PreferencesScreenState extends ConsumerState<Uac2PreferencesScreen> {
     AudioEnginePreference current, {
     AudioOutputDiagnostics? diagnostics,
   }) async {
+    final bitPerfectEnabled = await service.getBitPerfectEnabled();
     final dapBothOff = diagnostics?.detectedDap == true &&
-        !(await service.getBitPerfectEnabled()) &&
+        !bitPerfectEnabled &&
         !(await service.getDapBitPerfectEnabled());
     final effective =
         (dapBothOff && current == AudioEnginePreference.exoPlayer)
@@ -849,19 +850,50 @@ class _Uac2PreferencesScreenState extends ConsumerState<Uac2PreferencesScreen> {
               const SizedBox(height: AppConstants.spacingSm),
               _buildAudioEngineOption(
                 dialogContext,
-                title: l10n.englishForFilipino.isochronousUsb,
-                subtitle:
-                    l10n.directLibusbIsochronousUsbEngineBest,
-                selected: effective == AudioEnginePreference.isochronousUsb,
+                title: l10n.usbDacDirectDsp,
+                subtitle: l10n.usbDacDirectDspSubtitle,
+                selected:
+                    effective == AudioEnginePreference.isochronousUsb &&
+                    !bitPerfectEnabled,
                 onTap: () async {
-                  await PlayerService().setAudioEnginePreference(
-                    AudioEnginePreference.isochronousUsb,
+                  await PlayerService().applyUsbDacOutputMode(
+                    UsbDacOutputMode.directUsbDsp,
                   );
                   ref.invalidate(audioEnginePreferenceProvider);
+                  ref.invalidate(uac2BitPerfectEnabledProvider);
+                  ref.invalidate(uac2ExclusiveDacModeProvider);
+                  ref.invalidate(killIsochronousUsbOnQuitProvider);
                   if (dialogContext.mounted) {
                     Navigator.of(dialogContext).pop();
                   }
-                  if (current != AudioEnginePreference.isochronousUsb &&
+                  if ((current != AudioEnginePreference.isochronousUsb ||
+                          bitPerfectEnabled) &&
+                      context.mounted) {
+                    setState(() => _pendingEngineRestart = true);
+                  }
+                },
+              ),
+              const SizedBox(height: AppConstants.spacingSm),
+              _buildAudioEngineOption(
+                dialogContext,
+                title: l10n.usbDacDirectBitPerfect,
+                subtitle: l10n.usbDacDirectBitPerfectSubtitle,
+                selected:
+                    effective == AudioEnginePreference.isochronousUsb &&
+                    bitPerfectEnabled,
+                onTap: () async {
+                  await PlayerService().applyUsbDacOutputMode(
+                    UsbDacOutputMode.directUsbBitPerfect,
+                  );
+                  ref.invalidate(audioEnginePreferenceProvider);
+                  ref.invalidate(uac2BitPerfectEnabledProvider);
+                  ref.invalidate(uac2ExclusiveDacModeProvider);
+                  ref.invalidate(killIsochronousUsbOnQuitProvider);
+                  if (dialogContext.mounted) {
+                    Navigator.of(dialogContext).pop();
+                  }
+                  if ((current != AudioEnginePreference.isochronousUsb ||
+                          !bitPerfectEnabled) &&
                       context.mounted) {
                     setState(() => _pendingEngineRestart = true);
                   }
@@ -1229,6 +1261,8 @@ class _Uac2PreferencesScreenState extends ConsumerState<Uac2PreferencesScreen> {
 
   String _getFormatPreferenceLabel(Uac2FormatPreference pref) {
     switch (pref) {
+      case Uac2FormatPreference.source:
+        return l10n.matchSource;
       case Uac2FormatPreference.highestQuality:
         return l10n.highestQuality;
       case Uac2FormatPreference.compatibility:
@@ -1256,6 +1290,15 @@ class _Uac2PreferencesScreenState extends ConsumerState<Uac2PreferencesScreen> {
               l10n.changingSampleRateBitDepthOr,
             ),
             const SizedBox(height: AppConstants.spacingMd),
+            _buildFormatOption(
+              context,
+              Uac2FormatPreference.source,
+              l10n.matchSource,
+              l10n.matchSourceFormatDescription,
+              current,
+              service,
+            ),
+            const SizedBox(height: AppConstants.spacingSm),
             _buildFormatOption(
               context,
               Uac2FormatPreference.highestQuality,
