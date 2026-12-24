@@ -7,11 +7,11 @@ stays locked; neither mode exposes the library, settings, or player navigation.
 
 ### Explicit screen
 
-1. Use Standard playback or High Quality with a PCM track.
+1. Use Standard (just_audio) playback or Flick's High Quality Engine with a PCM track.
 2. Open **Settings → Visualizer → Lock-screen visualizer** and enable it.
    This opt-in is independent of the in-app visualizer.
-3. Tap **Open visualizer screen** while Flick is unlocked. Standard playback
-   needs the existing microphone permission for Android's Visualizer effect;
+3. Tap **Open visualizer screen** while Flick is unlocked. Standard (just_audio)
+   playback needs the existing microphone permission for Android's Visualizer effect;
    permission must be resolved before the viewer opens.
 4. Lock the phone, then wake it. The dedicated Flick screen appears over the
    keyguard without unlocking it. Tap anywhere or use Back to close and reveal
@@ -107,11 +107,11 @@ show-when-locked flag and API 27+ behavior where devices are available; include
 the intended OEM device because keyguard/task behavior varies.
 
 - Start from the default-off setting. Enabling alone must not open a screen.
-- Open with High Quality PCM, lock, and wake. Only the visualizer should appear
+- Open with Flick's High Quality Engine PCM, lock, and wake. Only the visualizer should appear
   on true black, with no text or controls. Compare all six styles, colors,
   frequency masks and movement to immersive full-view, especially the block grid.
   Check smoothness at the device's supported refresh rates; capture must not
-  make movement jump at 30 Hz. Repeat with Standard, including first grant and denial of
+  make movement jump at 30 Hz. Repeat with Standard (just_audio), including first grant and denial of
   microphone permission. Denial must not leave a loading spinner or open UI.
 - Verify secure keyguard remains engaged. Tap-to-close, Back, Home, notification shade,
   and a normal Flick notification tap must not expose library/settings while

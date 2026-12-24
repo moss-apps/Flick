@@ -89,10 +89,10 @@ disconnect** is disabled and no DAC is present.
 ## Hardware test
 
 1. In Android Developer options, leave **Disable USB audio routing** **off**.
-   Unplug and reconnect the DAC. With Flick set to Standard and USB auto-engage
+   Unplug and reconnect the DAC. With Flick set to Standard (just_audio) and USB auto-engage
    disabled, confirm Android can use the DAC and that launching Flick does not
    take it away.
-2. Select **Isochronous USB**, enable **Bit-perfect (USB DAC)**, and grant USB
+2. Select **Flick's Bit-Perfect Engine**, enable **Bit-perfect (USB DAC)**, and grant USB
    permission. Start with a local 24-bit/44.1 kHz FLAC on the iBasso DC4U. In
    Audio Signal Path, confirm **USB direct**, a stable stream, the expected
    source and output format, and **Bit-perfect verified**. Check that output
