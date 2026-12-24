@@ -180,16 +180,22 @@ class DuplicateCleanerService {
     return removedCount;
   }
 
+  static final RegExp _specialCharPattern = RegExp(
+    r'[^\p{L}\p{M}\p{N}\s]',
+    unicode: true,
+  );
+  static final RegExp _whitespacePattern = RegExp(r'\s+');
+
   /// Normalize a title + artist combination for comparison.
   String _normalizeKey(String title, String artist) {
     String normalize(String value) {
       final lowered = value.toLowerCase().trim();
       final stripped = lowered
-          .replaceAll(RegExp(r'[^\p{L}\p{N}\s]', unicode: true), '')
-          .replaceAll(RegExp(r'\s+'), ' ')
+          .replaceAll(_specialCharPattern, '')
+          .replaceAll(_whitespacePattern, ' ')
           .trim();
       if (stripped.isNotEmpty) return stripped;
-      return lowered.replaceAll(RegExp(r'\s+'), ' ');
+      return lowered.replaceAll(_whitespacePattern, ' ');
     }
 
     return '${normalize(title)}|${normalize(artist)}';
