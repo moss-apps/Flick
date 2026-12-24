@@ -1,7 +1,6 @@
 package com.mossapps.flick
 
 import android.content.Context
-import android.media.AudioAttributes
 import android.media.AudioDeviceInfo
 import android.media.AudioFormat
 import android.media.AudioManager
@@ -19,18 +18,6 @@ class PriorityAnchorService(private val context: Context) {
         private const val ANCHOR_SAMPLE_RATE = 48000
         private const val ANCHOR_CHANNELS = AudioFormat.CHANNEL_OUT_STEREO
         private const val ANCHOR_FORMAT = AudioFormat.ENCODING_PCM_16BIT
-
-        // The anchor must pin the SAME route the music engine uses. A media
-        // track pinned to a different device becomes the policy's active media
-        // route, so streams reopened after track end follow the pinned device
-        // (the built-in speaker) instead of the connected headphones.
-        private val WIRED_TARGET_TYPES = listOf(
-            AudioDeviceInfo.TYPE_WIRED_HEADSET,
-            AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
-            AudioDeviceInfo.TYPE_LINE_ANALOG,
-            AudioDeviceInfo.TYPE_LINE_DIGITAL,
-            AudioDeviceInfo.TYPE_AUX_LINE,
-        )
     }
 
     fun start() {
@@ -49,12 +36,7 @@ class PriorityAnchorService(private val context: Context) {
 
         try {
             anchorTrack = AudioTrack.Builder()
-                .setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_MEDIA)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                        .build()
-                )
+                .setAudioAttributes(AudioOutputRouting.mediaAttributes)
                 .setAudioFormat(
                     AudioFormat.Builder()
                         .setSampleRate(ANCHOR_SAMPLE_RATE)
@@ -73,13 +55,7 @@ class PriorityAnchorService(private val context: Context) {
 
         val track = anchorTrack ?: return
 
-        val targetDevice = findAnchorTargetDevice()
-        if (targetDevice != null) {
-            track.preferredDevice = targetDevice
-            Log.d(TAG, "Routed anchor to ${targetDevice.productName}")
-        } else {
-            Log.w(TAG, "No anchor target device found; anchor may use default route")
-        }
+        applyAnchorTarget(track, "start")
 
         running = true
 
@@ -117,17 +93,13 @@ class PriorityAnchorService(private val context: Context) {
         Log.d(TAG, "Priority anchor started")
     }
 
-    /// Re-resolve the anchor pin after a route change (headphone plug/unplug)
-    /// so the anchor keeps following the music route on the live track instead
-    /// of remaining pinned to a stale device.
+    /// Re-resolve the anchor pin after a route change (headphone plug/unplug,
+    /// Bluetooth connect/disconnect) so the anchor keeps following the music
+    /// route on the live track instead of remaining pinned to a stale device.
     fun updateRouteDevice() {
         val track = anchorTrack ?: return
         if (!running) return
-        val targetDevice = findAnchorTargetDevice()
-        if (targetDevice != null) {
-            track.preferredDevice = targetDevice
-            Log.d(TAG, "Re-pinned anchor to ${targetDevice.productName}")
-        }
+        applyAnchorTarget(track, "route change")
     }
 
     fun stop() {
@@ -152,15 +124,52 @@ class PriorityAnchorService(private val context: Context) {
     }
 
     @Suppress("DEPRECATION")
-    private fun findAnchorTargetDevice(): AudioDeviceInfo? {
+    private fun applyAnchorTarget(track: AudioTrack, reason: String) {
         val manager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-        val devices = manager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
-        // Never claim the earpiece: an active media track pinned there makes it
-        // the active media route, so streams reopened after track end follow it
-        // off the intended device. Wired outputs are preferred because a
-        // connected 3.5mm jack is the music route; the built-in speaker is the
-        // fallback when no headphone is connected.
-        return devices.firstOrNull { it.type in WIRED_TARGET_TYPES }
-            ?: devices.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
+        val activeDevices = AudioOutputRouting.activeMediaOutputDevices(manager)
+        val activeDevice = activeDevices.firstOrNull()
+        val outputs = try {
+            manager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).toList()
+        } catch (_: Exception) {
+            emptyList()
+        }
+        val mode = AudioOutputRouting.resolvePriorityAnchorRouteMode(
+            activeOutputType = activeDevice?.type,
+            connectedOutputTypes = outputs.map { device -> device.type },
+        )
+        val targetDevice = when (mode) {
+            PriorityAnchorRouteMode.PIN_WIRED ->
+                activeDevice?.takeIf { device ->
+                    AudioOutputRouting.isWiredAnchorType(device.type)
+                } ?: outputs
+                    .filter { device -> AudioOutputRouting.isWiredAnchorType(device.type) }
+                    .minByOrNull { device -> AudioOutputRouting.routePriority(device.type) }
+            PriorityAnchorRouteMode.PIN_SPEAKER ->
+                activeDevice?.takeIf { device ->
+                    AudioOutputRouting.isSpeakerType(device.type)
+                } ?: outputs.firstOrNull { device ->
+                    AudioOutputRouting.isSpeakerType(device.type)
+                }
+            PriorityAnchorRouteMode.SYSTEM_DEFAULT -> null
+        }
+
+        val accepted = try {
+            track.setPreferredDevice(targetDevice)
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to update anchor route ($reason): ${e.message}")
+            false
+        }
+        if (targetDevice != null) {
+            Log.d(
+                TAG,
+                if (accepted) {
+                    "Routed anchor to ${targetDevice.productName} ($reason)"
+                } else {
+                    "Failed to pin anchor to ${targetDevice.productName} ($reason)"
+                },
+            )
+        } else {
+            Log.d(TAG, "Anchor follows the system media route ($reason)")
+        }
     }
 }
