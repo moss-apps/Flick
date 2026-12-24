@@ -82,7 +82,7 @@ extension AudioEngineTypeL10n on AudioEngineType {
   String get userFacingLabel => switch (this) {
     AudioEngineType.normalAndroid => l10n.justAudioExoplayer,
     AudioEngineType.rustOboe => l10n.rustViaOboe,
-    AudioEngineType.usbDacExperimental => l10n.bitPerfectUsbDac,
+    AudioEngineType.usbDacExperimental => l10n.isochronousUsb,
     AudioEngineType.dapInternalHighRes => l10n.rustViaOboeHighRes,
   };
 }

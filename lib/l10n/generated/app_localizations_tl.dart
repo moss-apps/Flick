@@ -227,7 +227,7 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get lockScreenVisualizerOpenFailed =>
-      'Hindi mabuksan. Panatilihing naka-unlock ang Flick, gamitin ang Standard o Flick Audio Engine PCM, at payagan ang microphone access kung hiniling.';
+      'Hindi mabuksan. Panatilihing naka-unlock ang Flick, gamitin ang Standard (just_audio) o Flick\'s High Quality Engine PCM, at payagan ang microphone access kung hiniling.';
 
   @override
   String get lockScreenVisualizerSimulatedTitle =>
@@ -1745,7 +1745,7 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get bothBitPerfectOptionsAreOff =>
-      'Parehong naka-off ang dalawang bit-perfect na opsiyon sa DAP na ito, kaya hindi magamit ang Standard engine. Maaari pa ring gamitin ang Rust sa Oboe o Isochronous USB.';
+      'Parehong naka-off ang dalawang bit-perfect na opsiyon sa DAP na ito, kaya hindi magamit ang Standard (just_audio). Maaari pa ring gamitin ang Flick\'s High Quality Engine o Flick\'s Bit-Perfect Engine.';
 
   @override
   String get bottom => 'Ibaba';
@@ -3001,7 +3001,7 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get crossfadeIsMostReliableOnThe =>
-      'Pinakamaaasahan ang crossfade sa Standard engine. Maaaring hindi ito matatag sa high-quality (Rust) engine — lumipat sa Standard para sa tuloy-tuloy na crossfade.';
+      'Pinakamaaasahan ang crossfade sa Standard (just_audio). Maaaring hindi ito matatag sa Flick\'s High Quality Engine — lumipat sa Standard (just_audio) para sa tuloy-tuloy na crossfade.';
 
   @override
   String get crossfeed => 'Crossfeed';
@@ -3014,7 +3014,7 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get crossfeedRunsOnTheHighQuality =>
-      'Sa high-quality (Rust) engine lamang gumagana ang crossfeed. Walang crossfeed ang pagtugtog sa Standard engine.';
+      'Sa Flick\'s High Quality Engine lamang gumagana ang crossfeed. Walang crossfeed ang pagtugtog sa Standard (just_audio).';
 
   @override
   String get crystalCaverns => 'Mga yungib na kristal';
@@ -3370,7 +3370,7 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get directLibusbIsochronousUsbEngineBest =>
-      'Direktang libusb isochronous USB engine. Gumagana kasama ng Bit-perfect (USB DAC) para direktang ipadala ang sinusuportahang audio sa panlabas na DAC.';
+      'Direktang libusb isochronous USB path. Gumagana kasama ng Bit-perfect (USB DAC) para direktang ipadala ang sinusuportahang audio sa panlabas na DAC.';
 
   @override
   String get directUsb => 'Direktang USB';
@@ -4543,10 +4543,10 @@ class AppLocalizationsTl extends AppLocalizations {
   String get highPass => 'High Pass';
 
   @override
-  String get highQuality => 'Flick audio engine';
+  String get highQuality => 'Flick\'s High Quality Engine';
 
   @override
-  String get highQualityEngine => 'Flick audio engine';
+  String get highQualityEngine => 'Flick\'s High Quality Engine';
 
   @override
   String get highQualityWidelySupported => 'Mahusay, malawak ang suporta';
@@ -4791,7 +4791,7 @@ class AppLocalizationsTl extends AppLocalizations {
   }
 
   @override
-  String get isochronousUsb => 'Isochronous USB';
+  String get isochronousUsb => 'Flick\'s Bit-Perfect Engine';
 
   @override
   String get itemSpacing => 'Pagitan ng mga item';
@@ -4824,10 +4824,10 @@ class AppLocalizationsTl extends AppLocalizations {
   String get jun => 'Hun';
 
   @override
-  String get justAudioExoplayer => 'just_audio / ExoPlayer';
+  String get justAudioExoplayer => 'Standard (just_audio)';
 
   @override
-  String get justAudioExoplayerDefault => 'just_audio / ExoPlayer (default)';
+  String get justAudioExoplayerDefault => 'Standard (just_audio) (default)';
 
   @override
   String get justNow => 'Ngayon lang';
@@ -6194,7 +6194,7 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get onAndroidTheStandardJustAudio =>
-      'Sa Android, inilalapat na ng karaniwang just_audio playback path ang mga native na katumbas ng EQ, dynamics, balanse, at spatial FX sa mga suportadong aparato. Rust engine pa rin ang nagbibigay ng pinakatumpak na bersiyon ng mga kontrol na ito, kaya tantiyang katumbas lamang ang ilang resulta sa Android.';
+      'Sa Android, inilalapat na ng Standard (just_audio) ang mga native na katumbas ng EQ, dynamics, balanse, at spatial FX sa mga suportadong aparato. Flick\'s High Quality Engine pa rin ang nagbibigay ng pinakatumpak na bersiyon ng mga kontrol na ito, kaya tantiyang katumbas lamang ang ilang resulta sa Android.';
 
   @override
   String get onRepeat => 'Paulit-ulit';
@@ -7364,11 +7364,11 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get routesBluetoothThroughTheHiRes =>
-      'Idinadaan ang Bluetooth sa hi-res na Rust engine';
+      'Idinadaan ang Bluetooth sa Flick\'s High Quality Engine (high-res)';
 
   @override
   String get routesBluetoothThroughTheRustEngine =>
-      'Idinadaan ang Bluetooth sa Rust engine';
+      'Idinadaan ang Bluetooth sa Flick\'s High Quality Engine';
 
   @override
   String get runAnotherPlayStoreUpdateScan =>
@@ -7378,10 +7378,10 @@ class AppLocalizationsTl extends AppLocalizations {
   String get runAnotherUpdateScanRightNow => 'Maghanap muli ngayon ng update';
 
   @override
-  String get rustViaOboe => 'Rust sa pamamagitan ng Oboe';
+  String get rustViaOboe => 'Flick\'s High Quality Engine';
 
   @override
-  String get rustViaOboeHighRes => 'Rust sa pamamagitan ng Oboe (high-res)';
+  String get rustViaOboeHighRes => 'Flick\'s High Quality Engine (high-res)';
 
   @override
   String s(Object arg1) {
@@ -8651,7 +8651,7 @@ class AppLocalizationsTl extends AppLocalizations {
       'Karaniwang ruta ng Bluetooth sa pamamagitan ng Android';
 
   @override
-  String get standardEngine => 'Karaniwang engine';
+  String get standardEngine => 'Standard (just_audio)';
 
   @override
   String get starlightSerenade => 'Harana sa ilalim ng mga bituin';
@@ -8994,11 +8994,11 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get theIsochronousUsbEngineWillBe =>
-      'Ihihinto ang Isochronous USB engine kapag lumabas sa app.';
+      'Ihihinto ang Flick\'s Bit-Perfect Engine kapag lumabas sa app.';
 
   @override
   String get theIsochronousUsbEngineWillStay =>
-      'Mananatiling gumagana ang Isochronous USB engine kapag lumabas sa app.';
+      'Mananatiling gumagana ang Flick\'s Bit-Perfect Engine kapag lumabas sa app.';
 
   @override
   String get theNamesShowingUpAgainAnd =>
@@ -9726,10 +9726,11 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get visualizerUnavailableBitPerfectBody =>
-      'Nilalaktawan ng bit-perfect mode ang processing sa direktang USB path, kaya walang processed stream na masusuri. Lumipat sa Flick audio engine para magamit ang live visualizer.';
+      'Nilalaktawan ng bit-perfect mode ang processing sa direktang USB path, kaya walang processed stream na masusuri. Lumipat sa Flick\'s High Quality Engine para magamit ang live visualizer.';
 
   @override
-  String get visualizerSwitchToHighQuality => 'Lumipat sa Flick audio engine';
+  String get visualizerSwitchToHighQuality =>
+      'Lumipat sa Flick\'s High Quality Engine';
 
   @override
   String get visualizerKeepBitPerfect => 'Panatilihin ang bit-perfect';
@@ -9739,7 +9740,7 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get visualizerSourceRustBody =>
-      'Kinakalkula mula sa PCM stream ng Flick audio engine. Hindi kailangan ng microphone permission.';
+      'Kinakalkula mula sa PCM stream ng Flick\'s High Quality Engine. Hindi kailangan ng microphone permission.';
 
   @override
   String get visualizerSourceLiveAndroid => 'Pinagmulan: Live (Android)';
@@ -9757,7 +9758,7 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get visualizerStandardMicBody =>
-      'Binabasa ng visualizer ng Android ang output mix ng Standard Engine. Hindi nagre-record o nag-iimbak ang Flick ng audio. Gumagamit ang Flick audio engine ng sarili nitong FFT at hindi kailangan ang permission na ito.';
+      'Binabasa ng visualizer ng Android ang output mix ng Standard (just_audio). Hindi nagre-record o nag-iimbak ang Flick ng audio. Gumagamit ang Flick\'s High Quality Engine ng sarili nitong FFT at hindi kailangan ang permission na ito.';
 
   @override
   String get visualizerUnavailableDsdTitle =>
@@ -9769,7 +9770,7 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get visualizerPermissionDenied =>
-      'Tinanggihan ang pahintulot sa mikropono. Hindi mababasa ng visualizer ng Android ang Standard Engine output kung wala ito.';
+      'Tinanggihan ang pahintulot sa mikropono. Hindi mababasa ng visualizer ng Android ang Standard (just_audio) output kung wala ito.';
 
   @override
   String get visualizerPausedBitPerfect =>

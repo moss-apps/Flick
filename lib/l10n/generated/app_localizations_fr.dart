@@ -230,7 +230,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get lockScreenVisualizerOpenFailed =>
-      'Impossible d’ouvrir. Gardez Flick déverrouillé, utilisez le PCM Standard ou du moteur audio Flick et autorisez l’accès au micro si demandé.';
+      'Impossible d’ouvrir. Gardez Flick déverrouillé, utilisez le PCM Standard (just_audio) ou du Moteur haute qualité de Flick et autorisez l’accès au micro si demandé.';
 
   @override
   String get lockScreenVisualizerSimulatedTitle => 'AOD simulé (expérimental)';
@@ -1745,7 +1745,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get bothBitPerfectOptionsAreOff =>
-      'Les deux options bit-perfect sont désactivées sur cette DAP, le moteur standard n’est donc pas disponible. Vous pouvez toujours utiliser Rust via Oboe ou Isochronous USB.';
+      'Les deux options bit-perfect sont désactivées sur cette DAP, Standard (just_audio) n’est donc pas disponible. Vous pouvez toujours utiliser le Moteur haute qualité de Flick ou le Moteur Bit-Perfect de Flick.';
 
   @override
   String get bottom => 'Bas';
@@ -3004,7 +3004,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get crossfadeIsMostReliableOnThe =>
-      'Le fondu enchaîné est plus fiable avec le moteur Standard. Avec le moteur haute qualité (Rust), il peut être instable.';
+      'Le fondu enchaîné est plus fiable avec Standard (just_audio). Avec le Moteur haute qualité de Flick, il peut être instable — passez à Standard (just_audio) pour des fondus enchaînés réguliers.';
 
   @override
   String get crossfeed => 'Alimentation croisée';
@@ -3017,7 +3017,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get crossfeedRunsOnTheHighQuality =>
-      'Le crossfeed est disponible uniquement avec le moteur haute qualité (Rust). Il n’est pas appliqué avec le moteur Standard.';
+      'Le crossfeed est disponible uniquement avec le Moteur haute qualité de Flick. Standard (just_audio) lit sans cet effet.';
 
   @override
   String get crystalCaverns => 'Cavernes de Cristal';
@@ -3372,7 +3372,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get directLibusbIsochronousUsbEngineBest =>
-      'Moteur USB isochrone à libusb direct. Fonctionne avec Bit-perfect (DAC USB) pour envoyer l’audio pris en charge directement vers un DAC externe.';
+      'Chemin USB isochrone à libusb direct. Fonctionne avec Bit-perfect (DAC USB) pour envoyer l’audio pris en charge directement vers un DAC externe.';
 
   @override
   String get directUsb => 'USB direct';
@@ -4552,10 +4552,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get highPass => 'Passe-haut';
 
   @override
-  String get highQuality => 'Moteur audio Flick';
+  String get highQuality => 'Moteur haute qualité de Flick';
 
   @override
-  String get highQualityEngine => 'Moteur audio Flick';
+  String get highQualityEngine => 'Moteur haute qualité de Flick';
 
   @override
   String get highQualityWidelySupported => 'Efficace, largement pris en charge';
@@ -4799,7 +4799,7 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get isochronousUsb => 'Isochrone USB';
+  String get isochronousUsb => 'Moteur Bit-Perfect de Flick';
 
   @override
   String get itemSpacing => 'Espacement des éléments';
@@ -4832,10 +4832,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get jun => 'juin';
 
   @override
-  String get justAudioExoplayer => 'just_audio / ExoPlayer';
+  String get justAudioExoplayer => 'Standard (just_audio)';
 
   @override
-  String get justAudioExoplayerDefault => 'just_audio / ExoPlayer (par défaut)';
+  String get justAudioExoplayerDefault => 'Standard (just_audio, par défaut)';
 
   @override
   String get justNow => 'Tout à l’heure';
@@ -6205,7 +6205,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get onAndroidTheStandardJustAudio =>
-      'Sur le Android, le chemin de lecture standard just_audio applique désormais des équivalents natifs pour l’égalisation, la dynamique, la balance et les effets spatiaux sur les appareils pris en charge. Le moteur Rust fournit toujours la version la plus exacte de ces commandes, donc certains résultats du Android sont approximatifs.';
+      'Sur Android, Standard (just_audio) applique désormais des équivalents natifs pour l’égalisation, la dynamique, la balance et les effets spatiaux sur les appareils pris en charge. Le Moteur haute qualité de Flick fournit toujours la version la plus exacte de ces commandes, donc certains résultats sur Android sont approximatifs.';
 
   @override
   String get onRepeat => 'En répétition';
@@ -7374,11 +7374,11 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get routesBluetoothThroughTheHiRes =>
-      'Achemine le Bluetooth via le moteur haute résolution Rust';
+      'Achemine le Bluetooth via le Moteur haute qualité de Flick (haute résolution)';
 
   @override
   String get routesBluetoothThroughTheRustEngine =>
-      'Achemine le Bluetooth via le moteur Rust';
+      'Achemine le Bluetooth via le Moteur haute qualité de Flick';
 
   @override
   String get runAnotherPlayStoreUpdateScan =>
@@ -7389,10 +7389,11 @@ class AppLocalizationsFr extends AppLocalizations {
       'Exécutez une autre analyse de mise à jour dès maintenant';
 
   @override
-  String get rustViaOboe => 'Rust via Oboe';
+  String get rustViaOboe => 'Moteur haute qualité de Flick';
 
   @override
-  String get rustViaOboeHighRes => 'Rust via Oboe (haute résolution)';
+  String get rustViaOboeHighRes =>
+      'Moteur haute qualité de Flick (haute résolution)';
 
   @override
   String s(Object arg1) {
@@ -8664,7 +8665,7 @@ class AppLocalizationsFr extends AppLocalizations {
       'Routage standard Bluetooth via Android';
 
   @override
-  String get standardEngine => 'Moteur standard';
+  String get standardEngine => 'Standard (just_audio)';
 
   @override
   String get starlightSerenade => 'Sérénade à la lumière des étoiles';
@@ -9010,11 +9011,11 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get theIsochronousUsbEngineWillBe =>
-      'Le moteur isochrone USB sera arrêté à la fermeture de l’application.';
+      'Le Moteur Bit-Perfect de Flick sera arrêté à la fermeture de l’application.';
 
   @override
   String get theIsochronousUsbEngineWillStay =>
-      'Le moteur isochrone USB restera actif lorsque l’application se fermera.';
+      'Le Moteur Bit-Perfect de Flick restera actif lorsque l’application se fermera.';
 
   @override
   String get theNamesShowingUpAgainAnd =>
@@ -9744,10 +9745,11 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get visualizerUnavailableBitPerfectBody =>
-      'Le mode bit-perfect contourne le traitement sur le chemin USB direct, il n’y a donc pas de flux traité à analyser. Passez au moteur audio Flick pour utiliser le visualiseur en direct.';
+      'Le mode bit-perfect contourne le traitement sur le chemin USB direct, il n’y a donc pas de flux traité à analyser. Passez au Moteur haute qualité de Flick pour utiliser le visualiseur en direct.';
 
   @override
-  String get visualizerSwitchToHighQuality => 'Passer au moteur audio Flick';
+  String get visualizerSwitchToHighQuality =>
+      'Passer au Moteur haute qualité de Flick';
 
   @override
   String get visualizerKeepBitPerfect => 'Conserver le bit-perfect';
@@ -9757,7 +9759,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get visualizerSourceRustBody =>
-      'Calculé à partir du flux PCM du moteur audio Flick. Aucune autorisation de microphone n’est nécessaire.';
+      'Calculé à partir du flux PCM du Moteur haute qualité de Flick. Aucune autorisation de microphone n’est nécessaire.';
 
   @override
   String get visualizerSourceLiveAndroid => 'Source : direct (Android)';
@@ -9774,7 +9776,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get visualizerStandardMicBody =>
-      'Le visualiseur Android lit le mix de sortie du moteur Standard. Flick n’enregistre ni ne stocke l’audio. Le moteur audio Flick utilise sa propre FFT et n’a pas besoin de cette autorisation.';
+      'Le visualiseur Android lit le mix de sortie de Standard (just_audio). Flick n’enregistre ni ne stocke l’audio. Le Moteur haute qualité de Flick utilise sa propre FFT et n’a pas besoin de cette autorisation.';
 
   @override
   String get visualizerUnavailableDsdTitle =>
@@ -9786,7 +9788,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get visualizerPermissionDenied =>
-      'L’autorisation microphone a été refusée. Le visualiseur Android ne peut pas lire la sortie du moteur standard sans elle.';
+      'L’autorisation microphone a été refusée. Le visualiseur Android ne peut pas lire la sortie de Standard (just_audio) sans elle.';
 
   @override
   String get visualizerPausedBitPerfect =>

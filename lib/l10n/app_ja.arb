@@ -87,7 +87,7 @@
   "lockScreenVisualizerHint": "タップするか、「戻る」ボタンをタップして閉じます。デバイスはロックされたままになります。この画面は、システムのAODではアニメーション表示されません。",
   "lockScreenVisualizerNoTrack": "Flickで曲を再生して、そのスペクトルを確認してみましょう。",
   "lockScreenVisualizerPaused": "再生が一時停止しました",
-  "lockScreenVisualizerOpenFailed": "開くことができませんでした。「Flick」のロックを解除したままにし、「標準」または「高音質」のPCMを使用し、要求された場合はマイクへのアクセスを許可してください。",
+  "lockScreenVisualizerOpenFailed": "開くことができませんでした。「Flick」のロックを解除したままにし、標準（just_audio）またはFlickのハイクオリティエンジンのPCMを使用し、要求された場合はマイクへのアクセスを許可してください。",
   "lockScreenVisualizerSimulatedTitle": "シミュレーションによるAOD（実験的）",
   "lockScreenVisualizerSimulatedDescription": "曲の再生中に画面をロックすると、ディスプレイがオンになり、同じビジュアライザーが表示されます。これはシステムのAOD（常時表示）機能ではありません。画面はオンのままとなり、バッテリー消費量が増加し、他のアプリよりもディスプレイへの優先権が必要です。30分経過するか、バッテリー残量が少なくなると停止します。",
   "lockScreenVisualizerSimulatedPermission": "システム設定で「他のアプリの上に表示を許可」を有効にすると、シミュレートされたAODが利用できるようになります。",
@@ -1682,7 +1682,7 @@
   "@border": {
     "description": "lib/features/settings/widgets/mini_player_customization.dart:208"
   },
-  "bothBitPerfectOptionsAreOff": "このDAPでは、2つのビットパーフェクトオプションがどちらもオフになっているため、標準のエンジンは利用できません。ただし、OboeまたはアイソクロナスUSBを介してRustを使用することは可能です。",
+  "bothBitPerfectOptionsAreOff": "このDAPでは、2つのビットパーフェクトオプションがどちらもオフになっているため、標準（just_audio）は利用できません。FlickのハイクオリティエンジンまたはFlickのビットパーフェクトエンジンは引き続き使用できます。",
   "@bothBitPerfectOptionsAreOff": {
     "description": "lib/features/settings/screens/uac2_preferences_screen.dart:873"
   },
@@ -3206,7 +3206,7 @@
   "@crossfade": {
     "description": "lib/features/settings/screens/audio_settings_screen.dart:318"
   },
-  "crossfadeIsMostReliableOnThe": "クロスフェードは、Standardエンジンで最も安定して動作します。高品質（Rust）エンジンでは不安定になる場合があります。安定したクロスフェードを実現するには、Standardに切り替えてください。",
+  "crossfadeIsMostReliableOnThe": "クロスフェードは、標準（just_audio）で最も安定して動作します。Flickのハイクオリティエンジンでは不安定になる場合があります。安定したクロスフェードを実現するには、標準（just_audio）に切り替えてください。",
   "@crossfadeIsMostReliableOnThe": {
     "description": "lib/features/settings/screens/audio_settings_screen.dart:372"
   },
@@ -3222,7 +3222,7 @@
   "@crossfeedEasy": {
     "description": "lib/features/settings/screens/audio_settings_screen.dart:396"
   },
-  "crossfeedRunsOnTheHighQuality": "Crossfeedは、高品質（Rust）エンジンでのみ動作します。Standardエンジンでは、Crossfeedなしで動作します。",
+  "crossfeedRunsOnTheHighQuality": "Crossfeedは、Flickのハイクオリティエンジンでのみ動作します。標準（just_audio）では、Crossfeedなしで再生されます。",
   "@crossfeedRunsOnTheHighQuality": {
     "description": "lib/features/settings/screens/audio_settings_screen.dart:453"
   },
@@ -3702,7 +3702,7 @@
   "@directAlsaOutputIsActiveAnd": {
     "description": "lib/features/settings/screens/uac2_preferences_screen.dart:1047"
   },
-  "directLibusbIsochronousUsbEngineBest": "libusbのアイソクロナスUSBエンジンを直接制御します。外部DACでの再生を確実に実現するには、Bit-perfect（USB DAC）との組み合わせが最適です。",
+  "directLibusbIsochronousUsbEngineBest": "libusbのアイソクロナスUSBパスを直接制御します。ビットパーフェクト（USB DAC）と組み合わせると、対応するオーディオを外部DACへ直接送信できます。",
   "@directLibusbIsochronousUsbEngineBest": {
     "description": "lib/features/settings/screens/uac2_preferences_screen.dart:830"
   },
@@ -5206,11 +5206,11 @@
   "@highPass": {
     "description": "lib/providers/equalizer_provider.dart:35"
   },
-  "highQuality": "高品質",
+  "highQuality": "Flickのハイクオリティエンジン",
   "@highQuality": {
     "description": "lib/features/menu/screens/menu_screen.dart:497"
   },
-  "highQualityEngine": "高品質なエンジン",
+  "highQualityEngine": "Flickのハイクオリティエンジン",
   "@highQualityEngine": {
     "description": "lib/features/menu/screens/menu_screen.dart:390"
   },
@@ -5526,7 +5526,7 @@
       }
     }
   },
-  "isochronousUsb": "アイソクロナスUSB",
+  "isochronousUsb": "Flickのビットパーフェクトエンジン",
   "@isochronousUsb": {
     "description": "lib/features/settings/screens/uac2_preferences_screen.dart:828"
   },
@@ -5571,11 +5571,11 @@
   "@jun": {
     "description": "lib/features/milestone/screens/milestones_screen.dart:507"
   },
-  "justAudioExoplayer": "just_audio / ExoPlayer",
+  "justAudioExoplayer": "標準（just_audio）",
   "@justAudioExoplayer": {
     "description": "lib/features/settings/screens/uac2_preferences_screen.dart:758"
   },
-  "justAudioExoplayerDefault": "just_audio / ExoPlayer（デフォルト）",
+  "justAudioExoplayerDefault": "標準（just_audio、デフォルト）",
   "@justAudioExoplayerDefault": {
     "description": "lib/features/settings/screens/uac2_preferences_screen.dart:629"
   },
@@ -7379,7 +7379,7 @@
   "@offline": {
     "description": "lib/features/settings/screens/app_info_settings_screen.dart:158"
   },
-  "onAndroidTheStandardJustAudio": "Androidでは、標準の「just_audio」再生パスにおいて、対応デバイスではEQ、ダイナミクス、バランス、空間エフェクトにネイティブの処理が適用されるようになりました。Rustエンジンによる処理が依然としてこれらのコントロールの最も正確な結果を提供するため、Androidでの結果の一部は近似値となります。",
+  "onAndroidTheStandardJustAudio": "Androidでは、標準（just_audio）が、対応デバイスでEQ、ダイナミクス、バランス、空間エフェクトのネイティブ相当処理を適用するようになりました。Flickのハイクオリティエンジンは引き続きこれらのコントロールの最も正確な結果を提供するため、Androidでの結果の一部は近似値となります。",
   "@onAndroidTheStandardJustAudio": {
     "description": "lib/features/settings/screens/equalizer_screen.dart:3911"
   },
@@ -8877,11 +8877,11 @@
   "@route": {
     "description": "lib/features/player/widgets/bit_perfect_indicator.dart:654"
   },
-  "routesBluetoothThroughTheHiRes": "高解像度のRustエンジンを介してBluetooth通信を行う",
+  "routesBluetoothThroughTheHiRes": "BluetoothをFlickのハイクオリティエンジン（高解像度）経由でルーティングします",
   "@routesBluetoothThroughTheHiRes": {
     "description": "lib/features/settings/screens/bluetooth_settings_screen.dart:419"
   },
-  "routesBluetoothThroughTheRustEngine": "Rustエンジンを通じてBluetooth通信を行う",
+  "routesBluetoothThroughTheRustEngine": "BluetoothをFlickのハイクオリティエンジン経由でルーティングします",
   "@routesBluetoothThroughTheRustEngine": {
     "description": "lib/features/settings/screens/bluetooth_settings_screen.dart:434"
   },
@@ -8893,11 +8893,11 @@
   "@runAnotherUpdateScanRightNow": {
     "description": "lib/features/settings/screens/app_info_settings_screen.dart:613"
   },
-  "rustViaOboe": "Rust（Oboe経由）",
+  "rustViaOboe": "Flickのハイクオリティエンジン",
   "@rustViaOboe": {
     "description": "lib/features/settings/screens/uac2_preferences_screen.dart:794"
   },
-  "rustViaOboeHighRes": "オーボエによる『Rust』（高解像度）",
+  "rustViaOboeHighRes": "Flickのハイクオリティエンジン（高解像度）",
   "@rustViaOboeHighRes": {
     "description": "lib/models/audio_engine_type.dart:39"
   },
@@ -10470,7 +10470,7 @@
   "@standardBluetoothRoutingViaAndroid": {
     "description": "lib/features/settings/screens/bluetooth_settings_screen.dart:420"
   },
-  "standardEngine": "標準エンジン",
+  "standardEngine": "標準（just_audio）",
   "@standardEngine": {
     "description": "lib/features/menu/screens/menu_screen.dart:386"
   },
@@ -10891,11 +10891,11 @@
   "@theAudioEngineDeterminesHowYour": {
     "description": "lib/features/menu/screens/menu_screen.dart:473"
   },
-  "theIsochronousUsbEngineWillBe": "アプリを終了すると、アイソクロナスUSBエンジンは停止します。",
+  "theIsochronousUsbEngineWillBe": "アプリを終了すると、Flickのビットパーフェクトエンジンは停止します。",
   "@theIsochronousUsbEngineWillBe": {
     "description": "lib/features/settings/screens/uac2_preferences_screen.dart:541"
   },
-  "theIsochronousUsbEngineWillStay": "アイソクロナスUSBエンジンは、アプリが終了しても動作し続けます。",
+  "theIsochronousUsbEngineWillStay": "Flickのビットパーフェクトエンジンは、アプリが終了しても動作し続けます。",
   "@theIsochronousUsbEngineWillStay": {
     "description": "lib/features/settings/screens/uac2_preferences_screen.dart:542"
   },
@@ -11853,19 +11853,19 @@
   "visualizerAnimationsOffSystem": "Androidのアクセシビリティ設定で「アニメーションを非表示」がオンになっています。アニメーションを再びオンにするまで、ビジュアライザーは静止したままになります。",
   "visualizerAnimationsOffTitle": "ビジュアライザーが一時停止しています",
   "visualizerUnavailableBitPerfectTitle": "ビットパーフェクトモードではビジュアライザーが利用できません",
-  "visualizerUnavailableBitPerfectBody": "ビットパーフェクトでは、元のオーディオがDACに直接送信されるため、Flickが分析すべき処理済みのストリームは存在しません。「High Quality Engine」に切り替えると、ライブビジュアライザーをご利用いただけます。",
-  "visualizerSwitchToHighQuality": "高品質エンジンに切り替える",
+  "visualizerUnavailableBitPerfectBody": "ビットパーフェクトでは、元のオーディオがDACに直接送信されるため、Flickが分析すべき処理済みのストリームは存在しません。Flickのハイクオリティエンジンに切り替えると、ライブビジュアライザーをご利用いただけます。",
+  "visualizerSwitchToHighQuality": "Flickのハイクオリティエンジンに切り替える",
   "visualizerKeepBitPerfect": "ビット単位で正確に保持する",
   "visualizerSourceLiveFft": "出典：Live FFT (Rust)",
-  "visualizerSourceRustBody": "High QualityエンジンのPCMストリームから算出されます。マイクの権限は必要ありません。",
+  "visualizerSourceRustBody": "FlickのハイクオリティエンジンのPCMストリームから算出されます。マイクの権限は必要ありません。",
   "visualizerSourceLiveAndroid": "出典：Live（Android）",
   "visualizerSourceUnavailable": "出典：不明",
   "visualizerSourceDsdUnavailable": "出典：DSDについては不明",
   "visualizerStandardMicTitle": "マイクの許可が必要です",
-  "visualizerStandardMicBody": "Androidのビジュアライザーは、スタンダード・エンジンの出力ミックスを読み取ります。Flickはオーディオを録音・保存しません。ハイクオリティ・エンジンはFlick独自のFFTを使用するため、この権限は必要ありません。",
+  "visualizerStandardMicBody": "Androidのビジュアライザーは、標準（just_audio）の出力ミックスを読み取ります。Flickはオーディオを録音・保存しません。FlickのハイクオリティエンジンはFlick独自のFFTを使用するため、この権限は必要ありません。",
   "visualizerUnavailableDsdTitle": "DSDではビジュアライザーが利用できません",
   "visualizerUnavailableDsdBody": "ネイティブおよびDoP形式のDSDはDACに直接送信されるため、解析対象となるPCMストリームは存在しません。PCMトラックの場合、ビジュアライザーが表示されます。",
-  "visualizerPermissionDenied": "マイクのアクセス許可が拒否されました。この許可がないと、AndroidのビジュアライザーはStandard Engineの出力を読み取ることができません。",
+  "visualizerPermissionDenied": "マイクのアクセス許可が拒否されました。この許可がないと、Androidのビジュアライザーは標準（just_audio）の出力を読み取ることができません。",
   "visualizerPausedBitPerfect": "ビットパーフェクトな出力を得るため、ビジュアライザーを一時停止しました。",
   "visualizerPausedDsd": "DSD再生のため、ビジュアライザーが一時停止しました。",
   "visualizerBlocks": "色あせたブロック",

@@ -227,7 +227,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get lockScreenVisualizerOpenFailed =>
-      'Could not open. Keep Flick unlocked, use Standard or Flick Audio Engine PCM, and allow microphone access if requested.';
+      'Could not open. Keep Flick unlocked, use Standard (just_audio) or Flick\'s High Quality Engine PCM, and allow microphone access if requested.';
 
   @override
   String get lockScreenVisualizerSimulatedTitle =>
@@ -1725,7 +1725,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get bothBitPerfectOptionsAreOff =>
-      'Both bit-perfect options are off on this DAP, so the standard engine is unavailable. You can still use Rust via Oboe or Isochronous USB.';
+      'Both bit-perfect options are off on this DAP, so Standard (just_audio) is unavailable. You can still use Flick\'s High Quality Engine or Flick\'s Bit-Perfect Engine.';
 
   @override
   String get bottom => 'Bottom';
@@ -2968,7 +2968,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get crossfadeIsMostReliableOnThe =>
-      'Crossfade is most reliable on the Standard engine. On the high-quality (Rust) engine it can be unstable — switch to Standard for consistent crossfades.';
+      'Crossfade is most reliable on Standard (just_audio). On Flick\'s High Quality Engine it can be unstable — switch to Standard (just_audio) for consistent crossfades.';
 
   @override
   String get crossfeed => 'Crossfeed';
@@ -2981,7 +2981,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get crossfeedRunsOnTheHighQuality =>
-      'Crossfeed runs on the high-quality (Rust) engine only. The Standard engine plays without it.';
+      'Crossfeed runs on Flick\'s High Quality Engine only. Standard (just_audio) plays without it.';
 
   @override
   String get crystalCaverns => 'Crystal Caverns';
@@ -3335,7 +3335,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get directLibusbIsochronousUsbEngineBest =>
-      'Direct libusb isochronous USB engine. Works with Bit-perfect (USB DAC) to send supported audio directly to an external DAC.';
+      'Direct libusb isochronous USB path. Works with Bit-perfect (USB DAC) to send supported audio directly to an external DAC.';
 
   @override
   String get directUsb => 'Direct USB';
@@ -4491,10 +4491,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get highPass => 'High Pass';
 
   @override
-  String get highQuality => 'Flick Audio Engine';
+  String get highQuality => 'Flick\'s High Quality Engine';
 
   @override
-  String get highQualityEngine => 'Flick Audio Engine';
+  String get highQualityEngine => 'Flick\'s High Quality Engine';
 
   @override
   String get highQualityWidelySupported => 'Efficient, widely supported';
@@ -4735,7 +4735,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get isochronousUsb => 'Isochronous USB';
+  String get isochronousUsb => 'Flick\'s Bit-Perfect Engine';
 
   @override
   String get itemSpacing => 'Item Spacing';
@@ -4768,10 +4768,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get jun => 'Jun';
 
   @override
-  String get justAudioExoplayer => 'just_audio / ExoPlayer';
+  String get justAudioExoplayer => 'Standard (just_audio)';
 
   @override
-  String get justAudioExoplayerDefault => 'just_audio / ExoPlayer (default)';
+  String get justAudioExoplayerDefault => 'Standard (just_audio)';
 
   @override
   String get justNow => 'Just now';
@@ -6132,7 +6132,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get onAndroidTheStandardJustAudio =>
-      'On Android, the standard just_audio playback path now applies native counterparts for EQ, dynamics, balance, and spatial FX on supported devices. The Rust engine still delivers the most exact version of these controls, so some Android results are approximate.';
+      'On Android, Standard (just_audio) now applies native counterparts for EQ, dynamics, balance, and spatial FX on supported devices. Flick\'s High Quality Engine still delivers the most exact version of these controls, so some Android results are approximate.';
 
   @override
   String get onRepeat => 'On Repeat';
@@ -7289,11 +7289,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get routesBluetoothThroughTheHiRes =>
-      'Routes Bluetooth through the hi-res Rust engine';
+      'Routes Bluetooth through Flick\'s High Quality Engine (hi-res)';
 
   @override
   String get routesBluetoothThroughTheRustEngine =>
-      'Routes Bluetooth through the Rust engine';
+      'Routes Bluetooth through Flick\'s High Quality Engine';
 
   @override
   String get runAnotherPlayStoreUpdateScan =>
@@ -7304,10 +7304,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Run another update scan right now';
 
   @override
-  String get rustViaOboe => 'Rust via Oboe';
+  String get rustViaOboe => 'Flick\'s High Quality Engine';
 
   @override
-  String get rustViaOboeHighRes => 'Rust via Oboe (high-res)';
+  String get rustViaOboeHighRes => 'Flick\'s High Quality Engine (high-res)';
 
   @override
   String s(Object arg1) {
@@ -8566,7 +8566,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Standard Bluetooth routing via Android';
 
   @override
-  String get standardEngine => 'Standard Engine';
+  String get standardEngine => 'Standard (just_audio)';
 
   @override
   String get starlightSerenade => 'Starlight Serenade';
@@ -8903,11 +8903,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get theIsochronousUsbEngineWillBe =>
-      'The Isochronous USB engine will be stopped when the app quits.';
+      'Flick\'s Bit-Perfect Engine will be stopped when the app quits.';
 
   @override
   String get theIsochronousUsbEngineWillStay =>
-      'The Isochronous USB engine will stay alive when the app quits.';
+      'Flick\'s Bit-Perfect Engine will stay alive when the app quits.';
 
   @override
   String get theNamesShowingUpAgainAnd =>
@@ -9626,10 +9626,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get visualizerUnavailableBitPerfectBody =>
-      'Bit-perfect mode bypasses processing on the direct USB path, so there is no processed stream to analyze. Switch to the Flick Audio Engine to use the live visualizer.';
+      'Bit-perfect mode bypasses processing on the direct USB path, so there is no processed stream to analyze. Switch to Flick\'s High Quality Engine to use the live visualizer.';
 
   @override
-  String get visualizerSwitchToHighQuality => 'Switch to Flick Audio Engine';
+  String get visualizerSwitchToHighQuality =>
+      'Switch to Flick\'s High Quality Engine';
 
   @override
   String get visualizerKeepBitPerfect => 'Keep bit-perfect';
@@ -9639,7 +9640,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get visualizerSourceRustBody =>
-      'Computed from the Flick Audio Engine PCM stream. No microphone permission is needed.';
+      'Computed from Flick\'s High Quality Engine PCM stream. No microphone permission is needed.';
 
   @override
   String get visualizerSourceLiveAndroid => 'Source: Live (Android)';
@@ -9655,7 +9656,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get visualizerStandardMicBody =>
-      'Android\'s visualizer reads the Standard Engine\'s output mix. Flick does not record or store audio. The Flick Audio Engine uses Flick\'s own FFT and does not need this permission.';
+      'Android\'s visualizer reads the output mix from Standard (just_audio). Flick does not record or store audio. Flick\'s High Quality Engine uses Flick\'s own FFT and does not need this permission.';
 
   @override
   String get visualizerUnavailableDsdTitle => 'Visualizer unavailable for DSD';
@@ -9666,7 +9667,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get visualizerPermissionDenied =>
-      'Microphone permission was denied. Android\'s visualizer cannot read the Standard Engine output without it.';
+      'Microphone permission was denied. Android\'s visualizer cannot read the Standard (just_audio) output without it.';
 
   @override
   String get visualizerPausedBitPerfect =>
