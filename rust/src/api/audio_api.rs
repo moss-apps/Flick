@@ -135,12 +135,11 @@ pub(crate) fn effective_dsd_output_mode_for_rate_and_channels(
             && debug.available_alt_settings.iter().any(|alt| {
                 alt.format_tag == "DSD"
                     && alt.subslot_size > 0
+                    && u32::from(alt.bit_resolution) <= u32::from(alt.subslot_size) * 8
                     && source_channels.map_or(true, |channels| alt.channels == channels)
                     && dsd_rate.is_some_and(|r| {
                         let wire = r.sample_rate() / (8 * u32::from(alt.subslot_size));
-                        alt.sample_rates.is_empty()
-                            || wire <= alt.sample_rates.iter().copied().max().unwrap_or(0)
-                            || alt.sample_rates.iter().any(|&sr| sr == wire)
+                        alt.supports_sample_rate(wire)
                     })
             });
         let dop = debug.registered
@@ -148,7 +147,8 @@ pub(crate) fn effective_dsd_output_mode_for_rate_and_channels(
                 alt.format_tag == "PCM"
                     && alt.bit_resolution >= 24
                     && source_channels.map_or(true, |channels| alt.channels == channels)
-                    && alt.sample_rates.iter().any(|&sr| sr == carrier)
+                    && (!alt.sample_rate_ranges.is_empty() || !alt.sample_rates.is_empty())
+                    && alt.supports_sample_rate(carrier)
             });
         (debug.registered, native, dop)
     };

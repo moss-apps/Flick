@@ -86,7 +86,16 @@ const UAC2_FEATURE_UNIT: u8 = 0x06;
 const FORMAT_TAG_PCM: u16 = 0x0001;
 const FORMAT_TAG_PCM8: u16 = 0x0002;
 const FORMAT_TAG_IEEE_FLOAT: u16 = 0x0003;
+// UAC1 wFormatTag used by devices exposing native DSD through the UAC1
+// descriptor layout. UAC2 native DSD is instead indicated by the RAW_DATA bit
+// in bmFormats and never by this tag.
 const FORMAT_TAG_DSD: u16 = 0x0008;
+const FORMAT_TAG_OTHER: u16 = 0xffff;
+// UAC2 Type I bmFormats bits (USB Audio 2.0, Table 2-1).
+const UAC2_FORMAT_BIT_PCM: u32 = 1 << 0;
+const UAC2_FORMAT_BIT_PCM8: u32 = 1 << 1;
+const UAC2_FORMAT_BIT_IEEE_FLOAT: u32 = 1 << 2;
+const UAC2_FORMAT_BIT_RAW_DATA: u32 = 1 << 31;
 const UAC1_REQUEST_GET_MIN: u8 = 0x82;
 const UAC1_REQUEST_GET_MAX: u8 = 0x83;
 const UAC1_REQUEST_GET_RES: u8 = 0x84;
@@ -693,6 +702,13 @@ struct AndroidDirectUsbCapabilityModel {
     alt_settings: Vec<AndroidDirectUsbAltCapability>,
 }
 
+#[derive(Debug, Clone, Copy, Serialize)]
+pub struct AndroidDirectUsbSampleRateRange {
+    pub min: u32,
+    pub max: u32,
+    pub res: u32,
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct AndroidDirectUsbAltCapability {
     pub interface_number: u8,
@@ -702,14 +718,31 @@ pub struct AndroidDirectUsbAltCapability {
     pub service_interval_us: u32,
     pub max_packet_bytes: usize,
     pub format_tag: String,
+    pub format_bits: u32,
+    pub format_type: u8,
+    pub is_uac1: bool,
     pub channels: u16,
     pub subslot_size: u8,
     pub bit_resolution: u8,
     pub sample_rates: Vec<u32>,
+    pub sample_rate_ranges: Vec<AndroidDirectUsbSampleRateRange>,
     pub sync_type: String,
     pub usage_type: String,
     pub refresh: u8,
     pub synch_address: u8,
+}
+
+impl AndroidDirectUsbAltCapability {
+    pub fn supports_sample_rate(&self, rate: u32) -> bool {
+        if !self.sample_rate_ranges.is_empty() {
+            return self.sample_rate_ranges.iter().any(|range| {
+                rate >= range.min
+                    && rate <= range.max
+                    && (range.res == 0 || (rate - range.min) % range.res == 0)
+            });
+        }
+        self.sample_rates.is_empty() || self.sample_rates.contains(&rate)
+    }
 }
 
 #[derive(Debug)]
@@ -844,7 +877,10 @@ struct SamplingFrequencySubrange {
 
 #[derive(Debug, Clone)]
 struct AndroidStreamingInterfaceFormat {
+    /// Internal transport tag; `format_bits` retains the USB descriptor value.
     format_tag: u16,
+    format_bits: u32,
+    format_type: u8,
     channels: u16,
     subslot_size: u8,
     bit_resolution: u8,
@@ -2964,6 +3000,30 @@ fn negotiate_android_direct_playback_format(
             }
         };
 
+        // Native DSD clock/endpoint timing is expressed in wire frames, which
+        // depends on the selected subslot width. The API prewarm passes the DSD
+        // byte rate, so normalize to the candidate's actual wire rate before
+        // programming the clock. The engine's native path already passes the
+        // wire rate and remains unchanged by this calculation.
+        if requested_format.dsd_transport == DsdTransportMode::Native
+            && requested_format.dsd_bit_rate > 0
+            && candidate.subslot_size > 0
+        {
+            let wire_rate =
+                requested_format.dsd_bit_rate / (8 * u32::from(candidate.subslot_size));
+            if wire_rate > 0 && requested_format.sample_rate != wire_rate {
+                dev_eprintln!(
+                    "[USB] native DSD prewarm normalized rate {} Hz -> wire rate {} Hz \
+                     (bit_rate={}, subslot={})",
+                    requested_format.sample_rate,
+                    wire_rate,
+                    requested_format.dsd_bit_rate,
+                    candidate.subslot_size,
+                );
+                requested_format.sample_rate = wire_rate;
+            }
+        }
+
         // Find clock entity AFTER selecting candidate so we can trace the
         // topology using the candidate's bTerminalLink.
         let clock =
@@ -4734,6 +4794,24 @@ fn build_android_usb_capability_model(
                 supported_bit_depths.push(stream_format.bit_resolution);
                 supported_channels.push(stream_format.channels);
                 supported_sample_rates.extend(sample_rates.iter().copied());
+                dev_eprintln!(
+                    "[USB] alt descriptor interface={} alt={} endpoint=0x{:02x} \
+                     uac1={} format_type={} format_bits=0x{:08x} format={} \
+                     channels={} subslot={} bit_resolution={} sample_rates={:?} \
+                     ranges={:?}",
+                    descriptor.interface_number(),
+                    descriptor.setting_number(),
+                    endpoint.address(),
+                    stream_format.is_uac1,
+                    stream_format.format_type,
+                    stream_format.format_bits,
+                    format_tag_label(stream_format.format_tag),
+                    stream_format.channels,
+                    stream_format.subslot_size,
+                    stream_format.bit_resolution,
+                    sample_rates,
+                    sample_rate_ranges,
+                );
                 alt_settings.push(AndroidDirectUsbAltCapability {
                     interface_number: descriptor.interface_number(),
                     alt_setting: descriptor.setting_number(),
@@ -4742,10 +4820,21 @@ fn build_android_usb_capability_model(
                     service_interval_us,
                     max_packet_bytes,
                     format_tag: format_tag_label(stream_format.format_tag).to_string(),
+                    format_bits: stream_format.format_bits,
+                    format_type: stream_format.format_type,
+                    is_uac1: stream_format.is_uac1,
                     channels: stream_format.channels,
                     subslot_size: stream_format.subslot_size,
                     bit_resolution: stream_format.bit_resolution,
                     sample_rates: sample_rates.clone(),
+                    sample_rate_ranges: sample_rate_ranges
+                        .iter()
+                        .map(|range| AndroidDirectUsbSampleRateRange {
+                            min: range.min,
+                            max: range.max,
+                            res: range.res,
+                        })
+                        .collect(),
                     sync_type: sync_type_label(endpoint.sync_type()).to_string(),
                     usage_type: usage_type_label(endpoint.usage_type()).to_string(),
                     refresh: endpoint.refresh(),
@@ -4828,7 +4917,7 @@ fn capability_model_supports_playback_format(
         if u32::from(alt.bit_resolution) > u32::from(alt.subslot_size) * 8 {
             return false;
         }
-        if !alt.sample_rates.is_empty() && !alt.sample_rates.contains(&effective_sample_rate) {
+        if !alt.supports_sample_rate(effective_sample_rate) {
             return false;
         }
 
@@ -8088,6 +8177,22 @@ fn select_stream_candidate(
             let compatibility_penalty =
                 transport_compatibility_penalty(&stream_format, playback_format);
             if compatibility_penalty == u32::MAX {
+                dev_eprintln!(
+                    "[USB] rejecting interface={} alt={} format={} format_bits=0x{:08x} \
+                     format_type={} channels={} subslot={} bit_resolution={} for requested \
+                     transport={:?} bit_depth={} channels={}",
+                    descriptor.interface_number(),
+                    descriptor.setting_number(),
+                    format_tag_label(stream_format.format_tag),
+                    stream_format.format_bits,
+                    stream_format.format_type,
+                    stream_format.channels,
+                    stream_format.subslot_size,
+                    stream_format.bit_resolution,
+                    playback_format.dsd_transport,
+                    playback_format.bit_depth,
+                    playback_format.channels,
+                );
                 continue;
             }
 
@@ -8116,22 +8221,20 @@ fn select_stream_candidate(
             };
 
             if !sample_rate_ranges.is_empty()
-                && stream_format.format_tag != FORMAT_TAG_DSD
                 && !sampling_frequency_ranges_support_rate(
                     &sample_rate_ranges,
                     effective_sample_rate,
                 )
             {
-                continue;
-            }
-
-            if stream_format.format_tag == FORMAT_TAG_DSD
-                && !sample_rate_ranges.is_empty()
-                && !sampling_frequency_ranges_support_rate(
-                    &sample_rate_ranges,
+                dev_eprintln!(
+                    "[USB] rejecting interface={} alt={} format={} because wire rate {} Hz \
+                     is not advertised by ranges {:?}",
+                    descriptor.interface_number(),
+                    descriptor.setting_number(),
+                    format_tag_label(stream_format.format_tag),
                     effective_sample_rate,
-                )
-            {
+                    sample_rate_ranges,
+                );
                 continue;
             }
 
@@ -8190,7 +8293,7 @@ fn select_stream_candidate(
                 );
 
                 dev_eprintln!(
-                    "Android USB direct stream candidate interface={} alt={} endpoint=0x{:02x} interval={} service={}us max_packet={} required={} sync={:?} usage={:?} fmt={} channels={} subslot={} bit_resolution={} sample_rates={:?} penalty={}",
+                    "Android USB direct stream candidate interface={} alt={} endpoint=0x{:02x} interval={} service={}us max_packet={} required={} sync={:?} usage={:?} fmt={} format_bits=0x{:08x} format_type={} channels={} subslot={} bit_resolution={} sample_rates={:?} effective_rate={} penalty={}",
                     descriptor.interface_number(),
                     descriptor.setting_number(),
                     endpoint.address(),
@@ -8201,10 +8304,13 @@ fn select_stream_candidate(
                     endpoint.sync_type(),
                     endpoint.usage_type(),
                     format_tag_label(stream_format.format_tag),
+                    stream_format.format_bits,
+                    stream_format.format_type,
                     stream_format.channels,
                     stream_format.subslot_size,
                     stream_format.bit_resolution,
                     sample_rates,
+                    effective_sample_rate,
                     compatibility_penalty,
                 );
 
@@ -9418,16 +9524,27 @@ fn bytes_per_sample(bit_depth: u8) -> Option<usize> {
 fn parse_android_streaming_interface_format(
     descriptor: &rusb::InterfaceDescriptor,
 ) -> Option<AndroidStreamingInterfaceFormat> {
+    parse_android_streaming_format_descriptors(
+        DescriptorIter::new(descriptor.extra()),
+        descriptor.protocol_code(),
+    )
+}
+
+fn parse_android_streaming_format_descriptors<'a>(
+    descriptors: impl Iterator<Item = &'a [u8]>,
+    protocol_code: u8,
+) -> Option<AndroidStreamingInterfaceFormat> {
     let mut channels = None;
-    let mut format_tag = None;
+    let mut raw_formats = None;
+    let mut format_type = 0u8;
     let mut subslot_size = None;
     let mut bit_resolution = None;
     let mut terminal_link = None;
     let mut sample_rate_ranges = Vec::new();
 
-    let is_uac1 = descriptor.protocol_code() != 0x20;
+    let is_uac1 = protocol_code != 0x20;
 
-    for extra in DescriptorIter::new(descriptor.extra()) {
+    for extra in descriptors {
         if extra.len() < 3 || extra[1] != USB_DT_CS_INTERFACE {
             continue;
         }
@@ -9439,14 +9556,15 @@ fn parse_android_streaming_interface_format(
                 }
                 if is_uac1 {
                     if extra.len() >= 7 {
-                        format_tag = Some(u16::from_le_bytes([extra[5], extra[6]]));
+                        raw_formats = Some(u32::from(u16::from_le_bytes([extra[5], extra[6]])));
                     }
                 } else if extra.len() >= 16 {
+                    // UAC2 AS_GENERAL has one byte of bmControls before
+                    // bFormatType, then a 32-bit bmFormats and bNrChannels.
+                    format_type = extra[5];
+                    raw_formats =
+                        Some(u32::from_le_bytes([extra[6], extra[7], extra[8], extra[9]]));
                     channels = Some(extra[10] as u16);
-                    format_tag =
-                        Some(u32::from_le_bytes([extra[6], extra[7], extra[8], extra[9]]) as u16);
-                } else if extra.len() >= 7 {
-                    format_tag = Some(u16::from_le_bytes([extra[5], extra[6]]));
                 }
             }
             UAC2_FORMAT_TYPE if extra.get(3).copied() == Some(UAC2_FORMAT_TYPE_I) => {
@@ -9494,16 +9612,22 @@ fn parse_android_streaming_interface_format(
         }
     }
 
-    let format_tag = format_tag?;
+    let format_bits = raw_formats?;
+    let format_tag = if is_uac1 || format_type == UAC2_FORMAT_TYPE_I {
+        canonical_android_format_tag(format_bits, is_uac1)
+    } else {
+        FORMAT_TAG_OTHER
+    };
+    // Keep the legacy UAC1 DSD defaults. A UAC2 RAW_DATA alternate needs a
+    // Type I descriptor to establish its on-wire sample width.
+    let is_legacy_dsd = is_uac1 && format_tag == FORMAT_TAG_DSD;
 
-    let is_dsd_format = format_tag == FORMAT_TAG_DSD;
-
-    let subslot_size = if is_dsd_format {
+    let subslot_size = if is_legacy_dsd {
         subslot_size.unwrap_or(4)
     } else {
         subslot_size?
     };
-    let bit_resolution = if is_dsd_format {
+    let bit_resolution = if is_legacy_dsd {
         bit_resolution.unwrap_or(1)
     } else {
         bit_resolution?
@@ -9511,6 +9635,8 @@ fn parse_android_streaming_interface_format(
 
     Some(AndroidStreamingInterfaceFormat {
         format_tag,
+        format_bits,
+        format_type,
         channels: channels.unwrap_or(2),
         subslot_size,
         bit_resolution,
@@ -9520,13 +9646,42 @@ fn parse_android_streaming_interface_format(
     })
 }
 
+fn canonical_android_format_tag(format_bits: u32, is_uac1: bool) -> u16 {
+    if is_uac1 {
+        return match format_bits as u16 {
+            FORMAT_TAG_PCM => FORMAT_TAG_PCM,
+            FORMAT_TAG_PCM8 => FORMAT_TAG_PCM8,
+            FORMAT_TAG_IEEE_FLOAT => FORMAT_TAG_IEEE_FLOAT,
+            FORMAT_TAG_DSD => FORMAT_TAG_DSD,
+            _ => FORMAT_TAG_OTHER,
+        };
+    }
+
+    // Preserve integer PCM/DoP when the alternate advertises PCM. Only a
+    // dedicated Type I RAW_DATA alternate is eligible for native DSD.
+    if format_bits & UAC2_FORMAT_BIT_PCM != 0 {
+        FORMAT_TAG_PCM
+    } else if format_bits == UAC2_FORMAT_BIT_RAW_DATA {
+        FORMAT_TAG_DSD
+    } else if format_bits & UAC2_FORMAT_BIT_PCM8 != 0 {
+        FORMAT_TAG_PCM8
+    } else if format_bits & UAC2_FORMAT_BIT_IEEE_FLOAT != 0 {
+        FORMAT_TAG_IEEE_FLOAT
+    } else {
+        FORMAT_TAG_OTHER
+    }
+}
+
 fn transport_compatibility_penalty(
     stream_format: &AndroidStreamingInterfaceFormat,
     playback_format: AndroidDirectUsbPlaybackFormat,
 ) -> u32 {
     let is_native_dsd = playback_format.dsd_transport == DsdTransportMode::Native;
-    let fmt_ok = stream_format.format_tag == FORMAT_TAG_PCM
-        || (is_native_dsd && stream_format.format_tag == FORMAT_TAG_DSD);
+    let fmt_ok = if is_native_dsd {
+        stream_format.format_tag == FORMAT_TAG_DSD
+    } else {
+        stream_format.format_tag == FORMAT_TAG_PCM
+    };
     if !fmt_ok {
         return u32::MAX;
     }
@@ -9569,6 +9724,8 @@ fn transport_compatibility_penalty_for_candidate(
     transport_compatibility_penalty(
         &AndroidStreamingInterfaceFormat {
             format_tag: candidate.format_tag,
+            format_bits: 0,
+            format_type: 0,
             channels: candidate.channels,
             subslot_size: candidate.subslot_size,
             bit_resolution: candidate.bit_resolution,
@@ -9630,11 +9787,15 @@ fn validate_transport_against_playback_format(
     playback_format: AndroidDirectUsbPlaybackFormat,
 ) -> Result<(), String> {
     let is_native_dsd = playback_format.dsd_transport == DsdTransportMode::Native;
-    if candidate.format_tag != FORMAT_TAG_PCM
-        && !(is_native_dsd && candidate.format_tag == FORMAT_TAG_DSD)
-    {
+    let required_format = if is_native_dsd {
+        FORMAT_TAG_DSD
+    } else {
+        FORMAT_TAG_PCM
+    };
+    if candidate.format_tag != required_format {
         return Err(format!(
-            "Android USB direct requires PCM transport, got {}",
+            "Android USB direct requires {} transport, got {}",
+            if is_native_dsd { "native DSD" } else { "PCM" },
             format_tag_label(candidate.format_tag)
         ));
     }
@@ -10523,6 +10684,25 @@ mod pcm_ring_hold_tests {
         }
     }
 
+    #[test]
+    fn transport_validation_rejects_native_dsd_on_pcm_candidate() {
+        let result = validate_transport_against_playback_format(
+            &pcm_candidate(),
+            AndroidDirectUsbPlaybackFormat {
+                sample_rate: 176_400,
+                bit_depth: 1,
+                channels: 2,
+                is_dop: false,
+                dsd_transport: DsdTransportMode::Native,
+                dsd_bit_rate: 5_644_800,
+            },
+        );
+        assert_eq!(
+            result.unwrap_err(),
+            "Android USB direct requires native DSD transport, got PCM"
+        );
+    }
+
     fn prepare(
         ring: &Arc<Mutex<AndroidDirectUsbPcmRingBuffer>>,
         stats: &AndroidDirectUsbRuntimeStats,
@@ -10602,5 +10782,180 @@ mod pcm_ring_hold_tests {
         ring.lock()
             .pop_into_or_pad(&mut vec![0; 4_000], 2, DsdTransportMode::None);
         assert!(prepare(&ring, &stats, &callback_data).underrun);
+    }
+}
+
+#[cfg(test)]
+mod format_parser_tests {
+    use super::*;
+
+    fn uac2_stereo_as_general(format_bits: u32) -> [u8; 16] {
+        let bits = format_bits.to_le_bytes();
+        [
+            16,
+            USB_DT_CS_INTERFACE,
+            UAC2_AS_GENERAL,
+            1, // bTerminalLink
+            0, // bmControls
+            UAC2_FORMAT_TYPE_I,
+            bits[0],
+            bits[1],
+            bits[2],
+            bits[3],
+            2,    // bNrChannels
+            0x03, // bmChannelConfig: front left and front right
+            0,
+            0,
+            0,
+            0, // iChannelNames
+        ]
+    }
+
+    fn parse_uac2(
+        format_bits: u32,
+        subslot: u8,
+        bit_resolution: u8,
+    ) -> Option<AndroidStreamingInterfaceFormat> {
+        let mut extra = uac2_stereo_as_general(format_bits).to_vec();
+        extra.extend_from_slice(&[
+            6,
+            USB_DT_CS_INTERFACE,
+            UAC2_FORMAT_TYPE,
+            UAC2_FORMAT_TYPE_I,
+            subslot,
+            bit_resolution,
+        ]);
+        parse_android_streaming_format_descriptors(DescriptorIter::new(&extra), 0x20)
+    }
+
+    #[test]
+    fn uac2_parser_reads_stereo_channel_count_not_channel_mask() {
+        let parsed = parse_uac2(UAC2_FORMAT_BIT_PCM, 3, 24).unwrap();
+        assert_eq!(parsed.format_type, UAC2_FORMAT_TYPE_I);
+        assert_eq!(parsed.format_tag, FORMAT_TAG_PCM);
+        assert_eq!(parsed.format_bits, UAC2_FORMAT_BIT_PCM);
+        assert_eq!(parsed.channels, 2);
+        assert_eq!(parsed.subslot_size, 3);
+        assert_eq!(parsed.bit_resolution, 24);
+    }
+
+    #[test]
+    fn uac2_parser_recognizes_raw_dsd_bit_31() {
+        let parsed = parse_uac2(UAC2_FORMAT_BIT_RAW_DATA, 4, 32).unwrap();
+        assert_eq!(parsed.format_tag, FORMAT_TAG_DSD);
+        assert_eq!(parsed.format_bits, UAC2_FORMAT_BIT_RAW_DATA);
+        assert_eq!(parsed.channels, 2);
+        assert_eq!(parsed.subslot_size, 4);
+        assert_eq!(parsed.bit_resolution, 32);
+    }
+
+    #[test]
+    fn uac2_raw_data_requires_a_type_i_sample_width() {
+        let extra = uac2_stereo_as_general(UAC2_FORMAT_BIT_RAW_DATA);
+        assert!(
+            parse_android_streaming_format_descriptors(DescriptorIter::new(&extra), 0x20).is_none()
+        );
+    }
+
+    #[test]
+    fn uac2_parser_does_not_treat_alaw_as_dsd() {
+        // bmFormats bit 3 is A-law. The historical code confused this with the
+        // UAC1 numeric DSD format tag 0x0008.
+        let parsed = parse_uac2(1 << 3, 1, 8).unwrap();
+        assert_eq!(parsed.format_tag, FORMAT_TAG_OTHER);
+    }
+
+    #[test]
+    fn uac2_alt_advertising_pcm_and_raw_data_stays_pcm() {
+        let format_bits = UAC2_FORMAT_BIT_PCM | UAC2_FORMAT_BIT_RAW_DATA;
+        let parsed = parse_uac2(format_bits, 4, 24).unwrap();
+        assert_eq!(parsed.format_bits, format_bits);
+        assert_eq!(parsed.format_tag, FORMAT_TAG_PCM);
+    }
+
+    #[test]
+    fn stereo_pcm_alt_can_carry_pcm_and_dop_but_not_native_dsd() {
+        let parsed = parse_uac2(UAC2_FORMAT_BIT_PCM, 3, 24).unwrap();
+        let pcm = AndroidDirectUsbPlaybackFormat {
+            sample_rate: 48_000,
+            bit_depth: 24,
+            channels: 2,
+            is_dop: false,
+            dsd_transport: DsdTransportMode::None,
+            dsd_bit_rate: 0,
+        };
+        let dop = AndroidDirectUsbPlaybackFormat {
+            sample_rate: 352_800,
+            is_dop: true,
+            dsd_transport: DsdTransportMode::DoP,
+            ..pcm
+        };
+        let native = AndroidDirectUsbPlaybackFormat {
+            sample_rate: 176_400,
+            bit_depth: 1,
+            dsd_transport: DsdTransportMode::Native,
+            dsd_bit_rate: 5_644_800,
+            ..pcm
+        };
+
+        assert_eq!(transport_compatibility_penalty(&parsed, pcm), 0);
+        assert_eq!(transport_compatibility_penalty(&parsed, dop), 0);
+        assert_eq!(transport_compatibility_penalty(&parsed, native), u32::MAX);
+    }
+
+    #[test]
+    fn uac1_parser_keeps_numeric_dsd_format_tag() {
+        let mut extra = vec![7, USB_DT_CS_INTERFACE, UAC2_AS_GENERAL, 1, 0, 8, 0];
+        extra.extend_from_slice(&[
+            11,
+            USB_DT_CS_INTERFACE,
+            UAC2_FORMAT_TYPE,
+            UAC2_FORMAT_TYPE_I,
+            2,
+            4,
+            1,
+            1,
+            0x10,
+            0xb1,
+            0x02,
+        ]);
+        let parsed =
+            parse_android_streaming_format_descriptors(DescriptorIter::new(&extra), 0x00).unwrap();
+        assert!(parsed.is_uac1);
+        assert_eq!(parsed.format_tag, FORMAT_TAG_DSD);
+        assert_eq!(parsed.channels, 2);
+        assert_eq!(parsed.subslot_size, 4);
+    }
+
+    #[test]
+    fn alt_capability_rate_check_uses_ranges_when_available() {
+        let alt = AndroidDirectUsbAltCapability {
+            interface_number: 1,
+            alt_setting: 2,
+            endpoint_address: 0x01,
+            endpoint_interval: 1,
+            service_interval_us: 125,
+            max_packet_bytes: 1024,
+            format_tag: "DSD".to_string(),
+            format_bits: UAC2_FORMAT_BIT_RAW_DATA,
+            format_type: UAC2_FORMAT_TYPE_I,
+            is_uac1: false,
+            channels: 2,
+            subslot_size: 4,
+            bit_resolution: 32,
+            sample_rates: vec![176_400],
+            sample_rate_ranges: vec![AndroidDirectUsbSampleRateRange {
+                min: 44_100,
+                max: 176_400,
+                res: 44_100,
+            }],
+            sync_type: "asynchronous".to_string(),
+            usage_type: "data".to_string(),
+            refresh: 0,
+            synch_address: 0,
+        };
+        assert!(alt.supports_sample_rate(88_200));
+        assert!(alt.supports_sample_rate(176_400));
+        assert!(!alt.supports_sample_rate(96_000));
     }
 }

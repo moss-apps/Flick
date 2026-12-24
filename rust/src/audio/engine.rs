@@ -2396,14 +2396,13 @@ pub fn create_audio_engine(
                 !usb_dsd_pcm && effective_dsd_mode != crate::audio::dsd_engine::dsd::DsdOutputMode::Dop
                     && alt.format_tag == "DSD"
                     && alt.subslot_size > 0
+                    && u32::from(alt.bit_resolution) <= u32::from(alt.subslot_size) * 8
                     && dsd_rate.is_some_and(|r| {
                         let wire = r.sample_rate() / (8 * u32::from(alt.subslot_size));
-                        // UAC2 DSD alts don't carry rate ranges in the descriptor; the wire
-                        // rate may not be enumerable. A DSD alt's presence is itself the
-                        // capability signal — accept empty sample_rates rather than disqualify.
-                        alt.sample_rates.is_empty()
-                            || wire <= alt.sample_rates.iter().copied().max().unwrap_or(0)
-                            || alt.sample_rates.iter().any(|&sr| sr == wire)
+                        // UAC2 DSD alts don't carry rate ranges in every device's
+                        // descriptor. Empty ranges are the capability signal; when
+                        // ranges are advertised they are checked strictly.
+                        alt.supports_sample_rate(wire)
                     })
             })
         };
@@ -2417,7 +2416,8 @@ pub fn create_audio_engine(
             let has_pcm_24bit = debug.available_alt_settings.iter().any(|alt| {
                 alt.format_tag == "PCM"
                     && alt.bit_resolution >= 24
-                    && alt.sample_rates.iter().any(|&sr| sr == carrier)
+                    && (!alt.sample_rate_ranges.is_empty() || !alt.sample_rates.is_empty())
+                    && alt.supports_sample_rate(carrier)
             });
             (has_pcm_24bit, if has_pcm_24bit { carrier } else { 0 })
         };

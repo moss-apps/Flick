@@ -335,7 +335,11 @@ pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeSetRustDirectU
             channels: channels as u16,
             is_dop,
             dsd_transport,
-            dsd_bit_rate: 0,
+            dsd_bit_rate: if dsd_transport == crate::uac2::DsdTransportMode::Native {
+                (sample_rate as u32).saturating_mul(8)
+            } else {
+                0
+            },
         })
     };
 
