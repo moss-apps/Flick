@@ -108,7 +108,6 @@ class _Uac2PreferencesScreenState extends ConsumerState<Uac2PreferencesScreen> {
                             l10n.englishForFilipino.experimental,
                             'experimental',
                           ),
-                          _buildExperimentalWarning(context),
                           _buildDsdOptions(
                             context,
                             preferencesService,
@@ -1619,40 +1618,17 @@ class _Uac2PreferencesScreenState extends ConsumerState<Uac2PreferencesScreen> {
     });
   }
 
-  Widget _buildExperimentalWarning(BuildContext context) {
-    const warnColor = Colors.amber;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppConstants.spacingSm),
-      child: Container(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppConstants.spacingMd,
-          vertical: AppConstants.spacingSm,
-        ),
-        decoration: BoxDecoration(
-          color: warnColor.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(AppConstants.radiusMd),
-          border: Border.all(
-            color: warnColor.withValues(alpha: 0.35),
-          ),
-        ),
-        child: Row(
-          children: [
-            Icon(Icons.warning_amber_rounded, size: 16, color: warnColor),
-            const SizedBox(width: AppConstants.spacingSm),
-            Expanded(
-              child: Text(
-                l10n.notRecommendedForNormalUsageDsd,
-                style: TextStyle(
-                  color: warnColor.withValues(alpha: 0.9),
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
+  String _dsdOutputModeTitle(DsdOutputMode mode) {
+    switch (mode) {
+      case DsdOutputMode.auto:
+        return l10n.englishForFilipino.auto;
+      case DsdOutputMode.forcePcm:
+        return l10n.englishForFilipino.forcePcm;
+      case DsdOutputMode.forceDop:
+        return l10n.englishForFilipino.forceDop;
+      case DsdOutputMode.native:
+        return l10n.englishForFilipino.nativeDsdExperimental;
+    }
   }
 
   String _dsdOutputModeSubtitle(DsdOutputMode mode) {
@@ -1668,7 +1644,6 @@ class _Uac2PreferencesScreenState extends ConsumerState<Uac2PreferencesScreen> {
     }
   }
 
-
   void _showDsdOutputModeDialog(
     BuildContext context,
     Uac2PreferencesService service,
@@ -1682,45 +1657,25 @@ class _Uac2PreferencesScreenState extends ConsumerState<Uac2PreferencesScreen> {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            _buildDsdOptionTile(
-              dialogContext,
-              title: l10n.englishForFilipino.auto,
-              subtitle: l10n.comingSoon,
-              enabled: false,
-              selected: false,
-              onTap: () {},
-            ),
-            const SizedBox(height: AppConstants.spacingSm),
-            _buildDsdOptionTile(
-              dialogContext,
-              title: l10n.englishForFilipino.forcePcm,
-              subtitle: l10n.comingSoon,
-              enabled: false,
-              selected: false,
-              onTap: () {},
-            ),
-            const SizedBox(height: AppConstants.spacingSm),
-            _buildDsdOptionTile(
-              dialogContext,
-              title: l10n.englishForFilipino.forceDop,
-              subtitle: l10n.comingSoon,
-              enabled: false,
-              selected: false,
-              onTap: () {},
-            ),
-            const SizedBox(height: AppConstants.spacingSm),
-            _buildDsdOptionTile(
-              dialogContext,
-              title: l10n.englishForFilipino.nativeDsdExperimental,
-              subtitle:
-                  l10n.rawDsdStreamToDacRequires,
-              selected: current == DsdOutputMode.native,
-              onTap: () async {
-                await service.setDsdOutputMode(DsdOutputMode.native);
-                ref.invalidate(dsdOutputModeProvider);
-                if (dialogContext.mounted) Navigator.of(dialogContext).pop();
-              },
-            ),
+            for (final (index, mode) in const [
+              DsdOutputMode.auto,
+              DsdOutputMode.native,
+              DsdOutputMode.forceDop,
+              DsdOutputMode.forcePcm,
+            ].indexed) ...[
+              if (index > 0) const SizedBox(height: AppConstants.spacingSm),
+              _buildDsdOptionTile(
+                dialogContext,
+                title: _dsdOutputModeTitle(mode),
+                subtitle: _dsdOutputModeSubtitle(mode),
+                selected: current == mode,
+                onTap: () async {
+                  await service.setDsdOutputMode(mode);
+                  ref.invalidate(dsdOutputModeProvider);
+                  if (dialogContext.mounted) Navigator.of(dialogContext).pop();
+                },
+              ),
+            ],
           ],
         ),
         actions: [
