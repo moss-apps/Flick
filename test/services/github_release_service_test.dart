@@ -243,4 +243,105 @@ void main() {
       expect(updates.stable, isNull);
     });
   });
+
+  group('GitHubReleaseService.selectCanaryUpdate', () {
+    Map<String, dynamic> canaryRelease({
+      String version = '0.25.0-canary.3',
+      bool draft = false,
+      bool includeCommit = true,
+      List<Map<String, dynamic>>? assets,
+      String? name = 'Flick Canary',
+    }) {
+      final body = [
+        'Canary notes',
+        '<!-- flick-canary-version: $version -->',
+        if (includeCommit) '<!-- flick-canary-commit: abcdef123456 -->',
+      ].join('\n');
+      return _release(
+        tag: 'canary',
+        name: name,
+        body: body,
+        draft: draft,
+        prerelease: true,
+        assets: assets ?? [_apk('flick-canary-arm64.apk')],
+      );
+    }
+
+    test('parses the version marker and strips markers from notes', () {
+      final release = GitHubReleaseService.selectCanaryUpdate(
+        canaryRelease(),
+        '0.25.0-canary.2',
+        supportedAbis: {'arm64-v8a'},
+      );
+
+      expect(release, isNotNull);
+      expect(release?.version, '0.25.0-canary.3');
+      expect(release?.notes, 'Canary notes');
+      expect(release?.title, 'Flick Canary');
+      expect(release?.isPrerelease, isTrue);
+      expect(
+        release?.downloadUrl,
+        'https://example.com/flick-canary-arm64.apk',
+      );
+      expect(
+        release?.releaseUrl,
+        'https://github.com/moss-apps/Flick/releases/tag/canary',
+      );
+    });
+
+    test('ignores drafts, equal or older builds, and missing APKs', () {
+      expect(
+        GitHubReleaseService.selectCanaryUpdate(
+          canaryRelease(draft: true),
+          '0.25.0-canary.2',
+          supportedAbis: {'arm64-v8a'},
+        ),
+        isNull,
+      );
+      expect(
+        GitHubReleaseService.selectCanaryUpdate(
+          canaryRelease(version: '0.25.0-canary.2'),
+          '0.25.0-canary.2',
+          supportedAbis: {'arm64-v8a'},
+        ),
+        isNull,
+      );
+      expect(
+        GitHubReleaseService.selectCanaryUpdate(
+          canaryRelease(assets: const []),
+          '0.25.0-canary.2',
+          supportedAbis: {'arm64-v8a'},
+        ),
+        isNull,
+      );
+    });
+
+    test('requires an arm64 device for the arm64-only canary APK', () {
+      expect(
+        GitHubReleaseService.selectCanaryUpdate(
+          canaryRelease(),
+          '0.25.0-canary.2',
+          supportedAbis: {'armeabi-v7a'},
+        ),
+        isNull,
+      );
+      expect(
+        GitHubReleaseService.selectCanaryUpdate(
+          canaryRelease(),
+          '0.25.0-canary.2',
+        ),
+        isNull,
+      );
+    });
+
+    test('regular release selection ignores the fixed canary tag', () {
+      final updates = GitHubReleaseService.selectUpdates(
+        [canaryRelease()],
+        '0.25.0-canary.2',
+        supportedAbis: {'arm64-v8a'},
+      );
+
+      expect(updates.hasUpdates, isFalse);
+    });
+  });
 }

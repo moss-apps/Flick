@@ -1,13 +1,24 @@
 # Releasing Flick
 
-Two distribution channels, two flavors. Both use the same `applicationId`
-(`com.mossapps.flick`) and must be signed with the same release key to be
-install-compatible; only the manifest differs.
+Three distribution channels, three flavors:
+
+| Flavor | Channel | Application ID | Signing key |
+|---|---|---|---|
+| `play` | Google Play (AAB) | `com.mossapps.flick` | `release` |
+| `full` | GitHub Releases (stable/beta APKs) | `com.mossapps.flick` | `release` |
+| `canary` | GitHub rolling nightly test APK | `com.mossapps.flick.canary` | `canary` |
+
+`play` and `full` share the same `applicationId` and release key so they are
+install-compatible; only the manifest differs. `canary` is a separate app
+(`Flick Canary`) with its own app ID, label, and signing key, so it installs
+beside regular Flick and can never update (or be updated by) Play or `full`
+builds.
 
 ## Optional Discord Rich Presence
 
-Official `full` and `play` builds include Discord Rich Presence. That requires
-both of the following at build time:
+Official `full` and `play` builds include Discord Rich Presence. Canary builds
+reuse the same optional path. That requires both of the following at build
+time:
 
 - the proprietary `android/app/libs/discord_partner_sdk.aar` (gitignored), and
 - a valid positive `discord.application.id` in `android/local.properties` or
@@ -26,12 +37,13 @@ uninstall an existing app and retry if an APK fails validation. That clears
 app data and can restore an older backup. Prefer the guarded installer:
 
 ```bash
-tool/install_release.sh <device-serial> [full|play]
+tool/install_release.sh <device-serial> [full|play|canary]
 ```
 
 It builds the arm64 release, checks ZIP integrity, required DEX/native entries,
 signature and package/version compatibility, then installs only with
-`adb install -r`. It never uninstalls, refuses downgrades, and preserves a copy
+`adb install -r`. For `canary` it expects package `com.mossapps.flick.canary`
+(and requires `android/canary-key.properties` for the release build). It never uninstalls, refuses downgrades, and preserves a copy
 of the failed APK plus diagnostics under `build/install-diagnostics/`.
 
 ## Google Play
@@ -41,7 +53,7 @@ flutter build appbundle --flavor play --release
 ```
 
 - Output: `build/app/outputs/bundle/playRelease/app-play-release.aab`
-- Upload the bundle and bump the version code (current: `0.24.0-beta.1+35`).
+- Upload the bundle and bump the version code (current: `0.25.0-beta.1+37`).
 - The `play` flavor does **not** declare `MANAGE_EXTERNAL_STORAGE`. The
   All Files Access declaration no longer applies to this build — **do not
   resubmit it**. It was rejected twice (see
@@ -49,6 +61,71 @@ flutter build appbundle --flavor play --release
   risks escalating enforcement.
 - Play builds silently use the scoped MediaStore/SAF scan path. The Full
   Library Access row is hidden at runtime by `isAllFilesAccessSupported()`.
+- **Play builds never self-update from GitHub.** Update checks route strictly
+  by flavor: `play` (and any build whose flavor cannot be read) uses only the
+  Play In-App Updates API; a Play API failure is reported as an error and
+  never falls back to downloading an APK. `full` and `canary` use GitHub
+  Releases. Keep this isolation when touching update code; it is covered by
+  `test/providers/update_check_state_test.dart`.
+- Do not describe GitHub APK downloads or the canary channel as an update
+  path in the Play listing or in-app Play flows; Play builds do not link users
+  to APK sideloading.
+
+## Canary builds
+
+Canary is an opt-in nightly test channel distributed **only** through GitHub
+Releases. It is not uploaded to Google Play and is not a replacement for
+`full` or `play` release testing.
+
+- Flavor: `canary` (reuses the `full` manifest, resources, and Kotlin sources,
+  so it keeps All Files Access and Android Auto behavior).
+- App name: `Flick Canary`; application ID: `com.mossapps.flick.canary`.
+- Signing: dedicated `canary` signing config from
+  `android/canary-key.properties` (gitignored), never the `release` key. A
+  separate key ensures canary builds cannot overwrite regular Flick installs
+  and Play upload credentials never sign test builds.
+- Workflow: `.github/workflows/canary.yml`.
+  - Runs nightly at 05:00 UTC on `schedule`, plus manual `workflow_dispatch`
+    with an optional `force` input.
+  - Scheduled runs wait for a green CI run for the exact `main` commit.
+  - Both scheduled and manual runs skip if the rolling release already records
+    that commit (unless `force` is enabled).
+  - Builds the arm64 release APK:
+    `flutter build apk --release --flavor canary --target-platform android-arm64 --build-name <version> --build-number <run_number>`
+    in a `canary` GitHub environment/job.
+  - Publishes/replaces a rolling GitHub **pre-release** with fixed tag
+    `canary` and fixed asset name `flick-canary-arm64.apk`, plus
+    `SHA256SUMS`. The release body carries HTML markers for the build version
+    and commit:
+    `<!-- flick-canary-version: 0.25.0-canary.123 -->` and
+    `<!-- flick-canary-commit: <sha> -->`.
+- Version scheme: `<major.minor.patch>-canary.<github.run_number>` (for
+  example `0.25.0-canary.42`), with `versionCode` equal to the workflow run
+  number. The base is derived from `pubspec.yaml`; bumping the base version
+  (for example to `0.26.0`) lets canary builds move on. Install the first
+  canary build manually; later builds are offered in-app by the canary
+  updater, which reads only the rolling `canary` release and compares the
+  installed `versionName`.
+- Device constraints: the canary APK is **arm64-v8a only** and the updater
+  only offers it to arm64 devices. Non-arm64 devices receive no canary update.
+- The fixed `canary` tag is intentionally not semver, so regular stable/beta
+  release selection ignores it.
+- Required signing secrets in the GitHub `canary` environment:
+  `CANARY_KEYSTORE_BASE64` (base64-encoded keystore),
+  `CANARY_KEYSTORE_PASSWORD`, `CANARY_KEY_ALIAS`, and `CANARY_KEY_PASSWORD`.
+  Local canary builds use an `android/canary-key.properties` file shaped like
+  `key.properties` below, with `storeFile` relative to `android/`.
+- Release assets are published only after APK verification (signature,
+  package `com.mossapps.flick.canary`, version code/name match).
+- GitHub-only distribution: do not upload canary builds to Play or share the
+  release signing key with canary. Canary is test software for users who
+  opt in via GitHub; changes can break playback, library state, or Android
+  Auto. Keep licenses/notices and the privacy policy current in the repo and
+  app. Register the `com.mossapps.flick.canary` package under Android
+  Developer Verification with the verified developer account before
+  distributing sideloaded APKs; verification requirements began rolling out
+  in 2026 and expand in 2027 — check Google's current rules for your
+  distribution regions.
 
 ## GitHub Releases
 
@@ -103,27 +180,38 @@ download; keep the universal fallback for x86_64/emulators and unusual devices.
   Settings → App Info → Update Channel. Stable releases are the default;
   beta notices are opt-in. A `stable` release is a tag without a semver
   pre-release suffix.
+- Only `full` builds follow these stable/beta releases. `play` builds use
+  Play In-App Updates only, and `canary` builds follow only the rolling
+  `canary` pre-release described above.
 
 ## Signing
 
-Release builds use the signing config in `android/app/build.gradle.kts`, which
-reads a repo-root `key.properties` file:
+Release builds use the signing configs in `android/app/build.gradle.kts`. The
+Gradle root project is `android/`, so the release config reads
+`android/key.properties` (gitignored):
 
 ```properties
-storeFile=flick-release.jks
+storeFile=app/flick-release.keystore
 storePassword=...
 keyAlias=...
 keyPassword=...
 ```
 
-- `storeFile` is resolved relative to the repository root.
+- `storeFile` is resolved relative to `android/` (the Gradle root project).
 - Both `play` and `full` release builds use the same `release` signing config.
   Keep the same key for both: a build signed with a different key cannot update
   an installed build and requires an uninstall, which deletes local app data.
-- `key.properties`, `*.jks`, and `*.keystore` are gitignored. Never commit them.
-  Back up the keystore and passwords; losing them prevents future updates.
-- CI or another build machine needs the same `key.properties` and keystore.
-  Without them Gradle cannot produce a correctly signed release.
+- `canary` release builds use a separate `canary` signing config read from
+  `android/canary-key.properties` (gitignored, same properties shape). Its
+  `storeFile` is also relative to `android/`. Never reuse the release key or
+  Play upload credentials for canary.
+- `key.properties`, `canary-key.properties`, `*.jks`, and `*.keystore` are
+  gitignored. Never commit them. Back up the keystores and passwords; losing
+  them prevents future updates.
+- CI or another build machine needs the same `key.properties` and keystore for
+  `full`/`play` releases; canary CI receives its keystore and passwords from
+  the `canary` environment secrets listed above. Without them Gradle cannot
+  produce a correctly signed release.
 - Changing the signing key is a user-visible migration: users must uninstall
   and reinstall, losing local app state unless they export or back it up first.
 
@@ -181,11 +269,13 @@ cp build/app/outputs/mapping/fullRelease/mapping.txt \
   "$ARTIFACTS/mapping/fullRelease-mapping.txt"
 cp build/app/outputs/mapping/playRelease/mapping.txt \
   "$ARTIFACTS/mapping/playRelease-mapping.txt"
+cp build/app/outputs/mapping/canaryRelease/mapping.txt \
+  "$ARTIFACTS/mapping/canaryRelease-mapping.txt"
 ```
 
 Keep the mapping alongside the symbols for that version; without it,
 obfuscated Java/Kotlin crash traces cannot be decoded back to source names.
-Build both flavors before archiving because each variant has its own mapping.
+Build each flavor before archiving because each variant has its own mapping.
 
 `android/app/proguard-rules.pro` keeps only references R8 cannot discover:
 JNI methods/classes called from Rust, the reflectively loaded DSD companion,
@@ -216,6 +306,7 @@ flutter build apk --release --flavor play --target-platform android-arm64
 flutter build apk --release --flavor play \
   --target-platform android,android-arm64,android-x64
 flutter build appbundle --release --flavor play
+flutter build apk --release --flavor canary --target-platform android-arm64
 ```
 
 Also build at least one release with Discord disabled
@@ -229,7 +320,11 @@ that changes R8 rules, plugins, or native bridges):
 - Launch, full/play library scan, local playback, and Japanese romanization
   (Kuromoji dictionary resources load).
 - Notification controls, widgets (add/update/action), cast, TV listening, and
-  Android Auto (`full` flavor).
+  Android Auto (`full` and `canary` flavors).
+- Canary installs beside regular Flick, has label `Flick Canary`, reports its
+  own package/version in App Info, and offers only rolling canary updates.
+  Play builds must not offer GitHub downloads even when Play update checks
+  fail.
 - Discord disabled and enabled paths (enabled only on builds with the AAR and
   ID configured).
 - Native playback/USB DAC/DSD checks on real hardware when audio paths or
@@ -237,5 +332,7 @@ that changes R8 rules, plugins, or native bridges):
 - Confirm the packaged APK contains the expected ABIs and that the symbols and
   R8 mapping for that exact build are archived.
 
-Both flavors ship from CI/one machine with `ANDROID_NDK_HOME` set — see
-[`ANDROID_NDK_SETUP.md`](ANDROID_NDK_SETUP.md).
+All flavors ship from CI/one machine with `ANDROID_NDK_HOME` set — see
+[`ANDROID_NDK_SETUP.md`](ANDROID_NDK_SETUP.md). Canary CI pins Flutter
+`3.47.2` and Android NDK `28.2.13676358` (the version required by that Flutter
+release) and builds the arm64 release APK automatically.

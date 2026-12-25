@@ -83,3 +83,4 @@ graphify-out/
 *.jks
 *.keystore
 key.properties
+canary-key.properties

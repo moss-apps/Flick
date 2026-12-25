@@ -1,0 +1,325 @@
+name: Canary
+
+on:
+  schedule:
+    # Nightly at 05:00 UTC. Only runs when the latest commit has green CI.
+    - cron: '0 5 * * *'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Build even if CI is not green or this commit is already published
+        required: false
+        default: false
+        type: boolean
+
+concurrency:
+  group: canary-release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  build:
+    name: Build canary APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: canary
+    outputs:
+      skip: ${{ steps.check.outputs.skip }}
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Decide whether to build
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_FORCE: ${{ inputs.force }}
+        run: |
+          set -euo pipefail
+          force=false
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" && "$INPUT_FORCE" == "true" ]]; then
+            force=true
+          fi
+
+          skip=false
+          if [[ "$force" != "true" ]]; then
+            if [[ "$GITHUB_EVENT_NAME" == "schedule" ]]; then
+              conclusion="$(gh run list \
+                --repo "$GITHUB_REPOSITORY" \
+                --workflow CI \
+                --branch main \
+                --commit "$GITHUB_SHA" \
+                --limit 1 \
+                --json conclusion \
+                --jq '.[0].conclusion // ""')"
+              if [[ "$conclusion" != "success" ]]; then
+                echo "Latest CI run for $GITHUB_SHA is '${conclusion:-missing}'; skipping."
+                skip=true
+              fi
+            fi
+
+            if [[ "$skip" != "true" ]]; then
+              previous_body="$(gh release view canary \
+                --repo "$GITHUB_REPOSITORY" \
+                --json body \
+                --jq '.body // ""' 2>/dev/null || true)"
+              if grep -Fq "<!-- flick-canary-commit: ${GITHUB_SHA} -->" <<<"$previous_body"; then
+                echo "Commit $GITHUB_SHA is already published as canary; skipping."
+                skip=true
+              fi
+            fi
+          fi
+
+          echo "skip=$skip" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Java
+        if: steps.check.outputs.skip != 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        if: steps.check.outputs.skip != 'true'
+        with:
+          channel: stable
+          flutter-version: '3.47.2'
+          cache: true
+
+      - name: Install Rust toolchain
+        if: steps.check.outputs.skip != 'true'
+        uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          targets: aarch64-linux-android
+
+      - uses: Swatinem/rust-cache@v2
+        if: steps.check.outputs.skip != 'true'
+        with:
+          workspaces: rust
+          key: canary-arm64
+
+      - name: Setup Android NDK
+        if: steps.check.outputs.skip != 'true'
+        run: |
+          set -euo pipefail
+          sdk_root="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          ndk_version="28.2.13676358"
+          ndk_dir="$sdk_root/ndk/$ndk_version"
+          if [[ ! -d "$ndk_dir" ]]; then
+            sdkmanager="$(find "$sdk_root/cmdline-tools" -type f -name sdkmanager 2>/dev/null | sort | tail -n 1)"
+            if [[ -z "$sdkmanager" ]]; then
+              echo "::error::Android sdkmanager not found under $sdk_root"
+              exit 1
+            fi
+            set +o pipefail
+            yes | "$sdkmanager" --sdk_root="$sdk_root" --licenses >/dev/null || true
+            yes | "$sdkmanager" --sdk_root="$sdk_root" "ndk;$ndk_version" >/dev/null || true
+            set -o pipefail
+          fi
+          if [[ ! -d "$ndk_dir" ]]; then
+            echo "::error::Android NDK $ndk_version was not installed at $ndk_dir"
+            exit 1
+          fi
+
+          echo "ANDROID_SDK_ROOT=$sdk_root" >> "$GITHUB_ENV"
+          echo "ANDROID_HOME=$sdk_root" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=$ndk_dir" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$ndk_dir" >> "$GITHUB_ENV"
+
+          flutter_sdk="${FLUTTER_ROOT:-$(dirname "$(dirname "$(command -v flutter)")")}"
+          {
+            echo "sdk.dir=$sdk_root"
+            echo "flutter.sdk=$flutter_sdk"
+            echo "ndk.dir=$ndk_dir"
+          } > android/local.properties
+
+      - name: Configure canary signing
+        if: steps.check.outputs.skip != 'true'
+        env:
+          CANARY_KEYSTORE_BASE64: ${{ secrets.CANARY_KEYSTORE_BASE64 }}
+          CANARY_KEYSTORE_PASSWORD: ${{ secrets.CANARY_KEYSTORE_PASSWORD }}
+          CANARY_KEY_ALIAS: ${{ secrets.CANARY_KEY_ALIAS }}
+          CANARY_KEY_PASSWORD: ${{ secrets.CANARY_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          missing=()
+          for var in CANARY_KEYSTORE_BASE64 CANARY_KEYSTORE_PASSWORD CANARY_KEY_ALIAS CANARY_KEY_PASSWORD; do
+            if [[ -z "${!var:-}" ]]; then
+              missing+=("$var")
+            fi
+          done
+          if (( ${#missing[@]} > 0 )); then
+            echo "::error::Missing canary signing secrets in the 'canary' environment: ${missing[*]}"
+            exit 1
+          fi
+
+          umask 077
+          printf '%s' "$CANARY_KEYSTORE_BASE64" | base64 --decode > android/canary-release.keystore
+          if [[ ! -s android/canary-release.keystore ]]; then
+            echo "::error::Decoded canary keystore is empty"
+            exit 1
+          fi
+
+          {
+            echo "storeFile=canary-release.keystore"
+            echo "storePassword=$CANARY_KEYSTORE_PASSWORD"
+            echo "keyAlias=$CANARY_KEY_ALIAS"
+            echo "keyPassword=$CANARY_KEY_PASSWORD"
+          } > android/canary-key.properties
+
+      - name: Resolve canary version
+        id: version
+        if: steps.check.outputs.skip != 'true'
+        run: |
+          set -euo pipefail
+          pubspec_version="$(sed -n 's/^version:[[:space:]]*//p' pubspec.yaml | head -n 1 | tr -d '\r')"
+          base_version="${pubspec_version%%+*}"
+          base_version="${base_version%%-*}"
+          if [[ ! "$base_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Could not derive a major.minor.patch base from pubspec version '$pubspec_version'"
+            exit 1
+          fi
+          version="${base_version}-canary.${GITHUB_RUN_NUMBER}"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Canary version: $version (versionCode ${GITHUB_RUN_NUMBER})"
+
+      - name: Build canary APK
+        if: steps.check.outputs.skip != 'true'
+        run: |
+          set -euo pipefail
+          flutter pub get
+          flutter build apk \
+            --release \
+            --flavor canary \
+            --target-platform android-arm64 \
+            --build-name "${{ steps.version.outputs.version }}" \
+            --build-number "${GITHUB_RUN_NUMBER}"
+
+      - name: Verify APK and prepare release assets
+        if: steps.check.outputs.skip != 'true'
+        run: |
+          set -euo pipefail
+          apk="build/app/outputs/flutter-apk/app-canary-release.apk"
+          if [[ ! -f "$apk" ]]; then
+            echo "::error::Canary APK not found at $apk"
+            exit 1
+          fi
+
+          sdk_root="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          build_tools="$(find "$sdk_root/build-tools" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | sort -V | tail -n 1)"
+          apksigner="$build_tools/apksigner"
+          aapt="$build_tools/aapt"
+          if [[ ! -x "$apksigner" ]]; then
+            echo "::error::apksigner not found under $sdk_root/build-tools"
+            exit 1
+          fi
+          if [[ ! -x "$aapt" ]]; then
+            echo "::error::aapt not found under $sdk_root/build-tools"
+            exit 1
+          fi
+
+          "$apksigner" verify --verbose "$apk"
+
+          badging="$("$aapt" dump badging "$apk")"
+          package_name="$(sed -n "s/^package: name='\([^']*\)'.*/\1/p" <<<"$badging" | head -n 1)"
+          version_code="$(sed -n "s/^package:.*versionCode='\([^']*\)'.*/\1/p" <<<"$badging" | head -n 1)"
+          version_name="$(sed -n "s/^package:.*versionName='\([^']*\)'.*/\1/p" <<<"$badging" | head -n 1)"
+          expected_version="${{ steps.version.outputs.version }}"
+
+          if [[ "$package_name" != "com.mossapps.flick.canary" ]]; then
+            echo "::error::Unexpected package '$package_name' in canary APK"
+            exit 1
+          fi
+          if [[ "$version_code" != "$GITHUB_RUN_NUMBER" ]]; then
+            echo "::error::Unexpected versionCode '$version_code' (expected $GITHUB_RUN_NUMBER)"
+            exit 1
+          fi
+          if [[ "$version_name" != "$expected_version" ]]; then
+            echo "::error::Unexpected versionName '$version_name' (expected $expected_version)"
+            exit 1
+          fi
+
+          mkdir -p dist
+          cp "$apk" dist/flick-canary-arm64.apk
+          (cd dist && sha256sum flick-canary-arm64.apk > SHA256SUMS)
+          sha256="$(cut -d' ' -f1 dist/SHA256SUMS)"
+          built_at="$(date -u +'%Y-%m-%dT%H:%M:%SZ')"
+
+          cat > dist/release-body.md <<EOF
+          Nightly test build of Flick Canary, built from the latest \`main\` commit.
+
+          - Version: \`$expected_version\`
+          - Commit: \`$GITHUB_SHA\`
+          - Built: $built_at
+          - Package: \`com.mossapps.flick.canary\`
+          - SHA-256: \`$sha256\`
+
+          This APK is arm64-only and is distributed only through GitHub Releases. It installs alongside regular Flick and is not published to Google Play. It reuses the \`full\` feature set (including All Files Access and Android Auto) with a separate app ID and signing key.
+
+          \`SHA256SUMS\` is attached alongside the APK.
+
+          <!-- flick-canary-version: $expected_version -->
+          <!-- flick-canary-commit: $GITHUB_SHA -->
+          EOF
+
+      - name: Upload canary APK artifact
+        if: steps.check.outputs.skip != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: canary-apk
+          path: |
+            dist/flick-canary-arm64.apk
+            dist/SHA256SUMS
+            dist/release-body.md
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    name: Publish rolling canary release
+    needs: build
+    if: needs.build.outputs.skip != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Download canary APK artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: canary-apk
+          path: dist
+
+      - name: Publish rolling canary release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if gh release view canary --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload canary \
+              dist/flick-canary-arm64.apk \
+              dist/SHA256SUMS \
+              --repo "$GITHUB_REPOSITORY" \
+              --clobber
+            gh release edit canary \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "Flick Canary" \
+              --notes-file dist/release-body.md \
+              --prerelease
+            if ! gh api --method PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/canary" \
+              -f sha="$GITHUB_SHA" \
+              -F force=true >/dev/null; then
+              echo "::warning::Published canary assets but could not move the canary tag to $GITHUB_SHA"
+            fi
+          else
+            gh release create canary \
+              dist/flick-canary-arm64.apk \
+              dist/SHA256SUMS \
+              --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" \
+              --title "Flick Canary" \
+              --notes-file dist/release-body.md \
+              --prerelease
+          fi
