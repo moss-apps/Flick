@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import 'package:in_app_update/in_app_update.dart';
@@ -22,8 +21,10 @@ class UpdateCheckState {
     this.errorMessage,
     this.lastCheckedAt,
     this.isPlayStoreBuild = true,
+    this.isCanaryBuild = false,
     this.stableRelease,
     this.betaRelease,
+    this.canaryRelease,
   });
 
   final bool isOnline;
@@ -33,12 +34,16 @@ class UpdateCheckState {
   final String? errorMessage;
   final DateTime? lastCheckedAt;
   final bool isPlayStoreBuild;
+  final bool isCanaryBuild;
   final AppRelease? stableRelease;
   final AppRelease? betaRelease;
+  final AppRelease? canaryRelease;
 
   /// Whether the selected [channel] has an update to offer. Play Store builds
-  /// keep their existing single-channel behavior.
+  /// keep their existing single-channel behavior; canary builds only follow
+  /// the rolling canary release and ignore the channel selector.
   bool hasUpdateForChannel(UpdateChannel channel) {
+    if (isCanaryBuild) return canaryRelease != null;
     if (isPlayStoreBuild) return updateAvailable;
     return switch (channel) {
       UpdateChannel.stable => stableRelease != null,
@@ -50,6 +55,7 @@ class UpdateCheckState {
   /// The newest release available on [channel], preferring the stable release
   /// when both channels point at the same version.
   AppRelease? releaseForChannel(UpdateChannel channel) {
+    if (isCanaryBuild) return canaryRelease;
     return switch (channel) {
       UpdateChannel.stable => stableRelease,
       UpdateChannel.beta => betaRelease,
@@ -76,10 +82,13 @@ class UpdateCheckState {
     DateTime? lastCheckedAt,
     bool clearErrorMessage = false,
     bool? isPlayStoreBuild,
+    bool? isCanaryBuild,
     AppRelease? stableRelease,
     AppRelease? betaRelease,
+    AppRelease? canaryRelease,
     bool clearStableRelease = false,
     bool clearBetaRelease = false,
+    bool clearCanaryRelease = false,
   }) {
     return UpdateCheckState(
       isOnline: isOnline ?? this.isOnline,
@@ -91,15 +100,39 @@ class UpdateCheckState {
           : errorMessage ?? this.errorMessage,
       lastCheckedAt: lastCheckedAt ?? this.lastCheckedAt,
       isPlayStoreBuild: isPlayStoreBuild ?? this.isPlayStoreBuild,
+      isCanaryBuild: isCanaryBuild ?? this.isCanaryBuild,
       stableRelease: clearStableRelease
           ? null
           : stableRelease ?? this.stableRelease,
       betaRelease: clearBetaRelease ? null : betaRelease ?? this.betaRelease,
+      canaryRelease: clearCanaryRelease
+          ? null
+          : canaryRelease ?? this.canaryRelease,
     );
   }
 }
 
+typedef UpdateHttpGet =
+    Future<http.Response> Function(Uri uri, {Map<String, String>? headers});
+
 class UpdateCheckNotifier extends Notifier<UpdateCheckState> {
+  UpdateCheckNotifier({
+    BuildInfoService? buildInfoService,
+    UpdateHttpGet? httpGet,
+    Future<AppUpdateInfo> Function()? inAppUpdateCheck,
+  }) : _buildInfoService = buildInfoService ?? BuildInfoService(),
+       _httpGet = httpGet ?? _defaultHttpGet,
+       _inAppUpdateCheck = inAppUpdateCheck ?? InAppUpdate.checkForUpdate;
+
+  static Future<http.Response> _defaultHttpGet(
+    Uri uri, {
+    Map<String, String>? headers,
+  }) => http.get(uri, headers: headers);
+
+  final BuildInfoService _buildInfoService;
+  final UpdateHttpGet _httpGet;
+  final Future<AppUpdateInfo> Function() _inAppUpdateCheck;
+
   static const String flickPlayStoreUrl =
       'https://play.google.com/store/apps/details?id=com.mossapps.flick';
   static const String flickPlayStoreMarketUrl =
@@ -108,8 +141,17 @@ class UpdateCheckNotifier extends Notifier<UpdateCheckState> {
       'https://www.flick-player.site/';
   static const Duration _automaticRefreshCooldown = Duration(minutes: 30);
 
+  static const Map<String, String> _githubHeaders = {
+    'Accept': 'application/vnd.github+json',
+    'User-Agent': 'FlickPlayer',
+    'X-GitHub-Api-Version': '2022-11-28',
+  };
+
   static final Uri _githubReleasesApiUri = Uri.parse(
     GitHubReleaseService.releasesUri,
+  );
+  static final Uri _canaryReleaseApiUri = Uri.parse(
+    GitHubReleaseService.canaryReleaseUri,
   );
 
   bool _initialized = false;
@@ -193,39 +235,68 @@ class UpdateCheckNotifier extends Notifier<UpdateCheckState> {
 
     state = state.copyWith(isChecking: true, clearErrorMessage: true);
 
+    final flavor = await _buildInfoService.getBuildFlavor();
+    switch (flavor) {
+      case 'full':
+        await _checkGitHubForUpdate();
+      case 'canary':
+        await _checkCanaryForUpdate();
+      default:
+        // Play Store builds, and builds whose flavor cannot be read, must stay
+        // on the Play update path. Never fall back to a GitHub APK download.
+        await _checkPlayStoreForUpdate();
+    }
+  }
+
+  Future<void> _checkPlayStoreForUpdate() async {
+    state = state.copyWith(
+      isPlayStoreBuild: true,
+      isCanaryBuild: false,
+      clearStableRelease: true,
+      clearBetaRelease: true,
+      clearCanaryRelease: true,
+    );
     try {
-      final info = await InAppUpdate.checkForUpdate();
+      final info = await _inAppUpdateCheck();
       state = state.copyWith(
         isChecking: false,
         hasChecked: true,
+        isPlayStoreBuild: true,
+        isCanaryBuild: false,
         updateAvailable:
             info.updateAvailability == UpdateAvailability.updateAvailable,
         lastCheckedAt: DateTime.now(),
         clearErrorMessage: true,
         clearStableRelease: true,
         clearBetaRelease: true,
+        clearCanaryRelease: true,
       );
-    } on PlatformException {
-      await _checkGitHubForUpdate();
     } catch (_) {
       state = state.copyWith(
         isChecking: false,
         hasChecked: true,
+        isPlayStoreBuild: true,
+        isCanaryBuild: false,
+        updateAvailable: false,
         errorMessage: l10n.unableToCheckForUpdatesRight,
         lastCheckedAt: DateTime.now(),
+        clearStableRelease: true,
+        clearBetaRelease: true,
+        clearCanaryRelease: true,
       );
     }
   }
 
   Future<void> _checkGitHubForUpdate() async {
+    state = state.copyWith(
+      isPlayStoreBuild: false,
+      isCanaryBuild: false,
+      clearCanaryRelease: true,
+    );
     try {
-      final response = await http.get(
+      final response = await _httpGet(
         _githubReleasesApiUri,
-        headers: const {
-          'Accept': 'application/vnd.github+json',
-          'User-Agent': 'FlickPlayer',
-          'X-GitHub-Api-Version': '2022-11-28',
-        },
+        headers: _githubHeaders,
       );
 
       if (response.statusCode != 200) {
@@ -237,7 +308,7 @@ class UpdateCheckNotifier extends Notifier<UpdateCheckState> {
         throw const FormatException();
       }
 
-      final supportedAbis = await BuildInfoService().getSupportedAbis();
+      final supportedAbis = await _buildInfoService.getSupportedAbis();
       final updates = GitHubReleaseService.selectUpdates(
         data,
         kAppVersion,
@@ -248,11 +319,13 @@ class UpdateCheckNotifier extends Notifier<UpdateCheckState> {
         isChecking: false,
         hasChecked: true,
         isPlayStoreBuild: false,
+        isCanaryBuild: false,
         updateAvailable: updates.hasUpdates,
         stableRelease: updates.stable,
         betaRelease: updates.beta,
         clearStableRelease: updates.stable == null,
         clearBetaRelease: updates.beta == null,
+        clearCanaryRelease: true,
         lastCheckedAt: DateTime.now(),
         clearErrorMessage: true,
       );
@@ -261,9 +334,82 @@ class UpdateCheckNotifier extends Notifier<UpdateCheckState> {
         isChecking: false,
         hasChecked: true,
         isPlayStoreBuild: false,
+        isCanaryBuild: false,
         updateAvailable: false,
         clearStableRelease: true,
         clearBetaRelease: true,
+        clearCanaryRelease: true,
+        errorMessage: l10n.unableToCheckForUpdatesRight,
+        lastCheckedAt: DateTime.now(),
+      );
+    }
+  }
+
+  Future<void> _checkCanaryForUpdate() async {
+    state = state.copyWith(
+      isPlayStoreBuild: false,
+      isCanaryBuild: true,
+      clearStableRelease: true,
+      clearBetaRelease: true,
+    );
+    try {
+      final response = await _httpGet(
+        _canaryReleaseApiUri,
+        headers: _githubHeaders,
+      );
+
+      if (response.statusCode == 404) {
+        state = state.copyWith(
+          isChecking: false,
+          hasChecked: true,
+          isPlayStoreBuild: false,
+          isCanaryBuild: true,
+          updateAvailable: false,
+          clearStableRelease: true,
+          clearBetaRelease: true,
+          clearCanaryRelease: true,
+          lastCheckedAt: DateTime.now(),
+          clearErrorMessage: true,
+        );
+        return;
+      }
+      if (response.statusCode != 200) {
+        throw Exception('GitHub API returned ${response.statusCode}');
+      }
+
+      final data = jsonDecode(response.body);
+      final currentVersion =
+          await _buildInfoService.getVersionName() ?? kAppVersion;
+      final supportedAbis = await _buildInfoService.getSupportedAbis();
+      final release = GitHubReleaseService.selectCanaryUpdate(
+        data,
+        currentVersion,
+        supportedAbis: supportedAbis,
+      );
+
+      state = state.copyWith(
+        isChecking: false,
+        hasChecked: true,
+        isPlayStoreBuild: false,
+        isCanaryBuild: true,
+        updateAvailable: release != null,
+        canaryRelease: release,
+        clearCanaryRelease: release == null,
+        clearStableRelease: true,
+        clearBetaRelease: true,
+        lastCheckedAt: DateTime.now(),
+        clearErrorMessage: true,
+      );
+    } catch (_) {
+      state = state.copyWith(
+        isChecking: false,
+        hasChecked: true,
+        isPlayStoreBuild: false,
+        isCanaryBuild: true,
+        updateAvailable: false,
+        clearStableRelease: true,
+        clearBetaRelease: true,
+        clearCanaryRelease: true,
         errorMessage: l10n.unableToCheckForUpdatesRight,
         lastCheckedAt: DateTime.now(),
       );
