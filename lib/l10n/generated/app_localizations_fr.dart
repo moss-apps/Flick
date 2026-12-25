@@ -12435,4 +12435,25 @@ class AppLocalizationsFr extends AppLocalizations {
   String usbDacOutputModeFailed(String mode, String device) {
     return 'Impossible de passer $device en $mode. Consultez les diagnostics USB.';
   }
+
+  @override
+  String get buildFlavorCanary => 'canary — version de test nocturne';
+
+  @override
+  String get canaryUpdateAvailable => 'Mise à jour canary disponible';
+
+  @override
+  String get canaryUpdateSubtitle =>
+      'Une nouvelle version canary est disponible pour les tests.';
+
+  @override
+  String get downloadCanaryUpdate => 'Télécharger canary';
+
+  @override
+  String get getCanaryUpdate =>
+      'Obtenez la dernière version canary depuis GitHub.';
+
+  @override
+  String get flickChecksCanaryChannelFor =>
+      'Flick vérifie la version canary sur GitHub lorsque vous êtes en ligne';
 }

@@ -13907,5 +13907,29 @@
         "type": "String"
       }
     }
+  },
+  "buildFlavorCanary": "canary — 夜間テストビルド",
+  "@buildFlavorCanary":   {
+    "description": "Canary build flavor label in App Info."
+  },
+  "canaryUpdateAvailable": "canary アップデートあり",
+  "@canaryUpdateAvailable":   {
+    "description": "GitHub update banner title for canary builds."
+  },
+  "canaryUpdateSubtitle": "テスト用の新しい canary ビルドがあります。",
+  "@canaryUpdateSubtitle":   {
+    "description": "Explains that the offered canary build is for testing."
+  },
+  "downloadCanaryUpdate": "canary をダウンロード",
+  "@downloadCanaryUpdate":   {
+    "description": "Action label for downloading the canary APK."
+  },
+  "getCanaryUpdate": "GitHub から最新の canary ビルドを入手します。",
+  "@getCanaryUpdate":   {
+    "description": "Subtitle for downloading the canary APK."
+  },
+  "flickChecksCanaryChannelFor": "Flick はオンライン時に GitHub の canary リリースを確認します",
+  "@flickChecksCanaryChannelFor":   {
+    "description": "Describes automatic canary update checks."
   }
 }

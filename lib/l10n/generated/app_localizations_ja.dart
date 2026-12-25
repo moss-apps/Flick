@@ -11711,4 +11711,23 @@ class AppLocalizationsJa extends AppLocalizations {
   String usbDacOutputModeFailed(String mode, String device) {
     return '$device を $mode に切り替えられませんでした。USB 診断を確認してください。';
   }
+
+  @override
+  String get buildFlavorCanary => 'canary — 夜間テストビルド';
+
+  @override
+  String get canaryUpdateAvailable => 'canary アップデートあり';
+
+  @override
+  String get canaryUpdateSubtitle => 'テスト用の新しい canary ビルドがあります。';
+
+  @override
+  String get downloadCanaryUpdate => 'canary をダウンロード';
+
+  @override
+  String get getCanaryUpdate => 'GitHub から最新の canary ビルドを入手します。';
+
+  @override
+  String get flickChecksCanaryChannelFor =>
+      'Flick はオンライン時に GitHub の canary リリースを確認します';
 }

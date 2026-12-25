@@ -3988,5 +3988,29 @@
   "dspProcessingActive": "DSP processing active",
   "bitPerfectProcessingBypassed": "Bit-perfect path · DSP bypassed",
   "usbDacOutputModeApplied": "{mode} enabled for {device}.",
-  "usbDacOutputModeFailed": "Could not switch {device} to {mode}. Check the USB diagnostics."
+  "usbDacOutputModeFailed": "Could not switch {device} to {mode}. Check the USB diagnostics.",
+  "buildFlavorCanary": "canary — build pang-test tuwing gabi",
+  "@buildFlavorCanary":   {
+    "description": "Canary build flavor label in App Info."
+  },
+  "canaryUpdateAvailable": "May Canary Update",
+  "@canaryUpdateAvailable":   {
+    "description": "GitHub update banner title for canary builds."
+  },
+  "canaryUpdateSubtitle": "May bagong canary build na available para sa testing.",
+  "@canaryUpdateSubtitle":   {
+    "description": "Explains that the offered canary build is for testing."
+  },
+  "downloadCanaryUpdate": "I-download ang Canary",
+  "@downloadCanaryUpdate":   {
+    "description": "Action label for downloading the canary APK."
+  },
+  "getCanaryUpdate": "Kunin ang pinakabagong canary build mula sa GitHub.",
+  "@getCanaryUpdate":   {
+    "description": "Subtitle for downloading the canary APK."
+  },
+  "flickChecksCanaryChannelFor": "Chine-check ng Flick ang canary release sa GitHub kapag online ka",
+  "@flickChecksCanaryChannelFor":   {
+    "description": "Describes automatic canary update checks."
+  }
 }

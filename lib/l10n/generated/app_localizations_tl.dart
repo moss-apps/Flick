@@ -12404,6 +12404,27 @@ class AppLocalizationsTl extends AppLocalizations {
   String usbDacOutputModeFailed(String mode, String device) {
     return 'Could not switch $device to $mode. Check the USB diagnostics.';
   }
+
+  @override
+  String get buildFlavorCanary => 'canary — build pang-test tuwing gabi';
+
+  @override
+  String get canaryUpdateAvailable => 'May Canary Update';
+
+  @override
+  String get canaryUpdateSubtitle =>
+      'May bagong canary build na available para sa testing.';
+
+  @override
+  String get downloadCanaryUpdate => 'I-download ang Canary';
+
+  @override
+  String get getCanaryUpdate =>
+      'Kunin ang pinakabagong canary build mula sa GitHub.';
+
+  @override
+  String get flickChecksCanaryChannelFor =>
+      'Chine-check ng Flick ang canary release sa GitHub kapag online ka';
 }
 
 /// The translations for Tagalog, using the Tagalog Baybayin Alibata script (`tl_Tglg`).

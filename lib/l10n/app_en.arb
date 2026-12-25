@@ -13899,5 +13899,29 @@
       "mode": { "type": "String" },
       "device": { "type": "String" }
     }
+  },
+  "buildFlavorCanary": "canary — nightly test build",
+  "@buildFlavorCanary":   {
+    "description": "Canary build flavor label in App Info."
+  },
+  "canaryUpdateAvailable": "Canary Update Available",
+  "@canaryUpdateAvailable":   {
+    "description": "GitHub update banner title for canary builds."
+  },
+  "canaryUpdateSubtitle": "A new canary build is available for testing.",
+  "@canaryUpdateSubtitle":   {
+    "description": "Explains that the offered canary build is for testing."
+  },
+  "downloadCanaryUpdate": "Download Canary",
+  "@downloadCanaryUpdate":   {
+    "description": "Action label for downloading the canary APK."
+  },
+  "getCanaryUpdate": "Get the latest canary build from GitHub.",
+  "@getCanaryUpdate":   {
+    "description": "Subtitle for downloading the canary APK."
+  },
+  "flickChecksCanaryChannelFor": "Flick checks the canary release on GitHub whenever you are online",
+  "@flickChecksCanaryChannelFor":   {
+    "description": "Describes automatic canary update checks."
   }
 }
