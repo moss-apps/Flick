@@ -211,7 +211,7 @@ class MusicNotificationService : Service() {
             methodChannel = MethodChannel(engine.dartExecutor.binaryMessenger, PLAYER_CHANNEL)
         }
 
-        if (BuildConfig.FLAVOR == "full") CarChannel.addListener(carChangeListener)
+        if (BuildConfig.FLAVOR != "play") CarChannel.addListener(carChangeListener)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -272,7 +272,7 @@ class MusicNotificationService : Service() {
             isForegroundServiceStarted = true
             foregroundService = this
             // Dart may have changed the queue before this session existed.
-            if (BuildConfig.FLAVOR == "full") refreshSessionQueue()
+            if (BuildConfig.FLAVOR != "play") refreshSessionQueue()
         } else {
             android.util.Log.d("MusicNotification", "Updating notification: isPlaying=$isPlaying, position=$currentPosition, duration=$currentDuration")
             notificationManager.notify(NOTIFICATION_ID, notification)
@@ -385,7 +385,7 @@ class MusicNotificationService : Service() {
         if (DacVolumeKeys.onChange === dacVolumeListener) DacVolumeKeys.onChange = null
         detachCastVolume()
         detachDacVolume()
-        if (BuildConfig.FLAVOR == "full") {
+        if (BuildConfig.FLAVOR != "play") {
             FlickSessionHub.idle(applicationContext, mediaSession)
         } else {
             mediaSession.release()
@@ -474,7 +474,7 @@ class MusicNotificationService : Service() {
     }
 
     private fun setupMediaSession() {
-        mediaSession = if (BuildConfig.FLAVOR == "full") {
+        mediaSession = if (BuildConfig.FLAVOR != "play") {
             FlickSessionHub.carSession(applicationContext)
         } else {
             MediaSessionCompat(this, "FlickMusicSession")
@@ -498,7 +498,7 @@ class MusicNotificationService : Service() {
                     sendCommandToFlutter("seek", mapOf("position" to pos))
                 }
                 override fun onSetShuffleMode(shuffleMode: Int) {
-                    if (BuildConfig.FLAVOR == "full") {
+                    if (BuildConfig.FLAVOR != "play") {
                         command("setShuffle", mapOf("enabled" to (shuffleMode != PlaybackStateCompat.SHUFFLE_MODE_NONE)))
                     } else {
                         sendCommandToFlutter("toggleShuffle")
@@ -506,7 +506,7 @@ class MusicNotificationService : Service() {
                 }
                 override fun onSetRepeatMode(repeatMode: Int) {
                     val mode = LoopMode.fromRepeatMode(repeatMode)
-                    if (BuildConfig.FLAVOR == "full") {
+                    if (BuildConfig.FLAVOR != "play") {
                         command("setRepeat", mapOf("mode" to mode))
                     } else {
                         repeat(LoopMode.togglesToReach(currentLoopMode, mode)) {
@@ -579,7 +579,7 @@ class MusicNotificationService : Service() {
         )
         mediaSession.setRepeatMode(LoopMode.toRepeatMode(currentLoopMode))
 
-        val carActions = if (BuildConfig.FLAVOR == "full") {
+        val carActions = if (BuildConfig.FLAVOR != "play") {
             FlickSessionHub.IDLE_ACTIONS or PlaybackStateCompat.ACTION_SKIP_TO_QUEUE_ITEM
         } else {
             0L

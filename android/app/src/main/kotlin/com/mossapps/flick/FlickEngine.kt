@@ -51,7 +51,7 @@ object FlickEngine {
             PlaybackStaging(appContext).attach(engine.dartExecutor.binaryMessenger)
             registerPlayerChannel(appContext, engine)
             registerTvListeningChannel(appContext, engine)
-            if (BuildConfig.FLAVOR == "full") CarChannel.attach(engine)
+            if (BuildConfig.FLAVOR != "play") CarChannel.attach(engine)
             if (backgroundSync) {
                 NetworkSyncBackground.markBackgroundLaunch()
             }

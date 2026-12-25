@@ -16,9 +16,10 @@
         android:maxSdkVersion="28" />
     <!-- Android 13+ media permission -->
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
-    <!-- All Files Access lives in the `full` flavor manifest only: Google Play
-         rejects it for media apps, so the `play` flavor ships without it and
-         uses MediaStore + SAF + DSD reconciliation instead. -->
+    <!-- All Files Access lives in the `full` flavor manifest, which `canary`
+         reuses: Google Play rejects it for media apps, so the `play` flavor
+         ships without it and uses MediaStore + SAF + DSD reconciliation
+         instead. -->
     <!-- Camera permission for Flick Replay custom poster backgrounds -->
     <uses-permission android:name="android.permission.CAMERA" />
     <!-- Background playback permissions -->
@@ -42,7 +43,7 @@
     <!-- Bluetooth: connected-device / codec awareness (runtime-granted on Android 12+) -->
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <application
-        android:label="Flick"
+        android:label="${appLabel}"
         android:name="${applicationName}"
         android:icon="@mipmap/launcher_icon"
         android:requestLegacyExternalStorage="true"
