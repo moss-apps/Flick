@@ -54,6 +54,9 @@ class _AppInfoSettingsScreenState extends ConsumerState<AppInfoSettingsScreen>
   late final Animation<double> _donationPulseAnimation;
 
   String? _buildFlavor;
+  String? _versionName;
+
+  String get _displayVersion => _versionName ?? kAppVersion;
 
   @override
   void initState() {
@@ -86,14 +89,20 @@ class _AppInfoSettingsScreenState extends ConsumerState<AppInfoSettingsScreen>
   }
 
   Future<void> _loadBuildFlavor() async {
-    final flavor = await BuildInfoService().getBuildFlavor();
-    if (!mounted || flavor == null) return;
-    setState(() => _buildFlavor = flavor);
+    final service = BuildInfoService();
+    final flavor = await service.getBuildFlavor();
+    final versionName = await service.getVersionName();
+    if (!mounted) return;
+    setState(() {
+      if (flavor != null) _buildFlavor = flavor;
+      if (versionName != null) _versionName = versionName;
+    });
   }
 
   String _buildFlavorSubtitle(String flavor) => switch (flavor) {
         'full' => l10n.buildFlavorFull,
         'play' => l10n.buildFlavorPlay,
+        'canary' => l10n.buildFlavorCanary,
         _ => flavor,
       };
 
@@ -158,6 +167,7 @@ class _AppInfoSettingsScreenState extends ConsumerState<AppInfoSettingsScreen>
     UpdateChannel channel,
   ) {
     final isPlay = updateState.isPlayStoreBuild;
+    final isCanary = updateState.isCanaryBuild;
     if (updateState.isChecking) {
       return (
         icon: LucideIcons.refreshCw,
@@ -173,6 +183,8 @@ class _AppInfoSettingsScreenState extends ConsumerState<AppInfoSettingsScreen>
         title: l10n.englishForFilipino.updateAvailable,
         subtitle: isPlay
             ? l10n.openThePlayStoreToInstall
+            : isCanary
+            ? l10n.canaryUpdateSubtitle
             : channel == UpdateChannel.beta
             ? l10n.betaUpdateSubtitle
             : l10n.downloadTheLatestApkFromFlick,
@@ -206,6 +218,8 @@ class _AppInfoSettingsScreenState extends ConsumerState<AppInfoSettingsScreen>
       title: l10n.englishForFilipino.automaticUpdateChecks,
       subtitle: isPlay
           ? l10n.flickScansForPlayStoreUpdates
+          : isCanary
+          ? l10n.flickChecksCanaryChannelFor
           : l10n.flickChecksFlickPlayerSiteFor,
     );
   }
@@ -515,7 +529,7 @@ class _AppInfoSettingsScreenState extends ConsumerState<AppInfoSettingsScreen>
           ),
           const SizedBox(height: 4),
           Text(
-            l10n.version(kAppVersion),
+            l10n.version(_displayVersion),
             style: TextStyle(
               fontFamily: 'GoogleSansFlex',
               fontSize: 14,
@@ -610,7 +624,7 @@ class _AppInfoSettingsScreenState extends ConsumerState<AppInfoSettingsScreen>
             data: Theme.of(context).copyWith(platform: TargetPlatform.iOS),
             child: LicensePage(
               applicationName: l10n.flick,
-              applicationVersion: kAppVersion,
+              applicationVersion: _displayVersion,
               applicationIcon: Padding(
                 padding: const EdgeInsets.all(AppConstants.spacingSm),
                 child: SvgPicture.asset(
@@ -636,7 +650,10 @@ class _AppInfoSettingsScreenState extends ConsumerState<AppInfoSettingsScreen>
     );
   }
 
-  List<Widget> _buildGitHubReleaseActions(AppRelease release) {
+  List<Widget> _buildGitHubReleaseActions(
+    AppRelease release, {
+    bool isCanary = false,
+  }) {
     return [
       const SettingsDivider(),
       NavigationSetting(
@@ -656,10 +673,14 @@ class _AppInfoSettingsScreenState extends ConsumerState<AppInfoSettingsScreen>
       const SettingsDivider(),
       ActionButton(
         icon: LucideIcons.download,
-        title: release.isPrerelease
+        title: isCanary
+            ? l10n.englishForFilipino.downloadCanaryUpdate
+            : release.isPrerelease
             ? l10n.englishForFilipino.downloadBetaUpdate
             : l10n.englishForFilipino.downloadUpdate,
-        subtitle: release.isPrerelease
+        subtitle: isCanary
+            ? l10n.getCanaryUpdate
+            : release.isPrerelease
             ? l10n.getBetaUpdate
             : l10n.getTheLatestApkFromFlick,
         onTap: () => openSettingsExternalLink(context, release.downloadUrl),
@@ -673,7 +694,9 @@ class _AppInfoSettingsScreenState extends ConsumerState<AppInfoSettingsScreen>
     final appPreferences = ref.watch(appPreferencesProvider);
     final updateChannel = appPreferences.updateChannel;
     final availableReleases = <AppRelease>[
-      if (!updateState.isPlayStoreBuild) ...[
+      if (updateState.isCanaryBuild) ...[
+        if (updateState.canaryRelease != null) updateState.canaryRelease!,
+      ] else if (!updateState.isPlayStoreBuild) ...[
         if (updateChannel.includesStable &&
             updateState.stableRelease != null)
           updateState.stableRelease!,
@@ -707,7 +730,10 @@ class _AppInfoSettingsScreenState extends ConsumerState<AppInfoSettingsScreen>
               _buildUpdateStatusTile(updateState, updateChannel),
               if (availableReleases.isNotEmpty)
                 for (final release in availableReleases)
-                  ..._buildGitHubReleaseActions(release)
+                  ..._buildGitHubReleaseActions(
+                    release,
+                    isCanary: updateState.isCanaryBuild,
+                  )
               else if (updateState.updateAvailable &&
                   updateState.isPlayStoreBuild) ...[
                 const SettingsDivider(),
@@ -727,7 +753,7 @@ class _AppInfoSettingsScreenState extends ConsumerState<AppInfoSettingsScreen>
               ],
             ],
           ),
-          if (!updateState.isPlayStoreBuild) ...[
+          if (!updateState.isPlayStoreBuild && !updateState.isCanaryBuild) ...[
             const SizedBox(height: AppConstants.spacingLg),
             SettingsSectionHeader(
               l10n.englishForFilipino.updateChannel,
@@ -774,7 +800,7 @@ class _AppInfoSettingsScreenState extends ConsumerState<AppInfoSettingsScreen>
               NavigationSetting(
                 icon: LucideIcons.info,
                 title: l10n.englishForFilipino.aboutFlickPlayer,
-                subtitle: l10n.version(kAppVersion),
+                subtitle: l10n.version(_displayVersion),
                 onTap: _showAboutBottomSheet,
               ),
               if (_buildFlavor != null) ...[

@@ -68,6 +68,7 @@ class _MenuScreenState extends ConsumerState<MenuScreen>
   bool _isHistoryLoading = true;
   bool _showStableUpdateNotice = true;
   bool _showBetaUpdateNotice = true;
+  bool _showCanaryUpdateNotice = true;
   bool _pendingEngineRestart = false;
   Color? _heroDominantColor;
   // The native review keeps general home copy English, with explicit Filipino
@@ -249,7 +250,10 @@ class _MenuScreenState extends ConsumerState<MenuScreen>
     }
   }
 
-  Future<void> _openReleaseDownload(String downloadUrl) async {
+  Future<void> _openReleaseDownload(
+    String downloadUrl, {
+    String? fallbackUrl,
+  }) async {
     try {
       var launched = await launchUrl(
         Uri.parse(downloadUrl),
@@ -257,7 +261,7 @@ class _MenuScreenState extends ConsumerState<MenuScreen>
       );
       if (!launched) {
         launched = await launchUrl(
-          Uri.parse(UpdateCheckNotifier.flickWebsiteDownloadUrl),
+          Uri.parse(fallbackUrl ?? UpdateCheckNotifier.flickWebsiteDownloadUrl),
           mode: LaunchMode.externalApplication,
         );
       }
@@ -683,16 +687,22 @@ class _MenuScreenState extends ConsumerState<MenuScreen>
     final updateState = ref.watch(updateCheckProvider);
     final enginePreferenceAsync = ref.watch(audioEnginePreferenceProvider);
     final updateChannel = appPreferences.updateChannel;
-    final stableRelease = updateState.isPlayStoreBuild
+    final isCanary = updateState.isCanaryBuild;
+    final canaryRelease = isCanary ? updateState.canaryRelease : null;
+    final stableRelease = updateState.isPlayStoreBuild || isCanary
         ? null
         : updateState.stableRelease;
+    final showCanaryUpdateNotice =
+        canaryRelease != null && _showCanaryUpdateNotice;
     final showStableUpdateNotice =
+        !isCanary &&
         updateChannel.includesStable &&
         (updateState.isPlayStoreBuild
             ? updateState.updateAvailable
             : stableRelease != null) &&
         _showStableUpdateNotice;
     final showBetaUpdateNotice =
+        !isCanary &&
         !updateState.isPlayStoreBuild &&
         updateChannel.includesBeta &&
         updateState.betaRelease != null &&
@@ -812,6 +822,45 @@ class _MenuScreenState extends ConsumerState<MenuScreen>
                             AppConstants.spacingMd,
                           ),
                           child: const EngineRestartNotice(),
+                        ),
+                      ),
+                    ),
+                  if (showCanaryUpdateNotice)
+                    SliverToBoxAdapter(
+                      child: AnimatedSize(
+                        duration: AppConstants.animationNormal,
+                        curve: Curves.easeInOut,
+                        alignment: Alignment.topCenter,
+                        child: FadeTransition(
+                          opacity: _updateNoticeFade,
+                          child: SlideTransition(
+                            position: _updateNoticeSlide,
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(
+                                AppConstants.spacingLg,
+                                0,
+                                AppConstants.spacingLg,
+                                AppConstants.spacingMd,
+                              ),
+                              child: _buildUpdateNotice(
+                                context,
+                                isBeta: true,
+                                title: l10n.canaryUpdateAvailable,
+                                message: l10n.canaryUpdateSubtitle,
+                                actionLabel: l10n.downloadCanaryUpdate,
+                                onAction: () => _openReleaseDownload(
+                                  canaryRelease.downloadUrl,
+                                  fallbackUrl: canaryRelease.releaseUrl,
+                                ),
+                                onDismiss: () => setState(
+                                  () => _showCanaryUpdateNotice = false,
+                                ),
+                                onUndo: () => setState(
+                                  () => _showCanaryUpdateNotice = true,
+                                ),
+                              ),
+                            ),
+                          ),
                         ),
                       ),
                     ),

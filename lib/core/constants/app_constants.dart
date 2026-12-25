@@ -1,9 +1,9 @@
 /// Current marketing version of the app (matches the `version` field in
 /// `pubspec.yaml`). Bump in lockstep with each release.
-const String kAppVersion = '0.24.0-beta.1';
-const String kAppBuild = '35';
+const String kAppVersion = '0.25.0-beta.1';
+const String kAppBuild = '37';
 
-/// Human-friendly version label, e.g. `0.24.0-beta.1 (build 35)`.
+/// Human-friendly version label, e.g. `0.25.0-beta.1 (build 37)`.
 const String kAppVersionLabel = '$kAppVersion (build $kAppBuild)';
 
 /// App-wide constants for Flick Player.
