@@ -1337,6 +1337,7 @@ class SongRepository {
       year: entity.year,
       genre: entity.genre,
       filePath: entity.filePath,
+      mediaStoreUri: entity.mediaStoreUri,
       folderUri: entity.folderUri,
       relativeFolderPath: entity.relativeFolderPath,
       dateAdded: entity.dateAdded,

@@ -110,6 +110,21 @@ void main() {
     return (dir, isar, SongRepository(isar: isar));
   }
 
+  test('repository maps mediaStoreUri into the playback model', () async {
+    final (_, _, repository) = await openRepository();
+    const mediaStoreUri = 'content://media/external/audio/media/42';
+    await repository.upsertSongs([
+      entity('/music/fallback.flac')
+        ..id = 4242
+        ..mediaStoreUri = mediaStoreUri,
+    ]);
+
+    final song = await repository.getSongById('4242');
+
+    expect(song, isNotNull);
+    expect(song!.mediaStoreUri, mediaStoreUri);
+  }, skip: library == null ? 'Isar native test library unavailable' : false);
+
   test(
     'bulk upsert preserves IDs, CUE offsets, edits and collapses duplicates',
     () async {
