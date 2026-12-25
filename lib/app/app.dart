@@ -59,6 +59,7 @@ import 'package:flick/models/song.dart';
 import 'package:flick/services/library_scanner_service.dart';
 import 'package:flick/services/music_folder_service.dart';
 import 'package:flick/services/offline_download_manager.dart';
+import 'package:flick/services/permission_service.dart';
 import 'package:flick/services/player_service.dart';
 import 'package:flick/services/scanner/extraction_scheduler.dart';
 import 'package:flick/services/app_preferences_service.dart';
@@ -316,6 +317,9 @@ class _MainShellState extends ConsumerState<MainShell>
     _playerService.networkPlaybackErrorNotifier.addListener(
       _handleNetworkPlaybackError,
     );
+    _playerService.playbackSourceErrorNotifier.addListener(
+      _handlePlaybackSourceError,
+    );
 
     ref.listenManual<NavBarConfig>(navBarConfigProvider, (previous, next) {
       if (previous == null || !mounted) return;
@@ -493,6 +497,32 @@ class _MainShellState extends ConsumerState<MainShell>
     );
   }
 
+  void _handlePlaybackSourceError() {
+    final failure = _playerService.playbackSourceErrorNotifier.value;
+    if (failure == null || !mounted) return;
+    _playerService.playbackSourceErrorNotifier.value = null;
+    ScaffoldMessenger.of(context).showFlickSnackBar(
+      SnackBar(
+        content: Text(l10n.scanIssuePermission),
+        duration: const Duration(seconds: 10),
+        action: SnackBarAction(
+          label: l10n.settings,
+          onPressed: () => unawaited(_openPlaybackSourceSettings()),
+        ),
+      ),
+      id: 'playback-source-access',
+    );
+  }
+
+  Future<void> _openPlaybackSourceSettings() async {
+    final permissions = PermissionService();
+    if (await permissions.isAllFilesAccessSupported() &&
+        !await permissions.hasAllFilesAccess()) {
+      if (await permissions.openAllFilesAccessSettings()) return;
+    }
+    await permissions.openSystemSettings();
+  }
+
   void _handleStreakPopup() {
     final streak = _playerService.streakPopupNotifier.value;
     if (streak == null || streak < 1 || !mounted) return;
@@ -604,6 +634,9 @@ class _MainShellState extends ConsumerState<MainShell>
     _playerService.streakPopupNotifier.removeListener(_handleStreakPopup);
     _playerService.networkPlaybackErrorNotifier.removeListener(
       _handleNetworkPlaybackError,
+    );
+    _playerService.playbackSourceErrorNotifier.removeListener(
+      _handlePlaybackSourceError,
     );
     WidgetsBinding.instance.removeObserver(this);
     _navBarVisibilitySubscription.close();

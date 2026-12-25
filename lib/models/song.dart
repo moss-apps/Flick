@@ -93,6 +93,10 @@ class Song {
   /// File path on device
   final String? filePath;
 
+  /// MediaStore content URI recorded when this song was indexed from
+  /// MediaStore. Used as a fallback when Android denies raw-path access.
+  final String? mediaStoreUri;
+
   /// URI of the folder containing this song
   final String? folderUri;
 
@@ -161,6 +165,7 @@ class Song {
     this.year,
     this.genre,
     this.filePath,
+    this.mediaStoreUri,
     this.folderUri,
     this.relativeFolderPath,
     this.dateAdded,
@@ -313,6 +318,7 @@ class Song {
     int? year,
     String? genre,
     String? filePath,
+    String? mediaStoreUri,
     String? folderUri,
     String? relativeFolderPath,
     DateTime? dateAdded,
@@ -362,6 +368,7 @@ class Song {
       year: year ?? this.year,
       genre: genre ?? this.genre,
       filePath: filePath ?? this.filePath,
+      mediaStoreUri: mediaStoreUri ?? this.mediaStoreUri,
       folderUri: folderUri ?? this.folderUri,
       relativeFolderPath: relativeFolderPath ?? this.relativeFolderPath,
       dateAdded: dateAdded ?? this.dateAdded,

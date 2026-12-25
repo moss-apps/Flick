@@ -190,6 +190,17 @@ class PermissionService {
     }
   }
 
+  /// Opens this app's system settings page so the user can restore media or
+  /// folder access without reinstalling the app.
+  Future<bool> openSystemSettings() async {
+    if (!Platform.isAndroid) return false;
+    try {
+      return await openAppSettings();
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<bool> isBatteryNoticeDismissed() async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getBool(_batteryNoticeDismissedKey) ?? false;

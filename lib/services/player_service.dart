@@ -24,6 +24,7 @@ import 'package:flick/services/bluetooth_service.dart';
 import 'package:flick/services/audio_engine_manager.dart';
 import 'package:flick/services/audio_session_manager.dart';
 import 'package:flick/services/song_engine_routing.dart';
+import 'package:flick/services/local_playback_source_resolver.dart';
 import 'package:flick/services/playback_source.dart';
 import 'package:flick/services/equalizer_service.dart';
 import 'package:flick/services/android_audio_processing_service.dart';
@@ -620,10 +621,12 @@ class PlayerService {
     experimentalDsdAutoPlayNotice = null;
   }
 
-  PlayerService._internal()
+  PlayerService._internal({LocalPlaybackSourceResolver? playbackSourceResolver})
     : _uac2Service = Uac2Service.instance,
       _appRouterService = AppRouterService.instance,
       _rustAudioService = RustAudioService(),
+      _playbackSourceResolver =
+          playbackSourceResolver ?? LocalPlaybackSourceResolver.instance,
       _audioSessionActivationOverride = null,
       _interruptionResumerOverride = null,
       _testDirectUsb = false {
@@ -650,9 +653,18 @@ class PlayerService {
     Future<bool> Function(bool active)? audioSessionActivation,
     Future<void> Function()? interruptionResumer,
     bool directUsb = false,
+    LocalPlaybackSourceResolver? playbackSourceResolver,
   }) : _uac2Service = uac2Service,
        _appRouterService = appRouterService ?? AppRouterService.instance,
        _rustAudioService = rustAudioService ?? RustAudioService(),
+       // Unit tests use synthetic song paths. Keep them independent of the
+       // host filesystem unless a test explicitly injects a resolver.
+       _playbackSourceResolver =
+           playbackSourceResolver ??
+           LocalPlaybackSourceResolver(
+             probe: (_) async => LocalPlaybackSourceStatus.readable,
+             isAndroid: false,
+           ),
        _audioSessionActivationOverride = audioSessionActivation,
        _interruptionResumerOverride = interruptionResumer,
        _testDirectUsb = directUsb {
@@ -688,6 +700,7 @@ class PlayerService {
   final SongRepository _songRepository = SongRepository();
   final PlaylistService _playlistService = PlaylistService();
   final RustAudioService _rustAudioService;
+  final LocalPlaybackSourceResolver _playbackSourceResolver;
   final Future<bool> Function(bool active)? _audioSessionActivationOverride;
   final Future<void> Function()? _interruptionResumerOverride;
   final bool _testDirectUsb;
@@ -900,6 +913,8 @@ class PlayerService {
   final ValueNotifier<String?> networkPlaybackErrorNotifier = ValueNotifier(
     null,
   );
+  final ValueNotifier<PlaybackSourceAccessException?>
+  playbackSourceErrorNotifier = ValueNotifier(null);
   // ponytail: monotonically increasing token; only the most-recent network
   // play request is allowed to clear the loading flag. Upgrade path: a per-
   // song Set<int> if multiple concurrent network loads ever need tracking.
@@ -5742,7 +5757,9 @@ class PlayerService {
       final end = (start + batchSize).clamp(0, _playlist.length);
       final batch = _playlist.sublist(start, end);
       final resolvedBatch = await Future.wait(
-        batch.map(_buildAudioSourceForSong),
+        batch.map(
+          (song) => _buildAudioSourceForSong(song, probeLocalAccess: false),
+        ),
       );
       sources.addAll(resolvedBatch);
     }
@@ -5754,12 +5771,25 @@ class PlayerService {
     return _audioSourceSequence!;
   }
 
-  Future<just_audio.AudioSource> _buildAudioSourceForSong(Song song) async {
-    if (song.filePath == null) {
+  Future<just_audio.AudioSource> _buildAudioSourceForSong(
+    Song song, {
+    bool probeLocalAccess = true,
+  }) async {
+    if (song.filePath == null && song.mediaStoreUri == null) {
       return just_audio.AudioSource.uri(Uri.parse(''));
     }
 
-    final streamSource = _streamSourceForSong(song);
+    // Playlist construction must not fail because one non-current row is
+    // temporarily unreadable. The strict preflight runs before playback of the
+    // selected track; here an unresolved row keeps its stored URI so ExoPlayer
+    // can play it if the path's storage grant is only missing for direct paths.
+    String? resolvedSource;
+    if (!song.isNetworkSource) {
+      resolvedSource = probeLocalAccess
+          ? await _tryAccessibleLocalSource(song)
+          : _preferredLocalSourceWithoutProbe(song);
+    }
+    final streamSource = _streamSourceForSong(song, sourcePath: resolvedSource);
     if (streamSource != null) {
       // Clipping is folded into the virtual WAV layout; ClippingAudioSource
       // cannot wrap a StreamAudioSource (it requires a UriAudioSource).
@@ -5791,9 +5821,30 @@ class PlayerService {
 
     // ClippingAudioSource requires a URI. A clipped authenticated track uses
     // the original cached file rather than handing ExoPlayer credentials.
-    final path = await _resolvePreparedPlaybackPath(song);
+    final path = await _resolvePreparedPlaybackPath(
+      song,
+      resolvedSource: resolvedSource ?? song.filePath ?? song.mediaStoreUri,
+    );
     final uri = path == null || path.isEmpty ? Uri() : _toPlaybackUri(path);
     return clipPlaybackSource(song, just_audio.AudioSource.uri(uri));
+  }
+
+  /// Cheap source choice for non-current playlist rows. A MediaStore URI is
+  /// handed directly to ExoPlayer (no probe/staging) when no WAV streaming is
+  /// needed; WAV-streamed formats keep the raw path to avoid staging on every
+  /// advance. The selected track is still strictly checked before playback.
+  String? _preferredLocalSourceWithoutProbe(Song song) {
+    final filePath = song.filePath?.trim();
+    final mediaStoreUri = song.mediaStoreUri?.trim();
+    final hasMediaStoreUri =
+        mediaStoreUri != null && mediaStoreUri.startsWith('content://');
+    if (hasMediaStoreUri && !_shouldConvertToWav(song)) {
+      return mediaStoreUri;
+    }
+    if (filePath != null && filePath.isNotEmpty) return filePath;
+    return mediaStoreUri == null || mediaStoreUri.isEmpty
+        ? null
+        : mediaStoreUri;
   }
 
   /// Decodes ALAC/M4A/AIFF through the Rust engine without writing a WAV.
@@ -5801,11 +5852,14 @@ class PlayerService {
   /// Everything else keeps the existing direct-URI path: only formats that
   /// previously forced an eager `wav_cache` conversion are streamed, so
   /// external handoffs and unsupported content URIs are untouched.
-  just_audio.AudioSource? _streamSourceForSong(Song song) {
+  just_audio.AudioSource? _streamSourceForSong(
+    Song song, {
+    String? sourcePath,
+  }) {
     if (kIsWeb || song.isNetworkSource || !_shouldConvertToWav(song)) {
       return null;
     }
-    final filePath = song.filePath;
+    final filePath = sourcePath ?? song.filePath;
     if (filePath == null || filePath.isEmpty) return null;
     final startOffsetMs = song.startOffsetMs;
     return WavStreamAudioSource(
@@ -5823,7 +5877,10 @@ class PlayerService {
 
   Future<void> _insertIntoAudioSequence(int playlistIndex, Song song) async {
     if (_usingRustBackend || _audioSourceSequence == null) return;
-    final source = await _buildAudioSourceForSong(song);
+    final source = await _buildAudioSourceForSong(
+      song,
+      probeLocalAccess: false,
+    );
     _audioSourceSequence!.insert(playlistIndex, source);
   }
 
@@ -5834,21 +5891,25 @@ class PlayerService {
     }
   }
 
-  Future<String?> _resolvePreparedPlaybackPath(Song song) async {
+  Future<String?> _resolvePreparedPlaybackPath(
+    Song song, {
+    String? resolvedSource,
+  }) async {
     final filePath = song.filePath;
-    if (filePath == null || filePath.isEmpty) {
-      return null;
-    }
-
     if (song.isNetworkSource) {
+      if (filePath == null || filePath.isEmpty) return null;
       // Network songs always play from the local network cache: a cache hit
       // is instant (gapless/crossfade handoff), a miss downloads first.
       return RemoteSourceService.instance.ensureLocal(song);
     }
 
-    final sourceKey = filePath;
-    var resolvedPath = filePath;
-    final parsed = Uri.tryParse(filePath);
+    final selectedSource =
+        resolvedSource ?? await _requireAccessibleLocalSource(song);
+    if (selectedSource.isEmpty) return null;
+
+    final sourceKey = selectedSource;
+    var resolvedPath = selectedSource;
+    final parsed = Uri.tryParse(selectedSource);
     final isAndroidContentUri =
         !kIsWeb &&
         defaultTargetPlatform == TargetPlatform.android &&
@@ -5866,7 +5927,7 @@ class PlayerService {
 
     if (isAndroidContentUri && _shouldStageContentUriForPlayback(song)) {
       final stagedPath = await _stageContentUriForPlayback(
-        filePath,
+        selectedSource,
         extensionHint: _preferredExtension(song),
       );
       _debugLog('[WAV-conv] staged: ${stagedPath ?? "null"}');
@@ -6082,7 +6143,12 @@ class PlayerService {
         '[Playback] Rust source unavailable: "${song.title}" content URI '
         'could not be staged (SAF access missing?)',
       );
-      return null;
+      throw PlaybackSourceAccessException(
+        songId: song.id,
+        title: song.title,
+        status: LocalPlaybackSourceStatus.unavailable,
+        diagnostic: 'content URI staging failed',
+      );
     }
 
     if (uri.scheme.isEmpty) {
@@ -6092,8 +6158,32 @@ class PlayerService {
     return null;
   }
 
+  Future<String> _requireAccessibleLocalSource(Song song) async {
+    final resolution = await _playbackSourceResolver.resolve(song);
+    final source = resolution.source;
+    if (source != null) return source;
+    throw PlaybackSourceAccessException(
+      songId: song.id,
+      title: song.title,
+      status: resolution.failureReason,
+      diagnostic: resolution.diagnostic,
+    );
+  }
+
+  Future<String?> _tryAccessibleLocalSource(Song song) async {
+    try {
+      return (await _playbackSourceResolver.resolve(song)).source;
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<void> _prepareImmediatePlaybackAsset(Song song) async {
-    if (!_usingRustBackend && _streamSourceForSong(song) != null) {
+    final localSource = song.isNetworkSource
+        ? null
+        : await _requireAccessibleLocalSource(song);
+    if (!_usingRustBackend &&
+        _streamSourceForSong(song, sourcePath: localSource) != null) {
       // The just_audio stream source stages/decodes lazily; pre-converting
       // here would write the WAV that source exists to avoid.
       return;
@@ -6103,7 +6193,7 @@ class PlayerService {
       return;
     }
 
-    await _resolvePreparedPlaybackPath(song);
+    await _resolvePreparedPlaybackPath(song, resolvedSource: localSource);
   }
 
   RustAudioEngine _createRustEngine(AudioEngineType playbackMode) {
@@ -7282,7 +7372,7 @@ class PlayerService {
     Future<void> Function() start,
   ) async {
     await _requireLocalPlayback();
-    if (song.filePath == null) {
+    if (song.filePath == null && song.mediaStoreUri == null) {
       throw StateError('The track has no audio source');
     }
     final preparation = await _notificationService.beginCarPlayback(song.title);
@@ -7393,7 +7483,7 @@ class PlayerService {
         if (handled) return;
       }
 
-      if (song.filePath != null) {
+      if (song.filePath != null || song.mediaStoreUri != null) {
         await _prepareImmediatePlaybackAsset(song);
         // Route changes are already pushed into the session manager via the
         // device listener initialized in initAudio(). Re-querying the platform
@@ -7442,6 +7532,11 @@ class PlayerService {
         if (propagateErrors) rethrow;
         return;
       }
+      if (e is PlaybackSourceAccessException) {
+        _reportPlaybackSourceFailure(e);
+        if (propagateErrors) rethrow;
+        return;
+      }
       final recovered = await _handleDirectUsbStartupRefusal(
         e,
         song: song,
@@ -7485,6 +7580,18 @@ class PlayerService {
     // Reset so repeated attempts with the same failure still notify the UI.
     networkPlaybackErrorNotifier.value = null;
     networkPlaybackErrorNotifier.value = '${failure.message} ($failure)';
+  }
+
+  void _reportPlaybackSourceFailure(PlaybackSourceAccessException failure) {
+    const tag = '[PlaybackSource]';
+    final diagnostic =
+        '$tag result=failed songId=${failure.songId} '
+        'status=${failure.status.name} attempts=${failure.diagnostic}';
+    AppLog.instance.add(diagnostic);
+    _debugLog(diagnostic);
+    // Reset so repeated attempts on the same blocked track still notify the UI.
+    playbackSourceErrorNotifier.value = null;
+    playbackSourceErrorNotifier.value = failure;
   }
 
   Future<void> _playSongAtCurrentIndex({bool propagateErrors = false}) async {
@@ -7877,9 +7984,20 @@ class PlayerService {
     await _ensurePhysicalOutputVolumeBeforePlayback();
 
     final song = currentSongNotifier.value ?? _songAtCurrentIndex();
-    if (song == null || song.filePath == null || !requestIsCurrent()) {
+    if (song == null ||
+        (song.filePath == null && song.mediaStoreUri == null) ||
+        !requestIsCurrent()) {
       return false;
     }
+    if (!song.isNetworkSource) {
+      try {
+        await _requireAccessibleLocalSource(song);
+      } on PlaybackSourceAccessException catch (failure) {
+        _reportPlaybackSourceFailure(failure);
+        return false;
+      }
+    }
+    if (!requestIsCurrent()) return false;
 
     _debugLog('[Playback] resume() called');
     // Use the cached route selection maintained by the session manager's device
@@ -8808,7 +8926,9 @@ class PlayerService {
     try {
       final newSources = <just_audio.AudioSource>[];
       for (final song in _playlist) {
-        newSources.add(await _buildAudioSourceForSong(song));
+        newSources.add(
+          await _buildAudioSourceForSong(song, probeLocalAccess: false),
+        );
       }
 
       await _runWithSuppressedSequenceStateUpdates(() async {
