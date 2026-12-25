@@ -596,6 +596,54 @@ class MainActivity: FlutterActivity() {
                         result.error("INVALID_ARGUMENT", "URI is required", null)
                     }
                 }
+                "probePlaybackSource" -> {
+                    val uri = call.argument<String>("uri")
+                    if (uri != null) {
+                        mainScope.launch {
+                            result.success(
+                                withContext(Dispatchers.IO) { probePlaybackSource(uri) }
+                            )
+                        }
+                    } else {
+                        result.error("INVALID_ARGUMENT", "URI is required", null)
+                    }
+                }
+                "resolveMediaStoreAudioUri" -> {
+                    val path = call.argument<String>("path")
+                    if (path != null) {
+                        mainScope.launch {
+                            result.success(
+                                withContext(Dispatchers.IO) { resolveMediaStoreAudioUri(path) }
+                            )
+                        }
+                    } else {
+                        result.error("INVALID_ARGUMENT", "Path is required", null)
+                    }
+                }
+                "resolveSafDocumentUri" -> {
+                    val folderUri = call.argument<String>("folderUri")
+                    val relativeFolderPath = call.argument<String>("relativeFolderPath")
+                    val fileName = call.argument<String>("fileName")
+                    if (folderUri != null && relativeFolderPath != null && fileName != null) {
+                        mainScope.launch {
+                            result.success(
+                                withContext(Dispatchers.IO) {
+                                    resolveSafDocumentUri(
+                                        folderUri,
+                                        relativeFolderPath,
+                                        fileName,
+                                    )
+                                }
+                            )
+                        }
+                    } else {
+                        result.error(
+                            "INVALID_ARGUMENT",
+                            "folderUri, relativeFolderPath and fileName are required",
+                            null,
+                        )
+                    }
+                }
                 "getAndroidSdkInt" -> {
                     result.success(Build.VERSION.SDK_INT)
                 }
@@ -1870,6 +1918,178 @@ class MainActivity: FlutterActivity() {
 
     private fun resolveTreeUriToPath(uriString: String): String? {
         return resolveStorageInfo(uriString)["fsPath"] as? String
+    }
+
+    // Actually opens the source so callers learn whether playback can read it,
+    // rather than trusting File.exists()/canRead() or a stale content grant.
+    private fun probePlaybackSource(source: String): String {
+        return try {
+            // Raw paths may contain '#' or '?'; parsing them as URIs would
+            // truncate the filename. Only treat explicit schemes as URIs.
+            val uri = if (source.startsWith("content://") ||
+                source.startsWith("file://")
+            ) {
+                Uri.parse(source)
+            } else {
+                null
+            }
+            when (uri?.scheme) {
+                "content" -> {
+                    val descriptor = contentResolver.openAssetFileDescriptor(uri, "r")
+                    if (descriptor == null) {
+                        "notFound"
+                    } else {
+                        descriptor.close()
+                        "readable"
+                    }
+                }
+                "file" -> probePlaybackFile(File(uri.path ?: return "notFound"))
+                null -> probePlaybackFile(File(source))
+                else -> "unavailable"
+            }
+        } catch (e: Exception) {
+            when {
+                isPlaybackAccessDenied(e) -> "permissionDenied"
+                e is java.io.FileNotFoundException -> "notFound"
+                else -> {
+                    Log.w("MainActivity", "[PlaybackSource] probe failed for '$source': ${e.message}")
+                    "unavailable"
+                }
+            }
+        }
+    }
+
+    private fun probePlaybackFile(file: File): String {
+        return try {
+            if (!file.exists()) return "notFound"
+            FileInputStream(file).use { it.read() }
+            "readable"
+        } catch (e: Exception) {
+            when {
+                isPlaybackAccessDenied(e) -> "permissionDenied"
+                e is java.io.FileNotFoundException -> "notFound"
+                else -> "unavailable"
+            }
+        }
+    }
+
+    private fun isPlaybackAccessDenied(error: Throwable): Boolean {
+        if (error is SecurityException) return true
+        val message = error.message ?: return false
+        return message.contains("EACCES", ignoreCase = true) ||
+            message.contains("Permission denied", ignoreCase = true) ||
+            message.contains("Operation not permitted", ignoreCase = true)
+    }
+
+    // MediaStore keeps its content URI valid even when the raw FUSE path is
+    // temporarily denied. Match the exact DATA path so another volume's copy is
+    // never substituted.
+    private fun resolveMediaStoreAudioUri(rawPath: String): String? {
+        val collection = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
+        } else {
+            MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
+        }
+        return try {
+            val projection = arrayOf(MediaStore.Audio.Media._ID)
+            val selection = "${MediaStore.Audio.Media.DATA} = ?"
+            contentResolver.query(
+                collection,
+                projection,
+                selection,
+                arrayOf(rawPath),
+                null,
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val id = cursor.getLong(0)
+                    return ContentUris.withAppendedId(collection, id).toString()
+                }
+            }
+            null
+        } catch (e: Exception) {
+            Log.w("MainActivity", "[PlaybackSource] MediaStore lookup failed: ${e.message}")
+            null
+        }
+    }
+
+    // Resolve the file through the persisted SAF folder grant. Relative path
+    // segments are walked one directory at a time; invalid/traversal segments
+    // fail closed without querying outside the granted tree.
+    private fun resolveSafDocumentUri(
+        folderUri: String,
+        relativeFolderPath: String,
+        fileName: String,
+    ): String? {
+        if (fileName.isEmpty() || fileName.contains('/') || fileName.contains('\\') ||
+            fileName == "." || fileName == ".."
+        ) {
+            return null
+        }
+        val normalizedPath = relativeFolderPath.replace('\\', '/')
+        val segments = normalizedPath.split('/')
+            .filter { it.isNotEmpty() && it != "." }
+        if (segments.any { it == ".." }) return null
+        return try {
+            val treeUri = Uri.parse(folderUri)
+            if (treeUri.scheme != "content") return null
+            val rootId = DocumentsContract.getTreeDocumentId(treeUri)
+            var parentId = rootId
+            for (segment in segments) {
+                parentId = findSafChildDocumentId(
+                    treeUri,
+                    parentId,
+                    segment,
+                    directoriesOnly = true,
+                ) ?: return null
+            }
+            val fileId = findSafChildDocumentId(
+                treeUri,
+                parentId,
+                fileName,
+                directoriesOnly = false,
+            ) ?: return null
+            DocumentsContract.buildDocumentUriUsingTree(treeUri, fileId).toString()
+        } catch (e: Exception) {
+            Log.w("MainActivity", "[PlaybackSource] SAF lookup failed: ${e.message}")
+            null
+        }
+    }
+
+    private fun findSafChildDocumentId(
+        treeUri: Uri,
+        parentDocumentId: String,
+        displayName: String,
+        directoriesOnly: Boolean,
+    ): String? {
+        val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(
+            treeUri,
+            parentDocumentId,
+        )
+        val projection = arrayOf(
+            DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+            DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+            DocumentsContract.Document.COLUMN_MIME_TYPE,
+        )
+        contentResolver.query(childrenUri, projection, null, null, null)?.use { cursor ->
+            val idIdx = cursor.getColumnIndexOrThrow(
+                DocumentsContract.Document.COLUMN_DOCUMENT_ID
+            )
+            val nameIdx = cursor.getColumnIndexOrThrow(
+                DocumentsContract.Document.COLUMN_DISPLAY_NAME
+            )
+            val mimeIdx = cursor.getColumnIndexOrThrow(
+                DocumentsContract.Document.COLUMN_MIME_TYPE
+            )
+            while (cursor.moveToNext()) {
+                if (cursor.getString(nameIdx) != displayName) continue
+                val isDirectory = cursor.getString(mimeIdx) ==
+                    DocumentsContract.Document.MIME_TYPE_DIR
+                if (isDirectory == directoriesOnly) {
+                    return cursor.getString(idIdx)
+                }
+            }
+        }
+        return null
     }
 
     // Single source of truth for filesystem path + MediaStore-volume routing, including
