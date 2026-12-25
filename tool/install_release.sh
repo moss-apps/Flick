@@ -7,16 +7,17 @@
 set -Eeuo pipefail
 
 if [[ $# -lt 1 || $# -gt 2 ]]; then
-  echo "Usage: $0 <device-serial> [full|play]" >&2
+  echo "Usage: $0 <device-serial> [full|play|canary]" >&2
   exit 2
 fi
 
 serial="$1"
 flavor="${2:-full}"
 case "$flavor" in
-  full|play) ;;
+  full|play) expected_package="com.mossapps.flick" ;;
+  canary) expected_package="com.mossapps.flick.canary" ;;
   *)
-    echo "Unsupported flavor: $flavor (expected full or play)" >&2
+    echo "Unsupported flavor: $flavor (expected full, play, or canary)" >&2
     exit 2
     ;;
 esac
@@ -129,9 +130,9 @@ fi
 package_name="$(sed -n "s/^package: name='\([^']*\)'.*/\1/p" <<< "$badging" | head -n 1)"
 version_code="$(sed -n "s/^package: .*versionCode='\([0-9][0-9]*\)'.*/\1/p" <<< "$badging" | head -n 1)"
 version_name="$(sed -n "s/^package: .*versionName='\([^']*\)'.*/\1/p" <<< "$badging" | head -n 1)"
-if [[ "$package_name" != "com.mossapps.flick" ]]; then
+if [[ "$package_name" != "$expected_package" ]]; then
   diagnostics+=("package=${package_name:-unreadable}")
-  preserve_failure "APK package is not com.mossapps.flick; no installation was attempted."
+  preserve_failure "APK package is not $expected_package; no installation was attempted."
 fi
 if [[ ! "$version_code" =~ ^[0-9]+$ ]]; then
   preserve_failure "APK versionCode is unreadable; no installation was attempted."
@@ -154,7 +155,7 @@ if [[ -n "$abilist" && ",$abilist," != *",arm64-v8a,"* ]]; then
   preserve_failure "Device $serial does not report arm64-v8a support."
 fi
 
-installed="$("$adb_bin" -s "$serial" shell dumpsys package com.mossapps.flick 2>/dev/null | tr -d '\r' || true)"
+installed="$("$adb_bin" -s "$serial" shell dumpsys package "$expected_package" 2>/dev/null | tr -d '\r' || true)"
 installed_code="$(sed -n 's/.*versionCode=\([0-9][0-9]*\).*/\1/p' <<< "$installed" | head -n 1)"
 if [[ -n "$installed_code" && "$installed_code" =~ ^[0-9]+$ ]] &&
   (( 10#$version_code < 10#$installed_code )); then
