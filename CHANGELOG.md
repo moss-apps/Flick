@@ -1,36 +1,132 @@
 # Changelog
 
-## Unreleased
+## 0.25.0-beta.1 (2026-12-26)
 
-### Issue #451
-
-- **Lyrics on the player** — long-press the active album artwork in portrait or landscape to open the existing lyrics panel. The configurable Lyrics action remains available.
-- **Startup tab** — Settings → Interface → Bottom Bar now offers Automatic or any enabled tab as the cold-start destination.
-- **Visibility controls** — the existing Library Glance Card and Floating Island toggles remain, and album tiles gain an on/off preference for the bottom-right completeness badge.
-- **Release-year sorting** — Albums and the Songs album view can sort newest first by release year, with unknown years last.
-- **More lyrics sources** — the online lyrics sheet adds Better Lyrics, KuGou, and QQ Music as explicit sources. Better Lyrics TTML and QQ Music QRC word timings are normalized into Flick’s synced lyrics, and KuGou LRC is preserved line-for-line. Auto remains LRCLIB → lyrics.ovh.
-
-### Library
-
-- **Multi-artist support** — collaborations appear under each credited artist in the Artists tab, Search, and Android Auto. Flick recognises repeated artist tags and splits single credits on semicolons by default. Enable commas, `feat.`/`ft.`, `&`, `/`, `+`, or custom separators under Settings → Library → Metadata → Multi-artist support, where you can also protect names such as `Tyler, The Creator`. Existing credits regroup without a rescan or changes to your music files.
-- **Subsonic/Navidrome sync** — album titles and artists are read from server album metadata (`name`/`artist`), fixing Navidrome libraries where every track appeared in one unknown album. Missing album metadata falls back to each song's own tags instead of storing empty values.
-
-### Audio
-
-- **EQ off by default** — fresh installs start with the equalizer and DSP chain bypassed. Presets and AutoEq still enable processing when applied, and saved user settings are preserved across updates.
-
-### Removed
-
-- **TIDAL source** — removed the unofficial TIDAL integration. Existing server entries, synced tracks, cached audio, and stored credentials are cleaned up on first launch. TIDAL and YouTube Music are out of scope for commercial streaming.
-
-## 0.25.0-beta.1 (2026-12-25)
-
-Canary builds on GitHub Actions, a dedicated canary APK that installs beside regular Flick, and update-channel isolation so Play Store builds only update through Google Play.
+Canary nightly builds on GitHub Actions, a top-loading CD player, per-orientation player layout profiles with adaptive sizing, a reworked library scanner with automatic music discovery and resumable progress, selective source-aware browsing, offline downloads and scheduled sync for network libraries, multi-artist support, per-DAC Direct USB output modes, DST-compressed DSDIFF and DSD1024/2048 playback, clearer bit-perfect verification and audio-path reporting, expanded lyrics sources with karaoke word effects, offline Listening Lab experiments and Flick Insights, offline album-art search, battery and performance improvements, Japanese draft localization, and a broad set of fixes and interface refinements.
 
 ### Canary builds
 - **Nightly automation** — GitHub Actions can build and publish a rolling arm64 canary APK from the latest main branch. Canary builds use their own app ID, app name, and signing key so they install beside regular Flick builds.
 - **In-app canary updates** — canary builds check only the rolling canary release on GitHub and show an update banner when a newer nightly is available.
 - **Clearer distribution** — Play Store builds now check only Google Play for updates and never fall back to GitHub APK downloads. GitHub and canary builds keep their own update paths.
+
+### Player & Layout
+- **Per-orientation layout profiles** — portrait and landscape each keep their own player layout, with a shared profile editor and live preview using the real player widgets. Full-player action buttons, compact headers, spacing, and typography follow the active profile, and legacy preferences migrate into profiles.
+- **Adaptive player sizing** — player layouts measure the available window, orientation, and safe areas, then scale controls, gaps, and text placement. The default scale is 85%; untouched profiles migrate automatically while saved manual adjustments are preserved. Reset all layouts from Settings if needed, and default non-card layouts use left-aligned text and full-width progress bars.
+- **Portrait aperture** — portrait immersive mode can use an aperture artwork background instead of a fluid gradient scrim. Its geometry follows the measured metadata bounds, clamps the curve depth, and animates when the layout changes; tapping the artwork flies it to fullscreen and tapping outside the artwork toggles direct controls.
+- **Landscape and immersive controls** — landscape players can place artwork on the left or right, replace album art with lyrics, show inline lyrics, use larger typography, and tighten immersive panes. The compact landscape player pins quick actions above playback while keeping track identity in the upper pane, and the streak popup adapts to landscape, cutouts, and large text.
+- **Orbit refinements** — portrait Orbit Side can open toward the left or right, the fast index rail respects its position and reset defaults, and the focused song card interpolates smoothly while scrolling.
+- **File information** — file info can be arranged as Stacked, Stacked (flipped), or Inline with a narrow-width fallback. Native, DoP, and PCM-conversion DSD badges sit alongside the bit-perfect status, action rows measure badge widths, and the verified capsule replaces album art only when playback checks pass.
+- **Clearer engine names** — audio engines are now labelled Standard (just_audio), Flick’s High Quality Engine, and Flick’s Bit-Perfect Engine across menus, diagnostics, the visualizer, UAC2 views, and docs.
+- **Immersive card presentation** — the maximized immersive card uses fixed title, artist, and album presentation decoupled from regular player metadata customization; only its card size follows the immersive scale setting.
+- **Double-tap artwork choice** — Settings → Interface → Gestures lets artwork double-tap either toggle the CD player or change tracks (left/right thirds change tracks, center toggles the CD). The CD player remains the default, and existing settings keep working.
+- **Song card polish** — song card metadata falls back gracefully when text overflows.
+
+### CD Player & Spectrogram
+- **Top-loading CD player** — the vinyl interaction is now a CD-01 aluminum chassis with a Flutter-painted compact disc. Double-tap artwork loads the disc, lowers the puck, descends, and starts spinning at 5.5 seconds per revolution; pausing lets it coast and resume from the same angle, and seeking stays safe.
+- **Track and disc changes** — changing tracks on the same disc keeps the seated disc, while changing albums or discs runs the exchange animation. Carousel swipes are guarded against double exchanges, rapid skips settle cleanly, reduced-motion users get a static seated disc, and the old vinyl preference key migrates automatically.
+- **Renamed throughout** — vinyl is now called CD across the player, settings, and translations, and the disc long-press still opens lyrics.
+- **Spectrogram inspector** — a full-screen spectrogram decodes the source file separately and plots logarithmic frequency and time with All/L/R channel views. Tapping or dragging shows a crosshair with time, frequency, and dBFS, with built-in explanations of how it is measured and what it cannot prove.
+
+### Library & Scanning
+- **Reworked scan pipeline** — MediaStore and SAF scans run in bounded pages with safe cursors and incomplete flags, while Rust direct walks are treated as authoritative only when complete. Metadata extraction is cancellable and bounded, with priorities so interactive playback and foreground scans stay responsive while background enrichment yields.
+- **Safer metadata and deletions** — local edits always win, verified metadata groups are never downgraded, and per-root scan generations prevent stale results from deleting newly discovered songs. Missing or unreadable folders keep existing songs instead of removing them.
+- **Resumable and progressive scans** — interrupted scans can be resumed from a checkpoint, retried after transient conflicts, and shown in a shared progress dashboard that can be minimized to a floating pill. A recovery sheet appears if a scan ends without importing anything, and progressive scanning shows available tracks while artwork and metadata finish in the background.
+- **Classified scan issues** — permission, storage, incomplete-walk, and missing-folder issues now have clear explanations and retry guidance, and unavailable folder access no longer offers a pointless retry.
+- **Automatic music discovery** — onboarding can find audio already indexed by Android through a synthetic Automatic Library folder, without choosing folders or granting All Files Access. Settings can exclude system audio folders and individual paths, manual folders continue to work alongside it, and conservative pruning only removes songs from primary storage after a complete authorized scan.
+- **Mixed CUE import** — ordinary audio files import immediately while only CUE files wait for foreground handling, and cross-FILE pregap tracks are preserved, non-AUDIO tracks are ignored, and FILE boundaries reset track state correctly.
+- **Subsonic/Navidrome sync** — album titles and artists are read from server album metadata (`name`/`artist`), fixing Navidrome libraries where every track appeared in one unknown album. Missing album metadata falls back to each song's own tags instead of storing empty values.
+- **Local playback source checks** — playing a local song now probes the actual source through Android instead of trusting a stale path or folder grant. Flick tries the raw path, persisted MediaStore URI, a fresh MediaStore lookup by exact DATA path, and finally a SAF document under the folder grant, carrying the working content URI forward. Missing access or missing files show an actionable snackbar with a settings shortcut, while playlist construction avoids unnecessary probing.
+- **Duplicate cleaner fix** — duplicate keys now preserve Unicode combining marks, so accented and composed filenames are no longer collapsed incorrectly.
+- **Restored folders** — folder records missing after a backup restore are recreated when their folders are selected again.
+
+### Multi-Artist Support
+- **Collaborations under every credited artist** — tracks with multiple artists now appear under each credited artist in Artists, Search, artist details, album grouping, Auto, recap, and Android Auto. Native per-file artist tags are preserved through scanning, CUE, sidecars, and local edits, and existing credits are regrouped in the background.
+- **Configurable separators** — repeated artist tags are understood automatically, and single credits split on semicolons by default. Commas, `feat.`/`ft.`, `&`, `/`, `+`, or a custom separator can be enabled under Settings → Library → Metadata → Multi-artist support, where names such as `Tyler, The Creator` can also be protected.
+- **Applies without a rescan** — changing artist parsing or protected names regroups the library immediately without touching audio files or running a scan.
+
+### Network Sources, Sync & Offline Downloads
+- **Redesigned server setup** — add network libraries through a guided protocol picker for Jellyfin, Subsonic, UPnP, WebDAV, and SMB. Read-only local discovery finds SSDP and Jellyfin servers, SMB gets dedicated host, port, share, and folder fields with a folder picker, and each server has a hub with connection health, library and storage summaries, sync controls, and safe deletion that removes cached audio and saved sign-in.
+- **Connection diagnostics** — typed diagnostics cover server address, transport, sign-in, and library access across Jellyfin, Subsonic, UPnP, and WebDAV, with clear English failure messages and last-checked times.
+- **Shared sync coordinator** — network sync now runs through an app-scoped FIFO coordinator that coalesces duplicate requests, persists jobs, checkpoints, and generation markers across navigation and restarts, supports cancellation, and retries only transient failures. Playlist sync uses the same coordinator, and removing a server cleans up its jobs and mirrors.
+- **Scheduled sync and history** — per-server automatic sync can run on a schedule with Wi-Fi/charging conditions through Android’s quiet job service, reusing the shared headless engine. Settings show the next eligible run, waiting or suspended states, and pause reasons for sign-in or empty-library failures; sync history records mode, trigger, counts, retries, duration, and failure-specific recovery actions.
+- **Source-aware library** — choose All, On-device, Downloaded, or a specific server from Songs, Albums, Artists, Folders, Search, and Genres. Album grouping, search, playback, artist grouping, suggestions, and the folder browser respect the active source. A server browser separates Synced library from On server, with folder navigation, breadcrumbs, pagination, and sync-root selection; out-of-scope network rows are hidden after a complete scope walk.
+- **Offline downloads** — download individual songs, albums, or playlists for offline use. Android runs transfers in a background job on newer versions or a dataSync foreground service on older versions, with Wi-Fi-only and metered-network preferences, internal or removable storage selection, free-space checks, a 512 MiB reserve, live progress, completion notifications, and a queue manager.
+- **Download reliability** — downloads validate strong ETags and range responses, resume safely, discard invalid partials, and use atomic streaming transfers. Playback leases protect in-use cache files from LRU eviction and cache clearing, and server sync removals reconcile memberships and stale downloads.
+- **Offline storage and badges** — Network storage shows temporary cache and permanent downloads per server, cache limits, storage volume, issues needing attention, and safe purge actions. Offline badges appear across songs, album tiles, queues, playlists, search, player headers, and mini players, and playback progress appears during startup or fallback playback.
+- **Server integrations** — opt-in remote favorite sync merges local and remote favorites, queues offline toggles, and leaves local state safe when disabled. Opt-in playback reporting sends completion and restart reports only to the server that supplied the track. Per-server metadata enrichment is off by default and uses bounded byte-prefix tag probing while preserving local edits.
+- **Playlists and capabilities** — playlist editing and renaming work with protocol-aware mirror paths, occurrence-safe duplicate removal and reorder, Jellyfin playlist sync, and local fallback. Granular content, metadata, inventory, and user-state revisions avoid clobbering remote tags with path placeholders, hidden songs resolve to remote streams, and a tri-state capability cache remembers successful and failed probes without treating failures as unsupported.
+- **UPnP identity and HTTP hardening** — UPnP tracks migrate from URL-based IDs to stable object IDs across cached originals, downloads, and memberships. Range requests reject non-206 responses, validate Content-Range and Content-Length, cap allocations, and stop redirects at every request so credentials are not forwarded; Retry-After parsing accepts HTTP dates and case-insensitive values.
+
+### Audio Engine, Bit-Perfect & Audio Path
+- **Your audio path** — HQ/SD quality caps are replaced by a plain-language card that explains the actual route for every playback path. It shows file format and DSD rate, processing state (bypassed, resampling, DSD-to-PCM, fallback, or not reported), which checks passed, and why verification is incomplete or unavailable.
+- **Honest verification evidence** — Direct USB checks are broken into configuration, format/clock lock, payload health, and transport continuity. Passing checks explicitly do not claim source-to-wire byte identity, stream resampling is reported whenever the decoder or USB path converts rates, and carrier facts such as bit depth, channels, resampling, remixing, and unity gain are shown where known.
+- **USB rate switching and resampling** — rate switching is constrained to formats the USB DAC actually supports, with an adaptive rate policy that can fall back to decoder resampling when needed. The audio info label distinguishes verified capabilities from incomplete checks.
+- **ALAC WAV bit depth fix** — ALAC-to-WAV conversion now reads the source bit depth from the ALAC magic cookie and produces correctly aligned 16/24/32-bit WAV output; the WAV cache manifest bumps to version 2 and legacy entries are reconverted.
+- **EQ off by default** — fresh installs start with the equalizer and DSP chain bypassed. Presets and AutoEq still enable processing when applied, and saved user settings are preserved across updates.
+
+### DSD, USB DACs & Direct USB Modes
+- **DST-compressed DSDIFF** — playback of DST-compressed DFF files uses an in-tree DST frame decoder and a single-pass DSDIFF parser with lazy seek indexing, support for 1–6 channels, metadata fallback, and streaming DSD decimation that handles seek pre-roll, multichannel mixes, and automatic PCM target caps.
+- **DSD1024/2048 and DoP** — DSD1024 and DSD2048 rates and their DoP carriers are supported, with native rate gates, transport checks, prewarm fallbacks, rate labels, and SuperSpeed isochronous companion interval handling. All DSD output modes are enabled and the experimental first-play warning is removed.
+- **DSD output strategies** — strategy labels are now Prefer DoP and Convert to PCM, with Auto recommended; USB alt-setting discovery recognizes native DSD interfaces, decodes UAC2 `bmFormats` and sample-rate ranges, verifies bit resolution fits the subslot, and normalizes native DSD wire rates during prewarm.
+- **Per-DAC Direct USB modes** — connecting a new DAC prompts for Android shared, Direct USB with DSP, or Direct USB bit-perfect output. The choice is remembered per DAC, applied automatically only for the active external USB route, and can be declined to clear the prompt; snackbars confirm the applied mode. Direct USB with DSP keeps the isochronous USB engine when parametric EQ is active, and a track format refusal no longer abandons Direct USB for the whole session.
+- **Match Source and pinned rates** — the new Match source format preference keeps the track’s sample rate and bit depth when the DAC supports it, and a pinned PCM sample rate survives DSD transitions and engine regeneration. Diagnostics expose source, requested, and negotiated formats, processing state, fixed sample rate, DSP-active Direct USB status, and fallback or resampling reasons.
+- **Output routing** — output classification and priority are centralized, a priority anchor follows the active media route, and per-DAC routing covers USB, Bluetooth, wired, casting, and DAP paths. Android 17 LE Audio central, broadcast, and hearing-aid device types are recognized as Bluetooth routes through a vendored Oboe patch and cpal interface.
+- **USB DAC compatibility** — App Info now links to a USB DAC compatibility screen with community reports from Discord and GitHub, including tested KT-Micro KT-384/32 HI-FI and UGREEN CM720/CM721 reports, plus guidance on sharing a result. Results can still vary by device, firmware, and playback mode.
+
+### Lyrics & Karaoke
+- **Lyrics on the player** — long-press the active album artwork in portrait or landscape to open the existing lyrics panel. The configurable Lyrics action remains available.
+- **More lyrics sources** — the online lyrics sheet adds Better Lyrics, KuGou, QQ Music, and LyricsPlus as explicit sources. Better Lyrics TTML and QQ Music QRC word timings are normalized into Flick’s synced lyrics, KuGou LRC is preserved line-for-line, and LyricsPlus uses TTML metadata queries with optimistic misses. Auto remains LRCLIB → lyrics.ovh, and provider auth and rate-limit errors are explained clearly.
+- **Timestamp fixes** — LRC parsing accepts three-digit minutes and comma fractional seconds, while TTML rejects non-finite, negative, and overflow duration values.
+- **Karaoke word effect** — a new word-by-word karaoke effect merges syllables into words (with CJK kept separate), uses eased illumination and adaptive fade, caches word layout, eases drift on seeks, freezes on pause, and follows scroll corrections. Progressive sweep remains available in karaoke settings.
+- **Lyrics actions** — source actions collapse on the lyrics sheet, online search padding and provider usage docs are updated, and lyrics remain available from song menus, including Test in Listening Lab.
+
+### Listening Lab & Flick Insights
+- **Offline Listening Lab** — compare versions with ABX trials and guided experiments fully offline. The Rust lab backend decodes excerpts, matches loudness using BS.1770, applies guided transforms, and runs sample-accurate switching with an ABX state machine; a synthetic lab source bypasses DSP, EQ, and ReplayGain, with output volume only and no seeking.
+- **Lab interface** — segmented mode controls, trial progress, results, and a recalibrated wide layout make experiments easy to run. Launch from Settings or a song’s menu, choose a library song or a device file; network-only songs are unavailable offline.
+- **Flick Insights** — plain-language audio explanations are available offline alongside the audio-path and fidelity information, so terminology and evidence are understandable without a network connection.
+
+### Artwork & Album Art Search
+- **Bound artwork decoding** — artwork is decoded at the smallest size that covers its display rectangle with supersampling, a scaled orbit focus, and bounded peek preloads. Album art is stored untouched in a versioned content-addressed cache, and legacy lossy covers upgrade lazily.
+- **Album art search rework** — search results stream in and can be cancelled, cached immediately, and refreshed per provider while keeping the previous image on failure. Results rank exact, edition, and broader matches, use song title, track artist, and year, and auto-select only exact matches; edits to album and artist queries, tapped-cover retention, and inline save progress and errors make the flow faster.
+- **Provider reliability** — MusicBrainz requests are serialized with per-host 429/503 cooldowns, Deezer escaping and errors are handled, and `replaceArtwork` writes a unique filename atomically with rollback and unreferenced-file cleanup.
+- **Video editions and contributors** — video-edition completeness is treated as unknown, and the contributors card spans the full width.
+
+### Settings & Interface
+- **Startup tab** — Settings → Interface → Bottom Bar now offers Automatic or any enabled tab as the cold-start destination.
+- **Visibility controls** — the existing Library Glance Card and Floating Island toggles remain, and album tiles gain an on/off preference for the bottom-right completeness badge.
+- **Release-year sorting** — Albums and the Songs album view can sort newest first by release year, with unknown years last.
+- **New settings destinations** — Settings search and links now cover CD player, player layout profiles, file info layout, multi-artist support, USB DAC compatibility, Listening Lab, Flick Insights, TV Listening, Network storage, sync schedules and history, and Battery saver.
+- **Battery saver** — follow Android’s Battery Saver, keep reduced effects always on, or turn it off. Battery saver disables fluid animations, motion art, Ken Burns, and visualizers, slows notification progress updates, and syncs the reduced-effects mode to the audio engine without changing audio playback or output quality.
+- **Wake lock and lifecycle-aware updates** — playback holds a timed wake lock that renews while playing and releases promptly on pause or stop. USB DAC attach/detach uses broadcasts instead of a two-second poll, casting discovery runs on demand with shared in-flight requests, and audio/notification polling slows down in the background and resyncs on return.
+- **TV Listening (developer preview)** — available behind Developer mode, TV Listening receives PCM16LE 48 kHz stereo audio over the local network on a foreground service and plays it only through wired or USB output. It pairs with an 8-digit SecureRandom code, accepts only local-private peers, limits failed pair attempts, stops on focus or route loss, and is mutually exclusive with App Router. Settings show live status, relay address, pairing code, and statistics; the stdlib Python relay `tools/tv_relay/tv_relay.py` sends a test tone, WAV, or ALSA audio. Audio is buffered so lip sync is approximate and the route is not bit-perfect.
+
+### Localization
+- **Japanese draft** — a Japanese draft translation covering the app is included and clearly marked as awaiting native-speaker review in the language picker. A placeholder validation test and `docs/JAPANESE_REVIEW.md` support the review process.
+- **New strings across locales** — canary, CD player, layout, scan, network sync, offline downloads, battery saver, multi-artist, Listening Lab, TV Listening, and settings copy were added across the app’s locale files.
+
+### Removed
+- **TIDAL source** — removed the unofficial TIDAL integration. Existing server entries, synced tracks, cached audio, and stored credentials are cleaned up on first launch. TIDAL and YouTube Music are out of scope for commercial streaming.
+- **Experimental DSD warning** — removed the DSD1024/2048 first-play acknowledgment; all DSD output modes are now enabled directly.
+
+### Fixes & Stability
+- **Playback startup** — local playback now preflights the selected track, reports typed permission or missing-file failures instead of failing silently, and keeps playlist construction from probing every track up front.
+- **Library consistency** — Subsonic/Navidrome album metadata, CUE cross-FILE pregaps, ALAC WAV bit depth, duplicate cleaner Unicode keys, and restored folder records are fixed as described above.
+- **Scan recovery** — interrupted scans resume safely, transient competing-scan conflicts retry once, and incomplete scans never delete existing songs.
+- **Network parsing** — HTTP-date and case-insensitive Retry-After headers are accepted, and range/redirect handling no longer leaks credentials.
+- **Stability** — closing Isar now waits for watcher cancellation, avoiding a libmdbx crash during shutdown; widget sync writes are tracked; and the Discord SDK no longer contributes an unused microphone foreground permission.
+- **Build and updater reliability** — the updater is ABI-aware (arm64 downloads prefer the arm64 APK and fall back to the universal APK), legacy asset names remain supported, R8 minification and resource shrinking are protected by ProGuard rules, and the local release installer verifies APKs before installing in place.
+
+### Under the hood
+- Added the paged MediaStore/SAF scan sessions, Rust direct walk guard, cancellable metadata extraction, extraction scheduler with priority queues and storage tiers, metadata merge policy, scan authority generations, checkpoints, recovery service, baseline traces, and synthetic scan benchmark fixtures; documented the design in `docs/LIBRARY_SCAN_ARCHITECTURE.md`.
+- Added the app-scoped network sync coordinator, persisted job/checkpoint/scope/generation collections, playlist mirrors, granular sync revisions, capability probing and cache, offline download entities and storage bridge, background sync job service, headless Flutter engine reuse, transfer leases, ETag/range validation, and UPnP identity migration; documented storage and sync behavior with 50k stress and schema-upgrade tests.
+- Added in-tree DST frame/bitreader/arithmetic decoders, the single-pass DSDIFF parser, streaming DSD decimator with carryover/flush and seek pre-roll, DoP carrier selection, UAC2 alt-setting/`bmFormats` decoding, native DSD prewarm normalization, `pcm_wire` tests, and Direct USB verification stages (`configured`, `format_clock_locked`, `payload_healthy`, `transport_continuous`) in `rust/src/uac2/direct_verification.rs`.
+- Added centralized audio output routing and priority anchoring, per-DAC Direct USB mode persistence, pinned PCM sample-rate handling, the vendored Oboe Android 17 LE Audio patch, and expanded audio-path/diagnostics payloads; documented fidelity rules in `docs/audio/playback-fidelity.md` and the PR evidence checklist.
+- Added the Rust Listening Lab backend with excerpt decoding, BS.1770 loudness matching, experiment transforms, sample-accurate switching, ABX state machine, and Opus encoder wrapper; added the Listening Lab UI, results, synthetic source, and tests.
+- Added the bounded artwork decoder, content-addressed artwork cache, streaming album-art search with provider cooldowns and atomic replacement, and karaoke word-layout/cache/drift logic.
+- Added the CD-01 chassis and CompactDisc choreography, spectrogram inspector, portrait aperture geometry, adaptive layout metrics and sizing migrations, player layout profiles and live editor, orbit interpolation, and double-tap artwork mode; documented the design in `docs/CD_PLAYER_DESIGN.md`.
+- Added TV Listening's Kotlin receiver service, pairing and route watchdog, Python relay tool, and docs; added Battery Saver's PowerManager bridge and adaptive rendering policy; added the Android playback source probe/resolver channel; removed the experimental DSD warning path.
+- Added canary flavor/workflow/update routing, ABI-aware GitHub release parsing, the guarded `tool/install_release.sh` installer, R8/ProGuard rules and native symbol archival guidance, Rust release thin LTO and codegen-units configuration, the vendored Lucide icon subset, APK size/performance baseline tooling, and tooling tests in CI.
+- Expanded localization coverage with Japanese draft ARB files, placeholder validation, and review documentation, and updated contributor/release docs for fidelity evidence, scan architecture, network sources, CD player, TV Listening, and canary distribution.
 
 ## 0.24.0-beta.1 (2026-12-06)
 
