@@ -32,6 +32,6 @@ internal open class FlickCarPlaybackCallback(private val context: Context) :
     }
 
     protected fun command(method: String, args: Map<String, Any?>? = null) {
-        if (BuildConfig.FLAVOR == "full") CarChannel.playback(context, method, args)
+        if (BuildConfig.FLAVOR != "play") CarChannel.playback(context, method, args)
     }
 }

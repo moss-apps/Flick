@@ -55,14 +55,22 @@ class InstallReleaseTest(unittest.TestCase):
     def _write_fakes(self) -> None:
         self._write_executable(
             "flutter",
+            'flavor=full\n'
+            'previous=""\n'
+            'for arg in "$@"; do\n'
+            '  if [[ "$previous" == "--flavor" ]]; then flavor="$arg"; fi\n'
+            '  previous="$arg"\n'
+            'done\n'
             f'cp "$FAKE_APK_SOURCE" '
-            f'"{self.root}/build/app/outputs/flutter-apk/app-full-release.apk"\n',
+            f'"{self.root}/build/app/outputs/flutter-apk/app-${{flavor}}-release.apk"\n',
         )
         (self.root / "build/app/outputs/flutter-apk").mkdir(parents=True)
         self._write_executable(
             "aapt",
-            "printf \"package: name='com.mossapps.flick' versionCode='36' "
-            "versionName='0.24.0-beta.1'\\n\"\n",
+            'printf "package: name=\'%s\' versionCode=\'%s\' versionName=\'%s\'\\n" '
+            '"${FAKE_APK_PACKAGE:-com.mossapps.flick}" '
+            '"${FAKE_APK_VERSION_CODE:-37}" '
+            '"${FAKE_APK_VERSION_NAME:-0.25.0-beta.1}"\n',
         )
         self._write_executable(
             "apksigner",
@@ -84,13 +92,15 @@ class InstallReleaseTest(unittest.TestCase):
             'exit 1\n',
         )
 
-    def run_script(self, **env_overrides: str) -> subprocess.CompletedProcess[str]:
+    def run_script(
+        self, flavor: str = "full", **env_overrides: str
+    ) -> subprocess.CompletedProcess[str]:
         env = os.environ.copy()
         env["PATH"] = f"{self.bin}:{env['PATH']}"
         env["FAKE_APK_SOURCE"] = str(self.source_apk)
         env.update(env_overrides)
         return subprocess.run(
-            [str(self.script), "emulator-5554", "full"],
+            [str(self.script), "emulator-5554", flavor],
             env=env,
             text=True,
             capture_output=True,
@@ -131,11 +141,32 @@ class InstallReleaseTest(unittest.TestCase):
         self.assertIn("apksigner=verify_failed", self.diagnostic_logs()[0].read_text())
 
     def test_downgrade_refused_without_uninstall(self) -> None:
-        result = self.run_script(FAKE_INSTALLED_VERSION="37")
+        result = self.run_script(FAKE_INSTALLED_VERSION="38")
         self.assertNotEqual(result.returncode, 0)
         self.assertFalse(any(" install" in line for line in self.adb_lines()))
         self.assertTrue(any("dumpsys package" in line for line in self.adb_lines()))
         self.assertIn("Refusing to downgrade", self.diagnostic_logs()[0].read_text())
+
+    def test_canary_flavor_requires_canary_package(self) -> None:
+        result = self.run_script(
+            "canary",
+            FAKE_APK_PACKAGE="com.mossapps.flick.canary",
+            FAKE_INSTALLED_VERSION="0",
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Installed successfully", result.stdout)
+        self.assertTrue(
+            any("dumpsys package com.mossapps.flick.canary" in line for line in self.adb_lines())
+        )
+
+    def test_canary_flavor_rejects_regular_package(self) -> None:
+        result = self.run_script("canary", FAKE_APK_PACKAGE="com.mossapps.flick")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse(any(" install" in line for line in self.adb_lines()))
+        self.assertIn(
+            "APK package is not com.mossapps.flick.canary",
+            self.diagnostic_logs()[0].read_text(),
+        )
 
 
 if __name__ == "__main__":

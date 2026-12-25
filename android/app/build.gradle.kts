@@ -3,7 +3,6 @@ plugins {
     id("kotlin-android")
     id("org.jetbrains.kotlin.plugin.compose")
     id("dev.flutter.flutter-gradle-plugin")
-    id("com.google.gms.google-services")
 }
 
 import com.flutter.gradle.FlutterPluginConstants
@@ -15,6 +14,15 @@ val keystoreProperties = Properties()
 val keystoreFile = rootProject.file("key.properties")
 if (keystoreFile.exists()) {
     keystoreFile.inputStream().use { keystoreProperties.load(it) }
+}
+
+// Canary builds are a separate, GitHub-only test channel with their own
+// applicationId and signing key so they can install beside regular Flick and
+// never share an update identity with Google Play builds.
+val canaryKeystoreProperties = Properties()
+val canaryKeystoreFile = rootProject.file("canary-key.properties")
+if (canaryKeystoreFile.exists()) {
+    canaryKeystoreFile.inputStream().use { canaryKeystoreProperties.load(it) }
 }
 
 // Optional, proprietary Discord Social SDK. The SDK is packaged only when both
@@ -86,7 +94,7 @@ android {
         // headers through Prefab.
         prefab = true
         // BuildConfig.FLAVOR is surfaced in App Info so users can tell the
-        // `full` and `play` builds apart.
+        // `full`, `play`, and `canary` builds apart.
         buildConfig = true
     }
 
@@ -99,6 +107,14 @@ android {
             enableV1Signing = true
             enableV2Signing = true
         }
+        create("canary") {
+            storeFile = canaryKeystoreProperties.getProperty("storeFile")?.let { rootProject.file(it) }
+            storePassword = canaryKeystoreProperties.getProperty("storePassword")
+            keyAlias = canaryKeystoreProperties.getProperty("keyAlias")
+            keyPassword = canaryKeystoreProperties.getProperty("keyPassword")
+            enableV1Signing = true
+            enableV2Signing = true
+        }
     }
 
     defaultConfig {
@@ -107,6 +123,7 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        manifestPlaceholders["appLabel"] = "Flick"
 
         externalNativeBuild {
             cmake {
@@ -141,20 +158,42 @@ android {
 
     // `play` ships to Google Play without MANAGE_EXTERNAL_STORAGE (policy
     // requires MediaStore/SAF for media apps). `full` keeps All Files Access
-    // for GitHub Releases and sideload builds. See docs/LIBRARY_SCAN_ARCHITECTURE.md.
+    // for GitHub Releases and sideload builds. `canary` reuses the full
+    // feature set but has its own app ID, label, and signing key. See
+    // docs/LIBRARY_SCAN_ARCHITECTURE.md and docs/RELEASING.md.
     flavorDimensions += "distribution"
     productFlavors {
         create("play") {
             dimension = "distribution"
+            signingConfig = signingConfigs.getByName("release")
         }
         create("full") {
             dimension = "distribution"
+            signingConfig = signingConfigs.getByName("release")
+        }
+        create("canary") {
+            dimension = "distribution"
+            applicationIdSuffix = ".canary"
+            signingConfig = signingConfigs.getByName("canary")
+            manifestPlaceholders["appLabel"] = "Flick Canary"
+        }
+    }
+
+    // The canary flavor reuses the full flavor's manifest, resources, and
+    // Kotlin sources so both direct-download builds expose the same features.
+    sourceSets {
+        getByName("canary") {
+            manifest.srcFile("src/full/AndroidManifest.xml")
+            res.srcDirs("src/full/res")
+            java.srcDirs("src/full/kotlin")
         }
     }
 
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("debug")
+        }
         release {
-            signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
@@ -326,7 +365,6 @@ tasks.named("preBuild") {
 }
 
 dependencies {
-    implementation(platform("com.google.firebase:firebase-bom:34.12.0"))
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.documentfile:documentfile:1.1.0")
     implementation("androidx.media:media:1.7.0")
@@ -336,9 +374,10 @@ dependencies {
     // the dictionary; no network access is used at runtime.
     implementation("com.atilika.kuromoji:kuromoji-ipadic:0.9.0")
 
-    // Templated Android Auto is full-only. The classic browser and the
+    // Templated Android Auto is full/canary-only. The classic browser and the
     // notification session both use androidx.media.
     "fullImplementation"("androidx.car.app:app:1.9.0-alpha03")
+    "canaryImplementation"("androidx.car.app:app:1.9.0-alpha03")
     
     // Jetpack Glance for Widgets
     val glanceVersion = "1.2.0-rc01"

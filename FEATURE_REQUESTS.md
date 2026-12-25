@@ -90,6 +90,7 @@ Still deferred:
 - [X] **Replay Gain (track & album)** — apply per-track or per-album loudness gain on playback; album mode keeps relative levels, track mode normalizes every track. Clipping prevention (peak limiting when gain pushes past 0 dBFS) included.
 - [X] **Replay Gain scanner** — batch-scan library (or per-track) using ReplayGain 2.0-style loudness analysis (EBU R128/LUFS), store values as tags or in a local DB.
 - [X] **Crossfeed (BS2B)** — 3-stage Bauer stereophonic-to-binaural crossfeed DSP to reduce ear fatigue on headphones; selectable crossfeed level (Off/Default/Crossfeed/Crossfeed easy) built into the Rust DSP pipeline. Shipped as `_CrossfeedSection` in Audio settings; bypassed in bit-perfect passthrough and under 432 Hz tuning.
+- [ ] **Advanced output format (High Quality Engine)** — manual requested output sample rate (44.1–384 kHz) and sample format (16-bit integer, 32-bit integer, Float32; packed 24-bit and genuine 8.24 fixed-point are later work pending Android/Oboe feasibility), plus resampler-quality presets and requested-versus-active diagnostics. Auto remains the default and preserves current behavior; custom formats stay isolated from bit-perfect USB/DAP, native DSD, and DoP, retain the managed-DAP 48 kHz safeguard, and fall back explicitly rather than silently substituting formats. Upsampling does not restore source information or guarantee better sound.
 
 ---
 

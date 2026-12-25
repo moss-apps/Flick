@@ -8,7 +8,7 @@ import android.support.v4.media.session.PlaybackStateCompat
 import java.util.concurrent.CopyOnWriteArrayList
 
 /**
- * The full flavor's session token must outlive MusicNotificationService.
+ * The full/canary flavors' session token must outlive MusicNotificationService.
  * A connected MediaBrowser cannot replace its token when the user stops playback.
  * Session ownership and car connections are managed on the main thread.
  */

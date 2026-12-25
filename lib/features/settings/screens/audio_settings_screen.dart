@@ -49,7 +49,10 @@ class _AudioSettingsScreenState extends ConsumerState<AudioSettingsScreen> {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SettingsSectionHeader(l10n.englishForFilipino.audio, sectionId: 'audio'),
+          SettingsSectionHeader(
+            l10n.englishForFilipino.audio,
+            sectionId: 'audio',
+          ),
           ValueListenableBuilder<bool>(
             valueListenable: Uac2PreferencesService.developerModeNotifier,
             builder: (context, developerModeEnabled, _) {
@@ -153,7 +156,10 @@ class _ExtendedVolumeSection extends ConsumerWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            SettingsSectionHeader(l10n.englishForFilipino.volume, sectionId: 'volume'),
+            SettingsSectionHeader(
+              l10n.englishForFilipino.volume,
+              sectionId: 'volume',
+            ),
             SettingsCard(
               children: [
                 ToggleSetting(
@@ -194,7 +200,9 @@ class _ReplayGainSection extends ConsumerWidget {
     PlayerService playerService,
     double value,
   ) async {
-    await ref.read(appPreferencesProvider.notifier).setReplayGainPreampDb(value);
+    await ref
+        .read(appPreferencesProvider.notifier)
+        .setReplayGainPreampDb(value);
     await playerService.applyReplayGainFromSettings();
   }
 
@@ -222,7 +230,10 @@ class _ReplayGainSection extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SettingsSectionHeader(l10n.englishForFilipino.replaygain, sectionId: 'replaygain'),
+        SettingsSectionHeader(
+          l10n.englishForFilipino.replaygain,
+          sectionId: 'replaygain',
+        ),
         SettingsCard(
           children: [
             SelectionSetting(
@@ -267,8 +278,7 @@ class _ReplayGainSection extends ConsumerWidget {
             ToggleSetting(
               icon: LucideIcons.shield,
               title: l10n.englishForFilipino.preventClipping,
-              subtitle:
-                  l10n.limitPositiveGainSoTheLevel,
+              subtitle: l10n.limitPositiveGainSoTheLevel,
               value: prefs.replayGainPreventClipping,
               onChanged: (v) => _setPreventClipping(ref, playerService, v),
             ),
@@ -351,15 +361,17 @@ class _CrossfadeSection extends ConsumerWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            SettingsSectionHeader(l10n.englishForFilipino.crossfade, sectionId: 'crossfade', tag: l10n.englishForFilipino.experimental),
+            SettingsSectionHeader(
+              l10n.englishForFilipino.crossfade,
+              sectionId: 'crossfade',
+              tag: l10n.englishForFilipino.experimental,
+            ),
             SettingsCard(
               children: [
                 ToggleSetting(
                   icon: LucideIcons.shuffle,
                   title: l10n.englishForFilipino.crossfade,
-                  subtitle: locked
-                      ? disabledHint
-                      : l10n.overlapTheEndOfATrack,
+                  subtitle: locked ? disabledHint : l10n.overlapTheEndOfATrack,
                   value: effectiveEnabled,
                   onChanged: locked
                       ? (_) {}
@@ -412,8 +424,8 @@ class _CrossfadeSection extends ConsumerWidget {
                   child: Text(
                     l10n.crossfadeIsMostReliableOnThe,
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: context.adaptiveTextTertiary,
-                        ),
+                      color: context.adaptiveTextTertiary,
+                    ),
                   ),
                 );
               },
@@ -492,8 +504,8 @@ class _CrossfeedSection extends ConsumerWidget {
                     child: Text(
                       l10n.crossfeedRunsOnTheHighQuality,
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: context.adaptiveTextTertiary,
-                          ),
+                        color: context.adaptiveTextTertiary,
+                      ),
                     ),
                   );
                 }
@@ -506,8 +518,8 @@ class _CrossfeedSection extends ConsumerWidget {
                     child: Text(
                       disabledHint,
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: context.adaptiveTextTertiary,
-                          ),
+                        color: context.adaptiveTextTertiary,
+                      ),
                     ),
                   );
                 }
@@ -550,20 +562,16 @@ class _CrossfeedLevelPicker extends StatelessWidget {
             child: Text(
               l10n.englishForFilipino.level,
               style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    color: enabled
-                        ? context.adaptiveTextPrimary
-                        : context.adaptiveTextTertiary,
-                  ),
+                color: enabled
+                    ? context.adaptiveTextPrimary
+                    : context.adaptiveTextTertiary,
+              ),
             ),
           ),
           const SizedBox(height: AppConstants.spacingMd),
           Row(
             children: [
-              for (
-                var i = 0;
-                i < levelLabels.length;
-                i++
-              ) ...[
+              for (var i = 0; i < levelLabels.length; i++) ...[
                 if (i > 0) const SizedBox(width: AppConstants.spacingSm),
                 Expanded(
                   child: SettingsSearchAnchor(
@@ -623,11 +631,7 @@ class _CrossfadeCurvePicker extends StatelessWidget {
           const SizedBox(height: AppConstants.spacingMd),
           Row(
             children: [
-              for (
-                var i = 0;
-                i < curveLabels.length;
-                i++
-              ) ...[
+              for (var i = 0; i < curveLabels.length; i++) ...[
                 if (i > 0) const SizedBox(width: AppConstants.spacingSm),
                 Expanded(
                   child: SettingsSearchAnchor(
@@ -664,6 +668,14 @@ class _CurveChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final labelStyle = Theme.of(context).textTheme.labelMedium;
+    final textScaler = MediaQuery.textScalerOf(context);
+    final lineHeight =
+        textScaler.scale(labelStyle?.fontSize ?? 12) *
+        (labelStyle?.height ?? 1.4);
+    // Reserve room for two label lines on every chip so buttons stay equal
+    // height whether their label wraps or not.
+    final chipHeight = lineHeight * 2 + AppConstants.spacingSm * 2;
     return Opacity(
       opacity: enabled ? 1.0 : 0.45,
       child: GestureDetector(
@@ -671,9 +683,10 @@ class _CurveChip extends StatelessWidget {
         child: AnimatedContainer(
           duration: AppConstants.animationFast,
           width: double.infinity,
+          height: chipHeight,
+          alignment: Alignment.center,
           padding: const EdgeInsets.symmetric(
-            horizontal: AppConstants.spacingMd,
-            vertical: AppConstants.spacingSm,
+            horizontal: AppConstants.spacingXs,
           ),
           decoration: BoxDecoration(
             color: selected
@@ -689,11 +702,14 @@ class _CurveChip extends StatelessWidget {
           child: Text(
             label,
             textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.labelMedium?.copyWith(
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: labelStyle?.copyWith(
               color: selected
                   ? context.adaptiveTextPrimary
                   : context.adaptiveTextSecondary,
               fontWeight: FontWeight.w600,
+              letterSpacing: 0,
             ),
           ),
         ),

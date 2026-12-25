@@ -127,8 +127,17 @@ class LatestReleaseUpdates {
 class GitHubReleaseService {
   static const String releasesUri =
       'https://api.github.com/repos/moss-apps/Flick/releases?per_page=100';
+  static const String canaryReleaseUri =
+      'https://api.github.com/repos/moss-apps/Flick/releases/tags/canary';
   static const String _releaseTagUrl =
       'https://github.com/moss-apps/Flick/releases/tag';
+
+  static final RegExp _canaryVersionMarker = RegExp(
+    r'<!--\s*flick-canary-version:\s*([^\s>]+)\s*-->',
+  );
+  static final RegExp _canaryMarker = RegExp(
+    r'<!--\s*flick-canary-[a-z-]+:\s*[^\s>]+\s*-->',
+  );
 
   /// Picks the newest stable and pre-release builds newer than
   /// [currentVersion]. Releases without an attached APK are ignored.
@@ -196,6 +205,64 @@ class GitHubReleaseService {
     }
 
     return LatestReleaseUpdates(stable: stable, beta: beta);
+  }
+
+  /// Selects the rolling canary build from the `canary` release endpoint.
+  ///
+  /// The release tag is fixed (`canary`), so the build version is read from
+  /// the `flick-canary-version` HTML marker in the release body. Returns null
+  /// for drafts, builds that are not newer than [currentVersion], or releases
+  /// without an APK usable by [supportedAbis].
+  static AppRelease? selectCanaryUpdate(
+    dynamic rawRelease,
+    String currentVersion, {
+    Set<String>? supportedAbis,
+  }) {
+    if (rawRelease is! Map) return null;
+    final release = Map<String, dynamic>.from(rawRelease);
+    if (release['draft'] == true) return null;
+
+    final body = release['body'];
+    String? rawVersion;
+    if (body is String) {
+      rawVersion = _canaryVersionMarker.firstMatch(body)?.group(1);
+    }
+    if (rawVersion == null) {
+      final tag = release['tag_name'];
+      if (tag is String) rawVersion = tag;
+    }
+    if (rawVersion == null) return null;
+
+    final version = SemVer.tryParse(rawVersion);
+    final current = SemVer.tryParse(currentVersion);
+    if (version == null ||
+        current == null ||
+        version.compareTo(current) <= 0) {
+      return null;
+    }
+
+    final asset = _selectApkAsset(release['assets'], supportedAbis);
+    if (asset == null) return null;
+
+    final normalizedVersion = version.toString();
+    final name = release['name'];
+    final htmlUrl = release['html_url'];
+    final notes = body is String
+        ? body.replaceAll(_canaryMarker, '').trim()
+        : '';
+
+    return AppRelease(
+      version: normalizedVersion,
+      title: name is String && name.trim().isNotEmpty
+          ? name.trim()
+          : normalizedVersion,
+      notes: notes,
+      releaseUrl: htmlUrl is String && htmlUrl.isNotEmpty
+          ? htmlUrl
+          : '$_releaseTagUrl/canary',
+      downloadUrl: asset['browser_download_url'] as String,
+      isPrerelease: true,
+    );
   }
 
   static Map<String, dynamic>? _selectApkAsset(

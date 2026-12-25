@@ -23,6 +23,15 @@
 
 - **TIDAL source** — removed the unofficial TIDAL integration. Existing server entries, synced tracks, cached audio, and stored credentials are cleaned up on first launch. TIDAL and YouTube Music are out of scope for commercial streaming.
 
+## 0.25.0-beta.1 (2026-12-25)
+
+Canary builds on GitHub Actions, a dedicated canary APK that installs beside regular Flick, and update-channel isolation so Play Store builds only update through Google Play.
+
+### Canary builds
+- **Nightly automation** — GitHub Actions can build and publish a rolling arm64 canary APK from the latest main branch. Canary builds use their own app ID, app name, and signing key so they install beside regular Flick builds.
+- **In-app canary updates** — canary builds check only the rolling canary release on GitHub and show an update banner when a newer nightly is available.
+- **Clearer distribution** — Play Store builds now check only Google Play for updates and never fall back to GitHub APK downloads. GitHub and canary builds keep their own update paths.
+
 ## 0.24.0-beta.1 (2026-12-06)
 
 App Router for another app's playback through Flick's USB output, Android Auto, Discord Rich Presence, Diffuse fluid backgrounds, a resizable Now Playing home widget, in-app USB exclusive routing with reconnect recovery and hardware volume, French localization with a searchable language picker, a guided onboarding tour with inline music import, new lyrics sources with on-device romanization and tag embedding, plus scanning, privacy, stability, and interface refinements.

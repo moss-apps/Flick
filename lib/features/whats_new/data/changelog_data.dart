@@ -44,6 +44,20 @@ class ChangelogSubsection {
 /// automatically surface the entry whose `version` equals `kAppVersion`.
 const List<ChangelogEntry> kChangelogEntries = [
   ChangelogEntry(
+    version: '0.25.0-beta.1',
+    date: '2026-12-25',
+    sections: [
+      ChangelogSection(
+        title: 'Canary builds',
+        bullets: [
+          '**Nightly automation** — GitHub Actions can build and publish a rolling arm64 canary APK from the latest main branch. Canary builds use their own app ID, app name, and signing key so they install beside regular Flick builds.',
+          '**In-app canary updates** — canary builds check only the rolling canary release on GitHub and show an update banner when a newer nightly is available.',
+          '**Clearer distribution** — Play Store builds now check only Google Play for updates and never fall back to GitHub APK downloads. GitHub and canary builds keep their own update paths.',
+        ],
+      ),
+    ],
+  ),
+  ChangelogEntry(
     version: '0.24.0-beta.1',
     date: '2026-12-06',
     sections: [

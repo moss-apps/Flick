@@ -11400,4 +11400,22 @@ class AppLocalizationsZh extends AppLocalizations {
   String usbDacOutputModeFailed(String mode, String device) {
     return '无法将 $device 切换为 $mode。请检查 USB 诊断。';
   }
+
+  @override
+  String get buildFlavorCanary => 'canary — 每夜测试版';
+
+  @override
+  String get canaryUpdateAvailable => 'canary 更新可用';
+
+  @override
+  String get canaryUpdateSubtitle => '有新的 canary 测试版本可供试用。';
+
+  @override
+  String get downloadCanaryUpdate => '下载 canary 版本';
+
+  @override
+  String get getCanaryUpdate => '从 GitHub 获取最新 canary 版本。';
+
+  @override
+  String get flickChecksCanaryChannelFor => '在线时，Flick 会检查 GitHub 上的 canary 版本';
 }

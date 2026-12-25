@@ -20855,6 +20855,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not switch {device} to {mode}. Check the USB diagnostics.'**
   String usbDacOutputModeFailed(String mode, String device);
+
+  /// Canary build flavor label in App Info.
+  ///
+  /// In en, this message translates to:
+  /// **'canary — nightly test build'**
+  String get buildFlavorCanary;
+
+  /// GitHub update banner title for canary builds.
+  ///
+  /// In en, this message translates to:
+  /// **'Canary Update Available'**
+  String get canaryUpdateAvailable;
+
+  /// Explains that the offered canary build is for testing.
+  ///
+  /// In en, this message translates to:
+  /// **'A new canary build is available for testing.'**
+  String get canaryUpdateSubtitle;
+
+  /// Action label for downloading the canary APK.
+  ///
+  /// In en, this message translates to:
+  /// **'Download Canary'**
+  String get downloadCanaryUpdate;
+
+  /// Subtitle for downloading the canary APK.
+  ///
+  /// In en, this message translates to:
+  /// **'Get the latest canary build from GitHub.'**
+  String get getCanaryUpdate;
+
+  /// Describes automatic canary update checks.
+  ///
+  /// In en, this message translates to:
+  /// **'Flick checks the canary release on GitHub whenever you are online'**
+  String get flickChecksCanaryChannelFor;
 }
 
 class _AppLocalizationsDelegate
