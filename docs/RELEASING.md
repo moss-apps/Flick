@@ -92,7 +92,7 @@ for `full` or `play` release testing.
   - Both scheduled and manual runs skip if the rolling release already records
     that commit (unless `force` is enabled).
   - Builds the arm64 release APK:
-    `flutter build apk --release --flavor canary --target-platform android-arm64 --build-name <version> --build-number <run_number>`
+    `flutter build apk --release --flavor canary --target-platform android-arm64 --build-name <version> --build-number <version_code>`
     in a `canary` GitHub environment/job.
   - Publishes/replaces a rolling GitHub **pre-release** with fixed tag
     `canary`, title `Flick Nightly`, and fixed asset name
@@ -102,8 +102,9 @@ for `full` or `play` release testing.
     `<!-- flick-canary-version: 0.25.0-canary.123 -->` and
     `<!-- flick-canary-commit: <sha> -->`.
 - Version scheme: `<major.minor.patch>-canary.<github.run_number>` (for
-  example `0.25.0-canary.42`), with `versionCode` equal to the workflow run
-  number. The base is derived from `pubspec.yaml`; bumping the base version
+  example `0.25.0-canary.42`), with `versionCode` equal to `1000 + github.run_number`
+  so published builds can update early local Nightly test installs. The base
+  is derived from `pubspec.yaml`; bumping the base version
   (for example to `0.26.0`) lets nightly builds move on. Install the first
   Flick Nightly build manually; later builds are offered in-app by the nightly
   updater, which reads only the rolling `canary` release and compares the

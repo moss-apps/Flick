@@ -28,7 +28,6 @@ jobs:
     environment: canary
     outputs:
       skip: ${{ steps.check.outputs.skip }}
-      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v7
 
@@ -183,8 +182,11 @@ jobs:
             exit 1
           fi
           version="${base_version}-canary.${GITHUB_RUN_NUMBER}"
+          # Keep CI builds upgradeable from locally built Nightly APKs.
+          version_code=$((1000 + GITHUB_RUN_NUMBER))
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "Canary version: $version (versionCode ${GITHUB_RUN_NUMBER})"
+          echo "version_code=$version_code" >> "$GITHUB_OUTPUT"
+          echo "Canary version: $version (versionCode $version_code)"
 
       - name: Build canary APK
         if: steps.check.outputs.skip != 'true'
@@ -196,7 +198,7 @@ jobs:
             --flavor canary \
             --target-platform android-arm64 \
             --build-name "${{ steps.version.outputs.version }}" \
-            --build-number "${GITHUB_RUN_NUMBER}"
+            --build-number "${{ steps.version.outputs.version_code }}"
 
       - name: Verify APK and prepare release assets
         if: steps.check.outputs.skip != 'true'
@@ -228,13 +230,14 @@ jobs:
           version_code="$(sed -n "s/^package:.*versionCode='\([^']*\)'.*/\1/p" <<<"$badging" | head -n 1)"
           version_name="$(sed -n "s/^package:.*versionName='\([^']*\)'.*/\1/p" <<<"$badging" | head -n 1)"
           expected_version="${{ steps.version.outputs.version }}"
+          expected_version_code="${{ steps.version.outputs.version_code }}"
 
           if [[ "$package_name" != "com.mossapps.flick.canary" ]]; then
             echo "::error::Unexpected package '$package_name' in canary APK"
             exit 1
           fi
-          if [[ "$version_code" != "$GITHUB_RUN_NUMBER" ]]; then
-            echo "::error::Unexpected versionCode '$version_code' (expected $GITHUB_RUN_NUMBER)"
+          if [[ "$version_code" != "$expected_version_code" ]]; then
+            echo "::error::Unexpected versionCode '$version_code' (expected $expected_version_code)"
             exit 1
           fi
           if [[ "$version_name" != "$expected_version" ]]; then
