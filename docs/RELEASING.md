@@ -96,9 +96,9 @@ for `full` or `play` release testing.
     in a `canary` GitHub environment/job.
   - Publishes/replaces a rolling GitHub **pre-release** with fixed tag
     `canary`, title `Flick Nightly`, and fixed asset name
-    `flick-nightly-arm64.apk`, plus `SHA256SUMS`. The release body carries
-    HTML markers for the build version
-    and commit:
+    `flick-nightly-arm64.apk`, plus `SHA256SUMS` and the release header image
+    `post.png` (from `docs/release_post.png`). The release body carries HTML
+    markers for the build version and commit:
     `<!-- flick-canary-version: 0.25.0-canary.123 -->` and
     `<!-- flick-canary-commit: <sha> -->`.
 - Version scheme: `<major.minor.patch>-canary.<github.run_number>` (for

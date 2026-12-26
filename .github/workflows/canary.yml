@@ -244,11 +244,16 @@ jobs:
 
           mkdir -p dist
           cp "$apk" dist/flick-nightly-arm64.apk
+          cp docs/release_post.png dist/post.png
           (cd dist && sha256sum flick-nightly-arm64.apk > SHA256SUMS)
           sha256="$(cut -d' ' -f1 dist/SHA256SUMS)"
           built_at="$(date -u +'%Y-%m-%dT%H:%M:%SZ')"
 
           cat > dist/release-body.md <<EOF
+          <img width="1920" height="1080" alt="post" src="https://github.com/$GITHUB_REPOSITORY/releases/download/canary/post.png" />
+
+          ## Flick Nightly
+
           Flick Nightly is an automated nightly test build of Flick, built from the latest \`main\` commit.
 
           - Version: \`$expected_version\`
@@ -272,6 +277,7 @@ jobs:
           name: canary-apk
           path: |
             dist/flick-nightly-arm64.apk
+            dist/post.png
             dist/SHA256SUMS
             dist/release-body.md
           if-no-files-found: error
@@ -300,6 +306,7 @@ jobs:
           if gh release view canary --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload canary \
               dist/flick-nightly-arm64.apk \
+              dist/post.png \
               dist/SHA256SUMS \
               --repo "$GITHUB_REPOSITORY" \
               --clobber
@@ -316,6 +323,7 @@ jobs:
           else
             gh release create canary \
               dist/flick-nightly-arm64.apk \
+              dist/post.png \
               dist/SHA256SUMS \
               --repo "$GITHUB_REPOSITORY" \
               --target "$GITHUB_SHA" \
