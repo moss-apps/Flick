@@ -50,15 +50,15 @@ const List<ChangelogEntry> kChangelogEntries = [
       ChangelogSection(
         title: 'Highlights',
         bullets: [
-          'A top-loading CD player, per-orientation adaptive player layouts, a reworked library scanner with automatic music discovery and resumable progress, selective source-aware browsing, offline downloads and scheduled sync for network libraries, multi-artist support, per-DAC Direct USB output modes, DST-compressed DSDIFF and DSD1024/2048 playback, clearer audio-path reporting, expanded lyrics with karaoke word effects, offline Listening Lab experiments and Flick Insights, offline album-art search, battery and performance improvements, Japanese draft localization, and canary nightly builds.',
+          'A top-loading CD player, per-orientation adaptive player layouts, a reworked library scanner with automatic music discovery and resumable progress, selective source-aware browsing, offline downloads and scheduled sync for network libraries, multi-artist support, per-DAC Direct USB output modes, DST-compressed DSDIFF and DSD1024/2048 playback, clearer audio-path reporting, expanded lyrics with karaoke word effects, offline Listening Lab experiments and Flick Insights, offline album-art search, battery and performance improvements, Japanese draft localization, and Flick Nightly builds.',
         ],
       ),
       ChangelogSection(
-        title: 'Canary builds',
+        title: 'Nightly builds',
         bullets: [
-          '**Nightly automation** — GitHub Actions can build and publish a rolling arm64 canary APK from the latest main branch. Canary builds use their own app ID, app name, and signing key so they install beside regular Flick builds.',
-          '**In-app canary updates** — canary builds check only the rolling canary release on GitHub and show an update banner when a newer nightly is available.',
-          '**Clearer distribution** — Play Store builds now check only Google Play for updates and never fall back to GitHub APK downloads. GitHub and canary builds keep their own update paths.',
+          '**Nightly automation** — GitHub Actions can build and publish a rolling arm64 Flick Nightly APK from the latest main branch. Flick Nightly uses its own app ID, app name, icon badge, and signing key so it installs beside regular Flick builds.',
+          '**In-app nightly updates** — Flick Nightly checks only the rolling nightly release on GitHub and shows an update banner when a newer build is available.',
+          '**Clearer distribution** — Play Store builds now check only Google Play for updates and never fall back to GitHub APK downloads. GitHub and Flick Nightly builds keep their own update paths.',
         ],
       ),
       ChangelogSection(
@@ -194,7 +194,7 @@ const List<ChangelogEntry> kChangelogEntries = [
         title: 'Localization',
         bullets: [
           '**Japanese draft** — a Japanese draft translation covering the app is included and clearly marked as awaiting native-speaker review in the language picker. A placeholder validation test and `docs/JAPANESE_REVIEW.md` support the review process.',
-          '**New strings across locales** — canary, CD player, layout, scan, network sync, offline downloads, battery saver, multi-artist, Listening Lab, TV Listening, and settings copy were added across the app’s locale files.',
+          '**New strings across locales** — nightly, CD player, layout, scan, network sync, offline downloads, battery saver, multi-artist, Listening Lab, TV Listening, and settings copy were added across the app’s locale files.',
         ],
       ),
       ChangelogSection(
@@ -212,7 +212,7 @@ const List<ChangelogEntry> kChangelogEntries = [
           'Added in-tree DST decoders, the single-pass DSDIFF parser, streaming DSD decimator, DoP carrier selection, UAC2 alt-setting and `bmFormats` decoding, native DSD prewarm normalization, `pcm_wire` tests, and Direct USB verification stages (`configured`, `format_clock_locked`, `payload_healthy`, `transport_continuous`).',
           'Added centralized audio output routing, per-DAC Direct USB mode persistence, pinned PCM sample-rate handling, the vendored Oboe Android 17 LE Audio patch, and expanded diagnostics; documented fidelity rules in `docs/audio/playback-fidelity.md`.',
           'Added the Rust Listening Lab backend with BS.1770 loudness matching, guided transforms, sample-accurate switching, ABX state machine, and Opus encoder wrapper; added the bounded artwork decoder, content-addressed artwork cache, streaming album-art search, and karaoke word layout.',
-          'Added the CD-01 choreography, spectrogram inspector, portrait aperture geometry, adaptive layout metrics and sizing migrations, player layout profiles, orbit interpolation, TV Listening receiver service and relay tool, Battery Saver bridge, Android playback source probe channel, canary workflow/update routing, R8/ProGuard rules, ABI-aware release parsing, the guarded `tool/install_release.sh` installer, Rust thin LTO, the vendored Lucide subset, and APK size/performance tooling.',
+          'Added the CD-01 choreography, spectrogram inspector, portrait aperture geometry, adaptive layout metrics and sizing migrations, player layout profiles, orbit interpolation, TV Listening receiver service and relay tool, Battery Saver bridge, Android playback source probe channel, nightly workflow/update routing, R8/ProGuard rules, ABI-aware release parsing, the guarded `tool/install_release.sh` installer, Rust thin LTO, the vendored Lucide subset, and APK size/performance tooling.',
         ],
       ),
     ],

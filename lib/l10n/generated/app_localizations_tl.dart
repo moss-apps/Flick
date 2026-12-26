@@ -12406,25 +12406,25 @@ class AppLocalizationsTl extends AppLocalizations {
   }
 
   @override
-  String get buildFlavorCanary => 'canary — build pang-test tuwing gabi';
+  String get buildFlavorCanary => 'nightly — build pang-test';
 
   @override
-  String get canaryUpdateAvailable => 'May Canary Update';
+  String get canaryUpdateAvailable => 'May Nightly Update';
 
   @override
   String get canaryUpdateSubtitle =>
-      'May bagong canary build na available para sa testing.';
+      'May bagong nightly build na available para sa testing.';
 
   @override
-  String get downloadCanaryUpdate => 'I-download ang Canary';
+  String get downloadCanaryUpdate => 'I-download ang Nightly';
 
   @override
   String get getCanaryUpdate =>
-      'Kunin ang pinakabagong canary build mula sa GitHub.';
+      'Kunin ang pinakabagong nightly build mula sa GitHub.';
 
   @override
   String get flickChecksCanaryChannelFor =>
-      'Chine-check ng Flick ang canary release sa GitHub kapag online ka';
+      'Chine-check ng Flick ang nightly release sa GitHub kapag online ka';
 }
 
 /// The translations for Tagalog, using the Tagalog Baybayin Alibata script (`tl_Tglg`).

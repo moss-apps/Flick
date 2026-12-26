@@ -175,7 +175,7 @@ android {
             dimension = "distribution"
             applicationIdSuffix = ".canary"
             signingConfig = signingConfigs.getByName("canary")
-            manifestPlaceholders["appLabel"] = "Flick Canary"
+            manifestPlaceholders["appLabel"] = "Flick Nightly"
         }
     }
 

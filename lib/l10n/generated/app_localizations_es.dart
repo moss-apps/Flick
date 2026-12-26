@@ -12418,23 +12418,23 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
-  String get buildFlavorCanary => 'canary — compilación nocturna de pruebas';
+  String get buildFlavorCanary => 'nightly — compilación de pruebas';
 
   @override
-  String get canaryUpdateAvailable => 'Actualización canary disponible';
+  String get canaryUpdateAvailable => 'Actualización nightly disponible';
 
   @override
   String get canaryUpdateSubtitle =>
-      'Hay una nueva compilación canary disponible para pruebas.';
+      'Hay una nueva compilación nightly disponible para pruebas.';
 
   @override
-  String get downloadCanaryUpdate => 'Descargar canary';
+  String get downloadCanaryUpdate => 'Descargar nightly';
 
   @override
   String get getCanaryUpdate =>
-      'Obtén la compilación canary más reciente desde GitHub.';
+      'Obtén la compilación nightly más reciente desde GitHub.';
 
   @override
   String get flickChecksCanaryChannelFor =>
-      'Flick consulta la versión canary en GitHub cuando tienes conexión';
+      'Flick consulta la versión nightly en GitHub cuando tienes conexión';
 }

@@ -3989,27 +3989,27 @@
   "bitPerfectProcessingBypassed": "Bit-perfect path · DSP bypassed",
   "usbDacOutputModeApplied": "{mode} enabled for {device}.",
   "usbDacOutputModeFailed": "Could not switch {device} to {mode}. Check the USB diagnostics.",
-  "buildFlavorCanary": "canary — build pang-test tuwing gabi",
+  "buildFlavorCanary": "nightly — build pang-test",
   "@buildFlavorCanary":   {
     "description": "Canary build flavor label in App Info."
   },
-  "canaryUpdateAvailable": "May Canary Update",
+  "canaryUpdateAvailable": "May Nightly Update",
   "@canaryUpdateAvailable":   {
     "description": "GitHub update banner title for canary builds."
   },
-  "canaryUpdateSubtitle": "May bagong canary build na available para sa testing.",
+  "canaryUpdateSubtitle": "May bagong nightly build na available para sa testing.",
   "@canaryUpdateSubtitle":   {
     "description": "Explains that the offered canary build is for testing."
   },
-  "downloadCanaryUpdate": "I-download ang Canary",
+  "downloadCanaryUpdate": "I-download ang Nightly",
   "@downloadCanaryUpdate":   {
     "description": "Action label for downloading the canary APK."
   },
-  "getCanaryUpdate": "Kunin ang pinakabagong canary build mula sa GitHub.",
+  "getCanaryUpdate": "Kunin ang pinakabagong nightly build mula sa GitHub.",
   "@getCanaryUpdate":   {
     "description": "Subtitle for downloading the canary APK."
   },
-  "flickChecksCanaryChannelFor": "Chine-check ng Flick ang canary release sa GitHub kapag online ka",
+  "flickChecksCanaryChannelFor": "Chine-check ng Flick ang nightly release sa GitHub kapag online ka",
   "@flickChecksCanaryChannelFor":   {
     "description": "Describes automatic canary update checks."
   }

@@ -11402,20 +11402,21 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get buildFlavorCanary => 'canary — 每夜测试版';
+  String get buildFlavorCanary => 'nightly — 测试版';
 
   @override
-  String get canaryUpdateAvailable => 'canary 更新可用';
+  String get canaryUpdateAvailable => 'nightly 更新可用';
 
   @override
-  String get canaryUpdateSubtitle => '有新的 canary 测试版本可供试用。';
+  String get canaryUpdateSubtitle => '有新的 nightly 测试版本可供试用。';
 
   @override
-  String get downloadCanaryUpdate => '下载 canary 版本';
+  String get downloadCanaryUpdate => '下载 nightly 版本';
 
   @override
-  String get getCanaryUpdate => '从 GitHub 获取最新 canary 版本。';
+  String get getCanaryUpdate => '从 GitHub 获取最新 nightly 版本。';
 
   @override
-  String get flickChecksCanaryChannelFor => '在线时，Flick 会检查 GitHub 上的 canary 版本';
+  String get flickChecksCanaryChannelFor =>
+      '在线时，Flick 会检查 GitHub 上的 nightly 版本';
 }

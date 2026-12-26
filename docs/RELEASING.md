@@ -10,7 +10,7 @@ Three distribution channels, three flavors:
 
 `play` and `full` share the same `applicationId` and release key so they are
 install-compatible; only the manifest differs. `canary` is a separate app
-(`Flick Canary`) with its own app ID, label, and signing key, so it installs
+(`Flick Nightly`) with its own app ID, label, icon, and signing key, so it installs
 beside regular Flick and can never update (or be updated by) Play or `full`
 builds.
 
@@ -71,15 +71,16 @@ flutter build appbundle --flavor play --release
   path in the Play listing or in-app Play flows; Play builds do not link users
   to APK sideloading.
 
-## Canary builds
+## Nightly builds (canary flavor)
 
-Canary is an opt-in nightly test channel distributed **only** through GitHub
-Releases. It is not uploaded to Google Play and is not a replacement for
-`full` or `play` release testing.
+Flick Nightly is an opt-in nightly test channel distributed **only** through
+GitHub Releases. It is not uploaded to Google Play and is not a replacement
+for `full` or `play` release testing.
 
-- Flavor: `canary` (reuses the `full` manifest, resources, and Kotlin sources,
-  so it keeps All Files Access and Android Auto behavior).
-- App name: `Flick Canary`; application ID: `com.mossapps.flick.canary`.
+- Flavor: `canary` (reuses the `full` manifest and Kotlin sources, so it keeps
+  All Files Access and Android Auto behavior, with a flavor-specific
+  `nightly` launcher icon badge).
+- App name: `Flick Nightly`; application ID: `com.mossapps.flick.canary`.
 - Signing: dedicated `canary` signing config from
   `android/canary-key.properties` (gitignored), never the `release` key. A
   separate key ensures canary builds cannot overwrite regular Flick installs
@@ -94,16 +95,17 @@ Releases. It is not uploaded to Google Play and is not a replacement for
     `flutter build apk --release --flavor canary --target-platform android-arm64 --build-name <version> --build-number <run_number>`
     in a `canary` GitHub environment/job.
   - Publishes/replaces a rolling GitHub **pre-release** with fixed tag
-    `canary` and fixed asset name `flick-canary-arm64.apk`, plus
-    `SHA256SUMS`. The release body carries HTML markers for the build version
+    `canary`, title `Flick Nightly`, and fixed asset name
+    `flick-nightly-arm64.apk`, plus `SHA256SUMS`. The release body carries
+    HTML markers for the build version
     and commit:
     `<!-- flick-canary-version: 0.25.0-canary.123 -->` and
     `<!-- flick-canary-commit: <sha> -->`.
 - Version scheme: `<major.minor.patch>-canary.<github.run_number>` (for
   example `0.25.0-canary.42`), with `versionCode` equal to the workflow run
   number. The base is derived from `pubspec.yaml`; bumping the base version
-  (for example to `0.26.0`) lets canary builds move on. Install the first
-  canary build manually; later builds are offered in-app by the canary
+  (for example to `0.26.0`) lets nightly builds move on. Install the first
+  Flick Nightly build manually; later builds are offered in-app by the nightly
   updater, which reads only the rolling `canary` release and compares the
   installed `versionName`.
 - Device constraints: the canary APK is **arm64-v8a only** and the updater
@@ -321,8 +323,9 @@ that changes R8 rules, plugins, or native bridges):
   (Kuromoji dictionary resources load).
 - Notification controls, widgets (add/update/action), cast, TV listening, and
   Android Auto (`full` and `canary` flavors).
-- Canary installs beside regular Flick, has label `Flick Canary`, reports its
-  own package/version in App Info, and offers only rolling canary updates.
+- Flick Nightly installs beside regular Flick, has label `Flick Nightly` and
+  the nightly icon badge, reports its own package/version in App Info, and
+  offers only rolling nightly updates.
   Play builds must not offer GitHub downloads even when Play update checks
   fail.
 - Discord disabled and enabled paths (enabled only on builds with the AAR and

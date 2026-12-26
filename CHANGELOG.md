@@ -2,12 +2,12 @@
 
 ## 0.25.0-beta.1 (2026-12-26)
 
-Canary nightly builds on GitHub Actions, a top-loading CD player, per-orientation player layout profiles with adaptive sizing, a reworked library scanner with automatic music discovery and resumable progress, selective source-aware browsing, offline downloads and scheduled sync for network libraries, multi-artist support, per-DAC Direct USB output modes, DST-compressed DSDIFF and DSD1024/2048 playback, clearer bit-perfect verification and audio-path reporting, expanded lyrics sources with karaoke word effects, offline Listening Lab experiments and Flick Insights, offline album-art search, battery and performance improvements, Japanese draft localization, and a broad set of fixes and interface refinements.
+Flick Nightly builds on GitHub Actions, a top-loading CD player, per-orientation player layout profiles with adaptive sizing, a reworked library scanner with automatic music discovery and resumable progress, selective source-aware browsing, offline downloads and scheduled sync for network libraries, multi-artist support, per-DAC Direct USB output modes, DST-compressed DSDIFF and DSD1024/2048 playback, clearer bit-perfect verification and audio-path reporting, expanded lyrics sources with karaoke word effects, offline Listening Lab experiments and Flick Insights, offline album-art search, battery and performance improvements, Japanese draft localization, and a broad set of fixes and interface refinements.
 
-### Canary builds
-- **Nightly automation** — GitHub Actions can build and publish a rolling arm64 canary APK from the latest main branch. Canary builds use their own app ID, app name, and signing key so they install beside regular Flick builds.
-- **In-app canary updates** — canary builds check only the rolling canary release on GitHub and show an update banner when a newer nightly is available.
-- **Clearer distribution** — Play Store builds now check only Google Play for updates and never fall back to GitHub APK downloads. GitHub and canary builds keep their own update paths.
+### Nightly builds
+- **Nightly automation** — GitHub Actions can build and publish a rolling arm64 Flick Nightly APK from the latest main branch. Flick Nightly uses its own app ID, app name, icon badge, and signing key so it installs beside regular Flick builds.
+- **In-app nightly updates** — Flick Nightly checks only the rolling nightly release on GitHub and shows an update banner when a newer build is available.
+- **Clearer distribution** — Play Store builds now check only Google Play for updates and never fall back to GitHub APK downloads. GitHub and Flick Nightly builds keep their own update paths.
 
 ### Player & Layout
 - **Per-orientation layout profiles** — portrait and landscape each keep their own player layout, with a shared profile editor and live preview using the real player widgets. Full-player action buttons, compact headers, spacing, and typography follow the active profile, and legacy preferences migrate into profiles.
@@ -102,7 +102,7 @@ Canary nightly builds on GitHub Actions, a top-loading CD player, per-orientatio
 
 ### Localization
 - **Japanese draft** — a Japanese draft translation covering the app is included and clearly marked as awaiting native-speaker review in the language picker. A placeholder validation test and `docs/JAPANESE_REVIEW.md` support the review process.
-- **New strings across locales** — canary, CD player, layout, scan, network sync, offline downloads, battery saver, multi-artist, Listening Lab, TV Listening, and settings copy were added across the app’s locale files.
+- **New strings across locales** — nightly, CD player, layout, scan, network sync, offline downloads, battery saver, multi-artist, Listening Lab, TV Listening, and settings copy were added across the app’s locale files.
 
 ### Removed
 - **TIDAL source** — removed the unofficial TIDAL integration. Existing server entries, synced tracks, cached audio, and stored credentials are cleaned up on first launch. TIDAL and YouTube Music are out of scope for commercial streaming.
@@ -125,8 +125,8 @@ Canary nightly builds on GitHub Actions, a top-loading CD player, per-orientatio
 - Added the bounded artwork decoder, content-addressed artwork cache, streaming album-art search with provider cooldowns and atomic replacement, and karaoke word-layout/cache/drift logic.
 - Added the CD-01 chassis and CompactDisc choreography, spectrogram inspector, portrait aperture geometry, adaptive layout metrics and sizing migrations, player layout profiles and live editor, orbit interpolation, and double-tap artwork mode; documented the design in `docs/CD_PLAYER_DESIGN.md`.
 - Added TV Listening's Kotlin receiver service, pairing and route watchdog, Python relay tool, and docs; added Battery Saver's PowerManager bridge and adaptive rendering policy; added the Android playback source probe/resolver channel; removed the experimental DSD warning path.
-- Added canary flavor/workflow/update routing, ABI-aware GitHub release parsing, the guarded `tool/install_release.sh` installer, R8/ProGuard rules and native symbol archival guidance, Rust release thin LTO and codegen-units configuration, the vendored Lucide icon subset, APK size/performance baseline tooling, and tooling tests in CI.
-- Expanded localization coverage with Japanese draft ARB files, placeholder validation, and review documentation, and updated contributor/release docs for fidelity evidence, scan architecture, network sources, CD player, TV Listening, and canary distribution.
+- Added nightly (canary flavor) workflow/update routing, ABI-aware GitHub release parsing, the guarded `tool/install_release.sh` installer, R8/ProGuard rules and native symbol archival guidance, Rust release thin LTO and codegen-units configuration, the vendored Lucide icon subset, APK size/performance baseline tooling, and tooling tests in CI.
+- Expanded localization coverage with Japanese draft ARB files, placeholder validation, and review documentation, and updated contributor/release docs for fidelity evidence, scan architecture, network sources, CD player, TV Listening, and nightly distribution.
 
 ## 0.24.0-beta.1 (2026-12-06)
 

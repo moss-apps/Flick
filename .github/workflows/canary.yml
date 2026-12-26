@@ -1,4 +1,4 @@
-name: Canary
+name: Nightly
 
 on:
   schedule:
@@ -22,7 +22,7 @@ permissions:
 
 jobs:
   build:
-    name: Build canary APK
+    name: Build nightly APK
     runs-on: ubuntu-latest
     timeout-minutes: 45
     environment: canary
@@ -243,13 +243,13 @@ jobs:
           fi
 
           mkdir -p dist
-          cp "$apk" dist/flick-canary-arm64.apk
-          (cd dist && sha256sum flick-canary-arm64.apk > SHA256SUMS)
+          cp "$apk" dist/flick-nightly-arm64.apk
+          (cd dist && sha256sum flick-nightly-arm64.apk > SHA256SUMS)
           sha256="$(cut -d' ' -f1 dist/SHA256SUMS)"
           built_at="$(date -u +'%Y-%m-%dT%H:%M:%SZ')"
 
           cat > dist/release-body.md <<EOF
-          Nightly test build of Flick Canary, built from the latest \`main\` commit.
+          Flick Nightly is an automated nightly test build of Flick, built from the latest \`main\` commit.
 
           - Version: \`$expected_version\`
           - Commit: \`$GITHUB_SHA\`
@@ -271,14 +271,14 @@ jobs:
         with:
           name: canary-apk
           path: |
-            dist/flick-canary-arm64.apk
+            dist/flick-nightly-arm64.apk
             dist/SHA256SUMS
             dist/release-body.md
           if-no-files-found: error
           retention-days: 14
 
   publish:
-    name: Publish rolling canary release
+    name: Publish rolling nightly release
     needs: build
     if: needs.build.outputs.skip != 'true'
     runs-on: ubuntu-latest
@@ -299,13 +299,13 @@ jobs:
           set -euo pipefail
           if gh release view canary --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload canary \
-              dist/flick-canary-arm64.apk \
+              dist/flick-nightly-arm64.apk \
               dist/SHA256SUMS \
               --repo "$GITHUB_REPOSITORY" \
               --clobber
             gh release edit canary \
               --repo "$GITHUB_REPOSITORY" \
-              --title "Flick Canary" \
+              --title "Flick Nightly" \
               --notes-file dist/release-body.md \
               --prerelease
             if ! gh api --method PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/canary" \
@@ -315,11 +315,11 @@ jobs:
             fi
           else
             gh release create canary \
-              dist/flick-canary-arm64.apk \
+              dist/flick-nightly-arm64.apk \
               dist/SHA256SUMS \
               --repo "$GITHUB_REPOSITORY" \
               --target "$GITHUB_SHA" \
-              --title "Flick Canary" \
+              --title "Flick Nightly" \
               --notes-file dist/release-body.md \
               --prerelease
           fi

@@ -283,9 +283,9 @@ void main() {
       var inAppCalls = 0;
       final body = jsonEncode({
         'tag_name': 'canary',
-        'name': 'Flick Canary',
+        'name': 'Flick Nightly',
         'body':
-            'Canary notes\n'
+            'Nightly notes\n'
             '<!-- flick-canary-version: 0.25.0-canary.3 -->\n'
             '<!-- flick-canary-commit: abcdef123456 -->',
         'html_url': 'https://github.com/moss-apps/Flick/releases/tag/canary',
@@ -293,10 +293,10 @@ void main() {
         'draft': false,
         'assets': [
           {
-            'name': 'flick-canary-arm64.apk',
+            'name': 'flick-nightly-arm64.apk',
             'size': 1024,
             'browser_download_url':
-                'https://example.com/flick-canary-arm64.apk',
+                'https://example.com/flick-nightly-arm64.apk',
           },
         ],
       });
@@ -323,7 +323,7 @@ void main() {
       expect(state.isCanaryBuild, isTrue);
       expect(state.updateAvailable, isTrue);
       expect(state.canaryRelease?.version, '0.25.0-canary.3');
-      expect(state.canaryRelease?.notes, 'Canary notes');
+      expect(state.canaryRelease?.notes, 'Nightly notes');
       expect(state.stableRelease, isNull);
       expect(state.betaRelease, isNull);
     });
