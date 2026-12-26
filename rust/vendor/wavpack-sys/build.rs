@@ -1,5 +1,19 @@
 use std::env;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+
+fn android_sysroot(compiler: &Path) -> Option<PathBuf> {
+    if !env::var("TARGET").is_ok_and(|target| target.contains("android")) {
+        return None;
+    }
+    let mut dir = compiler.parent()?;
+    loop {
+        let sysroot = dir.join("sysroot");
+        if sysroot.join("usr/include").is_dir() {
+            return Some(sysroot);
+        }
+        dir = dir.parent()?;
+    }
+}
 
 fn main() {
     let wavpack_src = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap()).join("wavpack/src");
@@ -43,7 +57,7 @@ fn main() {
 
     build.compile("wavpack");
 
-    let bindings = bindgen::Builder::default()
+    let mut bindings = bindgen::Builder::default()
         .header(
             wavpack_include
                 .join("wavpack.h")
@@ -57,7 +71,11 @@ fn main() {
         .allowlist_type("Wavpack.*")
         .allowlist_var("(OPEN_|MODE_|CONFIG_|QMODE_|BYTES_STORED|MONO_FLAG|HYBRID_FLAG|JOINT_STEREO|CROSS_DECORR|HYBRID_SHAPE|FLOAT_DATA|INT32_DATA|HYBRID_BITRATE|HYBRID_BALANCE|INITIAL_BLOCK|FINAL_BLOCK|SHIFT_LSB|SHIFT_MASK|MAG_LSB|MAG_MASK|SRATE_LSB|SRATE_MASK|FALSE_STEREO|NEW_SHAPING|HAS_CHECKSUM|DSD_FLAG|WP_FORMAT_.*|MAX_WAVPACK_SAMPLES).*")
         .no_copy("WavpackContext")
-        .size_t_is_usize(true)
+        .size_t_is_usize(true);
+    if let Some(sysroot) = android_sysroot(build.get_compiler().path()) {
+        bindings = bindings.clang_arg(format!("--sysroot={}", sysroot.display()));
+    }
+    let bindings = bindings
         .generate()
         .expect("Unable to generate wavpack bindings");
 
