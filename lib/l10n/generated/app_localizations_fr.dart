@@ -12437,23 +12437,23 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get buildFlavorCanary => 'canary — version de test nocturne';
+  String get buildFlavorCanary => 'nightly — version de test';
 
   @override
-  String get canaryUpdateAvailable => 'Mise à jour canary disponible';
+  String get canaryUpdateAvailable => 'Mise à jour nightly disponible';
 
   @override
   String get canaryUpdateSubtitle =>
-      'Une nouvelle version canary est disponible pour les tests.';
+      'Une nouvelle version nightly est disponible pour les tests.';
 
   @override
-  String get downloadCanaryUpdate => 'Télécharger canary';
+  String get downloadCanaryUpdate => 'Télécharger nightly';
 
   @override
   String get getCanaryUpdate =>
-      'Obtenez la dernière version canary depuis GitHub.';
+      'Obtenez la dernière version nightly depuis GitHub.';
 
   @override
   String get flickChecksCanaryChannelFor =>
-      'Flick vérifie la version canary sur GitHub lorsque vous êtes en ligne';
+      'Flick vérifie la version nightly sur GitHub lorsque vous êtes en ligne';
 }

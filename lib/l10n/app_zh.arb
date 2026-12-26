@@ -3994,27 +3994,27 @@
   "bitPerfectProcessingBypassed": "位完美路径 · 已绕过 DSP",
   "usbDacOutputModeApplied": "已为 {device} 启用 {mode}。",
   "usbDacOutputModeFailed": "无法将 {device} 切换为 {mode}。请检查 USB 诊断。",
-  "buildFlavorCanary": "canary — 每夜测试版",
+  "buildFlavorCanary": "nightly — 测试版",
   "@buildFlavorCanary":   {
     "description": "Canary build flavor label in App Info."
   },
-  "canaryUpdateAvailable": "canary 更新可用",
+  "canaryUpdateAvailable": "nightly 更新可用",
   "@canaryUpdateAvailable":   {
     "description": "GitHub update banner title for canary builds."
   },
-  "canaryUpdateSubtitle": "有新的 canary 测试版本可供试用。",
+  "canaryUpdateSubtitle": "有新的 nightly 测试版本可供试用。",
   "@canaryUpdateSubtitle":   {
     "description": "Explains that the offered canary build is for testing."
   },
-  "downloadCanaryUpdate": "下载 canary 版本",
+  "downloadCanaryUpdate": "下载 nightly 版本",
   "@downloadCanaryUpdate":   {
     "description": "Action label for downloading the canary APK."
   },
-  "getCanaryUpdate": "从 GitHub 获取最新 canary 版本。",
+  "getCanaryUpdate": "从 GitHub 获取最新 nightly 版本。",
   "@getCanaryUpdate":   {
     "description": "Subtitle for downloading the canary APK."
   },
-  "flickChecksCanaryChannelFor": "在线时，Flick 会检查 GitHub 上的 canary 版本",
+  "flickChecksCanaryChannelFor": "在线时，Flick 会检查 GitHub 上的 nightly 版本",
   "@flickChecksCanaryChannelFor":   {
     "description": "Describes automatic canary update checks."
   }

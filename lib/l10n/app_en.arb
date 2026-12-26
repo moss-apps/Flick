@@ -13900,27 +13900,27 @@
       "device": { "type": "String" }
     }
   },
-  "buildFlavorCanary": "canary — nightly test build",
+  "buildFlavorCanary": "nightly — test build",
   "@buildFlavorCanary":   {
     "description": "Canary build flavor label in App Info."
   },
-  "canaryUpdateAvailable": "Canary Update Available",
+  "canaryUpdateAvailable": "Nightly Update Available",
   "@canaryUpdateAvailable":   {
     "description": "GitHub update banner title for canary builds."
   },
-  "canaryUpdateSubtitle": "A new canary build is available for testing.",
+  "canaryUpdateSubtitle": "A new nightly build is available for testing.",
   "@canaryUpdateSubtitle":   {
     "description": "Explains that the offered canary build is for testing."
   },
-  "downloadCanaryUpdate": "Download Canary",
+  "downloadCanaryUpdate": "Download Nightly",
   "@downloadCanaryUpdate":   {
     "description": "Action label for downloading the canary APK."
   },
-  "getCanaryUpdate": "Get the latest canary build from GitHub.",
+  "getCanaryUpdate": "Get the latest nightly build from GitHub.",
   "@getCanaryUpdate":   {
     "description": "Subtitle for downloading the canary APK."
   },
-  "flickChecksCanaryChannelFor": "Flick checks the canary release on GitHub whenever you are online",
+  "flickChecksCanaryChannelFor": "Flick checks the nightly release on GitHub whenever you are online",
   "@flickChecksCanaryChannelFor":   {
     "description": "Describes automatic canary update checks."
   }

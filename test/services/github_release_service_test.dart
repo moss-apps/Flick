@@ -250,10 +250,10 @@ void main() {
       bool draft = false,
       bool includeCommit = true,
       List<Map<String, dynamic>>? assets,
-      String? name = 'Flick Canary',
+      String? name = 'Flick Nightly',
     }) {
       final body = [
-        'Canary notes',
+        'Nightly notes',
         '<!-- flick-canary-version: $version -->',
         if (includeCommit) '<!-- flick-canary-commit: abcdef123456 -->',
       ].join('\n');
@@ -263,7 +263,7 @@ void main() {
         body: body,
         draft: draft,
         prerelease: true,
-        assets: assets ?? [_apk('flick-canary-arm64.apk')],
+        assets: assets ?? [_apk('flick-nightly-arm64.apk')],
       );
     }
 
@@ -276,12 +276,12 @@ void main() {
 
       expect(release, isNotNull);
       expect(release?.version, '0.25.0-canary.3');
-      expect(release?.notes, 'Canary notes');
-      expect(release?.title, 'Flick Canary');
+      expect(release?.notes, 'Nightly notes');
+      expect(release?.title, 'Flick Nightly');
       expect(release?.isPrerelease, isTrue);
       expect(
         release?.downloadUrl,
-        'https://example.com/flick-canary-arm64.apk',
+        'https://example.com/flick-nightly-arm64.apk',
       );
       expect(
         release?.releaseUrl,

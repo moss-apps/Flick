@@ -13868,27 +13868,27 @@
       }
     }
   },
-  "buildFlavorCanary": "canary — version de test nocturne",
+  "buildFlavorCanary": "nightly — version de test",
   "@buildFlavorCanary":   {
     "description": "Canary build flavor label in App Info."
   },
-  "canaryUpdateAvailable": "Mise à jour canary disponible",
+  "canaryUpdateAvailable": "Mise à jour nightly disponible",
   "@canaryUpdateAvailable":   {
     "description": "GitHub update banner title for canary builds."
   },
-  "canaryUpdateSubtitle": "Une nouvelle version canary est disponible pour les tests.",
+  "canaryUpdateSubtitle": "Une nouvelle version nightly est disponible pour les tests.",
   "@canaryUpdateSubtitle":   {
     "description": "Explains that the offered canary build is for testing."
   },
-  "downloadCanaryUpdate": "Télécharger canary",
+  "downloadCanaryUpdate": "Télécharger nightly",
   "@downloadCanaryUpdate":   {
     "description": "Action label for downloading the canary APK."
   },
-  "getCanaryUpdate": "Obtenez la dernière version canary depuis GitHub.",
+  "getCanaryUpdate": "Obtenez la dernière version nightly depuis GitHub.",
   "@getCanaryUpdate":   {
     "description": "Subtitle for downloading the canary APK."
   },
-  "flickChecksCanaryChannelFor": "Flick vérifie la version canary sur GitHub lorsque vous êtes en ligne",
+  "flickChecksCanaryChannelFor": "Flick vérifie la version nightly sur GitHub lorsque vous êtes en ligne",
   "@flickChecksCanaryChannelFor":   {
     "description": "Describes automatic canary update checks."
   }

@@ -11713,21 +11713,21 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get buildFlavorCanary => 'canary — 夜間テストビルド';
+  String get buildFlavorCanary => 'nightly — テストビルド';
 
   @override
-  String get canaryUpdateAvailable => 'canary アップデートあり';
+  String get canaryUpdateAvailable => 'nightly アップデートあり';
 
   @override
-  String get canaryUpdateSubtitle => 'テスト用の新しい canary ビルドがあります。';
+  String get canaryUpdateSubtitle => 'テスト用の新しい nightly ビルドがあります。';
 
   @override
-  String get downloadCanaryUpdate => 'canary をダウンロード';
+  String get downloadCanaryUpdate => 'nightly をダウンロード';
 
   @override
-  String get getCanaryUpdate => 'GitHub から最新の canary ビルドを入手します。';
+  String get getCanaryUpdate => 'GitHub から最新の nightly ビルドを入手します。';
 
   @override
   String get flickChecksCanaryChannelFor =>
-      'Flick はオンライン時に GitHub の canary リリースを確認します';
+      'Flick はオンライン時に GitHub の nightly リリースを確認します';
 }
