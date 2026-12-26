@@ -1,5 +1,19 @@
 use std::env;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+
+fn android_sysroot(compiler: &Path) -> Option<PathBuf> {
+    if !env::var("TARGET").is_ok_and(|target| target.contains("android")) {
+        return None;
+    }
+    let mut dir = compiler.parent()?;
+    loop {
+        let sysroot = dir.join("sysroot");
+        if sysroot.join("usr/include").is_dir() {
+            return Some(sysroot);
+        }
+        dir = dir.parent()?;
+    }
+}
 
 fn main() {
     let opus_root = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap()).join("opus");
@@ -182,14 +196,18 @@ fn main() {
 
     build.compile("opus");
 
-    let bindings = bindgen::Builder::default()
+    let mut bindings = bindgen::Builder::default()
         .header(opus_include.join("opus.h").to_str().unwrap())
         .clang_arg(format!("-I{}", opus_include.display()))
         .parse_callbacks(Box::new(bindgen::CargoCallbacks::new()))
         .allowlist_function("opus_.*")
         .allowlist_type("Opus.*")
         .allowlist_var("OPUS_.*")
-        .size_t_is_usize(true)
+        .size_t_is_usize(true);
+    if let Some(sysroot) = android_sysroot(build.get_compiler().path()) {
+        bindings = bindings.clang_arg(format!("--sysroot={}", sysroot.display()));
+    }
+    let bindings = bindings
         .generate()
         .expect("Unable to generate opus bindings");
 
