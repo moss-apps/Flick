@@ -76,7 +76,7 @@ Canary nightly builds on GitHub Actions, a top-loading CD player, per-orientatio
 ### Lyrics & Karaoke
 - **Lyrics on the player** — long-press the active album artwork in portrait or landscape to open the existing lyrics panel. The configurable Lyrics action remains available.
 - **More lyrics sources** — the online lyrics sheet adds Better Lyrics, KuGou, QQ Music, and LyricsPlus as explicit sources. Better Lyrics TTML and QQ Music QRC word timings are normalized into Flick’s synced lyrics, KuGou LRC is preserved line-for-line, and LyricsPlus uses TTML metadata queries with optimistic misses. Auto remains LRCLIB → lyrics.ovh, and provider auth and rate-limit errors are explained clearly.
-- **Timestamp fixes** — LRC parsing accepts three-digit minutes and comma fractional seconds, while TTML rejects non-finite, negative, and overflow duration values.
+- **Timestamp fixes** — LRC parsing accepts three-digit minutes and comma fractional seconds, while TTML rejects non-finite, negative, and overflow duration values. The LRC `[offset:]` tag now moves lines and words in the right direction, so a positive value shows the lyrics sooner.
 - **Karaoke word effect** — a new word-by-word karaoke effect merges syllables into words (with CJK kept separate), uses eased illumination and adaptive fade, caches word layout, eases drift on seeks, freezes on pause, and follows scroll corrections. Progressive sweep remains available in karaoke settings.
 - **Lyrics actions** — source actions collapse on the lyrics sheet, online search padding and provider usage docs are updated, and lyrics remain available from song menus, including Test in Listening Lab.
 
