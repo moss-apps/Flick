@@ -193,7 +193,10 @@ final uac2FormatPreferenceProvider = FutureProvider<Uac2FormatPreference>((
   ref,
 ) async {
   final service = ref.watch(uac2PreferencesServiceProvider);
-  return service.getFormatPreference();
+  final playbackMode = ref.watch(currentPlaybackModeProvider);
+  return service.getFormatPreference(
+    directUsb: playbackMode.isDirectUsbExperimental,
+  );
 });
 
 final audioFormatEnabledProvider = FutureProvider<bool>((ref) async {

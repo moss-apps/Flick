@@ -696,19 +696,25 @@ class Uac2PreferencesService {
     }
   }
 
-  Future<Uac2FormatPreference> getFormatPreference() async {
+  Future<Uac2FormatPreference> getFormatPreference({
+    bool directUsb = false,
+  }) async {
+    // Direct USB follows the track by default; the managed DAP path keeps
+    // its existing default. An explicit selection applies to both paths.
+    final fallback = directUsb
+        ? Uac2FormatPreference.source
+        : Uac2FormatPreference.highestQuality;
     try {
       final prefs = await SharedPreferences.getInstance();
       final value = prefs.getString(_keyFormatPreference);
-      if (value == null) return Uac2FormatPreference.highestQuality;
 
       return Uac2FormatPreference.values.firstWhere(
         (e) => e.name == value,
-        orElse: () => Uac2FormatPreference.highestQuality,
+        orElse: () => fallback,
       );
     } catch (e) {
       devLog('Failed to load format preference: $e');
-      return Uac2FormatPreference.highestQuality;
+      return fallback;
     }
   }
 

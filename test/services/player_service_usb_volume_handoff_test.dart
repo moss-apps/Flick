@@ -199,6 +199,27 @@ class _Usb extends Fake implements Uac2Service {
   }
 
   @override
+  Future<DirectUsbOutputFormatPlan> resolveAndroidDirectUsbOutputPlan({
+    required Uac2AudioFormat sourceFormat,
+    required DirectUsbOutputStrategy strategy,
+    Uac2AudioFormat? customFormat,
+    Set<int> disallowedSampleRates = const <int>{},
+  }) async {
+    return Uac2Service.resolveAndroidDirectUsbOutputFormat(
+      sourceFormat: sourceFormat,
+      strategy: strategy,
+      customFormat: customFormat,
+      disallowedSampleRates: disallowedSampleRates,
+      capabilities: const Uac2DeviceCapabilities(
+        supportedSampleRates: [44100, 48000, 96000, 192000, 384000],
+        supportedBitDepths: [16, 24, 32],
+        supportedChannels: [2],
+        deviceType: 'usb',
+      ),
+    );
+  }
+
+  @override
   Future<bool> prepareAndroidExperimentalUsbPlayback({
     required Uac2AudioFormat format,
     Set<int> disallowedSampleRates = const <int>{},
@@ -210,8 +231,20 @@ class _Usb extends Fake implements Uac2Service {
     if (reconnect == null || !reconnect.isCurrent()) return false;
     activations++;
     if (!prepareSucceeds) return false;
+    final plan = outputStrategy == null
+        ? null
+        : await resolveAndroidDirectUsbOutputPlan(
+            sourceFormat: format,
+            strategy: outputStrategy,
+            customFormat: customFormat,
+            disallowedSampleRates: disallowedSampleRates,
+          );
+    lastOutputFormatPlan = plan;
     status = _status(preparedDevice ?? reconnect.device, hardware: hardware)
-        .copyWith(directUsbRegistered: registerReconnect, currentFormat: format);
+        .copyWith(
+          directUsbRegistered: registerReconnect,
+          currentFormat: plan?.outputFormat ?? format,
+        );
     return true;
   }
 
@@ -530,6 +563,35 @@ void main() {
       expect(playback.starts, [(song: _song, position: const Duration(seconds: 19))]);
       expect(session.initializedMode, AudioEngineType.usbDacExperimental);
     });
+
+    for (final (preference, sampleRate, bitDepth, pinned) in [
+      (null, 44100, 16, false),
+      (Uac2FormatPreference.highestQuality, 384000, 32, true),
+    ]) {
+      test(
+        'USB DSP reconnect uses $sampleRate Hz with ${preference?.name ?? 'no saved strategy'}',
+        () async {
+          if (preference != null) {
+            await Uac2PreferencesService().setFormatPreference(preference);
+          }
+          usb.isBitPerfectEnabledSync = false;
+          player.usingRustBackendNotifier.value = true;
+          player.currentSongNotifier.value = _song.copyWith(bitDepth: 16);
+          player.isPlayingNotifier.value = true;
+
+          await player.handleUsbDacDetachedForTesting();
+          await player.handleUsbDacAttachedForTesting();
+
+          final plan = usb.lastOutputFormatPlan!;
+          expect(plan.outputFormat.sampleRate, sampleRate);
+          expect(plan.outputFormat.bitDepth, bitDepth);
+          expect(plan.fixedSampleRate, pinned);
+          expect(plan.fallbackReason, isNull);
+          expect(player.volumeTierNotifier.value, VolumeTier.software);
+          expect(playback.starts, hasLength(1));
+        },
+      );
+    }
 
     test('native stopped status before the USB error retains playback intent', () async {
       player.usingRustBackendNotifier.value = true;
