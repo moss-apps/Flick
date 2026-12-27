@@ -6430,7 +6430,10 @@ class PlayerService {
         customFormat: null,
       );
     }
-    final strategy = switch (await _preferencesService.getFormatPreference()) {
+    final formatPreference = await _preferencesService.getFormatPreference(
+      directUsb: true,
+    );
+    final strategy = switch (formatPreference) {
       Uac2FormatPreference.source => DirectUsbOutputStrategy.matchSource,
       Uac2FormatPreference.highestQuality =>
         DirectUsbOutputStrategy.highestQuality,
