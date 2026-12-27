@@ -261,7 +261,7 @@ class _Uac2PreferencesScreenState extends ConsumerState<Uac2PreferencesScreen> {
               context,
               icon: LucideIcons.slidersHorizontal,
               title: l10n.englishForFilipino.formatStrategy,
-              subtitle: formatBlocked
+              subtitle: isBitPerfectEnabled
                   ? l10n.disabledInBitPerfectUsbDac
                   : !isAudioFormatEnabled
                   ? l10n.audioFormatIsDisabled
