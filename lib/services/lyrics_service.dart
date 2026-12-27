@@ -491,7 +491,7 @@ class LyricsService {
     for (final match in _wordTimestampPattern.allMatches(body)) {
       final parsed = _parseTimestamp(match.group(1) ?? '');
       if (parsed == null) continue;
-      final adjustedMs = parsed.inMilliseconds + offsetMs;
+      final adjustedMs = parsed.inMilliseconds - offsetMs;
       times.add(
         Duration(milliseconds: adjustedMs < 0 ? 0 : adjustedMs),
       );
@@ -730,6 +730,8 @@ class LyricsService {
       caseSensitive: false,
     );
 
+    // LRC offset in milliseconds. A positive value shows the lyrics sooner, so
+    // it is subtracted from the line and word timestamps.
     var offsetMs = 0;
     var hasTimestamps = false;
     final parsedLines = <LyricsLine>[];
@@ -763,7 +765,7 @@ class LyricsService {
           final parsedTime = _parseTimestamp(match.group(1) ?? '');
           if (parsedTime == null) continue;
 
-          final adjustedMs = parsedTime.inMilliseconds + offsetMs;
+          final adjustedMs = parsedTime.inMilliseconds - offsetMs;
           final clamped = Duration(
             milliseconds: adjustedMs < 0 ? 0 : adjustedMs,
           );

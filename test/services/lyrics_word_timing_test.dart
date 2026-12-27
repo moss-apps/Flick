@@ -38,7 +38,24 @@ void main() {
       );
 
       final words = lyrics.lines.single.words!;
-      expect(words.first.start, const Duration(seconds: 11));
+      expect(words.first.start, const Duration(seconds: 9));
+      expect(words.last.start, const Duration(seconds: 11));
+      expect(lyrics.lines.single.timestamp, const Duration(seconds: 9));
+    });
+
+    test('positive offset shows lines sooner, negative offset later', () {
+      const body = '[00:00.30]First\n[00:10.00]Second';
+
+      List<int> times(String offset) => service
+          .parseLyricsText('[offset:$offset]\n$body')
+          .lines
+          .map((line) => line.timestamp.inMilliseconds)
+          .toList();
+
+      expect(times('0'), [300, 10000]);
+      expect(times('500'), [0, 9500]);
+      expect(times('+500'), [0, 9500]);
+      expect(times('-500'), [800, 10500]);
     });
   });
 
