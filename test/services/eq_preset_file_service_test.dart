@@ -105,6 +105,14 @@ Filter 2: ON PK Fc 1000 Hz Gain -2.0 dB Q 1.000
 
     expect(result.warnings, isEmpty);
     expect(result.preset.parametricBands.single.q, 8.0);
+
+    final withBom = service.parseFileText(
+      text: '\uFEFF${jsonEncode(preset.toJson())}',
+      fileName: 'preset-bom.json',
+    );
+    expect(withBom.warnings, isEmpty);
+    expect(withBom.preset.name, 'JsonPreset');
+    expect(withBom.preset.parametricBands.single.q, 8.0);
   });
 
   test('TXT and JSON preserve broad AutoEq filters without warnings', () {

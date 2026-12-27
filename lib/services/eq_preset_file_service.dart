@@ -87,7 +87,7 @@ class EqPresetFileService {
     final normalizedName = _baseNameWithoutExtension(fileName).trim();
     final trimmed = text.trimLeft();
     if (trimmed.startsWith('{')) {
-      final decoded = jsonDecode(text);
+      final decoded = jsonDecode(trimmed);
       if (decoded is! Map) {
         throw FormatException(l10n.expectedAJsonObject);
       }
