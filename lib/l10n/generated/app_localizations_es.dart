@@ -12439,6 +12439,42 @@ class AppLocalizationsEs extends AppLocalizations {
       'Flick consulta la versión nightly en GitHub cuando tienes conexión';
 
   @override
+  String get canaryUpdateDownloading => 'Descargando actualización nightly…';
+
+  @override
+  String canaryUpdateDownloadingPercent(int percent) {
+    return 'Descargando actualización nightly… $percent%';
+  }
+
+  @override
+  String get canaryUpdateVerifying => 'Verificando actualización nightly…';
+
+  @override
+  String get canaryUpdateVerificationFailed =>
+      'No se pudo verificar la actualización descargada.';
+
+  @override
+  String get canaryUpdatePermissionRequired =>
+      'Permite instalaciones para Flick Nightly y vuelve a Flick para continuar.';
+
+  @override
+  String get canaryUpdateAllowInstalls => 'Permitir instalaciones';
+
+  @override
+  String get canaryUpdateInstalling =>
+      'Confirma la actualización en el instalador del sistema.';
+
+  @override
+  String get canaryUpdateFailed =>
+      'No se pudo instalar la actualización nightly.';
+
+  @override
+  String get canaryUpdateCanceled => 'Actualización nightly cancelada.';
+
+  @override
+  String get canaryUpdateInstalled => 'Actualización nightly instalada.';
+
+  @override
   String get usbPermissionPrompt => 'Aviso de permiso USB';
 
   @override

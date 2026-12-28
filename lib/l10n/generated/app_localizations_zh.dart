@@ -11421,6 +11421,39 @@ class AppLocalizationsZh extends AppLocalizations {
       '在线时，Flick 会检查 GitHub 上的 nightly 版本';
 
   @override
+  String get canaryUpdateDownloading => '正在下载 nightly 更新…';
+
+  @override
+  String canaryUpdateDownloadingPercent(int percent) {
+    return '正在下载 nightly 更新… $percent%';
+  }
+
+  @override
+  String get canaryUpdateVerifying => '正在验证 nightly 更新…';
+
+  @override
+  String get canaryUpdateVerificationFailed => '无法验证下载的更新。';
+
+  @override
+  String get canaryUpdatePermissionRequired =>
+      '允许 Flick Nightly 安装应用，然后返回 Flick 继续。';
+
+  @override
+  String get canaryUpdateAllowInstalls => '允许安装';
+
+  @override
+  String get canaryUpdateInstalling => '请在系统安装程序中确认更新。';
+
+  @override
+  String get canaryUpdateFailed => '无法安装 nightly 更新。';
+
+  @override
+  String get canaryUpdateCanceled => 'nightly 更新已取消。';
+
+  @override
+  String get canaryUpdateInstalled => 'nightly 更新已安装。';
+
+  @override
   String get usbPermissionPrompt => 'USB 权限提示';
 
   @override

@@ -11732,6 +11732,39 @@ class AppLocalizationsJa extends AppLocalizations {
       'Flick はオンライン時に GitHub の nightly リリースを確認します';
 
   @override
+  String get canaryUpdateDownloading => 'nightly アップデートをダウンロード中…';
+
+  @override
+  String canaryUpdateDownloadingPercent(int percent) {
+    return 'nightly アップデートをダウンロード中… $percent%';
+  }
+
+  @override
+  String get canaryUpdateVerifying => 'nightly アップデートを確認中…';
+
+  @override
+  String get canaryUpdateVerificationFailed => 'ダウンロードしたアップデートを検証できませんでした。';
+
+  @override
+  String get canaryUpdatePermissionRequired =>
+      'Flick Nightly にインストールを許可してから、Flick に戻って続行してください。';
+
+  @override
+  String get canaryUpdateAllowInstalls => 'インストールを許可';
+
+  @override
+  String get canaryUpdateInstalling => 'システムのインストーラーでアップデートを確認してください。';
+
+  @override
+  String get canaryUpdateFailed => 'nightly アップデートをインストールできませんでした。';
+
+  @override
+  String get canaryUpdateCanceled => 'nightly アップデートをキャンセルしました。';
+
+  @override
+  String get canaryUpdateInstalled => 'nightly アップデートをインストールしました。';
+
+  @override
   String get usbPermissionPrompt => 'USB 権限の確認';
 
   @override

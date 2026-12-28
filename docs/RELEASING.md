@@ -77,9 +77,14 @@ Flick Nightly is an opt-in nightly test channel distributed **only** through
 GitHub Releases. It is not uploaded to Google Play and is not a replacement
 for `full` or `play` release testing.
 
-- Flavor: `canary` (reuses the `full` manifest and Kotlin sources, so it keeps
+- Flavor: `canary` (reuses the `full` resources and Kotlin sources, so it keeps
   All Files Access and Android Auto behavior, with a flavor-specific
-  `nightly` launcher icon badge).
+  `nightly` launcher icon badge). Its manifest lives at
+  `android/app/src/canary/AndroidManifest.xml` and stays in sync with
+  `src/full/AndroidManifest.xml` except for adding
+  `REQUEST_INSTALL_PACKAGES`, which only Nightly needs for its in-app updater.
+  `full` and `play` do not request that permission or register the updater's
+  receiver.
 - App name: `Flick Nightly`; application ID: `com.mossapps.flick.canary`.
 - Signing: dedicated `canary` signing config from
   `android/canary-key.properties` (gitignored), never the `release` key. A
@@ -98,9 +103,26 @@ for `full` or `play` release testing.
     `canary`, title `Flick Nightly`, and fixed asset name
     `flick-nightly-arm64.apk`, plus `SHA256SUMS` and the release header image
     `post.png` (from `docs/release_post.png`). The release body carries HTML
-    markers for the build version and commit:
-    `<!-- flick-canary-version: 0.25.0-canary.123 -->` and
-    `<!-- flick-canary-commit: <sha> -->`.
+    markers for the build version, versionCode, APK SHA-256, and commit:
+    `<!-- flick-canary-version: 0.25.0-canary.123 -->`,
+    `<!-- flick-canary-version-code: 1123 -->`,
+    `<!-- flick-canary-sha256: <64 hex> -->`, and
+    `<!-- flick-canary-commit: <sha> -->`. The workflow also verifies the APK
+    declares `REQUEST_INSTALL_PACKAGES` before publishing.
+  - The in-app Nightly updater reads only that rolling `canary` release. It
+    downloads the arm64 APK to app cache, verifies its SHA-256, and hands it
+    to Android's `PackageInstaller` after native checks of the package name,
+    versionCode/versionName, and signing-certificate match with the installed
+    Nightly app. Android asks the user to allow installs from Flick Nightly
+    (`ACTION_MANAGE_UNKNOWN_APP_SOURCES`) on first use, then shows the system
+    install confirmation. The pending download is persisted before that
+    prompt because changing the install permission can restart the app;
+    Flick resumes the verified install when it returns and the permission is
+    granted. Releases lacking the versionCode/SHA-256 markers fall back to
+    opening the GitHub release in a browser.
+  - This path is canary-only: the native bridge refuses calls outside the
+    `canary` flavor, and `full`/`play` build without the permission, receiver,
+    or updater UI.
 - Version scheme: `<major.minor.patch>-canary.<github.run_number>` (for
   example `0.25.0-canary.42`), with `versionCode` equal to `1000 + github.run_number`
   so published builds can update early local Nightly test installs. The base

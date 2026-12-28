@@ -13932,6 +13932,51 @@
   "@flickChecksCanaryChannelFor":   {
     "description": "Describes automatic canary update checks."
   },
+  "canaryUpdateDownloading": "nightly アップデートをダウンロード中…",
+  "@canaryUpdateDownloading": {
+    "description": "Shown while the canary APK is downloading."
+  },
+  "canaryUpdateDownloadingPercent": "nightly アップデートをダウンロード中… {percent}%",
+  "@canaryUpdateDownloadingPercent": {
+    "description": "Shown while the canary APK is downloading with a percentage.",
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "canaryUpdateVerifying": "nightly アップデートを確認中…",
+  "@canaryUpdateVerifying": {
+    "description": "Shown while the downloaded canary APK is being verified."
+  },
+  "canaryUpdateVerificationFailed": "ダウンロードしたアップデートを検証できませんでした。",
+  "@canaryUpdateVerificationFailed": {
+    "description": "Shown when the canary APK checksum or signature is invalid."
+  },
+  "canaryUpdatePermissionRequired": "Flick Nightly にインストールを許可してから、Flick に戻って続行してください。",
+  "@canaryUpdatePermissionRequired": {
+    "description": "Shown when Android needs the unknown-apps install permission."
+  },
+  "canaryUpdateAllowInstalls": "インストールを許可",
+  "@canaryUpdateAllowInstalls": {
+    "description": "Button that opens the install unknown apps permission screen."
+  },
+  "canaryUpdateInstalling": "システムのインストーラーでアップデートを確認してください。",
+  "@canaryUpdateInstalling": {
+    "description": "Shown after the system package installer session starts."
+  },
+  "canaryUpdateFailed": "nightly アップデートをインストールできませんでした。",
+  "@canaryUpdateFailed": {
+    "description": "Generic failure message for the canary in-app updater."
+  },
+  "canaryUpdateCanceled": "nightly アップデートをキャンセルしました。",
+  "@canaryUpdateCanceled": {
+    "description": "Shown when the user cancels the system installer prompt."
+  },
+  "canaryUpdateInstalled": "nightly アップデートをインストールしました。",
+  "@canaryUpdateInstalled": {
+    "description": "Shown when the package installer reports success."
+  },
   "usbPermissionPrompt": "USB 権限の確認",
   "@usbPermissionPrompt": {
     "description": "Title for the USB DAC permission prompt timing setting."

@@ -4013,6 +4013,51 @@
   "@flickChecksCanaryChannelFor":   {
     "description": "Describes automatic canary update checks."
   },
+  "canaryUpdateDownloading": "Dina-download ang nightly update…",
+  "@canaryUpdateDownloading": {
+    "description": "Shown while the canary APK is downloading."
+  },
+  "canaryUpdateDownloadingPercent": "Dina-download ang nightly update… {percent}%",
+  "@canaryUpdateDownloadingPercent": {
+    "description": "Shown while the canary APK is downloading with a percentage.",
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "canaryUpdateVerifying": "Bine-verify ang nightly update…",
+  "@canaryUpdateVerifying": {
+    "description": "Shown while the downloaded canary APK is being verified."
+  },
+  "canaryUpdateVerificationFailed": "Hindi ma-verify ang na-download na update.",
+  "@canaryUpdateVerificationFailed": {
+    "description": "Shown when the canary APK checksum or signature is invalid."
+  },
+  "canaryUpdatePermissionRequired": "Payagan ang pag-install para sa Flick Nightly, pagkatapos bumalik sa Flick para magpatuloy.",
+  "@canaryUpdatePermissionRequired": {
+    "description": "Shown when Android needs the unknown-apps install permission."
+  },
+  "canaryUpdateAllowInstalls": "Payagan ang pag-install",
+  "@canaryUpdateAllowInstalls": {
+    "description": "Button that opens the install unknown apps permission screen."
+  },
+  "canaryUpdateInstalling": "Kumpirmahin ang update sa system installer.",
+  "@canaryUpdateInstalling": {
+    "description": "Shown after the system package installer session starts."
+  },
+  "canaryUpdateFailed": "Hindi ma-install ang nightly update.",
+  "@canaryUpdateFailed": {
+    "description": "Generic failure message for the canary in-app updater."
+  },
+  "canaryUpdateCanceled": "Kinansela ang nightly update.",
+  "@canaryUpdateCanceled": {
+    "description": "Shown when the user cancels the system installer prompt."
+  },
+  "canaryUpdateInstalled": "Na-install ang nightly update.",
+  "@canaryUpdateInstalled": {
+    "description": "Shown when the package installer reports success."
+  },
   "usbPermissionPrompt": "Prompt ng pahintulot sa USB",
   "@usbPermissionPrompt": {
     "description": "Title for the USB DAC permission prompt timing setting."
