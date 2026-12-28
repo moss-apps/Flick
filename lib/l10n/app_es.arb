@@ -13891,5 +13891,11 @@
   "flickChecksCanaryChannelFor": "Flick consulta la versión nightly en GitHub cuando tienes conexión",
   "@flickChecksCanaryChannelFor":   {
     "description": "Describes automatic canary update checks."
-  }
+  },
+    "usbPermissionPrompt": "Aviso de permiso USB",
+  "usbPermissionPromptSubtitle": "Elige cuándo Flick solicita acceso a un DAC USB conectado.",
+  "usbPromptWhenAppOpen": "Cuando Flick está abierto",
+  "usbPromptWhenAppOpenSubtitle": "Solicita acceso USB al abrir Flick. Conectar un DAC no interrumpirá otras apps ni abrirá Flick.",
+  "usbPromptWhenDacConnected": "Cuando se conecta el DAC",
+  "usbPromptWhenDacConnectedSubtitle": "Solicita acceso USB en cuanto se conecte un DAC, incluso con Flick en segundo plano."
 }

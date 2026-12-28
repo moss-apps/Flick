@@ -4012,5 +4012,11 @@
   "flickChecksCanaryChannelFor": "Chine-check ng Flick ang nightly release sa GitHub kapag online ka",
   "@flickChecksCanaryChannelFor":   {
     "description": "Describes automatic canary update checks."
-  }
+  },
+    "usbPermissionPrompt": "Prompt ng pahintulot sa USB",
+  "usbPermissionPromptSubtitle": "Piliin kung kailan hihingi ang Flick ng access sa nakakonektang USB DAC.",
+  "usbPromptWhenAppOpen": "Kapag bukas ang Flick",
+  "usbPromptWhenAppOpenSubtitle": "Humingi ng USB access kapag binuksan mo ang Flick. Hindi mapuputol ang ibang app o bubuksan ang Flick kapag nakakonekta ang DAC.",
+  "usbPromptWhenDacConnected": "Kapag nakakonekta ang DAC",
+  "usbPromptWhenDacConnectedSubtitle": "Humingi ng USB access agad kapag nakakonekta ang DAC, kahit nasa background ang Flick."
 }

@@ -12425,6 +12425,27 @@ class AppLocalizationsTl extends AppLocalizations {
   @override
   String get flickChecksCanaryChannelFor =>
       'Chine-check ng Flick ang nightly release sa GitHub kapag online ka';
+
+  @override
+  String get usbPermissionPrompt => 'Prompt ng pahintulot sa USB';
+
+  @override
+  String get usbPermissionPromptSubtitle =>
+      'Piliin kung kailan hihingi ang Flick ng access sa nakakonektang USB DAC.';
+
+  @override
+  String get usbPromptWhenAppOpen => 'Kapag bukas ang Flick';
+
+  @override
+  String get usbPromptWhenAppOpenSubtitle =>
+      'Humingi ng USB access kapag binuksan mo ang Flick. Hindi mapuputol ang ibang app o bubuksan ang Flick kapag nakakonekta ang DAC.';
+
+  @override
+  String get usbPromptWhenDacConnected => 'Kapag nakakonekta ang DAC';
+
+  @override
+  String get usbPromptWhenDacConnectedSubtitle =>
+      'Humingi ng USB access agad kapag nakakonekta ang DAC, kahit nasa background ang Flick.';
 }
 
 /// The translations for Tagalog, using the Tagalog Baybayin Alibata script (`tl_Tglg`).
@@ -12463,4 +12484,25 @@ class AppLocalizationsTlTglg extends AppLocalizationsTl {
 
   @override
   String get songs14 => 'ᜋᜅ ᜃᜈ᜔ᜆ';
+
+  @override
+  String get usbPermissionPrompt => 'USB permission prompt';
+
+  @override
+  String get usbPermissionPromptSubtitle =>
+      'Choose when Flick requests access to a connected USB DAC.';
+
+  @override
+  String get usbPromptWhenAppOpen => 'When Flick is open';
+
+  @override
+  String get usbPromptWhenAppOpenSubtitle =>
+      'Ask for USB access when you open Flick. Connecting a DAC won\'t interrupt other apps or launch Flick.';
+
+  @override
+  String get usbPromptWhenDacConnected => 'When DAC is connected';
+
+  @override
+  String get usbPromptWhenDacConnectedSubtitle =>
+      'Ask for USB access as soon as a DAC is connected, including while Flick is in the background.';
 }

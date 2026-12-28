@@ -4017,5 +4017,11 @@
   "flickChecksCanaryChannelFor": "在线时，Flick 会检查 GitHub 上的 nightly 版本",
   "@flickChecksCanaryChannelFor":   {
     "description": "Describes automatic canary update checks."
-  }
+  },
+    "usbPermissionPrompt": "USB 权限提示",
+  "usbPermissionPromptSubtitle": "选择 Flick 何时请求访问已连接的 USB DAC。",
+  "usbPromptWhenAppOpen": "当 Flick 打开时",
+  "usbPromptWhenAppOpenSubtitle": "在打开 Flick 时请求 USB 访问权限。连接 DAC 不会中断其他应用或启动 Flick。",
+  "usbPromptWhenDacConnected": "当 DAC 连接时",
+  "usbPromptWhenDacConnectedSubtitle": "DAC 连接后立即请求 USB 访问权限，即使 Flick 在后台也是如此。"
 }
