@@ -12427,6 +12427,41 @@ class AppLocalizationsTl extends AppLocalizations {
       'Chine-check ng Flick ang nightly release sa GitHub kapag online ka';
 
   @override
+  String get canaryUpdateDownloading => 'Dina-download ang nightly update…';
+
+  @override
+  String canaryUpdateDownloadingPercent(int percent) {
+    return 'Dina-download ang nightly update… $percent%';
+  }
+
+  @override
+  String get canaryUpdateVerifying => 'Bine-verify ang nightly update…';
+
+  @override
+  String get canaryUpdateVerificationFailed =>
+      'Hindi ma-verify ang na-download na update.';
+
+  @override
+  String get canaryUpdatePermissionRequired =>
+      'Payagan ang pag-install para sa Flick Nightly, pagkatapos bumalik sa Flick para magpatuloy.';
+
+  @override
+  String get canaryUpdateAllowInstalls => 'Payagan ang pag-install';
+
+  @override
+  String get canaryUpdateInstalling =>
+      'Kumpirmahin ang update sa system installer.';
+
+  @override
+  String get canaryUpdateFailed => 'Hindi ma-install ang nightly update.';
+
+  @override
+  String get canaryUpdateCanceled => 'Kinansela ang nightly update.';
+
+  @override
+  String get canaryUpdateInstalled => 'Na-install ang nightly update.';
+
+  @override
   String get usbPermissionPrompt => 'Prompt ng pahintulot sa USB';
 
   @override

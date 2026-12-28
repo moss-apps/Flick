@@ -13924,6 +13924,51 @@
   "@flickChecksCanaryChannelFor":   {
     "description": "Describes automatic canary update checks."
   },
+  "canaryUpdateDownloading": "Downloading nightly update…",
+  "@canaryUpdateDownloading": {
+    "description": "Shown while the canary APK is downloading."
+  },
+  "canaryUpdateDownloadingPercent": "Downloading nightly update… {percent}%",
+  "@canaryUpdateDownloadingPercent": {
+    "description": "Shown while the canary APK is downloading with a percentage.",
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "canaryUpdateVerifying": "Verifying nightly update…",
+  "@canaryUpdateVerifying": {
+    "description": "Shown while the downloaded canary APK is being verified."
+  },
+  "canaryUpdateVerificationFailed": "The downloaded update could not be verified.",
+  "@canaryUpdateVerificationFailed": {
+    "description": "Shown when the canary APK checksum or signature is invalid."
+  },
+  "canaryUpdatePermissionRequired": "Allow installs for Flick Nightly, then return to Flick to continue.",
+  "@canaryUpdatePermissionRequired": {
+    "description": "Shown when Android needs the unknown-apps install permission."
+  },
+  "canaryUpdateAllowInstalls": "Allow installs",
+  "@canaryUpdateAllowInstalls": {
+    "description": "Button that opens the install unknown apps permission screen."
+  },
+  "canaryUpdateInstalling": "Confirm the update in the system installer.",
+  "@canaryUpdateInstalling": {
+    "description": "Shown after the system package installer session starts."
+  },
+  "canaryUpdateFailed": "Could not install the nightly update.",
+  "@canaryUpdateFailed": {
+    "description": "Generic failure message for the canary in-app updater."
+  },
+  "canaryUpdateCanceled": "Nightly update canceled.",
+  "@canaryUpdateCanceled": {
+    "description": "Shown when the user cancels the system installer prompt."
+  },
+  "canaryUpdateInstalled": "Nightly update installed.",
+  "@canaryUpdateInstalled": {
+    "description": "Shown when the package installer reports success."
+  },
   "usbPermissionPrompt": "USB permission prompt",
   "@usbPermissionPrompt": {
     "description": "Title for the USB DAC permission prompt timing setting."

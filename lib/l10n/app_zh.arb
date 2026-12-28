@@ -4018,6 +4018,51 @@
   "@flickChecksCanaryChannelFor":   {
     "description": "Describes automatic canary update checks."
   },
+  "canaryUpdateDownloading": "正在下载 nightly 更新…",
+  "@canaryUpdateDownloading": {
+    "description": "Shown while the canary APK is downloading."
+  },
+  "canaryUpdateDownloadingPercent": "正在下载 nightly 更新… {percent}%",
+  "@canaryUpdateDownloadingPercent": {
+    "description": "Shown while the canary APK is downloading with a percentage.",
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "canaryUpdateVerifying": "正在验证 nightly 更新…",
+  "@canaryUpdateVerifying": {
+    "description": "Shown while the downloaded canary APK is being verified."
+  },
+  "canaryUpdateVerificationFailed": "无法验证下载的更新。",
+  "@canaryUpdateVerificationFailed": {
+    "description": "Shown when the canary APK checksum or signature is invalid."
+  },
+  "canaryUpdatePermissionRequired": "允许 Flick Nightly 安装应用，然后返回 Flick 继续。",
+  "@canaryUpdatePermissionRequired": {
+    "description": "Shown when Android needs the unknown-apps install permission."
+  },
+  "canaryUpdateAllowInstalls": "允许安装",
+  "@canaryUpdateAllowInstalls": {
+    "description": "Button that opens the install unknown apps permission screen."
+  },
+  "canaryUpdateInstalling": "请在系统安装程序中确认更新。",
+  "@canaryUpdateInstalling": {
+    "description": "Shown after the system package installer session starts."
+  },
+  "canaryUpdateFailed": "无法安装 nightly 更新。",
+  "@canaryUpdateFailed": {
+    "description": "Generic failure message for the canary in-app updater."
+  },
+  "canaryUpdateCanceled": "nightly 更新已取消。",
+  "@canaryUpdateCanceled": {
+    "description": "Shown when the user cancels the system installer prompt."
+  },
+  "canaryUpdateInstalled": "nightly 更新已安装。",
+  "@canaryUpdateInstalled": {
+    "description": "Shown when the package installer reports success."
+  },
   "usbPermissionPrompt": "USB 权限提示",
   "@usbPermissionPrompt": {
     "description": "Title for the USB DAC permission prompt timing setting."

@@ -251,10 +251,16 @@ void main() {
       bool includeCommit = true,
       List<Map<String, dynamic>>? assets,
       String? name = 'Flick Nightly',
+      String? sha256,
+      int? versionCode,
+      String? rawBody,
     }) {
-      final body = [
+      final body = rawBody ?? [
         'Nightly notes',
         '<!-- flick-canary-version: $version -->',
+        if (versionCode != null)
+          '<!-- flick-canary-version-code: $versionCode -->',
+        if (sha256 != null) '<!-- flick-canary-sha256: $sha256 -->',
         if (includeCommit) '<!-- flick-canary-commit: abcdef123456 -->',
       ].join('\n');
       return _release(
@@ -287,6 +293,68 @@ void main() {
         release?.releaseUrl,
         'https://github.com/moss-apps/Flick/releases/tag/canary',
       );
+      expect(release?.sha256, isNull);
+      expect(release?.versionCode, isNull);
+      expect(release?.isDirectInstallable, isFalse);
+    });
+
+    test('parses direct-install metadata and strips its markers', () {
+      const digest =
+          'ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789';
+      final release = GitHubReleaseService.selectCanaryUpdate(
+        canaryRelease(
+          sha256: digest,
+          versionCode: 1123,
+          version: '0.25.0-canary.123',
+        ),
+        '0.25.0-canary.122',
+        supportedAbis: {'arm64-v8a'},
+      );
+
+      expect(release, isNotNull);
+      expect(release?.sha256, digest.toLowerCase());
+      expect(release?.versionCode, 1123);
+      expect(release?.isDirectInstallable, isTrue);
+      expect(release?.notes, 'Nightly notes');
+    });
+
+    test('requires both metadata markers for direct install', () {
+      const digest =
+          'abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789';
+
+      AppRelease? releaseWith({
+        String? sha256,
+        int? versionCode,
+      }) {
+        return GitHubReleaseService.selectCanaryUpdate(
+          canaryRelease(
+            version: '0.25.0-canary.123',
+            sha256: sha256,
+            versionCode: versionCode,
+          ),
+          '0.25.0-canary.122',
+          supportedAbis: {'arm64-v8a'},
+        );
+      }
+
+      final missingDigest = releaseWith(versionCode: 1123);
+      final missingVersionCode = releaseWith(sha256: digest);
+      final invalidDigest = releaseWith(
+        sha256: 'not-a-digest',
+        versionCode: 1123,
+      );
+      final zeroVersionCode = releaseWith(sha256: digest, versionCode: 0);
+
+      expect(missingDigest?.sha256, isNull);
+      expect(missingDigest?.versionCode, 1123);
+      expect(missingDigest?.isDirectInstallable, isFalse);
+      expect(missingVersionCode?.sha256, digest);
+      expect(missingVersionCode?.versionCode, isNull);
+      expect(missingVersionCode?.isDirectInstallable, isFalse);
+      expect(invalidDigest?.sha256, isNull);
+      expect(invalidDigest?.isDirectInstallable, isFalse);
+      expect(zeroVersionCode?.versionCode, isNull);
+      expect(zeroVersionCode?.isDirectInstallable, isFalse);
     });
 
     test('ignores drafts, equal or older builds, and missing APKs', () {

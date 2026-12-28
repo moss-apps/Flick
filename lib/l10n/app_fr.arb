@@ -13892,6 +13892,51 @@
   "@flickChecksCanaryChannelFor":   {
     "description": "Describes automatic canary update checks."
   },
+  "canaryUpdateDownloading": "Téléchargement de la mise à jour nightly…",
+  "@canaryUpdateDownloading": {
+    "description": "Shown while the canary APK is downloading."
+  },
+  "canaryUpdateDownloadingPercent": "Téléchargement de la mise à jour nightly… {percent} %",
+  "@canaryUpdateDownloadingPercent": {
+    "description": "Shown while the canary APK is downloading with a percentage.",
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "canaryUpdateVerifying": "Vérification de la mise à jour nightly…",
+  "@canaryUpdateVerifying": {
+    "description": "Shown while the downloaded canary APK is being verified."
+  },
+  "canaryUpdateVerificationFailed": "La mise à jour téléchargée n'a pas pu être vérifiée.",
+  "@canaryUpdateVerificationFailed": {
+    "description": "Shown when the canary APK checksum or signature is invalid."
+  },
+  "canaryUpdatePermissionRequired": "Autorisez les installations pour Flick Nightly, puis revenez dans Flick pour continuer.",
+  "@canaryUpdatePermissionRequired": {
+    "description": "Shown when Android needs the unknown-apps install permission."
+  },
+  "canaryUpdateAllowInstalls": "Autoriser les installations",
+  "@canaryUpdateAllowInstalls": {
+    "description": "Button that opens the install unknown apps permission screen."
+  },
+  "canaryUpdateInstalling": "Confirmez la mise à jour dans l'installateur du système.",
+  "@canaryUpdateInstalling": {
+    "description": "Shown after the system package installer session starts."
+  },
+  "canaryUpdateFailed": "Impossible d'installer la mise à jour nightly.",
+  "@canaryUpdateFailed": {
+    "description": "Generic failure message for the canary in-app updater."
+  },
+  "canaryUpdateCanceled": "Mise à jour nightly annulée.",
+  "@canaryUpdateCanceled": {
+    "description": "Shown when the user cancels the system installer prompt."
+  },
+  "canaryUpdateInstalled": "Mise à jour nightly installée.",
+  "@canaryUpdateInstalled": {
+    "description": "Shown when the package installer reports success."
+  },
   "usbPermissionPrompt": "Demande d’autorisation USB",
   "@usbPermissionPrompt": {
     "description": "Title for the USB DAC permission prompt timing setting."

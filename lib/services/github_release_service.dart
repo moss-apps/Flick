@@ -104,6 +104,8 @@ class AppRelease {
     required this.releaseUrl,
     required this.downloadUrl,
     required this.isPrerelease,
+    this.sha256,
+    this.versionCode,
   });
 
   final String version;
@@ -112,6 +114,18 @@ class AppRelease {
   final String releaseUrl;
   final String downloadUrl;
   final bool isPrerelease;
+
+  /// SHA-256 of [downloadUrl], published in the release body for canary
+  /// builds that can self-update through Android's package installer.
+  final String? sha256;
+
+  /// Android versionCode of [downloadUrl], published in the release body.
+  final int? versionCode;
+
+  /// Whether the update has enough metadata to download, verify, and hand to
+  /// the system package installer. Older canary releases fall back to opening
+  /// the GitHub release in a browser.
+  bool get isDirectInstallable => sha256 != null && versionCode != null;
 }
 
 /// The newest eligible stable and pre-release builds.
@@ -136,7 +150,13 @@ class GitHubReleaseService {
     r'<!--\s*flick-canary-version:\s*([^\s>]+)\s*-->',
   );
   static final RegExp _canaryMarker = RegExp(
-    r'<!--\s*flick-canary-[a-z-]+:\s*[^\s>]+\s*-->',
+    r'<!--\s*flick-canary-[a-z0-9-]+:\s*[^\s>]+\s*-->',
+  );
+  static final RegExp _canarySha256Marker = RegExp(
+    r'<!--\s*flick-canary-sha256:\s*([0-9a-fA-F]{64})\s*-->',
+  );
+  static final RegExp _canaryVersionCodeMarker = RegExp(
+    r'<!--\s*flick-canary-version-code:\s*([0-9]+)\s*-->',
   );
 
   /// Picks the newest stable and pre-release builds newer than
@@ -251,6 +271,22 @@ class GitHubReleaseService {
         ? body.replaceAll(_canaryMarker, '').trim()
         : '';
 
+    String? sha256;
+    int? versionCode;
+    if (body is String) {
+      sha256 = _canarySha256Marker
+          .firstMatch(body)
+          ?.group(1)
+          ?.toLowerCase();
+      final rawVersionCode = _canaryVersionCodeMarker
+          .firstMatch(body)
+          ?.group(1);
+      if (rawVersionCode != null) {
+        final parsed = int.tryParse(rawVersionCode);
+        if (parsed != null && parsed > 0) versionCode = parsed;
+      }
+    }
+
     return AppRelease(
       version: normalizedVersion,
       title: name is String && name.trim().isNotEmpty
@@ -262,6 +298,8 @@ class GitHubReleaseService {
           : '$_releaseTagUrl/canary',
       downloadUrl: asset['browser_download_url'] as String,
       isPrerelease: true,
+      sha256: sha256,
+      versionCode: versionCode,
     );
   }
 

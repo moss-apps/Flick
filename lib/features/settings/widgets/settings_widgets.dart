@@ -544,12 +544,16 @@ class ActionButton extends StatelessWidget {
     required this.title,
     required this.subtitle,
     this.onTap,
+    this.progress,
+    this.showProgress = false,
   });
 
   final IconData icon;
   final String title;
   final String subtitle;
   final VoidCallback? onTap;
+  final double? progress;
+  final bool showProgress;
 
   @override
   Widget build(BuildContext context) {
@@ -601,6 +605,24 @@ class ActionButton extends StatelessWidget {
                         color: context.adaptiveTextTertiary,
                       ),
                     ),
+                    if (showProgress) ...[
+                      const SizedBox(height: AppConstants.spacingSm),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(
+                          AppConstants.radiusRound,
+                        ),
+                        child: LinearProgressIndicator(
+                          value: progress,
+                          minHeight: 4,
+                          backgroundColor: AppColors.glassBorder,
+                          valueColor: AlwaysStoppedAnimation<Color>(
+                            onTap != null
+                                ? context.adaptiveAccent
+                                : context.adaptiveTextTertiary,
+                          ),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),

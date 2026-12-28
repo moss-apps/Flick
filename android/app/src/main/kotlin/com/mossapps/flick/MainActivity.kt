@@ -296,6 +296,9 @@ class MainActivity: FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         NetworkSyncBackground.attachUi(this, flutterEngine)
+        if (BuildConfig.FLAVOR == "canary") {
+            CanaryUpdateBridge.attach(this, flutterEngine.dartExecutor.binaryMessenger)
+        }
         DiscordPresenceBridge.attach(this)
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,

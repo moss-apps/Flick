@@ -26,6 +26,7 @@ import 'package:flick/features/playlists/screens/playlist_detail_screen.dart';
 import 'package:flick/features/playlists/screens/playlists_screen.dart';
 import 'package:flick/features/playlists/widgets/playlist_preview_card.dart';
 import 'package:flick/features/queue/screens/queue_screen.dart';
+import 'package:flick/features/updates/canary_update_presentation.dart';
 import 'package:flick/features/recap/screens/listening_recap_screen.dart';
 import 'package:flick/features/recently_added/screens/recently_added_screen.dart';
 import 'package:flick/features/recently_played/screens/recently_played_screen.dart';
@@ -34,6 +35,7 @@ import 'package:flick/models/playlist.dart';
 import 'package:flick/models/song.dart';
 import 'package:flick/providers/providers.dart';
 import 'package:flick/services/color_extraction_service.dart';
+import 'package:flick/services/github_release_service.dart';
 import 'package:flick/services/player_service.dart';
 import 'package:flick/services/uac2_preferences_service.dart';
 import 'package:flick/widgets/common/cached_image_widget.dart';
@@ -689,6 +691,13 @@ class _MenuScreenState extends ConsumerState<MenuScreen>
     final updateChannel = appPreferences.updateChannel;
     final isCanary = updateState.isCanaryBuild;
     final canaryRelease = isCanary ? updateState.canaryRelease : null;
+    final canaryUpdateState =
+        canaryRelease != null && canaryRelease.isDirectInstallable
+        ? ref.watch(canaryUpdateProvider)
+        : null;
+    final canaryPresentation = canaryUpdateState != null
+        ? buildCanaryUpdatePresentation(l10n: l10n, state: canaryUpdateState)
+        : null;
     final stableRelease = updateState.isPlayStoreBuild || isCanary
         ? null
         : updateState.stableRelease;
@@ -846,12 +855,32 @@ class _MenuScreenState extends ConsumerState<MenuScreen>
                                 context,
                                 isBeta: true,
                                 title: l10n.canaryUpdateAvailable,
-                                message: l10n.canaryUpdateSubtitle,
-                                actionLabel: l10n.downloadCanaryUpdate,
-                                onAction: () => _openReleaseDownload(
-                                  canaryRelease.downloadUrl,
-                                  fallbackUrl: canaryRelease.releaseUrl,
-                                ),
+                                message:
+                                    canaryPresentation?.message ??
+                                    l10n.canaryUpdateSubtitle,
+                                actionLabel:
+                                    canaryRelease.isDirectInstallable &&
+                                        canaryPresentation != null
+                                    ? canaryPresentation.actionLabel
+                                    : l10n.downloadCanaryUpdate,
+                                actionIcon: canaryPresentation?.actionIcon,
+                                showProgress:
+                                    canaryPresentation?.showProgress ?? false,
+                                progress: canaryPresentation?.progress,
+                                onAction:
+                                    canaryRelease.isDirectInstallable &&
+                                        canaryPresentation != null
+                                    ? canaryPresentation.action ==
+                                              CanaryUpdateAction.none
+                                          ? null
+                                          : () => _handleCanaryUpdateAction(
+                                              canaryPresentation.action,
+                                              canaryRelease,
+                                            )
+                                    : () => _openReleaseDownload(
+                                        canaryRelease.downloadUrl,
+                                        fallbackUrl: canaryRelease.releaseUrl,
+                                      ),
                                 onDismiss: () => setState(
                                   () => _showCanaryUpdateNotice = false,
                                 ),
@@ -1355,15 +1384,36 @@ class _MenuScreenState extends ConsumerState<MenuScreen>
     );
   }
 
+  void _handleCanaryUpdateAction(
+    CanaryUpdateAction action,
+    AppRelease release,
+  ) {
+    final notifier = ref.read(canaryUpdateProvider.notifier);
+    switch (action) {
+      case CanaryUpdateAction.update:
+      case CanaryUpdateAction.retry:
+        notifier.startUpdate(release);
+      case CanaryUpdateAction.cancel:
+        notifier.cancelDownload();
+      case CanaryUpdateAction.allowInstalls:
+        notifier.openInstallPermissionSettings();
+      case CanaryUpdateAction.none:
+        break;
+    }
+  }
+
   Widget _buildUpdateNotice(
     BuildContext context, {
     required bool isBeta,
     required String title,
     required String message,
-    required String actionLabel,
-    required VoidCallback onAction,
+    required String? actionLabel,
+    required VoidCallback? onAction,
     required VoidCallback onDismiss,
     required VoidCallback onUndo,
+    IconData? actionIcon,
+    bool showProgress = false,
+    double? progress,
   }) {
     final gradient = isBeta
         ? const [Color(0xFF2B1B3A), Color(0xFF17101F)]
@@ -1423,30 +1473,47 @@ class _MenuScreenState extends ConsumerState<MenuScreen>
                     height: 1.35,
                   ),
                 ),
+                if (showProgress) ...[
+                  const SizedBox(height: AppConstants.spacingXs),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(999),
+                    child: LinearProgressIndicator(
+                      value: progress,
+                      minHeight: 4,
+                      backgroundColor: Colors.white.withValues(alpha: 0.16),
+                      valueColor: const AlwaysStoppedAnimation<Color>(
+                        Colors.white,
+                      ),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
-          const SizedBox(width: AppConstants.spacingSm),
-          FilledButton.icon(
-            onPressed: onAction,
-            icon: Icon(
-              isBeta ? LucideIcons.download : LucideIcons.externalLink,
-              size: 14,
-            ),
-            label: Text(actionLabel),
-            style: FilledButton.styleFrom(
-              backgroundColor: Colors.white,
-              foregroundColor: const Color(0xFF0F1720),
-              visualDensity: VisualDensity.compact,
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppConstants.spacingMd,
-                vertical: AppConstants.spacingXs,
+          if (actionLabel != null && onAction != null) ...[
+            const SizedBox(width: AppConstants.spacingSm),
+            FilledButton.icon(
+              onPressed: onAction,
+              icon: Icon(
+                actionIcon ??
+                    (isBeta ? LucideIcons.download : LucideIcons.externalLink),
+                size: 14,
               ),
-              textStyle: Theme.of(
-                context,
-              ).textTheme.labelLarge?.copyWith(fontSize: 13),
+              label: Text(actionLabel),
+              style: FilledButton.styleFrom(
+                backgroundColor: Colors.white,
+                foregroundColor: const Color(0xFF0F1720),
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppConstants.spacingMd,
+                  vertical: AppConstants.spacingXs,
+                ),
+                textStyle: Theme.of(
+                  context,
+                ).textTheme.labelLarge?.copyWith(fontSize: 13),
+              ),
             ),
-          ),
+          ],
           IconButton(
             onPressed: () {
               onDismiss();

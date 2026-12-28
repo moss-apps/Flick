@@ -12458,6 +12458,43 @@ class AppLocalizationsFr extends AppLocalizations {
       'Flick vérifie la version nightly sur GitHub lorsque vous êtes en ligne';
 
   @override
+  String get canaryUpdateDownloading =>
+      'Téléchargement de la mise à jour nightly…';
+
+  @override
+  String canaryUpdateDownloadingPercent(int percent) {
+    return 'Téléchargement de la mise à jour nightly… $percent %';
+  }
+
+  @override
+  String get canaryUpdateVerifying => 'Vérification de la mise à jour nightly…';
+
+  @override
+  String get canaryUpdateVerificationFailed =>
+      'La mise à jour téléchargée n\'a pas pu être vérifiée.';
+
+  @override
+  String get canaryUpdatePermissionRequired =>
+      'Autorisez les installations pour Flick Nightly, puis revenez dans Flick pour continuer.';
+
+  @override
+  String get canaryUpdateAllowInstalls => 'Autoriser les installations';
+
+  @override
+  String get canaryUpdateInstalling =>
+      'Confirmez la mise à jour dans l\'installateur du système.';
+
+  @override
+  String get canaryUpdateFailed =>
+      'Impossible d\'installer la mise à jour nightly.';
+
+  @override
+  String get canaryUpdateCanceled => 'Mise à jour nightly annulée.';
+
+  @override
+  String get canaryUpdateInstalled => 'Mise à jour nightly installée.';
+
+  @override
   String get usbPermissionPrompt => 'Demande d’autorisation USB';
 
   @override

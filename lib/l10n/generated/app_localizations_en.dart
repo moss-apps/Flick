@@ -12302,6 +12302,41 @@ class AppLocalizationsEn extends AppLocalizations {
       'Flick checks the nightly release on GitHub whenever you are online';
 
   @override
+  String get canaryUpdateDownloading => 'Downloading nightly update…';
+
+  @override
+  String canaryUpdateDownloadingPercent(int percent) {
+    return 'Downloading nightly update… $percent%';
+  }
+
+  @override
+  String get canaryUpdateVerifying => 'Verifying nightly update…';
+
+  @override
+  String get canaryUpdateVerificationFailed =>
+      'The downloaded update could not be verified.';
+
+  @override
+  String get canaryUpdatePermissionRequired =>
+      'Allow installs for Flick Nightly, then return to Flick to continue.';
+
+  @override
+  String get canaryUpdateAllowInstalls => 'Allow installs';
+
+  @override
+  String get canaryUpdateInstalling =>
+      'Confirm the update in the system installer.';
+
+  @override
+  String get canaryUpdateFailed => 'Could not install the nightly update.';
+
+  @override
+  String get canaryUpdateCanceled => 'Nightly update canceled.';
+
+  @override
+  String get canaryUpdateInstalled => 'Nightly update installed.';
+
+  @override
   String get usbPermissionPrompt => 'USB permission prompt';
 
   @override

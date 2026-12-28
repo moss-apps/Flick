@@ -20892,6 +20892,66 @@ abstract class AppLocalizations {
   /// **'Flick checks the nightly release on GitHub whenever you are online'**
   String get flickChecksCanaryChannelFor;
 
+  /// Shown while the canary APK is downloading.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading nightly update…'**
+  String get canaryUpdateDownloading;
+
+  /// Shown while the canary APK is downloading with a percentage.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading nightly update… {percent}%'**
+  String canaryUpdateDownloadingPercent(int percent);
+
+  /// Shown while the downloaded canary APK is being verified.
+  ///
+  /// In en, this message translates to:
+  /// **'Verifying nightly update…'**
+  String get canaryUpdateVerifying;
+
+  /// Shown when the canary APK checksum or signature is invalid.
+  ///
+  /// In en, this message translates to:
+  /// **'The downloaded update could not be verified.'**
+  String get canaryUpdateVerificationFailed;
+
+  /// Shown when Android needs the unknown-apps install permission.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow installs for Flick Nightly, then return to Flick to continue.'**
+  String get canaryUpdatePermissionRequired;
+
+  /// Button that opens the install unknown apps permission screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow installs'**
+  String get canaryUpdateAllowInstalls;
+
+  /// Shown after the system package installer session starts.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm the update in the system installer.'**
+  String get canaryUpdateInstalling;
+
+  /// Generic failure message for the canary in-app updater.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not install the nightly update.'**
+  String get canaryUpdateFailed;
+
+  /// Shown when the user cancels the system installer prompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Nightly update canceled.'**
+  String get canaryUpdateCanceled;
+
+  /// Shown when the package installer reports success.
+  ///
+  /// In en, this message translates to:
+  /// **'Nightly update installed.'**
+  String get canaryUpdateInstalled;
+
   /// Title for the USB DAC permission prompt timing setting.
   ///
   /// In en, this message translates to:
