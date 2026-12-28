@@ -16,6 +16,7 @@ import 'package:flick/core/theme/app_colors.dart';
 import 'package:flick/core/constants/app_constants.dart';
 import 'package:flick/core/utils/responsive.dart';
 import 'package:flick/features/onboarding/screens/onboarding_screen.dart';
+import 'package:flick/features/updates/canary_update_presentation.dart';
 import 'package:flick/features/settings/screens/privacy_policy_screen.dart';
 import 'package:flick/features/settings/screens/support_flick_screen.dart';
 import 'package:flick/features/settings/screens/usb_dac_compatibility_screen.dart';
@@ -650,10 +651,36 @@ class _AppInfoSettingsScreenState extends ConsumerState<AppInfoSettingsScreen>
     );
   }
 
+  void _handleCanaryUpdateAction(
+    CanaryUpdateAction action,
+    AppRelease release,
+  ) {
+    final notifier = ref.read(canaryUpdateProvider.notifier);
+    switch (action) {
+      case CanaryUpdateAction.update:
+      case CanaryUpdateAction.retry:
+        notifier.startUpdate(release);
+      case CanaryUpdateAction.cancel:
+        notifier.cancelDownload();
+      case CanaryUpdateAction.allowInstalls:
+        notifier.openInstallPermissionSettings();
+      case CanaryUpdateAction.none:
+        break;
+    }
+  }
+
   List<Widget> _buildGitHubReleaseActions(
     AppRelease release, {
     bool isCanary = false,
+    CanaryUpdateState? canaryState,
   }) {
+    final canaryPresentation =
+        isCanary && release.isDirectInstallable && canaryState != null
+        ? buildCanaryUpdatePresentation(
+            l10n: l10n.englishForFilipino,
+            state: canaryState,
+          )
+        : null;
     return [
       const SettingsDivider(),
       NavigationSetting(
@@ -671,20 +698,38 @@ class _AppInfoSettingsScreenState extends ConsumerState<AppInfoSettingsScreen>
         ),
       ),
       const SettingsDivider(),
-      ActionButton(
-        icon: LucideIcons.download,
-        title: isCanary
-            ? l10n.englishForFilipino.downloadCanaryUpdate
-            : release.isPrerelease
-            ? l10n.englishForFilipino.downloadBetaUpdate
-            : l10n.englishForFilipino.downloadUpdate,
-        subtitle: isCanary
-            ? l10n.getCanaryUpdate
-            : release.isPrerelease
-            ? l10n.getBetaUpdate
-            : l10n.getTheLatestApkFromFlick,
-        onTap: () => openSettingsExternalLink(context, release.downloadUrl),
-      ),
+      if (canaryPresentation != null)
+        ActionButton(
+          icon: canaryPresentation.actionIcon ?? LucideIcons.download,
+          title:
+              canaryPresentation.actionLabel ?? canaryPresentation.message,
+          subtitle: canaryPresentation.actionLabel != null
+              ? canaryPresentation.message
+              : l10n.version(release.version),
+          onTap: canaryPresentation.action == CanaryUpdateAction.none
+              ? null
+              : () => _handleCanaryUpdateAction(
+                  canaryPresentation.action,
+                  release,
+                ),
+          showProgress: canaryPresentation.showProgress,
+          progress: canaryPresentation.progress,
+        )
+      else
+        ActionButton(
+          icon: LucideIcons.download,
+          title: isCanary
+              ? l10n.englishForFilipino.downloadCanaryUpdate
+              : release.isPrerelease
+              ? l10n.englishForFilipino.downloadBetaUpdate
+              : l10n.englishForFilipino.downloadUpdate,
+          subtitle: isCanary
+              ? l10n.getCanaryUpdate
+              : release.isPrerelease
+              ? l10n.getBetaUpdate
+              : l10n.getTheLatestApkFromFlick,
+          onTap: () => openSettingsExternalLink(context, release.downloadUrl),
+        ),
     ];
   }
 
@@ -693,6 +738,11 @@ class _AppInfoSettingsScreenState extends ConsumerState<AppInfoSettingsScreen>
     final updateState = ref.watch(updateCheckProvider);
     final appPreferences = ref.watch(appPreferencesProvider);
     final updateChannel = appPreferences.updateChannel;
+    final canaryUpdateState = updateState.isCanaryBuild &&
+            updateState.canaryRelease != null &&
+            updateState.canaryRelease!.isDirectInstallable
+        ? ref.watch(canaryUpdateProvider)
+        : null;
     final availableReleases = <AppRelease>[
       if (updateState.isCanaryBuild) ...[
         if (updateState.canaryRelease != null) updateState.canaryRelease!,
@@ -733,6 +783,7 @@ class _AppInfoSettingsScreenState extends ConsumerState<AppInfoSettingsScreen>
                   ..._buildGitHubReleaseActions(
                     release,
                     isCanary: updateState.isCanaryBuild,
+                    canaryState: canaryUpdateState,
                   )
               else if (updateState.updateAvailable &&
                   updateState.isPlayStoreBuild) ...[

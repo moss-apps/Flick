@@ -180,6 +180,7 @@ class _MainShellState extends ConsumerState<MainShell>
   late final ProviderSubscription<PlayerState> _widgetSyncSubscription;
   late final ProviderSubscription<AppPreferences>? _appPreferencesSubscription;
   late final ProviderSubscription<bool> _extractionPlaybackSubscription;
+  late final ProviderSubscription<UpdateCheckState> _canaryUpdateCheckSubscription;
   late final WidgetIntentHandler _widgetIntentHandler;
 
   // Track previous song to detect changes
@@ -221,6 +222,14 @@ class _MainShellState extends ConsumerState<MainShell>
     );
     ref.read(equalizerProvider);
     ref.read(updateCheckProvider.notifier);
+    _canaryUpdateCheckSubscription = ref.listenManual<UpdateCheckState>(
+      updateCheckProvider,
+      (_, next) {
+        if (next.isCanaryBuild) {
+          ref.read(canaryUpdateProvider.notifier);
+        }
+      },
+    );
     // Keeps Discord Rich Presence in sync for the app's lifetime. The
     // controller is inert until the user opts in from Integrations.
     ref.read(discordPresenceControllerProvider);
@@ -645,6 +654,7 @@ class _MainShellState extends ConsumerState<MainShell>
     _navigationIndexSubscription.close();
     _widgetSyncSubscription.close();
     _extractionPlaybackSubscription.close();
+    _canaryUpdateCheckSubscription.close();
     WidgetSyncService.instance.stopReplaySync();
     _appPreferencesSubscription?.close();
     unawaited(_widgetIntentHandler.detach());
