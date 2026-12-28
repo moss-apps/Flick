@@ -5,15 +5,11 @@ import 'package:flick/providers/canary_update_provider.dart';
 import 'package:flick/services/canary_update_platform.dart';
 
 class _FakeCanaryPlatform extends CanaryUpdatePlatform {
-  _FakeCanaryPlatform({
-    required this.pending,
-    required this.canInstall,
-    this.installResult = CanaryInstallResult.started,
-  });
+  _FakeCanaryPlatform({required this.pending, required this.canInstall});
 
   final CanaryPendingInstall? pending;
   final bool canInstall;
-  final CanaryInstallResult installResult;
+  final CanaryInstallResult installResult = CanaryInstallResult.started;
 
   int clearCalls = 0;
   int? installedVersionCode;
