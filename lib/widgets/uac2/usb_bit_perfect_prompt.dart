@@ -47,6 +47,11 @@ bool isLiveExternalUsbRoute(Uac2DeviceStatus status) {
 String usbDevicePromptKey(Uac2DeviceInfo device) =>
     '${device.vendorId}:${device.productId}:${device.serial ?? device.deviceName}';
 
+/// Interactive USB output-mode prompts only run while Flick is in front.
+/// A null state while the binding is starting up is treated as foreground.
+bool canPromptForUsbOutputMode(AppLifecycleState? state) =>
+    state == null || state == AppLifecycleState.resumed;
+
 /// Auto-engages Bit-perfect (USB DAC) when a USB DAC is attached, so the
 /// exclusive path wins by default instead of silently staying on Android's
 /// mixer. Renders nothing; mount once in the shell. Per-device declines are
@@ -59,7 +64,8 @@ class UsbBitPerfectPrompt extends ConsumerStatefulWidget {
       _UsbBitPerfectPromptState();
 }
 
-class _UsbBitPerfectPromptState extends ConsumerState<UsbBitPerfectPrompt> {
+class _UsbBitPerfectPromptState extends ConsumerState<UsbBitPerfectPrompt>
+    with WidgetsBindingObserver {
   final Set<String> _handledDevices = {};
   final Set<String> _fallbackNoticeShown = {};
   Timer? _restoreTimer;
@@ -67,11 +73,19 @@ class _UsbBitPerfectPromptState extends ConsumerState<UsbBitPerfectPrompt> {
   AudioEnginePreference? _previousEnginePreference;
   bool _previousBitPerfectEnabled = false;
   bool _engageInFlight = false;
+  bool _autoEngageEvaluationInFlight = false;
+  bool _autoEngageEvaluationQueued = false;
   bool _restoreInFlight = false;
+  AppLifecycleState? _lifecycleState;
+
+  bool get _canPromptInForeground =>
+      canPromptForUsbOutputMode(_lifecycleState);
 
   @override
   void initState() {
     super.initState();
+    _lifecycleState = WidgetsBinding.instance.lifecycleState;
+    WidgetsBinding.instance.addObserver(this);
     ref.listenManual(
       uac2DeviceStatusProvider,
       (_, next) => unawaited(_onStatusChanged(next)),
@@ -86,8 +100,17 @@ class _UsbBitPerfectPromptState extends ConsumerState<UsbBitPerfectPrompt> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _restoreTimer?.cancel();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _lifecycleState = state;
+    if (state != AppLifecycleState.resumed || !mounted) return;
+    final status = ref.read(uac2DeviceStatusProvider);
+    if (status != null) unawaited(_onStatusChanged(status));
   }
 
   Future<void> _onStatusChanged(Uac2DeviceStatus? status) async {
@@ -131,6 +154,24 @@ class _UsbBitPerfectPromptState extends ConsumerState<UsbBitPerfectPrompt> {
   }
 
   Future<void> _maybeAutoEngage(Uac2DeviceStatus status) async {
+    if (_autoEngageEvaluationInFlight) {
+      _autoEngageEvaluationQueued = true;
+      return;
+    }
+    _autoEngageEvaluationInFlight = true;
+    try {
+      await _maybeAutoEngageInternal(status);
+    } finally {
+      _autoEngageEvaluationInFlight = false;
+      if (_autoEngageEvaluationQueued && mounted) {
+        _autoEngageEvaluationQueued = false;
+        final latest = ref.read(uac2DeviceStatusProvider);
+        if (latest != null) unawaited(_maybeAutoEngage(latest));
+      }
+    }
+  }
+
+  Future<void> _maybeAutoEngageInternal(Uac2DeviceStatus status) async {
     if (_engageInFlight || _engagedDeviceKey != null || !mounted) return;
     if (!isLiveExternalUsbRoute(status)) return;
     final preferences = ref.read(uac2PreferencesServiceProvider);
@@ -197,10 +238,27 @@ class _UsbBitPerfectPromptState extends ConsumerState<UsbBitPerfectPrompt> {
       return;
     }
     if (!mounted) return;
+    // Never pop the mode chooser from the background. The status listener
+    // re-evaluates on resume, and nothing is marked handled until the user
+    // actually answers the prompt.
+    if (!_canPromptInForeground) return;
+    final latestStatus = ref.read(uac2DeviceStatusProvider);
+    if (latestStatus == null ||
+        !isLiveExternalUsbRoute(latestStatus) ||
+        usbDevicePromptKey(latestStatus.device) != promptKey) {
+      return;
+    }
 
     _engageInFlight = true;
-    final mode = await _showOutputModePrompt(status);
+    final mode = await _showOutputModePrompt(latestStatus);
     if (!mounted) {
+      _engageInFlight = false;
+      return;
+    }
+    final statusAfterPrompt = ref.read(uac2DeviceStatusProvider);
+    if (statusAfterPrompt == null ||
+        !isLiveExternalUsbRoute(statusAfterPrompt) ||
+        usbDevicePromptKey(statusAfterPrompt.device) != promptKey) {
       _engageInFlight = false;
       return;
     }
@@ -220,7 +278,7 @@ class _UsbBitPerfectPromptState extends ConsumerState<UsbBitPerfectPrompt> {
           .applyUsbDacOutputMode(mode);
       _invalidateEngineProviders();
       if (!mounted) return;
-      _showEngagedSnackBar(status, promptKey, applied, mode);
+      _showEngagedSnackBar(statusAfterPrompt, promptKey, applied, mode);
     } catch (e) {
       debugPrint('[USB] Auto-engage direct USB failed: $e');
       _engagedDeviceKey = null;
