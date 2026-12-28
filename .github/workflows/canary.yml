@@ -245,6 +245,12 @@ jobs:
             exit 1
           fi
 
+          permissions="$("$aapt" dump permissions "$apk")"
+          if ! grep -Fq "android.permission.REQUEST_INSTALL_PACKAGES" <<<"$permissions"; then
+            echo "::error::Canary APK is missing REQUEST_INSTALL_PACKAGES"
+            exit 1
+          fi
+
           mkdir -p dist
           cp "$apk" dist/flick-nightly-arm64.apk
           cp docs/release_post.png dist/post.png
@@ -260,16 +266,19 @@ jobs:
           Flick Nightly is an automated nightly test build of Flick, built from the latest \`main\` commit.
 
           - Version: \`$expected_version\`
+          - Version code: \`$expected_version_code\`
           - Commit: \`$GITHUB_SHA\`
           - Built: $built_at
           - Package: \`com.mossapps.flick.canary\`
           - SHA-256: \`$sha256\`
 
-          This APK is arm64-only and is distributed only through GitHub Releases. It installs alongside regular Flick and is not published to Google Play. It reuses the \`full\` feature set (including All Files Access and Android Auto) with a separate app ID and signing key.
+          This APK is arm64-only and is distributed only through GitHub Releases. It installs alongside regular Flick and is not published to Google Play. It reuses the \`full\` feature set (including All Files Access and Android Auto) with a separate app ID and signing key. Later Nightly builds update in-app through Android's package installer; the first install must be manual.
 
           \`SHA256SUMS\` is attached alongside the APK.
 
           <!-- flick-canary-version: $expected_version -->
+          <!-- flick-canary-version-code: $expected_version_code -->
+          <!-- flick-canary-sha256: $sha256 -->
           <!-- flick-canary-commit: $GITHUB_SHA -->
           EOF
 

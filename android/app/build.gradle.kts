@@ -179,11 +179,13 @@ android {
         }
     }
 
-    // The canary flavor reuses the full flavor's manifest, resources, and
-    // Kotlin sources so both direct-download builds expose the same features.
+    // The canary flavor reuses the full flavor's resources and Kotlin sources
+    // so both direct-download builds expose the same features. Its manifest is
+    // separate because only Nightly requests REQUEST_INSTALL_PACKAGES for the
+    // in-app updater.
     sourceSets {
         getByName("canary") {
-            manifest.srcFile("src/full/AndroidManifest.xml")
+            manifest.srcFile("src/canary/AndroidManifest.xml")
             res.srcDirs("src/full/res")
             java.srcDirs("src/full/kotlin")
         }
