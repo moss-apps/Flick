@@ -439,6 +439,18 @@ class Uac2Service {
     }
   }
 
+  Future<void> syncUsbPermissionPromptTimingToNative() async {
+    if (!Platform.isAndroid) return;
+    final timing = Uac2PreferencesService.usbPermissionPromptTimingSync;
+    try {
+      await _channel.invokeMethod<bool>('setUsbPermissionPromptTiming', {
+        'timing': timing.name,
+      });
+    } catch (e) {
+      devLog('Uac2Service.syncUsbPermissionPromptTimingToNative failed: $e');
+    }
+  }
+
   Future<void> syncDeveloperModeToNative() async {
     if (!Platform.isAndroid) return;
     final enabled = Uac2PreferencesService.isDeveloperModeEnabledSync;
@@ -559,6 +571,8 @@ class Uac2Service {
     final dapBitPerfectEnabled = await _preferencesService
         .getDapBitPerfectEnabled();
     dapBitPerfectEnabledNotifier.value = dapBitPerfectEnabled;
+    await _preferencesService.getUsbPermissionPromptTiming();
+    await syncUsbPermissionPromptTimingToNative();
     await syncKillIsochronousUsbOnQuitToNative();
     // Claiming can detach Android's audio driver. Enumeration on launch
     // must not take that route away from Android-managed playback.
@@ -577,6 +591,8 @@ class Uac2Service {
     // users who already have bit-perfect on.
     bitPerfectEnabledNotifier.value = await _preferencesService
         .getBitPerfectEnabled();
+    await _preferencesService.getUsbPermissionPromptTiming();
+    await syncUsbPermissionPromptTimingToNative();
     _scheduleAndroidRouteRefresh();
   }
 

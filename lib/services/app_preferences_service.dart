@@ -2160,6 +2160,10 @@ class AppPreferencesService {
   /// installations from ones that predate the adaptive refresh-rate default.
   static bool? _freshInstallAtStartup;
 
+  /// The install-freshness snapshot taken at startup, or null if it has not
+  /// been captured yet.
+  static bool? get isFreshInstallAtStartup => _freshInstallAtStartup;
+
   /// Snapshots whether this is a brand-new installation. Call once from
   /// `main()` before any other service can write to the preference store.
   static Future<void> captureInstallFreshness() async {

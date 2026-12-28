@@ -260,6 +260,12 @@ final autoEngageUsbDacProvider = FutureProvider<bool>((ref) async {
   return service.getAutoEngageUsbDacEnabled();
 });
 
+final usbPermissionPromptTimingProvider =
+    FutureProvider<UsbPermissionPromptTiming>((ref) async {
+  final service = ref.watch(uac2PreferencesServiceProvider);
+  return service.getUsbPermissionPromptTiming();
+});
+
 final declinedUsbDevicesProvider = FutureProvider<Set<String>>((ref) async {
   final service = ref.watch(uac2PreferencesServiceProvider);
   return service.getDeclinedUsbDevices();
