@@ -20891,6 +20891,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Flick checks the nightly release on GitHub whenever you are online'**
   String get flickChecksCanaryChannelFor;
+
+  /// Title for the USB DAC permission prompt timing setting.
+  ///
+  /// In en, this message translates to:
+  /// **'USB permission prompt'**
+  String get usbPermissionPrompt;
+
+  /// Subtitle explaining the USB DAC permission prompt timing setting.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose when Flick requests access to a connected USB DAC.'**
+  String get usbPermissionPromptSubtitle;
+
+  /// USB permission timing option: request access when Flick is opened.
+  ///
+  /// In en, this message translates to:
+  /// **'When Flick is open'**
+  String get usbPromptWhenAppOpen;
+
+  /// Description of requesting USB access when Flick is opened.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask for USB access when you open Flick. Connecting a DAC won\'t interrupt other apps or launch Flick.'**
+  String get usbPromptWhenAppOpenSubtitle;
+
+  /// USB permission timing option: request access when a DAC is connected.
+  ///
+  /// In en, this message translates to:
+  /// **'When DAC is connected'**
+  String get usbPromptWhenDacConnected;
+
+  /// Description of requesting USB access when a DAC is connected.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask for USB access as soon as a DAC is connected, including while Flick is in the background.'**
+  String get usbPromptWhenDacConnectedSubtitle;
 }
 
 class _AppLocalizationsDelegate

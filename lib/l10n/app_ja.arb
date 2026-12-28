@@ -13931,5 +13931,29 @@
   "flickChecksCanaryChannelFor": "Flick はオンライン時に GitHub の nightly リリースを確認します",
   "@flickChecksCanaryChannelFor":   {
     "description": "Describes automatic canary update checks."
+  },
+  "usbPermissionPrompt": "USB 権限の確認",
+  "@usbPermissionPrompt": {
+    "description": "Title for the USB DAC permission prompt timing setting."
+  },
+  "usbPermissionPromptSubtitle": "接続された USB DAC へのアクセスを Flick が要求するタイミングを選択します。",
+  "@usbPermissionPromptSubtitle": {
+    "description": "Subtitle explaining the USB DAC permission prompt timing setting."
+  },
+  "usbPromptWhenAppOpen": "Flick を開いたとき",
+  "@usbPromptWhenAppOpen": {
+    "description": "USB permission timing option: request access when Flick is opened."
+  },
+  "usbPromptWhenAppOpenSubtitle": "Flick を開いたときに USB アクセスを要求します。DAC を接続しても他のアプリを中断せず、Flick も起動しません。",
+  "@usbPromptWhenAppOpenSubtitle": {
+    "description": "Description of requesting USB access when Flick is opened."
+  },
+  "usbPromptWhenDacConnected": "DAC が接続されたとき",
+  "@usbPromptWhenDacConnected": {
+    "description": "USB permission timing option: request access when a DAC is connected."
+  },
+  "usbPromptWhenDacConnectedSubtitle": "DAC が接続されたらすぐに USB アクセスを要求します。Flick がバックグラウンドでも同様です。",
+  "@usbPromptWhenDacConnectedSubtitle": {
+    "description": "Description of requesting USB access when a DAC is connected."
   }
 }

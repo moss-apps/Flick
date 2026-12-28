@@ -81,14 +81,21 @@
                 <data android:scheme="content" />
                 <data android:mimeType="audio/*" />
             </intent-filter>
-            <!-- USB device attached: open app when a UAC 2.0 device is connected -->
+        </activity>
+        <!-- USB auto-launch registration. Enabled only when the user asks for
+             permission as soon as a DAC is connected. -->
+        <activity-alias
+            android:name=".MainActivityUsbAttach"
+            android:targetActivity=".MainActivity"
+            android:exported="true"
+            android:enabled="false">
             <intent-filter>
                 <action android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED" />
             </intent-filter>
             <meta-data
                 android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED"
                 android:resource="@xml/device_filter" />
-        </activity>
+        </activity-alias>
         <!-- Explicitly opened native viewer; the main Flutter UI stays behind keyguard. -->
         <activity
             android:name=".LockScreenVisualizerActivity"

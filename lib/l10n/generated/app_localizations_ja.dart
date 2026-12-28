@@ -11730,4 +11730,25 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get flickChecksCanaryChannelFor =>
       'Flick はオンライン時に GitHub の nightly リリースを確認します';
+
+  @override
+  String get usbPermissionPrompt => 'USB 権限の確認';
+
+  @override
+  String get usbPermissionPromptSubtitle =>
+      '接続された USB DAC へのアクセスを Flick が要求するタイミングを選択します。';
+
+  @override
+  String get usbPromptWhenAppOpen => 'Flick を開いたとき';
+
+  @override
+  String get usbPromptWhenAppOpenSubtitle =>
+      'Flick を開いたときに USB アクセスを要求します。DAC を接続しても他のアプリを中断せず、Flick も起動しません。';
+
+  @override
+  String get usbPromptWhenDacConnected => 'DAC が接続されたとき';
+
+  @override
+  String get usbPromptWhenDacConnectedSubtitle =>
+      'DAC が接続されたらすぐに USB アクセスを要求します。Flick がバックグラウンドでも同様です。';
 }

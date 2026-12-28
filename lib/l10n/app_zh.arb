@@ -4017,5 +4017,29 @@
   "flickChecksCanaryChannelFor": "在线时，Flick 会检查 GitHub 上的 nightly 版本",
   "@flickChecksCanaryChannelFor":   {
     "description": "Describes automatic canary update checks."
+  },
+  "usbPermissionPrompt": "USB 权限提示",
+  "@usbPermissionPrompt": {
+    "description": "Title for the USB DAC permission prompt timing setting."
+  },
+  "usbPermissionPromptSubtitle": "选择 Flick 何时请求访问已连接的 USB DAC。",
+  "@usbPermissionPromptSubtitle": {
+    "description": "Subtitle explaining the USB DAC permission prompt timing setting."
+  },
+  "usbPromptWhenAppOpen": "当 Flick 打开时",
+  "@usbPromptWhenAppOpen": {
+    "description": "USB permission timing option: request access when Flick is opened."
+  },
+  "usbPromptWhenAppOpenSubtitle": "在打开 Flick 时请求 USB 访问权限。连接 DAC 不会中断其他应用或启动 Flick。",
+  "@usbPromptWhenAppOpenSubtitle": {
+    "description": "Description of requesting USB access when Flick is opened."
+  },
+  "usbPromptWhenDacConnected": "当 DAC 连接时",
+  "@usbPromptWhenDacConnected": {
+    "description": "USB permission timing option: request access when a DAC is connected."
+  },
+  "usbPromptWhenDacConnectedSubtitle": "DAC 连接后立即请求 USB 访问权限，即使 Flick 在后台也是如此。",
+  "@usbPromptWhenDacConnectedSubtitle": {
+    "description": "Description of requesting USB access when a DAC is connected."
   }
 }

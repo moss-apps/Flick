@@ -4012,5 +4012,29 @@
   "flickChecksCanaryChannelFor": "Chine-check ng Flick ang nightly release sa GitHub kapag online ka",
   "@flickChecksCanaryChannelFor":   {
     "description": "Describes automatic canary update checks."
+  },
+  "usbPermissionPrompt": "Prompt ng pahintulot sa USB",
+  "@usbPermissionPrompt": {
+    "description": "Title for the USB DAC permission prompt timing setting."
+  },
+  "usbPermissionPromptSubtitle": "Piliin kung kailan hihingi ang Flick ng access sa nakakonektang USB DAC.",
+  "@usbPermissionPromptSubtitle": {
+    "description": "Subtitle explaining the USB DAC permission prompt timing setting."
+  },
+  "usbPromptWhenAppOpen": "Kapag bukas ang Flick",
+  "@usbPromptWhenAppOpen": {
+    "description": "USB permission timing option: request access when Flick is opened."
+  },
+  "usbPromptWhenAppOpenSubtitle": "Humingi ng USB access kapag binuksan mo ang Flick. Hindi mapuputol ang ibang app o bubuksan ang Flick kapag nakakonekta ang DAC.",
+  "@usbPromptWhenAppOpenSubtitle": {
+    "description": "Description of requesting USB access when Flick is opened."
+  },
+  "usbPromptWhenDacConnected": "Kapag nakakonekta ang DAC",
+  "@usbPromptWhenDacConnected": {
+    "description": "USB permission timing option: request access when a DAC is connected."
+  },
+  "usbPromptWhenDacConnectedSubtitle": "Humingi ng USB access agad kapag nakakonekta ang DAC, kahit nasa background ang Flick.",
+  "@usbPromptWhenDacConnectedSubtitle": {
+    "description": "Description of requesting USB access when a DAC is connected."
   }
 }

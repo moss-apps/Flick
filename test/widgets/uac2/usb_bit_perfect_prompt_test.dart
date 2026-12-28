@@ -1,5 +1,7 @@
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flick/services/app_preferences_service.dart';
 import 'package:flick/services/uac2_preferences_service.dart';
 import 'package:flick/services/uac2_service.dart';
 import 'package:flick/widgets/uac2/usb_bit_perfect_prompt.dart';
@@ -202,5 +204,72 @@ void main() {
     // Resetting declines must not let the legacy list re-seed them.
     await service.clearDeclinedUsbDevices();
     expect(await service.getDeclinedUsbDevices(), isEmpty);
+  });
+
+  test('fresh installs default to prompting when Flick is open', () async {
+    SharedPreferences.setMockInitialValues({});
+    await AppPreferencesService.captureInstallFreshness();
+    final service = Uac2PreferencesService();
+
+    expect(
+      await service.getUsbPermissionPromptTiming(),
+      UsbPermissionPromptTiming.whenAppOpen,
+    );
+    expect(
+      Uac2PreferencesService.usbPermissionPromptTimingSync,
+      UsbPermissionPromptTiming.whenAppOpen,
+    );
+  });
+
+  test('existing installs default to prompting when a DAC connects', () async {
+    SharedPreferences.setMockInitialValues({'existing_pref': true});
+    await AppPreferencesService.captureInstallFreshness();
+    final service = Uac2PreferencesService();
+
+    expect(
+      await service.getUsbPermissionPromptTiming(),
+      UsbPermissionPromptTiming.onConnect,
+    );
+    expect(
+      Uac2PreferencesService.usbPermissionPromptTimingSync,
+      UsbPermissionPromptTiming.onConnect,
+    );
+  });
+
+  test('USB permission prompt timing persists and resets', () async {
+    SharedPreferences.setMockInitialValues({'existing_pref': true});
+    await AppPreferencesService.captureInstallFreshness();
+    final service = Uac2PreferencesService();
+
+    await service.setUsbPermissionPromptTiming(
+      UsbPermissionPromptTiming.whenAppOpen,
+    );
+    expect(
+      await service.getUsbPermissionPromptTiming(),
+      UsbPermissionPromptTiming.whenAppOpen,
+    );
+    expect(
+      Uac2PreferencesService.usbPermissionPromptTimingSync,
+      UsbPermissionPromptTiming.whenAppOpen,
+    );
+
+    await service.clearAllPreferences();
+    expect(
+      Uac2PreferencesService.usbPermissionPromptTimingSync,
+      UsbPermissionPromptTiming.whenAppOpen,
+    );
+    expect(
+      await service.getUsbPermissionPromptTiming(),
+      UsbPermissionPromptTiming.onConnect,
+    );
+  });
+
+  test('USB output prompt is gated to the resumed lifecycle', () {
+    expect(canPromptForUsbOutputMode(null), isTrue);
+    expect(canPromptForUsbOutputMode(AppLifecycleState.resumed), isTrue);
+    expect(canPromptForUsbOutputMode(AppLifecycleState.inactive), isFalse);
+    expect(canPromptForUsbOutputMode(AppLifecycleState.hidden), isFalse);
+    expect(canPromptForUsbOutputMode(AppLifecycleState.paused), isFalse);
+    expect(canPromptForUsbOutputMode(AppLifecycleState.detached), isFalse);
   });
 }
