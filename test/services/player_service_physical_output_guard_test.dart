@@ -777,4 +777,97 @@ void main() {
     );
     expect(player.currentVolume, 0.8);
   });
+
+  test(
+    'startup reduction setting keeps the saved volume at cold start',
+    () async {
+      SharedPreferences.setMockInitialValues({
+        'audio_reduce_volume_on_startup': false,
+      });
+      final player = _player(AudioEngineType.normalAndroid, _Usb());
+
+      await player.handlePlaybackDeviceInfoForTesting(
+        _wiredOutput(),
+        force: true,
+        startup: true,
+      );
+
+      expect(player.currentVolume, 1.0);
+      expect(player.volumeSafetyNoticeNotifier.value, isNull);
+    },
+  );
+
+  test(
+    'disabled startup setting still guards a newly connected output',
+    () async {
+      SharedPreferences.setMockInitialValues({
+        'audio_reduce_volume_on_startup': false,
+      });
+      final player = _player(AudioEngineType.normalAndroid, _Usb());
+      await player.handlePlaybackDeviceInfoForTesting(
+        _wiredOutput(),
+        force: true,
+        startup: true,
+      );
+      expect(player.currentVolume, 1.0);
+
+      await player.handlePlaybackDeviceInfoForTesting(_wiredOutput('wired-2'));
+
+      expect(player.currentVolume, 0.25);
+    },
+  );
+
+  test(
+    'disabled startup setting guards a removed and reconnected output',
+    () async {
+      SharedPreferences.setMockInitialValues({
+        'audio_reduce_volume_on_startup': false,
+      });
+      final player = _player(AudioEngineType.normalAndroid, _Usb());
+      await player.handlePlaybackDeviceInfoForTesting(
+        _wiredOutput(),
+        force: true,
+        startup: true,
+      );
+      expect(player.currentVolume, 1.0);
+
+      await player.handlePlaybackDeviceInfoForTesting(
+        const AndroidPlaybackDeviceInfo(
+          hasUsbDac: false,
+          hasAttachedUac2Device: false,
+          manufacturer: 'Test',
+          model: 'Phone',
+          routeType: 'internal',
+          routeLabel: 'Built-in output',
+        ),
+      );
+      await player.handlePlaybackDeviceInfoForTesting(_wiredOutput());
+
+      expect(player.currentVolume, 0.25);
+    },
+  );
+
+  test(
+    'disabled startup setting still restores direct USB hardware volume',
+    () async {
+      SharedPreferences.setMockInitialValues({
+        'audio_reduce_volume_on_startup': false,
+      });
+      final usb = _Usb(hardware: true);
+      final player = _player(
+        AudioEngineType.usbDacExperimental,
+        usb,
+        directUsb: true,
+      );
+
+      await player.handlePlaybackDeviceInfoForTesting(
+        _wiredOutput(),
+        force: true,
+        startup: true,
+      );
+
+      expect(usb.writes, [0.4]);
+      expect(player.currentVolume, 0.4);
+    },
+  );
 }
