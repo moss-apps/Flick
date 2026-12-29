@@ -70,6 +70,8 @@ Still deferred:
 - [ ] **Library screen grid 3×X** — configurable grid column count
 - [X] **Landscape mode** — proper landscape layouts for library and player screens (e.g. side-by-side player with artwork/queue, wider list/grid columns)
 - [ ] **Drag-and-resize player layout editor** — HUD-style direct manipulation for the player layout currently edited through numeric sliders (`PlayerLayoutProfile` and `player_layout_profile_editor.dart`). Drag components (artwork, metadata, progress, media controls, quick actions) within safe bounds, resize them with per-component min/max limits, and snap to a grid and center/edge guides with overlap prevention where needed. Provide separate portrait and landscape layouts, undo/redo, reset to default, and copy between orientations or profiles; optional import/export of layout presets can follow. Apply changes live and preview edge cases such as long titles/artists or missing artwork. Keep the existing profile schema backward compatible and retain the numeric editor for precise adjustments.
+- [ ] **AMOLED / pure-black theme (Nightly only)** ([#510](https://github.com/moss-apps/Flick/issues/510)) — opt-in theme exclusive to Flick Nightly (canary) using true-black surfaces to reduce OLED power use and glare for users with light sensitivity or eyesight issues. Maintain readable contrast across artwork-derived backgrounds, cards, dialogs, and overlays, and keep the existing Light/Dark selection intact. Stable builds keep their current themes.
+- [X] **Remove redundant Home Now Playing hero card** ([#510](https://github.com/moss-apps/Flick/issues/510)) — the Home screen shows a large “Now Playing” card in addition to the persistent mini-player, presenting two entry points for the same session. Keep the mini-player and hide the large Home card whenever the mini-player is present and can open the full player; keep the card when no mini-player is available.
 
 ---
 
@@ -100,6 +102,8 @@ Still deferred:
 - [ ] **AudioTrack Output** — partially covered; the `normalAndroid` path already drives `AudioTrack` under the hood, and `DsdNativeBackend` uses it for ENCODING_DSD.
 - [x] **Hi-Res Output** — covered by existing hi-res machinery (Bit-perfect, Hi-Res Direct Bluetooth).
 - [x] **AAudio Output** — exposed as a selectable option in the "Android Audio API" settings dialog.
+- [x] **USB buffer delay estimate** ([#510](https://github.com/moss-apps/Flick/issues/510)) — shown in the player's **Audio Signal Path** sheet on direct USB output. Displays the existing URB transport snapshot's buffer fill (`bufferFillMs`) as a clearly labelled estimate of Flick's queued USB audio only, excluding USB transfer interval, Android processing, and DAC latency. Displays “Not reported” when absent and never presents it as measured end-to-end latency. Diagnostics only; no playback behavior change.
+- [ ] **Direct USB latency presets — deferred** ([#510](https://github.com/moss-apps/Flick/issues/510)) — optional low-latency and battery-friendly Direct USB buffer presets; the reporter notes a JadeAudio JA11 can run below 60 ms at higher power, with roughly 60 ms as a balanced setting. Hold until validated on JA11 and other DACs for underruns, power draw, and stable playback. Any presets must remain opt-in and avoid implying an unmeasured end-to-end latency figure.
 
 ---
 
