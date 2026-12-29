@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flick/l10n/l10n.dart';
-import 'package:flick/services/app_preferences_service.dart';
 import 'package:flick/services/tv_listening_service.dart';
 import 'package:flick/services/uac2_service.dart';
 import 'package:flick/core/utils/dev_log.dart';
@@ -14,9 +13,6 @@ enum AudioEnginePreference { exoPlayer, rustOboe, isochronousUsb }
 
 /// Output mode remembered per USB DAC from the connection prompt.
 enum UsbDacOutputMode { androidShared, directUsbDsp, directUsbBitPerfect }
-
-/// Controls when Flick asks Android for permission to access a USB DAC.
-enum UsbPermissionPromptTiming { whenAppOpen, onConnect }
 
 enum UsbVolumeAuthority { hardware, software }
 
@@ -80,8 +76,6 @@ class Uac2PreferencesService {
   static const _keyPromptedUsbDevices = 'uac2_prompted_usb_devices';
   static const _keyDeclinedUsbDevices = 'uac2_declined_usb_devices';
   static const _keyAutoEngageUsbDac = 'uac2_auto_engage_usb_dac';
-  static const _keyUsbPermissionPromptTiming =
-      'uac2_usb_permission_prompt_timing';
   static const _keyAppRouterEnabled = 'app_router_enabled';
   static const _keyAppRouterSilencePhoneOutput = 'app_router_silence_phone_output';
 
@@ -112,12 +106,6 @@ class Uac2PreferencesService {
 
   static final ValueNotifier<bool> autoEngageUsbDacNotifier = ValueNotifier(true);
   static bool get isAutoEngageUsbDacEnabledSync => autoEngageUsbDacNotifier.value;
-  static final ValueNotifier<UsbPermissionPromptTiming>
-  usbPermissionPromptTimingNotifier = ValueNotifier(
-    UsbPermissionPromptTiming.whenAppOpen,
-  );
-  static UsbPermissionPromptTiming get usbPermissionPromptTimingSync =>
-      usbPermissionPromptTimingNotifier.value;
 
   static bool get isDeveloperModeEnabledSync => developerModeNotifier.value;
   static bool get isKillIsochronousUsbOnQuitSync => killIsochronousUsbOnQuitNotifier.value;
@@ -1055,50 +1043,6 @@ class Uac2PreferencesService {
     await getAutoEngageUsbDacEnabled();
   }
 
-  /// Resolves the USB permission prompt timing. New installations default to
-  /// waiting until Flick is open; existing installations keep asking on
-  /// connection. The resolved value is persisted so later launches are stable.
-  Future<UsbPermissionPromptTiming> getUsbPermissionPromptTiming() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final stored = prefs.getString(_keyUsbPermissionPromptTiming);
-      final parsed = UsbPermissionPromptTiming.values
-          .where((timing) => timing.name == stored)
-          .firstOrNull;
-      final resolved = parsed ??
-          ((AppPreferencesService.isFreshInstallAtStartup ??
-                      prefs.getKeys().isEmpty)
-                  ? UsbPermissionPromptTiming.whenAppOpen
-                  : UsbPermissionPromptTiming.onConnect);
-      if (parsed == null) {
-        await prefs.setString(_keyUsbPermissionPromptTiming, resolved.name);
-      }
-      if (usbPermissionPromptTimingNotifier.value != resolved) {
-        usbPermissionPromptTimingNotifier.value = resolved;
-      }
-      return resolved;
-    } catch (e) {
-      devLog('Failed to load USB permission prompt timing: $e');
-      return usbPermissionPromptTimingNotifier.value;
-    }
-  }
-
-  Future<void> setUsbPermissionPromptTiming(
-    UsbPermissionPromptTiming timing,
-  ) async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_keyUsbPermissionPromptTiming, timing.name);
-      usbPermissionPromptTimingNotifier.value = timing;
-    } catch (e) {
-      devLog('Failed to save USB permission prompt timing: $e');
-    }
-  }
-
-  Future<void> initializeUsbPermissionPromptTimingCache() async {
-    await getUsbPermissionPromptTiming();
-  }
-
   Future<void> clearAllPreferences() async {
     await _stopHiddenTvListening();
     try {
@@ -1133,7 +1077,6 @@ await prefs.remove(_keyAudioEnginePreference);
     await prefs.remove(_keyPromptedUsbDevices);
       await prefs.remove(_keyDeclinedUsbDevices);
       await prefs.remove(_keyAutoEngageUsbDac);
-      await prefs.remove(_keyUsbPermissionPromptTiming);
       dsdOutputModeNotifier.value = DsdOutputMode.auto;
       dsdByteOrderOverrideNotifier.value = DsdByteOrderOverride.auto;
       dsdSubslotOverrideNotifier.value = null;
@@ -1142,8 +1085,6 @@ await prefs.remove(_keyAudioEnginePreference);
       developerModeNotifier.value = false;
       killIsochronousUsbOnQuitNotifier.value = true;
       autoEngageUsbDacNotifier.value = true;
-      usbPermissionPromptTimingNotifier.value =
-          UsbPermissionPromptTiming.whenAppOpen;
       tuning432HzNotifier.value = false;
       btLowLatencyModeNotifier.value = false;
       btHiResDirectNotifier.value = false;
