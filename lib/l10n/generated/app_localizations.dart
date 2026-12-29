@@ -16008,6 +16008,24 @@ abstract class AppLocalizations {
   /// **'USB Audio (UAC2)'**
   String get usbAudioUac2;
 
+  /// lib/features/player/widgets/bit_perfect_indicator.dart
+  ///
+  /// In en, this message translates to:
+  /// **'USB buffer delay'**
+  String get usbBufferDelay;
+
+  /// lib/features/player/widgets/bit_perfect_indicator.dart
+  ///
+  /// In en, this message translates to:
+  /// **'≈ {ms} ms'**
+  String usbBufferDelayEstimate(int ms);
+
+  /// lib/features/player/widgets/bit_perfect_indicator.dart
+  ///
+  /// In en, this message translates to:
+  /// **'Estimated audio queued in Flick\'s USB buffer. Excludes Android processing, USB transfer and DAC latency.'**
+  String get usbBufferDelayNote;
+
   /// lib/features/settings/screens/uac2_preferences_screen.dart:522
   ///
   /// In en, this message translates to:

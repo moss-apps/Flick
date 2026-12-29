@@ -9001,6 +9001,18 @@ class AppLocalizationsJa extends AppLocalizations {
   String get usbAudioUac2 => 'USBオーディオ (UAC2)';
 
   @override
+  String get usbBufferDelay => 'USBバッファ遅延';
+
+  @override
+  String usbBufferDelayEstimate(int ms) {
+    return '≈ $ms ms';
+  }
+
+  @override
+  String get usbBufferDelayNote =>
+      'Flick の USB バッファにキューイングされた音声の推定値です。Android の処理、USB 転送、DAC の遅延は含みません。';
+
+  @override
   String get usbDacAutoBitPerfectOffers =>
       'USB DACの「オート・ビットパーフェクト」機能にはリセット機能があります。';
 

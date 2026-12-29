@@ -8749,6 +8749,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get usbAudioUac2 => 'USB 音频（UAC2）';
 
   @override
+  String get usbBufferDelay => 'USB 缓冲区延迟';
+
+  @override
+  String usbBufferDelayEstimate(int ms) {
+    return '≈ $ms ms';
+  }
+
+  @override
+  String get usbBufferDelayNote =>
+      'Flick USB 缓冲区中排队的估计音频。不包括 Android 处理、USB 传输和 DAC 延迟。';
+
+  @override
   String get usbDacAutoBitPerfectOffers => 'USB DAC 自动位完美提示已重置。';
 
   @override

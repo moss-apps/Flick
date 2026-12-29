@@ -9558,6 +9558,18 @@ class AppLocalizationsFr extends AppLocalizations {
   String get usbAudioUac2 => 'Audio USB (UAC2)';
 
   @override
+  String get usbBufferDelay => 'Délai du tampon USB';
+
+  @override
+  String usbBufferDelayEstimate(int ms) {
+    return '≈ $ms ms';
+  }
+
+  @override
+  String get usbBufferDelayNote =>
+      'Audio estimé mis en file dans le tampon USB de Flick. Exclut le traitement Android, le transfert USB et la latence du DAC.';
+
+  @override
   String get usbDacAutoBitPerfectOffers =>
       'USB DAC offre une réinitialisation automatique bit-perfect.';
 

@@ -11556,6 +11556,9 @@
   "@usbAudioUac2": {
     "description": "lib/features/settings/screens/audio_settings_screen.dart:49"
   },
+  "usbBufferDelay": "Retraso del búfer USB",
+  "usbBufferDelayEstimate": "≈ {ms} ms",
+  "usbBufferDelayNote": "Audio estimado en cola en el búfer USB de Flick. Excluye el procesamiento de Android, la transferencia USB y la latencia del DAC.",
   "usbDacAutoBitPerfectOffers": "Se restablecieron las ofertas automáticas de modo bit perfecto para DAC USB.",
   "@usbDacAutoBitPerfectOffers": {
     "description": "lib/features/settings/screens/uac2_preferences_screen.dart:522"

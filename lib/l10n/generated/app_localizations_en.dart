@@ -9443,6 +9443,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get usbAudioUac2 => 'USB Audio (UAC2)';
 
   @override
+  String get usbBufferDelay => 'USB buffer delay';
+
+  @override
+  String usbBufferDelayEstimate(int ms) {
+    return '≈ $ms ms';
+  }
+
+  @override
+  String get usbBufferDelayNote =>
+      'Estimated audio queued in Flick\'s USB buffer. Excludes Android processing, USB transfer and DAC latency.';
+
+  @override
   String get usbDacAutoBitPerfectOffers =>
       'USB DAC auto bit-perfect offers reset.';
 

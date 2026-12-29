@@ -11608,6 +11608,9 @@
   "@usbAudioUac2": {
     "description": "lib/features/settings/screens/audio_settings_screen.dart:49"
   },
+  "usbBufferDelay": "Délai du tampon USB",
+  "usbBufferDelayEstimate": "≈ {ms} ms",
+  "usbBufferDelayNote": "Audio estimé mis en file dans le tampon USB de Flick. Exclut le traitement Android, le transfert USB et la latence du DAC.",
   "usbDacAutoBitPerfectOffers": "USB DAC offre une réinitialisation automatique bit-perfect.",
   "@usbDacAutoBitPerfectOffers": {
     "description": "lib/features/settings/screens/uac2_preferences_screen.dart:522"
