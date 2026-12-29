@@ -52,7 +52,18 @@ class MenuScreen extends ConsumerStatefulWidget {
   /// Callback to navigate to a specific tab index in the main shell.
   final ValueChanged<int>? onNavigateToTab;
 
-  const MenuScreen({super.key, this.onNavigateToTab});
+  /// Optional history repository override for tests.
+  final RecentlyPlayedRepository? recentlyPlayedRepository;
+
+  /// Optional player service override for tests.
+  final PlayerService? playerService;
+
+  const MenuScreen({
+    super.key,
+    this.onNavigateToTab,
+    this.recentlyPlayedRepository,
+    this.playerService,
+  });
 
   @override
   ConsumerState<MenuScreen> createState() => _MenuScreenState();
@@ -60,9 +71,8 @@ class MenuScreen extends ConsumerStatefulWidget {
 
 class _MenuScreenState extends ConsumerState<MenuScreen>
     with TickerProviderStateMixin {
-  final RecentlyPlayedRepository _recentlyPlayedRepository =
-      RecentlyPlayedRepository();
-  final PlayerService _playerService = PlayerService();
+  late final RecentlyPlayedRepository _recentlyPlayedRepository;
+  late final PlayerService _playerService;
 
   StreamSubscription<void>? _historySubscription;
   List<RecentlyPlayedEntry> _recentEntries = const [];
@@ -89,6 +99,9 @@ class _MenuScreenState extends ConsumerState<MenuScreen>
   @override
   void initState() {
     super.initState();
+    _recentlyPlayedRepository =
+        widget.recentlyPlayedRepository ?? RecentlyPlayedRepository();
+    _playerService = widget.playerService ?? PlayerService();
     _welcomeCardController = AnimationController(
       duration: const Duration(milliseconds: 500),
       vsync: this,
@@ -1005,23 +1018,23 @@ class _MenuScreenState extends ConsumerState<MenuScreen>
                                 : const SizedBox.shrink(),
                       ),
                     ),
-                    SliverToBoxAdapter(
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(
-                          AppConstants.spacingLg,
-                          0,
-                          AppConstants.spacingLg,
-                          AppConstants.spacingMd,
-                        ),
-                        child: _buildHeroCard(
-                          context,
-                          currentSong: currentSong,
-                          favoriteSongs: favoriteSongs,
-                          recentEntries: _recentEntries,
-                          homeData: homeData,
+                    if (currentSong == null)
+                      SliverToBoxAdapter(
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(
+                            AppConstants.spacingLg,
+                            0,
+                            AppConstants.spacingLg,
+                            AppConstants.spacingMd,
+                          ),
+                          child: _buildHeroCard(
+                            context,
+                            favoriteSongs: favoriteSongs,
+                            recentEntries: _recentEntries,
+                            homeData: homeData,
+                          ),
                         ),
                       ),
-                    ),
                     if (appPreferences.showQuickAccess)
                       SliverToBoxAdapter(
                         child: Padding(
@@ -1546,32 +1559,23 @@ class _MenuScreenState extends ConsumerState<MenuScreen>
 
   Widget _buildHeroCard(
     BuildContext context, {
-    required Song? currentSong,
     required List<Song> favoriteSongs,
     required List<RecentlyPlayedEntry> recentEntries,
     required _MenuHomeData homeData,
   }) {
     final featuredSong =
-        currentSong ??
         recentEntries.firstOrNull?.song ??
         favoriteSongs.firstOrNull ??
         homeData.recentTracks.firstOrNull;
-    final hasNowPlaying = currentSong != null;
 
-    final title = hasNowPlaying
-        ? l10n.nowPlaying
-        : featuredSong != null
+    final title = featuredSong != null
         ? l10n.jumpBackIn
         : l10n.startBuildingYourHome;
-    final subtitle = hasNowPlaying
-        ? l10n.keepTheSessionMovingOrHead
-        : featuredSong != null
+    final subtitle = featuredSong != null
         ? l10n.resumeAFamiliarFavoriteOrShuffle
         : l10n.playAFewSongsAndThis;
 
-    final primaryLabel = hasNowPlaying
-        ? l10n.openPlayer
-        : featuredSong != null
+    final primaryLabel = featuredSong != null
         ? l10n.playAgain
         : l10n.openLibrary;
 
@@ -1580,14 +1584,6 @@ class _MenuScreenState extends ConsumerState<MenuScreen>
         : null;
 
     Future<void> handlePrimaryTap() async {
-      if (hasNowPlaying && featuredSong != null) {
-        await NavigationHelper.navigateToFullPlayer(
-          context,
-          heroTag: 'menu_now_playing_${featuredSong.id}',
-        );
-        return;
-      }
-
       if (featuredSong != null) {
         await _playSongs(
           context,
@@ -1609,16 +1605,12 @@ class _MenuScreenState extends ConsumerState<MenuScreen>
 
     final featureTile = _HeroFeatureTile(
       song: featuredSong,
-      eyebrow: hasNowPlaying
-          ? l10n.streamingFromQueue
-          : featuredSong != null
-          ? l10n.lastPick
-          : l10n.noPlaybackYet,
+      eyebrow: featuredSong != null ? l10n.lastPick : l10n.noPlaybackYet,
     );
 
     final primaryButton = _HeroActionButton(
       label: primaryLabel,
-      icon: hasNowPlaying ? LucideIcons.audioLines : LucideIcons.play,
+      icon: LucideIcons.play,
       isPrimary: true,
       onTap: handlePrimaryTap,
     );
@@ -1640,7 +1632,6 @@ class _MenuScreenState extends ConsumerState<MenuScreen>
       dominantColor: _heroDominantColor,
       featuredSong: featuredSong,
       title: title,
-      scriptLabel: hasNowPlaying ? BaybayinLabel.nowPlaying : null,
       subtitle: subtitle,
       featureTile: featureTile,
       primaryButton: primaryButton,
@@ -2160,7 +2151,6 @@ List<Color> _heroGradientColors(Color? dominant) {
 }
 
 class _HeroCardWithBlobs extends StatefulWidget {
-  final BaybayinLabel? scriptLabel;
   final Color? dominantColor;
   final Song? featuredSong;
   final String title;
@@ -2171,7 +2161,6 @@ class _HeroCardWithBlobs extends StatefulWidget {
   final VoidCallback onColorNeeded;
 
   const _HeroCardWithBlobs({
-    this.scriptLabel,
     required this.dominantColor,
     required this.featuredSong,
     required this.title,
@@ -2289,33 +2278,25 @@ class _HeroCardWithBlobsState extends State<_HeroCardWithBlobs>
               ),
             ],
           ),
-          child: LayoutBuilder(
-            builder: (context, box) {
-              return Stack(
-                children: [
+          child: Stack(
+            children: [
                   _buildBlob(
                     blobColors[0],
                     170,
                     Alignment(1.15, -0.45),
                     0,
-                    box.maxWidth,
-                    box.maxHeight,
                   ),
                   _buildBlob(
                     blobColors[1],
                     190,
                     Alignment(-0.15, 1.70),
                     1,
-                    box.maxWidth,
-                    box.maxHeight,
                   ),
                   _buildBlob(
                     blobColors[2],
                     140,
                     Alignment(0.50, -0.80),
                     2,
-                    box.maxWidth,
-                    box.maxHeight,
                   ),
                   Padding(
                     padding: const EdgeInsets.all(AppConstants.spacingLg),
@@ -2323,7 +2304,7 @@ class _HeroCardWithBlobsState extends State<_HeroCardWithBlobs>
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         BaybayinText(
-                          label: widget.scriptLabel,
+                          label: null,
                           fallback: widget.title,
                           style: Theme.of(context)
                               .textTheme
@@ -2402,9 +2383,7 @@ class _HeroCardWithBlobsState extends State<_HeroCardWithBlobs>
                       ],
                     ),
                   ),
-                ],
-              );
-            },
+            ],
           ),
         );
       },
@@ -2416,8 +2395,6 @@ class _HeroCardWithBlobsState extends State<_HeroCardWithBlobs>
     double baseSize,
     Alignment anchor,
     int index,
-    double containerWidth,
-    double containerHeight,
   ) {
     final t = _blobController.value;
     final phase = math.sin((t + index * 0.33) * math.pi);
@@ -2426,22 +2403,24 @@ class _HeroCardWithBlobsState extends State<_HeroCardWithBlobs>
     final driftY = phase * 10.0 * (index.isOdd ? 1 : -1);
     final size = baseSize * sizeScale;
 
-    final anchorOffset = anchor.alongSize(Size(containerWidth, containerHeight));
-
-    return Positioned(
-      left: anchorOffset.dx + driftX - size / 2,
-      top: anchorOffset.dy + driftY - size / 2,
+    return Positioned.fill(
       child: IgnorePointer(
-        child: Container(
-          width: size,
-          height: size,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: RadialGradient(
-              colors: [
-                color.withValues(alpha: 0.45 + phase * 0.10),
-                color.withValues(alpha: 0.0),
-              ],
+        child: Align(
+          alignment: anchor,
+          child: Transform.translate(
+            offset: Offset(driftX, driftY),
+            child: Container(
+              width: size,
+              height: size,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: RadialGradient(
+                  colors: [
+                    color.withValues(alpha: 0.45 + phase * 0.10),
+                    color.withValues(alpha: 0.0),
+                  ],
+                ),
+              ),
             ),
           ),
         ),
