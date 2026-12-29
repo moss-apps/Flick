@@ -276,7 +276,8 @@ List<SettingsSearchPage> buildSettingsSearchCatalog({
         _section('audio', l10n.audio, []),
         _section('volume', l10n.volume, [
           ('extendedVolume', l10n.extendedVolume),
-        ]),
+          ('reduceVolumeOnStartup', l10n.reduceVolumeOnStartup),
+        ], keywords: 'startup safety hearing headphones volume'),
         _section('replaygain', l10n.replaygain, [
           ('off', l10n.off),
           ('track', l10n.track),

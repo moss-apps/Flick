@@ -145,6 +145,9 @@ class AppPreferences {
   final String
   songTileThumbnailMode; // 'artwork', 'trackNumber', or 'trackNumberOnArt'
   final bool extendedVolumeEnabled;
+  final bool reduceVolumeOnStartup;
+  final bool lastFmScrobblingEnabled;
+  final bool listenBrainzScrobblingEnabled;
   final String replayGainMode; // 'off', 'track', or 'album'
   final String lyricsTextAlign; // 'left', 'center', or 'right'
   final bool karaokeEnabled;
@@ -287,6 +290,9 @@ class AppPreferences {
     this.detailHeaderCenteredTitle = false,
     this.songTileThumbnailMode = 'artwork',
     this.extendedVolumeEnabled = false,
+    this.reduceVolumeOnStartup = true,
+    this.lastFmScrobblingEnabled = true,
+    this.listenBrainzScrobblingEnabled = true,
     this.replayGainMode = 'off',
     this.lyricsTextAlign = 'center',
     this.karaokeEnabled = true,
@@ -480,6 +486,9 @@ class AppPreferences {
     bool? detailHeaderCenteredTitle,
     String? songTileThumbnailMode,
     bool? extendedVolumeEnabled,
+    bool? reduceVolumeOnStartup,
+    bool? lastFmScrobblingEnabled,
+    bool? listenBrainzScrobblingEnabled,
     String? replayGainMode,
     String? lyricsTextAlign,
     bool? karaokeEnabled,
@@ -681,6 +690,12 @@ class AppPreferences {
           songTileThumbnailMode ?? this.songTileThumbnailMode,
       extendedVolumeEnabled:
           extendedVolumeEnabled ?? this.extendedVolumeEnabled,
+      reduceVolumeOnStartup:
+          reduceVolumeOnStartup ?? this.reduceVolumeOnStartup,
+      lastFmScrobblingEnabled:
+          lastFmScrobblingEnabled ?? this.lastFmScrobblingEnabled,
+      listenBrainzScrobblingEnabled:
+          listenBrainzScrobblingEnabled ?? this.listenBrainzScrobblingEnabled,
       replayGainMode: replayGainMode ?? this.replayGainMode,
       lyricsTextAlign: lyricsTextAlign ?? this.lyricsTextAlign,
       karaokeEnabled: karaokeEnabled ?? this.karaokeEnabled,
@@ -848,6 +863,10 @@ class AppPreferencesService {
   static const _detailHeaderCenteredTitleKey = 'detail_header_centered_title';
   static const _songTileThumbnailModeKey = 'song_tile_thumbnail_mode';
   static const _extendedVolumeEnabledKey = 'audio_extended_volume_enabled';
+  static const _reduceVolumeOnStartupKey = 'audio_reduce_volume_on_startup';
+  static const _lastFmScrobblingEnabledKey = 'lastfm_scrobbling_enabled';
+  static const _listenBrainzScrobblingEnabledKey =
+      'listenbrainz_scrobbling_enabled';
   static const _replayGainModeKey = 'audio_replaygain_mode';
   static const _lyricsTextAlignKey = 'lyrics_text_align';
   static const _lyricsKaraokeEnabledKey = 'lyrics_karaoke_enabled';
@@ -1065,6 +1084,11 @@ class AppPreferencesService {
       songTileThumbnailMode:
           prefs.getString(_songTileThumbnailModeKey) ?? 'artwork',
       extendedVolumeEnabled: prefs.getBool(_extendedVolumeEnabledKey) ?? false,
+      reduceVolumeOnStartup: prefs.getBool(_reduceVolumeOnStartupKey) ?? true,
+      lastFmScrobblingEnabled:
+          prefs.getBool(_lastFmScrobblingEnabledKey) ?? true,
+      listenBrainzScrobblingEnabled:
+          prefs.getBool(_listenBrainzScrobblingEnabledKey) ?? true,
       replayGainMode: prefs.getString(_replayGainModeKey) ?? 'off',
       lyricsTextAlign: prefs.getString(_lyricsTextAlignKey) ?? 'center',
       karaokeEnabled: prefs.getBool(_lyricsKaraokeEnabledKey) ?? true,
@@ -1250,6 +1274,36 @@ class AppPreferencesService {
   Future<void> setExtendedVolumeEnabled(bool value) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_extendedVolumeEnabledKey, value);
+  }
+
+  Future<bool> getReduceVolumeOnStartup() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_reduceVolumeOnStartupKey) ?? true;
+  }
+
+  Future<void> setReduceVolumeOnStartup(bool value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_reduceVolumeOnStartupKey, value);
+  }
+
+  Future<bool> getLastFmScrobblingEnabled() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_lastFmScrobblingEnabledKey) ?? true;
+  }
+
+  Future<void> setLastFmScrobblingEnabled(bool value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_lastFmScrobblingEnabledKey, value);
+  }
+
+  Future<bool> getListenBrainzScrobblingEnabled() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_listenBrainzScrobblingEnabledKey) ?? true;
+  }
+
+  Future<void> setListenBrainzScrobblingEnabled(bool value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_listenBrainzScrobblingEnabledKey, value);
   }
 
   Future<String> getReplayGainMode() async {

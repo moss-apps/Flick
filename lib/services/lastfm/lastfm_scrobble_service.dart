@@ -1,4 +1,3 @@
-
 import 'package:flick/services/lastfm/lastfm_api_client.dart';
 import 'package:flick/services/lastfm/lastfm_auth_service.dart';
 import 'package:flick/services/lastfm/lastfm_models.dart';
@@ -12,6 +11,9 @@ class LastFmScrobbleService {
 
   final LastFmApiClient _client;
   final LastFmAuthService _auth;
+
+  /// Whether a stored session/token exists locally.
+  Future<bool> hasActiveSession() async => (await _auth.getSession()) != null;
 
   /// Returns true if the track meets Last.fm scrobble requirements.
   bool isEligibleToScrobble({

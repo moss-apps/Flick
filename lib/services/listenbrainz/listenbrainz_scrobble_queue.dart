@@ -9,14 +9,29 @@ import 'package:flick/services/listenbrainz/listenbrainz_scrobble_service.dart';
 
 /// Offline-safe ListenBrainz listen queue persisted in SharedPreferences.
 class ListenBrainzScrobbleQueue {
-  ListenBrainzScrobbleQueue({ListenBrainzScrobbleService? service})
-    : _service = service ?? ListenBrainzScrobbleService();
+  ListenBrainzScrobbleQueue({
+    ListenBrainzScrobbleService? service,
+    Future<bool> Function()? canSubmit,
+  }) : _service = service ?? ListenBrainzScrobbleService(),
+       _canSubmit = canSubmit;
 
   final ListenBrainzScrobbleService _service;
+  final Future<bool> Function()? _canSubmit;
   static const _kQueueKey = 'listenbrainz_scrobble_queue_v1';
   static const _kMaxQueueSize = 1000;
 
-  Future<void> enqueue(ListenBrainzListenEntry entry) async {
+  Future<bool> _isSubmissionAllowed() async {
+    final canSubmit = _canSubmit;
+    return canSubmit != null ? canSubmit() : _service.hasActiveSession();
+  }
+
+  Future<bool> enqueue(ListenBrainzListenEntry entry) async {
+    if (!await _isSubmissionAllowed()) {
+      devLog(
+        '[ListenBrainz] queue enqueue skipped: scrobbling disabled or not connected',
+      );
+      return false;
+    }
     final queue = await _load();
     queue.add(entry.toJson());
     // Drop oldest entries if queue exceeds max size
@@ -29,6 +44,7 @@ class ListenBrainzScrobbleQueue {
       '[ListenBrainz] queue enqueue artist="${entry.artistName}" track="${entry.trackName}" pending=${queue.length}',
     );
     await _save(queue);
+    return true;
   }
 
   /// Attempts to flush all queued listens.
@@ -37,6 +53,14 @@ class ListenBrainzScrobbleQueue {
     final raw = await _load();
     if (raw.isEmpty) {
       devLog('[ListenBrainz] queue flush skipped: empty');
+      return;
+    }
+
+    if (!await _isSubmissionAllowed()) {
+      await _clear();
+      devLog(
+        '[ListenBrainz] queue flush skipped: scrobbling disabled or not connected; queue cleared',
+      );
       return;
     }
 
@@ -55,8 +79,8 @@ class ListenBrainzScrobbleQueue {
       await _clear();
       devLog('[ListenBrainz] queue flush success; queue cleared');
     } on ListenBrainzNoTokenException {
-      // No active token — keep queue intact for later retry after login
-      devLog('[ListenBrainz] queue flush skipped: no token; queue retained');
+      await _clear();
+      devLog('[ListenBrainz] queue flush skipped: no token; queue cleared');
       return;
     } on ListenBrainzApiException catch (e) {
       if (e.statusCode == 401) {
@@ -72,6 +96,11 @@ class ListenBrainzScrobbleQueue {
       devLog('[ListenBrainz] queue flush failed; queue retained');
       rethrow;
     }
+  }
+
+  Future<void> clear() async {
+    await _clear();
+    devLog('[ListenBrainz] queue cleared');
   }
 
   Future<int> get pendingCount async {

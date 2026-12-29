@@ -240,6 +240,30 @@ class AppPreferencesNotifier extends Notifier<AppPreferences> {
         .setExtendedVolumeEnabled(value);
   }
 
+  Future<void> setReduceVolumeOnStartup(bool value) async {
+    if (state.reduceVolumeOnStartup == value) return;
+    state = state.copyWith(reduceVolumeOnStartup: value);
+    await ref
+        .read(appPreferencesServiceProvider)
+        .setReduceVolumeOnStartup(value);
+  }
+
+  Future<void> setLastFmScrobblingEnabled(bool value) async {
+    if (state.lastFmScrobblingEnabled == value) return;
+    state = state.copyWith(lastFmScrobblingEnabled: value);
+    await ref
+        .read(appPreferencesServiceProvider)
+        .setLastFmScrobblingEnabled(value);
+  }
+
+  Future<void> setListenBrainzScrobblingEnabled(bool value) async {
+    if (state.listenBrainzScrobblingEnabled == value) return;
+    state = state.copyWith(listenBrainzScrobblingEnabled: value);
+    await ref
+        .read(appPreferencesServiceProvider)
+        .setListenBrainzScrobblingEnabled(value);
+  }
+
   Future<void> setReplayGainMode(String value) async {
     if (state.replayGainMode == value) return;
     state = state.copyWith(replayGainMode: value);
