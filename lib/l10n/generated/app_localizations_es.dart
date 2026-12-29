@@ -12485,4 +12485,28 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get canaryUpdateInstalled => 'Actualización nightly instalada.';
+
+  @override
+  String get reduceVolumeOnStartup => 'Reducir el volumen al iniciar';
+
+  @override
+  String get reduceVolumeOnStartupSubtitle =>
+      'Baja la reproducción a un nivel seguro cuando Flick se abre con auriculares conectados. Las conexiones nuevas siempre se bajan.';
+
+  @override
+  String get scrobbleToLastFm => 'Enviar scrobbles a Last.fm';
+
+  @override
+  String get scrobbleToLastFmSubtitle =>
+      'Envía reproducciones solo mientras estés conectado y esta opción esté activada. Desactivarla descarta los scrobbles no enviados.';
+
+  @override
+  String get scrobbleToListenBrainz => 'Enviar scrobbles a ListenBrainz';
+
+  @override
+  String get scrobbleToListenBrainzSubtitle =>
+      'Envía escuchas solo mientras estés conectado y esta opción esté activada. Desactivarla descarta las escuchas no enviadas.';
+
+  @override
+  String get scrobblingPaused => 'El scrobbling está en pausa';
 }

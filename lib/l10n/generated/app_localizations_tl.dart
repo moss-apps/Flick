@@ -12472,6 +12472,30 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get canaryUpdateInstalled => 'Na-install ang nightly update.';
+
+  @override
+  String get reduceVolumeOnStartup => 'Bawasan ang volume sa startup';
+
+  @override
+  String get reduceVolumeOnStartupSubtitle =>
+      'Bawasan ang playback sa safe na antas kapag bumukas ang Flick na may nakakonektang headphones. Palaging binabawasan ang mga bagong koneksyon.';
+
+  @override
+  String get scrobbleToLastFm => 'Mag-scrobble sa Last.fm';
+
+  @override
+  String get scrobbleToLastFmSubtitle =>
+      'Magpadala lang ng plays kapag konektado at naka-on ito. Kapag in-off, itatapon ang mga hindi pa naipadalang scrobble.';
+
+  @override
+  String get scrobbleToListenBrainz => 'Mag-scrobble sa ListenBrainz';
+
+  @override
+  String get scrobbleToListenBrainzSubtitle =>
+      'Magpadala lang ng listens kapag konektado at naka-on ito. Kapag in-off, itatapon ang mga hindi pa naipadalang listen.';
+
+  @override
+  String get scrobblingPaused => 'Naka-pause ang scrobbling';
 }
 
 /// The translations for Tagalog, using the Tagalog Baybayin Alibata script (`tl_Tglg`).

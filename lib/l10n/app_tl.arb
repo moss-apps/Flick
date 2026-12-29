@@ -4060,5 +4060,33 @@
   "canaryUpdateInstalled": "Na-install ang nightly update.",
   "@canaryUpdateInstalled": {
     "description": "Shown when the package installer reports success."
+  },
+  "reduceVolumeOnStartup": "Bawasan ang volume sa startup",
+  "@reduceVolumeOnStartup": {
+    "description": "Settings copy for startup volume reduction or scrobble submission."
+  },
+  "reduceVolumeOnStartupSubtitle": "Bawasan ang playback sa safe na antas kapag bumukas ang Flick na may nakakonektang headphones. Palaging binabawasan ang mga bagong koneksyon.",
+  "@reduceVolumeOnStartupSubtitle": {
+    "description": "Settings copy for startup volume reduction or scrobble submission."
+  },
+  "scrobbleToLastFm": "Mag-scrobble sa Last.fm",
+  "@scrobbleToLastFm": {
+    "description": "Settings copy for startup volume reduction or scrobble submission."
+  },
+  "scrobbleToLastFmSubtitle": "Magpadala lang ng plays kapag konektado at naka-on ito. Kapag in-off, itatapon ang mga hindi pa naipadalang scrobble.",
+  "@scrobbleToLastFmSubtitle": {
+    "description": "Settings copy for startup volume reduction or scrobble submission."
+  },
+  "scrobbleToListenBrainz": "Mag-scrobble sa ListenBrainz",
+  "@scrobbleToListenBrainz": {
+    "description": "Settings copy for startup volume reduction or scrobble submission."
+  },
+  "scrobbleToListenBrainzSubtitle": "Magpadala lang ng listens kapag konektado at naka-on ito. Kapag in-off, itatapon ang mga hindi pa naipadalang listen.",
+  "@scrobbleToListenBrainzSubtitle": {
+    "description": "Settings copy for startup volume reduction or scrobble submission."
+  },
+  "scrobblingPaused": "Naka-pause ang scrobbling",
+  "@scrobblingPaused": {
+    "description": "Settings copy for startup volume reduction or scrobble submission."
   }
 }

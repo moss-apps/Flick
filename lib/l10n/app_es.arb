@@ -13939,5 +13939,33 @@
   "canaryUpdateInstalled": "Actualización nightly instalada.",
   "@canaryUpdateInstalled": {
     "description": "Shown when the package installer reports success."
+  },
+  "reduceVolumeOnStartup": "Reducir el volumen al iniciar",
+  "@reduceVolumeOnStartup": {
+    "description": "Settings copy for startup volume reduction or scrobble submission."
+  },
+  "reduceVolumeOnStartupSubtitle": "Baja la reproducción a un nivel seguro cuando Flick se abre con auriculares conectados. Las conexiones nuevas siempre se bajan.",
+  "@reduceVolumeOnStartupSubtitle": {
+    "description": "Settings copy for startup volume reduction or scrobble submission."
+  },
+  "scrobbleToLastFm": "Enviar scrobbles a Last.fm",
+  "@scrobbleToLastFm": {
+    "description": "Settings copy for startup volume reduction or scrobble submission."
+  },
+  "scrobbleToLastFmSubtitle": "Envía reproducciones solo mientras estés conectado y esta opción esté activada. Desactivarla descarta los scrobbles no enviados.",
+  "@scrobbleToLastFmSubtitle": {
+    "description": "Settings copy for startup volume reduction or scrobble submission."
+  },
+  "scrobbleToListenBrainz": "Enviar scrobbles a ListenBrainz",
+  "@scrobbleToListenBrainz": {
+    "description": "Settings copy for startup volume reduction or scrobble submission."
+  },
+  "scrobbleToListenBrainzSubtitle": "Envía escuchas solo mientras estés conectado y esta opción esté activada. Desactivarla descarta las escuchas no enviadas.",
+  "@scrobbleToListenBrainzSubtitle": {
+    "description": "Settings copy for startup volume reduction or scrobble submission."
+  },
+  "scrobblingPaused": "El scrobbling está en pausa",
+  "@scrobblingPaused": {
+    "description": "Settings copy for startup volume reduction or scrobble submission."
   }
 }

@@ -13979,5 +13979,33 @@
   "canaryUpdateInstalled": "nightly アップデートをインストールしました。",
   "@canaryUpdateInstalled": {
     "description": "Shown when the package installer reports success."
+  },
+  "reduceVolumeOnStartup": "起動時に音量を下げる",
+  "@reduceVolumeOnStartup": {
+    "description": "Settings copy for startup volume reduction or scrobble submission."
+  },
+  "reduceVolumeOnStartupSubtitle": "ヘッドフォンを接続した状態で Flick を起動したとき、再生音量を安全なレベルまで下げます。新しい接続では常に下げます。",
+  "@reduceVolumeOnStartupSubtitle": {
+    "description": "Settings copy for startup volume reduction or scrobble submission."
+  },
+  "scrobbleToLastFm": "Last.fm にスクロブル",
+  "@scrobbleToLastFm": {
+    "description": "Settings copy for startup volume reduction or scrobble submission."
+  },
+  "scrobbleToLastFmSubtitle": "接続中かつこの設定がオンの場合のみ再生履歴を送信します。オフにすると未送信分は破棄されます。",
+  "@scrobbleToLastFmSubtitle": {
+    "description": "Settings copy for startup volume reduction or scrobble submission."
+  },
+  "scrobbleToListenBrainz": "ListenBrainz にスクロブル",
+  "@scrobbleToListenBrainz": {
+    "description": "Settings copy for startup volume reduction or scrobble submission."
+  },
+  "scrobbleToListenBrainzSubtitle": "接続中かつこの設定がオンの場合のみ再生履歴を送信します。オフにすると未送信分は破棄されます。",
+  "@scrobbleToListenBrainzSubtitle": {
+    "description": "Settings copy for startup volume reduction or scrobble submission."
+  },
+  "scrobblingPaused": "スクロブルは一時停止中です",
+  "@scrobblingPaused": {
+    "description": "Settings copy for startup volume reduction or scrobble submission."
   }
 }

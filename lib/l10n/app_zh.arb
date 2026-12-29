@@ -4065,5 +4065,33 @@
   "canaryUpdateInstalled": "nightly 更新已安装。",
   "@canaryUpdateInstalled": {
     "description": "Shown when the package installer reports success."
+  },
+  "reduceVolumeOnStartup": "启动时降低音量",
+  "@reduceVolumeOnStartup": {
+    "description": "Settings copy for startup volume reduction or scrobble submission."
+  },
+  "reduceVolumeOnStartupSubtitle": "当 Flick 在已连接耳机的情况下打开时，将播放音量降低到安全水平。新连接始终会降低音量。",
+  "@reduceVolumeOnStartupSubtitle": {
+    "description": "Settings copy for startup volume reduction or scrobble submission."
+  },
+  "scrobbleToLastFm": "记录到 Last.fm",
+  "@scrobbleToLastFm": {
+    "description": "Settings copy for startup volume reduction or scrobble submission."
+  },
+  "scrobbleToLastFmSubtitle": "仅在已连接且此选项开启时发送播放记录。关闭后会丢弃未发送的记录。",
+  "@scrobbleToLastFmSubtitle": {
+    "description": "Settings copy for startup volume reduction or scrobble submission."
+  },
+  "scrobbleToListenBrainz": "记录到 ListenBrainz",
+  "@scrobbleToListenBrainz": {
+    "description": "Settings copy for startup volume reduction or scrobble submission."
+  },
+  "scrobbleToListenBrainzSubtitle": "仅在已连接且此选项开启时发送收听记录。关闭后会丢弃未发送的记录。",
+  "@scrobbleToListenBrainzSubtitle": {
+    "description": "Settings copy for startup volume reduction or scrobble submission."
+  },
+  "scrobblingPaused": "记录已暂停",
+  "@scrobblingPaused": {
+    "description": "Settings copy for startup volume reduction or scrobble submission."
   }
 }

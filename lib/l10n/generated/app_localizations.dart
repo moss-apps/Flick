@@ -20969,6 +20969,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Nightly update installed.'**
   String get canaryUpdateInstalled;
+
+  /// Settings copy for startup volume reduction or scrobble submission.
+  ///
+  /// In en, this message translates to:
+  /// **'Reduce volume on startup'**
+  String get reduceVolumeOnStartup;
+
+  /// Settings copy for startup volume reduction or scrobble submission.
+  ///
+  /// In en, this message translates to:
+  /// **'Lower playback to a safe level when Flick opens with headphones connected. New connections are always lowered.'**
+  String get reduceVolumeOnStartupSubtitle;
+
+  /// Settings copy for startup volume reduction or scrobble submission.
+  ///
+  /// In en, this message translates to:
+  /// **'Scrobble to Last.fm'**
+  String get scrobbleToLastFm;
+
+  /// Settings copy for startup volume reduction or scrobble submission.
+  ///
+  /// In en, this message translates to:
+  /// **'Only send plays while connected and this is on. Turning it off discards unsent scrobbles.'**
+  String get scrobbleToLastFmSubtitle;
+
+  /// Settings copy for startup volume reduction or scrobble submission.
+  ///
+  /// In en, this message translates to:
+  /// **'Scrobble to ListenBrainz'**
+  String get scrobbleToListenBrainz;
+
+  /// Settings copy for startup volume reduction or scrobble submission.
+  ///
+  /// In en, this message translates to:
+  /// **'Only send listens while connected and this is on. Turning it off discards unsent listens.'**
+  String get scrobbleToListenBrainzSubtitle;
+
+  /// Settings copy for startup volume reduction or scrobble submission.
+  ///
+  /// In en, this message translates to:
+  /// **'Scrobbling is paused'**
+  String get scrobblingPaused;
 }
 
 class _AppLocalizationsDelegate

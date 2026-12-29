@@ -11775,4 +11775,28 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get canaryUpdateInstalled => 'nightly アップデートをインストールしました。';
+
+  @override
+  String get reduceVolumeOnStartup => '起動時に音量を下げる';
+
+  @override
+  String get reduceVolumeOnStartupSubtitle =>
+      'ヘッドフォンを接続した状態で Flick を起動したとき、再生音量を安全なレベルまで下げます。新しい接続では常に下げます。';
+
+  @override
+  String get scrobbleToLastFm => 'Last.fm にスクロブル';
+
+  @override
+  String get scrobbleToLastFmSubtitle =>
+      '接続中かつこの設定がオンの場合のみ再生履歴を送信します。オフにすると未送信分は破棄されます。';
+
+  @override
+  String get scrobbleToListenBrainz => 'ListenBrainz にスクロブル';
+
+  @override
+  String get scrobbleToListenBrainzSubtitle =>
+      '接続中かつこの設定がオンの場合のみ再生履歴を送信します。オフにすると未送信分は破棄されます。';
+
+  @override
+  String get scrobblingPaused => 'スクロブルは一時停止中です';
 }

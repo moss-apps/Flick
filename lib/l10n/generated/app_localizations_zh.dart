@@ -11464,4 +11464,27 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get canaryUpdateInstalled => 'nightly 更新已安装。';
+
+  @override
+  String get reduceVolumeOnStartup => '启动时降低音量';
+
+  @override
+  String get reduceVolumeOnStartupSubtitle =>
+      '当 Flick 在已连接耳机的情况下打开时，将播放音量降低到安全水平。新连接始终会降低音量。';
+
+  @override
+  String get scrobbleToLastFm => '记录到 Last.fm';
+
+  @override
+  String get scrobbleToLastFmSubtitle => '仅在已连接且此选项开启时发送播放记录。关闭后会丢弃未发送的记录。';
+
+  @override
+  String get scrobbleToListenBrainz => '记录到 ListenBrainz';
+
+  @override
+  String get scrobbleToListenBrainzSubtitle =>
+      '仅在已连接且此选项开启时发送收听记录。关闭后会丢弃未发送的记录。';
+
+  @override
+  String get scrobblingPaused => '记录已暂停';
 }
