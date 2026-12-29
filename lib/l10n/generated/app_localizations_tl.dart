@@ -12460,27 +12460,6 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get canaryUpdateInstalled => 'Na-install ang nightly update.';
-
-  @override
-  String get usbPermissionPrompt => 'Prompt ng pahintulot sa USB';
-
-  @override
-  String get usbPermissionPromptSubtitle =>
-      'Piliin kung kailan hihingi ang Flick ng access sa nakakonektang USB DAC.';
-
-  @override
-  String get usbPromptWhenAppOpen => 'Kapag bukas ang Flick';
-
-  @override
-  String get usbPromptWhenAppOpenSubtitle =>
-      'Humingi ng USB access kapag binuksan mo ang Flick. Hindi mapuputol ang ibang app o bubuksan ang Flick kapag nakakonekta ang DAC.';
-
-  @override
-  String get usbPromptWhenDacConnected => 'Kapag nakakonekta ang DAC';
-
-  @override
-  String get usbPromptWhenDacConnectedSubtitle =>
-      'Humingi ng USB access agad kapag nakakonekta ang DAC, kahit nasa background ang Flick.';
 }
 
 /// The translations for Tagalog, using the Tagalog Baybayin Alibata script (`tl_Tglg`).

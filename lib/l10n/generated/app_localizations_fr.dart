@@ -12493,25 +12493,4 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get canaryUpdateInstalled => 'Mise à jour nightly installée.';
-
-  @override
-  String get usbPermissionPrompt => 'Demande d’autorisation USB';
-
-  @override
-  String get usbPermissionPromptSubtitle =>
-      'Choisissez quand Flick demande l’accès à un DAC USB connecté.';
-
-  @override
-  String get usbPromptWhenAppOpen => 'Lorsque Flick est ouvert';
-
-  @override
-  String get usbPromptWhenAppOpenSubtitle =>
-      'Demandez l’accès USB à l’ouverture de Flick. La connexion d’un DAC n’interrompra pas les autres applications et n’ouvrira pas Flick.';
-
-  @override
-  String get usbPromptWhenDacConnected => 'Lorsque le DAC est connecté';
-
-  @override
-  String get usbPromptWhenDacConnectedSubtitle =>
-      'Demandez l’accès USB dès qu’un DAC est connecté, même lorsque Flick est en arrière-plan.';
 }

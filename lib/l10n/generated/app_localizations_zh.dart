@@ -11452,24 +11452,4 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get canaryUpdateInstalled => 'nightly 更新已安装。';
-
-  @override
-  String get usbPermissionPrompt => 'USB 权限提示';
-
-  @override
-  String get usbPermissionPromptSubtitle => '选择 Flick 何时请求访问已连接的 USB DAC。';
-
-  @override
-  String get usbPromptWhenAppOpen => '当 Flick 打开时';
-
-  @override
-  String get usbPromptWhenAppOpenSubtitle =>
-      '在打开 Flick 时请求 USB 访问权限。连接 DAC 不会中断其他应用或启动 Flick。';
-
-  @override
-  String get usbPromptWhenDacConnected => '当 DAC 连接时';
-
-  @override
-  String get usbPromptWhenDacConnectedSubtitle =>
-      'DAC 连接后立即请求 USB 访问权限，即使 Flick 在后台也是如此。';
 }

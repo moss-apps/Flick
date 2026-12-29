@@ -13968,29 +13968,5 @@
   "canaryUpdateInstalled": "Nightly update installed.",
   "@canaryUpdateInstalled": {
     "description": "Shown when the package installer reports success."
-  },
-  "usbPermissionPrompt": "USB permission prompt",
-  "@usbPermissionPrompt": {
-    "description": "Title for the USB DAC permission prompt timing setting."
-  },
-  "usbPermissionPromptSubtitle": "Choose when Flick requests access to a connected USB DAC.",
-  "@usbPermissionPromptSubtitle": {
-    "description": "Subtitle explaining the USB DAC permission prompt timing setting."
-  },
-  "usbPromptWhenAppOpen": "When Flick is open",
-  "@usbPromptWhenAppOpen": {
-    "description": "USB permission timing option: request access when Flick is opened."
-  },
-  "usbPromptWhenAppOpenSubtitle": "Ask for USB access when you open Flick. Connecting a DAC won't interrupt other apps or launch Flick.",
-  "@usbPromptWhenAppOpenSubtitle": {
-    "description": "Description of requesting USB access when Flick is opened."
-  },
-  "usbPromptWhenDacConnected": "When DAC is connected",
-  "@usbPromptWhenDacConnected": {
-    "description": "USB permission timing option: request access when a DAC is connected."
-  },
-  "usbPromptWhenDacConnectedSubtitle": "Ask for USB access as soon as a DAC is connected, including while Flick is in the background.",
-  "@usbPromptWhenDacConnectedSubtitle": {
-    "description": "Description of requesting USB access when a DAC is connected."
   }
 }
