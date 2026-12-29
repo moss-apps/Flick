@@ -2544,8 +2544,22 @@
   "usbAudioError": "Error sa USB audio",
   "usbAudioUac2": "USB Audio (UAC2)",
   "usbBufferDelay": "Pagkaantala ng buffer ng USB",
+  "@usbBufferDelay": {
+    "description": "lib/features/player/widgets/bit_perfect_indicator.dart"
+  },
   "usbBufferDelayEstimate": "≈ {ms} ms",
+  "@usbBufferDelayEstimate": {
+    "description": "lib/features/player/widgets/bit_perfect_indicator.dart",
+    "placeholders": {
+      "ms": {
+        "type": "int"
+      }
+    }
+  },
   "usbBufferDelayNote": "Tinatayang audio na nakapila sa buffer ng USB ng Flick. Hindi kasama ang pagproseso ng Android, paglipat ng USB, at latency ng DAC.",
+  "@usbBufferDelayNote": {
+    "description": "lib/features/player/widgets/bit_perfect_indicator.dart"
+  },
   "usbDacAutoBitPerfectOffers": "Na-reset ang mga awtomatikong alok na bit-perfect sa USB DAC.",
   "usbDacsHeadphonesAndReferenceGear": "Mga USB DAC, headphone, at sangguniang kagamitan upang subukan at paghusayin ang kalidad ng pagtugtog.",
   "usbDeviceAccess": "Access sa USB device",

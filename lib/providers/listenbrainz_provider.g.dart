@@ -248,7 +248,7 @@ final class ListenbrainzScrobbleQueueProvider
 }
 
 String _$listenbrainzScrobbleQueueHash() =>
-    r'a3310163112bd8c91fe51027b48502892f6c46b6';
+    r'1dde5e93cb1c19acf8c6dc7e67f0bf966ec7e667';
 
 /// Watches the current ListenBrainz session (null = not connected).
 
@@ -334,7 +334,7 @@ final class ListenBrainzScrobbleNotifierProvider
 }
 
 String _$listenBrainzScrobbleNotifierHash() =>
-    r'bb4be72d2372babaa7cd47294ea215bb4a3a1fde';
+    r'a7ddc6208e67331f2719c9ca564986eb9eaa54d5';
 
 /// Handles ListenBrainz scrobbling lifecycle hooks from playback events.
 

@@ -11641,8 +11641,22 @@
     "description": "lib/features/settings/screens/audio_settings_screen.dart:49"
   },
   "usbBufferDelay": "USBバッファ遅延",
+  "@usbBufferDelay": {
+    "description": "lib/features/player/widgets/bit_perfect_indicator.dart"
+  },
   "usbBufferDelayEstimate": "≈ {ms} ms",
+  "@usbBufferDelayEstimate": {
+    "description": "lib/features/player/widgets/bit_perfect_indicator.dart",
+    "placeholders": {
+      "ms": {
+        "type": "int"
+      }
+    }
+  },
   "usbBufferDelayNote": "Flick の USB バッファにキューイングされた音声の推定値です。Android の処理、USB 転送、DAC の遅延は含みません。",
+  "@usbBufferDelayNote": {
+    "description": "lib/features/player/widgets/bit_perfect_indicator.dart"
+  },
   "usbDacAutoBitPerfectOffers": "USB DACの「オート・ビットパーフェクト」機能にはリセット機能があります。",
   "@usbDacAutoBitPerfectOffers": {
     "description": "lib/features/settings/screens/uac2_preferences_screen.dart:522"

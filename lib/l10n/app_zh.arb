@@ -2693,8 +2693,22 @@
   "usbAudioError": "USB 音频错误",
   "usbAudioUac2": "USB 音频（UAC2）",
   "usbBufferDelay": "USB 缓冲区延迟",
+  "@usbBufferDelay": {
+    "description": "lib/features/player/widgets/bit_perfect_indicator.dart"
+  },
   "usbBufferDelayEstimate": "≈ {ms} ms",
+  "@usbBufferDelayEstimate": {
+    "description": "lib/features/player/widgets/bit_perfect_indicator.dart",
+    "placeholders": {
+      "ms": {
+        "type": "int"
+      }
+    }
+  },
   "usbBufferDelayNote": "Flick USB 缓冲区中排队的估计音频。不包括 Android 处理、USB 传输和 DAC 延迟。",
+  "@usbBufferDelayNote": {
+    "description": "lib/features/player/widgets/bit_perfect_indicator.dart"
+  },
   "usbDacAutoBitPerfectOffers": "USB DAC 自动位完美提示已重置。",
   "usbDacsHeadphonesAndReferenceGear": "USB DAC、耳机与参考级设备，用于测试并提升播放质量。",
   "usbDeviceAccess": "USB 设备访问",
