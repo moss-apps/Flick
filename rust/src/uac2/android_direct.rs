@@ -578,6 +578,7 @@ struct AndroidDirectUsbState {
     playback_format: Option<AndroidDirectUsbPlaybackFormat>,
     pcm_preference: DirectUsbPcmPreference,
     pcm_passthrough: bool,
+    pcm_volume_only: bool,
     lock_requested: bool,
     stream_active: bool,
     active_transport: Option<AndroidDirectUsbActiveTransport>,
@@ -2282,6 +2283,7 @@ pub fn register_android_usb_device(device: AndroidDirectUsbDevice) -> Result<(),
         playback_format: None,
         pcm_preference: DirectUsbPcmPreference::default(),
         pcm_passthrough: false,
+        pcm_volume_only: false,
         lock_requested: true,
         stream_active: false,
         active_transport: None,
@@ -2406,11 +2408,34 @@ pub(crate) fn set_android_usb_pcm_passthrough(passthrough: bool) -> bool {
         return false;
     };
     state.pcm_passthrough = passthrough;
+    if passthrough {
+        state.pcm_volume_only = false;
+    }
     true
 }
 
 pub(crate) fn android_direct_pcm_passthrough() -> bool {
     DIRECT_USB_STATE.lock().as_ref().is_some_and(|state| state.pcm_passthrough)
+}
+
+/// Retain the volume-only Direct USB policy through engine recreation.
+pub(crate) fn set_android_usb_volume_only(enabled: bool) -> bool {
+    if !android_direct_usb_enabled() {
+        return false;
+    }
+    let mut guard = DIRECT_USB_STATE.lock();
+    let Some(state) = guard.as_mut() else {
+        return false;
+    };
+    state.pcm_volume_only = enabled;
+    if enabled {
+        state.pcm_passthrough = false;
+    }
+    true
+}
+
+pub(crate) fn android_direct_volume_only() -> bool {
+    DIRECT_USB_STATE.lock().as_ref().is_some_and(|state| state.pcm_volume_only)
 }
 
 pub(crate) fn android_direct_playback_format() -> Option<AndroidDirectUsbPlaybackFormat> {
@@ -4026,7 +4051,13 @@ fn build_hardware_volume_control_from_feature_unit(
     channels: u16,
 ) -> Result<Option<AndroidDirectUsbHardwareVolumeControl>, String> {
     let Some(volume_channels) = topology.protocol.volume_channels(&feature_unit.bma_controls, channels)
-        else { return Ok(None); };
+        else {
+            return Err(topology
+                .protocol
+                .volume_unavailable_reason(&feature_unit.bma_controls, channels)
+                .unwrap_or("no writable volume on the active USB playback topology")
+                .to_string());
+        };
     let mut ranges = Vec::new();
     for &channel in &volume_channels {
         let channel_ranges = read_feature_unit_volume_range(
@@ -4039,7 +4070,10 @@ fn build_hardware_volume_control_from_feature_unit(
     }
     let (min_volume_raw, max_volume_raw) = volume_bounds(&ranges);
     if min_volume_raw == max_volume_raw {
-        return Ok(None);
+        return Err(format!(
+            "USB volume range is fixed at raw {min_volume_raw} (interface={}, feature_unit={})",
+            topology.interface_number, feature_unit.b_unit_id
+        ));
     }
     // Master mute only: muting one channel would not mute playback.
     let mute_channel = topology.protocol.writable(feature_unit.bma_controls[0], 1).then_some(0);
@@ -4066,7 +4100,9 @@ fn discover_hardware_volume_control_for_terminal(
     // An OUT streaming terminal must be a USB input terminal, not capture.
     if !topology.input_terminals.iter().any(|terminal|
         terminal.b_terminal_id == terminal_link && terminal.w_terminal_type == 0x0101
-    ) { return Ok(None); }
+    ) {
+        return Err("active playback terminal is not a USB output input terminal".to_string());
+    }
     let mut ancestors = HashSet::new();
     let mut pending: Vec<u8> = topology.output_terminals.iter()
         .filter(|terminal| terminal.w_terminal_type != 0x0101)
@@ -4105,7 +4141,7 @@ fn discover_hardware_volume_control_for_terminal(
         }
     }
 
-    Ok(None)
+    Err("no Feature Unit in the active USB playback path".to_string())
 }
 
 fn discover_android_usb_hardware_volume_control(
@@ -10456,6 +10492,7 @@ mod transport_loss_tests {
             playback_format: Some(pcm_format()),
             pcm_preference: DirectUsbPcmPreference::default(),
             pcm_passthrough: false,
+            pcm_volume_only: false,
             lock_requested: true,
             stream_active: true,
             active_transport: None,

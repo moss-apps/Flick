@@ -22,6 +22,43 @@ impl AudioControlProtocol {
         }
     }
 
+    /// Why the playback Feature Unit cannot provide a unified hardware volume.
+    /// Returned for diagnostics; callers must not treat this as a fatal I/O error.
+    pub(crate) fn volume_unavailable_reason(
+        self,
+        controls: &[u32],
+        channels: u16,
+    ) -> Option<&'static str> {
+        let Some(master) = controls.first() else {
+            return Some("playback Feature Unit exposes no channel controls");
+        };
+        if self.writable(*master, 2) {
+            return None;
+        }
+        if channels == 0 || controls.len() <= channels as usize {
+            return Some(
+                "no master volume control and the playback Feature Unit lacks channel volume controls",
+            );
+        }
+        if (1..=channels).all(|channel| self.writable(controls[channel as usize], 2)) {
+            return None;
+        }
+        let any_readable = (1..=channels).any(|channel| {
+            let control = controls[channel as usize];
+            match self {
+                Self::Uac1 => control & (1 << 1) != 0,
+                Self::Uac2 => (control >> 2) & 3 != 0,
+            }
+        });
+        if any_readable {
+            Some(
+                "no master volume control and playback channel volume controls are read-only or incomplete",
+            )
+        } else {
+            Some("no master volume control and the playback Feature Unit has no writable channel volume controls")
+        }
+    }
+
     pub(crate) fn volume_channels(self, controls: &[u32], channels: u16) -> Option<Vec<u16>> {
         if self.writable(*controls.first()?, 2) {
             return Some(vec![0]);
@@ -336,4 +373,20 @@ mod tests {
             &[0], &ranges, |_| Ok(-9600), || panic!("invalid volume"),
         ).is_err());
     }
+
+    #[test]
+    fn hardware_volume_unavailable_reason_distinguishes_control_gaps() {
+        // UAC2 master read/write (selector 2 = bits 2..3).
+        assert_eq!(AudioControlProtocol::Uac2.volume_unavailable_reason(&[0b1100, 0, 0], 2), None);
+        // Master absent, both channel controls writable.
+        assert_eq!(AudioControlProtocol::Uac2.volume_unavailable_reason(&[0, 0b1100, 0b1100], 2), None);
+        assert!(AudioControlProtocol::Uac2.volume_unavailable_reason(&[], 2).is_some_and(|r| r.contains("no channel controls")));
+        assert!(AudioControlProtocol::Uac2.volume_unavailable_reason(&[0b0100, 0b0100, 0b0100], 2).is_some_and(|r| r.contains("read-only")));
+        assert!(AudioControlProtocol::Uac2.volume_unavailable_reason(&[0, 0b1100, 0], 2).is_some_and(|r| r.contains("read-only or incomplete")));
+        assert!(AudioControlProtocol::Uac2.volume_unavailable_reason(&[0, 0, 0], 2).is_some_and(|r| r.contains("no writable channel")));
+        // UAC1 read/write bit is bit 0 (selector 1 = mute); volume is bit 1.
+        assert_eq!(AudioControlProtocol::Uac1.volume_unavailable_reason(&[0b0010, 0, 0], 2), None);
+        assert!(AudioControlProtocol::Uac1.volume_unavailable_reason(&[0b0000, 0, 0], 2).is_some());
+    }
+
 }

@@ -109,6 +109,8 @@ pub enum AudioCommand {
     SetRepeatOne { enabled: bool },
     /// Switch pipeline mode at runtime (e.g. when Bit-perfect (DAP Internal) is toggled).
     SetPipelineMode { passthrough: bool },
+    /// Toggle the volume-only Direct USB callback bypass.
+    SetVolumeOnly { enabled: bool },
     /// Override pipeline to Dop for DoP DSD playback, or restore base mode.
     SetDopOverride { is_dop: bool },
     /// Trigger crossfade to next track immediately
