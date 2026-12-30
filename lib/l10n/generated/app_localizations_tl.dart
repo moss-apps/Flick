@@ -1264,6 +1264,22 @@ class AppLocalizationsTl extends AppLocalizations {
       'Hindi kumpleto ang mga check ng pag-playback';
 
   @override
+  String get dsdFallbackDopVerificationFailed =>
+      'Hindi ma-verify ang DoP sa route na ito; nagpatuloy ang DSD bilang conversion sa PCM';
+
+  @override
+  String get dsdFallbackDopUnavailable =>
+      'Hindi available ang DoP para sa route na ito; naka-convert ang DSD sa PCM';
+
+  @override
+  String get dsdFallbackNativeUnavailable =>
+      'Hindi available ang native DSD para sa route na ito; gagamitin ang susunod na available na mode';
+
+  @override
+  String get dsdFallbackMultichannelFolddown =>
+      'Naka-fold down ang multichannel DSD sa stereo PCM';
+
+  @override
   String get audioPathExplanationDirectUsbPassed =>
       'Aktibo ang direktang USB playback. Saklaw ng mga nakapasang check ang configuration, format/clock lock, payload health, at transport continuity — hindi ang source-to-wire byte identity.';
 

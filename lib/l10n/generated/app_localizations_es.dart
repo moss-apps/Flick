@@ -1265,6 +1265,22 @@ class AppLocalizationsEs extends AppLocalizations {
       'Comprobaciones de reproducción incompletas';
 
   @override
+  String get dsdFallbackDopVerificationFailed =>
+      'No se pudo verificar DoP en esta ruta; el DSD continuó como conversión a PCM';
+
+  @override
+  String get dsdFallbackDopUnavailable =>
+      'DoP no está disponible para esta ruta; el DSD se convierte a PCM';
+
+  @override
+  String get dsdFallbackNativeUnavailable =>
+      'El DSD nativo no está disponible para esta ruta; se usará el siguiente modo disponible';
+
+  @override
+  String get dsdFallbackMultichannelFolddown =>
+      'El DSD multicanal se reduce a PCM estéreo';
+
+  @override
   String get audioPathExplanationDirectUsbPassed =>
       'La reproducción USB directa está activa. Las comprobaciones superadas cubren configuración, bloqueo de formato/reloj, salud de la carga útil y continuidad del transporte, no la identidad byte a byte entre origen y cable.';
 
