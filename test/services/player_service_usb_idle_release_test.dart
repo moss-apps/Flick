@@ -165,6 +165,9 @@ class _Session extends Fake implements AudioSessionManager {
 
 /// Native engine stand-in that records the order of every call that matters.
 class _Rust extends Fake implements RustAudioService {
+  @override
+  Future<void> setPipelineModeVolumeOnly(bool enabled) async {}
+
   _Rust(this.events);
 
   final List<String> events;
@@ -291,6 +294,16 @@ class _Rust extends Fake implements RustAudioService {
 }
 
 class _Usb extends Fake implements Uac2Service {
+  @override
+  bool isVolumeOnlyEnabledSync = false;
+  @override
+  Future<bool> isVolumeOnlyEnabled() async => isVolumeOnlyEnabledSync;
+  @override
+  Future<bool> setVolumeOnlyEnabled(bool enabled, {bool persist = true}) async {
+    isVolumeOnlyEnabledSync = enabled;
+    return true;
+  }
+
   @override
   DirectUsbOutputFormatPlan? get lastOutputFormatPlan => null;
 

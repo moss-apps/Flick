@@ -12,7 +12,12 @@ enum Uac2FormatPreference { source, highestQuality, compatibility, custom }
 enum AudioEnginePreference { exoPlayer, rustOboe, isochronousUsb }
 
 /// Output mode remembered per USB DAC from the connection prompt.
-enum UsbDacOutputMode { androidShared, directUsbDsp, directUsbBitPerfect }
+enum UsbDacOutputMode {
+  androidShared,
+  directUsbDsp,
+  directUsbBitPerfect,
+  directUsbVolumeOnly,
+}
 
 enum UsbVolumeAuthority { hardware, software }
 
@@ -51,6 +56,7 @@ class Uac2PreferencesService {
   static const _keyHiFiModeEnabled = 'uac2_hifi_mode_enabled';
   static const _keyBitPerfectEnabled = 'uac2_bit_perfect_enabled';
   static const _keyDapBitPerfectEnabled = 'uac2_dap_bit_perfect_enabled';
+  static const _keyUsbVolumeOnlyEnabled = 'uac2_usb_volume_only_enabled';
   static const _key432HzTuningEnabled = 'uac2_432hz_tuning_enabled';
   static const _keyExclusiveDacModeEnabled = 'uac2_exclusive_dac_mode_enabled';
   static const _keyAudioEnginePreference = 'audio_engine_preference';
@@ -232,6 +238,25 @@ class Uac2PreferencesService {
       return prefs.getBool(_keyBitPerfectEnabled) ?? false;
     } catch (e) {
       devLog('Failed to load bit-perfect mode setting: $e');
+      return false;
+    }
+  }
+
+  Future<void> setUsbVolumeOnlyEnabled(bool enabled) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_keyUsbVolumeOnlyEnabled, enabled);
+    } catch (e) {
+      devLog('Failed to save Volume only mode setting: $e');
+    }
+  }
+
+  Future<bool> getUsbVolumeOnlyEnabled() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      return prefs.getBool(_keyUsbVolumeOnlyEnabled) ?? false;
+    } catch (e) {
+      devLog('Failed to load Volume only mode setting: $e');
       return false;
     }
   }
@@ -1025,6 +1050,15 @@ class Uac2PreferencesService {
     }
   }
 
+  Future<void> clearUsbDacOutputModes() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_keyUsbDeviceOutputModes);
+    } catch (e) {
+      devLog('Failed to clear USB DAC output modes: $e');
+    }
+  }
+
   Future<bool> getAutoEngageUsbDacEnabled() async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -1053,6 +1087,7 @@ class Uac2PreferencesService {
       await prefs.remove(_keyHiFiModeEnabled);
       await prefs.remove(_keyBitPerfectEnabled);
       await prefs.remove(_keyDapBitPerfectEnabled);
+      await prefs.remove(_keyUsbVolumeOnlyEnabled);
       await prefs.remove(_key432HzTuningEnabled);
       await prefs.remove(_keyExclusiveDacModeEnabled);
 await prefs.remove(_keyAudioEnginePreference);

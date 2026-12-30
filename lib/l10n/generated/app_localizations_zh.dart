@@ -11380,6 +11380,26 @@ class AppLocalizationsZh extends AppLocalizations {
   String get usbDacDirectBitPerfectSubtitle => '绕过 Android 混音和 DSP，获得最纯净的路径。';
 
   @override
+  String get usbDacDirectVolumeOnly => '直连 USB — 仅音量';
+
+  @override
+  String get usbDacDirectVolumeOnlySubtitle =>
+      '在支持时保持源采样率，绕过 Android 混音和音效，并启用音量调节。位完美已关闭。';
+
+  @override
+  String get disabledInVolumeOnlyUsbDac => '仅在音量模式下禁用（保持源采样率）';
+
+  @override
+  String get enableSoftwareVolume => '启用软件音量';
+
+  @override
+  String get enableSoftwareVolumeTitle => '使用软件音量？';
+
+  @override
+  String get enableSoftwareVolumeMessage =>
+      '仅音量模式会关闭位完美并应用软件衰减，从而改变音频采样。当 DAC 支持时，Flick 会保持源采样率。';
+
+  @override
   String get sourceFormat => '源格式';
 
   @override

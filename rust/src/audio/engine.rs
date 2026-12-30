@@ -33,6 +33,7 @@ use crate::audio::wavpack_thread::WavpackDecoderThread;
 #[cfg(all(feature = "uac2", target_os = "android"))]
 use crate::uac2::{
     android_direct_debug_state, android_direct_output_signature, android_direct_pcm_passthrough,
+ android_direct_volume_only,
     android_direct_playback_format, create_android_usb_backend, validate_android_direct_request,
     DsdTransportMode,
 };
@@ -127,6 +128,9 @@ pub(crate) enum PipelineMode {
     Passthrough = 0,
     Dsp = 1,
     Dop = 2,
+    /// Bypass DSP for volume-only Direct USB: the Direct USB writer applies
+    /// master gain once, and output verification never treats this as bit-perfect.
+    VolumeOnly = 3,
 }
 
 /// Payload format the DSD decoder pipeline must emit into the live engine.
@@ -1140,6 +1144,11 @@ impl AudioCallbackData {
     }
 
     #[inline]
+    pub fn is_volume_only(&self) -> bool {
+        self.pipeline_mode.load(Ordering::Relaxed) == PipelineMode::VolumeOnly as u8
+    }
+
+    #[inline]
     pub(crate) fn set_pipeline_mode(&self, mode: PipelineMode) {
         self.pipeline_mode.store(mode as u8, Ordering::Relaxed);
     }
@@ -1469,6 +1478,10 @@ impl AudioEngineHandle {
     /// Switch pipeline mode at runtime (used when Bit-perfect (DAP Internal) is toggled).
     pub fn set_pipeline_mode_passthrough(&self, passthrough: bool) -> Result<(), String> {
         self.send_command(AudioCommand::SetPipelineMode { passthrough })
+    }
+
+    pub fn set_pipeline_mode_volume_only(&self, volume_only: bool) -> Result<(), String> {
+        self.send_command(AudioCommand::SetVolumeOnly { enabled: volume_only })
     }
 
     /// Toggle experimental 432 Hz tuning. Breaks bit-perfect passthrough.
@@ -2644,10 +2657,13 @@ pub fn create_audio_engine(
                 // stays pitch-correct, just not sample-identical.
                 final_sample_rate = actual_sample_rate;
                 callback_data.reconfigure_sample_rate(final_sample_rate);
+                let volume_only_pipeline = android_direct_volume_only();
                 let bit_perfect_pipeline =
                     android_direct_pcm_passthrough() && verification.bit_perfect && !usb_dsd_pcm;
                 if raw_dsd {
                     callback_data.set_pipeline_mode(PipelineMode::Dop);
+                } else if volume_only_pipeline {
+                    callback_data.set_base_pipeline_mode(PipelineMode::VolumeOnly);
                 } else if bit_perfect_pipeline {
                     callback_data.set_base_pipeline_mode(PipelineMode::Passthrough);
                 } else if let Some(reason) = &verification.reason {
@@ -4385,7 +4401,7 @@ fn audio_callback_unpaused(
     // intentionally never applied here — bit-perfect means the DAC (UAC2
     // hardware volume) is the only volume authority. Software gain would
     // corrupt the stream.
-    if data.is_passthrough() {
+    if data.is_passthrough() || data.is_volume_only() {
         let mut sources = match data.lock_sources_rt() {
             Some(s) => s,
             None => {
@@ -5023,11 +5039,31 @@ fn command_processing_loop(
                     AudioCommand::SetPipelineMode { passthrough } => {
                         let mode = if passthrough {
                             PipelineMode::Passthrough
+                        } else if callback_data.pipeline_mode.load(Ordering::Relaxed)
+                            == PipelineMode::VolumeOnly as u8
+                        {
+                            PipelineMode::VolumeOnly
                         } else {
                             PipelineMode::Dsp
                         };
                         // Keep an active DoP stream in DoP mode. The new base
                         // mode is restored when the raw override ends.
+                        callback_data.set_base_pipeline_mode(mode);
+                    }
+                    AudioCommand::SetVolumeOnly { enabled } => {
+                        let mode = if enabled {
+                            PipelineMode::VolumeOnly
+                        } else if callback_data.base_pipeline_mode.load(Ordering::Relaxed)
+                            == PipelineMode::VolumeOnly as u8
+                        {
+                            PipelineMode::Dsp
+                        } else if callback_data.base_pipeline_mode.load(Ordering::Relaxed)
+                            == PipelineMode::Passthrough as u8
+                        {
+                            PipelineMode::Passthrough
+                        } else {
+                            PipelineMode::Dsp
+                        };
                         callback_data.set_base_pipeline_mode(mode);
                     }
                     AudioCommand::SetDopOverride { is_dop } => {
@@ -7523,6 +7559,23 @@ mod tests {
         let output = run_callback(&data, input.len());
 
         assert_eq!(output, input);
+    }
+
+    #[test]
+    fn callback_volume_only_bypasses_dsp_but_leaves_gain_to_writer() {
+        let data = build_passthrough_callback_data(48_000, 2);
+        let input = vec![0.0, 0.25, -0.5, 0.5, -0.25, 0.0, 1.0, -1.0];
+        data.set_pipeline_mode(PipelineMode::VolumeOnly);
+        data.set_volume(0.25);
+        data.set_432hz_tuning_enabled(true);
+        data.sources.lock().set_current(build_source(&input, 48_000, 2));
+
+        let output = run_callback(&data, input.len());
+
+        assert_eq!(output, input, "DSP and master gain must be bypassed in the callback");
+        assert!(data.is_volume_only());
+        assert!(!data.is_passthrough(), "Volume only must never verify as bit-perfect");
+        assert!(data.get_gain() < 1.0, "writer still owns the single gain stage");
     }
 
     #[test]

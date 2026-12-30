@@ -10,6 +10,9 @@ typedef PlayCall = ({String path, double? start, double? end});
 
 class FakeRustAudioService implements RustAudioService {
   @override
+  Future<void> setPipelineModeVolumeOnly(bool enabled) async {}
+
+  @override
   final stateNotifier = ValueNotifier(RustPlaybackState.idle);
   @override
   final positionNotifier = ValueNotifier(Duration.zero);

@@ -238,6 +238,11 @@ final uac2BitPerfectEnabledProvider = FutureProvider<bool>((ref) async {
   return service.getBitPerfectEnabled();
 });
 
+final uac2VolumeOnlyEnabledProvider = FutureProvider<bool>((ref) async {
+  final service = ref.watch(uac2PreferencesServiceProvider);
+  return service.getUsbVolumeOnlyEnabled();
+});
+
 final uac2DapBitPerfectEnabledProvider = FutureProvider<bool>((ref) async {
   final service = ref.watch(uac2PreferencesServiceProvider);
   return service.getDapBitPerfectEnabled();

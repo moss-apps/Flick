@@ -171,9 +171,17 @@ void main() {
 
       await service.setUsbDacOutputMode(keyA, UsbDacOutputMode.directUsbDsp);
       await service.setUsbDacOutputMode(keyB, UsbDacOutputMode.androidShared);
+      await service.setUsbDacOutputMode(
+        '5:6:S3',
+        UsbDacOutputMode.directUsbVolumeOnly,
+      );
       expect(
         await service.getUsbDacOutputMode(keyA),
         UsbDacOutputMode.directUsbDsp,
+      );
+      expect(
+        await service.getUsbDacOutputMode('5:6:S3'),
+        UsbDacOutputMode.directUsbVolumeOnly,
       );
       expect(
         await service.getUsbDacOutputMode(keyB),
@@ -187,8 +195,14 @@ void main() {
         UsbDacOutputMode.androidShared,
       );
 
-      await service.clearAllPreferences();
+      await service.clearUsbDacOutputModes();
       expect(await service.getUsbDacOutputMode(keyB), isNull);
+
+      await service.setUsbDacOutputMode(keyA, UsbDacOutputMode.directUsbDsp);
+      await service.setUsbVolumeOnlyEnabled(true);
+      await service.clearAllPreferences();
+      expect(await service.getUsbDacOutputMode(keyA), isNull);
+      expect(await service.getUsbVolumeOnlyEnabled(), isFalse);
     },
   );
 

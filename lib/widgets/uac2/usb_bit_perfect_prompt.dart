@@ -72,6 +72,7 @@ class _UsbBitPerfectPromptState extends ConsumerState<UsbBitPerfectPrompt>
   String? _engagedDeviceKey;
   AudioEnginePreference? _previousEnginePreference;
   bool _previousBitPerfectEnabled = false;
+  bool _previousVolumeOnlyEnabled = false;
   bool _engageInFlight = false;
   bool _autoEngageEvaluationInFlight = false;
   bool _autoEngageEvaluationQueued = false;
@@ -182,7 +183,9 @@ class _UsbBitPerfectPromptState extends ConsumerState<UsbBitPerfectPrompt>
     if (_handledDevices.contains(promptKey)) return;
 
     final engine = await preferences.getAudioEnginePreference();
-    final bitPerfect = ref.read(uac2ServiceProvider).isBitPerfectEnabledSync;
+    final uac2Service = ref.read(uac2ServiceProvider);
+    final bitPerfect = uac2Service.isBitPerfectEnabledSync;
+    final volumeOnly = uac2Service.isVolumeOnlyEnabledSync;
     final declined = (await preferences.getDeclinedUsbDevices()).contains(
       promptKey,
     );
@@ -196,10 +199,16 @@ class _UsbBitPerfectPromptState extends ConsumerState<UsbBitPerfectPrompt>
               !bitPerfect) ||
           (rememberedMode == UsbDacOutputMode.directUsbDsp &&
               engine == AudioEnginePreference.isochronousUsb &&
-              !bitPerfect) ||
+              !bitPerfect &&
+              !volumeOnly) ||
+          (rememberedMode == UsbDacOutputMode.directUsbVolumeOnly &&
+              engine == AudioEnginePreference.isochronousUsb &&
+              !bitPerfect &&
+              volumeOnly) ||
           (rememberedMode == UsbDacOutputMode.directUsbBitPerfect &&
               engine == AudioEnginePreference.isochronousUsb &&
-              bitPerfect);
+              bitPerfect &&
+              !volumeOnly);
       if (alreadyApplied) {
         _handledDevices.add(promptKey);
         return;
@@ -209,6 +218,7 @@ class _UsbBitPerfectPromptState extends ConsumerState<UsbBitPerfectPrompt>
       _engagedDeviceKey = promptKey;
       _previousEnginePreference = engine;
       _previousBitPerfectEnabled = bitPerfect;
+      _previousVolumeOnlyEnabled = volumeOnly;
       _engageInFlight = true;
       try {
         final applied = await ref
@@ -222,6 +232,7 @@ class _UsbBitPerfectPromptState extends ConsumerState<UsbBitPerfectPrompt>
         _engagedDeviceKey = null;
         _previousEnginePreference = null;
         _previousBitPerfectEnabled = false;
+        _previousVolumeOnlyEnabled = false;
       } finally {
         _engageInFlight = false;
       }
@@ -271,6 +282,7 @@ class _UsbBitPerfectPromptState extends ConsumerState<UsbBitPerfectPrompt>
     _engagedDeviceKey = promptKey;
     _previousEnginePreference = engine;
     _previousBitPerfectEnabled = bitPerfect;
+    _previousVolumeOnlyEnabled = volumeOnly;
     try {
       await preferences.setUsbDacOutputMode(promptKey, mode);
       final applied = await ref
@@ -284,6 +296,7 @@ class _UsbBitPerfectPromptState extends ConsumerState<UsbBitPerfectPrompt>
       _engagedDeviceKey = null;
       _previousEnginePreference = null;
       _previousBitPerfectEnabled = false;
+      _previousVolumeOnlyEnabled = false;
     } finally {
       _engageInFlight = false;
     }
@@ -316,6 +329,13 @@ class _UsbBitPerfectPromptState extends ConsumerState<UsbBitPerfectPrompt>
               title: l10n.usbDacDirectDsp,
               subtitle: l10n.usbDacDirectDspSubtitle,
               mode: UsbDacOutputMode.directUsbDsp,
+            ),
+            _modeOption(
+              dialogContext,
+              icon: Icons.volume_up_rounded,
+              title: l10n.usbDacDirectVolumeOnly,
+              subtitle: l10n.usbDacDirectVolumeOnlySubtitle,
+              mode: UsbDacOutputMode.directUsbVolumeOnly,
             ),
             _modeOption(
               dialogContext,
@@ -357,9 +377,11 @@ class _UsbBitPerfectPromptState extends ConsumerState<UsbBitPerfectPrompt>
     final promptKey = _engagedDeviceKey;
     final previousEngine = _previousEnginePreference;
     final previousBitPerfect = _previousBitPerfectEnabled;
+    final previousVolumeOnly = _previousVolumeOnlyEnabled;
     _engagedDeviceKey = null;
     _previousEnginePreference = null;
     _previousBitPerfectEnabled = false;
+    _previousVolumeOnlyEnabled = false;
     if (promptKey == null || previousEngine == null) return;
     _handledDevices.remove(promptKey);
 
@@ -368,6 +390,9 @@ class _UsbBitPerfectPromptState extends ConsumerState<UsbBitPerfectPrompt>
       final service = ref.read(uac2ServiceProvider);
       if (service.isBitPerfectEnabledSync != previousBitPerfect) {
         await service.setBitPerfectEnabled(previousBitPerfect);
+      }
+      if (service.isVolumeOnlyEnabledSync != previousVolumeOnly) {
+        await service.setVolumeOnlyEnabled(previousVolumeOnly);
       }
       final preferences = ref.read(uac2PreferencesServiceProvider);
       final current = await preferences.getAudioEnginePreference();
@@ -434,6 +459,7 @@ class _UsbBitPerfectPromptState extends ConsumerState<UsbBitPerfectPrompt>
     return switch (mode) {
       UsbDacOutputMode.androidShared => l10n.usbDacAndroidShared,
       UsbDacOutputMode.directUsbDsp => l10n.usbDacDirectDsp,
+      UsbDacOutputMode.directUsbVolumeOnly => l10n.usbDacDirectVolumeOnly,
       UsbDacOutputMode.directUsbBitPerfect => l10n.usbDacDirectBitPerfect,
     };
   }
@@ -488,6 +514,7 @@ class _UsbBitPerfectPromptState extends ConsumerState<UsbBitPerfectPrompt>
   void _invalidateEngineProviders() {
     ref.invalidate(audioEnginePreferenceProvider);
     ref.invalidate(uac2BitPerfectEnabledProvider);
+    ref.invalidate(uac2VolumeOnlyEnabledProvider);
     ref.invalidate(uac2ExclusiveDacModeProvider);
     ref.invalidate(killIsochronousUsbOnQuitProvider);
   }

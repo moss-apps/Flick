@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flick/core/theme/app_colors.dart';
 import 'package:flick/services/player_service.dart';
 import 'package:flick/widgets/common/glass_bottom_sheet.dart';
 import 'package:flick/widgets/uac2/volume_slider_interaction.dart';
+import 'package:flick/widgets/uac2/volume_only_action.dart';
 import 'package:flick/l10n/l10n.dart';
 
-class VolumeBottomSheet extends StatefulWidget {
+class VolumeBottomSheet extends ConsumerStatefulWidget {
   final PlayerService playerService;
   const VolumeBottomSheet({super.key, required this.playerService});
 
@@ -21,10 +23,10 @@ class VolumeBottomSheet extends StatefulWidget {
   }
 
   @override
-  State<VolumeBottomSheet> createState() => _VolumeBottomSheetState();
+  ConsumerState<VolumeBottomSheet> createState() => _VolumeBottomSheetState();
 }
 
-class _VolumeBottomSheetState extends State<VolumeBottomSheet> {
+class _VolumeBottomSheetState extends ConsumerState<VolumeBottomSheet> {
   PlayerService get playerService => widget.playerService;
 
   late final _slider = VolumeSliderInteraction(() {
@@ -150,6 +152,12 @@ class _VolumeBottomSheetState extends State<VolumeBottomSheet> {
                 fontSize: 12,
                 height: 1.4,
               ),
+            ),
+            const SizedBox(height: 8),
+            FilledButton.tonalIcon(
+              onPressed: () => confirmAndEnableVolumeOnly(context, ref),
+              icon: const Icon(LucideIcons.volume2, size: 18),
+              label: Text(l10n.enableSoftwareVolume),
             ),
           ],
           const SizedBox(height: 16),

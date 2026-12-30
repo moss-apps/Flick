@@ -48,6 +48,16 @@ class _Session extends Fake implements AudioSessionManager {
 
 class _Usb extends Fake implements Uac2Service {
   @override
+  bool isVolumeOnlyEnabledSync = false;
+  @override
+  Future<bool> isVolumeOnlyEnabled() async => isVolumeOnlyEnabledSync;
+  @override
+  Future<bool> setVolumeOnlyEnabled(bool enabled, {bool persist = true}) async {
+    isVolumeOnlyEnabledSync = enabled;
+    return true;
+  }
+
+  @override
   DirectUsbOutputFormatPlan? get lastOutputFormatPlan => null;
 
   @override
@@ -55,12 +65,17 @@ class _Usb extends Fake implements Uac2Service {
   @override
   final dapBitPerfectEnabledNotifier = ValueNotifier(false);
   @override
+  final volumeOnlyEnabledNotifier = ValueNotifier(false);
+  @override
   Uac2DeviceStatus? get currentDeviceStatus => null;
   @override
   bool get isBitPerfectEnabledSync => false;
 }
 
 class _Rust extends Fake implements RustAudioService {
+  @override
+  Future<void> setPipelineModeVolumeOnly(bool enabled) async {}
+
   @override
   final crossfadeEnabledNotifier = ValueNotifier(true);
   @override
@@ -219,6 +234,7 @@ void main() {
     rust.crossfadeDurationNotifier.dispose();
     usb.bitPerfectEnabledNotifier.dispose();
     usb.dapBitPerfectEnabledNotifier.dispose();
+    usb.volumeOnlyEnabledNotifier.dispose();
   });
 
   test('late EOF cannot restart a new play of the same CUE range', () async {

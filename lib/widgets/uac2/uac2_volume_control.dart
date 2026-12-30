@@ -11,6 +11,7 @@ import 'package:flick/services/uac2_service.dart';
 import 'package:flick/services/player_service.dart' show VolumeTier;
 import 'package:flick/l10n/l10n.dart';
 import 'package:flick/widgets/uac2/volume_slider_interaction.dart';
+import 'package:flick/widgets/uac2/volume_only_action.dart';
 
 class Uac2VolumeControl extends ConsumerStatefulWidget {
   final bool useGradientBackground;
@@ -255,6 +256,14 @@ class _Uac2VolumeControlState extends ConsumerState<Uac2VolumeControl> {
               style: Theme.of(
                 context,
               ).textTheme.bodySmall?.copyWith(color: tertiaryColor),
+            ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: () => confirmAndEnableVolumeOnly(context, ref),
+                icon: const Icon(LucideIcons.volume2, size: 16),
+                label: Text(l10n.enableSoftwareVolume),
+              ),
             ),
           ] else if (hardwareAuthority &&
               !deviceStatus.volumeControlWritable) ...[

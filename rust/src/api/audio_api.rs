@@ -1072,6 +1072,30 @@ pub fn audio_set_pipeline_mode_passthrough(enabled: bool) -> Result<(), String> 
     with_audio_engine(|handle| handle.set_pipeline_mode_passthrough(enabled))
 }
 
+/// Bypass Direct USB DSP while keeping master gain for the writer, without
+/// claiming bit-perfect passthrough. Retains policy across engine recreation.
+#[flutter_rust_bridge::frb(sync)]
+pub fn audio_set_pipeline_mode_volume_only(enabled: bool) -> Result<(), String> {
+    #[cfg(all(feature = "uac2", target_os = "android"))]
+    if crate::uac2::set_android_usb_volume_only(enabled) {
+        return read_audio_engine(|handle| {
+            let runtime = handle.output_runtime();
+            if !runtime.direct_usb_active {
+                return Ok(());
+            }
+            handle.set_pipeline_mode_volume_only(enabled)
+        })
+        .unwrap_or(Ok(()));
+    }
+    with_audio_engine(|handle| {
+        if !enabled {
+            handle.set_pipeline_mode_volume_only(false)
+        } else {
+            Ok(())
+        }
+    })
+}
+
 /// Sync the preferred Android audio API (AAudio / OpenSL ES / Auto) from Dart.
 /// The change is staged on the engine manager and applied on the next engine
 /// (re)initialization — the live stream is reopened when the preference no
