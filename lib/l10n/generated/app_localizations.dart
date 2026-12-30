@@ -20814,6 +20814,42 @@ abstract class AppLocalizations {
   /// **'Bypasses Android mixing and DSP for the cleanest path.'**
   String get usbDacDirectBitPerfectSubtitle;
 
+  /// No description provided for @usbDacDirectVolumeOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Direct USB — Volume only'**
+  String get usbDacDirectVolumeOnly;
+
+  /// No description provided for @usbDacDirectVolumeOnlySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Keeps the source sample rate when supported, bypasses Android mixing and effects, and enables volume control. Bit-perfect is off.'**
+  String get usbDacDirectVolumeOnlySubtitle;
+
+  /// No description provided for @disabledInVolumeOnlyUsbDac.
+  ///
+  /// In en, this message translates to:
+  /// **'Disabled in Volume only mode (source rate is preserved)'**
+  String get disabledInVolumeOnlyUsbDac;
+
+  /// No description provided for @enableSoftwareVolume.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable software volume'**
+  String get enableSoftwareVolume;
+
+  /// No description provided for @enableSoftwareVolumeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Use software volume?'**
+  String get enableSoftwareVolumeTitle;
+
+  /// No description provided for @enableSoftwareVolumeMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Volume only turns off Bit Perfect and applies software attenuation, which changes the audio samples. Flick keeps the source sample rate when your DAC supports it.'**
+  String get enableSoftwareVolumeMessage;
+
   /// No description provided for @sourceFormat.
   ///
   /// In en, this message translates to:

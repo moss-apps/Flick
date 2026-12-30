@@ -12415,6 +12415,27 @@ class AppLocalizationsFr extends AppLocalizations {
       'Contourne le mixeur Android et le DSP pour la voie la plus propre.';
 
   @override
+  String get usbDacDirectVolumeOnly => 'USB direct — Volume uniquement';
+
+  @override
+  String get usbDacDirectVolumeOnlySubtitle =>
+      'Conserve la fréquence d’échantillonnage source lorsqu’elle est prise en charge, contourne le mixage Android et les effets, et permet le réglage du volume. Le bit-perfect est désactivé.';
+
+  @override
+  String get disabledInVolumeOnlyUsbDac =>
+      'Désactivé en mode Volume uniquement (la fréquence source est conservée)';
+
+  @override
+  String get enableSoftwareVolume => 'Activer le volume logiciel';
+
+  @override
+  String get enableSoftwareVolumeTitle => 'Utiliser le volume logiciel ?';
+
+  @override
+  String get enableSoftwareVolumeMessage =>
+      'Volume uniquement désactive le bit-perfect et applique une atténuation logicielle, ce qui modifie les échantillons audio. Flick conserve la fréquence source lorsque votre DAC la prend en charge.';
+
+  @override
   String get sourceFormat => 'Format source';
 
   @override

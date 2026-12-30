@@ -11691,6 +11691,26 @@ class AppLocalizationsJa extends AppLocalizations {
       'Android のミキシングと DSP を回避し、最もクリーンな経路で再生します。';
 
   @override
+  String get usbDacDirectVolumeOnly => 'ダイレクト USB — 音量のみ';
+
+  @override
+  String get usbDacDirectVolumeOnlySubtitle =>
+      '対応している場合は元のサンプルレートを維持し、Android のミックスとエフェクトを回避して音量調整を有効にします。ビットパーフェクトはオフです。';
+
+  @override
+  String get disabledInVolumeOnlyUsbDac => '音量のみモードでは無効です（元のサンプルレートを維持）';
+
+  @override
+  String get enableSoftwareVolume => 'ソフトウェア音量を有効にする';
+
+  @override
+  String get enableSoftwareVolumeTitle => 'ソフトウェア音量を使用しますか？';
+
+  @override
+  String get enableSoftwareVolumeMessage =>
+      '音量のみモードはビットパーフェクトをオフにし、ソフトウェアで減衰を適用するため音声サンプルが変化します。DAC が対応している場合、Flick は元のサンプルレートを維持します。';
+
+  @override
   String get sourceFormat => 'ソース形式';
 
   @override
