@@ -425,6 +425,7 @@ class Uac2Service {
   final _hardwareVolumeRestore = UsbDacVolumeRestore();
   Future<void> _bitPerfectChangeQueue = Future<void>.value();
   final ValueNotifier<bool> bitPerfectEnabledNotifier = ValueNotifier(false);
+  final ValueNotifier<bool> volumeOnlyEnabledNotifier = ValueNotifier(false);
   final ValueNotifier<bool> dapBitPerfectEnabledNotifier = ValueNotifier(true);
 
   Future<void> syncKillIsochronousUsbOnQuitToNative() async {
@@ -489,6 +490,7 @@ class Uac2Service {
 
   Uac2AudioFormat? get lastKnownFormat => _lastKnownFormat;
   bool get isBitPerfectEnabledSync => bitPerfectEnabledNotifier.value;
+  bool get isVolumeOnlyEnabledSync => volumeOnlyEnabledNotifier.value;
   bool get isDapBitPerfectEnabledSync => dapBitPerfectEnabledNotifier.value;
   bool get shouldFreezeAndroidDirectUsbSessionQueries =>
       _hasFrozenAndroidDirectUsbSession();
@@ -556,6 +558,8 @@ class Uac2Service {
 
     final bitPerfectEnabled = await _preferencesService.getBitPerfectEnabled();
     bitPerfectEnabledNotifier.value = bitPerfectEnabled;
+    volumeOnlyEnabledNotifier.value = await _preferencesService
+        .getUsbVolumeOnlyEnabled();
     final dapBitPerfectEnabled = await _preferencesService
         .getDapBitPerfectEnabled();
     dapBitPerfectEnabledNotifier.value = dapBitPerfectEnabled;
@@ -577,6 +581,8 @@ class Uac2Service {
     // users who already have bit-perfect on.
     bitPerfectEnabledNotifier.value = await _preferencesService
         .getBitPerfectEnabled();
+    volumeOnlyEnabledNotifier.value = await _preferencesService
+        .getUsbVolumeOnlyEnabled();
     _scheduleAndroidRouteRefresh();
   }
 
@@ -3139,6 +3145,22 @@ class Uac2Service {
     final enabled = await _preferencesService.getBitPerfectEnabled();
     if (bitPerfectEnabledNotifier.value != enabled) {
       bitPerfectEnabledNotifier.value = enabled;
+    }
+    return enabled;
+  }
+
+  Future<bool> setVolumeOnlyEnabled(bool enabled, {bool persist = true}) async {
+    if (persist) {
+      await _preferencesService.setUsbVolumeOnlyEnabled(enabled);
+    }
+    volumeOnlyEnabledNotifier.value = enabled;
+    return true;
+  }
+
+  Future<bool> isVolumeOnlyEnabled() async {
+    final enabled = await _preferencesService.getUsbVolumeOnlyEnabled();
+    if (volumeOnlyEnabledNotifier.value != enabled) {
+      volumeOnlyEnabledNotifier.value = enabled;
     }
     return enabled;
   }

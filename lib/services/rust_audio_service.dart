@@ -598,6 +598,16 @@ class RustAudioService {
     }
   }
 
+  /// Bypass Direct USB DSP while retaining master gain in the writer.
+  Future<void> setPipelineModeVolumeOnly(bool enabled) async {
+    if (!_initialized) return;
+    try {
+      rust_audio.audioSetPipelineModeVolumeOnly(enabled: enabled);
+    } catch (e) {
+      devLog('[RustAudio] Failed to set volume-only pipeline mode: $e');
+    }
+  }
+
   /// Apply effective crossfade policy without changing the user's preference.
   Future<void> setCrossfade({
     required bool enabled,

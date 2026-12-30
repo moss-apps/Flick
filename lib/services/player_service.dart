@@ -1102,12 +1102,15 @@ class PlayerService {
       unawaited(_refreshAudioOutputDiagnostics(reason: 'audio route changed'));
       unawaited(_maybeApplyPhysicalOutputGuard(info));
     });
-    _uac2Service.bitPerfectEnabledNotifier.addListener(() {
-      unawaited(_handleBitPerfectPreferenceChanged());
-    });
-    _uac2Service.dapBitPerfectEnabledNotifier.addListener(() {
-      unawaited(_handleBitPerfectPreferenceChanged());
-    });
+    _uac2Service.bitPerfectEnabledNotifier.addListener(
+      _onBitPerfectPreferenceNotifierChanged,
+    );
+    _uac2Service.dapBitPerfectEnabledNotifier.addListener(
+      _onBitPerfectPreferenceNotifierChanged,
+    );
+    _uac2Service.volumeOnlyEnabledNotifier.addListener(
+      _onBitPerfectPreferenceNotifierChanged,
+    );
     selectedPlaybackModeNotifier.addListener(_updateBitPerfectProcessingLocked);
     initializedPlaybackModeNotifier.addListener(
       _updateBitPerfectProcessingLocked,
@@ -1116,6 +1119,9 @@ class PlayerService {
       _updateBitPerfectProcessingLocked,
     );
     _uac2Service.dapBitPerfectEnabledNotifier.addListener(
+      _updateBitPerfectProcessingLocked,
+    );
+    _uac2Service.volumeOnlyEnabledNotifier.addListener(
       _updateBitPerfectProcessingLocked,
     );
     Uac2PreferencesService.tuning432HzNotifier.addListener(
@@ -1509,6 +1515,10 @@ class PlayerService {
     // Missing native controls still require a policy update: passthrough is
     // fixed, while a DSP path may use the engine's own software gain.
     unawaited(_reconcileVolumeForTier(_determineCurrentTier()));
+  }
+
+  void _onBitPerfectPreferenceNotifierChanged() {
+    unawaited(_handleBitPerfectPreferenceChanged());
   }
 
   Future<void> _handleBitPerfectPreferenceChanged() async {
@@ -2212,6 +2222,10 @@ class PlayerService {
           _uac2Service.isBitPerfectEnabledSync) ||
       (mode == AudioEngineType.dapInternalHighRes &&
           _uac2Service.isDapBitPerfectEnabledSync);
+  bool _isVolumeOnlyModeEnabledFor(AudioEngineType mode) =>
+      mode == AudioEngineType.usbDacExperimental &&
+      !_isBitPerfectModeEnabledFor(mode) &&
+      _uac2Service.isVolumeOnlyEnabledSync;
   bool get isBitPerfectProcessingLocked =>
       bitPerfectProcessingLockedNotifier.value;
   bool get isCurrentTrackDoP =>
@@ -2368,16 +2382,54 @@ class PlayerService {
     }
   }
 
+  String _usbDacPromptKey(Uac2DeviceInfo device) =>
+      '${device.vendorId}:${device.productId}:${device.serial ?? device.deviceName}';
+
+  Future<void> _rememberUsbDacOutputMode(UsbDacOutputMode mode) async {
+    final device = _uac2Service.currentDeviceStatus?.device;
+    if (device != null) {
+      await _preferencesService.setUsbDacOutputMode(
+        _usbDacPromptKey(device),
+        mode,
+      );
+    } else {
+      // Global changes made with no DAC attached must not be overridden by a
+      // stale remembered mode the next time a device is plugged in.
+      await _preferencesService.clearUsbDacOutputModes();
+    }
+  }
+
+  /// Clear the remembered Direct USB mode for the active DAC (or all DACs when
+  /// none is attached) when the user selects a non-Direct-USB engine.
+  Future<void> clearRememberedUsbDacOutputMode() async {
+    final device = _uac2Service.currentDeviceStatus?.device;
+    if (device != null) {
+      await _preferencesService.clearUsbDacOutputMode(
+        _usbDacPromptKey(device),
+      );
+    } else {
+      await _preferencesService.clearUsbDacOutputModes();
+    }
+  }
+
   /// Apply a selected USB DAC output mode from the connection prompt/settings.
   Future<bool> applyUsbDacOutputMode(UsbDacOutputMode mode) async {
+    await _rememberUsbDacOutputMode(mode);
     switch (mode) {
       case UsbDacOutputMode.androidShared:
         await _uac2Service.setBitPerfectEnabled(false);
+        await _uac2Service.setVolumeOnlyEnabled(false);
         await setAudioEnginePreference(AudioEnginePreference.exoPlayer);
         return true;
       case UsbDacOutputMode.directUsbDsp:
         await setAudioEnginePreference(AudioEnginePreference.isochronousUsb);
         final applied = await _uac2Service.setBitPerfectEnabled(false);
+        await _uac2Service.setVolumeOnlyEnabled(false);
+        return applied;
+      case UsbDacOutputMode.directUsbVolumeOnly:
+        await setAudioEnginePreference(AudioEnginePreference.isochronousUsb);
+        final applied = await _uac2Service.setBitPerfectEnabled(false);
+        await _uac2Service.setVolumeOnlyEnabled(true);
         return applied;
       case UsbDacOutputMode.directUsbBitPerfect:
         return enableUsbDacBitPerfect();
@@ -2386,7 +2438,9 @@ class PlayerService {
 
   /// Apply USB bit-perfect without taking the DAC from a playing managed engine.
   Future<bool> enableUsbDacBitPerfect() async {
+    await _rememberUsbDacOutputMode(UsbDacOutputMode.directUsbBitPerfect);
     await setAudioEnginePreference(AudioEnginePreference.isochronousUsb);
+    await _uac2Service.setVolumeOnlyEnabled(false);
     var applied = false;
     await _enqueuePlaybackRequest(() async {
       final deferActivation =
@@ -2464,6 +2518,7 @@ class PlayerService {
         _preferencesService.getDsdOutputMode(),
         _sessionManager.initialize(),
         _uac2Service.isBitPerfectEnabled(),
+        _uac2Service.isVolumeOnlyEnabled(),
       ]);
       final dapBitPerfect = await _preferencesService.getDapBitPerfectEnabled();
       _uac2Service.dapBitPerfectEnabledNotifier.value = dapBitPerfect;
@@ -6332,6 +6387,9 @@ class PlayerService {
         await _rustAudioService.setPipelineModePassthrough(
           _uac2Service.isBitPerfectEnabledSync,
         );
+        await _rustAudioService.setPipelineModeVolumeOnly(
+          _isVolumeOnlyModeEnabledFor(playbackMode),
+        );
       }
 
       try {
@@ -6447,6 +6505,7 @@ class PlayerService {
   Future<({DirectUsbOutputStrategy strategy, Uac2AudioFormat? customFormat})>
   _loadDirectUsbOutputPreference() async {
     if (_uac2Service.isBitPerfectEnabledSync ||
+        _uac2Service.isVolumeOnlyEnabledSync ||
         !await _preferencesService.getAudioFormatEnabled()) {
       return (
         strategy: DirectUsbOutputStrategy.matchSource,
@@ -6575,6 +6634,7 @@ class PlayerService {
         activeSong != null &&
         _usbDsdWireForSong(activeSong, playbackMode: playbackMode);
     final bitPerfect = _isBitPerfectModeEnabledFor(playbackMode);
+    final volumeOnly = _isVolumeOnlyModeEnabledFor(playbackMode);
 
     _debugLog(
       '[crossfade] policy: engine=${playbackMode.logLabel}, '
@@ -6591,6 +6651,9 @@ class PlayerService {
         Uac2PreferencesService.dsdOutputModeSync == DsdOutputMode.forcePcm;
     if (!bitPerfect || convertedUsbDsd) {
       await _rustAudioService.setPipelineModePassthrough(false);
+    }
+    if (playbackMode == AudioEngineType.usbDacExperimental) {
+      await _rustAudioService.setPipelineModeVolumeOnly(volumeOnly);
     }
 
     Future<void> applyVolumePolicy({required bool passthroughActive}) async {
@@ -7178,6 +7241,10 @@ class PlayerService {
           );
           _uac2Service.setPrewarming();
           await _rustAudioService.setPipelineModePassthrough(bitPerfectUsb);
+          await _rustAudioService.setPipelineModeVolumeOnly(
+            normalizedEngine == AudioEngineType.usbDacExperimental &&
+                _isVolumeOnlyModeEnabledFor(normalizedEngine),
+          );
           try {
             await _rustAudioService.prepareEngine();
           } catch (error) {
@@ -10119,9 +10186,21 @@ class PlayerService {
       _updateBitPerfectProcessingLocked,
     );
     _uac2Service.bitPerfectEnabledNotifier.removeListener(
+      _onBitPerfectPreferenceNotifierChanged,
+    );
+    _uac2Service.dapBitPerfectEnabledNotifier.removeListener(
+      _onBitPerfectPreferenceNotifierChanged,
+    );
+    _uac2Service.volumeOnlyEnabledNotifier.removeListener(
+      _onBitPerfectPreferenceNotifierChanged,
+    );
+    _uac2Service.bitPerfectEnabledNotifier.removeListener(
       _updateBitPerfectProcessingLocked,
     );
     _uac2Service.dapBitPerfectEnabledNotifier.removeListener(
+      _updateBitPerfectProcessingLocked,
+    );
+    _uac2Service.volumeOnlyEnabledNotifier.removeListener(
       _updateBitPerfectProcessingLocked,
     );
     Uac2PreferencesService.tuning432HzNotifier.removeListener(
