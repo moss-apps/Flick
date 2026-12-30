@@ -106,6 +106,16 @@ class _Session extends Fake implements AudioSessionManager {
 
 class _Usb extends Fake implements Uac2Service {
   @override
+  bool isVolumeOnlyEnabledSync = false;
+  @override
+  Future<bool> isVolumeOnlyEnabled() async => isVolumeOnlyEnabledSync;
+  @override
+  Future<bool> setVolumeOnlyEnabled(bool enabled, {bool persist = true}) async {
+    isVolumeOnlyEnabledSync = enabled;
+    return true;
+  }
+
+  @override
   DirectUsbOutputFormatPlan? get lastOutputFormatPlan => null;
 
   _Usb({bool hardware = false})
@@ -153,6 +163,9 @@ class _Usb extends Fake implements Uac2Service {
 }
 
 class _Rust extends Fake implements RustAudioService {
+  @override
+  Future<void> setPipelineModeVolumeOnly(bool enabled) async {}
+
   final commands = <Object>[];
   bool failVolumeWrite = false;
   bool failPause = false;

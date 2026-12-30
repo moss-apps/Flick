@@ -82,6 +82,16 @@ class _Manager extends Fake implements AudioEngineManager {
 
 class _Usb extends Fake implements Uac2Service {
   @override
+  bool isVolumeOnlyEnabledSync = false;
+  @override
+  Future<bool> isVolumeOnlyEnabled() async => isVolumeOnlyEnabledSync;
+  @override
+  Future<bool> setVolumeOnlyEnabled(bool enabled, {bool persist = true}) async {
+    isVolumeOnlyEnabledSync = enabled;
+    return true;
+  }
+
+  @override
   DirectUsbOutputFormatPlan? get lastOutputFormatPlan => null;
 
   @override

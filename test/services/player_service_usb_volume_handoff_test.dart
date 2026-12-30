@@ -273,11 +273,24 @@ class _Usb extends Fake implements Uac2Service {
   int refreshes = 0;
   Future<void> Function()? onRouteRefresh;
   Uac2DeviceStatus status = _status(_attachedDevice);
+  bool hideDeviceStatus = false;
 
   @override
   bool isBitPerfectEnabledSync = false;
   @override
-  Uac2DeviceStatus get currentDeviceStatus => status;
+  bool isVolumeOnlyEnabledSync = false;
+  @override
+  Uac2DeviceStatus? get currentDeviceStatus =>
+      hideDeviceStatus ? null : status;
+
+  @override
+  Future<bool> isVolumeOnlyEnabled() async => isVolumeOnlyEnabledSync;
+
+  @override
+  Future<bool> setVolumeOnlyEnabled(bool enabled, {bool persist = true}) async {
+    isVolumeOnlyEnabledSync = enabled;
+    return true;
+  }
 
   @override
   Future<bool> setBitPerfectEnabled(
@@ -372,6 +385,14 @@ class _Rust extends Fake implements RustAudioService {
 
   @override
   Future<void> setVolume(double volume) async => commands.add(volume);
+
+  @override
+  Future<void> setPipelineModePassthrough(bool enabled) async =>
+      commands.add(('passthrough', enabled));
+
+  @override
+  Future<void> setPipelineModeVolumeOnly(bool enabled) async =>
+      commands.add(('volumeOnly', enabled));
 
   @override
   Future<void> setRepeatOne(bool enabled) async {}
@@ -592,6 +613,81 @@ void main() {
         },
       );
     }
+
+    test(
+      'USB Volume only keeps 44.1 kHz on a 384 kHz DAC even with saved Highest Quality',
+      () async {
+        await Uac2PreferencesService().setFormatPreference(
+          Uac2FormatPreference.highestQuality,
+        );
+        usb.isBitPerfectEnabledSync = false;
+        usb.isVolumeOnlyEnabledSync = true;
+        player.usingRustBackendNotifier.value = true;
+        player.currentSongNotifier.value = _song.copyWith(bitDepth: 16);
+        player.isPlayingNotifier.value = true;
+
+        await player.handleUsbDacDetachedForTesting();
+        await player.handleUsbDacAttachedForTesting();
+
+        final plan = usb.lastOutputFormatPlan!;
+        expect(plan.strategy, DirectUsbOutputStrategy.matchSource);
+        expect(plan.outputFormat.sampleRate, 44100);
+        expect(plan.outputFormat.bitDepth, 16);
+        expect(plan.fixedSampleRate, isFalse);
+        expect(plan.fallbackReason, isNull);
+        expect(player.volumeTierNotifier.value, VolumeTier.software);
+        expect(playback.starts, hasLength(1));
+      },
+    );
+
+    test(
+      'switching a connected DAC to Volume only remembers the mode per DAC',
+      () async {
+        final prefs = Uac2PreferencesService();
+        await prefs.setUsbDacOutputMode(
+          usbDevicePromptKey(_anotherDac),
+          UsbDacOutputMode.directUsbBitPerfect,
+        );
+        usb.status = _status(_authorizedDevice);
+        await player.applyUsbDacOutputMode(UsbDacOutputMode.directUsbVolumeOnly);
+
+        expect(usb.isVolumeOnlyEnabledSync, isTrue);
+        expect(usb.isBitPerfectEnabledSync, isFalse);
+        expect(
+          await prefs.getUsbDacOutputMode(
+            usbDevicePromptKey(_authorizedDevice),
+          ),
+          UsbDacOutputMode.directUsbVolumeOnly,
+        );
+        expect(
+          await prefs.getUsbDacOutputMode(usbDevicePromptKey(_anotherDac)),
+          UsbDacOutputMode.directUsbBitPerfect,
+        );
+      },
+    );
+
+    test(
+      'a global mode change with no DAC attached clears stale remembered modes',
+      () async {
+        final prefs = Uac2PreferencesService();
+        await prefs.setUsbDacOutputMode(
+          usbDevicePromptKey(_authorizedDevice),
+          UsbDacOutputMode.directUsbBitPerfect,
+        );
+        usb.hideDeviceStatus = true;
+
+        await player.applyUsbDacOutputMode(UsbDacOutputMode.directUsbVolumeOnly);
+
+        expect(
+          await prefs.getUsbDacOutputMode(
+            usbDevicePromptKey(_authorizedDevice),
+          ),
+          isNull,
+        );
+        expect(usb.isVolumeOnlyEnabledSync, isTrue);
+        expect(usb.isBitPerfectEnabledSync, isFalse);
+      },
+    );
 
     test('native stopped status before the USB error retains playback intent', () async {
       player.usingRustBackendNotifier.value = true;
