@@ -10,6 +10,8 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::Arc;
 
+use crate::audio::dsd_engine::dsd::DsdOutputMode;
+
 /// Size of the sample ring buffer per source (in samples, not frames)
 /// 48000 samples/sec * 2 channels * 5 seconds = 480,000 samples
 pub const SOURCE_BUFFER_SIZE: usize = 480_000;
@@ -62,6 +64,9 @@ pub struct SourceInfo {
     pub source_channels: usize,
     /// Bits per sample reported by the container/decoder, when known.
     pub bits_per_sample: Option<u32>,
+    /// DSD delivery mode of this source; None for ordinary PCM. Decimated
+    /// DSD has `Some(PcmDecimation)` and is never an ordinary PCM carrier.
+    pub dsd_mode: Option<DsdOutputMode>,
     /// True when the source rate was resampled to the engine output rate.
     pub resampled: bool,
     /// True when the source channel count was remixed to the output channels.
@@ -688,6 +693,7 @@ mod tests {
             channels: 2,
             source_channels: 2,
             bits_per_sample: Some(16),
+            dsd_mode: None,
             resampled: false,
             remixed: false,
             total_samples: 4,

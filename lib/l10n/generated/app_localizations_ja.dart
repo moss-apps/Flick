@@ -1193,6 +1193,22 @@ class AppLocalizationsJa extends AppLocalizations {
   String get audioPathChecksIncomplete => '再生チェックは未完了です';
 
   @override
+  String get dsdFallbackDopVerificationFailed =>
+      'このルートでは DoP を検証できなかったため、DSD は PCM 変換で継続します';
+
+  @override
+  String get dsdFallbackDopUnavailable =>
+      'このルートでは DoP を利用できないため、DSD は PCM に変換されます';
+
+  @override
+  String get dsdFallbackNativeUnavailable =>
+      'このルートではネイティブ DSD を利用できないため、次に利用可能なモードを使用します';
+
+  @override
+  String get dsdFallbackMultichannelFolddown =>
+      'マルチチャンネル DSD はステレオ PCM に折りたたまれます';
+
+  @override
   String get audioPathExplanationDirectUsbPassed =>
       'ダイレクト USB 再生がアクティブです。合格したチェックは設定、フォーマット / クロックロック、ペイロードの健全性、伝送の連続性を対象としており、ソースから有線出力までのバイト一致を証明するものではありません。';
 

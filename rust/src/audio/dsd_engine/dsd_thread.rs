@@ -164,6 +164,7 @@ impl DsdDecoderThread {
             source_channels,
             // DSD is a 1-bit carrier; integer PCM depth gating does not apply.
             bits_per_sample: None,
+            dsd_mode: Some(output_mode),
             // A DSD→PCM decimation chain is a format conversion, never an
             // exact carrier for the USB PCM path.
             resampled: pcm_decimation,

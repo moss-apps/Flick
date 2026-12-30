@@ -152,6 +152,8 @@ class AudioOutputDiagnostics {
     this.urbTransport,
     this.dsdEffectiveMode,
     this.dsdTransport,
+    this.dsdRequestedMode,
+    this.dsdFallbackReason,
     this.hardwareVolumeError,
     this.verificationStage,
     this.verificationReasons = const [],
@@ -203,6 +205,13 @@ class AudioOutputDiagnostics {
   /// Actual wire DSD transport label (e.g. `usb-dop-24-bit`, `usb-dsd-native`);
   /// null for PCM.
   final String? dsdTransport;
+
+  /// DSD preference active when the engine was configured (`pcm`/`dop`/
+  /// `native`/`auto`), distinct from [dsdEffectiveMode].
+  final String? dsdRequestedMode;
+
+  /// Structured reason DSD delivery differs from the requested preference.
+  final String? dsdFallbackReason;
 
   /// Native USB volume discovery/control failure; not an audio-path failure.
   final String? hardwareVolumeError;

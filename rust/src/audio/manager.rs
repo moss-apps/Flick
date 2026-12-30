@@ -1,8 +1,10 @@
 use crate::audio::engine::{
-    create_audio_engine, desired_output_signature, AudioApiPreference, AudioEngineHandle,
-    TUNING_432HZ_ENABLED,
+    create_audio_engine, desired_output_signature_for_dsd_mode, AudioApiPreference,
+    AudioEngineHandle, TUNING_432HZ_ENABLED,
 };
 use crate::audio::strategy::OutputStrategy;
+
+use crate::audio::dsd_engine::dsd::DsdOutputMode;
 use parking_lot::Mutex;
 use std::sync::OnceLock;
 use tokio::runtime::{Builder, Runtime};
@@ -251,9 +253,13 @@ impl EngineManager {
         &self,
         preferred_sample_rate: Option<u32>,
         excluded_strategies: Vec<OutputStrategy>,
+        resolved_dsd_mode: Option<DsdOutputMode>,
     ) -> Result<(), String> {
-        self.runtime()
-            .block_on(self.ensure_rust_engine_async(preferred_sample_rate, excluded_strategies))
+        self.runtime().block_on(self.ensure_rust_engine_async(
+            preferred_sample_rate,
+            excluded_strategies,
+            resolved_dsd_mode,
+        ))
     }
 
     pub fn with_rust_handle<T>(
@@ -271,6 +277,18 @@ impl EngineManager {
     pub fn read_rust_handle<T>(&self, f: impl FnOnce(&AudioEngineHandle) -> T) -> Option<T> {
         let state = self.state.lock();
         state.rust_handle.as_ref().map(f)
+    }
+
+    pub fn with_rust_handle_mut<T>(
+        &self,
+        f: impl FnOnce(&mut AudioEngineHandle) -> Result<T, String>,
+    ) -> Result<T, String> {
+        let mut state = self.state.lock();
+        let handle = state
+            .rust_handle
+            .as_mut()
+            .ok_or_else(|| "Rust audio engine is not initialized".to_string())?;
+        f(handle)
     }
 
     pub fn shutdown(&self) -> Result<(), String> {
@@ -304,6 +322,7 @@ impl EngineManager {
         &self,
         preferred_sample_rate: Option<u32>,
         excluded_strategies: Vec<OutputStrategy>,
+        resolved_dsd_mode: Option<DsdOutputMode>,
     ) -> Result<(), String> {
         let _gate = self.init_gate.lock().await;
         let selection = self.selection_async(preferred_sample_rate).await?;
@@ -319,7 +338,9 @@ impl EngineManager {
         let allow_dap_native = selection.high_res_mode;
         let dap_bit_perfect_enabled = self.state.lock().dap_bit_perfect_enabled;
         let audio_api_preference = self.state.lock().audio_api_preference;
-        let desired_signature = desired_output_signature(preferred_sample_rate);
+        let desired_signature =
+            desired_output_signature_for_dsd_mode(preferred_sample_rate, resolved_dsd_mode);
+        let desired_payload_mode = desired_payload_mode(resolved_dsd_mode);
         {
             let mut state = self.state.lock();
             let should_reuse = state.rust_handle.as_ref().is_some_and(|handle| {
@@ -329,6 +350,18 @@ impl EngineManager {
                 if !handle.is_alive() {
                     crate::dev_eprintln!(
                         "[MANAGER] rust engine command thread is dead; forcing recreation"
+                    );
+                    return false;
+                }
+
+                // Payload encoding is fixed for an engine's lifetime. PCM at
+                // 176.4k/352.8k and raw DSD can share the same clock, so rate
+                // equality alone must never allow a cross-mode reuse.
+                if handle.dsd_output_mode() != desired_payload_mode {
+                    crate::dev_eprintln!(
+                        "[MANAGER] rust engine payload mode {:?} != desired {:?}; forcing recreation",
+                        handle.dsd_output_mode(),
+                        desired_payload_mode
                     );
                     return false;
                 }
@@ -411,6 +444,7 @@ impl EngineManager {
                 dap_bit_perfect_enabled,
                 excluded_strategies,
                 audio_api_preference,
+                resolved_dsd_mode,
             )
         })
         .await
@@ -468,6 +502,14 @@ impl EngineManager {
         crate::uac2::force_release_usb_session();
 
         Ok(())
+    }
+}
+
+fn desired_payload_mode(resolved_dsd_mode: Option<DsdOutputMode>) -> DsdOutputMode {
+    match resolved_dsd_mode {
+        Some(DsdOutputMode::Dop) => DsdOutputMode::Dop,
+        Some(DsdOutputMode::Native) => DsdOutputMode::Native,
+        _ => DsdOutputMode::PcmDecimation,
     }
 }
 
@@ -578,8 +620,8 @@ fn detect_capabilities_blocking(
 #[cfg(test)]
 mod tests {
     use super::{
-        selection_from_snapshot, AudioCapability, AudioCapabilitySnapshot, AudioEngine,
-        EngineManager,
+        desired_payload_mode, selection_from_snapshot, AudioCapability, AudioCapabilitySnapshot,
+        AudioEngine, DsdOutputMode, EngineManager,
     };
     use crate::audio::{commands::AudioCommand, engine::AudioEngineHandle};
 
@@ -650,5 +692,26 @@ mod tests {
         assert_eq!(selection.engine, AudioEngine::Rust);
         assert_eq!(selection.primary_capability, AudioCapability::Standard);
         assert!(selection.high_res_mode);
+    }
+
+    #[test]
+    fn desired_payload_mode_requires_explicit_raw_dsd() {
+        assert_eq!(
+            desired_payload_mode(None),
+            DsdOutputMode::PcmDecimation,
+            "ordinary PCM must never request a raw DSD handle"
+        );
+        assert_eq!(
+            desired_payload_mode(Some(DsdOutputMode::PcmDecimation)),
+            DsdOutputMode::PcmDecimation
+        );
+        assert_eq!(
+            desired_payload_mode(Some(DsdOutputMode::Native)),
+            DsdOutputMode::Native
+        );
+        assert_eq!(
+            desired_payload_mode(Some(DsdOutputMode::Dop)),
+            DsdOutputMode::Dop
+        );
     }
 }

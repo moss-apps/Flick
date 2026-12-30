@@ -140,6 +140,7 @@ fn start_lab_audio(
             channels: LAB_CHANNELS,
             source_channels: LAB_CHANNELS,
             bits_per_sample: Some(32),
+            dsd_mode: None,
             resampled: false,
             remixed: false,
             total_samples: frames as u64 * LAB_CHANNELS as u64,

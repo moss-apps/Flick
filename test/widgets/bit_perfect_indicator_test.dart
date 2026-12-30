@@ -32,6 +32,16 @@ const _dsdSong = Song(
   bitDepth: 1,
 );
 
+const _dsd64Song = Song(
+  id: 'dsd64-track',
+  title: 'DSD64 Track',
+  artist: 'Artist',
+  duration: Duration(minutes: 3),
+  fileType: 'DSF',
+  sampleRate: 2822400,
+  bitDepth: 1,
+);
+
 AudioOutputDiagnostics _diagnostics({
   required bool direct,
   required bool verified,
@@ -47,6 +57,8 @@ AudioOutputDiagnostics _diagnostics({
   AudioPathManagement? pathManagement,
   String? dsdEffectiveMode,
   String? dsdTransport,
+  String? dsdRequestedMode,
+  String? dsdFallbackReason,
   UrbTransportInfo? urbTransport,
 }) {
   final mode = direct
@@ -94,6 +106,8 @@ AudioOutputDiagnostics _diagnostics({
     sourceToWireIdentity: sourceToWireIdentity,
     dsdEffectiveMode: dsdEffectiveMode,
     dsdTransport: dsdTransport,
+    dsdRequestedMode: dsdRequestedMode,
+    dsdFallbackReason: dsdFallbackReason,
     urbTransport: urbTransport,
   );
 }
@@ -158,6 +172,7 @@ class _SilentVisualizer extends VisualizerSource {
 
 Future<_FakePlayer> _openSheet(
   WidgetTester tester, {
+  Song song = _song,
   AudioOutputDiagnostics? diagnostics,
   bool missingDiagnostics = false,
 }) async {
@@ -185,7 +200,7 @@ Future<_FakePlayer> _openSheet(
             builder: (context) => TextButton(
               onPressed: () => BitPerfectIndicator.showInfoSheet(
                 context,
-                song: _song,
+                song: song,
                 diagnostics: effectiveDiagnostics,
                 deviceStatus: null,
                 playerService: player,
@@ -454,6 +469,84 @@ void main() {
 
     expect(_rowChild(l10n.outputRate, find.text(l10n.unknown)), findsOneWidget);
     expect(_rowChild(l10n.outputRate, check), findsNothing);
+  });
+
+  testWidgets(
+    'DSD64 PCM fallback shows the real 176.4 kHz rate and explains DoP fallback',
+    (tester) async {
+      final player = await _openSheet(
+        tester,
+        song: _dsd64Song,
+        diagnostics: _diagnostics(
+          direct: false,
+          verified: false,
+          trackSampleRate: 2822400,
+          requestedRate: 176400,
+          reportedRate: 176400,
+          dsdEffectiveMode: 'pcm',
+          dsdTransport: 'pcm',
+          dsdRequestedMode: 'dop',
+          dsdFallbackReason: 'dop_verification_failed',
+        ),
+      );
+      final check = find.byIcon(Icons.check_circle_rounded);
+
+      expect(
+        _rowChild(l10n.outputRate, find.text(l10n.khz2('176.4'))),
+        findsOneWidget,
+      );
+      expect(
+        _rowChild(l10n.outputRate, find.text(l10n.mhz('2.82'))),
+        findsNothing,
+      );
+      expect(_rowChild(l10n.outputRate, check), findsNothing);
+      expect(find.text(l10n.audioProcessingDsdToPcm), findsOneWidget);
+      expect(find.text(l10n.dsdFallbackDopVerificationFailed), findsOneWidget);
+      expect(find.textContaining('DoP active'), findsNothing);
+
+      player.audioOutputDiagnosticsNotifier.value = _diagnostics(
+        direct: false,
+        verified: false,
+        trackSampleRate: 2822400,
+        requestedRate: 176400,
+        reportedRate: 176400,
+        dsdEffectiveMode: 'dop',
+        dsdTransport: 'dap-dop',
+        dsdRequestedMode: 'dop',
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        _rowChild(l10n.outputRate, find.text(l10n.khz2('176.4'))),
+        findsOneWidget,
+      );
+      expect(_rowChild(l10n.outputRate, check), findsOneWidget);
+      expect(
+        _rowChild(l10n.outputRate, find.text(l10n.mhz('2.82'))),
+        findsNothing,
+      );
+      expect(find.text(l10n.audioProcessingDsdToPcm), findsNothing);
+    },
+  );
+
+  testWidgets('DSD mode row does not turn a preference into a delivery claim', (
+    tester,
+  ) async {
+    await _openSheet(
+      tester,
+      song: _dsd64Song,
+      diagnostics: _diagnostics(
+        direct: false,
+        verified: false,
+        trackSampleRate: 2822400,
+        requestedRate: 176400,
+        reportedRate: 176400,
+      ),
+    );
+
+    expect(_rowChild(l10n.dsdMode, find.text(l10n.unknown)), findsOneWidget);
+    expect(_rowChild(l10n.dsdMode, find.text(l10n.dop)), findsNothing);
+    expect(_rowChild(l10n.dsdMode, find.text(l10n.nativeDsd)), findsNothing);
   });
 
   testWidgets('expanded verification chip follows live diagnostics', (

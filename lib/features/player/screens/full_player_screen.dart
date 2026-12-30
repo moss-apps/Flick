@@ -997,43 +997,48 @@ class _FullPlayerScreenState extends ConsumerState<FullPlayerScreen>
             (bgBlend * 1.2).clamp(0.0, 0.35),
           )!
         : Colors.black;
-    return Stack(
-      children: [
-        Positioned.fill(
-          child: _buildBaseBackground(
-            context,
-            song,
-            albumColorMode,
-            albumColor,
-            visualizationMode,
-            visStyle,
-            visFreq,
-            visMove,
-            animatedArtwork,
-            backgroundStyle,
-            artworkCardFluidEnabled,
-            immersiveStageSide,
-            hideImmersiveArtwork: hideImmersiveArtwork,
+    // Keep the background in its own layer. Playback updates repaint the
+    // foreground every 250ms; without this boundary they also re-raster the
+    // full-screen artwork and shader masks behind it.
+    return RepaintBoundary(
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: _buildBaseBackground(
+              context,
+              song,
+              albumColorMode,
+              albumColor,
+              visualizationMode,
+              visStyle,
+              visFreq,
+              visMove,
+              animatedArtwork,
+              backgroundStyle,
+              artworkCardFluidEnabled,
+              immersiveStageSide,
+              hideImmersiveArtwork: hideImmersiveArtwork,
+            ),
           ),
-        ),
-        Positioned.fill(
-          child: IgnorePointer(
-            child: AnimatedOpacity(
-              duration: AppConstants.animationNormal,
-              opacity:
-                  (immersiveStageSide != null
-                      ? hideImmersiveArtwork
-                      : _isLyricsMode)
-                  ? 1.0
-                  : 0.0,
-              child: AnimatedContainer(
+          Positioned.fill(
+            child: IgnorePointer(
+              child: AnimatedOpacity(
                 duration: AppConstants.animationNormal,
-                color: scrimColor.withValues(alpha: 0.45),
+                opacity:
+                    (immersiveStageSide != null
+                        ? hideImmersiveArtwork
+                        : _isLyricsMode)
+                    ? 1.0
+                    : 0.0,
+                child: AnimatedContainer(
+                  duration: AppConstants.animationNormal,
+                  color: scrimColor.withValues(alpha: 0.45),
+                ),
               ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 

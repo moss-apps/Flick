@@ -25,8 +25,10 @@ use crate::audio::source::{
 };
 use crate::audio::strategy::OutputStrategy;
 use crate::audio::visualizer::{VisualizerFrame, VisualizerTap};
+#[cfg(any(target_os = "android", test))]
+use crate::audio::strategy::TrackInfo;
 #[cfg(target_os = "android")]
-use crate::audio::strategy::{select_strategy_excluded, DeviceCaps, TrackInfo};
+use crate::audio::strategy::{select_strategy_excluded, DeviceCaps};
 #[cfg(target_os = "android")]
 use crate::audio::verifier::OutputVerification;
 use crate::audio::wavpack_thread::WavpackDecoderThread;
@@ -113,6 +115,13 @@ pub struct AudioOutputRuntimeState {
     pub dsd_effective_mode: Option<String>,
     pub dsd_wire_rate: Option<u32>,
     pub dsd_transport: Option<String>,
+    /// DSD preference active when this engine was configured. Emitted as a
+    /// label (`pcm`, `dop`, `native`, `auto`), never as the delivered mode.
+    pub dsd_requested_mode: Option<String>,
+    /// Structured reason DSD delivery differs from the requested preference,
+    /// e.g. `dop_verification_failed`, `dop_unavailable`, `native_unavailable`,
+    /// or `multichannel_folddown`.
+    pub dsd_fallback_reason: Option<String>,
     pub active_audio_api: Option<String>,
 }
 
@@ -1300,6 +1309,8 @@ impl AudioEngineHandle {
                 dsd_effective_mode: None,
                 dsd_wire_rate: None,
                 dsd_transport: None,
+                dsd_requested_mode: None,
+                dsd_fallback_reason: None,
                 active_audio_api: None,
             },
             audio_api_pref: AudioApiPreference::Auto,
@@ -1639,6 +1650,18 @@ impl AudioEngineHandle {
         .map(AudioSource::identity)
     }
 
+    /// Snapshot the active source's identity and immutable format metadata for
+    /// diagnostics polling. This takes the source lock on the caller thread
+    /// only; the audio callback is unaffected.
+    pub fn active_source_diagnostics(&self) -> Option<(SourceIdentity, SourceInfo)> {
+        let sources = self.callback_data.sources.lock();
+        let source = progress_source(
+            self.callback_data.crossfade_active.load(Ordering::Relaxed),
+            &sources,
+        )?;
+        Some((source.identity(), source.info.clone()))
+    }
+
     pub fn has_queued_next(&self) -> bool {
         let sources = self.callback_data.sources.lock();
         sources.has_next() && !self.callback_data.is_repeat_one()
@@ -1666,6 +1689,87 @@ impl AudioEngineHandle {
 
     pub fn output_runtime(&self) -> &AudioOutputRuntimeState {
         &self.output_runtime
+    }
+
+    /// Refresh DSD runtime metadata after track negotiation, including when an
+    /// existing handle is reused across tracks. Passing `source_rate = None`
+    /// clears track-specific DSD claims for PCM playback.
+    pub(crate) fn set_dsd_runtime_context(
+        &mut self,
+        source_rate: Option<u32>,
+        requested: Option<crate::audio::dsd_engine::dsd::DsdOutputMode>,
+        excluded_strategies: &[OutputStrategy],
+    ) {
+        let Some(source_rate) = source_rate else {
+            self.output_runtime.dsd_source_rate = None;
+            self.output_runtime.dsd_effective_mode = None;
+            self.output_runtime.dsd_wire_rate = None;
+            self.output_runtime.dsd_transport = None;
+            self.output_runtime.dsd_requested_mode = None;
+            self.output_runtime.dsd_fallback_reason = None;
+            return;
+        };
+        let strategy = self.output_runtime.strategy.as_str();
+        let effective_mode = match strategy {
+            "dsd_dop" => "dop",
+            "dsd_native" | "usb_dsd_native" => "native",
+            _ => "pcm",
+        };
+        let transport = match effective_mode {
+            "dop" => self
+                .output_runtime
+                .dsd_transport
+                .as_deref()
+                .filter(|value| value.contains("dop"))
+                .map(str::to_string)
+                .unwrap_or_else(|| {
+                    if self.output_runtime.direct_usb_active {
+                        "usb-dop".to_string()
+                    } else {
+                        "dap-dop".to_string()
+                    }
+                }),
+            "native" => self
+                .output_runtime
+                .dsd_transport
+                .as_deref()
+                .filter(|value| value.contains("dsd"))
+                .map(str::to_string)
+                .unwrap_or_else(|| {
+                    if strategy == "dsd_native" {
+                        crate::audio::dsd_sas_shim::native_transport_name().to_string()
+                    } else {
+                        "usb-native-dsd".to_string()
+                    }
+                }),
+            _ => {
+                if self.output_runtime.direct_usb_active
+                    && crate::api::audio_api::current_dsd_source_channels()
+                        .is_some_and(|channels| channels > 2)
+                {
+                    "usb-pcm-folddown".to_string()
+                } else if self.output_runtime.direct_usb_active {
+                    "usb-pcm".to_string()
+                } else {
+                    "pcm".to_string()
+                }
+            }
+        };
+        self.output_runtime.dsd_source_rate = Some(source_rate);
+        self.output_runtime.dsd_effective_mode = Some(effective_mode.to_string());
+        self.output_runtime.dsd_wire_rate = Some(self.output_runtime.actual_sample_rate);
+        self.output_runtime.dsd_requested_mode = requested
+            .map(|mode| crate::api::audio_api::dsd_output_mode_label(mode).to_string());
+        self.output_runtime.dsd_fallback_reason = requested.and_then(|mode| {
+            crate::api::audio_api::dsd_fallback_reason(
+                mode,
+                Some(effective_mode),
+                Some(&transport),
+                excluded_strategies,
+            )
+            .map(str::to_string)
+        });
+        self.output_runtime.dsd_transport = Some(transport);
     }
 
     pub(crate) fn dsd_starve_stats(&self) -> (u64, u64) {
@@ -1714,6 +1818,14 @@ fn device_supports_sample_rate(device: &cpal::Device, channels: u16, sample_rate
 
 #[cfg(not(target_os = "android"))]
 pub fn desired_output_signature(preferred_sample_rate: Option<u32>) -> String {
+    desired_output_signature_for_dsd_mode(preferred_sample_rate, None)
+}
+
+#[cfg(not(target_os = "android"))]
+pub fn desired_output_signature_for_dsd_mode(
+    preferred_sample_rate: Option<u32>,
+    _resolved_dsd_mode: Option<crate::audio::dsd_engine::dsd::DsdOutputMode>,
+) -> String {
     format!(
         "native-shared:{}",
         preferred_sample_rate.unwrap_or_default()
@@ -1730,6 +1842,7 @@ pub fn create_audio_engine(
     _dap_bit_perfect_enabled: bool,
     _excluded_strategies: Vec<OutputStrategy>,
     audio_api_pref: AudioApiPreference,
+    _resolved_dsd_mode: Option<crate::audio::dsd_engine::dsd::DsdOutputMode>,
 ) -> Result<AudioEngineHandle, String> {
     // Get the default audio device
     let host = cpal::default_host();
@@ -1875,6 +1988,8 @@ pub fn create_audio_engine(
             dsd_effective_mode: None,
             dsd_wire_rate: None,
             dsd_transport: None,
+            dsd_requested_mode: None,
+            dsd_fallback_reason: None,
             active_audio_api: None,
         },
         audio_api_pref,
@@ -1896,6 +2011,19 @@ pub(crate) const ANDROID_DIRECT_SCRATCH_FRAMES: usize =
 
 #[cfg(target_os = "android")]
 pub fn desired_output_signature(preferred_sample_rate: Option<u32>) -> String {
+    let mode = crate::api::audio_api::current_dsd_track_rate().map(|_| {
+        crate::api::audio_api::effective_dsd_output_mode(
+            crate::api::audio_api::current_dsd_output_mode(),
+        )
+    });
+    desired_output_signature_for_dsd_mode(preferred_sample_rate, mode)
+}
+
+#[cfg(target_os = "android")]
+pub fn desired_output_signature_for_dsd_mode(
+    preferred_sample_rate: Option<u32>,
+    resolved_dsd_mode: Option<crate::audio::dsd_engine::dsd::DsdOutputMode>,
+) -> String {
     #[cfg(feature = "uac2")]
     if let Some(signature) = android_direct_output_signature(preferred_sample_rate) {
         if let Some(rate) = direct_usb_decimated_dsd_rate() {
@@ -1904,24 +2032,20 @@ pub fn desired_output_signature(preferred_sample_rate: Option<u32>) -> String {
         return signature;
     }
 
-    let dsd_suffix = match crate::api::audio_api::current_dsd_track_rate()
-        .and_then(crate::audio::dsd_engine::dsd::DsdRate::from_sample_rate)
-    {
-        Some(rate) => {
-            let mode = crate::api::audio_api::effective_dsd_output_mode(
-                crate::api::audio_api::current_dsd_output_mode(),
-            );
-            match mode {
-                crate::audio::dsd_engine::dsd::DsdOutputMode::Native => {
-                    format!(":dsd-native:{}", rate.byte_rate())
-                }
-                crate::audio::dsd_engine::dsd::DsdOutputMode::Dop => {
-                    format!(":dsd-dop:{}", rate.dop_carrier_rate())
-                }
-                _ => String::new(),
-            }
+    let dsd_suffix = match resolved_dsd_mode {
+        Some(crate::audio::dsd_engine::dsd::DsdOutputMode::Native) => {
+            crate::api::audio_api::current_dsd_track_rate()
+                .and_then(crate::audio::dsd_engine::dsd::DsdRate::from_sample_rate)
+                .map(|rate| format!(":dsd-native:{}", rate.byte_rate()))
+                .unwrap_or_default()
         }
-        None => String::new(),
+        Some(crate::audio::dsd_engine::dsd::DsdOutputMode::Dop) => {
+            crate::api::audio_api::current_dsd_track_rate()
+                .and_then(crate::audio::dsd_engine::dsd::DsdRate::from_sample_rate)
+                .map(|rate| format!(":dsd-dop:{}", rate.dop_carrier_rate()))
+                .unwrap_or_default()
+        }
+        _ => String::new(),
     };
 
     format!(
@@ -2013,6 +2137,7 @@ fn build_output_runtime_state(
     verification: OutputVerification,
     direct_usb_active: bool,
     direct_usb_verified: bool,
+    excluded_strategies: &[OutputStrategy],
 ) -> AudioOutputRuntimeState {
     let dsd_source_rate = crate::api::audio_api::current_dsd_track_rate();
     #[cfg(feature = "uac2")]
@@ -2077,6 +2202,45 @@ fn build_output_runtime_state(
     } else {
         (None, None)
     };
+    let requested_mode = crate::api::audio_api::current_dsd_output_mode();
+    let dsd_requested_mode = dsd_source_rate
+        .map(|_| crate::api::audio_api::dsd_output_mode_label(requested_mode).to_string());
+    let dsd_fallback_reason = crate::api::audio_api::dsd_fallback_reason(
+        requested_mode,
+        dsd_effective_mode.as_deref(),
+        dsd_transport.as_deref(),
+        excluded_strategies,
+    )
+    .map(str::to_string);
+    let converted_dsd = dsd_source_rate.is_some() && dsd_effective_mode.as_deref() == Some("pcm");
+    if converted_dsd {
+        return AudioOutputRuntimeState {
+            strategy: verification
+                .resolved_strategy(strategy)
+                .as_str()
+                .to_string(),
+            requested_sample_rate: verification.requested_rate,
+            actual_sample_rate: verification.actual_rate,
+            resampler_active: verification.resampler_active,
+            passthrough_allowed: false,
+            verification_reason: Some(match verification.reason {
+                Some(reason) => format!(
+                    "{}; DSD converted to PCM, DSD passthrough unavailable",
+                    reason
+                ),
+                None => "DSD converted to PCM; DSD passthrough unavailable".to_string(),
+            }),
+            direct_usb_active,
+            direct_usb_verified,
+            dsd_source_rate,
+            dsd_effective_mode,
+            dsd_wire_rate,
+            dsd_transport,
+            dsd_requested_mode,
+            dsd_fallback_reason,
+            active_audio_api: None,
+        };
+    }
     AudioOutputRuntimeState {
         strategy: verification
             .resolved_strategy(strategy)
@@ -2093,6 +2257,8 @@ fn build_output_runtime_state(
         dsd_effective_mode,
         dsd_wire_rate,
         dsd_transport,
+        dsd_requested_mode,
+        dsd_fallback_reason,
         active_audio_api: None,
     }
 }
@@ -2345,6 +2511,28 @@ impl ManagedOutputSupervisor for ManagedStreamSupervisor {
     }
 }
 
+/// Only an explicitly negotiated native/DoP mode may enter the raw-DSD
+/// strategy scorers. PCM decimation must score as ordinary PCM even while a
+/// DSD source rate is active, otherwise DsdNative outranks DapNative.
+#[cfg(any(target_os = "android", test))]
+fn strategy_track_info(
+    requested_sample_rate: u32,
+    dsd_rate: Option<crate::audio::dsd_engine::dsd::DsdRate>,
+    resolved_dsd_mode: Option<crate::audio::dsd_engine::dsd::DsdOutputMode>,
+) -> TrackInfo {
+    let raw_dsd = matches!(
+        resolved_dsd_mode,
+        Some(
+            crate::audio::dsd_engine::dsd::DsdOutputMode::Native
+                | crate::audio::dsd_engine::dsd::DsdOutputMode::Dop
+        )
+    );
+    match dsd_rate {
+        Some(rate) if raw_dsd => TrackInfo::dsd(rate.sample_rate(), ANDROID_DIRECT_CHANNELS),
+        _ => TrackInfo::pcm(requested_sample_rate, ANDROID_DIRECT_CHANNELS),
+    }
+}
+
 #[cfg(target_os = "android")]
 pub fn create_audio_engine(
     preferred_sample_rate: Option<u32>,
@@ -2352,6 +2540,7 @@ pub fn create_audio_engine(
     dap_bit_perfect_enabled: bool,
     excluded_strategies: Vec<OutputStrategy>,
     audio_api_pref: AudioApiPreference,
+    resolved_dsd_mode: Option<crate::audio::dsd_engine::dsd::DsdOutputMode>,
 ) -> Result<AudioEngineHandle, String> {
     let device_profile = current_device_profile();
 
@@ -2432,12 +2621,17 @@ pub fn create_audio_engine(
             })
         });
 
+    // A raw DSD engine exists only when the caller explicitly negotiated a
+    // DSD mode for the active track. Never infer DSD from a PCM output rate:
+    // 176.4k/352.8k PCM and DSD decimation share those clocks.
     let dsd_rate = if will_attempt_usb {
         None
+    } else if resolved_dsd_mode.is_some() {
+        Some(active_dsd_rate.ok_or_else(|| {
+            "DSD output mode was requested without an active DSD track rate".to_string()
+        })?)
     } else {
-        active_dsd_rate.or_else(|| {
-            crate::audio::dsd_engine::dsd::DsdRate::from_sample_rate(requested_sample_rate)
-        })
+        None
     };
     let supports_native_dsd = device_profile
         .as_ref()
@@ -2455,11 +2649,7 @@ pub fn create_audio_engine(
     }
 
     let desired_strategy = usb_strategy.unwrap_or_else(|| {
-        let track_info = if let Some(rate) = dsd_rate {
-            TrackInfo::dsd(rate.sample_rate(), ANDROID_DIRECT_CHANNELS)
-        } else {
-            TrackInfo::pcm(requested_sample_rate, ANDROID_DIRECT_CHANNELS)
-        };
+        let track_info = strategy_track_info(requested_sample_rate, dsd_rate, resolved_dsd_mode);
         select_strategy_excluded(
             &track_info,
             &DeviceCaps {
@@ -2475,16 +2665,12 @@ pub fn create_audio_engine(
         )
     });
 
-    // When the effective DSD output mode is DoP, force DsdDoP on the internal path.
+    // When the resolved DSD output mode is DoP, force DsdDoP on the internal path.
     // DoP is carrier-rate PCM (24-bit) — a DAP can carry it if it plays the carrier
     // rate, regardless of ENCODING_DSD. The strategy scorer ties DoP capability to
     // supports_native_dsd, which incorrectly excludes DAPs that lack ENCODING_DSD
     // but can still pass DoP markers through their HAL/DAC.
-    let effective_dsd_mode = dsd_rate.map(|_| {
-        crate::api::audio_api::effective_dsd_output_mode(
-            crate::api::audio_api::current_dsd_output_mode(),
-        )
-    });
+    let effective_dsd_mode = resolved_dsd_mode;
     let desired_strategy = if effective_dsd_mode
         == Some(crate::audio::dsd_engine::dsd::DsdOutputMode::Dop)
         && !excluded_strategies.contains(&OutputStrategy::DsdDoP)
@@ -2608,6 +2794,7 @@ pub fn create_audio_engine(
         OutputVerification::verify(requested_sample_rate, requested_sample_rate, false, true),
         false,
         false,
+        &excluded_strategies,
     );
     let mut output_signature =
         android_output_signature_for_strategy(desired_strategy, requested_sample_rate);
@@ -2677,6 +2864,7 @@ pub fn create_audio_engine(
                     verification,
                     true,
                     debug_state.clock_verification_passed,
+                    &excluded_strategies,
                 );
                 if usb_dsd_pcm {
                     output_runtime.passthrough_allowed = false;
@@ -2688,7 +2876,10 @@ pub fn create_audio_engine(
                         "DSD explicitly converted to PCM; DSD passthrough unavailable".to_string()
                     });
                 }
-                output_signature = desired_output_signature(Some(final_sample_rate));
+                output_signature = desired_output_signature_for_dsd_mode(
+                    Some(final_sample_rate),
+                    resolved_dsd_mode,
+                );
                 direct_usb_backend = Some(backend);
             }
             Ok(None) => {
@@ -2761,6 +2952,7 @@ pub fn create_audio_engine(
                     ),
                     false,
                     false,
+                    &excluded_strategies,
                 );
                 output_signature = android_output_signature_for_strategy(
                     OutputStrategy::DsdNative,
@@ -2809,6 +3001,7 @@ pub fn create_audio_engine(
                     ),
                     false,
                     false,
+                    &excluded_strategies,
                 );
                 output_signature = format!("android-direct:dap-native:{}", requested_sample_rate);
                 audiotrack_backend = Some(backend);
@@ -2854,6 +3047,7 @@ pub fn create_audio_engine(
                     ),
                     false,
                     false,
+                    &excluded_strategies,
                 );
                 output_signature = format!("android-alsa:dap-native:{}", requested_sample_rate);
                 pcm_alsa_backend = Some(backend);
@@ -2902,8 +3096,10 @@ pub fn create_audio_engine(
         managed_prefer_exclusive = dap_bit_perfect_enabled
             && device_profile.as_ref().is_some_and(|p| p.is_dap())
             && !will_attempt_usb;
-        let is_dsd_dop =
-            dsd_rate.is_some() && matches!(desired_shared_strategy, OutputStrategy::DsdDoP);
+        let is_dsd_dop = matches!(
+            resolved_dsd_mode,
+            Some(crate::audio::dsd_engine::dsd::DsdOutputMode::Dop)
+        ) && matches!(desired_shared_strategy, OutputStrategy::DsdDoP);
         managed_use_integer = is_dsd_dop || desired_shared_strategy.is_dsd();
         let managed = open_android_output_stream(
             Arc::clone(&callback_data_clone),
@@ -2916,8 +3112,9 @@ pub fn create_audio_engine(
         // Bit-perfect requires Exclusive: Shared goes through the mixer,
         // which silently resamples to the primary rate on many DAPs.
         let route_verified = match desired_shared_strategy {
-            OutputStrategy::DapNative | OutputStrategy::DsdDoP => {
-                managed.active_sharing != "shared"
+            OutputStrategy::DapNative => managed.active_sharing != "shared",
+            OutputStrategy::DsdDoP => {
+                managed.active_sharing != "shared" && managed.sample_format == "i32"
             }
             _ => true,
         };
@@ -2938,8 +3135,13 @@ pub fn create_audio_engine(
         if is_dsd_dop {
             callback_data.set_pipeline_mode(PipelineMode::Dop);
         }
-        output_runtime =
-            build_output_runtime_state(desired_shared_strategy, verification, false, false);
+        output_runtime = build_output_runtime_state(
+            desired_shared_strategy,
+            verification,
+            false,
+            false,
+            &excluded_strategies,
+        );
         output_runtime.active_audio_api = Some(managed.active_audio_api.to_string());
         if desired_shared_strategy == OutputStrategy::DapNative {
             let alsa_note = dap_alsa_error
@@ -2963,17 +3165,6 @@ pub fn create_audio_engine(
                 audiotrack_note,
                 alsa_note,
                 exclusive_note
-            ));
-        }
-        if effective_dsd_mode == Some(crate::audio::dsd_engine::dsd::DsdOutputMode::Dop)
-            && dsd_native_backend.is_none()
-        {
-            let native_failure_note = crate::api::audio_api::last_dsd_native_failure()
-                .map(|reason| format!(" Native attempt failed: {}.", reason))
-                .unwrap_or_default();
-            output_runtime.verification_reason = Some(format!(
-                "DoP active (bit-perfect DSD). Native DSD unavailable on this device.{}",
-                native_failure_note
             ));
         }
         // Verified-exclusive DapNative rides the HAL direct_pcm profile
@@ -6063,6 +6254,7 @@ mod tests {
             channels,
             source_channels: channels,
             bits_per_sample: None,
+            dsd_mode: None,
             resampled: false,
             remixed: false,
             total_samples: samples.len() as u64,
@@ -6091,6 +6283,7 @@ mod tests {
             channels,
             source_channels: channels,
             bits_per_sample: None,
+            dsd_mode: None,
             resampled: false,
             remixed: false,
             total_samples: sample_rate as u64 * channels as u64 * 2,
@@ -8280,5 +8473,53 @@ mod tests {
         data.reconfigure_sample_rate(96_000);
 
         assert!(data.progress_snapshot().is_none());
+    }
+
+    #[test]
+    fn pcm_decimation_track_never_scores_as_raw_dsd() {
+        use crate::audio::dsd_engine::dsd::{DsdOutputMode, DsdRate};
+        use crate::audio::strategy::{select_strategy_excluded, DeviceCaps, OutputStrategy};
+
+        let dsd = DsdRate::Dsd64;
+        let decimated = strategy_track_info(
+            176_400,
+            Some(dsd),
+            Some(DsdOutputMode::PcmDecimation),
+        );
+        assert!(!decimated.is_dsd);
+        assert_eq!(
+            select_strategy_excluded(
+                &decimated,
+                &DeviceCaps {
+                    confirmed_dap_native: true,
+                    supports_native_dsd: true,
+                    supports_dop: true,
+                    max_dsd_carrier_rate: 705_600,
+                    ..DeviceCaps::default()
+                },
+                &[],
+            ),
+            OutputStrategy::DapNative,
+            "explicit PCM decimation must not select a raw DSD strategy"
+        );
+        assert!(!strategy_track_info(176_400, None, None).is_dsd);
+        assert!(strategy_track_info(
+            176_400,
+            Some(dsd),
+            Some(DsdOutputMode::Native)
+        )
+        .is_dsd);
+        assert!(strategy_track_info(
+            176_400,
+            Some(dsd),
+            Some(DsdOutputMode::Dop)
+        )
+        .is_dsd);
+        let decimated_again =
+            strategy_track_info(176_400, Some(dsd), Some(DsdOutputMode::PcmDecimation));
+        assert_eq!(decimated_again.sample_rate, 176_400);
+        assert_eq!(decimated_again.channels, ANDROID_DIRECT_CHANNELS);
+        assert!(!decimated_again.is_dsd);
+        assert_eq!(decimated_again.dsd_rate, None);
     }
 }

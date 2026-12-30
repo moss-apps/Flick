@@ -2163,6 +2163,30 @@ abstract class AppLocalizations {
   /// **'Playback checks incomplete'**
   String get audioPathChecksIncomplete;
 
+  /// No description provided for @dsdFallbackDopVerificationFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'DoP could not be verified on this route; DSD continued as PCM conversion'**
+  String get dsdFallbackDopVerificationFailed;
+
+  /// No description provided for @dsdFallbackDopUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'DoP is unavailable for this route; DSD is converted to PCM'**
+  String get dsdFallbackDopUnavailable;
+
+  /// No description provided for @dsdFallbackNativeUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Native DSD is unavailable for this route; using the next available mode'**
+  String get dsdFallbackNativeUnavailable;
+
+  /// No description provided for @dsdFallbackMultichannelFolddown.
+  ///
+  /// In en, this message translates to:
+  /// **'Multichannel DSD is folded down to stereo PCM'**
+  String get dsdFallbackMultichannelFolddown;
+
   /// No description provided for @audioPathExplanationDirectUsbPassed.
   ///
   /// In en, this message translates to:

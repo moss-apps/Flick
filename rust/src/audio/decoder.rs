@@ -262,6 +262,7 @@ fn build_probe_result(
         channels,
         source_channels: channels,
         bits_per_sample,
+        dsd_mode: None,
         resampled: false,
         remixed: false,
         total_samples,

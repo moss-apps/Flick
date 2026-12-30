@@ -1146,6 +1146,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get audioPathChecksIncomplete => '播放检查未完成';
 
   @override
+  String get dsdFallbackDopVerificationFailed => '无法在此路径上验证 DoP；DSD 已继续转换为 PCM';
+
+  @override
+  String get dsdFallbackDopUnavailable => '此路径不支持 DoP；DSD 将转换为 PCM';
+
+  @override
+  String get dsdFallbackNativeUnavailable => '此路径不支持原生 DSD；将使用下一个可用模式';
+
+  @override
+  String get dsdFallbackMultichannelFolddown => '多声道 DSD 已缩减为立体声 PCM';
+
+  @override
   String get audioPathExplanationDirectUsbPassed =>
       'USB 直通播放已启用。已通过的检查涵盖配置、格式/时钟锁定、负载健康和传输连续性——不包括源头到线缆的字节一致性。';
 

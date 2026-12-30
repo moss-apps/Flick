@@ -1252,6 +1252,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get audioPathChecksIncomplete => 'Playback checks incomplete';
 
   @override
+  String get dsdFallbackDopVerificationFailed =>
+      'DoP could not be verified on this route; DSD continued as PCM conversion';
+
+  @override
+  String get dsdFallbackDopUnavailable =>
+      'DoP is unavailable for this route; DSD is converted to PCM';
+
+  @override
+  String get dsdFallbackNativeUnavailable =>
+      'Native DSD is unavailable for this route; using the next available mode';
+
+  @override
+  String get dsdFallbackMultichannelFolddown =>
+      'Multichannel DSD is folded down to stereo PCM';
+
+  @override
   String get audioPathExplanationDirectUsbPassed =>
       'Direct USB playback is active. Passing checks cover configuration, format/clock lock, payload health, and transport continuity — not source-to-wire byte identity.';
 

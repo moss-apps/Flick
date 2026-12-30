@@ -48,15 +48,39 @@ class AnimatedAlbumArt extends StatefulWidget {
 
 class _AnimatedAlbumArtState extends State<AnimatedAlbumArt>
     with SingleTickerProviderStateMixin {
+  // The 18s pan only moves a few pixels per frame. Repainting at display
+  // refresh rate wastes full-screen raster work on a motion nobody can see.
+  static const Duration _visualFrameInterval = Duration(milliseconds: 66);
+
   late final AnimationController _controller;
+  late final ValueNotifier<double> _visualValue;
+  Duration? _lastVisualElapsed;
 
   @override
   void initState() {
     super.initState();
+    _visualValue = ValueNotifier<double>(0.0);
     _controller = AnimationController(
       vsync: this,
       duration: const Duration(seconds: 18),
-    );
+    )..addListener(_onControllerTick);
+  }
+
+  void _onControllerTick() {
+    final elapsed = _controller.lastElapsedDuration;
+    if (elapsed != null) {
+      final last = _lastVisualElapsed;
+      if (last != null &&
+          elapsed >= last &&
+          elapsed - last < _visualFrameInterval) {
+        return;
+      }
+      _lastVisualElapsed = elapsed;
+    }
+    final value = _controller.value;
+    if (_visualValue.value != value) {
+      _visualValue.value = value;
+    }
   }
 
   @override
@@ -76,12 +100,17 @@ class _AnimatedAlbumArtState extends State<AnimatedAlbumArt>
       if (_controller.value != 0.0) {
         _controller.value = 0.0;
       }
+      _lastVisualElapsed = null;
+      if (_visualValue.value != 0.0) {
+        _visualValue.value = 0.0;
+      }
     }
   }
 
   @override
   void dispose() {
     _controller.dispose();
+    _visualValue.dispose();
     super.dispose();
   }
 
@@ -102,38 +131,40 @@ class _AnimatedAlbumArtState extends State<AnimatedAlbumArt>
     if (!policy.kenBurnsEnabled) {
       return image;
     }
-    final kenBurns = ClipRect(
-      child: AnimatedBuilder(
-        animation: _controller,
-        builder: (context, child) {
-          final t = Curves.easeInOut.transform(_controller.value);
-          final glow = widget.dominantColor;
-          return Stack(
-            fit: StackFit.expand,
-            children: [
-              Transform.scale(
-                scale: 1.0 + 0.12 * t,
-                child: child,
-              ),
-              if (glow != null)
-                IgnorePointer(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: RadialGradient(
-                        radius: 1.2,
-                        colors: [
-                          glow.withValues(alpha: 0.0),
-                          glow.withValues(alpha: 0.12 + 0.18 * t),
-                        ],
-                        stops: const [0.55, 1.0],
+    final kenBurns = RepaintBoundary(
+      child: ClipRect(
+        child: AnimatedBuilder(
+          animation: _visualValue,
+          builder: (context, child) {
+            final t = Curves.easeInOut.transform(_visualValue.value);
+            final glow = widget.dominantColor;
+            return Stack(
+              fit: StackFit.expand,
+              children: [
+                Transform.scale(scale: 1.0 + 0.12 * t, child: child),
+                if (glow != null)
+                  IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: RadialGradient(
+                          radius: 1.2,
+                          colors: [
+                            glow.withValues(alpha: 0.0),
+                            glow.withValues(alpha: 0.12 + 0.18 * t),
+                          ],
+                          stops: const [0.55, 1.0],
+                        ),
                       ),
                     ),
                   ),
-                ),
-            ],
-          );
-        },
-        child: image,
+              ],
+            );
+          },
+          // Keep the decoded artwork in its own layer so a Ken Burns step
+          // only re-composites the scale transform instead of rasterizing
+          // the image again.
+          child: RepaintBoundary(child: image),
+        ),
       ),
     );
 

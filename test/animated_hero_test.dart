@@ -53,4 +53,44 @@ void main() {
     expect(find.byType(AnimatedAlbumArt), findsOneWidget);
     await tester.pump(const Duration(seconds: 1));
   });
+
+  testWidgets('AnimatedAlbumArt isolates and throttles Ken Burns updates', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: SizedBox.square(
+            dimension: 200,
+            child: AnimatedAlbumArt(dominantColor: Colors.red),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(
+      find.descendant(
+        of: find.byType(AnimatedAlbumArt),
+        matching: find.byType(RepaintBoundary),
+      ),
+      findsAtLeastNWidgets(2),
+    );
+
+    final scales = <double>{};
+    for (var i = 0; i < 60; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+      final transform = tester.widget<Transform>(
+        find.descendant(
+          of: find.byType(AnimatedAlbumArt),
+          matching: find.byType(Transform),
+        ),
+      );
+      scales.add(transform.transform.getMaxScaleOnAxis());
+    }
+
+    // A slow 18s pan does not need one repaint per display frame. Over ~1s
+    // this should update around 15 times, not 60.
+    expect(scales.length, inInclusiveRange(5, 20));
+  });
 }
