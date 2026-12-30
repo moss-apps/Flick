@@ -126,6 +126,19 @@ dsd_bytes ──→ DsdOutputRouter
 
 Output mode selected via `DsdOutputRouter::new(mode, dsd_rate, target, channels, source_bit_order)` (`dsd_thread.rs:73`).
 
+### Output Mode Negotiation and Engine Payload
+
+The resolved output mode is part of engine creation and reuse, not inferred
+from the numeric sample rate. A PCM engine at 176.4 kHz or 352.8 kHz is never
+reused as raw DSD, and PCM decimation intentionally scores as PCM so it cannot
+select `DsdNative` over `DapNative`. Internal routes negotiate
+Native/Auto as native DSD -> DoP -> PCM decimation, Prefer DoP as DoP -> PCM,
+and explicit PCM stays PCM; each raw mode requires the exact carrier/byte clock
+and verified passthrough (DoP on Android-managed output also requires the
+exclusive integer I32 stream). Direct USB retains explicit format errors.
+Queued tracks reuse the live engine only when both the fixed output clock and
+immutable payload encoding (PCM, DoP, or native) match.
+
 ### Native DSD Byte Ordering
 `normalize_dsd_byte()` checks source bit order per byte:
 - **LSB-first sources**: byte bit-reversed via `reverse_bits()`

@@ -139,6 +139,21 @@ establish source-to-wire identity. DAP native DSD availability is device- and
 firmware-specific and depends on runtime probes and the vendor shim where
 present.
 
+Internal DSD negotiation is explicit and verified against the active engine
+payload: Native/Auto tries native DSD, then DoP, then PCM decimation when a
+route is unavailable; Prefer DoP tries DoP then PCM; explicit PCM stays PCM.
+An automatic PCM decimation target is capped at 176.4 kHz, so DSD64 commonly
+appears as 176,400 Hz PCM on an internal route. That is a format conversion,
+not bit-perfect DSD passthrough, and diagnostics do not present it as
+bit-perfect. PCM playback never selects a raw DSD engine merely because its
+PCM rate matches a DSD transport clock. Direct USB keeps its explicit format
+errors and never silently substitutes another DSD mode or PCM.
+
+Diagnostics follow the active source's format metadata rather than the
+preferred USB format or a queued successor. Source rate/depth, effective DSD
+mode, output transport, and requested preference are reported separately, and
+ordinary PCM output clears track-specific DSD fields.
+
 ## 3. Format and implementation facts that are easy to get wrong
 
 - **DoP is 24 significant bits at every DSD rate.** The carrier rate changes,
