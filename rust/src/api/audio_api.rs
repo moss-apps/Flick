@@ -91,6 +91,47 @@ pub fn current_dsd_output_mode() -> DsdOutputMode {
     }
 }
 
+/// Label for the user's DSD preference, distinct from the delivered mode.
+pub(crate) fn dsd_output_mode_label(mode: DsdOutputMode) -> &'static str {
+    match mode {
+        DsdOutputMode::PcmDecimation => "pcm",
+        DsdOutputMode::Dop => "dop",
+        DsdOutputMode::Native => "native",
+        DsdOutputMode::Auto => "auto",
+    }
+}
+
+/// Structured fallback reason for diagnostics. Only reports a mismatch between
+/// the requested DSD preference and the engine's actual delivered mode; never
+/// claims a transport the runtime is not using.
+pub(crate) fn dsd_fallback_reason(
+    requested: DsdOutputMode,
+    effective_mode: Option<&str>,
+    transport: Option<&str>,
+    excluded_strategies: &[OutputStrategy],
+) -> Option<&'static str> {
+    let effective = effective_mode?;
+    if transport == Some("usb-pcm-folddown") {
+        return Some("multichannel_folddown");
+    }
+    match requested {
+        DsdOutputMode::Dop if effective != "dop" => Some(
+            if excluded_strategies.contains(&OutputStrategy::DsdDoP) {
+                "dop_verification_failed"
+            } else {
+                "dop_unavailable"
+            },
+        ),
+        DsdOutputMode::Native if effective != "native" => Some("native_unavailable"),
+        DsdOutputMode::Auto
+            if effective == "pcm" && excluded_strategies.contains(&OutputStrategy::DsdDoP) =>
+        {
+            Some("dop_verification_failed")
+        }
+        _ => None,
+    }
+}
+
 pub fn effective_dsd_output_mode(requested: DsdOutputMode) -> DsdOutputMode {
     let dsd_rate = current_dsd_track_rate().and_then(DsdRate::from_sample_rate);
     effective_dsd_output_mode_for_rate_and_channels(
@@ -340,8 +381,22 @@ fn record_dsd_native_failure(error: &str) {
 }
 
 pub fn clear_dsd_track_rate() {
-    let _guard = lock_dsd_context();
-    clear_dsd_context_locked();
+    {
+        let _guard = lock_dsd_context();
+        clear_dsd_context_locked();
+    }
+    sync_engine_dsd_metadata(None, None, &[]);
+}
+
+fn sync_engine_dsd_metadata(
+    source_rate: Option<u32>,
+    requested: Option<DsdOutputMode>,
+    excluded_strategies: &[OutputStrategy],
+) {
+    let _ = ENGINE_MANAGER.with_rust_handle_mut(|handle| {
+        handle.set_dsd_runtime_context(source_rate, requested, excluded_strategies);
+        Ok(())
+    });
 }
 
 fn clear_dsd_context_locked() {
@@ -352,13 +407,19 @@ fn clear_dsd_context_locked() {
 
 /// Retire the DSD negotiation context only if no newer track claimed it.
 fn clear_dsd_context_if_generation(expected: u32) -> bool {
-    let _guard = lock_dsd_context();
-    if DSD_CONTEXT_GENERATION.load(Ordering::Acquire) == expected {
-        clear_dsd_context_locked();
-        true
-    } else {
-        false
+    let cleared = {
+        let _guard = lock_dsd_context();
+        if DSD_CONTEXT_GENERATION.load(Ordering::Acquire) == expected {
+            clear_dsd_context_locked();
+            true
+        } else {
+            false
+        }
+    };
+    if cleared {
+        sync_engine_dsd_metadata(None, None, &[]);
     }
+    cleared
 }
 
 pub fn current_dsd_track_rate() -> Option<u32> {
@@ -472,14 +533,15 @@ pub(crate) fn read_audio_engine<T>(
 }
 
 pub(crate) fn ensure_audio_engine(preferred_sample_rate: Option<u32>) -> Result<(), String> {
-    ENGINE_MANAGER.ensure_rust_engine(preferred_sample_rate, vec![])
+    ENGINE_MANAGER.ensure_rust_engine(preferred_sample_rate, vec![], None)
 }
 
-fn ensure_audio_engine_excluded(
+fn ensure_dsd_audio_engine(
     preferred_sample_rate: Option<u32>,
     excluded: Vec<OutputStrategy>,
+    dsd_mode: DsdOutputMode,
 ) -> Result<(), String> {
-    ENGINE_MANAGER.ensure_rust_engine(preferred_sample_rate, excluded)
+    ENGINE_MANAGER.ensure_rust_engine(preferred_sample_rate, excluded, Some(dsd_mode))
 }
 
 fn resolve_pcm_output_sample_rate(
@@ -608,6 +670,18 @@ fn verify_dsd_engine_rate(
     mode: DsdOutputMode,
     engine_rate: u32,
 ) -> Result<(), String> {
+    let expected_payload = match mode {
+        DsdOutputMode::Native => DsdOutputMode::Native,
+        DsdOutputMode::Dop => DsdOutputMode::Dop,
+        _ => DsdOutputMode::PcmDecimation,
+    };
+    let actual_payload = read_audio_engine(|handle| handle.dsd_output_mode());
+    if actual_payload != Some(expected_payload) {
+        return Err(format!(
+            "DSD {:?} playback requires an engine carrying {:?} payload, but the engine is carrying {:?}",
+            mode, expected_payload, actual_payload
+        ));
+    }
     if !matches!(mode, DsdOutputMode::Native | DsdOutputMode::Dop) {
         return Ok(());
     }
@@ -658,6 +732,164 @@ fn verify_dop_passthrough(engine_rate: u32) -> Result<(), String> {
         "DoP carrier verification failed at {} Hz; select PCM Decimation explicitly if needed",
         engine_rate
     ))
+}
+
+struct NegotiatedDsdPlayback {
+    effective_mode: DsdOutputMode,
+    output_sample_rate: u32,
+    output_channels: usize,
+}
+
+fn direct_usb_dsd_policy_active() -> bool {
+    #[cfg(all(feature = "uac2", target_os = "android"))]
+    {
+        crate::uac2::android_direct_usb_enabled()
+            && crate::uac2::android_direct_debug_state().registered
+    }
+    #[cfg(not(all(feature = "uac2", target_os = "android")))]
+    {
+        false
+    }
+}
+
+/// Negotiate and verify DSD delivery from the requested user policy:
+/// Auto/Native = Native -> DoP -> PCM on internal routes, Prefer DoP =
+/// DoP -> PCM, explicit PCM stays PCM. Direct USB keeps hard format errors
+/// instead of silently substituting a carrier or PCM.
+fn negotiate_dsd_playback(
+    path: &PathBuf,
+    dsd_rate: DsdRate,
+    source_channels: u16,
+) -> Result<NegotiatedDsdPlayback, String> {
+    clear_dsd_native_failure();
+    let requested_mode = current_dsd_output_mode();
+    let initial_mode = effective_dsd_output_mode_for_rate_and_channels(
+        requested_mode,
+        Some(dsd_rate),
+        Some(source_channels),
+    );
+    let direct_usb = direct_usb_dsd_policy_active();
+    let mut effective_mode = initial_mode;
+    log_info!(
+        "[AUDIO] DSD negotiation: requested={:?} dsd_rate={} channels={} initial={:?} direct_usb={}",
+        requested_mode,
+        dsd_rate.sample_rate(),
+        source_channels,
+        effective_mode,
+        direct_usb
+    );
+    if effective_mode == DsdOutputMode::Native {
+        crate::audio::dsd_native_jni::dsd_track_preload_class();
+    }
+
+    let mut excluded_strategies: Vec<OutputStrategy> = Vec::new();
+    let attempt_engine = |mode: DsdOutputMode,
+                          excluded: &[OutputStrategy]|
+     -> Result<(), String> {
+        let rate = resolve_dsd_engine_sample_rate(dsd_rate, source_channels, mode, true)?;
+        ensure_dsd_audio_engine(rate, excluded.to_vec(), mode)
+    };
+    let exact_clock_verified = |mode: DsdOutputMode| -> Result<(), String> {
+        let rate = with_audio_engine(|handle| Ok(handle.sample_rate()))?;
+        verify_dsd_engine_rate(path, mode, rate)
+    };
+    let verify_dop = |mode: DsdOutputMode| -> Result<(), String> {
+        exact_clock_verified(mode)?;
+        let rate = with_audio_engine(|handle| Ok(handle.sample_rate()))?;
+        verify_dop_passthrough(rate)
+    };
+
+    if effective_mode == DsdOutputMode::Native {
+        if let Err(error) = attempt_engine(effective_mode, &excluded_strategies) {
+            if direct_usb || !error.starts_with("DSD_NATIVE_FALLBACK:") {
+                return Err(error);
+            }
+            record_dsd_native_failure(&error);
+            log::info!(
+                "[AUDIO] DSD Native unavailable ({}), trying DoP carrier",
+                error
+            );
+            effective_mode = DsdOutputMode::Dop;
+            excluded_strategies = vec![OutputStrategy::DsdNative];
+        }
+    }
+
+    if effective_mode == DsdOutputMode::Dop {
+        if let Err(error) = attempt_engine(effective_mode, &excluded_strategies) {
+            if direct_usb {
+                return Err(error);
+            }
+            log::info!(
+                "[AUDIO] DoP carrier engine unavailable ({}), degrading to PCM decimation",
+                error
+            );
+            effective_mode = DsdOutputMode::PcmDecimation;
+            excluded_strategies = vec![OutputStrategy::DsdNative, OutputStrategy::DsdDoP];
+        } else if let Err(error) = verify_dop(effective_mode) {
+            if direct_usb {
+                return Err(error);
+            }
+            log::info!(
+                "[AUDIO] DoP pre-flight failed ({}), degrading to PCM decimation",
+                error
+            );
+            effective_mode = DsdOutputMode::PcmDecimation;
+            excluded_strategies = vec![OutputStrategy::DsdNative, OutputStrategy::DsdDoP];
+        }
+    }
+
+    if effective_mode == DsdOutputMode::Native {
+        if let Err(error) = exact_clock_verified(effective_mode) {
+            if direct_usb {
+                return Err(error);
+            }
+            record_dsd_native_failure(&error);
+            log::info!(
+                "[AUDIO] DSD Native clock verification failed ({}), trying DoP carrier",
+                error
+            );
+            effective_mode = DsdOutputMode::Dop;
+            excluded_strategies = vec![OutputStrategy::DsdNative];
+            if let Err(dop_error) = attempt_engine(effective_mode, &excluded_strategies) {
+                log::info!(
+                    "[AUDIO] DoP fallback engine unavailable ({}), degrading to PCM decimation",
+                    dop_error
+                );
+                effective_mode = DsdOutputMode::PcmDecimation;
+                excluded_strategies = vec![OutputStrategy::DsdNative, OutputStrategy::DsdDoP];
+            } else if let Err(dop_error) = verify_dop(effective_mode) {
+                log::info!(
+                    "[AUDIO] DoP fallback verification failed ({}), degrading to PCM decimation",
+                    dop_error
+                );
+                effective_mode = DsdOutputMode::PcmDecimation;
+                excluded_strategies = vec![OutputStrategy::DsdNative, OutputStrategy::DsdDoP];
+            }
+        }
+    }
+
+    if effective_mode == DsdOutputMode::PcmDecimation {
+        let pcm_rate = resolve_dsd_pcm_sample_rate(dsd_rate, 0);
+        ensure_dsd_audio_engine(
+            resolve_pcm_output_sample_rate(Some(pcm_rate), true)?,
+            excluded_strategies.clone(),
+            DsdOutputMode::PcmDecimation,
+        )?;
+    }
+
+    let (output_sample_rate, output_channels) =
+        with_audio_engine(|handle| Ok((handle.sample_rate(), handle.channels())))?;
+    verify_dsd_engine_rate(path, effective_mode, output_sample_rate)?;
+    sync_engine_dsd_metadata(
+        Some(dsd_rate.sample_rate()),
+        Some(requested_mode),
+        &excluded_strategies,
+    );
+    Ok(NegotiatedDsdPlayback {
+        effective_mode,
+        output_sample_rate,
+        output_channels,
+    })
 }
 
 /// Engine default when no rate preference is known — mirrors
@@ -1259,6 +1491,131 @@ pub fn audio_get_runtime_debug_json_state() -> AudioRuntimeDebugJsonState {
     }
 }
 
+/// Engine diagnostics JSON for the Android JNI payload. The FRB-exported
+/// `AudioRuntimeDebugJsonState` stays signature-stable; fallback metadata is
+/// merged here for diagnostics only.
+#[flutter_rust_bridge::frb(ignore)]
+pub(crate) fn engine_debug_json() -> serde_json::Value {
+    let mut value = serde_json::to_value(audio_get_runtime_debug_json_state())
+        .unwrap_or(serde_json::Value::Null);
+    let runtime = read_audio_engine(|handle| handle.output_runtime().clone());
+    let active_source = read_audio_engine(|handle| handle.active_source_diagnostics()).flatten();
+    if let Some(object) = value.as_object_mut() {
+        object.insert(
+            "dsd_requested_mode".to_string(),
+            serde_json::json!(runtime
+                .as_ref()
+                .and_then(|state| state.dsd_requested_mode.clone())),
+        );
+        object.insert(
+            "dsd_fallback_reason".to_string(),
+            serde_json::json!(runtime
+                .as_ref()
+                .and_then(|state| state.dsd_fallback_reason.clone())),
+        );
+        if let Some((identity, source)) = &active_source {
+            object.insert("active_source_path".to_string(), serde_json::json!(identity.path));
+            object.insert(
+                "active_source_playback_id".to_string(),
+                serde_json::json!(identity.playback_id),
+            );
+            object.insert(
+                "active_source_original_sample_rate".to_string(),
+                serde_json::json!(source.original_sample_rate),
+            );
+            object.insert(
+                "active_source_output_sample_rate".to_string(),
+                serde_json::json!(source.output_sample_rate),
+            );
+            object.insert(
+                "active_source_bits_per_sample".to_string(),
+                serde_json::json!(source.bits_per_sample),
+            );
+            object.insert(
+                "active_source_channels".to_string(),
+                serde_json::json!(source.channels),
+            );
+            object.insert(
+                "active_source_source_channels".to_string(),
+                serde_json::json!(source.source_channels),
+            );
+            object.insert("active_source_resampled".to_string(), serde_json::json!(source.resampled));
+            object.insert("active_source_remixed".to_string(), serde_json::json!(source.remixed));
+            object.insert(
+                "active_source_dsd_mode".to_string(),
+                serde_json::json!(source.dsd_mode.map(|mode| match mode {
+                    DsdOutputMode::Native => "native",
+                    DsdOutputMode::Dop => "dop",
+                    DsdOutputMode::PcmDecimation | DsdOutputMode::Auto => "pcm",
+                })),
+            );
+            match source.dsd_mode {
+                Some(mode) => {
+                    let effective = match mode {
+                        DsdOutputMode::Native => "native",
+                        DsdOutputMode::Dop => "dop",
+                        DsdOutputMode::PcmDecimation | DsdOutputMode::Auto => "pcm",
+                    };
+                    object.insert(
+                        "dsd_source_rate".to_string(),
+                        serde_json::json!(source.original_sample_rate),
+                    );
+                    object.insert(
+                        "dsd_effective_mode".to_string(),
+                        serde_json::json!(effective),
+                    );
+                    object.insert(
+                        "dsd_wire_rate".to_string(),
+                        serde_json::json!(runtime
+                            .as_ref()
+                            .map(|state| state.actual_sample_rate)
+                            .unwrap_or(source.output_sample_rate)),
+                    );
+                    let transport = runtime
+                        .as_ref()
+                        .and_then(|state| state.dsd_transport.clone());
+                    let transport = match mode {
+                        DsdOutputMode::Native => transport
+                            .filter(|value| !value.contains("dop") && !value.contains("pcm"))
+                            .unwrap_or_else(|| "native-dsd".to_string()),
+                        DsdOutputMode::Dop => transport
+                            .filter(|value| value.contains("dop"))
+                            .unwrap_or_else(|| "dop".to_string()),
+                        DsdOutputMode::PcmDecimation | DsdOutputMode::Auto => transport
+                            .filter(|value| value.contains("pcm"))
+                            .unwrap_or_else(|| "pcm".to_string()),
+                    };
+                    object.insert("dsd_transport".to_string(), serde_json::json!(transport));
+                    object.insert(
+                        "dsd_requested_mode".to_string(),
+                        serde_json::json!(runtime
+                            .as_ref()
+                            .and_then(|state| state.dsd_requested_mode.clone())
+                            .unwrap_or_else(|| {
+                                dsd_output_mode_label(current_dsd_output_mode()).to_string()
+                            })),
+                    );
+                }
+                None => {
+                    // PCM output must never inherit DSD metadata from a queued
+                    // successor or the previous track.
+                    for key in [
+                        "dsd_source_rate",
+                        "dsd_effective_mode",
+                        "dsd_wire_rate",
+                        "dsd_transport",
+                        "dsd_requested_mode",
+                        "dsd_fallback_reason",
+                    ] {
+                        object.insert(key.to_string(), serde_json::Value::Null);
+                    }
+                }
+            }
+        }
+    }
+    value
+}
+
 /// Callback starvation counters for the Android diagnostics JSON only.
 #[flutter_rust_bridge::frb(ignore)]
 pub(crate) fn dsd_callback_debug_json() -> serde_json::Value {
@@ -1583,7 +1940,6 @@ pub fn audio_play(
     let range = playback_range_for_path(&path, start_secs, end_secs)?;
     match detect_file_type(&path) {
         crate::audio::decoder_handle::FileType::Dsd => {
-            let requested_mode = current_dsd_output_mode();
             let (dsd_sample_rate, dsd_source_channels) = {
                 let decoder = open_dsd_decoder(&path)
                     .map_err(|e| format!("Failed to probe DSD rate: {}", e))?;
@@ -1593,78 +1949,14 @@ pub fn audio_play(
                 .ok_or_else(|| format!("Unsupported DSD sample rate: {dsd_sample_rate}"))?;
             set_dsd_track_rate(dsd_sample_rate);
             set_dsd_source_channels(dsd_source_channels);
-            clear_dsd_native_failure();
-            let mut effective_mode = effective_dsd_output_mode_for_rate_and_channels(
-                requested_mode,
-                Some(dsd_rate),
-                Some(dsd_source_channels),
-            );
-            log_info!(
-                "[AUDIO] DSD play: requested={:?} dsd_rate={} channels={} effective={:?}",
-                requested_mode,
-                dsd_sample_rate,
-                dsd_source_channels,
-                effective_mode
-            );
-            if matches!(effective_mode, DsdOutputMode::Native | DsdOutputMode::Auto) {
-                crate::audio::dsd_native_jni::dsd_track_preload_class();
-            }
-            if let Err(e) = ensure_audio_engine(resolve_dsd_engine_sample_rate(
-                dsd_rate, dsd_source_channels, effective_mode, true,
-            )?)
-            {
-                if e.starts_with("DSD_NATIVE_FALLBACK:") {
-                    record_dsd_native_failure(&e);
-                    log::info!(
-                        "[AUDIO] DSD Native unavailable ({}), falling back to DoP",
-                        e
-                    );
-                    effective_mode = DsdOutputMode::Dop;
-                    ensure_audio_engine_excluded(
-                        resolve_dsd_engine_sample_rate(
-                            dsd_rate, dsd_source_channels, effective_mode, true,
-                        )?,
-                        vec![OutputStrategy::DsdNative],
-                    )?;
-                } else {
-                    return Err(e);
-                }
-            }
-            let (mut output_sample_rate, mut output_channels) =
-                with_audio_engine(|handle| Ok((handle.sample_rate(), handle.channels())))?;
-            verify_dsd_engine_rate(&path, effective_mode, output_sample_rate)?;
-            if effective_mode == DsdOutputMode::Dop {
-                if let Err(dop_err) = verify_dop_passthrough(output_sample_rate) {
-                    // Hard-fail only when a direct USB session is actually
-                    // carrying the stream; Android-managed/DAP routes
-                    // degrade to PCM decimation below.
-                    #[cfg(all(feature = "uac2", target_os = "android"))]
-                    if read_audio_engine(|handle| handle.output_runtime().direct_usb_active)
-                        .unwrap_or(false)
-                    {
-                        return Err(dop_err);
-                    }
-                    log::info!(
-                        "[AUDIO] DoP pre-flight failed ({}), degrading to PCM decimation",
-                        dop_err
-                    );
-                    effective_mode = DsdOutputMode::PcmDecimation;
-                    let pcm_rate = resolve_dsd_pcm_sample_rate(dsd_rate, 0);
-                    // DsdDoP must be excluded so the manager cannot reuse
-                    // (or recreate) the DoP-configured engine.
-                    ensure_audio_engine_excluded(
-                        resolve_pcm_output_sample_rate(Some(pcm_rate), true)?,
-                        vec![OutputStrategy::DsdNative, OutputStrategy::DsdDoP],
-                    )?;
-                    output_sample_rate = with_audio_engine(|handle| Ok(handle.sample_rate()))?;
-                    output_channels = with_audio_engine(|handle| Ok(handle.channels()))?;
-                }
-            }
+            let negotiated =
+                negotiate_dsd_playback(&path, dsd_rate, dsd_source_channels)?;
+            let effective_mode = negotiated.effective_mode;
             let (source, thread) = DsdDecoderThread::spawn_with_seek(
                 path,
                 effective_mode,
-                output_sample_rate,
-                output_channels,
+                negotiated.output_sample_rate,
+                negotiated.output_channels,
                 position_secs,
             )
             .map_err(|e| format!("Failed to decode DSD: {}", e))?;
@@ -1752,7 +2044,6 @@ pub fn audio_queue_next(
         }
         match detect_file_type(&path) {
             crate::audio::decoder_handle::FileType::Dsd => {
-                let requested_mode = current_dsd_output_mode();
                 let (dsd_sample_rate, dsd_source_channels) = {
                     let decoder = open_dsd_decoder(&path)
                         .map_err(|e| format!("Failed to probe DSD rate: {}", e))?;
@@ -1762,78 +2053,14 @@ pub fn audio_queue_next(
                     .ok_or_else(|| format!("Unsupported DSD sample rate: {dsd_sample_rate}"))?;
                 set_dsd_track_rate(dsd_sample_rate);
                 set_dsd_source_channels(dsd_source_channels);
-                clear_dsd_native_failure();
-                let mut effective_mode = effective_dsd_output_mode_for_rate_and_channels(
-                    requested_mode,
-                    Some(dsd_rate),
-                    Some(dsd_source_channels),
-                );
-                log_info!(
-                    "[AUDIO] DSD queue_next: requested={:?} dsd_rate={} channels={} effective={:?}",
-                    requested_mode,
-                    dsd_sample_rate,
-                    dsd_source_channels,
-                    effective_mode
-                );
-                if matches!(effective_mode, DsdOutputMode::Native | DsdOutputMode::Auto) {
-                    crate::audio::dsd_native_jni::dsd_track_preload_class();
-                }
-                if let Err(e) = ensure_audio_engine(resolve_dsd_engine_sample_rate(
-                    dsd_rate, dsd_source_channels, effective_mode, true,
-                )?)
-                {
-                    if e.starts_with("DSD_NATIVE_FALLBACK:") {
-                        record_dsd_native_failure(&e);
-                        log::info!(
-                            "[AUDIO] DSD Native unavailable ({}), falling back to DoP",
-                            e
-                        );
-                        effective_mode = DsdOutputMode::Dop;
-                        ensure_audio_engine_excluded(
-                            resolve_dsd_engine_sample_rate(
-                                dsd_rate, dsd_source_channels, effective_mode, true,
-                            )?,
-                            vec![OutputStrategy::DsdNative],
-                        )?;
-                    } else {
-                        return Err(e);
-                    }
-                }
-                let (mut output_sample_rate, mut output_channels) =
-                    with_audio_engine(|handle| Ok((handle.sample_rate(), handle.channels())))?;
-                verify_dsd_engine_rate(&path, effective_mode, output_sample_rate)?;
-                if effective_mode == DsdOutputMode::Dop {
-                    if let Err(dop_err) = verify_dop_passthrough(output_sample_rate) {
-                        // Hard-fail only when a direct USB session is actually
-                        // carrying the stream; Android-managed/DAP routes
-                        // degrade to PCM decimation below.
-                        #[cfg(all(feature = "uac2", target_os = "android"))]
-                        if read_audio_engine(|handle| handle.output_runtime().direct_usb_active)
-                            .unwrap_or(false)
-                        {
-                            return Err(dop_err);
-                        }
-                        log::info!(
-                            "[AUDIO] DoP pre-flight failed ({}), degrading to PCM decimation",
-                            dop_err
-                        );
-                        effective_mode = DsdOutputMode::PcmDecimation;
-                        let pcm_rate = resolve_dsd_pcm_sample_rate(dsd_rate, 0);
-                        // DsdDoP must be excluded so the manager cannot reuse
-                        // (or recreate) the DoP-configured engine.
-                        ensure_audio_engine_excluded(
-                            resolve_pcm_output_sample_rate(Some(pcm_rate), true)?,
-                            vec![OutputStrategy::DsdNative, OutputStrategy::DsdDoP],
-                        )?;
-                        output_sample_rate = with_audio_engine(|handle| Ok(handle.sample_rate()))?;
-                        output_channels = with_audio_engine(|handle| Ok(handle.channels()))?;
-                    }
-                }
+                let negotiated =
+                    negotiate_dsd_playback(&path, dsd_rate, dsd_source_channels)?;
+                let effective_mode = negotiated.effective_mode;
                 let (source, thread) = DsdDecoderThread::spawn(
                     path,
                     effective_mode,
-                    output_sample_rate,
-                    output_channels,
+                    negotiated.output_sample_rate,
+                    negotiated.output_channels,
                 )
                 .map_err(|e| format!("Failed to decode DSD: {}", e))?;
                 let is_raw = matches!(effective_mode, DsdOutputMode::Dop | DsdOutputMode::Native);
@@ -2431,6 +2658,67 @@ mod tests {
     static DSD_CONTEXT_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
     #[test]
+    fn dsd_output_mode_labels_distinguish_request_from_delivery() {
+        assert_eq!(dsd_output_mode_label(DsdOutputMode::PcmDecimation), "pcm");
+        assert_eq!(dsd_output_mode_label(DsdOutputMode::Dop), "dop");
+        assert_eq!(dsd_output_mode_label(DsdOutputMode::Native), "native");
+        assert_eq!(dsd_output_mode_label(DsdOutputMode::Auto), "auto");
+    }
+
+    #[test]
+    fn dop_fallback_reason_reports_failed_verification_not_active_dop() {
+        assert_eq!(
+            dsd_fallback_reason(
+                DsdOutputMode::Dop,
+                Some("pcm"),
+                Some("pcm"),
+                &[OutputStrategy::DsdNative, OutputStrategy::DsdDoP],
+            ),
+            Some("dop_verification_failed")
+        );
+        assert_eq!(
+            dsd_fallback_reason(
+                DsdOutputMode::Dop,
+                Some("pcm"),
+                Some("pcm"),
+                &[],
+            ),
+            Some("dop_unavailable")
+        );
+        assert_eq!(
+            dsd_fallback_reason(DsdOutputMode::Dop, Some("dop"), Some("dap-dop"), &[]),
+            None
+        );
+        assert_eq!(
+            dsd_fallback_reason(
+                DsdOutputMode::Native,
+                Some("dop"),
+                Some("dap-dop"),
+                &[OutputStrategy::DsdNative],
+            ),
+            Some("native_unavailable")
+        );
+        assert_eq!(
+            dsd_fallback_reason(
+                DsdOutputMode::Auto,
+                Some("pcm"),
+                Some("usb-pcm-folddown"),
+                &[],
+            ),
+            Some("multichannel_folddown")
+        );
+        assert_eq!(
+            dsd_fallback_reason(
+                DsdOutputMode::Auto,
+                Some("pcm"),
+                Some("pcm"),
+                &[],
+            ),
+            None
+        );
+    }
+
+    #[test]
     fn stop_does_not_retire_a_newer_dsd_context() {
         let _guard = DSD_CONTEXT_TEST_LOCK.lock().unwrap();
         clear_dsd_track_rate();
@@ -2637,6 +2925,60 @@ mod tests {
         assert!(
             !queue_compatible_with_engine(2_822_400, Some(DsdOutputMode::Native), &dsd1024_dop),
             "native-vs-DoP must rebuild even at the same numeric clock"
+        );
+    }
+
+    #[test]
+    fn queue_compat_allows_decimated_dsd_and_pcm_at_same_clock() {
+        let pcm_176 = TrackEnginePlan {
+            sample_rate: 176_400,
+            is_raw: false,
+            dsd_mode: None,
+            dsd_source_rate: None,
+        };
+        let dsd_pcm = TrackEnginePlan {
+            sample_rate: 176_400,
+            is_raw: false,
+            dsd_mode: Some(DsdOutputMode::PcmDecimation),
+            dsd_source_rate: Some(DsdRate::Dsd64.sample_rate()),
+        };
+        assert!(queue_compatible_with_engine(
+            176_400,
+            Some(DsdOutputMode::PcmDecimation),
+            &pcm_176
+        ));
+        assert!(queue_compatible_with_engine(
+            176_400,
+            Some(DsdOutputMode::PcmDecimation),
+            &dsd_pcm
+        ));
+        assert!(
+            !queue_compatible_with_engine(176_400, Some(DsdOutputMode::Native), &dsd_pcm),
+            "raw DSD payload must not be reused for PCM decimation"
+        );
+        assert!(
+            !queue_compatible_with_engine(176_400, Some(DsdOutputMode::Dop), &pcm_176),
+            "raw DoP payload must not be reused for ordinary PCM"
+        );
+    }
+
+    #[test]
+    fn explicit_pcm_policy_never_resolves_to_raw_dsd() {
+        assert_eq!(
+            effective_dsd_output_mode_for_rate_and_channels(
+                DsdOutputMode::PcmDecimation,
+                Some(DsdRate::Dsd64),
+                Some(2),
+            ),
+            DsdOutputMode::PcmDecimation
+        );
+        assert_eq!(
+            effective_dsd_output_mode_for_rate_and_channels(
+                DsdOutputMode::PcmDecimation,
+                Some(DsdRate::Dsd512),
+                Some(2),
+            ),
+            DsdOutputMode::PcmDecimation
         );
     }
 

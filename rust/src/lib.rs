@@ -637,7 +637,7 @@ pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeGetRustAudioDe
     mut env: JNIEnv<'_>,
     _activity: JObject<'_>,
 ) -> jstring {
-    let engine_state = crate::api::audio_api::audio_get_runtime_debug_json_state();
+    let engine_state = crate::api::audio_api::engine_debug_json();
     let direct_usb_state = crate::uac2::android_direct_debug_state();
     let direct_usb_pcm_dsp_active = crate::api::audio_api::read_audio_engine(|handle| {
         handle.output_runtime().direct_usb_active
@@ -670,7 +670,7 @@ pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeGetRustAudioDe
     _activity: JObject<'_>,
 ) -> jstring {
     let payload = serde_json::json!({
-        "engine": crate::api::audio_api::audio_get_runtime_debug_json_state(),
+        "engine": crate::api::audio_api::engine_debug_json(),
         "device_profile": crate::audio::device::current_device_profile(),
         "direct_usb": {
             "registered": false,

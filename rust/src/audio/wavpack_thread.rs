@@ -173,6 +173,7 @@ impl WavpackDecoderThread {
             channels: output_channels,
             source_channels: file_channels,
             bits_per_sample: Some(bits_per_sample as u32),
+            dsd_mode: None,
             resampled: file_sample_rate != output_sample_rate,
             remixed: file_channels != output_channels,
             total_samples: (duration_secs * output_sample_rate as f64 * output_channels as f64)
