@@ -92,8 +92,9 @@ class AudioPathSummary {
   final String? outputRouteLabel;
   final int? reportedOutputSampleRate;
 
-  /// Reported rate normalized to the DSD bit rate when the route reports a
-  /// divided carrier rate (native /8, DoP /16, wire /32).
+  /// Rate shown for the active path: native DSD wire rates are normalized to
+  /// the DSD bit rate, DoP shows its PCM carrier, and PCM conversion shows the
+  /// actual PCM output rate without arithmetic normalization.
   final int? displayOutputSampleRate;
   final bool outputRateMatchesSource;
   final int? requestedOutputSampleRate;

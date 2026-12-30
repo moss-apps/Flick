@@ -2997,6 +2997,57 @@ class PlayerService {
     );
   }
 
+  /// Source-format metadata independent of the preferred USB transport. DSD
+  /// keeps its raw bit rate and one-bit sample depth; DoP/decimation are output
+  /// choices, not source properties.
+  Uac2AudioFormat? _deriveSourceFormatFromSong(Song? song) {
+    if (song == null) return null;
+
+    if (song.isDsd) {
+      final rawRate = song.sampleRate;
+      if (rawRate == null) return null;
+      return Uac2AudioFormat(
+        sampleRate: rawRate,
+        bitDepth: song.bitDepth ?? 1,
+        channels: 2,
+      );
+    }
+
+    final structuredSampleRate = song.sampleRate;
+    final structuredBitDepth = song.bitDepth;
+    if (structuredSampleRate != null || structuredBitDepth != null) {
+      return Uac2AudioFormat(
+        sampleRate: structuredSampleRate ?? 44100,
+        bitDepth: structuredBitDepth ?? 16,
+        channels: 2,
+      );
+    }
+
+    final resolution = song.resolution ?? '';
+    final bitDepthMatch = RegExp(
+      r'(\d+)-bit',
+      caseSensitive: false,
+    ).firstMatch(resolution);
+    final sampleRateMatch = RegExp(
+      r'(\d+(?:\.\d+)?)\s*kHz',
+      caseSensitive: false,
+    ).firstMatch(resolution);
+
+    final bitDepth = int.tryParse(bitDepthMatch?.group(1) ?? '');
+    final sampleRateKhz = double.tryParse(sampleRateMatch?.group(1) ?? '');
+    final sampleRate = sampleRateKhz != null
+        ? (sampleRateKhz * 1000).round()
+        : null;
+
+    if (bitDepth == null && sampleRate == null) return null;
+
+    return Uac2AudioFormat(
+      sampleRate: sampleRate ?? 44100,
+      bitDepth: bitDepth ?? 16,
+      channels: 2,
+    );
+  }
+
   bool _sameUac2Format(Uac2AudioFormat? a, Uac2AudioFormat? b) {
     if (a == null || b == null) {
       return false;
@@ -4121,7 +4172,7 @@ class PlayerService {
     final activeEngineType = _playbackManager.activeEngineType ?? mode;
     final usesRustDiagnostics = activeEngineType.usesRustBackend;
     final song = activeSong ?? currentSongNotifier.value;
-    final trackFormat = _deriveUac2FormatFromSong(song);
+    final sourceFormat = _deriveSourceFormatFromSong(song);
     final deviceInfo = Platform.isAndroid
         ? AndroidAudioDeviceService.instance.deviceInfoNotifier.value
         : AndroidPlaybackDeviceInfo.unknown;
@@ -4179,12 +4230,62 @@ class PlayerService {
         usesRustDiagnostics &&
         (engineState?['direct_usb_active'] == true ||
             engineState?['directUsbActive'] == true);
-    final dsdEffectiveMode = _stringValue(
+    final activeSourcePath = _stringValue(engineState?['active_source_path']);
+    final activeSourcePlaybackId = _intValue(
+      engineState?['active_source_playback_id'],
+    );
+    final activeSourceOriginalSampleRate = _intValue(
+      engineState?['active_source_original_sample_rate'],
+    );
+    final activeSourceOutputSampleRate = _intValue(
+      engineState?['active_source_output_sample_rate'],
+    );
+    final activeSourceHasMetadata =
+        activeSourcePath != null && activeSourceOriginalSampleRate != null;
+    final activeSourceBits = _intValue(
+      engineState?['active_source_bits_per_sample'],
+    );
+    final activeSourceChannels = _intValue(
+      engineState?['active_source_channels'],
+    );
+    final activeSourceSourceChannels = _intValue(
+      engineState?['active_source_source_channels'],
+    );
+    final activeSourceResampled =
+        engineState?['active_source_resampled'] == true;
+    final activeSourceRemixed = engineState?['active_source_remixed'] == true;
+    final activeSourceDsdMode = _stringValue(
+      engineState?['active_source_dsd_mode'],
+    );
+    final engineDsdEffectiveMode = _stringValue(
       engineState?['dsd_effective_mode'] ?? engineState?['dsdEffectiveMode'],
     );
+    final dsdEffectiveMode = activeSourceHasMetadata
+        ? activeSourceDsdMode
+        : engineDsdEffectiveMode;
     final dsdTransport = _stringValue(
       engineState?['dsd_transport'] ?? engineState?['dsdTransport'],
     );
+    final dsdRequestedMode = _stringValue(
+      engineState?['dsd_requested_mode'] ?? engineState?['dsdRequestedMode'],
+    );
+    final dsdFallbackReason = _stringValue(
+      engineState?['dsd_fallback_reason'] ?? engineState?['dsdFallbackReason'],
+    );
+    final activeAudioApi = _stringValue(
+      engineState?['active_audio_api'] ?? engineState?['activeAudioApi'],
+    );
+    final sourceSampleRate = activeSourceHasMetadata
+        ? activeSourceOriginalSampleRate
+        : sourceFormat?.sampleRate;
+    final sourceBitDepth = activeSourceHasMetadata
+        ? activeSourceBits ?? sourceFormat?.bitDepth
+        : sourceFormat?.bitDepth;
+    final sourceChannels = activeSourceHasMetadata
+        ? activeSourceSourceChannels ??
+              activeSourceChannels ??
+              sourceFormat?.channels
+        : sourceFormat?.channels;
     final engineVerificationReason = _stringValue(
       engineState?['verification_reason'] ?? engineState?['verificationReason'],
     );
@@ -4324,11 +4425,11 @@ class PlayerService {
     final requestedOutputSampleRate =
         usbFormatPlan?.requestedFormat.sampleRate ??
         (isDirectUsbPath ? directUsbRequestedSampleRate : null) ??
-        (!usesRustDiagnostics ? trackFormat?.sampleRate : null) ??
+        (!usesRustDiagnostics ? sourceSampleRate : null) ??
         engineRequestedSampleRate ??
         (isDirectUsbPath
             ? directUsbConfiguredSampleRate
-            : engineConfiguredSampleRate ?? trackFormat?.sampleRate);
+            : engineConfiguredSampleRate ?? sourceSampleRate);
     final reportedOutputSampleRate = !usesRustDiagnostics
         ? null
         : directUsbActive
@@ -4337,23 +4438,33 @@ class PlayerService {
               ? directUsbClockReportedSampleRate
               : null)
         : engineActualSampleRate ?? engineConfiguredSampleRate;
+    // Only an effective raw mode is DSD passthrough. A stale strategy label
+    // (or the user's preference) must never make PCM/decimated output look raw.
     final rawDsdOutput =
-        dsdEffectiveMode == 'native' ||
-        dsdEffectiveMode == 'dop' ||
-        outputStrategy == 'usb_dsd_native' ||
-        outputStrategy == 'dsd_native' ||
-        outputStrategy == 'dsd_dop';
-    final hasDsdSource = dsdEffectiveMode != null || rawDsdOutput;
+        dsdEffectiveMode == 'native' || dsdEffectiveMode == 'dop';
+    final dsdConvertedToPcm = dsdEffectiveMode == 'pcm';
+    final hasDsdSource =
+        dsdEffectiveMode != null ||
+        (activeSourceHasMetadata
+            ? activeSourceDsdMode != null
+            : song?.isDsd == true);
+    final dsdIsProcessed = hasDsdSource && !rawDsdOutput;
     final trackRateDiffersFromOutput =
         !hasDsdSource &&
-        trackFormat?.sampleRate != null &&
+        sourceSampleRate != null &&
         reportedOutputSampleRate != null &&
-        trackFormat!.sampleRate != reportedOutputSampleRate;
+        sourceSampleRate != reportedOutputSampleRate;
+    final sourceNeedsProcessing =
+        activeSourceResampled || activeSourceRemixed || dsdIsProcessed;
     final resamplerActive = isDirectUsbPath
-        ? !usbIdle && (directUsbResamplingActive ?? trackRateDiffersFromOutput)
+        ? !usbIdle &&
+              (directUsbResamplingActive == true ||
+                  trackRateDiffersFromOutput ||
+                  sourceNeedsProcessing)
         : usesRustDiagnostics &&
               (engineResamplerActive ||
                   trackRateDiffersFromOutput ||
+                  sourceNeedsProcessing ||
                   (requestedOutputSampleRate != null &&
                       reportedOutputSampleRate != null &&
                       requestedOutputSampleRate != reportedOutputSampleRate));
@@ -4369,7 +4480,8 @@ class PlayerService {
         usesRustDiagnostics &&
         enginePassthroughAllowed &&
         !resamplerActive &&
-        !dspActive;
+        !dspActive &&
+        !dsdIsProcessed;
     // These checks describe the active configuration, clock and framing.
     // They are not an independent byte-for-byte comparison against the source.
     final effectiveBitPerfect =
@@ -4381,8 +4493,27 @@ class PlayerService {
                   usbStreamStable &&
                   !resamplerActive)
             : (usesRustDiagnostics && passthroughAllowed && !resamplerActive));
-    final outputFormatStrategy = !isDirectUsbPath
-        ? 'Android shared'
+    final managedFormatStrategy = dsdEffectiveMode == 'native'
+        ? 'Native DSD'
+        : dsdEffectiveMode == 'dop'
+        ? 'DoP carrier'
+        : dsdConvertedToPcm
+        ? 'DSD to PCM'
+        : outputSignature?.startsWith('android-direct:') == true
+        ? 'AudioTrack DIRECT (exclusive)'
+        : outputSignature?.startsWith('android-alsa:') == true
+        ? 'ALSA direct'
+        : switch (outputStrategy) {
+            'dap_native' => 'DAP native',
+            'mixer_bit_perfect' => 'Android bit-perfect',
+            'mixer_matched' => 'Android matched',
+            'resampled_fallback' => 'Android resampled',
+            _ => 'Android shared',
+          };
+    final outputFormatStrategy = dsdConvertedToPcm
+        ? 'DSD to PCM'
+        : !isDirectUsbPath
+        ? managedFormatStrategy
         : usbBitPerfectSelected
         ? 'Bit-perfect'
         : switch (usbFormatPlan?.strategy) {
@@ -4422,7 +4553,7 @@ class PlayerService {
     final formatFallbackReason = formatFallbackReasons.isEmpty
         ? null
         : formatFallbackReasons.join('; ');
-    final verificationReason = usbIdle
+    final baseVerificationReason = usbIdle
         ? 'USB stream released while paused'
         : directUsbTransportInterrupted
         ? directUsbLastError ?? 'USB transport interrupted or unverified'
@@ -4436,8 +4567,18 @@ class PlayerService {
                             ? 'Direct USB verification failed'
                             : null)
                   : null);
+    final verificationReason = dsdConvertedToPcm
+        ? (baseVerificationReason == null ||
+                  !baseVerificationReason.toLowerCase().contains('dsd')
+              ? '${baseVerificationReason ?? 'DSD output'}; DSD to PCM conversion is not bit-perfect'
+              : baseVerificationReason)
+        : dsdIsProcessed
+        ? '${baseVerificationReason ?? 'DSD output'}; DSD delivery is not confirmed as native or DoP'
+        : baseVerificationReason;
     final outputStrategyLabel = !usesRustDiagnostics
         ? 'Android shared'
+        : dsdConvertedToPcm
+        ? 'DSD to PCM'
         : switch (outputStrategy) {
             'dap_native' => 'DAP native',
             'dsd_native' => 'DSD native',
@@ -4450,21 +4591,29 @@ class PlayerService {
             'resampled_fallback' => 'Resampled fallback',
             _ => 'Adaptive',
           };
+    final dsdTransportLabel = dsdTransport == null
+        ? null
+        : dsdTransport == 'usb-dop-24-bit' || dsdTransport == 'usb-dop-32-bit'
+        ? 'USB DoP ($dsdTransport)'
+        : dsdTransport;
     final backendDescription = !usesRustDiagnostics
         ? 'Standard (just_audio)'
+        : dsdConvertedToPcm
+        ? 'Rust engine via DSD-to-PCM conversion${dsdTransportLabel == null ? '' : ' ($dsdTransportLabel)'}'
         : switch (outputStrategy) {
             'usb_dsd_native' => 'Rust engine via USB direct native DSD',
             'usb_direct' => 'Rust engine via libusb direct USB',
             'usb_idle' => 'USB DAC claimed, stream closed',
-            'dsd_native' when passthroughAllowed =>
-              'Rust engine via ENCODING_DSD AudioTrack (native DSD)',
-            'dsd_native' => 'Rust engine via ENCODING_DSD AudioTrack',
+            'dsd_native' when effectiveBitPerfect =>
+              'Rust engine via ${dsdTransportLabel ?? 'ENCODING_DSD AudioTrack'} (native DSD, verified)',
+            'dsd_native' =>
+              'Rust engine via ${dsdTransportLabel ?? 'native DSD backend'}',
             'dsd_dop' when directUsbActive =>
               'Rust engine via libusb direct USB DoP',
-            'dsd_dop' when passthroughAllowed =>
+            'dsd_dop' when effectiveBitPerfect =>
               'Rust engine via DoP over PCM carrier (verified)',
             'dsd_dop' => 'Rust engine via DoP over PCM carrier',
-            'dap_native' when passthroughAllowed =>
+            'dap_native' when effectiveBitPerfect =>
               outputSignature?.startsWith('android-direct:') == true
                   ? 'Rust engine via AudioTrack DIRECT PCM (mixer bypass, verified)'
                   : outputSignature?.startsWith('android-alsa:') == true
@@ -4489,6 +4638,8 @@ class PlayerService {
         ? (androidManagedUsbRoute
               ? 'Android shared (USB route)'
               : 'Android shared')
+        : dsdConvertedToPcm
+        ? 'DSD to PCM conversion (processed)'
         : switch (outputStrategy) {
             'usb_idle' => 'USB paused (stream closed)',
             'usb_dsd_native' when effectiveBitPerfect =>
@@ -4499,16 +4650,16 @@ class PlayerService {
             'usb_direct' when effectiveBitPerfect =>
               'USB direct (clock/payload checked)',
             'usb_direct' => 'USB direct',
-            'dsd_native' when passthroughAllowed => 'Verified DSD native',
+            'dsd_native' when effectiveBitPerfect => 'Verified DSD native',
             'dsd_native' => 'DSD native',
             'dsd_dop' when directUsbActive && effectiveBitPerfect =>
               'USB DoP (clock/framing checked)',
             'dsd_dop' when directUsbActive => 'USB DoP (checks pending)',
-            'dsd_dop' when passthroughAllowed => 'Verified DSD DoP',
+            'dsd_dop' when effectiveBitPerfect => 'Verified DSD DoP',
             'dsd_dop' => 'DSD DoP',
-            'dap_native' when passthroughAllowed => 'Verified DAP native',
+            'dap_native' when effectiveBitPerfect => 'Verified DAP native',
             'dap_native' => 'DAP native',
-            'mixer_bit_perfect' when passthroughAllowed => 'Mixer bit-perfect',
+            'mixer_bit_perfect' when effectiveBitPerfect => 'Mixer bit-perfect',
             'mixer_matched' => 'Android matched',
             'resampled_fallback' when androidManagedUsbRoute =>
               'Android (resampled)',
@@ -4733,7 +4884,7 @@ class PlayerService {
       directUsbRegistered: usesRustDiagnostics && directUsbRegistered,
       usbInterfaceClaimed: usesRustDiagnostics && usbInterfaceClaimed,
       usbStreamStable: usesRustDiagnostics && usbStreamStable,
-      trackSampleRate: trackFormat?.sampleRate,
+      trackSampleRate: sourceSampleRate,
       requestedOutputSampleRate: requestedOutputSampleRate,
       reportedOutputSampleRate: reportedOutputSampleRate,
       resamplerActive: resamplerActive,
@@ -4745,6 +4896,8 @@ class PlayerService {
       urbTransport: urbTransport,
       dsdEffectiveMode: dsdEffectiveMode,
       dsdTransport: dsdTransport,
+      dsdRequestedMode: dsdRequestedMode,
+      dsdFallbackReason: dsdFallbackReason,
       hardwareVolumeError: usesRustDiagnostics && directUsbRegistered
           ? _stringValue(directUsbState?['hardware_volume_error'])
           : null,
@@ -4761,28 +4914,31 @@ class PlayerService {
       sourceToWireIdentity: usesRustDiagnostics
           ? directUsbSourceToWireIdentity ?? 'not_measured'
           : null,
-      sourceBitDepth: trackFormat?.bitDepth,
-      sourceChannels: trackFormat?.channels,
-      requestedOutputBitDepth:
-          usbFormatPlan?.requestedFormat.bitDepth ??
-          directUsbRequestedBitDepth ??
-          trackFormat?.bitDepth,
-      requestedOutputChannels:
-          usbFormatPlan?.requestedFormat.channels ??
-          directUsbRequestedChannels ??
-          trackFormat?.channels,
-      negotiatedOutputSampleRate:
-          directUsbConfiguredSampleRate ??
-          usbFormatPlan?.outputFormat.sampleRate ??
-          reportedOutputSampleRate,
-      negotiatedOutputBitDepth:
-          directUsbConfiguredBitDepth ??
-          usbFormatPlan?.outputFormat.bitDepth ??
-          _uac2Service.currentDeviceStatus?.currentFormat?.bitDepth,
-      negotiatedOutputChannels:
-          directUsbConfiguredChannels ??
-          usbFormatPlan?.outputFormat.channels ??
-          _uac2Service.currentDeviceStatus?.currentFormat?.channels,
+      sourceBitDepth: sourceBitDepth,
+      sourceChannels: sourceChannels,
+      requestedOutputBitDepth: isDirectUsbPath
+          ? (usbFormatPlan?.requestedFormat.bitDepth ??
+                directUsbRequestedBitDepth)
+          : null,
+      requestedOutputChannels: isDirectUsbPath
+          ? (usbFormatPlan?.requestedFormat.channels ??
+                directUsbRequestedChannels)
+          : null,
+      negotiatedOutputSampleRate: isDirectUsbPath
+          ? (directUsbConfiguredSampleRate ??
+                usbFormatPlan?.outputFormat.sampleRate ??
+                reportedOutputSampleRate)
+          : reportedOutputSampleRate,
+      negotiatedOutputBitDepth: isDirectUsbPath
+          ? (directUsbConfiguredBitDepth ??
+                usbFormatPlan?.outputFormat.bitDepth ??
+                _uac2Service.currentDeviceStatus?.currentFormat?.bitDepth)
+          : null,
+      negotiatedOutputChannels: isDirectUsbPath
+          ? (directUsbConfiguredChannels ??
+                usbFormatPlan?.outputFormat.channels ??
+                _uac2Service.currentDeviceStatus?.currentFormat?.channels)
+          : null,
       outputFormatStrategy: outputFormatStrategy,
       formatFallbackReason: formatFallbackReason,
       outputFormatPinned: outputFormatPinned,
@@ -4862,7 +5018,12 @@ class PlayerService {
       'driftMs=${driftMsFromTarget ?? -999}, '
       'resampler=$resamplerActive, passthrough=$passthroughAllowed, '
       'formatStrategy=$outputFormatStrategy, pinned=$outputFormatPinned, '
-      'sourceRate=${trackFormat?.sampleRate ?? -1}, sourceDepth=${trackFormat?.bitDepth ?? -1}, '
+      'audioApi=${activeAudioApi ?? 'none'}, '
+      'playbackId=${activeSourcePlaybackId ?? -1}, '
+      'activeSourceOutputRate=${activeSourceOutputSampleRate ?? -1}, '
+      'sourceResampled=$activeSourceResampled, sourceRemixed=$activeSourceRemixed, '
+      'dsdConvertedToPcm=$dsdConvertedToPcm, '
+      'sourceRate=${sourceSampleRate ?? -1}, sourceDepth=${sourceBitDepth ?? -1}, '
       'requestedDepth=${usbFormatPlan?.requestedFormat.bitDepth ?? directUsbRequestedBitDepth}, '
       'nativeRequestedRate=$directUsbRequestedSampleRate, nativeRequestedDepth=$directUsbRequestedBitDepth, '
       'negotiatedRate=${directUsbConfiguredSampleRate ?? reportedOutputSampleRate}, '
@@ -4874,7 +5035,9 @@ class PlayerService {
       'lastError=${directUsbLastError ?? 'none'}, '
       'fallback=${_sessionManager.fallbackReason ?? 'none'}, '
       'dsdMode=${dsdEffectiveMode ?? 'none'}, '
+      'dsdRequested=${dsdRequestedMode ?? 'none'}, '
       'dsdTransport=${dsdTransport ?? 'none'}, '
+      'dsdFallback=${dsdFallbackReason ?? 'none'}, '
       'btTransportHint=${btTransportHint ?? 'n/a'}, '
       'volumeMode=${_uac2Service.currentDeviceStatus?.volumeMode.name ?? 'unknown'}, '
       'hardwareVolume=${directUsbState?['hardware_volume_normalized'] ?? 'unknown'}, '

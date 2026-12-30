@@ -59,6 +59,7 @@ abstract final class AudioPathSummaryResolver {
     final rateResolution = _resolveOutputRate(
       song: song,
       reportedRate: reportedRate,
+      diagnostics: diagnostics,
     );
 
     return AudioPathSummary(
@@ -197,6 +198,7 @@ abstract final class AudioPathSummaryResolver {
   static ({int? displayRate, bool matchesSource}) _resolveOutputRate({
     required Song song,
     required int? reportedRate,
+    required AudioOutputDiagnostics diagnostics,
   }) {
     if (reportedRate == null) {
       return (displayRate: null, matchesSource: false);
@@ -207,15 +209,36 @@ abstract final class AudioPathSummaryResolver {
     }
 
     if (song.isDsd) {
-      if (reportedRate == sourceRate) {
-        return (displayRate: reportedRate, matchesSource: true);
+      // Never infer a DSD bit rate from arithmetic alone: 176.4 kHz PCM
+      // decimation is numerically the same as a DSD64 DoP carrier. Only the
+      // engine's delivered mode and transport can say what the rate means.
+      if (diagnostics.dsdTransport == 'usb-pcm-folddown') {
+        return (displayRate: reportedRate, matchesSource: false);
       }
-      if (reportedRate * 8 == sourceRate ||
-          reportedRate * 16 == sourceRate ||
-          reportedRate * 32 == sourceRate) {
-        return (displayRate: sourceRate, matchesSource: true);
+      switch (diagnostics.dsdEffectiveMode) {
+        case 'native':
+          if (reportedRate == sourceRate) {
+            return (displayRate: reportedRate, matchesSource: true);
+          }
+          if (reportedRate * 8 == sourceRate ||
+              reportedRate * 16 == sourceRate ||
+              reportedRate * 32 == sourceRate) {
+            return (displayRate: sourceRate, matchesSource: true);
+          }
+          return (displayRate: reportedRate, matchesSource: false);
+        case 'dop':
+          // The DAC clock carries the DoP carrier, not the DSD bit rate.
+          // Keep the actual carrier visible and only mark it as expected
+          // when it really is this source's carrier rate.
+          return (
+            displayRate: reportedRate,
+            matchesSource: reportedRate * 16 == sourceRate,
+          );
+        case 'pcm':
+          return (displayRate: reportedRate, matchesSource: false);
+        default:
+          return (displayRate: reportedRate, matchesSource: false);
       }
-      return (displayRate: reportedRate, matchesSource: false);
     }
 
     return (
