@@ -181,7 +181,7 @@ void main() {
       );
       expect(dop.processing, AudioPathProcessingState.dsdDop);
       expect(dop.explanation, AudioPathExplanation.dsdDop);
-      expect(dop.displayOutputSampleRate, 2822400);
+      expect(dop.displayOutputSampleRate, 176400);
       expect(dop.outputRateMatchesSource, isTrue);
 
       final pcm = AudioPathSummaryResolver.resolve(
@@ -194,6 +194,10 @@ void main() {
       );
       expect(pcm.processing, AudioPathProcessingState.dsdToPcm);
       expect(pcm.explanation, AudioPathExplanation.dsdToPcm);
+      // 176.4 kHz PCM decimation of DSD64 is numerically a DoP carrier, but
+      // must never be normalized to 2.82 MHz or marked as matching source.
+      expect(pcm.displayOutputSampleRate, 176400);
+      expect(pcm.outputRateMatchesSource, isFalse);
 
       final foldDown = AudioPathSummaryResolver.resolve(
         song: _dsdSong,
@@ -204,7 +208,57 @@ void main() {
         ),
       );
       expect(foldDown.processing, AudioPathProcessingState.dsdToPcm);
+      expect(foldDown.displayOutputSampleRate, 176400);
+      expect(foldDown.outputRateMatchesSource, isFalse);
     });
+
+    test(
+      'native DSD normalizes divided wire clocks, unknown mode does not',
+      () {
+        final byteRate = AudioPathSummaryResolver.resolve(
+          song: _dsdSong,
+          diagnostics: _diagnostics(
+            requestedRate: 352800,
+            reportedRate: 352800,
+            dsdEffectiveMode: 'native',
+          ),
+        );
+        expect(byteRate.displayOutputSampleRate, 2822400);
+        expect(byteRate.outputRateMatchesSource, isTrue);
+
+        final wireClock = AudioPathSummaryResolver.resolve(
+          song: _dsdSong,
+          diagnostics: _diagnostics(
+            requestedRate: 88200,
+            reportedRate: 88200,
+            dsdEffectiveMode: 'native',
+          ),
+        );
+        expect(wireClock.displayOutputSampleRate, 2822400);
+        expect(wireClock.outputRateMatchesSource, isTrue);
+
+        final unknown = AudioPathSummaryResolver.resolve(
+          song: _dsdSong,
+          diagnostics: _diagnostics(
+            requestedRate: 176400,
+            reportedRate: 176400,
+          ),
+        );
+        expect(unknown.displayOutputSampleRate, 176400);
+        expect(unknown.outputRateMatchesSource, isFalse);
+
+        final unexpectedNative = AudioPathSummaryResolver.resolve(
+          song: _dsdSong,
+          diagnostics: _diagnostics(
+            requestedRate: 48000,
+            reportedRate: 48000,
+            dsdEffectiveMode: 'native',
+          ),
+        );
+        expect(unexpectedNative.displayOutputSampleRate, 48000);
+        expect(unexpectedNative.outputRateMatchesSource, isFalse);
+      },
+    );
 
     test('managed paths claim configuration only', () {
       final summary = AudioPathSummaryResolver.resolve(
