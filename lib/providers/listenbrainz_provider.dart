@@ -1,6 +1,7 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import 'package:flick/core/utils/dev_log.dart';
+import 'package:flick/providers/app_preferences_provider.dart';
 import 'package:flick/services/listenbrainz/listenbrainz_api_client.dart';
 import 'package:flick/services/listenbrainz/listenbrainz_auth_service.dart';
 import 'package:flick/services/listenbrainz/listenbrainz_credentials.dart';
@@ -37,7 +38,13 @@ ListenBrainzScrobbleService listenbrainzScrobbleService(Ref ref) {
 @Riverpod(keepAlive: true)
 ListenBrainzScrobbleQueue listenbrainzScrobbleQueue(Ref ref) {
   final service = ref.watch(listenbrainzScrobbleServiceProvider);
-  return ListenBrainzScrobbleQueue(service: service);
+  final preferences = ref.watch(appPreferencesServiceProvider);
+  return ListenBrainzScrobbleQueue(
+    service: service,
+    canSubmit: () async =>
+        await preferences.getListenBrainzScrobblingEnabled() &&
+        await service.hasActiveSession(),
+  );
 }
 
 /// Watches the current ListenBrainz session (null = not connected).
@@ -53,6 +60,7 @@ class ListenBrainzScrobbleNotifier extends _$ListenBrainzScrobbleNotifier {
   DateTime? _playbackStart;
   ListenBrainzListenEntry? _currentEntry;
   bool _hasScrobbledCurrent = false;
+  bool _trackingTrack = false;
 
   /// Monotonic counter to cancel stale playing-now calls during rapid
   /// track changes (e.g. gapless transitions).
@@ -71,12 +79,16 @@ class ListenBrainzScrobbleNotifier extends _$ListenBrainzScrobbleNotifier {
     final gen = ++_trackGeneration;
     _playbackStart = DateTime.now();
     _hasScrobbledCurrent = false;
+    _trackingTrack = false;
+    _currentEntry = null;
 
     // Validate metadata is not corrupted (mojibake/encoding issues)
     if (!_isValidMetadata(artist) || !_isValidMetadata(track)) {
-      _currentEntry = null;
       return;
     }
+
+    if (!await _canScrobble()) return;
+    if (gen != _trackGeneration) return;
 
     _currentEntry = ListenBrainzListenEntry(
       artistName: artist,
@@ -85,12 +97,16 @@ class ListenBrainzScrobbleNotifier extends _$ListenBrainzScrobbleNotifier {
       listenedAt: _playbackStart!.millisecondsSinceEpoch ~/ 1000,
       durationSeconds: durationSeconds,
     );
-
-    // Skip playing-now if a newer onTrackStarted already fired
-    if (gen != _trackGeneration) return;
+    _trackingTrack = true;
 
     final scrobbler = ref.read(listenbrainzScrobbleServiceProvider);
     await scrobbler.updateNowPlaying(_currentEntry!);
+  }
+
+  Future<bool> _canScrobble() async {
+    final preferences = ref.read(appPreferencesServiceProvider);
+    if (!await preferences.getListenBrainzScrobblingEnabled()) return false;
+    return ref.read(listenbrainzScrobbleServiceProvider).hasActiveSession();
   }
 
   /// Called while playback is in progress. Not used for scrobbling—we only
@@ -132,6 +148,7 @@ class ListenBrainzScrobbleNotifier extends _$ListenBrainzScrobbleNotifier {
       trackDurationSeconds: trackDurationSeconds,
     );
 
+    _trackingTrack = false;
     _currentEntry = null;
     _playbackStart = null;
   }
@@ -144,7 +161,10 @@ class ListenBrainzScrobbleNotifier extends _$ListenBrainzScrobbleNotifier {
     required int listenedSeconds,
     int? trackDurationSeconds,
   }) async {
-    if (_hasScrobbledCurrent) {
+    if (_hasScrobbledCurrent || !_trackingTrack) {
+      return;
+    }
+    if (!await _canScrobble()) {
       return;
     }
 
@@ -155,7 +175,8 @@ class ListenBrainzScrobbleNotifier extends _$ListenBrainzScrobbleNotifier {
     // _currentEntry. This handles the case where player metadata is corrected
     // between track-start and track-end.
     if (fallbackArtist != null && fallbackTrack != null) {
-      final timestamp = DateTime.now()
+      final timestamp =
+          DateTime.now()
               .subtract(Duration(seconds: listenedSeconds))
               .millisecondsSinceEpoch ~/
           1000;
@@ -175,8 +196,8 @@ class ListenBrainzScrobbleNotifier extends _$ListenBrainzScrobbleNotifier {
 
     final durationSeconds =
         (trackDurationSeconds != null && trackDurationSeconds > 0)
-            ? trackDurationSeconds
-            : entry.durationSeconds;
+        ? trackDurationSeconds
+        : entry.durationSeconds;
     if (durationSeconds == null || durationSeconds <= 0) {
       devLog('[ListenBrainz] scrobble skipped: missing or zero duration');
       return;
@@ -190,7 +211,10 @@ class ListenBrainzScrobbleNotifier extends _$ListenBrainzScrobbleNotifier {
     if (!eligible) {
       return;
     }
-    await queue.enqueue(entry);
+    final enqueued = await queue.enqueue(entry);
+    if (!enqueued) {
+      return;
+    }
     _hasScrobbledCurrent = true;
     try {
       await queue.flush();

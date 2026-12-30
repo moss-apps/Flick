@@ -8749,6 +8749,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get usbAudioUac2 => 'USB 音频（UAC2）';
 
   @override
+  String get usbBufferDelay => 'USB 缓冲区延迟';
+
+  @override
+  String usbBufferDelayEstimate(int ms) {
+    return '≈ $ms ms';
+  }
+
+  @override
+  String get usbBufferDelayNote =>
+      'Flick USB 缓冲区中排队的估计音频。不包括 Android 处理、USB 传输和 DAC 延迟。';
+
+  @override
   String get usbDacAutoBitPerfectOffers => 'USB DAC 自动位完美提示已重置。';
 
   @override
@@ -11454,22 +11466,25 @@ class AppLocalizationsZh extends AppLocalizations {
   String get canaryUpdateInstalled => 'nightly 更新已安装。';
 
   @override
-  String get usbPermissionPrompt => 'USB 权限提示';
+  String get reduceVolumeOnStartup => '启动时降低音量';
 
   @override
-  String get usbPermissionPromptSubtitle => '选择 Flick 何时请求访问已连接的 USB DAC。';
+  String get reduceVolumeOnStartupSubtitle =>
+      '当 Flick 在已连接耳机的情况下打开时，将播放音量降低到安全水平。新连接始终会降低音量。';
 
   @override
-  String get usbPromptWhenAppOpen => '当 Flick 打开时';
+  String get scrobbleToLastFm => '记录到 Last.fm';
 
   @override
-  String get usbPromptWhenAppOpenSubtitle =>
-      '在打开 Flick 时请求 USB 访问权限。连接 DAC 不会中断其他应用或启动 Flick。';
+  String get scrobbleToLastFmSubtitle => '仅在已连接且此选项开启时发送播放记录。关闭后会丢弃未发送的记录。';
 
   @override
-  String get usbPromptWhenDacConnected => '当 DAC 连接时';
+  String get scrobbleToListenBrainz => '记录到 ListenBrainz';
 
   @override
-  String get usbPromptWhenDacConnectedSubtitle =>
-      'DAC 连接后立即请求 USB 访问权限，即使 Flick 在后台也是如此。';
+  String get scrobbleToListenBrainzSubtitle =>
+      '仅在已连接且此选项开启时发送收听记录。关闭后会丢弃未发送的记录。';
+
+  @override
+  String get scrobblingPaused => '记录已暂停';
 }

@@ -11640,6 +11640,23 @@
   "@usbAudioUac2": {
     "description": "lib/features/settings/screens/audio_settings_screen.dart:49"
   },
+  "usbBufferDelay": "USBバッファ遅延",
+  "@usbBufferDelay": {
+    "description": "lib/features/player/widgets/bit_perfect_indicator.dart"
+  },
+  "usbBufferDelayEstimate": "≈ {ms} ms",
+  "@usbBufferDelayEstimate": {
+    "description": "lib/features/player/widgets/bit_perfect_indicator.dart",
+    "placeholders": {
+      "ms": {
+        "type": "int"
+      }
+    }
+  },
+  "usbBufferDelayNote": "Flick の USB バッファにキューイングされた音声の推定値です。Android の処理、USB 転送、DAC の遅延は含みません。",
+  "@usbBufferDelayNote": {
+    "description": "lib/features/player/widgets/bit_perfect_indicator.dart"
+  },
   "usbDacAutoBitPerfectOffers": "USB DACの「オート・ビットパーフェクト」機能にはリセット機能があります。",
   "@usbDacAutoBitPerfectOffers": {
     "description": "lib/features/settings/screens/uac2_preferences_screen.dart:522"
@@ -13977,28 +13994,32 @@
   "@canaryUpdateInstalled": {
     "description": "Shown when the package installer reports success."
   },
-  "usbPermissionPrompt": "USB 権限の確認",
-  "@usbPermissionPrompt": {
-    "description": "Title for the USB DAC permission prompt timing setting."
+  "reduceVolumeOnStartup": "起動時に音量を下げる",
+  "@reduceVolumeOnStartup": {
+    "description": "Settings copy for startup volume reduction or scrobble submission."
   },
-  "usbPermissionPromptSubtitle": "接続された USB DAC へのアクセスを Flick が要求するタイミングを選択します。",
-  "@usbPermissionPromptSubtitle": {
-    "description": "Subtitle explaining the USB DAC permission prompt timing setting."
+  "reduceVolumeOnStartupSubtitle": "ヘッドフォンを接続した状態で Flick を起動したとき、再生音量を安全なレベルまで下げます。新しい接続では常に下げます。",
+  "@reduceVolumeOnStartupSubtitle": {
+    "description": "Settings copy for startup volume reduction or scrobble submission."
   },
-  "usbPromptWhenAppOpen": "Flick を開いたとき",
-  "@usbPromptWhenAppOpen": {
-    "description": "USB permission timing option: request access when Flick is opened."
+  "scrobbleToLastFm": "Last.fm にスクロブル",
+  "@scrobbleToLastFm": {
+    "description": "Settings copy for startup volume reduction or scrobble submission."
   },
-  "usbPromptWhenAppOpenSubtitle": "Flick を開いたときに USB アクセスを要求します。DAC を接続しても他のアプリを中断せず、Flick も起動しません。",
-  "@usbPromptWhenAppOpenSubtitle": {
-    "description": "Description of requesting USB access when Flick is opened."
+  "scrobbleToLastFmSubtitle": "接続中かつこの設定がオンの場合のみ再生履歴を送信します。オフにすると未送信分は破棄されます。",
+  "@scrobbleToLastFmSubtitle": {
+    "description": "Settings copy for startup volume reduction or scrobble submission."
   },
-  "usbPromptWhenDacConnected": "DAC が接続されたとき",
-  "@usbPromptWhenDacConnected": {
-    "description": "USB permission timing option: request access when a DAC is connected."
+  "scrobbleToListenBrainz": "ListenBrainz にスクロブル",
+  "@scrobbleToListenBrainz": {
+    "description": "Settings copy for startup volume reduction or scrobble submission."
   },
-  "usbPromptWhenDacConnectedSubtitle": "DAC が接続されたらすぐに USB アクセスを要求します。Flick がバックグラウンドでも同様です。",
-  "@usbPromptWhenDacConnectedSubtitle": {
-    "description": "Description of requesting USB access when a DAC is connected."
+  "scrobbleToListenBrainzSubtitle": "接続中かつこの設定がオンの場合のみ再生履歴を送信します。オフにすると未送信分は破棄されます。",
+  "@scrobbleToListenBrainzSubtitle": {
+    "description": "Settings copy for startup volume reduction or scrobble submission."
+  },
+  "scrobblingPaused": "スクロブルは一時停止中です",
+  "@scrobblingPaused": {
+    "description": "Settings copy for startup volume reduction or scrobble submission."
   }
 }

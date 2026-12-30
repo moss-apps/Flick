@@ -2543,6 +2543,23 @@
   "usbAudioDevices": "Mga USB audio device",
   "usbAudioError": "Error sa USB audio",
   "usbAudioUac2": "USB Audio (UAC2)",
+  "usbBufferDelay": "Pagkaantala ng buffer ng USB",
+  "@usbBufferDelay": {
+    "description": "lib/features/player/widgets/bit_perfect_indicator.dart"
+  },
+  "usbBufferDelayEstimate": "≈ {ms} ms",
+  "@usbBufferDelayEstimate": {
+    "description": "lib/features/player/widgets/bit_perfect_indicator.dart",
+    "placeholders": {
+      "ms": {
+        "type": "int"
+      }
+    }
+  },
+  "usbBufferDelayNote": "Tinatayang audio na nakapila sa buffer ng USB ng Flick. Hindi kasama ang pagproseso ng Android, paglipat ng USB, at latency ng DAC.",
+  "@usbBufferDelayNote": {
+    "description": "lib/features/player/widgets/bit_perfect_indicator.dart"
+  },
   "usbDacAutoBitPerfectOffers": "Na-reset ang mga awtomatikong alok na bit-perfect sa USB DAC.",
   "usbDacsHeadphonesAndReferenceGear": "Mga USB DAC, headphone, at sangguniang kagamitan upang subukan at paghusayin ang kalidad ng pagtugtog.",
   "usbDeviceAccess": "Access sa USB device",
@@ -4058,28 +4075,32 @@
   "@canaryUpdateInstalled": {
     "description": "Shown when the package installer reports success."
   },
-  "usbPermissionPrompt": "Prompt ng pahintulot sa USB",
-  "@usbPermissionPrompt": {
-    "description": "Title for the USB DAC permission prompt timing setting."
+  "reduceVolumeOnStartup": "Bawasan ang volume sa startup",
+  "@reduceVolumeOnStartup": {
+    "description": "Settings copy for startup volume reduction or scrobble submission."
   },
-  "usbPermissionPromptSubtitle": "Piliin kung kailan hihingi ang Flick ng access sa nakakonektang USB DAC.",
-  "@usbPermissionPromptSubtitle": {
-    "description": "Subtitle explaining the USB DAC permission prompt timing setting."
+  "reduceVolumeOnStartupSubtitle": "Bawasan ang playback sa safe na antas kapag bumukas ang Flick na may nakakonektang headphones. Palaging binabawasan ang mga bagong koneksyon.",
+  "@reduceVolumeOnStartupSubtitle": {
+    "description": "Settings copy for startup volume reduction or scrobble submission."
   },
-  "usbPromptWhenAppOpen": "Kapag bukas ang Flick",
-  "@usbPromptWhenAppOpen": {
-    "description": "USB permission timing option: request access when Flick is opened."
+  "scrobbleToLastFm": "Mag-scrobble sa Last.fm",
+  "@scrobbleToLastFm": {
+    "description": "Settings copy for startup volume reduction or scrobble submission."
   },
-  "usbPromptWhenAppOpenSubtitle": "Humingi ng USB access kapag binuksan mo ang Flick. Hindi mapuputol ang ibang app o bubuksan ang Flick kapag nakakonekta ang DAC.",
-  "@usbPromptWhenAppOpenSubtitle": {
-    "description": "Description of requesting USB access when Flick is opened."
+  "scrobbleToLastFmSubtitle": "Magpadala lang ng plays kapag konektado at naka-on ito. Kapag in-off, itatapon ang mga hindi pa naipadalang scrobble.",
+  "@scrobbleToLastFmSubtitle": {
+    "description": "Settings copy for startup volume reduction or scrobble submission."
   },
-  "usbPromptWhenDacConnected": "Kapag nakakonekta ang DAC",
-  "@usbPromptWhenDacConnected": {
-    "description": "USB permission timing option: request access when a DAC is connected."
+  "scrobbleToListenBrainz": "Mag-scrobble sa ListenBrainz",
+  "@scrobbleToListenBrainz": {
+    "description": "Settings copy for startup volume reduction or scrobble submission."
   },
-  "usbPromptWhenDacConnectedSubtitle": "Humingi ng USB access agad kapag nakakonekta ang DAC, kahit nasa background ang Flick.",
-  "@usbPromptWhenDacConnectedSubtitle": {
-    "description": "Description of requesting USB access when a DAC is connected."
+  "scrobbleToListenBrainzSubtitle": "Magpadala lang ng listens kapag konektado at naka-on ito. Kapag in-off, itatapon ang mga hindi pa naipadalang listen.",
+  "@scrobbleToListenBrainzSubtitle": {
+    "description": "Settings copy for startup volume reduction or scrobble submission."
+  },
+  "scrobblingPaused": "Naka-pause ang scrobbling",
+  "@scrobblingPaused": {
+    "description": "Settings copy for startup volume reduction or scrobble submission."
   }
 }

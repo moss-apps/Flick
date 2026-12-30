@@ -11649,6 +11649,23 @@
   "@usbAudioUac2": {
     "description": "lib/features/settings/screens/audio_settings_screen.dart:49"
   },
+  "usbBufferDelay": "USB buffer delay",
+  "@usbBufferDelay": {
+    "description": "lib/features/player/widgets/bit_perfect_indicator.dart"
+  },
+  "usbBufferDelayEstimate": "≈ {ms} ms",
+  "@usbBufferDelayEstimate": {
+    "description": "lib/features/player/widgets/bit_perfect_indicator.dart",
+    "placeholders": {
+      "ms": {
+        "type": "int"
+      }
+    }
+  },
+  "usbBufferDelayNote": "Estimated audio queued in Flick's USB buffer. Excludes Android processing, USB transfer and DAC latency.",
+  "@usbBufferDelayNote": {
+    "description": "lib/features/player/widgets/bit_perfect_indicator.dart"
+  },
   "usbDacAutoBitPerfectOffers": "USB DAC auto bit-perfect offers reset.",
   "@usbDacAutoBitPerfectOffers": {
     "description": "lib/features/settings/screens/uac2_preferences_screen.dart:522"
@@ -13969,28 +13986,32 @@
   "@canaryUpdateInstalled": {
     "description": "Shown when the package installer reports success."
   },
-  "usbPermissionPrompt": "USB permission prompt",
-  "@usbPermissionPrompt": {
-    "description": "Title for the USB DAC permission prompt timing setting."
+  "reduceVolumeOnStartup": "Reduce volume on startup",
+  "@reduceVolumeOnStartup": {
+    "description": "Settings copy for startup volume reduction or scrobble submission."
   },
-  "usbPermissionPromptSubtitle": "Choose when Flick requests access to a connected USB DAC.",
-  "@usbPermissionPromptSubtitle": {
-    "description": "Subtitle explaining the USB DAC permission prompt timing setting."
+  "reduceVolumeOnStartupSubtitle": "Lower playback to a safe level when Flick opens with headphones connected. New connections are always lowered.",
+  "@reduceVolumeOnStartupSubtitle": {
+    "description": "Settings copy for startup volume reduction or scrobble submission."
   },
-  "usbPromptWhenAppOpen": "When Flick is open",
-  "@usbPromptWhenAppOpen": {
-    "description": "USB permission timing option: request access when Flick is opened."
+  "scrobbleToLastFm": "Scrobble to Last.fm",
+  "@scrobbleToLastFm": {
+    "description": "Settings copy for startup volume reduction or scrobble submission."
   },
-  "usbPromptWhenAppOpenSubtitle": "Ask for USB access when you open Flick. Connecting a DAC won't interrupt other apps or launch Flick.",
-  "@usbPromptWhenAppOpenSubtitle": {
-    "description": "Description of requesting USB access when Flick is opened."
+  "scrobbleToLastFmSubtitle": "Only send plays while connected and this is on. Turning it off discards unsent scrobbles.",
+  "@scrobbleToLastFmSubtitle": {
+    "description": "Settings copy for startup volume reduction or scrobble submission."
   },
-  "usbPromptWhenDacConnected": "When DAC is connected",
-  "@usbPromptWhenDacConnected": {
-    "description": "USB permission timing option: request access when a DAC is connected."
+  "scrobbleToListenBrainz": "Scrobble to ListenBrainz",
+  "@scrobbleToListenBrainz": {
+    "description": "Settings copy for startup volume reduction or scrobble submission."
   },
-  "usbPromptWhenDacConnectedSubtitle": "Ask for USB access as soon as a DAC is connected, including while Flick is in the background.",
-  "@usbPromptWhenDacConnectedSubtitle": {
-    "description": "Description of requesting USB access when a DAC is connected."
+  "scrobbleToListenBrainzSubtitle": "Only send listens while connected and this is on. Turning it off discards unsent listens.",
+  "@scrobbleToListenBrainzSubtitle": {
+    "description": "Settings copy for startup volume reduction or scrobble submission."
+  },
+  "scrobblingPaused": "Scrobbling is paused",
+  "@scrobblingPaused": {
+    "description": "Settings copy for startup volume reduction or scrobble submission."
   }
 }

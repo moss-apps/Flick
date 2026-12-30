@@ -7,7 +7,9 @@ import 'package:flick/core/constants/app_constants.dart';
 import 'package:flick/core/theme/adaptive_color_provider.dart';
 import 'package:flick/core/theme/app_colors.dart';
 import 'package:flick/core/utils/responsive.dart';
+import 'package:flick/providers/app_preferences_provider.dart';
 import 'package:flick/providers/listenbrainz_provider.dart';
+import 'package:flick/features/settings/widgets/settings_widgets.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:flick/widgets/common/brand_icon.dart';
 import 'package:flick/widgets/common/glass_bottom_sheet.dart';
@@ -28,9 +30,7 @@ class _ListenBrainzSettingsTileState
     final auth = ref.read(listenbrainzAuthServiceProvider);
     final existing = await auth.getSession();
 
-    final tokenController = TextEditingController(
-      text: existing?.token ?? '',
-    );
+    final tokenController = TextEditingController(text: existing?.token ?? '');
 
     if (!mounted) return;
 
@@ -155,9 +155,9 @@ class _ListenBrainzSettingsTileState
                             side: BorderSide(
                               color: context.flickOutlineColor(
                                 context.adaptiveTextTertiary.withValues(
-                                alpha: 0.3,
+                                  alpha: 0.3,
+                                ),
                               ),
-                            ),
                             ),
                             foregroundColor: context.adaptiveTextPrimary,
                             shape: RoundedRectangleBorder(
@@ -210,7 +210,80 @@ class _ListenBrainzSettingsTileState
 
     final auth = ref.read(listenbrainzAuthServiceProvider);
     await auth.disconnect();
+    await ref.read(listenbrainzScrobbleQueueProvider).clear();
     ref.invalidate(listenbrainzSessionProvider);
+  }
+
+  Future<void> _setScrobblingEnabled(WidgetRef ref, bool value) async {
+    await ref
+        .read(appPreferencesProvider.notifier)
+        .setListenBrainzScrobblingEnabled(value);
+    if (!value) {
+      await ref.read(listenbrainzScrobbleQueueProvider).clear();
+    }
+  }
+
+  Widget _buildScrobblingSwitch() {
+    return Consumer(
+      builder: (context, ref, _) {
+        final enabled = ref.watch(
+          appPreferencesProvider.select((p) => p.listenBrainzScrobblingEnabled),
+        );
+        return Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(AppConstants.radiusMd),
+            onTap: () => _setScrobblingEnabled(ref, !enabled),
+            child: Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: AppColors.glassBackgroundStrong,
+                borderRadius: BorderRadius.circular(AppConstants.radiusMd),
+                border: Border.all(
+                  color: context.flickOutlineColor(
+                    context.adaptiveTextTertiary.withValues(alpha: 0.1),
+                  ),
+                ),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.sync, color: Color(0xFF353070), size: 20),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          l10n.scrobbleToListenBrainz,
+                          style: Theme.of(context).textTheme.bodyLarge
+                              ?.copyWith(
+                                color: context.adaptiveTextPrimary,
+                                fontWeight: FontWeight.w600,
+                              ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          l10n.scrobbleToListenBrainzSubtitle,
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: context.adaptiveTextSecondary),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  IgnorePointer(
+                    child: CustomSwitch(
+                      value: enabled,
+                      onChanged: (v) => _setScrobblingEnabled(ref, v),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
   }
 
   Future<void> _showConnectedBottomSheet(String username) async {
@@ -262,11 +335,23 @@ class _ListenBrainzSettingsTileState
                           ),
                         ),
                         const SizedBox(height: 2),
-                        Text(
-                          l10n.yourMusicIsBeingSubmitted,
-                          style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
-                            color: context.adaptiveTextSecondary,
-                          ),
+                        Consumer(
+                          builder: (context, ref, _) {
+                            final enabled = ref.watch(
+                              appPreferencesProvider.select(
+                                (p) => p.listenBrainzScrobblingEnabled,
+                              ),
+                            );
+                            return Text(
+                              enabled
+                                  ? l10n.yourMusicIsBeingSubmitted
+                                  : l10n.scrobblingPaused,
+                              style: Theme.of(ctx).textTheme.bodySmall
+                                  ?.copyWith(
+                                    color: context.adaptiveTextSecondary,
+                                  ),
+                            );
+                          },
                         ),
                       ],
                     ),
@@ -297,9 +382,9 @@ class _ListenBrainzSettingsTileState
                         Container(
                           padding: const EdgeInsets.all(8),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF353070).withValues(
-                              alpha: 0.15,
-                            ),
+                            color: const Color(
+                              0xFF353070,
+                            ).withValues(alpha: 0.15),
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: const Icon(
@@ -335,6 +420,8 @@ class _ListenBrainzSettingsTileState
                       ],
                     ),
                   ),
+                  const SizedBox(height: 12),
+                  _buildScrobblingSwitch(),
                   const SizedBox(height: 16),
                   SizedBox(
                     width: double.infinity,
@@ -598,7 +685,8 @@ class _TokenInputSheetState extends State<_TokenInputSheet> {
       }
     } catch (e) {
       if (mounted) {
-        final message = e.toString().contains('SocketException') ||
+        final message =
+            e.toString().contains('SocketException') ||
                 e.toString().contains('Failed host lookup')
             ? l10n.noInternetConnectionPleaseCheckYour
             : l10n.couldNotConnectToListenbrainzCheck;
@@ -647,78 +735,75 @@ class _TokenInputSheetState extends State<_TokenInputSheet> {
               ),
             ),
 
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 24),
-                    child: Text(
-                      l10n.copyYourUserTokenFromListenbrainz,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: context.adaptiveTextSecondary,
-                        height: 1.4,
-                      ),
-                    ),
-                  ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: Text(
+                l10n.copyYourUserTokenFromListenbrainz,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: context.adaptiveTextSecondary,
+                  height: 1.4,
+                ),
+              ),
+            ),
 
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 24),
-                    child: InkWell(
-                      onTap: () async {
-                        final uri = Uri.parse('https://listenbrainz.org/settings/');
-                        try {
-                          final launched = await launchUrl(
-                            uri,
-                            mode: LaunchMode.externalApplication,
-                          );
-                          if (!launched && context.mounted) {
-                            ScaffoldMessenger.of(context).showFlickSnackBar(
-                              SnackBar(
-                                content: Text(l10n.couldNotOpenBrowser),
-                                behavior: SnackBarBehavior.floating,
-                              ),
-                            );
-                          }
-                        } catch (e) {
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showFlickSnackBar(
-                              SnackBar(
-                                content: Text(l10n.couldNotOpenLink2(e)),
-                                behavior: SnackBarBehavior.floating,
-                              ),
-                            );
-                          }
-                        }
-                      },
-                      borderRadius: BorderRadius.circular(
-                        AppConstants.radiusSm,
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          vertical: 4,
-                          horizontal: 4,
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: InkWell(
+                onTap: () async {
+                  final uri = Uri.parse('https://listenbrainz.org/settings/');
+                  try {
+                    final launched = await launchUrl(
+                      uri,
+                      mode: LaunchMode.externalApplication,
+                    );
+                    if (!launched && context.mounted) {
+                      ScaffoldMessenger.of(context).showFlickSnackBar(
+                        SnackBar(
+                          content: Text(l10n.couldNotOpenBrowser),
+                          behavior: SnackBarBehavior.floating,
                         ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.open_in_new,
-                              size: 16,
-                              color: Theme.of(context).colorScheme.primary,
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              l10n.openListenbrainzOrgSettings,
-                              style: Theme.of(context).textTheme.bodyMedium
-                                  ?.copyWith(
-                                    color: Theme.of(context).colorScheme.primary,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                            ),
-                          ],
+                      );
+                    }
+                  } catch (e) {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showFlickSnackBar(
+                        SnackBar(
+                          content: Text(l10n.couldNotOpenLink2(e)),
+                          behavior: SnackBarBehavior.floating,
+                        ),
+                      );
+                    }
+                  }
+                },
+                borderRadius: BorderRadius.circular(AppConstants.radiusSm),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 4,
+                    horizontal: 4,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.open_in_new,
+                        size: 16,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        l10n.openListenbrainzOrgSettings,
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: Theme.of(context).colorScheme.primary,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
-                    ),
+                    ],
                   ),
+                ),
+              ),
+            ),
 
-                  const SizedBox(height: 20),
+            const SizedBox(height: 20),
 
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 24),

@@ -1091,6 +1091,21 @@ class _AudioInfoBottomSheetState extends ConsumerState<_AudioInfoBottomSheet> {
       }
     }
 
+    if (BitPerfectIndicator.isDirectUsb(d)) {
+      final fillMs = d?.urbTransport?.bufferFillMs;
+      final reportedFillMs = fillMs != null && fillMs >= 0 ? fillMs : null;
+      rows.add(
+        _buildRow(
+          context,
+          label: l10n.usbBufferDelay,
+          value: reportedFillMs == null
+              ? l10n.signalNotReported
+              : l10n.usbBufferDelayEstimate(reportedFillMs),
+        ),
+      );
+      rows.add(_buildInfoNote(context, l10n.usbBufferDelayNote));
+    }
+
     final verification = d?.verificationReason;
     final fallback = d?.fallbackReason;
     if (verification != null && verification.isNotEmpty) {
@@ -1252,6 +1267,21 @@ class _AudioInfoBottomSheetState extends ConsumerState<_AudioInfoBottomSheet> {
           ),
           if (trailing != null) ...[const SizedBox(width: 4), trailing],
         ],
+      ),
+    );
+  }
+
+  Widget _buildInfoNote(BuildContext context, String text) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 108, bottom: 4),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontFamily: 'GoogleSansFlex',
+          fontSize: 11,
+          height: 1.35,
+          color: context.adaptiveTextSecondary,
+        ),
       ),
     );
   }

@@ -805,4 +805,32 @@ void main() {
       expect(prefs.getBool('album_completeness_badge_enabled'), isFalse);
     },
   );
+
+  test(
+    'startup volume reduction and scrobble switches default on and persist',
+    () async {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      container.read(appPreferencesProvider);
+      await pumpEventQueue();
+      final initial = container.read(appPreferencesProvider);
+      expect(initial.reduceVolumeOnStartup, isTrue);
+      expect(initial.lastFmScrobblingEnabled, isTrue);
+      expect(initial.listenBrainzScrobblingEnabled, isTrue);
+
+      final notifier = container.read(appPreferencesProvider.notifier);
+      await notifier.setReduceVolumeOnStartup(false);
+      await notifier.setLastFmScrobblingEnabled(false);
+      await notifier.setListenBrainzScrobblingEnabled(false);
+
+      final restored = ProviderContainer();
+      addTearDown(restored.dispose);
+      restored.read(appPreferencesProvider);
+      await pumpEventQueue();
+      final prefs = restored.read(appPreferencesProvider);
+      expect(prefs.reduceVolumeOnStartup, isFalse);
+      expect(prefs.lastFmScrobblingEnabled, isFalse);
+      expect(prefs.listenBrainzScrobblingEnabled, isFalse);
+    },
+  );
 }

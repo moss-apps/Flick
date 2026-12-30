@@ -47,6 +47,7 @@ AudioOutputDiagnostics _diagnostics({
   AudioPathManagement? pathManagement,
   String? dsdEffectiveMode,
   String? dsdTransport,
+  UrbTransportInfo? urbTransport,
 }) {
   final mode = direct
       ? AudioEngineType.usbDacExperimental
@@ -93,6 +94,7 @@ AudioOutputDiagnostics _diagnostics({
     sourceToWireIdentity: sourceToWireIdentity,
     dsdEffectiveMode: dsdEffectiveMode,
     dsdTransport: dsdTransport,
+    urbTransport: urbTransport,
   );
 }
 
@@ -587,5 +589,59 @@ void main() {
     );
     expect(find.text(l10n.fallback), findsNothing);
     expect(find.text(l10n.verified), findsNothing);
+  });
+
+  testWidgets('shows queued USB buffer delay estimate on direct USB', (
+    tester,
+  ) async {
+    final player = await _openSheet(
+      tester,
+      diagnostics: _diagnostics(
+        direct: true,
+        verified: true,
+        reportedRate: 96000,
+        urbTransport: const UrbTransportInfo(bufferFillMs: 7),
+      ),
+    );
+
+    expect(
+      _rowChild(l10n.usbBufferDelay, find.text(l10n.usbBufferDelayEstimate(7))),
+      findsOneWidget,
+    );
+    expect(find.text(l10n.usbBufferDelayNote), findsOneWidget);
+
+    player.audioOutputDiagnosticsNotifier.value = _diagnostics(
+      direct: true,
+      verified: true,
+      reportedRate: 96000,
+      urbTransport: const UrbTransportInfo(bufferFillMs: 0),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      _rowChild(l10n.usbBufferDelay, find.text(l10n.usbBufferDelayEstimate(0))),
+      findsOneWidget,
+    );
+
+    player.audioOutputDiagnosticsNotifier.value = _diagnostics(
+      direct: true,
+      verified: true,
+      reportedRate: 96000,
+    );
+    await tester.pumpAndSettle();
+    expect(
+      _rowChild(l10n.usbBufferDelay, find.text(l10n.signalNotReported)),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('USB buffer delay is hidden outside direct USB', (tester) async {
+    final player = await _openSheet(tester);
+    expect(find.text(l10n.usbBufferDelay), findsOneWidget);
+
+    player.audioOutputDiagnosticsNotifier.value = _androidShared;
+    await tester.pumpAndSettle();
+
+    expect(find.text(l10n.usbBufferDelay), findsNothing);
+    expect(find.text(l10n.usbBufferDelayNote), findsNothing);
   });
 }

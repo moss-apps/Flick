@@ -169,6 +169,16 @@ class _ExtendedVolumeSection extends ConsumerWidget {
                   value: prefs.extendedVolumeEnabled,
                   onChanged: (v) => _setEnabled(ref, playerService, v),
                 ),
+                const SettingsDivider(),
+                ToggleSetting(
+                  icon: LucideIcons.shieldCheck,
+                  title: l10n.reduceVolumeOnStartup,
+                  subtitle: l10n.reduceVolumeOnStartupSubtitle,
+                  value: prefs.reduceVolumeOnStartup,
+                  onChanged: (v) => ref
+                      .read(appPreferencesProvider.notifier)
+                      .setReduceVolumeOnStartup(v),
+                ),
               ],
             ),
           ],

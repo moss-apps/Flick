@@ -9539,6 +9539,18 @@ class AppLocalizationsTl extends AppLocalizations {
   String get usbAudioUac2 => 'USB Audio (UAC2)';
 
   @override
+  String get usbBufferDelay => 'Pagkaantala ng buffer ng USB';
+
+  @override
+  String usbBufferDelayEstimate(int ms) {
+    return '≈ $ms ms';
+  }
+
+  @override
+  String get usbBufferDelayNote =>
+      'Tinatayang audio na nakapila sa buffer ng USB ng Flick. Hindi kasama ang pagproseso ng Android, paglipat ng USB, at latency ng DAC.';
+
+  @override
   String get usbDacAutoBitPerfectOffers =>
       'Na-reset ang mga awtomatikong alok na bit-perfect sa USB DAC.';
 
@@ -12462,25 +12474,28 @@ class AppLocalizationsTl extends AppLocalizations {
   String get canaryUpdateInstalled => 'Na-install ang nightly update.';
 
   @override
-  String get usbPermissionPrompt => 'Prompt ng pahintulot sa USB';
+  String get reduceVolumeOnStartup => 'Bawasan ang volume sa startup';
 
   @override
-  String get usbPermissionPromptSubtitle =>
-      'Piliin kung kailan hihingi ang Flick ng access sa nakakonektang USB DAC.';
+  String get reduceVolumeOnStartupSubtitle =>
+      'Bawasan ang playback sa safe na antas kapag bumukas ang Flick na may nakakonektang headphones. Palaging binabawasan ang mga bagong koneksyon.';
 
   @override
-  String get usbPromptWhenAppOpen => 'Kapag bukas ang Flick';
+  String get scrobbleToLastFm => 'Mag-scrobble sa Last.fm';
 
   @override
-  String get usbPromptWhenAppOpenSubtitle =>
-      'Humingi ng USB access kapag binuksan mo ang Flick. Hindi mapuputol ang ibang app o bubuksan ang Flick kapag nakakonekta ang DAC.';
+  String get scrobbleToLastFmSubtitle =>
+      'Magpadala lang ng plays kapag konektado at naka-on ito. Kapag in-off, itatapon ang mga hindi pa naipadalang scrobble.';
 
   @override
-  String get usbPromptWhenDacConnected => 'Kapag nakakonekta ang DAC';
+  String get scrobbleToListenBrainz => 'Mag-scrobble sa ListenBrainz';
 
   @override
-  String get usbPromptWhenDacConnectedSubtitle =>
-      'Humingi ng USB access agad kapag nakakonekta ang DAC, kahit nasa background ang Flick.';
+  String get scrobbleToListenBrainzSubtitle =>
+      'Magpadala lang ng listens kapag konektado at naka-on ito. Kapag in-off, itatapon ang mga hindi pa naipadalang listen.';
+
+  @override
+  String get scrobblingPaused => 'Naka-pause ang scrobbling';
 }
 
 /// The translations for Tagalog, using the Tagalog Baybayin Alibata script (`tl_Tglg`).

@@ -819,6 +819,7 @@ class PlayerService {
   int _physicalOutputGuardInFlightGeneration = 0;
   bool _physicalOutputVolumeSafetyBlocked = false;
   bool _physicalOutputSoftwareVolumeActive = false;
+  bool _physicalOutputStartupPending = false;
 
   final ValueNotifier<VolumeSafetyNotice?> volumeSafetyNoticeNotifier =
       ValueNotifier(null);
@@ -2502,13 +2503,15 @@ class PlayerService {
       }
 
       _playbackManager.publishIdleState(_sessionManager.selectedMode);
+      _physicalOutputStartupPending = true;
       _audioInitialized = true;
       await _refreshAudioOutputDiagnostics(reason: 'audio initialized');
       if (Platform.isAndroid && _reservedAudioOutput == null) {
         final info = await AndroidAudioDeviceService.instance.refresh();
-        await _maybeApplyPhysicalOutputGuard(info, force: true);
+        await _maybeApplyPhysicalOutputGuard(info, force: true, startup: true);
       }
     } finally {
+      _physicalOutputStartupPending = false;
       _audioInitInFlight = null;
     }
   }
@@ -3737,7 +3740,8 @@ class PlayerService {
   Future<void> handlePlaybackDeviceInfoForTesting(
     AndroidPlaybackDeviceInfo info, {
     bool force = false,
-  }) => _maybeApplyPhysicalOutputGuard(info, force: force);
+    bool startup = false,
+  }) => _maybeApplyPhysicalOutputGuard(info, force: force, startup: startup);
 
   /// Stable identity used to show at most one hearing-safety notice per
   /// physical output per app session. USB routes key off the DAC itself so a
@@ -3783,7 +3787,9 @@ class PlayerService {
   Future<void> _maybeApplyPhysicalOutputGuard(
     AndroidPlaybackDeviceInfo info, {
     bool force = false,
+    bool startup = false,
   }) async {
+    final isStartup = startup || _physicalOutputStartupPending;
     if (_reservedAudioOutput != null) return;
     if (!info.hasPhysicalOutput) {
       // AndroidAudioDeviceService emits the [unknown] placeholder when a
@@ -3814,7 +3820,11 @@ class PlayerService {
       // apply its own guard rather than accepting the stale completion.
       if (inFlightGeneration != _physicalOutputGuardGeneration &&
           key == _physicalOutputGuardKey) {
-        await _maybeApplyPhysicalOutputGuard(info, force: force);
+        await _maybeApplyPhysicalOutputGuard(
+          info,
+          force: force,
+          startup: startup,
+        );
       }
       return;
     }
@@ -3825,7 +3835,8 @@ class PlayerService {
     }
     final future = _runPhysicalOutputGuard(
       _physicalOutputGuardGeneration,
-      announce: !force,
+      announce: !force && !isStartup,
+      startup: isStartup,
       deviceKey: _volumeSafetyDeviceKeyForOutput(info),
       deviceLabel: info.physicalOutputLabel ?? info.routeLabel,
     );
@@ -3843,6 +3854,7 @@ class PlayerService {
   Future<void> _runPhysicalOutputGuard(
     int generation, {
     bool announce = false,
+    bool startup = false,
     String? deviceKey,
     String? deviceLabel,
   }) async {
@@ -3851,6 +3863,7 @@ class PlayerService {
       final applied = await _applyPhysicalOutputSafetyVolume(
         generation: generation,
         announce: announce,
+        startup: startup,
         deviceKey: deviceKey,
         deviceLabel: deviceLabel,
       );
@@ -3918,6 +3931,7 @@ class PlayerService {
   Future<bool> _applyPhysicalOutputSafetyVolume({
     int? generation,
     bool announce = false,
+    bool startup = false,
     String? deviceKey,
     String? deviceLabel,
   }) async {
@@ -3930,6 +3944,15 @@ class PlayerService {
         announce: announce && deviceKey != null,
       );
       return true;
+    }
+
+    if (startup && !_isDirectUsbPath) {
+      final reduceOnStartup = await _appPreferencesService
+          .getReduceVolumeOnStartup();
+      if (!reduceOnStartup) {
+        _debugLog('[VolFlow] Physical output startup guard skipped by setting');
+        return true;
+      }
     }
 
     final tier = _determineCurrentTier();

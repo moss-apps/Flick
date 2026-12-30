@@ -15,6 +15,9 @@ class ListenBrainzScrobbleService {
   final ListenBrainzApiClient _client;
   final ListenBrainzAuthService _auth;
 
+  /// Whether a stored session/token exists locally.
+  Future<bool> hasActiveSession() async => (await _auth.getSession()) != null;
+
   /// Returns true if the track meets ListenBrainz listen requirements:
   /// listened to at least half the track or 4 minutes, whichever is lower.
   bool isEligibleToScrobble({
@@ -83,10 +86,9 @@ class ListenBrainzScrobbleService {
         '/1/submit-listens',
         body: {
           'listen_type': isSingle ? 'single' : 'import',
-          'payload':
-              batch
-                  .map((e) => _entryToPayload(e, includeListenedAt: true))
-                  .toList(),
+          'payload': batch
+              .map((e) => _entryToPayload(e, includeListenedAt: true))
+              .toList(),
         },
       );
       devLog('[ListenBrainz] scrobble batch success');

@@ -8,7 +8,9 @@ import 'package:flick/core/constants/app_constants.dart';
 import 'package:flick/core/theme/adaptive_color_provider.dart';
 import 'package:flick/core/theme/app_colors.dart';
 import 'package:flick/core/utils/responsive.dart';
+import 'package:flick/providers/app_preferences_provider.dart';
 import 'package:flick/providers/lastfm_provider.dart';
+import 'package:flick/features/settings/widgets/settings_widgets.dart';
 import 'package:flick/core/utils/dev_log.dart';
 import 'package:flick/widgets/common/brand_icon.dart';
 import 'package:flick/widgets/common/glass_bottom_sheet.dart';
@@ -40,7 +42,9 @@ class _LastFmSettingsTileState extends ConsumerState<LastFmSettingsTile>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    devLog('[LastFm] App lifecycle changed: $state, _awaitingCallback=$_awaitingCallback');
+    devLog(
+      '[LastFm] App lifecycle changed: $state, _awaitingCallback=$_awaitingCallback',
+    );
     if (state == AppLifecycleState.resumed && _awaitingCallback) {
       devLog('[LastFm] App resumed after auth, completing authentication');
       _awaitingCallback = false;
@@ -56,7 +60,7 @@ class _LastFmSettingsTileState extends ConsumerState<LastFmSettingsTile>
     devLog('[LastFm] _startAuth: Checking API credentials');
     final hasCredentials = await auth.hasValidApiCredentials();
     devLog('[LastFm] _startAuth: Has valid credentials: $hasCredentials');
-    
+
     if (!hasCredentials) {
       devLog('[LastFm] _startAuth: Missing credentials, showing error');
       _showError(
@@ -68,8 +72,10 @@ class _LastFmSettingsTileState extends ConsumerState<LastFmSettingsTile>
     try {
       devLog('[LastFm] _startAuth: Calling getTokenAndLaunchAuth');
       await auth.getTokenAndLaunchAuth();
-      devLog('[LastFm] _startAuth: Successfully launched auth, mounted=$mounted');
-      
+      devLog(
+        '[LastFm] _startAuth: Successfully launched auth, mounted=$mounted',
+      );
+
       if (mounted) {
         setState(() => _awaitingCallback = true);
         devLog('[LastFm] _startAuth: Set _awaitingCallback=true');
@@ -79,14 +85,17 @@ class _LastFmSettingsTileState extends ConsumerState<LastFmSettingsTile>
 
       if (mounted) {
         // Provide more specific error message for network issues
-        final errorMessage = e.toString().contains('SocketException') ||
+        final errorMessage =
+            e.toString().contains('SocketException') ||
                 e.toString().contains('Failed host lookup')
             ? l10n.noInternetConnectionPleaseCheckYour
             : l10n.couldNotConnectToLastFm;
-        
+
         _showError(errorMessage);
       } else {
-        devLog('[LastFm] _startAuth: Widget not mounted, skipping error display');
+        devLog(
+          '[LastFm] _startAuth: Widget not mounted, skipping error display',
+        );
       }
     }
   }
@@ -180,7 +189,9 @@ class _LastFmSettingsTileState extends ConsumerState<LastFmSettingsTile>
                         AppConstants.radiusMd,
                       ),
                       border: Border.all(
-                        color: context.flickOutlineColor(context.adaptiveTextTertiary.withValues(alpha: 0.1)),
+                        color: context.flickOutlineColor(
+                          context.adaptiveTextTertiary.withValues(alpha: 0.1),
+                        ),
                       ),
                     ),
                     child: Row(
@@ -274,7 +285,80 @@ class _LastFmSettingsTileState extends ConsumerState<LastFmSettingsTile>
 
     final auth = ref.read(lastFmAuthServiceProvider);
     await auth.disconnect();
+    await ref.read(lastFmScrobbleQueueProvider).clear();
     ref.invalidate(lastFmSessionProvider);
+  }
+
+  Future<void> _setScrobblingEnabled(WidgetRef ref, bool value) async {
+    await ref
+        .read(appPreferencesProvider.notifier)
+        .setLastFmScrobblingEnabled(value);
+    if (!value) {
+      await ref.read(lastFmScrobbleQueueProvider).clear();
+    }
+  }
+
+  Widget _buildScrobblingSwitch() {
+    return Consumer(
+      builder: (context, ref, _) {
+        final enabled = ref.watch(
+          appPreferencesProvider.select((p) => p.lastFmScrobblingEnabled),
+        );
+        return Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(AppConstants.radiusMd),
+            onTap: () => _setScrobblingEnabled(ref, !enabled),
+            child: Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: AppColors.glassBackgroundStrong,
+                borderRadius: BorderRadius.circular(AppConstants.radiusMd),
+                border: Border.all(
+                  color: context.flickOutlineColor(
+                    context.adaptiveTextTertiary.withValues(alpha: 0.1),
+                  ),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.sync, color: const Color(0xFFD51007), size: 20),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          l10n.scrobbleToLastFm,
+                          style: Theme.of(context).textTheme.bodyLarge
+                              ?.copyWith(
+                                color: context.adaptiveTextPrimary,
+                                fontWeight: FontWeight.w600,
+                              ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          l10n.scrobbleToLastFmSubtitle,
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: context.adaptiveTextSecondary),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  IgnorePointer(
+                    child: CustomSwitch(
+                      value: enabled,
+                      onChanged: (v) => _setScrobblingEnabled(ref, v),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
   }
 
   Future<void> _showApiKeyDialog({bool autoConnectAfterSave = false}) async {
@@ -291,7 +375,7 @@ class _LastFmSettingsTileState extends ConsumerState<LastFmSettingsTile>
 
     try {
       await showModalBottomSheet(
-      useRootNavigator: true,
+        useRootNavigator: true,
         context: context,
         isScrollControlled: true,
         backgroundColor: Colors.transparent,
@@ -307,369 +391,405 @@ class _LastFmSettingsTileState extends ConsumerState<LastFmSettingsTile>
                   bottom: MediaQuery.paddingOf(ctx).bottom,
                 ),
                 child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // Handle bar
-                Container(
-                  margin: const EdgeInsets.only(top: 12),
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: context.adaptiveTextTertiary.withValues(alpha: 0.3),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-
-                // Header
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 20, 24, 8),
-                  child: Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFD51007).withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(12),
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // Handle bar
+                    Container(
+                      margin: const EdgeInsets.only(top: 12),
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: context.adaptiveTextTertiary.withValues(
+                          alpha: 0.3,
                         ),
-                        child: const Icon(
-                          Icons.music_note,
-                          color: Color(0xFFD51007),
-                          size: 24,
-                        ),
+                        borderRadius: BorderRadius.circular(2),
                       ),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              l10n.englishForFilipino.lastFmConfiguration,
-                              style: Theme.of(ctx).textTheme.titleLarge
-                                  ?.copyWith(
-                                    color: context.adaptiveTextPrimary,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              l10n.connectToScrobbleYourMusic,
-                              style: Theme.of(ctx).textTheme.bodySmall
-                                  ?.copyWith(
-                                    color: context.adaptiveTextSecondary,
-                                  ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+                    ),
 
-                const Divider(height: 24),
-
-                // Content
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // Info section
-                      Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: AppColors.glassBackgroundStrong,
-                          borderRadius: BorderRadius.circular(
-                            AppConstants.radiusMd,
-                          ),
-                          border: Border.all(
-                            color: context.flickOutlineColor(context.adaptiveTextTertiary.withValues(alpha:
-                              0.1,
-                            )),
-                          ),
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.info_outline,
-                              color: context.adaptiveTextSecondary,
-                              size: 20,
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    l10n.englishForFilipino.getYourApiCredentials,
-                                    style: Theme.of(ctx).textTheme.bodyMedium
-                                        ?.copyWith(
-                                          color: context.adaptiveTextPrimary,
-                                          fontWeight: FontWeight.w500,
-                                        ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  GestureDetector(
-                                    onTap: () {
-                                      launchUrl(
-                                        Uri.parse(
-                                          'https://www.last.fm/api/account/create',
-                                        ),
-                                        mode: LaunchMode.externalApplication,
-                                      );
-                                    },
-                                    child: Text(
-                                      'last.fm/api/account/create',
-                                      style: TextStyle(
-                                        color: context.adaptiveTextPrimary,
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w500,
-                                        decoration: TextDecoration.underline,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            Icon(
-                              Icons.open_in_new,
-                              color: context.adaptiveTextTertiary,
-                              size: 18,
-                            ),
-                          ],
-                        ),
-                      ),
-
-                      const SizedBox(height: 24),
-
-                      // API Key field
-                      Text(
-                        l10n.englishForFilipino.apiKey,
-                        style: Theme.of(ctx).textTheme.labelLarge?.copyWith(
-                          color: context.adaptiveTextPrimary,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      TextField(
-                        controller: apiKeyController,
-                        style: TextStyle(color: context.adaptiveTextPrimary),
-                        decoration: InputDecoration(
-                          hintText: l10n.enterYourApiKey,
-                          hintStyle: TextStyle(
-                            color: context.adaptiveTextTertiary,
-                          ),
-                          filled: true,
-                          fillColor: AppColors.glassBackgroundStrong,
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(
-                              AppConstants.radiusMd,
-                            ),
-                            borderSide: BorderSide.none,
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(
-                              AppConstants.radiusMd,
-                            ),
-                            borderSide: BorderSide(
-                              color: context.flickOutlineColor(context.adaptiveTextTertiary.withValues(alpha:
-                                0.1,
-                              )),
-                            ),
-                          ),
-                          focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(
-                              AppConstants.radiusMd,
-                            ),
-                            borderSide: const BorderSide(
-                              color: Color(0xFFD51007),
-                              width: 2,
-                            ),
-                          ),
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 14,
-                          ),
-                        ),
-                      ),
-
-                      const SizedBox(height: 20),
-
-                      // Shared Secret field
-                      Text(
-                        l10n.englishForFilipino.sharedSecret,
-                        style: Theme.of(ctx).textTheme.labelLarge?.copyWith(
-                          color: context.adaptiveTextPrimary,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      TextField(
-                        controller: sharedSecretController,
-                        obscureText: obscureSecret,
-                        style: TextStyle(color: context.adaptiveTextPrimary),
-                        decoration: InputDecoration(
-                          hintText: l10n.enterYourSharedSecret,
-                          hintStyle: TextStyle(
-                            color: context.adaptiveTextTertiary,
-                          ),
-                          filled: true,
-                          fillColor: AppColors.glassBackgroundStrong,
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(
-                              AppConstants.radiusMd,
-                            ),
-                            borderSide: BorderSide.none,
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(
-                              AppConstants.radiusMd,
-                            ),
-                            borderSide: BorderSide(
-                              color: context.flickOutlineColor(context.adaptiveTextTertiary.withValues(alpha:
-                                0.1,
-                              )),
-                            ),
-                          ),
-                          focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(
-                              AppConstants.radiusMd,
-                            ),
-                            borderSide: const BorderSide(
-                              color: Color(0xFFD51007),
-                              width: 2,
-                            ),
-                          ),
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 14,
-                          ),
-                          suffixIcon: IconButton(
-                            icon: Icon(
-                              obscureSecret
-                                  ? Icons.visibility
-                                  : Icons.visibility_off,
-                              color: context.adaptiveTextSecondary,
-                            ),
-                            onPressed: () {
-                              setState(
-                                () => obscureSecret = !obscureSecret,
-                              );
-                            },
-                          ),
-                        ),
-                      ),
-
-                      const SizedBox(height: 24),
-
-                      // Action buttons
-                      Row(
+                    // Header
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(24, 20, 24, 8),
+                      child: Row(
                         children: [
-                          Expanded(
-                            child: OutlinedButton(
-                              onPressed: () => Navigator.pop(ctx),
-                              style: OutlinedButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 14,
-                                ),
-                                side: BorderSide(
-                                  color: context.adaptiveTextTertiary
-                                      .withValues(alpha: 0.3),
-                                ),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(
-                                    AppConstants.radiusMd,
-                                  ),
-                                ),
-                              ),
-                              child: Text(
-                                l10n.cancel,
-                                style: TextStyle(
-                                  color: context.adaptiveTextSecondary,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
+                          Container(
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(
+                              color: const Color(
+                                0xFFD51007,
+                              ).withValues(alpha: 0.15),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: const Icon(
+                              Icons.music_note,
+                              color: Color(0xFFD51007),
+                              size: 24,
                             ),
                           ),
-                          const SizedBox(width: 12),
+                          const SizedBox(width: 16),
                           Expanded(
-                            flex: 2,
-                            child: ElevatedButton(
-                              onPressed: () async {
-                                devLog('[LastFm] Save & Connect button pressed');
-                                
-                                if (apiKeyController.text.isEmpty ||
-                                    sharedSecretController.text.isEmpty) {
-                                  devLog('[LastFm] Empty credentials provided');
-                                  _showError(
-                                    'Please enter both API key and shared secret',
-                                  );
-                                  return;
-                                }
-                                
-                                devLog('[LastFm] Saving credentials...');
-                                await auth.setApiCredentials(
-                                  apiKeyController.text,
-                                  sharedSecretController.text,
-                                );
-                                devLog('[LastFm] Credentials saved, mounted=$mounted');
-                                
-                                if (mounted) {
-                                  Navigator.pop(ctx);
-                                  devLog('[LastFm] Dialog closed');
-                                  
-                                  _showSuccess(
-                                    l10n.credentialsSavedSuccessfully,
-                                  );
-                                  
-                                  if (autoConnectAfterSave && mounted) {
-                                    devLog('[LastFm] Auto-connect enabled, waiting 300ms...');
-                                    // Small delay to ensure dialog is fully closed
-                                    await Future.delayed(
-                                      const Duration(milliseconds: 300),
-                                    );
-                                    devLog('[LastFm] Delay complete, mounted=$mounted');
-                                    
-                                    if (mounted) {
-                                      devLog('[LastFm] Calling _startAuth()');
-                                      await _startAuth();
-                                    } else {
-                                      devLog('[LastFm] Widget unmounted, skipping auth');
-                                    }
-                                  }
-                                }
-                              },
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFFD51007),
-                                foregroundColor: Colors.white,
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 14,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  l10n.englishForFilipino.lastFmConfiguration,
+                                  style: Theme.of(ctx).textTheme.titleLarge
+                                      ?.copyWith(
+                                        color: context.adaptiveTextPrimary,
+                                        fontWeight: FontWeight.w600,
+                                      ),
                                 ),
-                                elevation: 0,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(
-                                    AppConstants.radiusMd,
-                                  ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  l10n.connectToScrobbleYourMusic,
+                                  style: Theme.of(ctx).textTheme.bodySmall
+                                      ?.copyWith(
+                                        color: context.adaptiveTextSecondary,
+                                      ),
                                 ),
-                              ),
-                              child: Text(
-                                l10n.saveConnect,
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w600,
-                                  fontSize: 15,
-                                ),
-                              ),
+                              ],
                             ),
                           ),
                         ],
                       ),
+                    ),
 
-                      const SizedBox(height: 24),
-                    ],
-                  ),
+                    const Divider(height: 24),
+
+                    // Content
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 24),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // Info section
+                          Container(
+                            padding: const EdgeInsets.all(16),
+                            decoration: BoxDecoration(
+                              color: AppColors.glassBackgroundStrong,
+                              borderRadius: BorderRadius.circular(
+                                AppConstants.radiusMd,
+                              ),
+                              border: Border.all(
+                                color: context.flickOutlineColor(
+                                  context.adaptiveTextTertiary.withValues(
+                                    alpha: 0.1,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.info_outline,
+                                  color: context.adaptiveTextSecondary,
+                                  size: 20,
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        l10n
+                                            .englishForFilipino
+                                            .getYourApiCredentials,
+                                        style: Theme.of(ctx)
+                                            .textTheme
+                                            .bodyMedium
+                                            ?.copyWith(
+                                              color:
+                                                  context.adaptiveTextPrimary,
+                                              fontWeight: FontWeight.w500,
+                                            ),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      GestureDetector(
+                                        onTap: () {
+                                          launchUrl(
+                                            Uri.parse(
+                                              'https://www.last.fm/api/account/create',
+                                            ),
+                                            mode:
+                                                LaunchMode.externalApplication,
+                                          );
+                                        },
+                                        child: Text(
+                                          'last.fm/api/account/create',
+                                          style: TextStyle(
+                                            color: context.adaptiveTextPrimary,
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w500,
+                                            decoration:
+                                                TextDecoration.underline,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                Icon(
+                                  Icons.open_in_new,
+                                  color: context.adaptiveTextTertiary,
+                                  size: 18,
+                                ),
+                              ],
+                            ),
+                          ),
+
+                          const SizedBox(height: 24),
+
+                          // API Key field
+                          Text(
+                            l10n.englishForFilipino.apiKey,
+                            style: Theme.of(ctx).textTheme.labelLarge?.copyWith(
+                              color: context.adaptiveTextPrimary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          TextField(
+                            controller: apiKeyController,
+                            style: TextStyle(
+                              color: context.adaptiveTextPrimary,
+                            ),
+                            decoration: InputDecoration(
+                              hintText: l10n.enterYourApiKey,
+                              hintStyle: TextStyle(
+                                color: context.adaptiveTextTertiary,
+                              ),
+                              filled: true,
+                              fillColor: AppColors.glassBackgroundStrong,
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(
+                                  AppConstants.radiusMd,
+                                ),
+                                borderSide: BorderSide.none,
+                              ),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(
+                                  AppConstants.radiusMd,
+                                ),
+                                borderSide: BorderSide(
+                                  color: context.flickOutlineColor(
+                                    context.adaptiveTextTertiary.withValues(
+                                      alpha: 0.1,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(
+                                  AppConstants.radiusMd,
+                                ),
+                                borderSide: const BorderSide(
+                                  color: Color(0xFFD51007),
+                                  width: 2,
+                                ),
+                              ),
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 14,
+                              ),
+                            ),
+                          ),
+
+                          const SizedBox(height: 20),
+
+                          // Shared Secret field
+                          Text(
+                            l10n.englishForFilipino.sharedSecret,
+                            style: Theme.of(ctx).textTheme.labelLarge?.copyWith(
+                              color: context.adaptiveTextPrimary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          TextField(
+                            controller: sharedSecretController,
+                            obscureText: obscureSecret,
+                            style: TextStyle(
+                              color: context.adaptiveTextPrimary,
+                            ),
+                            decoration: InputDecoration(
+                              hintText: l10n.enterYourSharedSecret,
+                              hintStyle: TextStyle(
+                                color: context.adaptiveTextTertiary,
+                              ),
+                              filled: true,
+                              fillColor: AppColors.glassBackgroundStrong,
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(
+                                  AppConstants.radiusMd,
+                                ),
+                                borderSide: BorderSide.none,
+                              ),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(
+                                  AppConstants.radiusMd,
+                                ),
+                                borderSide: BorderSide(
+                                  color: context.flickOutlineColor(
+                                    context.adaptiveTextTertiary.withValues(
+                                      alpha: 0.1,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(
+                                  AppConstants.radiusMd,
+                                ),
+                                borderSide: const BorderSide(
+                                  color: Color(0xFFD51007),
+                                  width: 2,
+                                ),
+                              ),
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 14,
+                              ),
+                              suffixIcon: IconButton(
+                                icon: Icon(
+                                  obscureSecret
+                                      ? Icons.visibility
+                                      : Icons.visibility_off,
+                                  color: context.adaptiveTextSecondary,
+                                ),
+                                onPressed: () {
+                                  setState(
+                                    () => obscureSecret = !obscureSecret,
+                                  );
+                                },
+                              ),
+                            ),
+                          ),
+
+                          const SizedBox(height: 24),
+
+                          // Action buttons
+                          Row(
+                            children: [
+                              Expanded(
+                                child: OutlinedButton(
+                                  onPressed: () => Navigator.pop(ctx),
+                                  style: OutlinedButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 14,
+                                    ),
+                                    side: BorderSide(
+                                      color: context.adaptiveTextTertiary
+                                          .withValues(alpha: 0.3),
+                                    ),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(
+                                        AppConstants.radiusMd,
+                                      ),
+                                    ),
+                                  ),
+                                  child: Text(
+                                    l10n.cancel,
+                                    style: TextStyle(
+                                      color: context.adaptiveTextSecondary,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                flex: 2,
+                                child: ElevatedButton(
+                                  onPressed: () async {
+                                    devLog(
+                                      '[LastFm] Save & Connect button pressed',
+                                    );
+
+                                    if (apiKeyController.text.isEmpty ||
+                                        sharedSecretController.text.isEmpty) {
+                                      devLog(
+                                        '[LastFm] Empty credentials provided',
+                                      );
+                                      _showError(
+                                        'Please enter both API key and shared secret',
+                                      );
+                                      return;
+                                    }
+
+                                    devLog('[LastFm] Saving credentials...');
+                                    await auth.setApiCredentials(
+                                      apiKeyController.text,
+                                      sharedSecretController.text,
+                                    );
+                                    devLog(
+                                      '[LastFm] Credentials saved, mounted=$mounted',
+                                    );
+
+                                    if (mounted) {
+                                      Navigator.pop(ctx);
+                                      devLog('[LastFm] Dialog closed');
+
+                                      _showSuccess(
+                                        l10n.credentialsSavedSuccessfully,
+                                      );
+
+                                      if (autoConnectAfterSave && mounted) {
+                                        devLog(
+                                          '[LastFm] Auto-connect enabled, waiting 300ms...',
+                                        );
+                                        // Small delay to ensure dialog is fully closed
+                                        await Future.delayed(
+                                          const Duration(milliseconds: 300),
+                                        );
+                                        devLog(
+                                          '[LastFm] Delay complete, mounted=$mounted',
+                                        );
+
+                                        if (mounted) {
+                                          devLog(
+                                            '[LastFm] Calling _startAuth()',
+                                          );
+                                          await _startAuth();
+                                        } else {
+                                          devLog(
+                                            '[LastFm] Widget unmounted, skipping auth',
+                                          );
+                                        }
+                                      }
+                                    }
+                                  },
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: const Color(0xFFD51007),
+                                    foregroundColor: Colors.white,
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 14,
+                                    ),
+                                    elevation: 0,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(
+                                        AppConstants.radiusMd,
+                                      ),
+                                    ),
+                                  ),
+                                  child: Text(
+                                    l10n.saveConnect,
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 15,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+
+                          const SizedBox(height: 24),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
-          ),
+              ),
             );
           },
         ),
@@ -826,11 +946,23 @@ class _LastFmSettingsTileState extends ConsumerState<LastFmSettingsTile>
                           ),
                         ),
                         const SizedBox(height: 2),
-                        Text(
-                          l10n.yourMusicIsBeingScrobbled,
-                          style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
-                            color: context.adaptiveTextSecondary,
-                          ),
+                        Consumer(
+                          builder: (context, ref, _) {
+                            final enabled = ref.watch(
+                              appPreferencesProvider.select(
+                                (p) => p.lastFmScrobblingEnabled,
+                              ),
+                            );
+                            return Text(
+                              enabled
+                                  ? l10n.yourMusicIsBeingScrobbled
+                                  : l10n.scrobblingPaused,
+                              style: Theme.of(ctx).textTheme.bodySmall
+                                  ?.copyWith(
+                                    color: context.adaptiveTextSecondary,
+                                  ),
+                            );
+                          },
                         ),
                       ],
                     ),
@@ -855,7 +987,9 @@ class _LastFmSettingsTileState extends ConsumerState<LastFmSettingsTile>
                         AppConstants.radiusMd,
                       ),
                       border: Border.all(
-                        color: context.flickOutlineColor(context.adaptiveTextTertiary.withValues(alpha: 0.1)),
+                        color: context.flickOutlineColor(
+                          context.adaptiveTextTertiary.withValues(alpha: 0.1),
+                        ),
                       ),
                     ),
                     child: Row(
@@ -863,7 +997,9 @@ class _LastFmSettingsTileState extends ConsumerState<LastFmSettingsTile>
                         Container(
                           padding: const EdgeInsets.all(8),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFD51007).withValues(alpha: 0.15),
+                            color: const Color(
+                              0xFFD51007,
+                            ).withValues(alpha: 0.15),
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: const Icon(
@@ -900,6 +1036,10 @@ class _LastFmSettingsTileState extends ConsumerState<LastFmSettingsTile>
                     ),
                   ),
 
+                  const SizedBox(height: 12),
+
+                  _buildScrobblingSwitch(),
+
                   const SizedBox(height: 16),
 
                   // Action buttons
@@ -915,7 +1055,9 @@ class _LastFmSettingsTileState extends ConsumerState<LastFmSettingsTile>
                       style: OutlinedButton.styleFrom(
                         padding: const EdgeInsets.symmetric(vertical: 14),
                         side: BorderSide(
-                          color: context.flickOutlineColor(context.adaptiveTextTertiary.withValues(alpha: 0.3)),
+                          color: context.flickOutlineColor(
+                            context.adaptiveTextTertiary.withValues(alpha: 0.3),
+                          ),
                         ),
                         foregroundColor: context.adaptiveTextPrimary,
                         shape: RoundedRectangleBorder(

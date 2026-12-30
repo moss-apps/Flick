@@ -9549,6 +9549,18 @@ class AppLocalizationsEs extends AppLocalizations {
   String get usbAudioUac2 => 'Audio USB (UAC2)';
 
   @override
+  String get usbBufferDelay => 'Retraso del búfer USB';
+
+  @override
+  String usbBufferDelayEstimate(int ms) {
+    return '≈ $ms ms';
+  }
+
+  @override
+  String get usbBufferDelayNote =>
+      'Audio estimado en cola en el búfer USB de Flick. Excluye el procesamiento de Android, la transferencia USB y la latencia del DAC.';
+
+  @override
   String get usbDacAutoBitPerfectOffers =>
       'Se restablecieron las ofertas automáticas de modo bit perfecto para DAC USB.';
 
@@ -12475,23 +12487,26 @@ class AppLocalizationsEs extends AppLocalizations {
   String get canaryUpdateInstalled => 'Actualización nightly instalada.';
 
   @override
-  String get usbPermissionPrompt => 'Aviso de permiso USB';
+  String get reduceVolumeOnStartup => 'Reducir el volumen al iniciar';
 
   @override
-  String get usbPermissionPromptSubtitle =>
-      'Elige cuándo Flick solicita acceso a un DAC USB conectado.';
+  String get reduceVolumeOnStartupSubtitle =>
+      'Baja la reproducción a un nivel seguro cuando Flick se abre con auriculares conectados. Las conexiones nuevas siempre se bajan.';
 
   @override
-  String get usbPromptWhenAppOpen => 'Cuando Flick está abierto';
+  String get scrobbleToLastFm => 'Enviar scrobbles a Last.fm';
 
   @override
-  String get usbPromptWhenAppOpenSubtitle =>
-      'Solicita acceso USB al abrir Flick. Conectar un DAC no interrumpirá otras apps ni abrirá Flick.';
+  String get scrobbleToLastFmSubtitle =>
+      'Envía reproducciones solo mientras estés conectado y esta opción esté activada. Desactivarla descarta los scrobbles no enviados.';
 
   @override
-  String get usbPromptWhenDacConnected => 'Cuando se conecta el DAC';
+  String get scrobbleToListenBrainz => 'Enviar scrobbles a ListenBrainz';
 
   @override
-  String get usbPromptWhenDacConnectedSubtitle =>
-      'Solicita acceso USB en cuanto se conecte un DAC, incluso con Flick en segundo plano.';
+  String get scrobbleToListenBrainzSubtitle =>
+      'Envía escuchas solo mientras estés conectado y esta opción esté activada. Desactivarla descarta las escuchas no enviadas.';
+
+  @override
+  String get scrobblingPaused => 'El scrobbling está en pausa';
 }

@@ -69,9 +69,6 @@ Future<void> _runHeadless(ProviderContainer container) async {
 /// offline-download startup side effects.
 Future<void> _ensureCoreStorage() async {
   await _ensureInstallFreshness();
-  // Resolve and persist the USB permission prompt default before any other
-  // preference writes, so existing installs keep the previous behavior.
-  await Uac2PreferencesService().initializeUsbPermissionPromptTimingCache();
   await _ensureRustInitialized();
   await Database.init();
   // Move legacy plaintext network secrets into Keystore-backed storage before
@@ -155,7 +152,6 @@ Future<void> _runUi(ProviderContainer container) async {
 
   await AppLog.instance.initializePersistence();
   await Uac2PreferencesService().initializeDeveloperModeCache();
-  await Uac2PreferencesService().initializeUsbPermissionPromptTimingCache();
   // Follows developer mode and installs the frame-timing callback only while
   // it is enabled, so normal use pays no per-frame collection cost.
   FrameTimingsMonitor.instance.start();

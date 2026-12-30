@@ -2692,6 +2692,23 @@
   "usbAudioDevices": "USB 音频设备",
   "usbAudioError": "USB 音频错误",
   "usbAudioUac2": "USB 音频（UAC2）",
+  "usbBufferDelay": "USB 缓冲区延迟",
+  "@usbBufferDelay": {
+    "description": "lib/features/player/widgets/bit_perfect_indicator.dart"
+  },
+  "usbBufferDelayEstimate": "≈ {ms} ms",
+  "@usbBufferDelayEstimate": {
+    "description": "lib/features/player/widgets/bit_perfect_indicator.dart",
+    "placeholders": {
+      "ms": {
+        "type": "int"
+      }
+    }
+  },
+  "usbBufferDelayNote": "Flick USB 缓冲区中排队的估计音频。不包括 Android 处理、USB 传输和 DAC 延迟。",
+  "@usbBufferDelayNote": {
+    "description": "lib/features/player/widgets/bit_perfect_indicator.dart"
+  },
   "usbDacAutoBitPerfectOffers": "USB DAC 自动位完美提示已重置。",
   "usbDacsHeadphonesAndReferenceGear": "USB DAC、耳机与参考级设备，用于测试并提升播放质量。",
   "usbDeviceAccess": "USB 设备访问",
@@ -4063,28 +4080,32 @@
   "@canaryUpdateInstalled": {
     "description": "Shown when the package installer reports success."
   },
-  "usbPermissionPrompt": "USB 权限提示",
-  "@usbPermissionPrompt": {
-    "description": "Title for the USB DAC permission prompt timing setting."
+  "reduceVolumeOnStartup": "启动时降低音量",
+  "@reduceVolumeOnStartup": {
+    "description": "Settings copy for startup volume reduction or scrobble submission."
   },
-  "usbPermissionPromptSubtitle": "选择 Flick 何时请求访问已连接的 USB DAC。",
-  "@usbPermissionPromptSubtitle": {
-    "description": "Subtitle explaining the USB DAC permission prompt timing setting."
+  "reduceVolumeOnStartupSubtitle": "当 Flick 在已连接耳机的情况下打开时，将播放音量降低到安全水平。新连接始终会降低音量。",
+  "@reduceVolumeOnStartupSubtitle": {
+    "description": "Settings copy for startup volume reduction or scrobble submission."
   },
-  "usbPromptWhenAppOpen": "当 Flick 打开时",
-  "@usbPromptWhenAppOpen": {
-    "description": "USB permission timing option: request access when Flick is opened."
+  "scrobbleToLastFm": "记录到 Last.fm",
+  "@scrobbleToLastFm": {
+    "description": "Settings copy for startup volume reduction or scrobble submission."
   },
-  "usbPromptWhenAppOpenSubtitle": "在打开 Flick 时请求 USB 访问权限。连接 DAC 不会中断其他应用或启动 Flick。",
-  "@usbPromptWhenAppOpenSubtitle": {
-    "description": "Description of requesting USB access when Flick is opened."
+  "scrobbleToLastFmSubtitle": "仅在已连接且此选项开启时发送播放记录。关闭后会丢弃未发送的记录。",
+  "@scrobbleToLastFmSubtitle": {
+    "description": "Settings copy for startup volume reduction or scrobble submission."
   },
-  "usbPromptWhenDacConnected": "当 DAC 连接时",
-  "@usbPromptWhenDacConnected": {
-    "description": "USB permission timing option: request access when a DAC is connected."
+  "scrobbleToListenBrainz": "记录到 ListenBrainz",
+  "@scrobbleToListenBrainz": {
+    "description": "Settings copy for startup volume reduction or scrobble submission."
   },
-  "usbPromptWhenDacConnectedSubtitle": "DAC 连接后立即请求 USB 访问权限，即使 Flick 在后台也是如此。",
-  "@usbPromptWhenDacConnectedSubtitle": {
-    "description": "Description of requesting USB access when a DAC is connected."
+  "scrobbleToListenBrainzSubtitle": "仅在已连接且此选项开启时发送收听记录。关闭后会丢弃未发送的记录。",
+  "@scrobbleToListenBrainzSubtitle": {
+    "description": "Settings copy for startup volume reduction or scrobble submission."
+  },
+  "scrobblingPaused": "记录已暂停",
+  "@scrobblingPaused": {
+    "description": "Settings copy for startup volume reduction or scrobble submission."
   }
 }

@@ -9558,6 +9558,18 @@ class AppLocalizationsFr extends AppLocalizations {
   String get usbAudioUac2 => 'Audio USB (UAC2)';
 
   @override
+  String get usbBufferDelay => 'Délai du tampon USB';
+
+  @override
+  String usbBufferDelayEstimate(int ms) {
+    return '≈ $ms ms';
+  }
+
+  @override
+  String get usbBufferDelayNote =>
+      'Audio estimé mis en file dans le tampon USB de Flick. Exclut le traitement Android, le transfert USB et la latence du DAC.';
+
+  @override
   String get usbDacAutoBitPerfectOffers =>
       'USB DAC offre une réinitialisation automatique bit-perfect.';
 
@@ -12495,23 +12507,26 @@ class AppLocalizationsFr extends AppLocalizations {
   String get canaryUpdateInstalled => 'Mise à jour nightly installée.';
 
   @override
-  String get usbPermissionPrompt => 'Demande d’autorisation USB';
+  String get reduceVolumeOnStartup => 'Réduire le volume au démarrage';
 
   @override
-  String get usbPermissionPromptSubtitle =>
-      'Choisissez quand Flick demande l’accès à un DAC USB connecté.';
+  String get reduceVolumeOnStartupSubtitle =>
+      'Abaisse la lecture à un niveau sûr lorsque Flick s\'ouvre avec un casque connecté. Les nouvelles connexions sont toujours abaissées.';
 
   @override
-  String get usbPromptWhenAppOpen => 'Lorsque Flick est ouvert';
+  String get scrobbleToLastFm => 'Scrobbler sur Last.fm';
 
   @override
-  String get usbPromptWhenAppOpenSubtitle =>
-      'Demandez l’accès USB à l’ouverture de Flick. La connexion d’un DAC n’interrompra pas les autres applications et n’ouvrira pas Flick.';
+  String get scrobbleToLastFmSubtitle =>
+      'N\'envoyer les écoutes que lorsque vous êtes connecté et que cette option est activée. La désactiver supprime les scrobbles non envoyés.';
 
   @override
-  String get usbPromptWhenDacConnected => 'Lorsque le DAC est connecté';
+  String get scrobbleToListenBrainz => 'Scrobbler sur ListenBrainz';
 
   @override
-  String get usbPromptWhenDacConnectedSubtitle =>
-      'Demandez l’accès USB dès qu’un DAC est connecté, même lorsque Flick est en arrière-plan.';
+  String get scrobbleToListenBrainzSubtitle =>
+      'N\'envoyer les écoutes que lorsque vous êtes connecté et que cette option est activée. La désactiver supprime les écoutes non envoyées.';
+
+  @override
+  String get scrobblingPaused => 'Le scrobbling est en pause';
 }

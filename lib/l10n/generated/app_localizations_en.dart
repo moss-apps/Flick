@@ -9443,6 +9443,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get usbAudioUac2 => 'USB Audio (UAC2)';
 
   @override
+  String get usbBufferDelay => 'USB buffer delay';
+
+  @override
+  String usbBufferDelayEstimate(int ms) {
+    return '≈ $ms ms';
+  }
+
+  @override
+  String get usbBufferDelayNote =>
+      'Estimated audio queued in Flick\'s USB buffer. Excludes Android processing, USB transfer and DAC latency.';
+
+  @override
   String get usbDacAutoBitPerfectOffers =>
       'USB DAC auto bit-perfect offers reset.';
 
@@ -12337,23 +12349,26 @@ class AppLocalizationsEn extends AppLocalizations {
   String get canaryUpdateInstalled => 'Nightly update installed.';
 
   @override
-  String get usbPermissionPrompt => 'USB permission prompt';
+  String get reduceVolumeOnStartup => 'Reduce volume on startup';
 
   @override
-  String get usbPermissionPromptSubtitle =>
-      'Choose when Flick requests access to a connected USB DAC.';
+  String get reduceVolumeOnStartupSubtitle =>
+      'Lower playback to a safe level when Flick opens with headphones connected. New connections are always lowered.';
 
   @override
-  String get usbPromptWhenAppOpen => 'When Flick is open';
+  String get scrobbleToLastFm => 'Scrobble to Last.fm';
 
   @override
-  String get usbPromptWhenAppOpenSubtitle =>
-      'Ask for USB access when you open Flick. Connecting a DAC won\'t interrupt other apps or launch Flick.';
+  String get scrobbleToLastFmSubtitle =>
+      'Only send plays while connected and this is on. Turning it off discards unsent scrobbles.';
 
   @override
-  String get usbPromptWhenDacConnected => 'When DAC is connected';
+  String get scrobbleToListenBrainz => 'Scrobble to ListenBrainz';
 
   @override
-  String get usbPromptWhenDacConnectedSubtitle =>
-      'Ask for USB access as soon as a DAC is connected, including while Flick is in the background.';
+  String get scrobbleToListenBrainzSubtitle =>
+      'Only send listens while connected and this is on. Turning it off discards unsent listens.';
+
+  @override
+  String get scrobblingPaused => 'Scrobbling is paused';
 }

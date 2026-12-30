@@ -7,6 +7,7 @@ import 'package:flick/services/lastfm/lastfm_models.dart';
 import 'package:flick/services/lastfm/lastfm_scrobble_queue.dart';
 import 'package:flick/services/lastfm/lastfm_scrobble_service.dart';
 import 'package:flick/core/utils/dev_log.dart';
+import 'package:flick/providers/app_preferences_provider.dart';
 
 part 'lastfm_provider.g.dart';
 
@@ -37,7 +38,13 @@ LastFmScrobbleService lastFmScrobbleService(Ref ref) {
 @Riverpod(keepAlive: true)
 LastFmScrobbleQueue lastFmScrobbleQueue(Ref ref) {
   final service = ref.watch(lastFmScrobbleServiceProvider);
-  return LastFmScrobbleQueue(service: service);
+  final preferences = ref.watch(appPreferencesServiceProvider);
+  return LastFmScrobbleQueue(
+    service: service,
+    canSubmit: () async =>
+        await preferences.getLastFmScrobblingEnabled() &&
+        await service.hasActiveSession(),
+  );
 }
 
 /// Watches the current Last.fm session (null = not connected).
@@ -53,6 +60,7 @@ class LastFmScrobbleNotifier extends _$LastFmScrobbleNotifier {
   DateTime? _playbackStart;
   ScrobbleEntry? _currentEntry;
   bool _hasScrobbledCurrent = false;
+  bool _trackingTrack = false;
 
   /// Monotonic counter to cancel stale now-playing calls during rapid
   /// track changes (e.g. gapless transitions).
@@ -71,12 +79,16 @@ class LastFmScrobbleNotifier extends _$LastFmScrobbleNotifier {
     final gen = ++_trackGeneration;
     _playbackStart = DateTime.now();
     _hasScrobbledCurrent = false;
+    _trackingTrack = false;
+    _currentEntry = null;
 
     // Validate metadata is not corrupted (mojibake/encoding issues)
     if (!_isValidMetadata(artist) || !_isValidMetadata(track)) {
-      _currentEntry = null;
       return;
     }
+
+    if (!await _canScrobble()) return;
+    if (gen != _trackGeneration) return;
 
     _currentEntry = ScrobbleEntry(
       artist: artist,
@@ -86,12 +98,16 @@ class LastFmScrobbleNotifier extends _$LastFmScrobbleNotifier {
       timestamp: _playbackStart!.millisecondsSinceEpoch ~/ 1000,
       durationSeconds: durationSeconds,
     );
-
-    // Skip now-playing if a newer onTrackStarted already fired
-    if (gen != _trackGeneration) return;
+    _trackingTrack = true;
 
     final scrobbler = ref.read(lastFmScrobbleServiceProvider);
     await scrobbler.updateNowPlaying(_currentEntry!);
+  }
+
+  Future<bool> _canScrobble() async {
+    final preferences = ref.read(appPreferencesServiceProvider);
+    if (!await preferences.getLastFmScrobblingEnabled()) return false;
+    return ref.read(lastFmScrobbleServiceProvider).hasActiveSession();
   }
 
   /// Called while playback is in progress. Not used for scrobbling—we only
@@ -133,6 +149,7 @@ class LastFmScrobbleNotifier extends _$LastFmScrobbleNotifier {
       trackDurationSeconds: trackDurationSeconds,
     );
 
+    _trackingTrack = false;
     _currentEntry = null;
     _playbackStart = null;
   }
@@ -145,7 +162,10 @@ class LastFmScrobbleNotifier extends _$LastFmScrobbleNotifier {
     required int listenedSeconds,
     int? trackDurationSeconds,
   }) async {
-    if (_hasScrobbledCurrent) {
+    if (_hasScrobbledCurrent || !_trackingTrack) {
+      return;
+    }
+    if (!await _canScrobble()) {
       return;
     }
 
@@ -192,7 +212,10 @@ class LastFmScrobbleNotifier extends _$LastFmScrobbleNotifier {
     if (!eligible) {
       return;
     }
-    await queue.enqueue(entry);
+    final enqueued = await queue.enqueue(entry);
+    if (!enqueued) {
+      return;
+    }
     _hasScrobbledCurrent = true;
     try {
       await queue.flush();

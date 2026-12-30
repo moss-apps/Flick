@@ -37,7 +37,6 @@ import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.content.ComponentName
 import android.content.pm.PackageManager
 import android.hardware.usb.UsbConstants
 import android.hardware.usb.UsbDevice
@@ -68,6 +67,7 @@ import android.provider.Settings
 import android.util.Log
 import android.view.KeyEvent
 import android.os.PowerManager
+import android.os.SystemClock
 import android.os.storage.StorageManager
 import android.os.storage.StorageVolume
 import androidx.documentfile.provider.DocumentFile
@@ -139,7 +139,10 @@ class MainActivity: FlutterActivity() {
     private var pendingOverlayPermissionResult: MethodChannel.Result? = null
     private var usbPermissionReceiver: BroadcastReceiver? = null
     private var usbHotplugReceiver: BroadcastReceiver? = null
-    private val promptedUsbPermissionDeviceNames = mutableSetOf<String>()
+    private val attemptedUsbPermissionDeviceNames = mutableSetOf<String>()
+    private val usbAttachedAtElapsedMs = mutableMapOf<String, Long>()
+    private val usbPermissionPromptHandler = Handler(Looper.getMainLooper())
+    private var pendingUsbPermissionPromptRunnable: Runnable? = null
     private var uac2DeviceCache: List<Map<String, Any?>>? = null
     private var uac2Channel: MethodChannel? = null
     private var playerChannel: MethodChannel? = null
@@ -149,7 +152,6 @@ class MainActivity: FlutterActivity() {
     private var exclusiveDacModeEnabled = false
     private var directUsbPlaybackActive = false
     private var killIsochronousUsbOnQuit = true
-    private var usbPermissionPromptTiming = UsbPermissionPromptTiming.WHEN_APP_OPEN
     private var isActivityResumed = false
     private var isFlutterUiDisplayed = false
     private var directUsbFocusGain: Int? = null
@@ -202,9 +204,6 @@ class MainActivity: FlutterActivity() {
     private var dlnaRouteProvider: DlnaRouteProvider? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        // Read before super.onCreate so any Dart preference writes cannot race
-        // the default decision on an existing installation.
-        loadUsbPermissionPromptTiming()
         super.onCreate(savedInstanceState)
         handleExternalPlaybackIntent(intent)
         handleUsbAttachIntent(intent)
@@ -216,29 +215,33 @@ class MainActivity: FlutterActivity() {
     override fun onResume() {
         super.onResume()
         isActivityResumed = true
-        maybeRequestUsbPermissionWhenOpen(reason = "activity resumed")
+        maybeRequestPermissionForConnectedUsbAudioDevices(reason = "activity resumed")
     }
 
     override fun onPause() {
         isActivityResumed = false
+        cancelPendingUsbPermissionPrompt()
         super.onPause()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) {
-            maybeRequestUsbPermissionWhenOpen(reason = "window focused")
+            maybeRequestPermissionForConnectedUsbAudioDevices(reason = "window focused")
+        } else {
+            cancelPendingUsbPermissionPrompt()
         }
     }
 
     override fun onFlutterUiDisplayed() {
         super.onFlutterUiDisplayed()
         isFlutterUiDisplayed = true
-        maybeRequestUsbPermissionWhenOpen(reason = "Flutter UI displayed")
+        maybeRequestPermissionForConnectedUsbAudioDevices(reason = "Flutter UI displayed")
     }
 
     override fun onFlutterUiNoLongerDisplayed() {
         isFlutterUiDisplayed = false
+        cancelPendingUsbPermissionPrompt()
         super.onFlutterUiNoLongerDisplayed()
     }
 
@@ -1245,24 +1248,6 @@ class MainActivity: FlutterActivity() {
                     killIsochronousUsbOnQuit = enabled
                     result.success(true)
                 }
-                "setUsbPermissionPromptTiming" -> {
-                    val timing = UsbPermissionPromptTiming.fromPreference(
-                        call.argument<String>("timing"),
-                    )
-                    if (timing == null) {
-                        result.error("INVALID_ARGUMENT", "timing is required", null)
-                    } else {
-                        val changed = usbPermissionPromptTiming != timing
-                        usbPermissionPromptTiming = timing
-                        applyUsbAttachAliasState()
-                        if (changed) {
-                            maybeRequestPermissionForConnectedUsbAudioDevices(
-                                reason = "prompt timing changed",
-                            )
-                        }
-                        result.success(true)
-                    }
-                }
                 "setDeveloperMode" -> {
                     val enabled = call.argument<Boolean>("enabled") ?: false
                     developerMode = enabled
@@ -1607,74 +1592,24 @@ class MainActivity: FlutterActivity() {
         getSharedPreferences("FlutterSharedPreferences", MODE_PRIVATE)
             .getBoolean("flutter.app_router_enabled", false)
 
-    private fun loadUsbPermissionPromptTiming() {
-        try {
-            val prefs = applicationContext.getSharedPreferences(
-                "FlutterSharedPreferences",
-                MODE_PRIVATE,
-            )
-            val stored = prefs.getString(
-                "flutter.uac2_usb_permission_prompt_timing",
-                null,
-            )
-            usbPermissionPromptTiming = UsbPermissionPromptTiming.fromPreference(stored)
-                ?: if (prefs.all.isEmpty()) {
-                    UsbPermissionPromptTiming.WHEN_APP_OPEN
-                } else {
-                    UsbPermissionPromptTiming.ON_CONNECT
-                }
-        } catch (e: Exception) {
-            Log.w("UAC2", "Failed to load USB permission prompt timing: ${e.message}")
-            usbPermissionPromptTiming = UsbPermissionPromptTiming.WHEN_APP_OPEN
+    private fun cancelPendingUsbPermissionPrompt() {
+        pendingUsbPermissionPromptRunnable?.let {
+            usbPermissionPromptHandler.removeCallbacks(it)
         }
-        applyUsbAttachAliasState()
-    }
-
-    private fun applyUsbAttachAliasState() {
-        val enabled = usbPermissionPromptTiming == UsbPermissionPromptTiming.ON_CONNECT
-        try {
-            val component = ComponentName(
-                packageName,
-                "${MainActivity::class.java.name}UsbAttach",
-            )
-            val current = packageManager.getComponentEnabledSetting(component)
-            if (enabled) {
-                if (current != PackageManager.COMPONENT_ENABLED_STATE_ENABLED) {
-                    packageManager.setComponentEnabledSetting(
-                        component,
-                        PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
-                        PackageManager.DONT_KILL_APP,
-                    )
-                }
-            } else if (current == PackageManager.COMPONENT_ENABLED_STATE_ENABLED) {
-                packageManager.setComponentEnabledSetting(
-                    component,
-                    PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
-                    PackageManager.DONT_KILL_APP,
-                )
-            }
-        } catch (e: Exception) {
-            Log.w("UAC2", "Failed to update USB attach component state: ${e.message}")
-        }
+        pendingUsbPermissionPromptRunnable = null
     }
 
     private fun canShowUsbPermissionPrompt(): Boolean {
         if (isFinishing || isDestroyed) return false
         // A resumed activity can still be behind the launcher animation, keyguard,
-        // or another window. Wait for Flick's own window before asking Android.
-        return usbPermissionPromptTiming.canShowPrompt(
+        // or another window. Wait for Flick's own visible window before asking Android.
+        return UsbPermissionPolicy.canPromptInForeground(
             activityResumed = isActivityResumed,
             flutterUiDisplayed = isFlutterUiDisplayed,
             windowFocused = hasWindowFocus(),
         ) {
             getSystemService(PowerManager::class.java)?.isInteractive == true &&
                 getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == false
-        }
-    }
-
-    private fun maybeRequestUsbPermissionWhenOpen(reason: String) {
-        if (usbPermissionPromptTiming == UsbPermissionPromptTiming.WHEN_APP_OPEN) {
-            maybeRequestPermissionForConnectedUsbAudioDevices(reason)
         }
     }
 
@@ -4683,40 +4618,47 @@ class MainActivity: FlutterActivity() {
     }
 
     private fun requestUac2Permission(deviceName: String, result: MethodChannel.Result) {
-        requestUac2PermissionInternal(deviceName, reason = "Flutter request", result = result)
+        // Explicit activation may re-ask after a canceled prompt, but never
+        // stacks a second dialog over an in-flight Android request.
+        cancelPendingUsbPermissionPrompt()
+        requestUac2PermissionInternal(
+            deviceName,
+            reason = "explicit request",
+            force = true,
+            result = result,
+        )
     }
 
     private fun requestUac2PermissionInternal(
         deviceName: String,
         reason: String,
+        force: Boolean = false,
         result: MethodChannel.Result? = null,
         callback: ((Boolean) -> Unit)? = null,
     ) {
         try {
             val usbManager = getSystemService(Context.USB_SERVICE) as? UsbManager
             if (usbManager == null) {
-                promptedUsbPermissionDeviceNames.remove(deviceName)
+                attemptedUsbPermissionDeviceNames.remove(deviceName)
                 result?.error("UAC2_ERROR", "USB service unavailable", null)
                 callback?.invoke(false)
                 return
             }
-            
+
             val device = usbManager.deviceList?.get(deviceName)
             if (device == null) {
-                promptedUsbPermissionDeviceNames.remove(deviceName)
+                attemptedUsbPermissionDeviceNames.remove(deviceName)
                 result?.error("NOT_FOUND", "USB device not found: $deviceName", null)
                 callback?.invoke(false)
                 return
             }
-            
+
             if (usbManager.hasPermission(device)) {
                 result?.success(true)
                 callback?.invoke(true)
                 return
             }
-            
-            // The attach receiver may have opened the same Android prompt
-            // before Flutter requested permission to verify the DAC's serial.
+
             pendingUac2Permission?.let { pending ->
                 if (pending.deviceName == deviceName) {
                     result?.let { pending.results.add(it) }
@@ -4732,6 +4674,20 @@ class MainActivity: FlutterActivity() {
                 result?.error(
                     "PERMISSION_DEFERRED",
                     "USB permission will be requested when Flick is open",
+                    null,
+                )
+                callback?.invoke(false)
+                return
+            }
+            if (!UsbPermissionPolicy.canRequest(
+                    force = force,
+                    alreadyAttempted = deviceName in attemptedUsbPermissionDeviceNames,
+                    foreground = true,
+                )) {
+                // An automatic scan must not reshuffle a prompt the user canceled.
+                result?.error(
+                    "PERMISSION_DENIED",
+                    "USB permission was already requested for this connection",
                     null,
                 )
                 callback?.invoke(false)
@@ -4772,13 +4728,13 @@ class MainActivity: FlutterActivity() {
             } else {
                 registerReceiver(usbPermissionReceiver, IntentFilter(ACTION_USB_PERMISSION))
             }
-            // A Flutter request also counts as an attempt. Losing and regaining
-            // focus while Android asks must not trigger a second automatic prompt.
-            promptedUsbPermissionDeviceNames.add(deviceName)
+            // One automatic attempt per connection. Explicit activation uses
+            // force=true, while a reconnect clears this state on detach.
+            attemptedUsbPermissionDeviceNames.add(deviceName)
             Log.i("UAC2", "Requesting USB permission for ${device.productName ?: deviceName} ($reason)")
             usbManager.requestPermission(device, permissionIntent)
         } catch (e: Exception) {
-            promptedUsbPermissionDeviceNames.remove(deviceName)
+            attemptedUsbPermissionDeviceNames.remove(deviceName)
             android.util.Log.e("UAC2", "Error requesting permission: ${e.message}")
             val pending = pendingUac2Permission
             if (pending?.deviceName == deviceName) {
@@ -4999,66 +4955,77 @@ class MainActivity: FlutterActivity() {
     }
 
     private fun handleUsbAttachIntent(intent: Intent?) {
-        if (intent?.action != UsbManager.ACTION_USB_DEVICE_ATTACHED) {
-            return
-        }
-
-        val attachedDevice: UsbDevice? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        if (intent?.action != UsbManager.ACTION_USB_DEVICE_ATTACHED) return
+        val attachedDevice = (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             intent.getParcelableExtra(UsbManager.EXTRA_DEVICE, UsbDevice::class.java)
         } else {
             @Suppress("DEPRECATION")
             intent.getParcelableExtra<UsbDevice>(UsbManager.EXTRA_DEVICE)
-        }
-        maybeRequestPermissionForAttachedDevice(attachedDevice)
-    }
-
-    private fun maybeRequestPermissionForAttachedDevice(
-        device: UsbDevice?,
-        reason: String = "attach broadcast",
-    ) {
-        if (device == null || !isLikelyUsbAudioDevice(device)) {
+        }) ?: return
+        if (!isLikelyUsbAudioDevice(attachedDevice)) return
+        val usbManager = getSystemService(Context.USB_SERVICE) as? UsbManager
+        if (usbManager?.hasPermission(attachedDevice) == true) {
+            uac2DeviceCache = null
             return
         }
-
-        val usbManager = getSystemService(Context.USB_SERVICE) as? UsbManager ?: return
-        if (usbManager.hasPermission(device)) {
-            return
-        }
-        if (pendingUac2Permission != null || device.deviceName in promptedUsbPermissionDeviceNames) {
-            return
-        }
-
-        requestUac2PermissionInternal(
-            device.deviceName,
-            reason = reason,
-            callback = { granted ->
-                if (granted) {
-                    uac2DeviceCache = null
-                    uac2Channel?.invokeMethod("onDeviceAttached", null)
-                    audioDeviceChannel?.invokeMethod("onPlaybackDevicesChanged", null)
-                }
-            },
+        usbAttachedAtElapsedMs[attachedDevice.deviceName] = SystemClock.elapsedRealtime()
+        maybeRequestPermissionForConnectedUsbAudioDevices(
+            reason = "USB attach",
+            restartPendingDelay = true,
         )
     }
 
-    private fun maybeRequestPermissionForConnectedUsbAudioDevices(reason: String) {
-        if (pendingUac2Permission != null || !canShowUsbPermissionPrompt()) return
-        val usbManager = getSystemService(Context.USB_SERVICE) as? UsbManager ?: return
+    private fun automaticUsbPermissionCallback(): (Boolean) -> Unit = { granted ->
+        if (granted) {
+            uac2DeviceCache = null
+            uac2Channel?.invokeMethod("onDeviceAttached", null)
+            audioDeviceChannel?.invokeMethod("onPlaybackDevicesChanged", null)
+        }
+    }
+
+    private fun findPendingUsbAudioDevice(usbManager: UsbManager): UsbDevice? {
         val candidates = usbManager.deviceList.values.filter { device ->
-            device.deviceName !in promptedUsbPermissionDeviceNames &&
+            device.deviceName !in attemptedUsbPermissionDeviceNames &&
                 !usbManager.hasPermission(device)
         }
-        if (candidates.isEmpty()) return
-
+        if (candidates.isEmpty()) return null
         val routeLabelHint = currentRouteLabelHint()
-        val pendingCandidate = candidates.firstOrNull { device ->
+        return candidates.firstOrNull { device ->
             isLikelyUsbAudioDevice(device, routeLabelHint)
-        } ?: return
+        }
+    }
 
-        maybeRequestPermissionForAttachedDevice(
-            pendingCandidate,
-            reason = reason,
-        )
+    private fun maybeRequestPermissionForConnectedUsbAudioDevices(
+        reason: String,
+        restartPendingDelay: Boolean = false,
+    ) {
+        if (pendingUac2Permission != null || !canShowUsbPermissionPrompt()) return
+        if (pendingUsbPermissionPromptRunnable != null) {
+            if (!restartPendingDelay) return
+            cancelPendingUsbPermissionPrompt()
+        }
+        val usbManager = getSystemService(Context.USB_SERVICE) as? UsbManager ?: return
+        val candidate = findPendingUsbAudioDevice(usbManager) ?: return
+        val elapsedSinceAttach = usbAttachedAtElapsedMs[candidate.deviceName]?.let {
+            (SystemClock.elapsedRealtime() - it).coerceAtLeast(0)
+        }
+        val delayMs = UsbPermissionPolicy.promptDelayMs(elapsedSinceAttach)
+        lateinit var runnable: Runnable
+        runnable = Runnable {
+            if (pendingUsbPermissionPromptRunnable === runnable) {
+                pendingUsbPermissionPromptRunnable = null
+            }
+            if (!canShowUsbPermissionPrompt() || pendingUac2Permission != null) return@Runnable
+            val manager = getSystemService(Context.USB_SERVICE) as? UsbManager ?: return@Runnable
+            val current = findPendingUsbAudioDevice(manager) ?: return@Runnable
+            requestUac2PermissionInternal(
+                current.deviceName,
+                reason = reason,
+                callback = automaticUsbPermissionCallback(),
+            )
+        }
+        pendingUsbPermissionPromptRunnable = runnable
+        usbPermissionPromptHandler.postDelayed(runnable, delayMs)
     }
 
     private fun setExclusiveDacMode(enabled: Boolean): Boolean {
@@ -5905,9 +5872,19 @@ class MainActivity: FlutterActivity() {
                             @Suppress("DEPRECATION")
                             intent.getParcelableExtra<UsbDevice>(UsbManager.EXTRA_DEVICE)
                         }
-                        maybeRequestPermissionForAttachedDevice(attachedDevice)
+                        val isAudioCandidate = attachedDevice != null &&
+                            isLikelyUsbAudioDevice(attachedDevice, currentRouteLabelHint())
+                        if (isAudioCandidate) {
+                            attachedDevice?.let {
+                                usbAttachedAtElapsedMs[it.deviceName] = SystemClock.elapsedRealtime()
+                            }
+                            maybeRequestPermissionForConnectedUsbAudioDevices(
+                                reason = "DAC connected",
+                                restartPendingDelay = true,
+                            )
+                        }
                         // Notify Flutter if channel is available
-                        if (attachedDevice != null && isLikelyUsbAudioDevice(attachedDevice, currentRouteLabelHint())) {
+                        if (isAudioCandidate) {
                             uac2Channel?.invokeMethod("onDeviceAttached", null)
                         }
                         audioDeviceChannel?.invokeMethod("onPlaybackDevicesChanged", null)
@@ -5926,7 +5903,11 @@ class MainActivity: FlutterActivity() {
                         if (wasDirect) {
                             if (AppRouterRuntime.ownsUsb) stopAppRouter("usb_disconnected") else deactivateDirectUsb()
                         }
-                        detachedName?.let { promptedUsbPermissionDeviceNames.remove(it) }
+                        detachedName?.let {
+                            attemptedUsbPermissionDeviceNames.remove(it)
+                            usbAttachedAtElapsedMs.remove(it)
+                        }
+                        cancelPendingUsbPermissionPrompt()
                         pendingUac2Permission?.takeIf { it.deviceName == detachedName }?.let {
                             finishUac2Permission(it, false, "NOT_FOUND")
                         }
@@ -5934,6 +5915,7 @@ class MainActivity: FlutterActivity() {
                             uac2Channel?.invokeMethod("onDeviceDetached", detachedName)
                         }
                         audioDeviceChannel?.invokeMethod("onPlaybackDevicesChanged", null)
+                        maybeRequestPermissionForConnectedUsbAudioDevices(reason = "device detached")
                     }
                 }
             }
@@ -6360,6 +6342,7 @@ class MainActivity: FlutterActivity() {
             }
         }
         audioDeviceCallback = null
+        cancelPendingUsbPermissionPrompt()
         unregisterReceiverSafely(usbHotplugReceiver)
         pendingUac2Permission?.let { finishUac2Permission(it, false) }
         unregisterReceiverSafely(aclReceiver)

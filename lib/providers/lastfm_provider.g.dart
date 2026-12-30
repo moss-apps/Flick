@@ -239,7 +239,7 @@ final class LastFmScrobbleQueueProvider
 }
 
 String _$lastFmScrobbleQueueHash() =>
-    r'ec36f014fd6d9432725bcaa2d0e70b8a5d4a2b5d';
+    r'cc596675ab9285098d2b44936d7cce6c174f2be7';
 
 /// Watches the current Last.fm session (null = not connected).
 
@@ -322,7 +322,7 @@ final class LastFmScrobbleNotifierProvider
 }
 
 String _$lastFmScrobbleNotifierHash() =>
-    r'57b4ffb4a492cb9ec4bef9c67d4cb97c2f58dffc';
+    r'78773748a5e503027e46233b17713d700413841f';
 
 /// Handles Last.fm scrobbling lifecycle hooks from playback events.
 

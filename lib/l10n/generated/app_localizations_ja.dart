@@ -9001,6 +9001,18 @@ class AppLocalizationsJa extends AppLocalizations {
   String get usbAudioUac2 => 'USBオーディオ (UAC2)';
 
   @override
+  String get usbBufferDelay => 'USBバッファ遅延';
+
+  @override
+  String usbBufferDelayEstimate(int ms) {
+    return '≈ $ms ms';
+  }
+
+  @override
+  String get usbBufferDelayNote =>
+      'Flick の USB バッファにキューイングされた音声の推定値です。Android の処理、USB 転送、DAC の遅延は含みません。';
+
+  @override
   String get usbDacAutoBitPerfectOffers =>
       'USB DACの「オート・ビットパーフェクト」機能にはリセット機能があります。';
 
@@ -11765,23 +11777,26 @@ class AppLocalizationsJa extends AppLocalizations {
   String get canaryUpdateInstalled => 'nightly アップデートをインストールしました。';
 
   @override
-  String get usbPermissionPrompt => 'USB 権限の確認';
+  String get reduceVolumeOnStartup => '起動時に音量を下げる';
 
   @override
-  String get usbPermissionPromptSubtitle =>
-      '接続された USB DAC へのアクセスを Flick が要求するタイミングを選択します。';
+  String get reduceVolumeOnStartupSubtitle =>
+      'ヘッドフォンを接続した状態で Flick を起動したとき、再生音量を安全なレベルまで下げます。新しい接続では常に下げます。';
 
   @override
-  String get usbPromptWhenAppOpen => 'Flick を開いたとき';
+  String get scrobbleToLastFm => 'Last.fm にスクロブル';
 
   @override
-  String get usbPromptWhenAppOpenSubtitle =>
-      'Flick を開いたときに USB アクセスを要求します。DAC を接続しても他のアプリを中断せず、Flick も起動しません。';
+  String get scrobbleToLastFmSubtitle =>
+      '接続中かつこの設定がオンの場合のみ再生履歴を送信します。オフにすると未送信分は破棄されます。';
 
   @override
-  String get usbPromptWhenDacConnected => 'DAC が接続されたとき';
+  String get scrobbleToListenBrainz => 'ListenBrainz にスクロブル';
 
   @override
-  String get usbPromptWhenDacConnectedSubtitle =>
-      'DAC が接続されたらすぐに USB アクセスを要求します。Flick がバックグラウンドでも同様です。';
+  String get scrobbleToListenBrainzSubtitle =>
+      '接続中かつこの設定がオンの場合のみ再生履歴を送信します。オフにすると未送信分は破棄されます。';
+
+  @override
+  String get scrobblingPaused => 'スクロブルは一時停止中です';
 }

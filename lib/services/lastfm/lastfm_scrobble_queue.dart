@@ -9,14 +9,29 @@ import 'package:flick/core/utils/dev_log.dart';
 
 /// Offline-safe scrobble queue persisted in SharedPreferences.
 class LastFmScrobbleQueue {
-  LastFmScrobbleQueue({LastFmScrobbleService? service})
-    : _service = service ?? LastFmScrobbleService();
+  LastFmScrobbleQueue({
+    LastFmScrobbleService? service,
+    Future<bool> Function()? canSubmit,
+  }) : _service = service ?? LastFmScrobbleService(),
+       _canSubmit = canSubmit;
 
   final LastFmScrobbleService _service;
+  final Future<bool> Function()? _canSubmit;
   static const _kQueueKey = 'lastfm_scrobble_queue_v1';
   static const _kMaxQueueSize = 500;
 
-  Future<void> enqueue(ScrobbleEntry entry) async {
+  Future<bool> _isSubmissionAllowed() async {
+    final canSubmit = _canSubmit;
+    return canSubmit != null ? canSubmit() : _service.hasActiveSession();
+  }
+
+  Future<bool> enqueue(ScrobbleEntry entry) async {
+    if (!await _isSubmissionAllowed()) {
+      devLog(
+        '[LastFm] queue enqueue skipped: scrobbling disabled or not connected',
+      );
+      return false;
+    }
     final queue = await _load();
     queue.add(entry.toJson());
     // Drop oldest entries if queue exceeds max size
@@ -29,6 +44,7 @@ class LastFmScrobbleQueue {
       '[LastFm] queue enqueue artist="${entry.artist}" track="${entry.track}" pending=${queue.length}',
     );
     await _save(queue);
+    return true;
   }
 
   /// Attempts to flush all queued scrobbles.
@@ -37,6 +53,14 @@ class LastFmScrobbleQueue {
     final raw = await _load();
     if (raw.isEmpty) {
       devLog('[LastFm] queue flush skipped: empty');
+      return;
+    }
+
+    if (!await _isSubmissionAllowed()) {
+      await _clear();
+      devLog(
+        '[LastFm] queue flush skipped: scrobbling disabled or not connected; queue cleared',
+      );
       return;
     }
 
@@ -54,8 +78,8 @@ class LastFmScrobbleQueue {
       await _clear();
       devLog('[LastFm] queue flush success; queue cleared');
     } on LastFmNoSessionException {
-      // No active session — keep queue intact for later retry after login
-      devLog('[LastFm] queue flush skipped: no session; queue retained');
+      await _clear();
+      devLog('[LastFm] queue flush skipped: no session; queue cleared');
       return;
     } on LastFmApiException catch (e) {
       if (e.code == 9) {
@@ -71,6 +95,11 @@ class LastFmScrobbleQueue {
       devLog('[LastFm] queue flush failed; queue retained');
       rethrow;
     }
+  }
+
+  Future<void> clear() async {
+    await _clear();
+    devLog('[LastFm] queue cleared');
   }
 
   Future<int> get pendingCount async {

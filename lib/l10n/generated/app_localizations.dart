@@ -16008,6 +16008,24 @@ abstract class AppLocalizations {
   /// **'USB Audio (UAC2)'**
   String get usbAudioUac2;
 
+  /// lib/features/player/widgets/bit_perfect_indicator.dart
+  ///
+  /// In en, this message translates to:
+  /// **'USB buffer delay'**
+  String get usbBufferDelay;
+
+  /// lib/features/player/widgets/bit_perfect_indicator.dart
+  ///
+  /// In en, this message translates to:
+  /// **'≈ {ms} ms'**
+  String usbBufferDelayEstimate(int ms);
+
+  /// lib/features/player/widgets/bit_perfect_indicator.dart
+  ///
+  /// In en, this message translates to:
+  /// **'Estimated audio queued in Flick\'s USB buffer. Excludes Android processing, USB transfer and DAC latency.'**
+  String get usbBufferDelayNote;
+
   /// lib/features/settings/screens/uac2_preferences_screen.dart:522
   ///
   /// In en, this message translates to:
@@ -20952,41 +20970,47 @@ abstract class AppLocalizations {
   /// **'Nightly update installed.'**
   String get canaryUpdateInstalled;
 
-  /// Title for the USB DAC permission prompt timing setting.
+  /// Settings copy for startup volume reduction or scrobble submission.
   ///
   /// In en, this message translates to:
-  /// **'USB permission prompt'**
-  String get usbPermissionPrompt;
+  /// **'Reduce volume on startup'**
+  String get reduceVolumeOnStartup;
 
-  /// Subtitle explaining the USB DAC permission prompt timing setting.
+  /// Settings copy for startup volume reduction or scrobble submission.
   ///
   /// In en, this message translates to:
-  /// **'Choose when Flick requests access to a connected USB DAC.'**
-  String get usbPermissionPromptSubtitle;
+  /// **'Lower playback to a safe level when Flick opens with headphones connected. New connections are always lowered.'**
+  String get reduceVolumeOnStartupSubtitle;
 
-  /// USB permission timing option: request access when Flick is opened.
+  /// Settings copy for startup volume reduction or scrobble submission.
   ///
   /// In en, this message translates to:
-  /// **'When Flick is open'**
-  String get usbPromptWhenAppOpen;
+  /// **'Scrobble to Last.fm'**
+  String get scrobbleToLastFm;
 
-  /// Description of requesting USB access when Flick is opened.
+  /// Settings copy for startup volume reduction or scrobble submission.
   ///
   /// In en, this message translates to:
-  /// **'Ask for USB access when you open Flick. Connecting a DAC won\'t interrupt other apps or launch Flick.'**
-  String get usbPromptWhenAppOpenSubtitle;
+  /// **'Only send plays while connected and this is on. Turning it off discards unsent scrobbles.'**
+  String get scrobbleToLastFmSubtitle;
 
-  /// USB permission timing option: request access when a DAC is connected.
+  /// Settings copy for startup volume reduction or scrobble submission.
   ///
   /// In en, this message translates to:
-  /// **'When DAC is connected'**
-  String get usbPromptWhenDacConnected;
+  /// **'Scrobble to ListenBrainz'**
+  String get scrobbleToListenBrainz;
 
-  /// Description of requesting USB access when a DAC is connected.
+  /// Settings copy for startup volume reduction or scrobble submission.
   ///
   /// In en, this message translates to:
-  /// **'Ask for USB access as soon as a DAC is connected, including while Flick is in the background.'**
-  String get usbPromptWhenDacConnectedSubtitle;
+  /// **'Only send listens while connected and this is on. Turning it off discards unsent listens.'**
+  String get scrobbleToListenBrainzSubtitle;
+
+  /// Settings copy for startup volume reduction or scrobble submission.
+  ///
+  /// In en, this message translates to:
+  /// **'Scrobbling is paused'**
+  String get scrobblingPaused;
 }
 
 class _AppLocalizationsDelegate

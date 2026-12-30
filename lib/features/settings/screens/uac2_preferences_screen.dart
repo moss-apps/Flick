@@ -53,7 +53,6 @@ class _Uac2PreferencesScreenState extends ConsumerState<Uac2PreferencesScreen> {
                     final diagnostics = ref.watch(audioOutputDiagnosticsProvider);
                     final killIsochronousUsbOnQuitAsync = ref.watch(killIsochronousUsbOnQuitProvider);
                     final autoEngageUsbDacAsync = ref.watch(autoEngageUsbDacProvider);
-                    final usbPermissionPromptTimingAsync = ref.watch(usbPermissionPromptTimingProvider);
                     final declinedUsbDevicesAsync = ref.watch(declinedUsbDevicesProvider);
                     final dsdOutputModeAsync = ref.watch(dsdOutputModeProvider);
                     final currentSong = ref.watch(currentSongProvider);
@@ -136,7 +135,6 @@ class _Uac2PreferencesScreenState extends ConsumerState<Uac2PreferencesScreen> {
                             dapBitPerfectAsync,
                             killIsochronousUsbOnQuitAsync,
                             autoEngageUsbDacAsync,
-                            usbPermissionPromptTimingAsync,
                             declinedUsbDevicesAsync,
                             diagnostics,
                           ),
@@ -338,7 +336,6 @@ class _Uac2PreferencesScreenState extends ConsumerState<Uac2PreferencesScreen> {
     AsyncValue<bool> dapBitPerfectAsync,
     AsyncValue<bool> killIsochronousUsbOnQuitAsync,
     AsyncValue<bool> autoEngageUsbDacAsync,
-    AsyncValue<UsbPermissionPromptTiming> usbPermissionPromptTimingAsync,
     AsyncValue<Set<String>> declinedUsbDevicesAsync,
     AudioOutputDiagnostics? diagnostics,
   ) {
@@ -527,22 +524,6 @@ class _Uac2PreferencesScreenState extends ConsumerState<Uac2PreferencesScreen> {
             loading: () => _buildLoadingTile(context),
             error: (_, _) => _buildErrorTile(context),
           ),
-          _buildDivider(),
-          usbPermissionPromptTimingAsync.when(
-            data: (timing) => _buildNavigationTile(
-              context,
-              icon: LucideIcons.usb,
-              title: l10n.usbPermissionPrompt,
-              subtitle: _usbPermissionPromptSubtitle(timing),
-              onTap: () => _showUsbPermissionPromptDialog(
-                context,
-                service,
-                timing,
-              ),
-            ),
-            loading: () => _buildLoadingTile(context),
-            error: (_, _) => _buildErrorTile(context),
-          ),
           declinedUsbDevicesAsync.maybeWhen(
             data: (declined) => declined.isEmpty
                 ? const SizedBox.shrink()
@@ -681,77 +662,6 @@ class _Uac2PreferencesScreenState extends ConsumerState<Uac2PreferencesScreen> {
       AudioApiPreference.aAudio => l10n.aaudioAndroid81,
       AudioApiPreference.openSles => l10n.openslEsLegacy,
     };
-  }
-
-  String _usbPermissionPromptSubtitle(UsbPermissionPromptTiming timing) {
-    return switch (timing) {
-      UsbPermissionPromptTiming.whenAppOpen => l10n.usbPromptWhenAppOpen,
-      UsbPermissionPromptTiming.onConnect => l10n.usbPromptWhenDacConnected,
-    };
-  }
-
-  Future<void> _showUsbPermissionPromptDialog(
-    BuildContext context,
-    Uac2PreferencesService service,
-    UsbPermissionPromptTiming current,
-  ) async {
-    await showFlickDialog<void>(
-      context: context,
-      barrierLabel: l10n.usbPermissionPrompt,
-      builder: (dialogContext) {
-        return FlickDialog(
-          title: l10n.usbPermissionPrompt,
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                l10n.usbPermissionPromptSubtitle,
-                style: Theme.of(dialogContext).textTheme.bodySmall,
-              ),
-              const SizedBox(height: AppConstants.spacingMd),
-              _buildAudioEngineOption(
-                dialogContext,
-                title: l10n.usbPromptWhenAppOpen,
-                subtitle: l10n.usbPromptWhenAppOpenSubtitle,
-                selected: current == UsbPermissionPromptTiming.whenAppOpen,
-                onTap: () async {
-                  await service.setUsbPermissionPromptTiming(
-                    UsbPermissionPromptTiming.whenAppOpen,
-                  );
-                  ref.invalidate(usbPermissionPromptTimingProvider);
-                  unawaited(
-                    Uac2Service.instance.syncUsbPermissionPromptTimingToNative(),
-                  );
-                  if (dialogContext.mounted) {
-                    Navigator.of(dialogContext).pop();
-                  }
-                },
-              ),
-              const SizedBox(height: AppConstants.spacingSm),
-              _buildAudioEngineOption(
-                dialogContext,
-                title: l10n.usbPromptWhenDacConnected,
-                subtitle: l10n.usbPromptWhenDacConnectedSubtitle,
-                selected: current == UsbPermissionPromptTiming.onConnect,
-                onTap: () async {
-                  await service.setUsbPermissionPromptTiming(
-                    UsbPermissionPromptTiming.onConnect,
-                  );
-                  ref.invalidate(usbPermissionPromptTimingProvider);
-                  unawaited(
-                    Uac2Service.instance.syncUsbPermissionPromptTimingToNative(),
-                  );
-                  if (dialogContext.mounted) {
-                    Navigator.of(dialogContext).pop();
-                  }
-                },
-              ),
-            ],
-          ),
-        );
-      },
-    );
   }
 
   Future<void> _showAndroidAudioApiDialog(
@@ -1598,14 +1508,9 @@ class _Uac2PreferencesScreenState extends ConsumerState<Uac2PreferencesScreen> {
       ).then((confirmed) async {
         if (!confirmed) return;
         await service.clearAllPreferences();
-        await service.getUsbPermissionPromptTiming();
         await ref
             .read(uac2ServiceProvider)
             .setBitPerfectEnabled(false, persist: false);
-        unawaited(
-          Uac2Service.instance.syncUsbPermissionPromptTimingToNative(),
-        );
-        ref.invalidate(usbPermissionPromptTimingProvider);
         ref.invalidate(uac2FormatPreferenceProvider);
         ref.invalidate(uac2PreferredFormatProvider);
         ref.invalidate(uac2BitPerfectEnabledProvider);
