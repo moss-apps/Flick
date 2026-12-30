@@ -898,31 +898,12 @@ class _AudioInfoBottomSheetState extends ConsumerState<_AudioInfoBottomSheet> {
 
     final outRate = d?.reportedOutputSampleRate;
     if (outRate != null) {
-      // DSD transports report a divided rate (native ÷8, DoP ÷16, wire ÷32).
-      // Show the DSD bit rate like the DAP does; any valid domain matches.
-      int displayRate = outRate;
-      var matches = false;
-      final dsdBitRate = widget.song.isDsd ? widget.song.sampleRate : null;
-      if (dsdBitRate != null) {
-        if (outRate == dsdBitRate) {
-          displayRate = dsdBitRate;
-          matches = true;
-        } else if (outRate * 8 == dsdBitRate ||
-            outRate * 16 == dsdBitRate ||
-            outRate * 32 == dsdBitRate) {
-          displayRate = dsdBitRate;
-          matches = true;
-        }
-      } else {
-        final sourceRate = widget.song.sampleRate;
-        matches = sourceRate != null && sourceRate == outRate;
-      }
       final summary = AudioPathSummaryResolver.resolve(
         song: widget.song,
         diagnostics: d,
       );
-      displayRate = summary.displayOutputSampleRate ?? displayRate;
-      matches = summary.outputRateMatchesSource;
+      final displayRate = summary.displayOutputSampleRate ?? outRate;
+      final matches = summary.outputRateMatchesSource;
       rows.add(
         _buildRow(
           context,
@@ -1108,6 +1089,16 @@ class _AudioInfoBottomSheetState extends ConsumerState<_AudioInfoBottomSheet> {
 
     final verification = d?.verificationReason;
     final fallback = d?.fallbackReason;
+    final dsdFallback = d?.dsdFallbackReason;
+    if (dsdFallback != null && dsdFallback.isNotEmpty) {
+      rows.add(
+        _buildRow(
+          context,
+          label: l10n.fallback,
+          value: _dsdFallbackReasonText(dsdFallback),
+        ),
+      );
+    }
     if (verification != null && verification.isNotEmpty) {
       // `verificationReason` also carries expected limitations (for example a
       // multichannel DSD fold-down) or an unverified carrier. Only call it
@@ -1129,7 +1120,9 @@ class _AudioInfoBottomSheetState extends ConsumerState<_AudioInfoBottomSheet> {
                 ),
         ),
       );
-    } else if (fallback != null && fallback.isNotEmpty) {
+    } else if ((dsdFallback == null || dsdFallback.isEmpty) &&
+        fallback != null &&
+        fallback.isNotEmpty) {
       rows.add(_buildRow(context, label: l10n.fallback, value: fallback));
     }
 
@@ -1172,28 +1165,17 @@ class _AudioInfoBottomSheetState extends ConsumerState<_AudioInfoBottomSheet> {
       );
     }
 
-    final isDop = widget.deviceStatus?.currentFormat?.isDop ?? false;
-    final isNativeDsd =
-        widget.deviceStatus?.currentFormat?.isNativeDsd ?? false;
-    if (isDop || isNativeDsd || widget.song.isDsd) {
-      // The device-status format is derived from the DSD preference, not from
-      // what the engine actually negotiated (e.g. an Auto multichannel source
-      // converts to PCM). Prefer the runtime mode when diagnostics carry it.
-      final actualDsdMode = d?.dsdEffectiveMode;
-      final String dsdLabel;
-      if (actualDsdMode == 'native') {
-        dsdLabel = l10n.nativeDsd;
-      } else if (actualDsdMode == 'dop') {
-        dsdLabel = l10n.dop;
-      } else if (actualDsdMode == 'pcm') {
-        dsdLabel = l10n.pcmConversion;
-      } else {
-        dsdLabel = isNativeDsd
-            ? l10n.nativeDsd
-            : isDop
-            ? l10n.dop
-            : 'DSD';
-      }
+    final actualDsdMode = d?.dsdEffectiveMode;
+    if (actualDsdMode != null || widget.song.isDsd) {
+      // Device-status format follows the DSD preference, not what the engine
+      // actually negotiated. Only runtime diagnostics may claim a delivery
+      // mode; without them the delivered mode is unknown.
+      final String dsdLabel = switch (actualDsdMode) {
+        'native' => l10n.nativeDsd,
+        'dop' => l10n.dop,
+        'pcm' => l10n.pcmConversion,
+        _ => l10n.unknown,
+      };
       rows.add(_buildRow(context, label: l10n.dsdMode, value: dsdLabel));
     }
 
@@ -1212,6 +1194,21 @@ class _AudioInfoBottomSheetState extends ConsumerState<_AudioInfoBottomSheet> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: rows,
     );
+  }
+
+  String _dsdFallbackReasonText(String reason) {
+    switch (reason) {
+      case 'dop_verification_failed':
+        return l10n.dsdFallbackDopVerificationFailed;
+      case 'dop_unavailable':
+        return l10n.dsdFallbackDopUnavailable;
+      case 'native_unavailable':
+        return l10n.dsdFallbackNativeUnavailable;
+      case 'multichannel_folddown':
+        return l10n.dsdFallbackMultichannelFolddown;
+      default:
+        return reason;
+    }
   }
 
   String _verificationStageLabel(BitPerfectVerificationStage stage) {
