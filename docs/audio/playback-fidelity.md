@@ -78,6 +78,22 @@ are not bit-perfect and are not reported as exact. The PCM payload audit only
 checks liveness (at least two distinct channel-0 values in the sampled window),
 not fidelity.
 
+### Direct USB Volume only (PCM with software or hardware volume)
+
+**Implemented:** The opt-in **Volume only** Direct USB mode keeps Android's
+mixer and DSP bypassed, keeps the source sample rate when the DAC supports it,
+and allows the master gain stage in the USB writer. Hardware volume is still
+used when the DAC exposes it; otherwise software attenuation applies in PCM.
+The UI clearly states that Bit Perfect is off.
+
+**Reported:** Runtime diagnostics never mark this path as bit-perfect, even at
+unity gain. When hardware volume is unavailable, Flick asks before switching
+from Bit Perfect to Volume only and explains that attenuation changes samples.
+
+**Not claimed:** Bit-perfect or source-to-wire identity in Volume only. Native
+DSD and DoP remain on the no-software-gain path; without writable hardware
+volume their volume stays unavailable rather than applying PCM gain to DSD.
+
 ### Direct USB DoP
 
 **Implemented:** Standard DoP with one marker (`0x05`/`0xFA`) per channel per

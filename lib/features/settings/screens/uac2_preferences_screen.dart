@@ -45,6 +45,7 @@ class _Uac2PreferencesScreenState extends ConsumerState<Uac2PreferencesScreen> {
                     final preferredFormatAsync = ref.watch(uac2PreferredFormatProvider);
                     final audioFormatAsync = ref.watch(audioFormatEnabledProvider);
                     final bitPerfectAsync = ref.watch(uac2BitPerfectEnabledProvider);
+                    final volumeOnlyAsync = ref.watch(uac2VolumeOnlyEnabledProvider);
                     final dapBitPerfectAsync = ref.watch(uac2DapBitPerfectEnabledProvider);
                     final tuning432HzAsync = ref.watch(uac2432HzTuningEnabledProvider);
                     final audioEngineAsync = ref.watch(audioEnginePreferenceProvider);
@@ -132,6 +133,7 @@ class _Uac2PreferencesScreenState extends ConsumerState<Uac2PreferencesScreen> {
                             androidAudioApiAsync,
                             developerModeAsync,
                             bitPerfectAsync,
+                            volumeOnlyAsync,
                             dapBitPerfectAsync,
                             killIsochronousUsbOnQuitAsync,
                             autoEngageUsbDacAsync,
@@ -224,8 +226,9 @@ class _Uac2PreferencesScreenState extends ConsumerState<Uac2PreferencesScreen> {
   ) {
     final bitPerfectAsync = ref.watch(uac2BitPerfectEnabledProvider);
     final isBitPerfectEnabled = bitPerfectAsync.value ?? false;
+    final isVolumeOnlyEnabled = ref.watch(uac2VolumeOnlyEnabledProvider).value ?? false;
     final isAudioFormatEnabled = audioFormatAsync.value ?? true;
-    final formatBlocked = !isAudioFormatEnabled || isBitPerfectEnabled;
+    final formatBlocked = !isAudioFormatEnabled || isBitPerfectEnabled || isVolumeOnlyEnabled;
 
     return Container(
       decoration: BoxDecoration(
@@ -263,6 +266,8 @@ class _Uac2PreferencesScreenState extends ConsumerState<Uac2PreferencesScreen> {
               title: l10n.englishForFilipino.formatStrategy,
               subtitle: isBitPerfectEnabled
                   ? l10n.disabledInBitPerfectUsbDac
+                  : isVolumeOnlyEnabled
+                  ? l10n.disabledInVolumeOnlyUsbDac
                   : !isAudioFormatEnabled
                   ? l10n.audioFormatIsDisabled
                   : _getFormatPreferenceLabel(formatPref),
@@ -297,6 +302,8 @@ class _Uac2PreferencesScreenState extends ConsumerState<Uac2PreferencesScreen> {
               subtitle: formatBlocked
                   ? isBitPerfectEnabled
                       ? l10n.disabledInBitPerfectUsbDac
+                      : isVolumeOnlyEnabled
+                      ? l10n.disabledInVolumeOnlyUsbDac
                       : l10n.audioFormatIsDisabled
                   : format != null
                   ? format.isDsdStream
@@ -333,6 +340,7 @@ class _Uac2PreferencesScreenState extends ConsumerState<Uac2PreferencesScreen> {
     AsyncValue<AudioApiPreference> androidAudioApiAsync,
     AsyncValue<bool> developerModeAsync,
     AsyncValue<bool> bitPerfectAsync,
+    AsyncValue<bool> volumeOnlyAsync,
     AsyncValue<bool> dapBitPerfectAsync,
     AsyncValue<bool> killIsochronousUsbOnQuitAsync,
     AsyncValue<bool> autoEngageUsbDacAsync,
@@ -437,10 +445,11 @@ class _Uac2PreferencesScreenState extends ConsumerState<Uac2PreferencesScreen> {
                           .read(playerServiceProvider)
                           .enableUsbDacBitPerfect()
                     : await ref
-                          .read(uac2ServiceProvider)
-                          .setBitPerfectEnabled(false);
+                          .read(playerServiceProvider)
+                          .applyUsbDacOutputMode(UsbDacOutputMode.directUsbDsp);
                 ref.invalidate(audioEnginePreferenceProvider);
                 ref.invalidate(uac2BitPerfectEnabledProvider);
+                ref.invalidate(uac2VolumeOnlyEnabledProvider);
                 ref.invalidate(uac2ExclusiveDacModeProvider);
                 ref.invalidate(killIsochronousUsbOnQuitProvider);
                 if (!context.mounted) {
@@ -752,6 +761,7 @@ class _Uac2PreferencesScreenState extends ConsumerState<Uac2PreferencesScreen> {
     AudioOutputDiagnostics? diagnostics,
   }) async {
     final bitPerfectEnabled = await service.getBitPerfectEnabled();
+    final volumeOnlyEnabled = await service.getUsbVolumeOnlyEnabled();
     final dapBothOff = diagnostics?.detectedDap == true &&
         !bitPerfectEnabled &&
         !(await service.getDapBitPerfectEnabled());
@@ -790,20 +800,14 @@ class _Uac2PreferencesScreenState extends ConsumerState<Uac2PreferencesScreen> {
                 onTap: dapBothOff
                     ? null
                     : () async {
-                        final wasBitPerfectEnabled =
-                            await service.getBitPerfectEnabled();
-                        await PlayerService().setAudioEnginePreference(
-                          AudioEnginePreference.exoPlayer,
+                        await PlayerService().applyUsbDacOutputMode(
+                          UsbDacOutputMode.androidShared,
                         );
-                        if (wasBitPerfectEnabled) {
-                          await ref
-                              .read(uac2ServiceProvider)
-                              .setBitPerfectEnabled(false);
-                          ref.invalidate(uac2BitPerfectEnabledProvider);
-                          ref.invalidate(uac2ExclusiveDacModeProvider);
-                          ref.invalidate(killIsochronousUsbOnQuitProvider);
-                        }
                         ref.invalidate(audioEnginePreferenceProvider);
+                        ref.invalidate(uac2BitPerfectEnabledProvider);
+                        ref.invalidate(uac2VolumeOnlyEnabledProvider);
+                        ref.invalidate(uac2ExclusiveDacModeProvider);
+                        ref.invalidate(killIsochronousUsbOnQuitProvider);
                         if (dialogContext.mounted) {
                           Navigator.of(dialogContext).pop();
                         }
@@ -826,6 +830,7 @@ class _Uac2PreferencesScreenState extends ConsumerState<Uac2PreferencesScreen> {
                 onTap: () async {
                   final wasBitPerfectEnabled =
                       await service.getBitPerfectEnabled();
+                  await PlayerService().clearRememberedUsbDacOutputMode();
                   await PlayerService().setAudioEnginePreference(
                     AudioEnginePreference.rustOboe,
                   );
@@ -836,6 +841,12 @@ class _Uac2PreferencesScreenState extends ConsumerState<Uac2PreferencesScreen> {
                     ref.invalidate(uac2BitPerfectEnabledProvider);
                     ref.invalidate(uac2ExclusiveDacModeProvider);
                     ref.invalidate(killIsochronousUsbOnQuitProvider);
+                  }
+                  if (volumeOnlyEnabled) {
+                    await ref
+                        .read(uac2ServiceProvider)
+                        .setVolumeOnlyEnabled(false);
+                    ref.invalidate(uac2VolumeOnlyEnabledProvider);
                   }
                   ref.invalidate(audioEnginePreferenceProvider);
                   if (dialogContext.mounted) {
@@ -854,20 +865,52 @@ class _Uac2PreferencesScreenState extends ConsumerState<Uac2PreferencesScreen> {
                 subtitle: l10n.usbDacDirectDspSubtitle,
                 selected:
                     effective == AudioEnginePreference.isochronousUsb &&
-                    !bitPerfectEnabled,
+                    !bitPerfectEnabled &&
+                    !volumeOnlyEnabled,
                 onTap: () async {
                   await PlayerService().applyUsbDacOutputMode(
                     UsbDacOutputMode.directUsbDsp,
                   );
                   ref.invalidate(audioEnginePreferenceProvider);
                   ref.invalidate(uac2BitPerfectEnabledProvider);
+                  ref.invalidate(uac2VolumeOnlyEnabledProvider);
                   ref.invalidate(uac2ExclusiveDacModeProvider);
                   ref.invalidate(killIsochronousUsbOnQuitProvider);
                   if (dialogContext.mounted) {
                     Navigator.of(dialogContext).pop();
                   }
                   if ((current != AudioEnginePreference.isochronousUsb ||
-                          bitPerfectEnabled) &&
+                          bitPerfectEnabled ||
+                          volumeOnlyEnabled) &&
+                      context.mounted) {
+                    setState(() => _pendingEngineRestart = true);
+                  }
+                },
+              ),
+              const SizedBox(height: AppConstants.spacingSm),
+              _buildAudioEngineOption(
+                dialogContext,
+                title: l10n.usbDacDirectVolumeOnly,
+                subtitle: l10n.usbDacDirectVolumeOnlySubtitle,
+                selected:
+                    effective == AudioEnginePreference.isochronousUsb &&
+                    volumeOnlyEnabled &&
+                    !bitPerfectEnabled,
+                onTap: () async {
+                  await PlayerService().applyUsbDacOutputMode(
+                    UsbDacOutputMode.directUsbVolumeOnly,
+                  );
+                  ref.invalidate(audioEnginePreferenceProvider);
+                  ref.invalidate(uac2BitPerfectEnabledProvider);
+                  ref.invalidate(uac2VolumeOnlyEnabledProvider);
+                  ref.invalidate(uac2ExclusiveDacModeProvider);
+                  ref.invalidate(killIsochronousUsbOnQuitProvider);
+                  if (dialogContext.mounted) {
+                    Navigator.of(dialogContext).pop();
+                  }
+                  if ((current != AudioEnginePreference.isochronousUsb ||
+                          bitPerfectEnabled ||
+                          !volumeOnlyEnabled) &&
                       context.mounted) {
                     setState(() => _pendingEngineRestart = true);
                   }
@@ -880,20 +923,23 @@ class _Uac2PreferencesScreenState extends ConsumerState<Uac2PreferencesScreen> {
                 subtitle: l10n.usbDacDirectBitPerfectSubtitle,
                 selected:
                     effective == AudioEnginePreference.isochronousUsb &&
-                    bitPerfectEnabled,
+                    bitPerfectEnabled &&
+                    !volumeOnlyEnabled,
                 onTap: () async {
                   await PlayerService().applyUsbDacOutputMode(
                     UsbDacOutputMode.directUsbBitPerfect,
                   );
                   ref.invalidate(audioEnginePreferenceProvider);
                   ref.invalidate(uac2BitPerfectEnabledProvider);
+                  ref.invalidate(uac2VolumeOnlyEnabledProvider);
                   ref.invalidate(uac2ExclusiveDacModeProvider);
                   ref.invalidate(killIsochronousUsbOnQuitProvider);
                   if (dialogContext.mounted) {
                     Navigator.of(dialogContext).pop();
                   }
                   if ((current != AudioEnginePreference.isochronousUsb ||
-                          !bitPerfectEnabled) &&
+                          !bitPerfectEnabled ||
+                          volumeOnlyEnabled) &&
                       context.mounted) {
                     setState(() => _pendingEngineRestart = true);
                   }
@@ -1511,9 +1557,13 @@ class _Uac2PreferencesScreenState extends ConsumerState<Uac2PreferencesScreen> {
         await ref
             .read(uac2ServiceProvider)
             .setBitPerfectEnabled(false, persist: false);
+        await ref
+            .read(uac2ServiceProvider)
+            .setVolumeOnlyEnabled(false, persist: false);
         ref.invalidate(uac2FormatPreferenceProvider);
         ref.invalidate(uac2PreferredFormatProvider);
         ref.invalidate(uac2BitPerfectEnabledProvider);
+        ref.invalidate(uac2VolumeOnlyEnabledProvider);
         ref.invalidate(uac2ExclusiveDacModeProvider);
         if (context.mounted) {
           ScaffoldMessenger.of(context).showFlickSnackBar(
