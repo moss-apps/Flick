@@ -546,6 +546,23 @@ class MainActivity: FlutterActivity() {
                         )
                     )
                 }
+                "getContentUriFingerprint" -> {
+                    val uri = call.argument<String>("uri")
+                    if (uri != null) {
+                        mainScope.launch {
+                            try {
+                                val fingerprint = withContext(Dispatchers.IO) {
+                                    queryContentUriFingerprint(uri)
+                                }
+                                result.success(fingerprint)
+                            } catch (e: Exception) {
+                                result.success(null)
+                            }
+                        }
+                    } else {
+                        result.error("INVALID_ARGUMENT", "URI is required", null)
+                    }
+                }
                 "fetchEmbeddedArtwork" -> {
                     val uri = call.argument<String>("uri")
                     if (uri != null) {
@@ -2386,6 +2403,47 @@ class MainActivity: FlutterActivity() {
             Log.w("MainActivity", "removeFromMediaStore failed: ${e.message}", e)
             false
         }
+    }
+
+    private fun queryContentUriFingerprint(uriString: String): String? {
+        val uri = Uri.parse(uriString)
+        val resolver = contentResolver
+        val projections = listOf(
+            arrayOf(
+                DocumentsContract.Document.COLUMN_LAST_MODIFIED,
+                OpenableColumns.SIZE,
+            ),
+            arrayOf(
+                MediaStore.MediaColumns.DATE_MODIFIED,
+                OpenableColumns.SIZE,
+            ),
+            arrayOf(OpenableColumns.SIZE),
+        )
+        for (projection in projections) {
+            try {
+                resolver.query(uri, projection, null, null, null)?.use { cursor ->
+                    if (cursor.moveToFirst()) {
+                        val size = cursor.getColumnIndex(OpenableColumns.SIZE)
+                            .takeIf { it >= 0 && !cursor.isNull(it) }
+                            ?.let { cursor.getLong(it) } ?: -1L
+                        val modifiedIndex = projection.indexOfFirst {
+                            it == DocumentsContract.Document.COLUMN_LAST_MODIFIED ||
+                                it == MediaStore.MediaColumns.DATE_MODIFIED
+                        }.takeIf { it >= 0 }
+                        val modified = modifiedIndex
+                            ?.let { cursor.getColumnIndex(projection[it]) }
+                            ?.takeIf { it >= 0 && !cursor.isNull(it) }
+                            ?.let { cursor.getLong(it) } ?: -1L
+                        if (size >= 0 || modified >= 0) {
+                            return "$size:$modified"
+                        }
+                    }
+                }
+            } catch (_: Exception) {
+                // Try the next projection; some providers reject unsupported columns.
+            }
+        }
+        return null
     }
 
     private fun writeFileBytesViaSaf(folderTreeUri: String, filePath: String, tempFilePath: String): Boolean {
