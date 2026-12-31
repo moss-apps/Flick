@@ -7,11 +7,10 @@ import 'package:flick/data/entities/song_entity.dart';
 import 'package:flick/services/album_art_service.dart';
 import 'package:image/image.dart' as img;
 
-SongEntity _song(String path) =>
-    SongEntity()
-      ..filePath = path
-      ..title = 'Title'
-      ..artist = 'Artist';
+SongEntity _song(String path) => SongEntity()
+  ..filePath = path
+  ..title = 'Title'
+  ..artist = 'Artist';
 
 /// A valid, realistically large cover (>512 KiB, long edge >1000) so the old
 /// normalizer would have resized and JPEG-re-encoded it.
@@ -67,14 +66,11 @@ void main() {
   group('resolveMissingArtwork progress', () {
     test('reports every song, including skipped ones', () async {
       final reported = <(int, int)>[];
-      await AlbumArtService.instance.resolveMissingArtwork(
-        [
-          _song(''),
-          _song('https://example.com/stream.flac'),
-          _song('http://example.com/stream.flac'),
-        ],
-        onProgress: (completed, total) => reported.add((completed, total)),
-      );
+      await AlbumArtService.instance.resolveMissingArtwork([
+        _song(''),
+        _song('https://example.com/stream.flac'),
+        _song('http://example.com/stream.flac'),
+      ], onProgress: (completed, total) => reported.add((completed, total)));
 
       expect(reported, [(0, 3), (1, 3), (2, 3), (3, 3)]);
     });
@@ -116,7 +112,7 @@ void main() {
       final cachedPath = await AlbumArtService.instance
           .cacheArtworkBytesForTest(largePng);
 
-      expect(cachedPath, contains('embedded-artwork:v2:'));
+      expect(cachedPath, contains('embedded-artwork:v3:x:0:'));
       expect(await File(cachedPath).readAsBytes(), largePng);
     });
 
@@ -138,6 +134,18 @@ void main() {
       );
       expect(
         AlbumArtService.isLegacyArtworkPath('embedded-artwork:v2:0123abcd'),
+        isTrue,
+      );
+      expect(
+        AlbumArtService.isLegacyArtworkPath(
+          '/data/user/0/app/files/artwork/embedded-artwork:v2:0123abcd',
+        ),
+        isTrue,
+      );
+      expect(
+        AlbumArtService.isLegacyArtworkPath(
+          '/data/user/0/app/files/artwork/embedded-artwork:v3:f:abc:def',
+        ),
         isFalse,
       );
       expect(
@@ -150,6 +158,12 @@ void main() {
       );
       expect(
         AlbumArtService.isManagedArtworkPath(
+          '/data/user/0/app/files/artwork/embedded-artwork:v3:e:abc:def',
+        ),
+        isTrue,
+      );
+      expect(
+        AlbumArtService.isManagedArtworkPath(
           '/data/user/0/app/files/album_art_overrides/abc.cover',
         ),
         isFalse,
@@ -158,6 +172,42 @@ void main() {
         AlbumArtService.isManagedArtworkPath('https://example.com/cover.jpg'),
         isFalse,
       );
+    });
+
+    test('refreshes replaced and deleted folder covers', () async {
+      final musicDir = Directory('${tempDir.path}/music');
+      await musicDir.create();
+      final audio = File('${musicDir.path}/track.flac');
+      await audio.writeAsBytes([0, 1, 2, 3]);
+      final cover = File('${musicDir.path}/cover.jpg');
+      final firstBytes = Uint8List.fromList(largePng);
+      await cover.writeAsBytes(firstBytes);
+
+      final first = await AlbumArtService.instance.resolveArtworkPath(
+        audioSourcePath: audio.path,
+      );
+      expect(first, isNotNull);
+      expect(first, contains('embedded-artwork:v3:f:'));
+      expect(await File(first!).readAsBytes(), firstBytes);
+
+      final secondBytes = Uint8List.fromList(
+        img.encodePng(img.Image(width: 2, height: 2)),
+      );
+      await cover.writeAsBytes(secondBytes);
+      final second = await AlbumArtService.instance.resolveArtworkPath(
+        existingPath: first,
+        audioSourcePath: audio.path,
+      );
+      expect(second, isNotNull);
+      expect(second, isNot(first));
+      expect(await File(second!).readAsBytes(), secondBytes);
+
+      await cover.delete();
+      final third = await AlbumArtService.instance.resolveArtworkPath(
+        existingPath: second,
+        audioSourcePath: audio.path,
+      );
+      expect(third, isNull);
     });
   });
 }

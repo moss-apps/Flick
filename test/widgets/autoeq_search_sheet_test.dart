@@ -21,9 +21,23 @@ final _entry = AutoEqEntry.fromJson({
   ],
 });
 
+final _variant = AutoEqEntry.fromJson({
+  'id': 'online-hd650-crinacle',
+  'b': 'Sennheiser',
+  'm': 'HD 650',
+  't': 'over-ear',
+  's': 'crinacle',
+  'r': 'GRAS 43AG-7',
+  'pa': -5.4,
+  'g': [
+    [1000, -3.0, 1.2, 'PK'],
+  ],
+});
+
 class _Catalog extends Fake implements AutoEqCatalogService {
   final requests = <(String, String)>[];
-  Future<AutoEqEntry?> Function(String, String) lookup = (_, _) async => null;
+  Future<List<AutoEqEntry>> Function(String, String) lookup = (_, _) async =>
+      const [];
   List<AutoEqSearchResult> searchResults = const [];
 
   @override
@@ -40,9 +54,19 @@ class _Catalog extends Fake implements AutoEqCatalogService {
   }) => searchResults;
 
   @override
-  Future<AutoEqEntry?> fetchOnline(String brand, String model) {
+  Future<List<AutoEqEntry>> fetchOnline(String brand, String model) {
     requests.add((brand, model));
     return lookup(brand, model);
+  }
+
+  @override
+  Future<AutoEqOnlineResults> fetchOnlineAll(
+    String brand,
+    String model, {
+    bool includeOpra = true,
+    bool includeSquiglink = false,
+  }) async {
+    return AutoEqOnlineResults(autoEq: await fetchOnline(brand, model));
   }
 }
 
@@ -150,7 +174,7 @@ void main() {
   testWidgets(
     'tap displays loading, loads one preset and returns it on Apply',
     (tester) async {
-      final pending = Completer<AutoEqEntry?>();
+      final pending = Completer<List<AutoEqEntry>>();
       final service = _Catalog()..lookup = (_, _) => pending.future;
       AutoEqEntry? applied;
       await _open(tester, service, onResult: (value) => applied = value);
@@ -159,14 +183,14 @@ void main() {
       await tester.tap(_onlineButton);
       await tester.pump();
 
-      expect(service.requests, [('Sennheiser', 'HD 650')]);
+      expect(service.requests, [('', 'Sennheiser HD 650')]);
       expect(find.text(l10n.searchingOnline).hitTestable(), findsOneWidget);
       expect(find.byType(LinearProgressIndicator), findsOneWidget);
       expect(tester.widget<IconButton>(_onlineButton).onPressed, isNull);
       expect(tester.widget<FilledButton>(_applyButton).onPressed, isNull);
       expect(tester.testTextInput.isVisible, isFalse);
 
-      pending.complete(_entry);
+      pending.complete([_entry]);
       await tester.pumpAndSettle();
       expect(
         find.text(l10n.foundOnline(_entry.displayName)).hitTestable(),
@@ -182,6 +206,31 @@ void main() {
     },
   );
 
+  testWidgets('multiple online variants require choosing one', (tester) async {
+    final service = _Catalog()..lookup = (_, _) async => [_entry, _variant];
+    AutoEqEntry? applied;
+    await _open(tester, service, onResult: (value) => applied = value);
+    await tester.enterText(find.byType(TextField), 'Sennheiser HD 650');
+    await tester.pump();
+    await tester.tap(_onlineButton);
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text(l10n.foundOnlineVariants(2)).hitTestable(),
+      findsOneWidget,
+    );
+    expect(find.widgetWithText(ListTile, _entry.displayName), findsNWidgets(2));
+    expect(find.textContaining('crinacle · GRAS 43AG-7'), findsOneWidget);
+    expect(tester.widget<FilledButton>(_applyButton).onPressed, isNull);
+    await tester.tap(find.byType(ListTile).at(1));
+    await tester.pump();
+    expect(tester.widget<FilledButton>(_applyButton).onPressed, isNotNull);
+    await tester.tap(_applyButton);
+    await tester.pumpAndSettle();
+    expect(applied, same(_variant));
+    expect(tester.takeException(), isNull);
+  });
+
   for (final throws in [false, true]) {
     testWidgets('failed lookup ($throws) is visible and can be retried', (
       tester,
@@ -189,7 +238,7 @@ void main() {
       final service = _Catalog()
         ..lookup = (_, _) async {
           if (throws) throw StateError('Offline');
-          return null;
+          return const [];
         };
       await _open(tester, service);
       await tester.enterText(find.byType(TextField), 'Sennheiser HD 650');
@@ -203,7 +252,7 @@ void main() {
       );
       expect(tester.widget<IconButton>(_onlineButton).onPressed, isNotNull);
       expect(tester.widget<FilledButton>(_applyButton).onPressed, isNull);
-      service.lookup = (_, _) async => _entry;
+      service.lookup = (_, _) async => [_entry];
       await tester.tap(_onlineButton);
       await tester.pumpAndSettle();
       expect(_result, findsOneWidget);
@@ -217,7 +266,7 @@ void main() {
   ) async {
     final service = _Catalog()
       ..searchResults = [AutoEqSearchResult(_entry, 1000)]
-      ..lookup = (_, _) async => null;
+      ..lookup = (_, _) async => const [];
     AutoEqEntry? applied;
     await _open(tester, service, onResult: (value) => applied = value);
     await tester.enterText(find.byType(TextField), 'Sennheiser');
@@ -240,11 +289,11 @@ void main() {
   testWidgets(
     'editing a query ignores an old request without stopping the new one',
     (tester) async {
-      final old = Completer<AutoEqEntry?>();
-      final current = Completer<AutoEqEntry?>();
+      final old = Completer<List<AutoEqEntry>>();
+      final current = Completer<List<AutoEqEntry>>();
       final service = _Catalog()
         ..lookup = (_, model) =>
-            model == 'HD 650' ? old.future : current.future;
+            model == 'Sennheiser HD 650' ? old.future : current.future;
       await _open(tester, service);
       await tester.enterText(find.byType(TextField), 'Sennheiser HD 650');
       await tester.pump();
@@ -255,11 +304,11 @@ void main() {
       await tester.tap(_onlineButton);
       await tester.pump();
 
-      old.complete(_entry);
+      old.complete([_entry]);
       await tester.pump();
       expect(find.byType(LinearProgressIndicator), findsOneWidget);
       expect(_result, findsNothing);
-      current.complete(null);
+      current.complete(const []);
       await tester.pumpAndSettle();
       expect(find.text(l10n.autoeqOnlineSearchFailed), findsOneWidget);
       expect(find.byType(LinearProgressIndicator), findsNothing);
@@ -270,7 +319,7 @@ void main() {
   testWidgets(
     'IME search submits and repeated lookup does not duplicate results',
     (tester) async {
-      final service = _Catalog()..lookup = (_, _) async => _entry;
+      final service = _Catalog()..lookup = (_, _) async => [_entry];
       await _open(tester, service);
       await tester.enterText(find.byType(TextField), 'Sennheiser HD 650');
       await tester.testTextInput.receiveAction(TextInputAction.search);
@@ -285,7 +334,7 @@ void main() {
   );
 
   testWidgets('caret changes do not cancel a running lookup', (tester) async {
-    final pending = Completer<AutoEqEntry?>();
+    final pending = Completer<List<AutoEqEntry>>();
     final service = _Catalog()..lookup = (_, _) => pending.future;
     await _open(tester, service);
     await tester.enterText(find.byType(TextField), 'Sennheiser HD 650');
@@ -298,7 +347,7 @@ void main() {
 
     expect(find.byType(LinearProgressIndicator), findsOneWidget);
     expect(service.requests, hasLength(1));
-    pending.complete(_entry);
+    pending.complete([_entry]);
     await tester.pumpAndSettle();
     expect(_result, findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -307,7 +356,7 @@ void main() {
   testWidgets('dismissing during lookup ignores the eventual response', (
     tester,
   ) async {
-    final pending = Completer<AutoEqEntry?>();
+    final pending = Completer<List<AutoEqEntry>>();
     final service = _Catalog()..lookup = (_, _) => pending.future;
     await _open(tester, service);
     await tester.enterText(find.byType(TextField), 'Sennheiser HD 650');
@@ -316,7 +365,7 @@ void main() {
     await tester.pump();
     await tester.tap(find.byIcon(Icons.close_rounded).first);
     await tester.pumpAndSettle();
-    pending.complete(_entry);
+    pending.complete([_entry]);
     await tester.pumpAndSettle();
 
     expect(find.byType(TextField), findsNothing);
@@ -324,7 +373,7 @@ void main() {
   });
 
   testWidgets('online status can be dismissed', (tester) async {
-    final service = _Catalog()..lookup = (_, _) async => null;
+    final service = _Catalog()..lookup = (_, _) async => const [];
     await _open(tester, service);
     await tester.enterText(find.byType(TextField), 'Sennheiser HD 650');
     await tester.pump();

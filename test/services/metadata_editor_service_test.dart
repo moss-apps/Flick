@@ -446,4 +446,211 @@ void main() {
       expect(channelCalls.single.method, 'stageContentUriForEdit');
     },
   );
+
+  final coverBytes = Uint8List.fromList([
+    0x89,
+    0x50,
+    0x4E,
+    0x47,
+    0x0D,
+    0x0A,
+    0x1A,
+    0x0A,
+    0,
+    0,
+    0,
+    13,
+    0x49,
+    0x48,
+    0x44,
+    0x52,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    8,
+    6,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+  ]);
+
+  test('embeds artwork into a filesystem file and verifies it', () async {
+    final musicDir = Directory('${tempDir.path}/music')..createSync();
+    final original = File('${musicDir.path}/track.flac')
+      ..writeAsBytesSync([1, 2, 3, 4]);
+    final edited = File('${tempDir.path}/edited.flac');
+    var embeddedPath = '';
+    final service = MetadataEditorService.forTesting(
+      temporaryDirectory: () async => tempDir,
+      embedFrontCoverToTemp: (path, bytes, dir) async {
+        expect(path, original.path);
+        expect(bytes, coverBytes);
+        edited.writeAsBytesSync([9, 9, 9]);
+        return rust_metadata.TagWriteResult(
+          success: true,
+          tempPath: edited.path,
+        );
+      },
+      readEmbeddedArtwork: (path) async {
+        embeddedPath = path;
+        return coverBytes;
+      },
+    );
+
+    final result = await service.embedFrontCover(
+      songFor(original.path),
+      coverBytes,
+    );
+
+    expect(result.outcome, MetadataWriteOutcome.verified);
+    expect(embeddedPath, original.path);
+    expect(original.readAsBytesSync(), [9, 9, 9]);
+    expect(edited.existsSync(), isFalse);
+    expect(
+      tempDir.listSync().whereType<File>().where(
+        (file) => file.path.contains('backup-'),
+      ),
+      isEmpty,
+    );
+  });
+
+  test(
+    'restores the original file when embedded artwork verification fails',
+    () async {
+      final musicDir = Directory('${tempDir.path}/music')..createSync();
+      final original = File('${musicDir.path}/track.flac')
+        ..writeAsBytesSync([1, 2, 3, 4]);
+      final edited = File('${tempDir.path}/edited.flac');
+      final service = MetadataEditorService.forTesting(
+        temporaryDirectory: () async => tempDir,
+        embedFrontCoverToTemp: (path, bytes, dir) async {
+          edited.writeAsBytesSync([9, 9, 9]);
+          return rust_metadata.TagWriteResult(
+            success: true,
+            tempPath: edited.path,
+          );
+        },
+        readEmbeddedArtwork: (path) async => [7, 7, 7],
+      );
+
+      final result = await service.embedFrontCover(
+        songFor(original.path),
+        coverBytes,
+      );
+
+      expect(result.outcome, MetadataWriteOutcome.failed);
+      expect(result.message, en.couldNotVerifyEmbeddedArtwork);
+      expect(original.readAsBytesSync(), [1, 2, 3, 4]);
+      expect(edited.existsSync(), isFalse);
+    },
+  );
+
+  test(
+    'embeds artwork through a content URI and verifies the staged copy',
+    () async {
+      final originalStage = stagedFile('original.flac');
+      final verifyStage = stagedFile('verify.flac');
+      final edited = File('${tempDir.path}/edited.flac');
+      var stageCalls = 0;
+      final writes = <String>[];
+      onChannelCall = (call) async {
+        switch (call.method) {
+          case 'stageContentUriForEdit':
+            return {
+              'path': stageCalls++ == 0 ? originalStage.path : verifyStage.path,
+              'reason': null,
+            };
+          case 'writeBytesToContentUri':
+            writes.add((call.arguments as Map)['tempFilePath'] as String);
+            return {'success': true, 'reason': 'ok'};
+          default:
+            fail('Unexpected storage channel call: ${call.method}');
+        }
+      };
+      final service = MetadataEditorService.forTesting(
+        temporaryDirectory: () async => tempDir,
+        embedFrontCoverToTemp: (path, bytes, dir) async {
+          expect(path, originalStage.path);
+          edited.writeAsBytesSync([9, 9, 9]);
+          return rust_metadata.TagWriteResult(
+            success: true,
+            tempPath: edited.path,
+          );
+        },
+        readEmbeddedArtwork: (path) async {
+          expect(path, verifyStage.path);
+          return coverBytes;
+        },
+      );
+
+      final result = await service.embedFrontCover(
+        songFor(contentUri, folderUri: treeUri),
+        coverBytes,
+      );
+
+      expect(result.outcome, MetadataWriteOutcome.verified);
+      expect(writes, [edited.path]);
+      expect(stageCalls, 2);
+      expect(originalStage.existsSync(), isFalse);
+      expect(verifyStage.existsSync(), isFalse);
+      expect(edited.existsSync(), isFalse);
+    },
+  );
+
+  test(
+    'restores the content URI when embedded artwork verification fails',
+    () async {
+      final originalStage = stagedFile('original.flac');
+      final verifyStage = stagedFile('verify.flac');
+      final edited = File('${tempDir.path}/edited.flac');
+      var stageCalls = 0;
+      final writes = <String>[];
+      onChannelCall = (call) async {
+        switch (call.method) {
+          case 'stageContentUriForEdit':
+            return {
+              'path': stageCalls++ == 0 ? originalStage.path : verifyStage.path,
+              'reason': null,
+            };
+          case 'writeBytesToContentUri':
+            writes.add((call.arguments as Map)['tempFilePath'] as String);
+            return {'success': true, 'reason': 'ok'};
+          default:
+            fail('Unexpected storage channel call: ${call.method}');
+        }
+      };
+      final service = MetadataEditorService.forTesting(
+        temporaryDirectory: () async => tempDir,
+        embedFrontCoverToTemp: (path, bytes, dir) async {
+          edited.writeAsBytesSync([9, 9, 9]);
+          return rust_metadata.TagWriteResult(
+            success: true,
+            tempPath: edited.path,
+          );
+        },
+        readEmbeddedArtwork: (path) async => [7, 7, 7],
+      );
+
+      final result = await service.embedFrontCover(
+        songFor(contentUri, folderUri: treeUri),
+        coverBytes,
+      );
+
+      expect(result.outcome, MetadataWriteOutcome.failed);
+      expect(result.message, en.couldNotVerifyEmbeddedArtwork);
+      expect(writes, [edited.path, originalStage.path]);
+      expect(stageCalls, 2);
+      expect(originalStage.existsSync(), isFalse);
+      expect(verifyStage.existsSync(), isFalse);
+      expect(edited.existsSync(), isFalse);
+    },
+  );
 }

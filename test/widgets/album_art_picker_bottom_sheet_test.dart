@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:ui' as ui;
 
+import 'package:flutter/services.dart';
+
 import 'package:flick/features/songs/widgets/album_art_picker_bottom_sheet.dart';
 import 'package:flick/l10n/l10n.dart';
 import 'package:flick/models/song.dart';
@@ -47,11 +49,23 @@ class _Lookup extends Fake implements AlbumArtImportService {
     return pending.future;
   }
 
+  final embeddedCalls = <(Song, Uint8List)>[];
+  final embeddedSave = Completer<AlbumArtUpdateResult>();
+
   @override
   Future<AlbumArtUpdateResult> applyOnlineCandidate({
     required Song song,
     required AlbumArtCandidate candidate,
   }) => save.future;
+
+  @override
+  Future<AlbumArtUpdateResult> applyEmbeddedImageBytesToSong({
+    required Song song,
+    required Uint8List bytes,
+  }) {
+    embeddedCalls.add((song, bytes));
+    return embeddedSave.future;
+  }
 }
 
 void main() {
@@ -257,6 +271,127 @@ void main() {
       await tester.pump();
       expect(find.text(l10n.applySelected), findsOneWidget);
       lookup.pending.complete();
+    },
+  );
+
+  testWidgets(
+    'embedding artwork requires local confirmation and hides online artwork',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(340, 900);
+      addTearDown(tester.view.reset);
+      const pickerChannel = MethodChannel(
+        'miguelruivo.flutter.plugins.filepicker',
+      );
+      final coverBytes = Uint8List.fromList([
+        0x89,
+        0x50,
+        0x4E,
+        0x47,
+        0x0D,
+        0x0A,
+        0x1A,
+        0x0A,
+        0,
+        0,
+        0,
+        13,
+        0x49,
+        0x48,
+        0x44,
+        0x52,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        8,
+        6,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+      ]);
+      var pickedExtensions = <String>[];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(pickerChannel, (call) async {
+            pickedExtensions =
+                ((call.arguments as Map)['allowedExtensions'] as List)
+                    .cast<String>();
+            return [
+              {
+                'name': 'cover.png',
+                'path': null,
+                'bytes': coverBytes,
+                'size': coverBytes.length,
+                'identifier': null,
+              },
+            ];
+          });
+      addTearDown(
+        () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(pickerChannel, null),
+      );
+      final lookup = _Lookup();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: AlbumArtPickerBottomSheet(
+              service: lookup,
+              song: const Song(
+                id: '1',
+                title: 'Song',
+                fileType: 'FLAC',
+                artist: 'Artist',
+                album: 'Original',
+                duration: Duration.zero,
+                filePath: '/music/track.flac',
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(find.text(l10n.saveInFlick), findsOneWidget);
+      await tester.tap(find.text(l10n.embedInAudioFile));
+      await tester.pump();
+      expect(find.text(l10n.embedArtworkOnlineUnavailable), findsOneWidget);
+      expect(find.text(l10n.embedArtworkOnlySong), findsOneWidget);
+      expect(find.text('First'), findsNothing);
+      expect(find.text(l10n.wholeAlbum), findsNothing);
+
+      await tester.tap(find.text(l10n.pickImage));
+      await tester.pumpAndSettle();
+      expect(pickedExtensions, ['png', 'jpg', 'jpeg']);
+      expect(find.text(l10n.embedArtworkConfirmTitle), findsOneWidget);
+      expect(find.text(l10n.embedArtworkConfirmBody), findsOneWidget);
+      final embedButton = find.widgetWithText(
+        FilledButton,
+        l10n.embedArtworkConfirmButton,
+      );
+      expect(tester.widget<FilledButton>(embedButton).onPressed, isNull);
+      await tester.tap(embedButton);
+      await tester.pump();
+      expect(lookup.embeddedCalls, isEmpty);
+
+      await tester.tap(find.text(l10n.embedArtworkRightsConfirmation));
+      await tester.pump();
+      expect(tester.widget<FilledButton>(embedButton).onPressed, isNotNull);
+      await tester.tap(embedButton);
+      await tester.pump();
+      expect(lookup.embeddedCalls, hasLength(1));
+      expect(lookup.embeddedCalls.single.$2, coverBytes);
+
+      lookup.embeddedSave.completeError(
+        const AlbumArtImportException('Embed failed'),
+      );
+      await tester.pump();
+      expect(find.text('Embed failed'), findsOneWidget);
     },
   );
 }

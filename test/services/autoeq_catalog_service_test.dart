@@ -8,6 +8,8 @@ import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:flick/providers/equalizer_provider.dart';
+import 'package:flick/services/autoeq/opra_source.dart';
+import 'package:flick/services/autoeq/squiglink_source.dart';
 import 'package:flick/services/autoeq_catalog_service.dart';
 import 'package:flick/services/eq_preset_service.dart';
 
@@ -39,13 +41,19 @@ Map<String, dynamic> _entry(String id, String brand, String model) => {
 };
 
 class _Bundle extends CachingAssetBundle {
-  _Bundle(this.entries);
+  _Bundle(this.entries, {this.opraEntries = const []});
   final List<Map<String, dynamic>> entries;
+  final List<Map<String, dynamic>> opraEntries;
   @override
   Future<ByteData> load(String key) async {
-    final data = key.endsWith('autoeq_brands.json')
-        ? entries.map((e) => e['b']).toSet().toList()
-        : entries;
+    final Object data;
+    if (key.endsWith('autoeq_brands.json')) {
+      data = entries.map((e) => e['b']).toSet().toList();
+    } else if (key.endsWith('opra_catalog.json')) {
+      data = opraEntries;
+    } else {
+      data = entries;
+    }
     return ByteData.sublistView(
       Uint8List.fromList(utf8.encode(jsonEncode(data))),
     );
@@ -166,9 +174,8 @@ void main() {
       final client = _onlineClient(requests);
       addTearDown(client.close);
       final service = AutoEqCatalogService(client: client);
-      final entry = await service.fetchOnline('Sennheiser', 'HD 650');
-      expect(entry, isNotNull);
-      expect(entry!.preampDb, -7.123);
+      final entry = (await service.fetchOnline('Sennheiser', 'HD 650')).single;
+      expect(entry.preampDb, -7.123);
       expect(entry.bands[1].q, 0.18);
       expect(entry.bands.first.type, ParametricBandType.lowShelf);
       expect(entry.bands.last.type, ParametricBandType.highShelf);
@@ -195,32 +202,38 @@ void main() {
       );
       expect(requests.any((uri) => uri.path.contains('/git/trees/')), isFalse);
 
-      final pads = await service.fetchOnline(
+      final pads = (await service.fetchOnline(
         'Sennheiser',
         'HD 650 (new earpads)',
-      );
-      expect(pads!.id, isNot(entry.id));
+      )).single;
+      expect(pads.id, isNot(entry.id));
       expect(pads.displayName, contains('(new earpads)'));
       final requestCount = requests.length;
-      expect(await service.fetchOnline('Sennheiser', 'HD 65'), isNull);
+      expect(await service.fetchOnline('Sennheiser', 'HD 65'), isEmpty);
       expect(requests, hasLength(requestCount));
-      final multiWord = await service.fetchOnline(
+      final multiWord = (await service.fetchOnline(
         '',
         'Bang & Olufsen Beoplay H95 (ANC On)',
-      );
-      expect(multiWord!.brand, 'Bang & Olufsen');
+      )).single;
+      expect(multiWord.brand, 'Bang & Olufsen');
       expect(multiWord.model, 'Beoplay H95 (ANC On)');
-      final alias = await service.fetchOnline('7Hz', 'Timeless');
-      expect(alias!.displayName, '7Hertz Timeless');
+      final alias = (await service.fetchOnline('7Hz', 'Timeless')).single;
+      expect(alias.displayName, '7Hertz Timeless');
       expect(alias.brand, '7Hz');
 
-      final canonicalBrand = await service.fetchOnline('Simgot', 'EA500LM');
-      expect(canonicalBrand!.displayName, 'Simgot Audio EA500LM');
+      final canonicalBrand = (await service.fetchOnline(
+        'Simgot',
+        'EA500LM',
+      )).single;
+      expect(canonicalBrand.displayName, 'Simgot Audio EA500LM');
       expect(canonicalBrand.brand, 'Simgot Audio');
       expect(canonicalBrand.model, 'EA500LM');
-      final byFullName = await service.fetchOnline('', 'Simgot EA500LM');
-      expect(byFullName!.id, canonicalBrand.id);
-      expect(await service.fetchOnline('Sony', 'EA500LM'), isNull);
+      final byFullName = (await service.fetchOnline(
+        '',
+        'Simgot EA500LM',
+      )).single;
+      expect(byFullName.id, canonicalBrand.id);
+      expect(await service.fetchOnline('Sony', 'EA500LM'), isEmpty);
     },
   );
 
@@ -237,7 +250,7 @@ void main() {
           await AutoEqCatalogService(
             client: client,
           ).fetchOnline('Sennheiser', 'HD 650'),
-          isNull,
+          isEmpty,
         );
       }
       for (final invalid in [
@@ -251,11 +264,120 @@ void main() {
           await AutoEqCatalogService(
             client: client,
           ).fetchOnline('Sennheiser', 'HD 650'),
-          isNull,
+          isEmpty,
         );
       }
     },
   );
+
+  test(
+    'full index returns every exact variant with recommended results first',
+    () async {
+      const fullIndex = '''
+# Index
+- [Sennheiser HD 650](./oratory1990/GRAS%2045CA%20over-ear/Sennheiser%20HD%20650) by oratory1990
+- [Sennheiser HD 650](./crinacle/GRAS%2043AG-7%20over-ear/Sennheiser%20HD%20650) by crinacle on GRAS 43AG-7
+- [Sennheiser HD 650](./Innerfidelity/over-ear/Sennheiser%20HD%20650) by Innerfidelity
+- [Sennheiser HD 650 (2020)](./crinacle/GRAS%2043AG-7%20over-ear/Sennheiser%20HD%20650%20(2020)) by crinacle on GRAS 43AG-7
+''';
+      final requests = <Uri>[];
+      final client = _onlineClient(requests, fullIndex: fullIndex);
+      addTearDown(client.close);
+      final service = AutoEqCatalogService(client: client);
+      final entries = await service.fetchOnline('Sennheiser', 'HD 650');
+      expect(entries.map((entry) => entry.source), [
+        'oratory1990',
+        'crinacle',
+        'Innerfidelity',
+      ]);
+      expect(entries.first.rig, 'GRAS 45CA');
+      expect(entries[1].rig, 'GRAS 43AG-7');
+      expect(entries.map((entry) => entry.id).toSet(), hasLength(3));
+      expect(entries.map((entry) => entry.displayName).toSet(), {
+        'Sennheiser HD 650',
+      });
+      expect(
+        entries.every((entry) => entry.upstreamRevision == _revision),
+        isTrue,
+      );
+      expect(
+        entries.every(
+          (entry) =>
+              entry.upstreamPath != null &&
+              entry.upstreamPath!.endsWith(
+                '/Sennheiser HD 650 ParametricEQ.txt',
+              ),
+        ),
+        isTrue,
+      );
+      final byFullName = await service.fetchOnline('', 'Sennheiser HD 650');
+      expect(byFullName.map((entry) => entry.id), entries.map((e) => e.id));
+      expect(await service.fetchOnline('Sony', 'HD 650'), isEmpty);
+    },
+  );
+
+  test('online index falls back when only the full index is available', () async {
+    const fullIndex =
+        '- [7Hertz Timeless](./Source/Test%20Rig%20in-ear/7Hertz%20Timeless) by Source on Test Rig\n';
+    final client = MockClient((request) async {
+      final path = request.url.path;
+      if (path.endsWith('/results/README.md')) {
+        return http.Response('missing', 404);
+      }
+      if (path.endsWith('/results/INDEX.md')) {
+        return http.Response(fullIndex, 200);
+      }
+      if (path.endsWith('/dbtools/manufacturers.tsv')) {
+        return http.Response('7Hz\t7Hertz\n', 200);
+      }
+      if (request.url.pathSegments.last.endsWith(' ParametricEQ.txt')) {
+        return http.Response(_profile, 200);
+      }
+      throw StateError('Unexpected request: ${request.url}');
+    });
+    addTearDown(client.close);
+    final entry = (await AutoEqCatalogService(
+      client: client,
+    ).fetchOnline('7Hz', 'Timeless')).single;
+    expect(entry.displayName, '7Hertz Timeless');
+    expect(entry.source, 'Source');
+    expect(entry.rig, 'Test Rig');
+  });
+
+  test('online index and presets reuse the disk cache offline', () async {
+    final cacheDirectory = await Directory.systemTemp.createTemp(
+      'flick-autoeq-cache-',
+    );
+    addTearDown(() => cacheDirectory.delete(recursive: true));
+    const fullIndex = '''
+- [Sennheiser HD 650](./oratory1990/GRAS%2045CA%20over-ear/Sennheiser%20HD%20650) by oratory1990
+- [Sennheiser HD 650](./crinacle/over-ear/Sennheiser%20HD%20650) by crinacle
+''';
+    final firstClient = _onlineClient([], fullIndex: fullIndex);
+    addTearDown(firstClient.close);
+    final first = await AutoEqCatalogService(
+      client: firstClient,
+      cacheDirectory: cacheDirectory,
+    ).fetchOnline('Sennheiser', 'HD 650');
+    expect(first, hasLength(2));
+
+    var requests = 0;
+    final offlineClient = MockClient((_) async {
+      requests++;
+      throw StateError('Offline');
+    });
+    addTearDown(offlineClient.close);
+    final cached = await AutoEqCatalogService(
+      client: offlineClient,
+      cacheDirectory: cacheDirectory,
+    ).fetchOnline('Sennheiser', 'HD 650');
+    expect(cached.map((entry) => entry.id), first.map((entry) => entry.id));
+    expect(
+      cached.map((entry) => entry.upstreamSha256),
+      first.map((e) => e.upstreamSha256),
+    );
+    expect(requests, 0);
+  });
 
   test(
     'saved correction is a settings snapshot independent of later catalog data',
@@ -279,23 +401,140 @@ void main() {
       expect(restored.parametricBands.single.q, 0.18);
     },
   );
+
+  test('bundled catalog also loads the reviewed OPRA offline subset', () async {
+    final autoEqRaw =
+        (jsonDecode(
+                  await File(
+                    'assets/autoeq/autoeq_catalog.json',
+                  ).readAsString(),
+                )
+                as List)
+            .cast<Map<String, dynamic>>();
+    final opraRaw =
+        (jsonDecode(
+                  await File('assets/autoeq/opra_catalog.json').readAsString(),
+                )
+                as List)
+            .cast<Map<String, dynamic>>();
+    final service = AutoEqCatalogService(
+      bundle: _Bundle(autoEqRaw, opraEntries: opraRaw),
+    );
+    final entries = await service.loadBundled();
+    expect(entries, hasLength(autoEqRaw.length + opraRaw.length));
+    final opra = entries.where((e) => e.provider == 'OPRA').toList();
+    expect(opra, hasLength(1274));
+    expect(opra.every((e) => e.license == 'CC BY-SA 4.0'), isTrue);
+    expect(opra.every((e) => e.author == 'oratory1990'), isTrue);
+    expect(opra.every((e) => e.provenance.provider == 'OPRA'), isTrue);
+    expect(
+      opra.every((e) => !e.details!.toLowerCase().contains('graphic eq')),
+      isTrue,
+    );
+  });
+
+  test('online providers combine results and isolate failures', () async {
+    final opraEntry = AutoEqEntry.fromJson({
+      ..._entry('opra-1', 'Sennheiser', 'HD 650'),
+      'pr': 'OPRA',
+      'a': 'oratory1990',
+      'l': 'CC BY-SA 4.0',
+      'd': 'Harman Target',
+    });
+    const measurement = SquiglinkMeasurement(
+      id: 'squiglink-1',
+      siteName: 'Acho Reviews',
+      username: 'achoreviews',
+      databaseType: 'IEMs',
+      baseUrl: 'https://achoreviews.squig.link',
+      dataBase: 'https://achoreviews.squig.link/',
+      file: 'Sennheiser HD 650',
+      brand: 'Sennheiser',
+      model: 'HD 650',
+      displayName: 'Sennheiser HD 650',
+    );
+    final failingClient = MockClient((_) async {
+      throw StateError('offline');
+    });
+    final opra = _FakeOpra([opraEntry]);
+    final squiglink = _FakeSquiglink([measurement]);
+    final service = AutoEqCatalogService(
+      client: failingClient,
+      opraSource: opra,
+      squiglinkSource: squiglink,
+    );
+    final result = await service.fetchOnlineAll(
+      'Sennheiser',
+      'HD 650',
+      includeSquiglink: true,
+    );
+    expect(result.autoEq, isEmpty);
+    expect(result.opra, [opraEntry]);
+    expect(result.squiglink, [measurement]);
+    expect(result.allEntries, [opraEntry]);
+    expect(result.failedProviders, ['AutoEq']);
+    expect(opra.queries, [('HD 650', 'Sennheiser')]);
+    expect(squiglink.queries, ['Sennheiser HD 650']);
+    expect(result.isEmpty, isFalse);
+  });
 }
 
-MockClient _onlineClient(List<Uri> requests, {String profile = _profile}) =>
-    MockClient((request) async {
-      requests.add(request.url);
-      final path = request.url.path;
-      if (path.endsWith('/results/README.md')) {
-        return http.Response(_index, 200);
-      }
-      if (path.endsWith('/dbtools/manufacturers.tsv')) {
-        return http.Response(
-          'Sennheiser\nBang & Olufsen\n7Hz\t7Hertz\nSimgot Audio\tSimgot\n',
-          200,
-        );
-      }
-      if (request.url.pathSegments.last.endsWith(' ParametricEQ.txt')) {
-        return http.Response(profile, 200);
-      }
-      throw StateError('Unexpected request: ${request.url}');
-    });
+class _FakeOpra extends Fake implements OpraSource {
+  _FakeOpra(this.entries);
+  final List<AutoEqEntry> entries;
+  final queries = <(String, String?)>[];
+
+  @override
+  Future<List<AutoEqEntry>> search(
+    String query, {
+    String? brand,
+    int limit = 40,
+  }) async {
+    queries.add((query, brand));
+    return entries;
+  }
+}
+
+class _FakeSquiglink extends Fake implements SquiglinkSource {
+  _FakeSquiglink(this.measurements);
+  final List<SquiglinkMeasurement> measurements;
+  final queries = <String>[];
+
+  @override
+  Future<List<SquiglinkMeasurement>> searchMeasurements(
+    String query, {
+    Set<String>? usernames,
+    int maxDatabases = 8,
+    int limit = 30,
+  }) async {
+    queries.add(query);
+    return measurements;
+  }
+}
+
+MockClient _onlineClient(
+  List<Uri> requests, {
+  String profile = _profile,
+  String? fullIndex,
+}) => MockClient((request) async {
+  requests.add(request.url);
+  final path = request.url.path;
+  if (path.endsWith('/results/README.md')) {
+    return http.Response(_index, 200);
+  }
+  if (path.endsWith('/results/INDEX.md')) {
+    return fullIndex == null
+        ? http.Response('missing', 404)
+        : http.Response(fullIndex, 200);
+  }
+  if (path.endsWith('/dbtools/manufacturers.tsv')) {
+    return http.Response(
+      'Sennheiser\nBang & Olufsen\n7Hz\t7Hertz\nSimgot Audio\tSimgot\n',
+      200,
+    );
+  }
+  if (request.url.pathSegments.last.endsWith(' ParametricEQ.txt')) {
+    return http.Response(profile, 200);
+  }
+  throw StateError('Unexpected request: ${request.url}');
+});
