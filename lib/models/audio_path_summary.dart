@@ -17,6 +17,12 @@ enum AudioPathProcessingState {
   /// DSD is converted to PCM for the active route.
   dsdToPcm,
 
+  /// Direct USB Volume only: optional DSP bypassed, Bit Perfect deliberately off.
+  volumeOnly,
+
+  /// Direct USB DSP processing is active, blocking Bit Perfect.
+  dspActive,
+
   /// A fallback route or explanation is active.
   fallback,
 
@@ -31,6 +37,7 @@ enum AudioPathProcessingState {
 enum AudioPathCheckState {
   directUsbPassed,
   directUsbIncomplete,
+  directUsbBitPerfectOff,
   managedConfigurationOnly,
   unavailable,
 }
@@ -43,6 +50,8 @@ enum AudioPathIdentityState { notMeasured, reported, unknown }
 enum AudioPathExplanation {
   directUsbPassed,
   directUsbIncomplete,
+  volumeOnly,
+  dspActive,
   resampling,
   dsdNative,
   dsdDop,

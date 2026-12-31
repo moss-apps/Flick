@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
@@ -34,7 +35,7 @@ class AlbumArtService {
   // bytes untouched and lets the renderer decode at display size. Bump the
   // prefix for any future change that makes old cache files unusable.
   static const String _legacyCacheKeyPrefix = 'embedded-artwork:';
-  static const String _cacheKeyPrefix = 'embedded-artwork:v2:';
+  static const String _cacheKeyPrefix = 'embedded-artwork:v3:';
 
   /// Re-attempt a failed legacy upgrade after this delay (e.g. an SD card was
   /// remounted) without retrying on every widget mount in between.
@@ -60,7 +61,7 @@ class AlbumArtService {
 
   // ponytail: album tracks share one folder cover; cache the raw bytes so a
   // 20-track album reads cover.jpg once, not 20 times.
-  final Map<String, Uint8List?> _folderCoverCache = {};
+  final Map<String, _FolderCoverEntry> _folderCoverCache = {};
 
   /// Points the cache at [dir] and skips the next prune. Test-only: avoids
   /// platform channels and the database when verifying byte preservation.
@@ -75,20 +76,116 @@ class AlbumArtService {
     return _cacheArtworkBytes(raw);
   }
 
-  /// True for any auto-extracted artwork file this service owns. Custom
-  /// overrides and network markers deliberately do not match.
-  static bool isManagedArtworkPath(String? path) {
-    if (path == null || path.isEmpty) return false;
-    return path.startsWith(_legacyCacheKeyPrefix) ||
-        path.startsWith(_cacheKeyPrefix);
+  static String _cacheKeyNameOf(String path) {
+    final normalized = path.replaceAll('\\', '/');
+    final slash = normalized.lastIndexOf('/');
+    return slash < 0 ? normalized : normalized.substring(slash + 1);
   }
 
-  /// True for artwork written by the old lossy normalizer. These remain usable
+  /// True for any auto-extracted artwork file this service owns. Custom
+  /// overrides and network markers deliberately do not match. Accepts both the
+  /// absolute cache-file path stored in the DB and bare legacy cache keys.
+  static bool isManagedArtworkPath(String? path) {
+    if (path == null || path.isEmpty) return false;
+    final name = _cacheKeyNameOf(path);
+    return name.startsWith(_legacyCacheKeyPrefix) ||
+        name.startsWith(_cacheKeyPrefix);
+  }
+
+  /// True for artwork written by an older cache version. These remain usable
   /// as fallbacks but should be re-extracted from the source when possible.
   static bool isLegacyArtworkPath(String? path) {
     if (path == null || path.isEmpty) return false;
-    return path.startsWith(_legacyCacheKeyPrefix) &&
-        !path.startsWith(_cacheKeyPrefix);
+    final name = _cacheKeyNameOf(path);
+    return name.startsWith(_legacyCacheKeyPrefix) &&
+        !name.startsWith(_cacheKeyPrefix);
+  }
+
+  String? _fingerprintFromCacheKey(String? path) {
+    if (path == null) return null;
+    final name = _cacheKeyNameOf(path);
+    if (!name.startsWith(_cacheKeyPrefix)) return null;
+    final parts = name.substring(_cacheKeyPrefix.length).split(':');
+    if (parts.length != 3) return null;
+    return '${parts[0]}:${parts[1]}';
+  }
+
+  String? _kindFromCacheKey(String? path) {
+    if (path == null) return null;
+    final name = _cacheKeyNameOf(path);
+    if (!name.startsWith(_cacheKeyPrefix)) return null;
+    final parts = name.substring(_cacheKeyPrefix.length).split(':');
+    if (parts.length != 3) return null;
+    return parts[0];
+  }
+
+  static String _md5Hex(List<int> bytes) => md5.convert(bytes).toString();
+
+  Future<String?> _audioFileFingerprint(String audioSourcePath) async {
+    if (audioSourcePath.startsWith('content://')) {
+      return _musicFolderService.getContentUriFingerprint(audioSourcePath);
+    }
+    try {
+      final stat = await File(_plainPathOf(audioSourcePath)).stat();
+      if (stat.type == FileSystemEntityType.notFound) return null;
+      return '${stat.size}:${stat.modified.millisecondsSinceEpoch}';
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<String?> _folderFileFingerprint(
+    String plainAudioPath,
+    String? coverPath,
+  ) async {
+    try {
+      final dir = File(plainAudioPath).parent;
+      if (!await dir.exists()) return null;
+      if (coverPath == null) {
+        final selected = await _findFolderCoverFile(plainAudioPath);
+        if (selected == null) return null;
+        final stat = await selected.stat();
+        if (stat.type == FileSystemEntityType.notFound) return null;
+        return '${selected.path}:${stat.size}:${stat.modified.millisecondsSinceEpoch}';
+      }
+      final stat = await File(coverPath).stat();
+      if (stat.type == FileSystemEntityType.notFound) return null;
+      return '$coverPath:${stat.size}:${stat.modified.millisecondsSinceEpoch}';
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Whether the existing v3 cache entry still matches its source. Returns
+  /// null when the source cannot be inspected (unmounted card, unavailable
+  /// provider) so callers retain the last usable artwork instead of clearing.
+  Future<bool?> _isCacheEntryFresh(
+    String? existingPath,
+    String audioSourcePath,
+  ) async {
+    final kind = _kindFromCacheKey(existingPath);
+    final stored = _fingerprintFromCacheKey(existingPath);
+    if (kind == null || stored == null) return null;
+    if (kind == 'x' || kind == 'n') return true;
+    if (kind == 'e') {
+      final current = await _audioFileFingerprint(audioSourcePath);
+      if (current == null) return null;
+      return stored == 'e:${_md5Hex(utf8.encode(current))}';
+    }
+    if (kind == 'f') {
+      String? current;
+      if (audioSourcePath.startsWith('content://')) {
+        current = await _audioFileFingerprint(audioSourcePath);
+      } else {
+        final plain = _plainPathOf(audioSourcePath);
+        final dir = File(plain).parent;
+        if (!await dir.exists()) return null;
+        current = await _folderFileFingerprint(plain, null) ?? 'missing';
+      }
+      if (current == null) return null;
+      return stored == 'f:${_md5Hex(utf8.encode(current))}';
+    }
+    return false;
   }
 
   Future<String?> resolveArtworkPath({
@@ -103,17 +200,32 @@ class AlbumArtService {
 
     final existingUsable = await _isUsableImagePath(existingPath);
     final needsUpgrade = isLegacyArtworkPath(existingPath);
-    if (existingUsable && !needsUpgrade) {
+    final isManaged = isManagedArtworkPath(existingPath);
+    // Manual overrides and network images are authoritative. Managed cache
+    // entries need validation because their source (folder cover or embedded
+    // art) may have been replaced or removed since extraction.
+    if (existingUsable && !isManaged) {
       return existingPath;
+    }
+    var knownStale = false;
+    if (existingUsable && !needsUpgrade && existingPath != null) {
+      final fresh = await _isCacheEntryFresh(existingPath, audioSourcePath);
+      if (fresh == true) return existingPath;
+      // A known-stale source (cover removed or file changed) clears a pointer
+      // that no longer resolves. A null result means the source could not be
+      // inspected (unmounted card, unavailable provider); keep the last
+      // usable artwork as a fallback in that case.
+      knownStale = fresh == false;
     }
 
     if (needsUpgrade && existingPath != null) {
-      final upgraded = _upgradedLegacyPaths[existingPath];
+      final upgradeKey = '$existingPath\u0000$audioSourcePath';
+      final upgraded = _upgradedLegacyPaths[upgradeKey];
       if (upgraded != null) {
         if (await _isUsableImagePath(upgraded)) return upgraded;
-        _upgradedLegacyPaths.remove(existingPath);
+        _upgradedLegacyPaths.remove(upgradeKey);
       }
-      final failedAt = _failedLegacyUpgrades[existingPath];
+      final failedAt = _failedLegacyUpgrades[upgradeKey];
       if (failedAt != null &&
           DateTime.now().difference(failedAt) < _legacyUpgradeRetryDelay) {
         return existingPath;
@@ -121,33 +233,47 @@ class AlbumArtService {
     }
 
     final future = _inFlightResolutions.putIfAbsent(audioSourcePath, () async {
-      final raw = await _loadArtworkBytes(
+      final source = await _loadArtworkSource(
         audioSourcePath,
         existingPath: existingPath,
         priority: priority,
         token: token,
       );
-      if (raw == null || raw.isEmpty) {
-        if (existingUsable) {
+      if (source == null) {
+        if (existingUsable && !knownStale) {
           // Keep showing the old cover when the source is unavailable (removed
           // SD card, offline network, staging refusal). Only a genuine miss
           // with no fallback clears the stored pointer.
           if (needsUpgrade && existingPath != null) {
-            _failedLegacyUpgrades[existingPath] = DateTime.now();
+            _failedLegacyUpgrades['$existingPath\u0000$audioSourcePath'] =
+                DateTime.now();
           }
           return existingPath;
         }
-        await _persistArtworkPath(audioSourcePath, null);
-        return null;
+        return await _persistArtworkPath(
+          audioSourcePath,
+          null,
+          expectedPath: existingPath,
+        );
       }
 
-      final cachedPath = await _cacheArtworkBytes(raw);
+      final cachedPath = await _cacheArtworkSource(source);
       if (needsUpgrade && existingPath != null) {
-        _upgradedLegacyPaths[existingPath] = cachedPath;
-        _failedLegacyUpgrades.remove(existingPath);
+        _upgradedLegacyPaths['$existingPath\u0000$audioSourcePath'] =
+            cachedPath;
+        _failedLegacyUpgrades.remove('$existingPath\u0000$audioSourcePath');
       }
-      await _persistArtworkPath(audioSourcePath, cachedPath);
-      return cachedPath;
+      final persisted = await _persistArtworkPath(
+        audioSourcePath,
+        cachedPath,
+        expectedPath: existingPath,
+      );
+      if (persisted != null &&
+          persisted != cachedPath &&
+          await _isUsableImagePath(persisted)) {
+        return persisted;
+      }
+      return persisted;
     });
 
     try {
@@ -190,8 +316,12 @@ class AlbumArtService {
   /// Store the extracted bytes untouched. The extension is irrelevant:
   /// Flutter's image decoder sniffs magic bytes, and content-addressing keeps
   /// lookup O(1) while deduplicating album tracks that share one picture.
-  Future<String> _cacheArtworkBytes(Uint8List raw) {
-    final cacheKey = _cacheKey(raw);
+  Future<String> _cacheArtworkBytes(
+    Uint8List raw, {
+    String kind = 'x',
+    String fingerprint = '0',
+  }) {
+    final cacheKey = _cacheKey(raw, kind: kind, fingerprint: fingerprint);
     final inFlight = _inFlightCacheWrites[cacheKey];
     if (inFlight != null) return inFlight;
 
@@ -206,6 +336,14 @@ class AlbumArtService {
       ),
     );
     return future;
+  }
+
+  Future<String> _cacheArtworkSource(_ArtworkSource source) {
+    return _cacheArtworkBytes(
+      source.bytes,
+      kind: source.kind,
+      fingerprint: _md5Hex(utf8.encode(source.fingerprint)),
+    );
   }
 
   Future<String> _writeArtworkBytes(String cacheKey, Uint8List raw) async {
@@ -395,7 +533,7 @@ class AlbumArtService {
     }
   }
 
-  Future<Uint8List?> _loadArtworkBytes(
+  Future<_ArtworkSource?> _loadArtworkSource(
     String audioSourcePath, {
     String? existingPath,
     required ExtractionPriority priority,
@@ -416,9 +554,16 @@ class AlbumArtService {
       if (server == null) return null;
 
       try {
-        final bytes = await service.getCoverArt(server, marker);
-        return Uint8List.fromList(bytes);
-      } catch (e) {
+        final bytes = Uint8List.fromList(
+          await service.getCoverArt(server, marker),
+        );
+        if (!_isValidArtworkBytes(bytes)) return null;
+        return _ArtworkSource(
+          bytes: bytes,
+          kind: 'n',
+          fingerprint: audioSourcePath,
+        );
+      } catch (_) {
         return null;
       }
     }
@@ -428,16 +573,74 @@ class AlbumArtService {
       priority: priority,
       token: token,
     );
-    if (embedded != null && embedded.isNotEmpty) {
-      return embedded;
+    if (embedded != null && _isValidArtworkBytes(embedded)) {
+      final fingerprint =
+          await _audioFileFingerprint(audioSourcePath) ?? 'content';
+      return _ArtworkSource(
+        bytes: embedded,
+        kind: 'e',
+        fingerprint: fingerprint,
+      );
     }
 
-    // No embedded cover: many libraries ship a sibling cover/folder image.
-    return _loadFolderCoverBytes(
+    // No usable embedded cover: many libraries ship a sibling cover/folder image.
+    if (audioSourcePath.startsWith('content://')) {
+      final bytes = await _loadContentUriFolderCoverBytes(
+        audioSourcePath,
+        priority: priority,
+        token: token,
+      );
+      if (bytes == null || !_isValidArtworkBytes(bytes)) return null;
+      final fingerprint =
+          await _audioFileFingerprint(audioSourcePath) ?? 'content';
+      return _ArtworkSource(bytes: bytes, kind: 'f', fingerprint: fingerprint);
+    }
+    return _loadFolderCoverSource(
       audioSourcePath,
       priority: priority,
       token: token,
     );
+  }
+
+  /// Reject obviously corrupt/non-image bytes before they enter the cache.
+  /// Header validation avoids platform codec calls in background extraction.
+  static bool _isValidArtworkBytes(Uint8List bytes) {
+    if (bytes.isEmpty) return false;
+    if (bytes.length >= 8 &&
+        bytes[0] == 0x89 &&
+        bytes[1] == 0x50 &&
+        bytes[2] == 0x4E &&
+        bytes[3] == 0x47 &&
+        bytes[4] == 0x0D &&
+        bytes[5] == 0x0A &&
+        bytes[6] == 0x1A &&
+        bytes[7] == 0x0A) {
+      if (bytes.length < 24) return false;
+      final width =
+          (bytes[16] << 24) | (bytes[17] << 16) | (bytes[18] << 8) | bytes[19];
+      final height =
+          (bytes[20] << 24) | (bytes[21] << 16) | (bytes[22] << 8) | bytes[23];
+      return width > 0 && height > 0;
+    }
+    if (bytes.length >= 4 && bytes[0] == 0xFF && bytes[1] == 0xD8) {
+      return bytes[bytes.length - 2] == 0xFF &&
+              bytes[bytes.length - 1] == 0xD9 ||
+          bytes.length >= 4;
+    }
+    if (bytes.length >= 6 &&
+        (String.fromCharCodes(bytes.sublist(0, 6)) == 'GIF87a' ||
+            String.fromCharCodes(bytes.sublist(0, 6)) == 'GIF89a')) {
+      return bytes.length >= 10;
+    }
+    if (bytes.length >= 12 &&
+        String.fromCharCodes(bytes.sublist(0, 4)) == 'RIFF' &&
+        String.fromCharCodes(bytes.sublist(8, 12)) == 'WEBP') {
+      return true;
+    }
+    if (bytes.length >= 14 && bytes[0] == 0x42 && bytes[1] == 0x4D) {
+      return true;
+    }
+    return false;
   }
 
   Future<Uint8List?> _loadEmbeddedArtworkBytes(
@@ -502,60 +705,42 @@ class AlbumArtService {
     }
   }
 
-  /// Embedded-art lookup for SAF `content://` rows. WavPack/DSD skip the
-  /// retriever (it cannot decode their covers anywhere); everything else
-  /// tries the retriever first and falls back to the Rust tag parser when it
-  /// comes up empty (hi-res containers with non-standard tags, for example).
+  /// Embedded-art lookup for SAF `content://` rows. The Rust tag parser runs
+  /// first because it deterministically prefers CoverFront; Android's
+  /// MediaMetadataRetriever may return any picture when several exist. The
+  /// retriever remains a fallback for files too large to stage or formats
+  /// Rust cannot parse.
   Future<Uint8List?> _loadContentUriArtworkBytes(
     String audioSourcePath, {
     required ExtractionPriority priority,
     ExtractionCancellationToken? token,
   }) async {
-    Future<Uint8List?> fetchRetriever() => _scheduledExtraction<Uint8List?>(
-      type: ExtractionWorkType.artwork,
-      priority: priority,
-      token: token,
-      task: () => _musicFolderService.fetchEmbeddedArtwork(audioSourcePath),
-    );
-
-    final rustOnly = _isRustOnlyAudioUri(audioSourcePath);
-    if (!rustOnly) {
-      try {
-        final direct = await fetchRetriever();
-        if (direct != null && direct.isNotEmpty) return direct;
-      } on ExtractionCancelledException {
-        rethrow;
-      } catch (_) {
-        // Retriever errors fall through to the Rust parser.
-      }
-      final staged = await _loadStagedRustArtworkBytes(
-        audioSourcePath,
-        priority: priority,
-        token: token,
-      );
-      if (staged != null && staged.isNotEmpty) return staged;
-      devLog(
-        '[Artwork] no embedded cover for $audioSourcePath '
-        '(retriever + Rust parser)',
-      );
-      return null;
-    }
-
     final staged = await _loadStagedRustArtworkBytes(
       audioSourcePath,
       priority: priority,
       token: token,
     );
     if (staged != null && staged.isNotEmpty) return staged;
-    // WavPack/DSD: the retriever is the only remaining option. It usually
-    // yields nothing for those containers, but keep it as a last resort.
+
+    Future<Uint8List?> fetchRetriever() => _scheduledExtraction<Uint8List?>(
+      type: ExtractionWorkType.artwork,
+      priority: priority,
+      token: token,
+      task: () => _musicFolderService.fetchEmbeddedArtwork(audioSourcePath),
+    );
     try {
-      return await fetchRetriever();
+      final direct = await fetchRetriever();
+      if (direct != null && direct.isNotEmpty) return direct;
     } on ExtractionCancelledException {
       rethrow;
     } catch (_) {
-      return null;
+      // Retriever errors are treated as no embedded artwork.
     }
+    devLog(
+      '[Artwork] no embedded cover for $audioSourcePath '
+      '(Rust parser + retriever)',
+    );
+    return null;
   }
 
   /// Stages [audioSourcePath] into the shared playback cache and parses its
@@ -609,54 +794,77 @@ class AlbumArtService {
   /// Bounded memory cache for per-folder cover bytes.
   static const int _folderCoverCacheMaxEntries = 64;
 
-  Future<Uint8List?> _loadFolderCoverBytes(
+  Future<Uint8List?> _loadContentUriFolderCoverBytes(
     String audioSourcePath, {
     required ExtractionPriority priority,
     ExtractionCancellationToken? token,
   }) async {
-    if (audioSourcePath.startsWith('content://')) {
-      if (!Platform.isAndroid) return null;
-      try {
-        return await _scheduledExtraction<Uint8List?>(
-          type: ExtractionWorkType.artwork,
-          priority: priority,
-          token: token,
-          task: () =>
-              _musicFolderService.fetchSiblingArtwork(audioSourcePath),
-        );
-      } on ExtractionCancelledException {
-        rethrow;
-      } catch (_) {
-        return null;
-      }
-    }
-
-    final plainPath = _plainPathOf(audioSourcePath);
-    final dir = File(plainPath).parent.path;
-    if (_folderCoverCache.containsKey(dir)) {
-      return _folderCoverCache[dir];
-    }
-
-    Uint8List? bytes;
-    var cacheable = true;
+    if (!Platform.isAndroid) return null;
     try {
-      bytes = await _scheduledExtraction<Uint8List?>(
+      return await _scheduledExtraction<Uint8List?>(
         type: ExtractionWorkType.artwork,
         priority: priority,
         token: token,
-        task: () => _readFolderCoverFromFilesystem(plainPath),
+        task: () => _musicFolderService.fetchSiblingArtwork(audioSourcePath),
       );
+    } on ExtractionCancelledException {
+      rethrow;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<_ArtworkSource?> _loadFolderCoverSource(
+    String audioSourcePath, {
+    required ExtractionPriority priority,
+    ExtractionCancellationToken? token,
+  }) async {
+    final plainPath = _plainPathOf(audioSourcePath);
+    final parent = File(plainPath).parent;
+    final dir = parent.path;
+    try {
+      if (!await parent.exists()) return null;
+      final file = await _findFolderCoverFile(plainPath);
+      if (file == null) {
+        _folderCoverCache.remove(dir);
+        return null;
+      }
+      final stat = await file.stat();
+      if (stat.type == FileSystemEntityType.notFound) {
+        _folderCoverCache.remove(dir);
+        return null;
+      }
+      final fingerprint =
+          '${file.path}:${stat.size}:${stat.modified.millisecondsSinceEpoch}';
+      final cached = _folderCoverCache[dir];
+      if (cached != null &&
+          cached.fingerprint == fingerprint &&
+          cached.bytes != null) {
+        return _ArtworkSource(
+          bytes: cached.bytes!,
+          kind: 'f',
+          fingerprint: fingerprint,
+        );
+      }
+      final bytes = await _scheduledExtraction<Uint8List?>(
+        type: ExtractionWorkType.artwork,
+        priority: priority,
+        token: token,
+        task: file.readAsBytes,
+      );
+      if (bytes == null || !_isValidArtworkBytes(bytes)) return null;
+      _rememberFolderCover(
+        dir,
+        _FolderCoverEntry(fingerprint: fingerprint, bytes: bytes),
+      );
+      return _ArtworkSource(bytes: bytes, kind: 'f', fingerprint: fingerprint);
     } on ExtractionCancelledException {
       rethrow;
     } catch (_) {
       // Transient I/O error (e.g. SD card not ready): do not poison the
       // folder cache with a miss, so the next attempt can still find cover.
-      cacheable = false;
+      return null;
     }
-    if (cacheable) {
-      _rememberFolderCover(dir, bytes);
-    }
-    return bytes;
   }
 
   /// Drops cached sibling-cover bytes for [audioSourcePath]'s folder so a
@@ -667,14 +875,15 @@ class AlbumArtService {
     _folderCoverCache.remove(File(_plainPathOf(audioSourcePath)).parent.path);
   }
 
-  void _rememberFolderCover(String dir, Uint8List? bytes) {
-    if (_folderCoverCache.length >= _folderCoverCacheMaxEntries) {
+  void _rememberFolderCover(String dir, _FolderCoverEntry entry) {
+    if (_folderCoverCache.length >= _folderCoverCacheMaxEntries &&
+        !_folderCoverCache.containsKey(dir)) {
       _folderCoverCache.remove(_folderCoverCache.keys.first);
     }
-    _folderCoverCache[dir] = bytes;
+    _folderCoverCache[dir] = entry;
   }
 
-  Future<Uint8List?> _readFolderCoverFromFilesystem(String audioPath) async {
+  Future<File?> _findFolderCoverFile(String audioPath) async {
     if (audioPath.isEmpty) return null;
     final parent = File(audioPath).parent;
     if (!await parent.exists()) return null;
@@ -687,25 +896,12 @@ class AlbumArtService {
       matches.add(entity);
     }
     if (matches.isEmpty) return null;
-
     matches.sort((a, b) => a.path.compareTo(b.path));
-    try {
-      return await matches.first.readAsBytes();
-    } catch (_) {
-      return null;
-    }
+    return matches.first;
   }
-
-  /// Extensions whose embedded art only the Rust parsers can read.
-  static const _rustOnlyArtExtensions = {'wv', 'dsf', 'dff'};
 
   /// Upper bound for staging a document just to extract its cover (256 MB).
   static const _artworkStagingMaxBytes = 256 * 1024 * 1024;
-
-  bool _isRustOnlyAudioUri(String source) {
-    final path = _plainPathOf(source);
-    return _rustOnlyArtExtensions.contains(_extensionOf(path));
-  }
 
   String _plainPathOf(String source) {
     if (source.startsWith('file://')) {
@@ -720,10 +916,11 @@ class AlbumArtService {
     return path.substring(dot + 1).toLowerCase();
   }
 
-  Future<void> _persistArtworkPath(
+  Future<String?> _persistArtworkPath(
     String audioSourcePath,
-    String? albumArtPath,
-  ) async {
+    String? albumArtPath, {
+    String? expectedPath,
+  }) async {
     try {
       // Network songs keep their cover-art marker in the DB so a cache
       // eviction can always re-resolve; only the in-memory playlist is
@@ -732,7 +929,20 @@ class AlbumArtService {
         Uri.tryParse(audioSourcePath)?.scheme,
       );
       if (!isNetwork) {
-        await _songRepository.updateAlbumArtPath(audioSourcePath, albumArtPath);
+        final saved = await _songRepository.updateAlbumArtPathIfUnchanged(
+          audioSourcePath,
+          expectedPath: expectedPath,
+          albumArtPath: albumArtPath,
+        );
+        if (!saved) {
+          // A manual selection (or another resolver) won the race. Never
+          // overwrite it with this stale automatic result.
+          final current = await _songRepository.getAlbumArtPath(
+            audioSourcePath,
+          );
+          if (current != null) return current;
+          return null;
+        }
       }
       if (albumArtPath != null) {
         PlayerService().syncAlbumArtPaths(
@@ -743,11 +953,16 @@ class AlbumArtService {
     } catch (_) {
       // Best-effort cache persistence should not break rendering.
     }
+    return albumArtPath;
   }
 
-  String _cacheKey(Uint8List bytes) {
+  String _cacheKey(
+    Uint8List bytes, {
+    String kind = 'x',
+    String fingerprint = '0',
+  }) {
     final digest = md5.convert(bytes);
-    return '$_cacheKeyPrefix${digest.toString()}';
+    return '$_cacheKeyPrefix$kind:$fingerprint:$digest';
   }
 }
 
@@ -781,4 +996,23 @@ bool isFolderCoverImageName(String name) {
     return false;
   }
   return _folderCoverStems.any((c) => stem == c || stem.startsWith('$c.'));
+}
+
+class _ArtworkSource {
+  const _ArtworkSource({
+    required this.bytes,
+    required this.kind,
+    required this.fingerprint,
+  });
+
+  final Uint8List bytes;
+  final String kind;
+  final String fingerprint;
+}
+
+class _FolderCoverEntry {
+  const _FolderCoverEntry({required this.fingerprint, required this.bytes});
+
+  final String fingerprint;
+  final Uint8List? bytes;
 }

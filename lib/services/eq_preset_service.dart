@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:flick/models/eq_provenance.dart';
 import 'package:flick/providers/equalizer_provider.dart';
 
 class EqPreset {
@@ -18,6 +19,7 @@ class EqPreset {
   final CompressorSettings compressor;
   final LimiterSettings limiter;
   final FxSettings fx;
+  final EqProvenance? provenance;
 
   const EqPreset({
     required this.id,
@@ -33,6 +35,7 @@ class EqPreset {
     this.compressor = const CompressorSettings(),
     this.limiter = const LimiterSettings(),
     this.fx = const FxSettings(),
+    this.provenance,
   });
 
   EqPreset copyWith({
@@ -49,6 +52,8 @@ class EqPreset {
     CompressorSettings? compressor,
     LimiterSettings? limiter,
     FxSettings? fx,
+    EqProvenance? provenance,
+    bool clearProvenance = false,
   }) {
     return EqPreset(
       id: id ?? this.id,
@@ -64,6 +69,7 @@ class EqPreset {
       compressor: compressor ?? this.compressor,
       limiter: limiter ?? this.limiter,
       fx: fx ?? this.fx,
+      provenance: clearProvenance ? null : (provenance ?? this.provenance),
     );
   }
 
@@ -114,6 +120,8 @@ class EqPreset {
       'feedback': fx.feedback,
       'width': fx.width,
     },
+    if (provenance != null && !provenance!.isEmpty)
+      'provenance': provenance!.toJson(),
   };
 
   factory EqPreset.fromJson(Map<String, dynamic> json) {
@@ -201,6 +209,11 @@ class EqPreset {
         feedback: (fxJson?['feedback'] as num?)?.toDouble() ?? 0.35,
         width: (fxJson?['width'] as num?)?.toDouble() ?? 1.0,
       ),
+      provenance: json['provenance'] is Map
+          ? EqProvenance.fromJson(
+              (json['provenance'] as Map).cast<String, dynamic>(),
+            )
+          : null,
     );
   }
 }

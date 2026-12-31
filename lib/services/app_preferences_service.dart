@@ -231,7 +231,7 @@ class AppPreferences {
     this.albumCompletenessBadgeEnabled = true,
     this.replaceAlbumWithBitPerfectCapsule = false,
     this.albumsStretchArtwork = false,
-    this.animatedAlbumArt = true,
+    this.animatedAlbumArt = false,
     this.folderGridPageSize = 8,
     this.lastSeenChangelogVersion,
     this.bottomBarAutoCollapseEnabled = false,
@@ -1000,7 +1000,7 @@ class AppPreferencesService {
       replaceAlbumWithBitPerfectCapsule:
           prefs.getBool(_replaceAlbumWithBitPerfectCapsuleKey) ?? false,
       albumsStretchArtwork: prefs.getBool(_albumsStretchArtworkKey) ?? false,
-      animatedAlbumArt: prefs.getBool(_animatedAlbumArtKey) ?? true,
+      animatedAlbumArt: prefs.getBool(_animatedAlbumArtKey) ?? false,
       folderGridPageSize: prefs.getInt(_folderGridPageSizeKey) ?? 8,
       lastSeenChangelogVersion: prefs.getString(_lastSeenChangelogVersionKey),
       bottomBarAutoCollapseEnabled:
@@ -1897,7 +1897,7 @@ class AppPreferencesService {
 
   Future<bool> getAnimatedAlbumArt() async {
     final prefs = await SharedPreferences.getInstance();
-    return prefs.getBool(_animatedAlbumArtKey) ?? true;
+    return prefs.getBool(_animatedAlbumArtKey) ?? false;
   }
 
   Future<void> setAnimatedAlbumArt(bool value) async {

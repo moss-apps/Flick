@@ -169,6 +169,9 @@ class AudioOutputDiagnostics {
     this.formatFallbackReason,
     this.outputFormatPinned = false,
     this.dspActive = false,
+    this.directUsbSelectedMode,
+    this.effectivePcmPath,
+    this.processingBlockers = const [],
   });
 
   final AudioEngineType selectedMode;
@@ -250,6 +253,19 @@ class AudioOutputDiagnostics {
 
   /// True when Flick's DSP processing is active on the direct USB path.
   final bool dspActive;
+
+  /// Selected Direct USB processing mode reported by the Rust control path:
+  /// `bit_perfect`, `volume_only`, or `dsp`.
+  final String? directUsbSelectedMode;
+
+  /// Effective PCM pipeline observed on the wire: `passthrough`, `volume_only`,
+  /// or `dsp`.
+  final String? effectivePcmPath;
+
+  /// Structured direct-USB verification blockers (user-facing messages).
+  final List<String> processingBlockers;
+
+  bool get volumeOnlySelected => directUsbSelectedMode == 'volume_only';
 
   BitPerfectEvidenceScope get verificationScope {
     switch (pathManagement) {

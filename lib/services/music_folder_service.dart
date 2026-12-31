@@ -136,17 +136,16 @@ class AudioFileInfo {
   factory AudioFileInfo.fromMap(Map<String, dynamic> map) {
     return AudioFileInfo(
       uri: map['uri'] as String,
-      name:
-          map['name'] as String? ??
-          '',
+      name: map['name'] as String? ?? '',
       size: (map['size'] as num?)?.toInt() ?? 0,
       lastModified: (map['lastModified'] as num?)?.toInt() ?? 0,
       mimeType: map['mimeType'] as String?,
       extension: map['extension'] as String? ?? '',
       title: map['title'] as String?,
       artist: map['artist'] as String?,
-      nativeArtists:
-          (map['nativeArtists'] as List?)?.whereType<String>().toList(),
+      nativeArtists: (map['nativeArtists'] as List?)
+          ?.whereType<String>()
+          .toList(),
       album: map['album'] as String?,
       albumArtist: map['albumArtist'] as String?,
       trackNumber: (map['trackNumber'] as num?)?.toInt(),
@@ -293,9 +292,7 @@ class SafAudioScanPage {
           .toList(),
       directories: (rawDirectories ?? const [])
           .cast<Map<dynamic, dynamic>>()
-          .map(
-            (dir) => SafDirectoryInfo.fromMap(dir.cast<String, dynamic>()),
-          )
+          .map((dir) => SafDirectoryInfo.fromMap(dir.cast<String, dynamic>()))
           .toList(),
       done: map['done'] == true,
       rootAccessible: rootAccessible,
@@ -447,13 +444,13 @@ class MusicFolder {
       !StorageVolumeInfo.canReadVolumeState(volumeState);
 
   Map<String, dynamic> toJson() => {
-        'uri': uri,
-        'displayName': displayName,
-        'dateAdded': dateAdded.millisecondsSinceEpoch,
-        if (isRemovable != null) 'isRemovable': isRemovable,
-        if (mediaStoreVolume != null) 'mediaStoreVolume': mediaStoreVolume,
-        if (volumeState != null) 'volumeState': volumeState,
-      };
+    'uri': uri,
+    'displayName': displayName,
+    'dateAdded': dateAdded.millisecondsSinceEpoch,
+    if (isRemovable != null) 'isRemovable': isRemovable,
+    if (mediaStoreVolume != null) 'mediaStoreVolume': mediaStoreVolume,
+    if (volumeState != null) 'volumeState': volumeState,
+  };
 
   factory MusicFolder.fromJson(Map<String, dynamic> json) {
     return MusicFolder(
@@ -478,7 +475,9 @@ class FolderAlreadyExistsException implements Exception {
 /// Service for managing music folders and their contents.
 class MusicFolderService {
   static const _channel = MethodChannel('com.mossapps.flick/storage');
-  static const _mediastoreEventChannel = EventChannel('com.mossapps.flick/mediastore_events');
+  static const _mediastoreEventChannel = EventChannel(
+    'com.mossapps.flick/mediastore_events',
+  );
   static const _prefKey = 'music_folders';
 
   final PermissionService _permissionService;
@@ -670,13 +669,11 @@ class MusicFolderService {
     bool filterNonMusicFilesAndFolders = true,
   }) async {
     try {
-      final result = await _channel.invokeMethod<Map<dynamic, dynamic>>(
-        'listAudioFiles',
-        {
-          'uri': folderUri,
-          'filterNonMusicFilesAndFolders': filterNonMusicFilesAndFolders,
-        },
-      );
+      final result = await _channel
+          .invokeMethod<Map<dynamic, dynamic>>('listAudioFiles', {
+            'uri': folderUri,
+            'filterNonMusicFilesAndFolders': filterNonMusicFilesAndFolders,
+          });
 
       if (result == null) {
         return const FolderScanResult(rootAccessible: false, complete: false);
@@ -753,15 +750,13 @@ class MusicFolderService {
       return fetchMetadata(uris, technicalOnly: technicalOnly);
     }
     try {
-      final result = await _channel.invokeMethod<List<dynamic>>(
-        'fetchAudioMetadata',
-        {
-          'uris': uris,
-          'technicalOnly': technicalOnly,
-          'maxWorkers': maxWorkers.clamp(1, 8),
-          if (requestId != null) 'requestId': requestId,
-        },
-      );
+      final result = await _channel
+          .invokeMethod<List<dynamic>>('fetchAudioMetadata', {
+            'uris': uris,
+            'technicalOnly': technicalOnly,
+            'maxWorkers': maxWorkers.clamp(1, 8),
+            if (requestId != null) 'requestId': requestId,
+          });
       return _parseMetadataResult(result);
     } on PlatformException catch (e) {
       throw StorageException('Failed to fetch metadata: ${e.message}');
@@ -800,6 +795,18 @@ class MusicFolderService {
       });
     } on PlatformException catch (e) {
       throw StorageException('Failed to fetch album art: ${e.message}');
+    }
+  }
+
+  /// Last-modified/size fingerprint for a SAF document, used to invalidate
+  /// cached artwork when the underlying audio file or sibling cover changes.
+  Future<String?> getContentUriFingerprint(String uri) async {
+    try {
+      return await _channel.invokeMethod<String>('getContentUriFingerprint', {
+        'uri': uri,
+      });
+    } catch (_) {
+      return null;
     }
   }
 
@@ -934,9 +941,7 @@ class MusicFolderService {
           (candidate) => normalizeFolderIdentifier(candidate) == key,
         );
       }
-      return info.fsPath != null &&
-          info.fsPath!.isNotEmpty &&
-          info.isMounted;
+      return info.fsPath != null && info.fsPath!.isNotEmpty && info.isMounted;
     } catch (_) {
       return false;
     }
@@ -968,10 +973,11 @@ class MusicFolderService {
     bool filterNonMusicFilesAndFolders = true,
   }) async {
     try {
-      final sessionId = await _channel.invokeMethod<String>('startSafAudioScan', {
-        'uri': folderUri,
-        'filterNonMusicFilesAndFolders': filterNonMusicFilesAndFolders,
-      });
+      final sessionId = await _channel
+          .invokeMethod<String>('startSafAudioScan', {
+            'uri': folderUri,
+            'filterNonMusicFilesAndFolders': filterNonMusicFilesAndFolders,
+          });
       if (sessionId == null) {
         throw StorageException(l10n.safScanStartNoSession);
       }
@@ -1019,11 +1025,10 @@ class MusicFolderService {
     String? volumeName,
   }) async {
     try {
-      final sessionId = await _channel
-          .invokeMethod<String>('startMediaStoreAudioScan', {
-            'folderPaths': folderPaths,
-            'volumeName': volumeName,
-          });
+      final sessionId = await _channel.invokeMethod<String>(
+        'startMediaStoreAudioScan',
+        {'folderPaths': folderPaths, 'volumeName': volumeName},
+      );
       if (sessionId == null) {
         throw StorageException(l10n.mediaStoreScanStartNoSession);
       }
@@ -1047,7 +1052,9 @@ class MusicFolderService {
       }
       return MediaStoreAudioScanPage.fromMap(result.cast<String, dynamic>());
     } on PlatformException catch (e) {
-      throw StorageException('Failed to load MediaStore scan page: ${e.message}');
+      throw StorageException(
+        'Failed to load MediaStore scan page: ${e.message}',
+      );
     }
   }
 
@@ -1097,7 +1104,9 @@ class MusicFolderService {
           .map((map) => map.cast<String, dynamic>())
           .toList();
     } on PlatformException catch (e) {
-      throw StorageException('Failed to query MediaStore non-audio: ${e.message}');
+      throw StorageException(
+        'Failed to query MediaStore non-audio: ${e.message}',
+      );
     }
   }
 
@@ -1113,7 +1122,9 @@ class MusicFolderService {
       if (result == null) return [];
       return result.cast<String>();
     } on PlatformException catch (e) {
-      throw StorageException('Failed to check MediaStore deletions: ${e.message}');
+      throw StorageException(
+        'Failed to check MediaStore deletions: ${e.message}',
+      );
     }
   }
 
@@ -1195,9 +1206,10 @@ class MusicFolderService {
   }) async {
     try {
       return await _channel.invokeMethod<bool>('deleteDocument', {
-        'folderTreeUri': folderTreeUri,
-        'filePath': filePath,
-      }) ?? false;
+            'folderTreeUri': folderTreeUri,
+            'filePath': filePath,
+          }) ??
+          false;
     } catch (e) {
       devLog('deleteDocument failed: $e');
       return false;
@@ -1207,8 +1219,9 @@ class MusicFolderService {
   static Future<bool> removeFromMediaStore(String filePath) async {
     try {
       return await _channel.invokeMethod<bool>('removeFromMediaStore', {
-        'filePath': filePath,
-      }) ?? false;
+            'filePath': filePath,
+          }) ??
+          false;
     } catch (e) {
       devLog('removeFromMediaStore failed: $e');
       return false;

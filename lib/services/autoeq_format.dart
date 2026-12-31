@@ -117,7 +117,7 @@ class AutoEqProfile {
   };
 }
 
-/// One exact model/variant chosen by upstream's recommended results index.
+/// One exact model/variant from upstream's recommended or full results index.
 class AutoEqRecommendation {
   const AutoEqRecommendation._(
     this.name,
@@ -139,7 +139,8 @@ class AutoEqRecommendation {
     final entries = <AutoEqRecommendation>[];
     final paths = <String>{};
     // Greedy path capture intentionally retains parentheses in model names.
-    final link = RegExp(r'^- \[(.+)\]\(\./(.+)\)$');
+    // The full index appends ` by <source> on <rig>` to each link.
+    final link = RegExp(r'^- \[(.+)\]\(\./(.+)\)(?:\s+by\s+.+)?$');
     final category = RegExp(r'(?:^| )(in-ear|over-ear|earbud)$');
     for (final line in const LineSplitter().convert(markdown)) {
       if (!line.startsWith('- [')) continue;
