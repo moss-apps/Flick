@@ -75,6 +75,7 @@ class _MenuScreenState extends ConsumerState<MenuScreen>
   late final PlayerService _playerService;
 
   StreamSubscription<void>? _historySubscription;
+  late final ProviderSubscription<Song?> _currentSongSubscription;
   List<RecentlyPlayedEntry> _recentEntries = const [];
   Map<ListeningRecapPeriod, ListeningRecap> _recaps = const {};
   bool _isHistoryLoading = true;
@@ -142,7 +143,22 @@ class _MenuScreenState extends ConsumerState<MenuScreen>
       duration: const Duration(milliseconds: 600),
       vsync: this,
     );
+    // The hero card owns the no-song color update, but it is hidden while a
+    // track is active. Keep the shared menu accent in sync with the current
+    // song's artwork independently of whether the hero is visible.
+    _currentSongSubscription = ref.listenManual<Song?>(currentSongProvider, (
+      _,
+      next,
+    ) {
+      if (next != null) {
+        unawaited(_updateHeroColor(next.albumArt, next.filePath));
+      }
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      final currentSong = ref.read(currentSongProvider);
+      if (currentSong != null) {
+        unawaited(_updateHeroColor(currentSong.albumArt, currentSong.filePath));
+      }
       _loadHistoryData();
       _watchHistory();
     });
@@ -150,6 +166,7 @@ class _MenuScreenState extends ConsumerState<MenuScreen>
 
   @override
   void dispose() {
+    _currentSongSubscription.close();
     _welcomeCardController.dispose();
     _updateNoticeController.dispose();
     _refreshController.dispose();

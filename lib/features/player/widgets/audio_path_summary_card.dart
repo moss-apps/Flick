@@ -59,8 +59,9 @@ class AudioPathSummaryCard extends StatelessWidget {
             ),
           ),
           if (summary.checkState == AudioPathCheckState.directUsbPassed ||
+              summary.checkState == AudioPathCheckState.directUsbIncomplete ||
               summary.checkState ==
-                  AudioPathCheckState.directUsbIncomplete) ...[
+                  AudioPathCheckState.directUsbBitPerfectOff) ...[
             const SizedBox(height: 7),
             _buildEvidenceLine(
               context,
@@ -70,9 +71,13 @@ class AudioPathSummaryCard extends StatelessWidget {
               color: summary.checkState == AudioPathCheckState.directUsbPassed
                   ? Colors.green.shade400
                   : Colors.amber.shade400,
-              text: summary.checkState == AudioPathCheckState.directUsbPassed
-                  ? l10n.audioPathChecksPassed
-                  : l10n.audioPathChecksIncomplete,
+              text: switch (summary.checkState) {
+                AudioPathCheckState.directUsbPassed =>
+                  l10n.audioPathChecksPassed,
+                AudioPathCheckState.directUsbBitPerfectOff =>
+                  l10n.audioPathChecksBitPerfectOff,
+                _ => l10n.audioPathChecksIncomplete,
+              },
             ),
           ],
           if (scope != null) ...[
@@ -190,6 +195,10 @@ class AudioPathSummaryCard extends StatelessWidget {
         return l10n.dop;
       case AudioPathProcessingState.dsdToPcm:
         return l10n.audioProcessingDsdToPcm;
+      case AudioPathProcessingState.volumeOnly:
+        return l10n.audioProcessingVolumeOnly;
+      case AudioPathProcessingState.dspActive:
+        return l10n.audioProcessingDspActive;
       case AudioPathProcessingState.fallback:
         return l10n.audioProcessingFallback;
       case AudioPathProcessingState.notReported:
@@ -258,6 +267,10 @@ class AudioPathSummaryCard extends StatelessWidget {
         return l10n.audioPathExplanationDsdDop;
       case AudioPathExplanation.dsdToPcm:
         return l10n.audioPathExplanationDsdToPcm;
+      case AudioPathExplanation.volumeOnly:
+        return l10n.audioPathExplanationVolumeOnly;
+      case AudioPathExplanation.dspActive:
+        return l10n.audioPathExplanationDspActive;
       case AudioPathExplanation.fallback:
         return l10n.audioPathExplanationFallback;
       case AudioPathExplanation.managedConfigurationOnly:

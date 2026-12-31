@@ -78,6 +78,11 @@ class SongActionsSheet extends ConsumerWidget {
   @override
   Widget build(BuildContext sheetContext, WidgetRef ref) {
     final context = parentContext;
+    final showMotionArtActions = ref.watch(
+      appPreferencesProvider.select(
+        (p) => p.animatedAlbumArt && p.animationsEnabled,
+      ),
+    );
     return ValueListenableBuilder<Song?>(
       valueListenable: playerService.currentSongNotifier,
       builder: (sheetContext, currentSong, _) {
@@ -225,35 +230,36 @@ class SongActionsSheet extends ConsumerWidget {
                           });
                         },
                       ),
-                      _buildSongActionTile(
-                        context: sheetContext,
-                        icon: LucideIcons.refreshCw,
-                        label: l10n.playerMenuRefreshAlbumArt,
-                        onTap: () async {
-                          Navigator.pop(sheetContext);
-                          final albumArtist = activeSong.albumArtist;
-                          await AnimatedArtworkService.instance
-                              .refreshAlbumArtwork(
-                                artist:
-                                    (albumArtist != null &&
-                                        albumArtist.trim().isNotEmpty)
-                                    ? albumArtist.trim()
-                                    : activeSong.artist,
-                                albumName: activeSong.album,
-                                songTitle: activeSong.title,
-                              );
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showFlickSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  l10n.englishForFilipino.motionArtRefreshed,
+                      if (showMotionArtActions)
+                        _buildSongActionTile(
+                          context: sheetContext,
+                          icon: LucideIcons.refreshCw,
+                          label: l10n.playerMenuRefreshAlbumArt,
+                          onTap: () async {
+                            Navigator.pop(sheetContext);
+                            final albumArtist = activeSong.albumArtist;
+                            await AnimatedArtworkService.instance
+                                .refreshAlbumArtwork(
+                                  artist:
+                                      (albumArtist != null &&
+                                          albumArtist.trim().isNotEmpty)
+                                      ? albumArtist.trim()
+                                      : activeSong.artist,
+                                  albumName: activeSong.album,
+                                  songTitle: activeSong.title,
+                                );
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showFlickSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    l10n.englishForFilipino.motionArtRefreshed,
+                                  ),
+                                  duration: Duration(seconds: 2),
                                 ),
-                                duration: Duration(seconds: 2),
-                              ),
-                            );
-                          }
-                        },
-                      ),
+                              );
+                            }
+                          },
+                        ),
                       if (activeSong.filePath != null &&
                           activeSong.startOffsetMs == null &&
                           !activeSong.isExternal)
