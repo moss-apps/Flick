@@ -76,7 +76,7 @@ jobs:
 
       - name: Setup Java
         if: steps.check.outputs.skip != 'true'
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
@@ -284,7 +284,7 @@ jobs:
 
       - name: Upload canary APK artifact
         if: steps.check.outputs.skip != 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: canary-apk
           path: |
@@ -305,7 +305,7 @@ jobs:
       contents: write
     steps:
       - name: Download canary APK artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: canary-apk
           path: dist
