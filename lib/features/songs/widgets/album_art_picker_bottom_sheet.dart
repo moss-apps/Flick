@@ -58,6 +58,8 @@ class AlbumArtPickerBottomSheet extends StatefulWidget {
       _AlbumArtPickerBottomSheetState();
 }
 
+enum _ArtworkSaveMode { flick, embed }
+
 class _AlbumArtPickerBottomSheetState extends State<AlbumArtPickerBottomSheet> {
   late final _service = widget.service ?? AlbumArtImportService.instance;
 
@@ -74,6 +76,8 @@ class _AlbumArtPickerBottomSheetState extends State<AlbumArtPickerBottomSheet> {
   bool _isSearching = false;
   bool _isWorking = false;
   late bool _hasCustomArtwork;
+  late final bool _canEmbedArtwork;
+  _ArtworkSaveMode _saveMode = _ArtworkSaveMode.flick;
   AlbumArtScope _scope = AlbumArtScope.wholeAlbum;
 
   @override
@@ -83,10 +87,42 @@ class _AlbumArtPickerBottomSheetState extends State<AlbumArtPickerBottomSheet> {
     final artist = widget.song.albumArtist?.trim() ?? '';
     _artist = artist.isEmpty ? widget.song.artist.trim() : artist;
     _hasCustomArtwork = _service.isCustomArtworkPath(widget.song.albumArt);
+    _canEmbedArtwork = _isEmbeddableSong(widget.song);
     _searchOnlineCandidates();
   }
 
-  AlbumArtCandidate? get _selectedCandidate => _choice;
+  AlbumArtCandidate? get _selectedCandidate =>
+      _saveMode == _ArtworkSaveMode.flick ? _choice : null;
+
+  bool get _isEmbedding => _saveMode == _ArtworkSaveMode.embed;
+
+  static bool _isEmbeddableSong(Song song) {
+    final filePath = song.filePath;
+    if (filePath == null || filePath.isEmpty) return false;
+    if (song.isExternal || song.startOffsetMs != null) return false;
+    final uri = Uri.tryParse(filePath);
+    final scheme = uri?.scheme ?? '';
+    if (scheme.isNotEmpty && scheme != 'file' && scheme != 'content') {
+      return false;
+    }
+    final path = scheme == 'content' ? filePath : (uri?.path ?? filePath);
+    final name = path.split('/').last;
+    final dot = name.lastIndexOf('.');
+    if (dot < 0) return false;
+    final extension = name.substring(dot + 1).toLowerCase();
+    return extension == 'flac' || extension == 'mp3';
+  }
+
+  void _setSaveMode(_ArtworkSaveMode mode) {
+    if (_isWorking || mode == _saveMode) return;
+    setState(() {
+      _saveMode = mode;
+      _saveError = null;
+      if (mode == _ArtworkSaveMode.embed) {
+        _scope = AlbumArtScope.songOnly;
+      }
+    });
+  }
 
   Future<void> _editSearch() async {
     var album = _album;
@@ -212,7 +248,9 @@ class _AlbumArtPickerBottomSheetState extends State<AlbumArtPickerBottomSheet> {
     try {
       final result = await FilePicker.pickFiles(
         type: FileType.custom,
-        allowedExtensions: const ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp'],
+        allowedExtensions: _isEmbedding
+            ? const ['png', 'jpg', 'jpeg']
+            : const ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp'],
         withData: kIsWeb,
       );
       final file = result?.files.single;
@@ -225,6 +263,20 @@ class _AlbumArtPickerBottomSheetState extends State<AlbumArtPickerBottomSheet> {
         throw AlbumArtImportException(
           l10n.englishForFilipino.couldNotReadTheSelectedImage,
         );
+      }
+
+      if (_isEmbedding) {
+        final confirmed = await _confirmEmbedding(bytes);
+        if (confirmed != true || !mounted) return;
+        await _runMutation(
+          action: () => _service.applyEmbeddedImageBytesToSong(
+            song: widget.song,
+            bytes: bytes,
+          ),
+          successMessage: (result) =>
+              l10n.englishForFilipino.embeddedArtworkFor(widget.song.title),
+        );
+        return;
       }
 
       await _runMutation(
@@ -243,9 +295,52 @@ class _AlbumArtPickerBottomSheetState extends State<AlbumArtPickerBottomSheet> {
     }
   }
 
+  Future<bool?> _confirmEmbedding(Uint8List bytes) {
+    var rightsConfirmed = false;
+    return showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, update) => AlertDialog(
+          title: Text(l10n.englishForFilipino.embedArtworkConfirmTitle),
+          scrollable: true,
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(l10n.englishForFilipino.embedArtworkConfirmBody),
+              const SizedBox(height: 12),
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                value: rightsConfirmed,
+                onChanged: (value) =>
+                    update(() => rightsConfirmed = value ?? false),
+                title: Text(
+                  l10n.englishForFilipino.embedArtworkRightsConfirmation,
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text(l10n.cancel),
+            ),
+            FilledButton(
+              onPressed: rightsConfirmed
+                  ? () => Navigator.of(dialogContext).pop(true)
+                  : null,
+              child: Text(l10n.englishForFilipino.embedArtworkConfirmButton),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Future<void> _applySelectedCandidate() async {
     final candidate = _selectedCandidate;
-    if (candidate == null || _isWorking) {
+    if (candidate == null || _isWorking || _isEmbedding) {
       return;
     }
 
@@ -459,49 +554,75 @@ class _AlbumArtPickerBottomSheetState extends State<AlbumArtPickerBottomSheet> {
           ],
         ),
         const SizedBox(height: AppConstants.spacingMd),
-        _buildScopeToggle(context),
-        const SizedBox(height: AppConstants.spacingMd),
-        Row(
-          children: [
-            Expanded(
-              child: Tooltip(
-                message: l10n.searchOnline,
-                child: OutlinedButton.icon(
-                  onPressed: _isWorking ? null : _editSearch,
-                  style: OutlinedButton.styleFrom(
-                    alignment: AlignmentDirectional.centerStart,
-                    minimumSize: const Size(0, 48),
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
-                    foregroundColor: context.adaptiveTextPrimary,
-                  ),
-                  icon: const Icon(LucideIcons.search, size: 18),
-                  label: Text(
-                    _album.isEmpty
-                        ? l10n.searchOnline
-                        : [_album, if (_artist.isNotEmpty) _artist].join(' • '),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+        if (_canEmbedArtwork) ...[
+          _buildSaveModeToggle(context),
+          const SizedBox(height: AppConstants.spacingMd),
+        ],
+        if (_isEmbedding) ...[
+          _buildInfoCard(
+            context,
+            icon: LucideIcons.filePen,
+            title: l10n.englishForFilipino.embedInAudioFile,
+            subtitle: l10n.englishForFilipino.embedArtworkOnlineUnavailable,
+          ),
+          const SizedBox(height: AppConstants.spacingSm),
+          Text(
+            l10n.englishForFilipino.embedArtworkOnlySong,
+            style: TextStyle(
+              fontFamily: 'GoogleSansFlex',
+              fontSize: 13,
+              color: context.adaptiveTextSecondary,
+            ),
+          ),
+        ] else ...[
+          _buildScopeToggle(context),
+          const SizedBox(height: AppConstants.spacingMd),
+          Row(
+            children: [
+              Expanded(
+                child: Tooltip(
+                  message: l10n.searchOnline,
+                  child: OutlinedButton.icon(
+                    onPressed: _isWorking ? null : _editSearch,
+                    style: OutlinedButton.styleFrom(
+                      alignment: AlignmentDirectional.centerStart,
+                      minimumSize: const Size(0, 48),
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      foregroundColor: context.adaptiveTextPrimary,
+                    ),
+                    icon: const Icon(LucideIcons.search, size: 18),
+                    label: Text(
+                      _album.isEmpty
+                          ? l10n.searchOnline
+                          : [
+                              _album,
+                              if (_artist.isNotEmpty) _artist,
+                            ].join(' • '),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                 ),
               ),
-            ),
-            IconButton(
-              onPressed: _isSearching || _isWorking || _album.isEmpty
-                  ? null
-                  : _searchOnlineCandidates,
-              icon: _isSearching
-                  ? const SizedBox.square(
-                      dimension: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(LucideIcons.refreshCw, size: 18),
-              tooltip: _isSearching ? l10n.searchingOnline : l10n.searchAgain,
-            ),
-          ],
-        ),
-        if (_searchError != null && _candidates.isNotEmpty) Text(_searchError!),
-        const SizedBox(height: AppConstants.spacingMd),
-        _buildOnlineResults(context),
+              IconButton(
+                onPressed: _isSearching || _isWorking || _album.isEmpty
+                    ? null
+                    : _searchOnlineCandidates,
+                icon: _isSearching
+                    ? const SizedBox.square(
+                        dimension: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(LucideIcons.refreshCw, size: 18),
+                tooltip: _isSearching ? l10n.searchingOnline : l10n.searchAgain,
+              ),
+            ],
+          ),
+          if (_searchError != null && _candidates.isNotEmpty)
+            Text(_searchError!),
+          const SizedBox(height: AppConstants.spacingMd),
+          _buildOnlineResults(context),
+        ],
         const SizedBox(height: AppConstants.spacingMd),
       ],
     );
@@ -600,6 +721,40 @@ class _AlbumArtPickerBottomSheetState extends State<AlbumArtPickerBottomSheet> {
             ),
           ),
       ],
+    );
+  }
+
+  Widget _buildSaveModeToggle(BuildContext context) {
+    return SegmentedButton<_ArtworkSaveMode>(
+      expandedInsets: EdgeInsets.zero,
+      showSelectedIcon: false,
+      style: SegmentedButton.styleFrom(
+        minimumSize: const Size(0, 48),
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+        selectedBackgroundColor: AppColors.accent,
+        selectedForegroundColor: Colors.black,
+        foregroundColor: context.adaptiveTextSecondary,
+      ),
+      segments: [
+        ButtonSegment(
+          value: _ArtworkSaveMode.flick,
+          label: Text(
+            l10n.englishForFilipino.saveInFlick,
+            textAlign: TextAlign.center,
+          ),
+        ),
+        ButtonSegment(
+          value: _ArtworkSaveMode.embed,
+          label: Text(
+            l10n.englishForFilipino.embedInAudioFile,
+            textAlign: TextAlign.center,
+          ),
+        ),
+      ],
+      selected: {_saveMode},
+      onSelectionChanged: _isWorking
+          ? null
+          : (values) => _setSaveMode(values.single),
     );
   }
 
