@@ -1,8 +1,15 @@
 # AutoEq catalog maintenance
 
-Flick already bundles 466 offline parametric presets. This correctness milestone
-does not replace that legacy catalog: its exact upstream revision and targets
-were not recorded and must not be invented retroactively.
+See [AUTOEQ_ONLINE_SOURCES.md](AUTOEQ_ONLINE_SOURCES.md) for research on expanding
+online and offline preset coverage (AutoEq full index, OPRA, Squiglink, Crinacle
+access restrictions, licensing and attribution requirements).
+
+Flick bundles 466 legacy AutoEQ offline parametric presets plus 1,274 validated
+oratory1990 presets from OPRA (CC BY-SA 4.0; see `assets/autoeq/OPRA-NOTICE.txt`).
+The legacy catalog's exact upstream revision and targets were not recorded and
+must not be invented retroactively. OPRA presets keep their author, source link,
+target details and license in `EqProvenance`; that attribution is preserved in
+saved custom presets and shown in the picker.
 
 ## Reproducible import
 
@@ -10,10 +17,13 @@ The generator follows AutoEq's **recommended results**, not an arbitrary recursi
 GitHub tree or Flick-maintained preference ranking. `tool/autoeq_catalog.lock.json`
 pins a full commit and SHA-256 checksums for the recommended index, manufacturer
 table and MIT license. Nothing contacts upstream during ordinary offline use.
-The online button is an explicit request. It reads the index, manufacturer table
-and preset from the same pinned raw GitHub revision without using the GitHub API
-quota, and it does not guess a similar headphone variant. The runtime revision
-constant must be updated together with the generator lock.
+The online button is an explicit request. It reads the recommended and full
+result indexes, manufacturer table and matching presets from the same pinned
+raw GitHub revision without using the GitHub API quota. Exact model matches are
+returned as a ranked list of variants (recommended entries first) so a different
+source, rig or variant is never substituted silently. Index and preset downloads
+are cached on disk under the app cache directory, keyed by that revision. The
+runtime revision constant must be updated together with the generator lock.
 
 Stage a full candidate import (no new packages needed):
 
@@ -36,6 +46,25 @@ At the pinned revision, 6,032 of 6,033 recommendations validate across 659 brand
 The remaining link, Samsung Galaxy Buds2 Pro (passive mode), points to a missing
 directory. A full import therefore stops with a report by default. These are
 candidate presets, not an expanded shipping bundle or a redistribution clearance.
+
+The OPRA offline bundle is generated separately from a local OPRA JSONL snapshot
+(after review) with a staging-only command:
+
+```sh
+dart run tool/gen_opra_catalog.dart \
+  --input=/tmp/opencode/opra_database_v1.jsonl \
+  --output=/tmp/opencode/opra_stage \
+  --lock=tool/opra_catalog.lock.json --check
+```
+
+It emits `opra_catalog.json` plus a report/lock entry (input hash, catalog hash,
+entry/rejected counts). The current catalog has 1,274 entries (68 rejected by
+generic-EQ/limit filtering) from input SHA-256
+`789da83e4d5680bd8b3790b067cc3daab06a54768f5018ad0f5f230037a6b17b`. The OPRA data
+license and notice live in `assets/autoeq/OPRA-LICENSE.txt` and
+`assets/autoeq/OPRA-NOTICE.txt`, and the Android license screen registers them.
+Squiglink measurements are fetched on demand only and are never bundled; fitted
+presets are marked `generated` with local fitting provenance.
 
 Repeat with the same options and `--check` to verify byte-identical output.
 There are no timestamps, random IDs or rounded filter values in generated data.
