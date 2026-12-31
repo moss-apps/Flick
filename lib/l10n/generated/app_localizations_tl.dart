@@ -1051,7 +1051,7 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get appleMusicMotionArtOnAlbums =>
-      'Apple Music Motion Art sa mga album, kasama ang paggalaw, pag-zoom, banayad na liwanag at makinis na paglipat sa malalaking larawan';
+      'I-play ang mga animated na cover at magdagdag ng banayad na zoom at glow sa static na artwork';
 
   @override
   String appliedAutoeqFor(Object arg1) {
@@ -1251,7 +1251,28 @@ class AppLocalizationsTl extends AppLocalizations {
   String get audioProcessingDsdToPcm => 'Naka-convert ang DSD sa PCM';
 
   @override
+  String get audioProcessingVolumeOnly => 'Volume lang';
+
+  @override
+  String get audioProcessingDspActive => 'Aktibo ang DSP';
+
+  @override
   String get audioProcessingFallback => 'Aktibo ang fallback route';
+
+  @override
+  String get audioPathChecksBitPerfectOff => 'Naka-off ang Bit Perfect';
+
+  @override
+  String get passthroughDisabledBySelectedMode =>
+      'Hindi pinagana ng napiling mode';
+
+  @override
+  String get audioPathExplanationVolumeOnly =>
+      'Napili ang Volume lang mode para sa Direct USB. Nalaktawan ang DSP, ngunit sadyang hindi pinagana ang Bit Perfect.';
+
+  @override
+  String get audioPathExplanationDspActive =>
+      'Aktibo ang DSP processing para sa Direct USB, kaya hindi available ang Bit Perfect.';
 
   @override
   String get audioProcessingNotReported => 'Hindi iniuulat ng route na ito';
@@ -4313,6 +4334,11 @@ class AppLocalizationsTl extends AppLocalizations {
   @override
   String foundOnline(Object arg1) {
     return 'Nahanap online ang \"$arg1\".';
+  }
+
+  @override
+  String foundOnlineVariants(Object arg1) {
+    return 'Found $arg1 online presets. Pick a variant.';
   }
 
   @override
@@ -12533,6 +12559,119 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get scrobblingPaused => 'Naka-pause ang scrobbling';
+
+  @override
+  String get autoeqProviderOpra => 'OPRA';
+
+  @override
+  String get autoeqProviderSquiglink => 'Squiglink';
+
+  @override
+  String autoeqOnlinePartialFailure(Object arg1) {
+    return 'Some online providers failed: $arg1';
+  }
+
+  @override
+  String autoeqSquiglinkMeasurements(Object arg1) {
+    return '$arg1 Squiglink measurements. Pick one to fit EQ.';
+  }
+
+  @override
+  String get autoeqFitSheetTitle => 'Fit EQ from measurement';
+
+  @override
+  String get autoeqFlatTarget => 'Flat target';
+
+  @override
+  String get autoeqImportTarget => 'Import target';
+
+  @override
+  String get autoeqFitAction => 'Fit EQ';
+
+  @override
+  String get autoeqFitting => 'Fitting...';
+
+  @override
+  String autoeqFitResult(Object arg1, Object arg2, Object arg3) {
+    return '$arg1 bands · residual $arg2 dB RMS · preamp $arg3 dB';
+  }
+
+  @override
+  String get autoeqFitFailed => 'Could not fit this measurement.';
+
+  @override
+  String get autoeqTargetImportFailed => 'Could not read that target curve.';
+
+  @override
+  String autoeqMeasurementAttribution(Object arg1, Object arg2) {
+    return 'Measurement by $arg1 via $arg2. Preset generated on this device.';
+  }
+
+  @override
+  String get autoeqOpraAttribution =>
+      'OPRA presets by their credited creators via OPRA (Open Profiles for Revealing Audio). OPRA data is licensed CC BY-SA 4.0.';
+
+  @override
+  String get autoeqOpraOpenProject => 'Open OPRA project';
+
+  @override
+  String get couldNotEmbedArtwork =>
+      'Hindi ma-embed ang artwork sa audio file.';
+
+  @override
+  String couldNotEmbedArtworkWithReason(String error) {
+    return 'Hindi ma-embed ang artwork: $error';
+  }
+
+  @override
+  String get couldNotRestoreOriginalAudioFile =>
+      'Hindi maibalik ang orihinal na audio file. Maaaring nasira ang file.';
+
+  @override
+  String get couldNotVerifyEmbeddedArtwork =>
+      'Hindi ma-verify ang naka-embed na artwork; naibalik ang orihinal na file.';
+
+  @override
+  String get fileChangedWhileEmbeddingArtwork =>
+      'Nagbago ang audio file habang ine-embed ang artwork. Subukan muli.';
+
+  @override
+  String get onlyLocalSongsCanEmbedArtwork =>
+      'Mga lokal na kanta lang ang mabibigyan ng naka-embed na artwork.';
+
+  @override
+  String get onlyFlacAndMp3SupportArtworkEmbedding =>
+      'Kasulukuyang sinusuportahan ang pag-embed ng artwork para sa FLAC at MP3 file lamang.';
+
+  @override
+  String get embedInAudioFile => 'I-embed sa audio file';
+
+  @override
+  String get embedArtworkOnlySong =>
+      'Ang pag-embed ay para lang sa kantang ito.';
+
+  @override
+  String get embedArtworkOnlineUnavailable =>
+      'Hindi ma-e-embed ang online artwork. Pumili ng lokal na JPEG o PNG na pag-aari mo o may pahintulot kang gamitin.';
+
+  @override
+  String get embedArtworkConfirmTitle => 'I-embed ang artwork sa file na ito?';
+
+  @override
+  String get embedArtworkConfirmBody =>
+      'Papalitan ng Flick ang front cover na naka-embed sa audio file na ito. Mananatili ang iba pang tag, larawan, at audio data. Ibabalik ang orihinal na file kung mabigo ang pagsulat.';
+
+  @override
+  String get embedArtworkRightsConfirmation =>
+      'Pag-aari ko ang larawang ito o may pahintulot akong gamitin ito.';
+
+  @override
+  String get embedArtworkConfirmButton => 'I-embed';
+
+  @override
+  String embeddedArtworkFor(String title) {
+    return 'Naka-embed na artwork sa $title';
+  }
 }
 
 /// The translations for Tagalog, using the Tagalog Baybayin Alibata script (`tl_Tglg`).

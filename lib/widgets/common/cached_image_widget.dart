@@ -150,10 +150,10 @@ class _CachedImageWidgetState extends State<CachedImageWidget> {
 
   Future<void> _resolveEmbeddedArtwork() async {
     final directPath = _usablePath(widget.imagePath);
-    // Legacy auto-cache files were lossily re-encoded, so showing them is fine
-    // as a fallback but must not short-circuit the lossless re-extraction.
-    final needsUpgrade = AlbumArtService.isLegacyArtworkPath(directPath);
-    if (directPath != null && !needsUpgrade) {
+    // Managed cache files are only a fallback: the service checks whether the
+    // folder cover or embedded picture changed and upgrades legacy cache files.
+    final isManaged = AlbumArtService.isManagedArtworkPath(directPath);
+    if (directPath != null && !isManaged) {
       if (_resolvedImagePath != directPath && mounted) {
         setState(() {
           _resolvedImagePath = directPath;
@@ -164,13 +164,9 @@ class _CachedImageWidgetState extends State<CachedImageWidget> {
 
     final audioSourcePath = widget.audioSourcePath;
     if (audioSourcePath == null || audioSourcePath.isEmpty) {
-      // Keep a usable legacy cover on screen when the source is unknown; the
-      // service is the only place that can replace it.
-      if (_resolvedImagePath != null && !needsUpgrade && mounted) {
-        setState(() {
-          _resolvedImagePath = null;
-        });
-      } else if (directPath != null && _resolvedImagePath == null && mounted) {
+      // Keep the cached cover visible as a fallback when the source is
+      // unknown; only the service can validate or upgrade it.
+      if (directPath != null && _resolvedImagePath == null && mounted) {
         setState(() {
           _resolvedImagePath = directPath;
         });

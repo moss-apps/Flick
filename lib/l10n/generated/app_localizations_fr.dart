@@ -1054,7 +1054,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get appleMusicMotionArtOnAlbums =>
-      'Apple Music Motion Art sur les albums plus panoramique/zoom, lueur ambiante et fondu fluide sur les héros';
+      'Lire les pochettes animées et appliquer un léger zoom et une lueur à la pochette statique';
 
   @override
   String appliedAutoeqFor(Object arg1) {
@@ -1252,7 +1252,28 @@ class AppLocalizationsFr extends AppLocalizations {
   String get audioProcessingDsdToPcm => 'DSD converti en PCM';
 
   @override
+  String get audioProcessingVolumeOnly => 'Volume uniquement';
+
+  @override
+  String get audioProcessingDspActive => 'DSP actif';
+
+  @override
   String get audioProcessingFallback => 'Chemin de repli actif';
+
+  @override
+  String get audioPathChecksBitPerfectOff => 'Bit Perfect désactivé';
+
+  @override
+  String get passthroughDisabledBySelectedMode =>
+      'Désactivé par le mode sélectionné';
+
+  @override
+  String get audioPathExplanationVolumeOnly =>
+      'Le mode Volume uniquement est sélectionné pour l’USB direct. Le DSP est contourné, mais Bit Perfect est volontairement désactivé.';
+
+  @override
+  String get audioPathExplanationDspActive =>
+      'Le traitement DSP est actif pour l’USB direct, Bit Perfect n’est donc pas disponible.';
 
   @override
   String get audioProcessingNotReported => 'Non signalé par ce chemin';
@@ -4321,6 +4342,11 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String foundOnline(Object arg1) {
     return 'Trouvé \"$arg1\" en ligne.';
+  }
+
+  @override
+  String foundOnlineVariants(Object arg1) {
+    return 'Found $arg1 online presets. Pick a variant.';
   }
 
   @override
@@ -12566,4 +12592,117 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get scrobblingPaused => 'Le scrobbling est en pause';
+
+  @override
+  String get autoeqProviderOpra => 'OPRA';
+
+  @override
+  String get autoeqProviderSquiglink => 'Squiglink';
+
+  @override
+  String autoeqOnlinePartialFailure(Object arg1) {
+    return 'Some online providers failed: $arg1';
+  }
+
+  @override
+  String autoeqSquiglinkMeasurements(Object arg1) {
+    return '$arg1 Squiglink measurements. Pick one to fit EQ.';
+  }
+
+  @override
+  String get autoeqFitSheetTitle => 'Fit EQ from measurement';
+
+  @override
+  String get autoeqFlatTarget => 'Flat target';
+
+  @override
+  String get autoeqImportTarget => 'Import target';
+
+  @override
+  String get autoeqFitAction => 'Fit EQ';
+
+  @override
+  String get autoeqFitting => 'Fitting...';
+
+  @override
+  String autoeqFitResult(Object arg1, Object arg2, Object arg3) {
+    return '$arg1 bands · residual $arg2 dB RMS · preamp $arg3 dB';
+  }
+
+  @override
+  String get autoeqFitFailed => 'Could not fit this measurement.';
+
+  @override
+  String get autoeqTargetImportFailed => 'Could not read that target curve.';
+
+  @override
+  String autoeqMeasurementAttribution(Object arg1, Object arg2) {
+    return 'Measurement by $arg1 via $arg2. Preset generated on this device.';
+  }
+
+  @override
+  String get autoeqOpraAttribution =>
+      'OPRA presets by their credited creators via OPRA (Open Profiles for Revealing Audio). OPRA data is licensed CC BY-SA 4.0.';
+
+  @override
+  String get autoeqOpraOpenProject => 'Open OPRA project';
+
+  @override
+  String get couldNotEmbedArtwork =>
+      'Impossible d’intégrer la pochette au fichier audio.';
+
+  @override
+  String couldNotEmbedArtworkWithReason(String error) {
+    return 'Impossible d’intégrer la pochette : $error';
+  }
+
+  @override
+  String get couldNotRestoreOriginalAudioFile =>
+      'Impossible de restaurer le fichier audio d’origine. Le fichier est peut-être endommagé.';
+
+  @override
+  String get couldNotVerifyEmbeddedArtwork =>
+      'Impossible de vérifier la pochette intégrée ; le fichier d’origine a été restauré.';
+
+  @override
+  String get fileChangedWhileEmbeddingArtwork =>
+      'Le fichier audio a été modifié pendant l’intégration de la pochette. Réessayez.';
+
+  @override
+  String get onlyLocalSongsCanEmbedArtwork =>
+      'Seules les chansons locales peuvent recevoir une pochette intégrée.';
+
+  @override
+  String get onlyFlacAndMp3SupportArtworkEmbedding =>
+      'L’intégration d’une pochette est actuellement prise en charge uniquement pour les fichiers FLAC et MP3.';
+
+  @override
+  String get embedInAudioFile => 'Intégrer au fichier audio';
+
+  @override
+  String get embedArtworkOnlySong =>
+      'L’intégration ne concerne que ce morceau.';
+
+  @override
+  String get embedArtworkOnlineUnavailable =>
+      'La pochette en ligne ne peut pas être intégrée. Choisissez une image JPEG ou PNG locale que vous possédez ou que vous avez le droit d’utiliser.';
+
+  @override
+  String get embedArtworkConfirmTitle => 'Intégrer une pochette à ce fichier ?';
+
+  @override
+  String get embedArtworkConfirmBody =>
+      'Flick remplacera la pochette de face intégrée à ce fichier audio. Les autres balises, images et données audio sont conservées. Le fichier d’origine est restauré si l’écriture échoue.';
+
+  @override
+  String get embedArtworkRightsConfirmation =>
+      'Je possède cette image ou j’ai l’autorisation de l’utiliser.';
+
+  @override
+  String get embedArtworkConfirmButton => 'Intégrer';
+
+  @override
+  String embeddedArtworkFor(String title) {
+    return 'Pochette intégrée dans $title';
+  }
 }

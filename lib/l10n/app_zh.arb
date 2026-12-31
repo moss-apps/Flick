@@ -310,7 +310,7 @@
   "appleMusicDataUnavailable": "Apple Music 数据不可用",
   "appleMusicDataUpdated": "Apple Music 数据已更新",
   "appleMusicLookupFailedCheckYour": "Apple Music 查询失败，请检查网络连接。",
-  "appleMusicMotionArtOnAlbums": "专辑上的 Apple Music 动态封面，以及主视觉的平移/缩放、氛围光晕与平滑淡入淡出",
+  "appleMusicMotionArtOnAlbums": "播放动态封面，并为静态封面添加轻微的缩放和光晕效果",
   "appliedAutoeqFor": "已为 {arg1} 应用 AutoEQ",
   "apply": "应用",
   "apply2": "应用 {arg1}",
@@ -364,7 +364,13 @@
   "audioProcessingBypassed": "已绕过受支持的处理",
   "audioProcessingResampling": "重采样已启用",
   "audioProcessingDsdToPcm": "DSD 已转换为 PCM",
+  "audioProcessingVolumeOnly": "仅音量",
+  "audioProcessingDspActive": "DSP 已启用",
   "audioProcessingFallback": "正在使用备用路径",
+  "audioPathChecksBitPerfectOff": "Bit Perfect 已关闭",
+  "passthroughDisabledBySelectedMode": "已因所选模式禁用",
+  "audioPathExplanationVolumeOnly": "已为直连 USB 选择“仅音量”模式。DSP 已绕过，但 Bit Perfect 被有意关闭。",
+  "audioPathExplanationDspActive": "直连 USB 正在启用 DSP 处理，因此无法使用 Bit Perfect。",
   "audioProcessingNotReported": "此路径未报告",
   "pcmConversion": "PCM 转换",
   "audioPathChecksIncomplete": "播放检查未完成",
@@ -1221,6 +1227,7 @@
   "formatStrategyIsDisabledInBit": "位完美（USB DAC）模式下格式策略已禁用，因为需要精确匹配采样率。禁用位完美（USB DAC）才能更改格式偏好。",
   "formatStrategyIsUnavailableBecauseAudio": "由于设置中已禁用音频格式，格式策略不可用。",
   "foundOnline": "已在线找到“{arg1}”。",
+  "foundOnlineVariants": "Found {arg1} online presets. Pick a variant.",
   "frPkt": "{arg1} 帧/包",
   "freeOpenSource": "免费与开源",
   "freq": "频率",
@@ -4022,27 +4029,27 @@
   "usbDacOutputModeApplied": "已为 {device} 启用 {mode}。",
   "usbDacOutputModeFailed": "无法将 {device} 切换为 {mode}。请检查 USB 诊断。",
   "buildFlavorCanary": "nightly — 测试版",
-  "@buildFlavorCanary":   {
+  "@buildFlavorCanary": {
     "description": "Canary build flavor label in App Info."
   },
   "canaryUpdateAvailable": "nightly 更新可用",
-  "@canaryUpdateAvailable":   {
+  "@canaryUpdateAvailable": {
     "description": "GitHub update banner title for canary builds."
   },
   "canaryUpdateSubtitle": "有新的 nightly 测试版本可供试用。",
-  "@canaryUpdateSubtitle":   {
+  "@canaryUpdateSubtitle": {
     "description": "Explains that the offered canary build is for testing."
   },
   "downloadCanaryUpdate": "下载 nightly 版本",
-  "@downloadCanaryUpdate":   {
+  "@downloadCanaryUpdate": {
     "description": "Action label for downloading the canary APK."
   },
   "getCanaryUpdate": "从 GitHub 获取最新 nightly 版本。",
-  "@getCanaryUpdate":   {
+  "@getCanaryUpdate": {
     "description": "Subtitle for downloading the canary APK."
   },
   "flickChecksCanaryChannelFor": "在线时，Flick 会检查 GitHub 上的 nightly 版本",
-  "@flickChecksCanaryChannelFor":   {
+  "@flickChecksCanaryChannelFor": {
     "description": "Describes automatic canary update checks."
   },
   "canaryUpdateDownloading": "正在下载 nightly 更新…",
@@ -4117,5 +4124,123 @@
   "scrobblingPaused": "记录已暂停",
   "@scrobblingPaused": {
     "description": "Settings copy for startup volume reduction or scrobble submission."
+  },
+  "autoeqProviderOpra": "OPRA",
+  "autoeqProviderSquiglink": "Squiglink",
+  "autoeqOnlinePartialFailure": "Some online providers failed: {arg1}",
+  "autoeqSquiglinkMeasurements": "{arg1} Squiglink measurements. Pick one to fit EQ.",
+  "autoeqFitSheetTitle": "Fit EQ from measurement",
+  "autoeqFlatTarget": "Flat target",
+  "autoeqImportTarget": "Import target",
+  "autoeqFitAction": "Fit EQ",
+  "autoeqFitting": "Fitting...",
+  "autoeqFitResult": "{arg1} bands · residual {arg2} dB RMS · preamp {arg3} dB",
+  "autoeqFitFailed": "Could not fit this measurement.",
+  "autoeqTargetImportFailed": "Could not read that target curve.",
+  "autoeqMeasurementAttribution": "Measurement by {arg1} via {arg2}. Preset generated on this device.",
+  "autoeqOpraAttribution": "OPRA presets by their credited creators via OPRA (Open Profiles for Revealing Audio). OPRA data is licensed CC BY-SA 4.0.",
+  "autoeqOpraOpenProject": "Open OPRA project",
+  "@autoeqProviderOpra": {
+    "description": "OPRA provider label."
+  },
+  "@autoeqProviderSquiglink": {
+    "description": "Squiglink provider label."
+  },
+  "@autoeqOnlinePartialFailure": {
+    "description": "Shown when one online provider fails while others return results.",
+    "placeholders": {
+      "arg1": {
+        "type": "Object"
+      }
+    }
+  },
+  "@autoeqSquiglinkMeasurements": {
+    "description": "Status when Squiglink measurement search returns results.",
+    "placeholders": {
+      "arg1": {
+        "type": "Object"
+      }
+    }
+  },
+  "@autoeqFitSheetTitle": {
+    "description": "Title of the on-device Squiglink PEQ fitting sheet."
+  },
+  "@autoeqFlatTarget": {
+    "description": "Label for the flat target curve used by the PEQ fitter."
+  },
+  "@autoeqImportTarget": {
+    "description": "Button to import a user-supplied target curve file."
+  },
+  "@autoeqFitAction": {
+    "description": "Button that starts parametric EQ fitting."
+  },
+  "@autoeqFitting": {
+    "description": "Progress label while fitting a parametric EQ."
+  },
+  "@autoeqFitResult": {
+    "description": "Summary of a locally fitted parametric EQ.",
+    "placeholders": {
+      "arg1": {
+        "type": "Object"
+      },
+      "arg2": {
+        "type": "Object"
+      },
+      "arg3": {
+        "type": "Object"
+      }
+    }
+  },
+  "@autoeqFitFailed": {
+    "description": "Error when a measurement cannot be loaded or fitted."
+  },
+  "@autoeqTargetImportFailed": {
+    "description": "Error when an imported target curve file is invalid."
+  },
+  "@autoeqMeasurementAttribution": {
+    "description": "Attribution shown on the Squiglink fitting sheet.",
+    "placeholders": {
+      "arg1": {
+        "type": "Object"
+      },
+      "arg2": {
+        "type": "Object"
+      }
+    }
+  },
+  "@autoeqOpraAttribution": {
+    "description": "Required OPRA attribution shown when OPRA presets are shown."
+  },
+  "@autoeqOpraOpenProject": {
+    "description": "Link label to the OPRA GitHub project."
+  },
+  "couldNotEmbedArtwork": "无法将封面嵌入音频文件。",
+  "couldNotEmbedArtworkWithReason": "无法嵌入封面：{error}",
+  "couldNotRestoreOriginalAudioFile": "无法恢复原始音频文件。文件可能已损坏。",
+  "couldNotVerifyEmbeddedArtwork": "无法验证嵌入的封面；已恢复原始文件。",
+  "fileChangedWhileEmbeddingArtwork": "嵌入封面时音频文件发生了更改。请重试。",
+  "onlyLocalSongsCanEmbedArtwork": "只能为本地歌曲嵌入封面。",
+  "onlyFlacAndMp3SupportArtworkEmbedding": "目前仅支持为 FLAC 和 MP3 文件嵌入封面。",
+  "embedInAudioFile": "嵌入音频文件",
+  "embedArtworkOnlySong": "嵌入仅影响这首歌曲。",
+  "embedArtworkOnlineUnavailable": "无法嵌入在线封面。请选择你拥有或获准使用的本地 JPEG 或 PNG 图片。",
+  "embedArtworkConfirmTitle": "要在此文件中嵌入封面吗？",
+  "embedArtworkConfirmBody": "Flick 将替换此音频文件中嵌入的正面封面。其他标签、图片和音频数据会保留。如果写入失败，将恢复原始文件。",
+  "embedArtworkRightsConfirmation": "我拥有此图片或已获准使用它。",
+  "embedArtworkConfirmButton": "嵌入",
+  "embeddedArtworkFor": "{title} 已嵌入封面",
+  "@couldNotEmbedArtworkWithReason": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@embeddedArtworkFor": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
   }
 }

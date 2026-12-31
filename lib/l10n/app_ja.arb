@@ -933,7 +933,7 @@
   "@appleMusicLookupFailedCheckYour": {
     "description": "lib/features/albums/widgets/identify_album_sheet.dart:141"
   },
-  "appleMusicMotionArtOnAlbums": "アルバムの「Apple Music Motion Art」に加え、ヒーロー画像でのパン／ズーム、アンビエントグロー、スムーズなフェード効果",
+  "appleMusicMotionArtOnAlbums": "アニメーション付きカバーを再生し、静止画のアートワークに控えめなズームとグローを適用します",
   "@appleMusicMotionArtOnAlbums": {
     "description": "lib/features/settings/screens/ui_customization_settings_screen.dart:168"
   },
@@ -1148,7 +1148,13 @@
   "audioProcessingBypassed": "対応する処理をバイパス済み",
   "audioProcessingResampling": "リサンプリング中",
   "audioProcessingDsdToPcm": "DSD を PCM に変換済み",
+  "audioProcessingVolumeOnly": "音量のみ",
+  "audioProcessingDspActive": "DSP 有効",
   "audioProcessingFallback": "フォールバック経路が有効",
+  "audioPathChecksBitPerfectOff": "Bit Perfect オフ",
+  "passthroughDisabledBySelectedMode": "選択したモードでは無効",
+  "audioPathExplanationVolumeOnly": "ダイレクト USB で音量のみモードが選択されています。DSP はバイパスされますが、Bit Perfect は意図的に無効です。",
+  "audioPathExplanationDspActive": "ダイレクト USB で DSP 処理が有効なため、Bit Perfect は利用できません。",
   "audioProcessingNotReported": "この経路では未報告",
   "pcmConversion": "PCM 変換",
   "audioPathChecksIncomplete": "再生チェックは未完了です",
@@ -4880,6 +4886,15 @@
   "foundOnline": "ネットで「{arg1}」を見つけました。",
   "@foundOnline": {
     "description": "lib/features/settings/screens/widgets/autoeq_search_sheet.dart:121",
+    "placeholders": {
+      "arg1": {
+        "type": "Object"
+      }
+    }
+  },
+  "foundOnlineVariants": "Found {arg1} online presets. Pick a variant.",
+  "@foundOnlineVariants": {
+    "description": "Inline feedback when AutoEq online lookup returns multiple preset variants.",
     "placeholders": {
       "arg1": {
         "type": "Object"
@@ -13936,27 +13951,27 @@
     }
   },
   "buildFlavorCanary": "nightly — テストビルド",
-  "@buildFlavorCanary":   {
+  "@buildFlavorCanary": {
     "description": "Canary build flavor label in App Info."
   },
   "canaryUpdateAvailable": "nightly アップデートあり",
-  "@canaryUpdateAvailable":   {
+  "@canaryUpdateAvailable": {
     "description": "GitHub update banner title for canary builds."
   },
   "canaryUpdateSubtitle": "テスト用の新しい nightly ビルドがあります。",
-  "@canaryUpdateSubtitle":   {
+  "@canaryUpdateSubtitle": {
     "description": "Explains that the offered canary build is for testing."
   },
   "downloadCanaryUpdate": "nightly をダウンロード",
-  "@downloadCanaryUpdate":   {
+  "@downloadCanaryUpdate": {
     "description": "Action label for downloading the canary APK."
   },
   "getCanaryUpdate": "GitHub から最新の nightly ビルドを入手します。",
-  "@getCanaryUpdate":   {
+  "@getCanaryUpdate": {
     "description": "Subtitle for downloading the canary APK."
   },
   "flickChecksCanaryChannelFor": "Flick はオンライン時に GitHub の nightly リリースを確認します",
-  "@flickChecksCanaryChannelFor":   {
+  "@flickChecksCanaryChannelFor": {
     "description": "Describes automatic canary update checks."
   },
   "canaryUpdateDownloading": "nightly アップデートをダウンロード中…",
@@ -14031,5 +14046,123 @@
   "scrobblingPaused": "スクロブルは一時停止中です",
   "@scrobblingPaused": {
     "description": "Settings copy for startup volume reduction or scrobble submission."
+  },
+  "autoeqProviderOpra": "OPRA",
+  "autoeqProviderSquiglink": "Squiglink",
+  "autoeqOnlinePartialFailure": "Some online providers failed: {arg1}",
+  "autoeqSquiglinkMeasurements": "{arg1} Squiglink measurements. Pick one to fit EQ.",
+  "autoeqFitSheetTitle": "Fit EQ from measurement",
+  "autoeqFlatTarget": "Flat target",
+  "autoeqImportTarget": "Import target",
+  "autoeqFitAction": "Fit EQ",
+  "autoeqFitting": "Fitting...",
+  "autoeqFitResult": "{arg1} bands · residual {arg2} dB RMS · preamp {arg3} dB",
+  "autoeqFitFailed": "Could not fit this measurement.",
+  "autoeqTargetImportFailed": "Could not read that target curve.",
+  "autoeqMeasurementAttribution": "Measurement by {arg1} via {arg2}. Preset generated on this device.",
+  "autoeqOpraAttribution": "OPRA presets by their credited creators via OPRA (Open Profiles for Revealing Audio). OPRA data is licensed CC BY-SA 4.0.",
+  "autoeqOpraOpenProject": "Open OPRA project",
+  "@autoeqProviderOpra": {
+    "description": "OPRA provider label."
+  },
+  "@autoeqProviderSquiglink": {
+    "description": "Squiglink provider label."
+  },
+  "@autoeqOnlinePartialFailure": {
+    "description": "Shown when one online provider fails while others return results.",
+    "placeholders": {
+      "arg1": {
+        "type": "Object"
+      }
+    }
+  },
+  "@autoeqSquiglinkMeasurements": {
+    "description": "Status when Squiglink measurement search returns results.",
+    "placeholders": {
+      "arg1": {
+        "type": "Object"
+      }
+    }
+  },
+  "@autoeqFitSheetTitle": {
+    "description": "Title of the on-device Squiglink PEQ fitting sheet."
+  },
+  "@autoeqFlatTarget": {
+    "description": "Label for the flat target curve used by the PEQ fitter."
+  },
+  "@autoeqImportTarget": {
+    "description": "Button to import a user-supplied target curve file."
+  },
+  "@autoeqFitAction": {
+    "description": "Button that starts parametric EQ fitting."
+  },
+  "@autoeqFitting": {
+    "description": "Progress label while fitting a parametric EQ."
+  },
+  "@autoeqFitResult": {
+    "description": "Summary of a locally fitted parametric EQ.",
+    "placeholders": {
+      "arg1": {
+        "type": "Object"
+      },
+      "arg2": {
+        "type": "Object"
+      },
+      "arg3": {
+        "type": "Object"
+      }
+    }
+  },
+  "@autoeqFitFailed": {
+    "description": "Error when a measurement cannot be loaded or fitted."
+  },
+  "@autoeqTargetImportFailed": {
+    "description": "Error when an imported target curve file is invalid."
+  },
+  "@autoeqMeasurementAttribution": {
+    "description": "Attribution shown on the Squiglink fitting sheet.",
+    "placeholders": {
+      "arg1": {
+        "type": "Object"
+      },
+      "arg2": {
+        "type": "Object"
+      }
+    }
+  },
+  "@autoeqOpraAttribution": {
+    "description": "Required OPRA attribution shown when OPRA presets are shown."
+  },
+  "@autoeqOpraOpenProject": {
+    "description": "Link label to the OPRA GitHub project."
+  },
+  "couldNotEmbedArtwork": "オーディオファイルにアートワークを埋め込めませんでした。",
+  "couldNotEmbedArtworkWithReason": "アートワークを埋め込めませんでした: {error}",
+  "couldNotRestoreOriginalAudioFile": "元のオーディオファイルを復元できませんでした。ファイルが破損している可能性があります。",
+  "couldNotVerifyEmbeddedArtwork": "埋め込んだアートワークを確認できませんでした。元のファイルを復元しました。",
+  "fileChangedWhileEmbeddingArtwork": "アートワークの埋め込み中にオーディオファイルが変更されました。もう一度お試しください。",
+  "onlyLocalSongsCanEmbedArtwork": "ローカルの曲にのみアートワークを埋め込めます。",
+  "onlyFlacAndMp3SupportArtworkEmbedding": "アートワークの埋め込みは現在 FLAC と MP3 ファイルのみに対応しています。",
+  "embedInAudioFile": "オーディオファイルに埋め込む",
+  "embedArtworkOnlySong": "埋め込みはこの曲のみに適用されます。",
+  "embedArtworkOnlineUnavailable": "オンラインのアートワークは埋め込めません。所有しているか使用許可のあるローカルの JPEG または PNG 画像を選択してください。",
+  "embedArtworkConfirmTitle": "このファイルにアートワークを埋め込みますか？",
+  "embedArtworkConfirmBody": "Flick はこのオーディオファイルに埋め込まれたフロントカバーを置き換えます。他のタグ、画像、オーディオデータは保持されます。書き込みに失敗した場合、元のファイルが復元されます。",
+  "embedArtworkRightsConfirmation": "この画像を所有しているか、使用許可があります。",
+  "embedArtworkConfirmButton": "埋め込む",
+  "embeddedArtworkFor": "{title} にアートワークを埋め込みました",
+  "@couldNotEmbedArtworkWithReason": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@embeddedArtworkFor": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
   }
 }

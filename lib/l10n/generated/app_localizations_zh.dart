@@ -957,8 +957,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get appleMusicLookupFailedCheckYour => 'Apple Music 查询失败，请检查网络连接。';
 
   @override
-  String get appleMusicMotionArtOnAlbums =>
-      '专辑上的 Apple Music 动态封面，以及主视觉的平移/缩放、氛围光晕与平滑淡入淡出';
+  String get appleMusicMotionArtOnAlbums => '播放动态封面，并为静态封面添加轻微的缩放和光晕效果';
 
   @override
   String appliedAutoeqFor(Object arg1) {
@@ -1134,7 +1133,27 @@ class AppLocalizationsZh extends AppLocalizations {
   String get audioProcessingDsdToPcm => 'DSD 已转换为 PCM';
 
   @override
+  String get audioProcessingVolumeOnly => '仅音量';
+
+  @override
+  String get audioProcessingDspActive => 'DSP 已启用';
+
+  @override
   String get audioProcessingFallback => '正在使用备用路径';
+
+  @override
+  String get audioPathChecksBitPerfectOff => 'Bit Perfect 已关闭';
+
+  @override
+  String get passthroughDisabledBySelectedMode => '已因所选模式禁用';
+
+  @override
+  String get audioPathExplanationVolumeOnly =>
+      '已为直连 USB 选择“仅音量”模式。DSP 已绕过，但 Bit Perfect 被有意关闭。';
+
+  @override
+  String get audioPathExplanationDspActive =>
+      '直连 USB 正在启用 DSP 处理，因此无法使用 Bit Perfect。';
 
   @override
   String get audioProcessingNotReported => '此路径未报告';
@@ -3961,6 +3980,11 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String foundOnline(Object arg1) {
     return '已在线找到“$arg1”。';
+  }
+
+  @override
+  String foundOnlineVariants(Object arg1) {
+    return 'Found $arg1 online presets. Pick a variant.';
   }
 
   @override
@@ -11519,4 +11543,110 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get scrobblingPaused => '记录已暂停';
+
+  @override
+  String get autoeqProviderOpra => 'OPRA';
+
+  @override
+  String get autoeqProviderSquiglink => 'Squiglink';
+
+  @override
+  String autoeqOnlinePartialFailure(Object arg1) {
+    return 'Some online providers failed: $arg1';
+  }
+
+  @override
+  String autoeqSquiglinkMeasurements(Object arg1) {
+    return '$arg1 Squiglink measurements. Pick one to fit EQ.';
+  }
+
+  @override
+  String get autoeqFitSheetTitle => 'Fit EQ from measurement';
+
+  @override
+  String get autoeqFlatTarget => 'Flat target';
+
+  @override
+  String get autoeqImportTarget => 'Import target';
+
+  @override
+  String get autoeqFitAction => 'Fit EQ';
+
+  @override
+  String get autoeqFitting => 'Fitting...';
+
+  @override
+  String autoeqFitResult(Object arg1, Object arg2, Object arg3) {
+    return '$arg1 bands · residual $arg2 dB RMS · preamp $arg3 dB';
+  }
+
+  @override
+  String get autoeqFitFailed => 'Could not fit this measurement.';
+
+  @override
+  String get autoeqTargetImportFailed => 'Could not read that target curve.';
+
+  @override
+  String autoeqMeasurementAttribution(Object arg1, Object arg2) {
+    return 'Measurement by $arg1 via $arg2. Preset generated on this device.';
+  }
+
+  @override
+  String get autoeqOpraAttribution =>
+      'OPRA presets by their credited creators via OPRA (Open Profiles for Revealing Audio). OPRA data is licensed CC BY-SA 4.0.';
+
+  @override
+  String get autoeqOpraOpenProject => 'Open OPRA project';
+
+  @override
+  String get couldNotEmbedArtwork => '无法将封面嵌入音频文件。';
+
+  @override
+  String couldNotEmbedArtworkWithReason(String error) {
+    return '无法嵌入封面：$error';
+  }
+
+  @override
+  String get couldNotRestoreOriginalAudioFile => '无法恢复原始音频文件。文件可能已损坏。';
+
+  @override
+  String get couldNotVerifyEmbeddedArtwork => '无法验证嵌入的封面；已恢复原始文件。';
+
+  @override
+  String get fileChangedWhileEmbeddingArtwork => '嵌入封面时音频文件发生了更改。请重试。';
+
+  @override
+  String get onlyLocalSongsCanEmbedArtwork => '只能为本地歌曲嵌入封面。';
+
+  @override
+  String get onlyFlacAndMp3SupportArtworkEmbedding =>
+      '目前仅支持为 FLAC 和 MP3 文件嵌入封面。';
+
+  @override
+  String get embedInAudioFile => '嵌入音频文件';
+
+  @override
+  String get embedArtworkOnlySong => '嵌入仅影响这首歌曲。';
+
+  @override
+  String get embedArtworkOnlineUnavailable =>
+      '无法嵌入在线封面。请选择你拥有或获准使用的本地 JPEG 或 PNG 图片。';
+
+  @override
+  String get embedArtworkConfirmTitle => '要在此文件中嵌入封面吗？';
+
+  @override
+  String get embedArtworkConfirmBody =>
+      'Flick 将替换此音频文件中嵌入的正面封面。其他标签、图片和音频数据会保留。如果写入失败，将恢复原始文件。';
+
+  @override
+  String get embedArtworkRightsConfirmation => '我拥有此图片或已获准使用它。';
+
+  @override
+  String get embedArtworkConfirmButton => '嵌入';
+
+  @override
+  String embeddedArtworkFor(String title) {
+    return '$title 已嵌入封面';
+  }
 }

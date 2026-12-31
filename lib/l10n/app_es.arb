@@ -933,7 +933,7 @@
   "@appleMusicLookupFailedCheckYour": {
     "description": "lib/features/albums/widgets/identify_album_sheet.dart:141"
   },
-  "appleMusicMotionArtOnAlbums": "Portadas animadas de Apple Music en los álbumes, además de desplazamiento y zoom, brillo ambiental y transiciones suaves en las imágenes destacadas",
+  "appleMusicMotionArtOnAlbums": "Reproduce portadas animadas y aplica un ligero zoom y brillo a la portada estática",
   "@appleMusicMotionArtOnAlbums": {
     "description": "lib/features/settings/screens/ui_customization_settings_screen.dart:168"
   },
@@ -1148,7 +1148,13 @@
   "audioProcessingBypassed": "Procesamiento compatible omitido",
   "audioProcessingResampling": "Remuestreo activo",
   "audioProcessingDsdToPcm": "DSD convertido a PCM",
+  "audioProcessingVolumeOnly": "Solo volumen",
+  "audioProcessingDspActive": "DSP activo",
   "audioProcessingFallback": "Ruta de respaldo activa",
+  "audioPathChecksBitPerfectOff": "Bit Perfect desactivado",
+  "passthroughDisabledBySelectedMode": "Desactivado por el modo seleccionado",
+  "audioPathExplanationVolumeOnly": "Se ha seleccionado el modo Solo volumen para USB directo. El DSP se omite, pero Bit Perfect está deliberadamente desactivado.",
+  "audioPathExplanationDspActive": "El procesamiento DSP está activo para USB directo, por lo que Bit Perfect no está disponible.",
   "audioProcessingNotReported": "No lo informa esta ruta",
   "pcmConversion": "Conversión a PCM",
   "audioPathChecksIncomplete": "Comprobaciones de reproducción incompletas",
@@ -1537,21 +1543,37 @@
     "description": "Compact player playback status badge for active resampling or DSD-to-PCM conversion"
   },
   "fileInfoLayout": "Diseño de la información del archivo",
-  "@fileInfoLayout": {"description": "File info layout"},
+  "@fileInfoLayout": {
+    "description": "File info layout"
+  },
   "fileInfoStacked": "Apilado",
-  "@fileInfoStacked": {"description": "Stacked"},
+  "@fileInfoStacked": {
+    "description": "Stacked"
+  },
   "fileInfoStackedFlipped": "Apilado (invertido)",
-  "@fileInfoStackedFlipped": {"description": "Stacked (flipped)"},
+  "@fileInfoStackedFlipped": {
+    "description": "Stacked (flipped)"
+  },
   "fileInfoInline": "En línea",
-  "@fileInfoInline": {"description": "Inline"},
+  "@fileInfoInline": {
+    "description": "Inline"
+  },
   "fileBadgeSize": "Tamaño de la insignia",
-  "@fileBadgeSize": {"description": "Badge size"},
+  "@fileBadgeSize": {
+    "description": "Badge size"
+  },
   "formatBadge": "Insignia de formato",
-  "@formatBadge": {"description": "Format badge"},
+  "@formatBadge": {
+    "description": "Format badge"
+  },
   "rateBadge": "Insignia de frecuencia",
-  "@rateBadge": {"description": "Rate badge"},
+  "@rateBadge": {
+    "description": "Rate badge"
+  },
   "playbackStatusBadge": "Estado de reproducción",
-  "@playbackStatusBadge": {"description": "Playback status"},
+  "@playbackStatusBadge": {
+    "description": "Playback status"
+  },
   "bitPerfect2": "Modo bit perfecto",
   "@bitPerfect2": {
     "description": "lib/features/player/widgets/bit_perfect_indicator.dart:420"
@@ -4856,6 +4878,15 @@
   "foundOnline": "Se encontró «{arg1}» en línea.",
   "@foundOnline": {
     "description": "lib/features/settings/screens/widgets/autoeq_search_sheet.dart:121",
+    "placeholders": {
+      "arg1": {
+        "type": "Object"
+      }
+    }
+  },
+  "foundOnlineVariants": "Found {arg1} online presets. Pick a variant.",
+  "@foundOnlineVariants": {
+    "description": "Inline feedback when AutoEq online lookup returns multiple preset variants.",
     "placeholders": {
       "arg1": {
         "type": "Object"
@@ -13274,17 +13305,17 @@
   "excludedFolderPathUnavailable": "No se pudo resolver la ruta de la carpeta. Prueba con otra.",
   "scanIssueAutomaticPermission": "Flick necesita acceso a los archivos de audio para buscar música automáticamente. Permite el acceso y reintenta.",
   "batterySaver": "Ahorro de batería",
-    "batterySaverDescription": "Reduce el movimiento y los efectos visuales para ahorrar batería. La reproducción y la calidad de salida de audio no cambian.",
-    "batterySaverActiveStatus": "El ahorro de batería está activo",
-    "batterySaverInactiveStatus": "El ahorro de batería está desactivado",
-    "batterySaverSystemOn": "El ahorro de batería de Android está activado",
-    "batterySaverSystemOff": "El ahorro de batería de Android está desactivado",
-    "batterySaverFollowSystem": "Seguir el ajuste del sistema",
-    "batterySaverFollowSystemDescription": "Activar automáticamente cuando se active el ahorro de batería de Android",
-    "batterySaverAlwaysOn": "Siempre activado",
-    "batterySaverAlwaysOnDescription": "Usar efectos reducidos siempre que Flick esté abierto",
-    "batterySaverOff": "Desactivado",
-    "batterySaverOffDescription": "Mantener todos los efectos visuales y animaciones",
+  "batterySaverDescription": "Reduce el movimiento y los efectos visuales para ahorrar batería. La reproducción y la calidad de salida de audio no cambian.",
+  "batterySaverActiveStatus": "El ahorro de batería está activo",
+  "batterySaverInactiveStatus": "El ahorro de batería está desactivado",
+  "batterySaverSystemOn": "El ahorro de batería de Android está activado",
+  "batterySaverSystemOff": "El ahorro de batería de Android está desactivado",
+  "batterySaverFollowSystem": "Seguir el ajuste del sistema",
+  "batterySaverFollowSystemDescription": "Activar automáticamente cuando se active el ahorro de batería de Android",
+  "batterySaverAlwaysOn": "Siempre activado",
+  "batterySaverAlwaysOnDescription": "Usar efectos reducidos siempre que Flick esté abierto",
+  "batterySaverOff": "Desactivado",
+  "batterySaverOffDescription": "Mantener todos los efectos visuales y animaciones",
   "visualizerDisabledByBatterySaver": "El visualizador de audio está desactivado mientras el ahorro de batería está activo.",
   "japaneseDraftDescription": "Japonés. Traducción preliminar pendiente de revisión por hablantes nativos.",
   "@japaneseDraftDescription": {
@@ -13319,11 +13350,35 @@
   "networkSyncStageReconciling": "Actualizando biblioteca",
   "networkSyncStageFinalizing": "Finalizando",
   "networkSyncProgressCount": "{done} / {total}",
-  "@networkSyncProgressCount": {"description": "Network sync UI text", "placeholders": {"done": {"type": "int"}, "total": {"type": "int"}}},
+  "@networkSyncProgressCount": {
+    "description": "Network sync UI text",
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "networkSyncSongsCount": "{count} canciones",
-  "@networkSyncSongsCount": {"description": "Network sync UI text", "placeholders": {"count": {"type": "int"}}},
+  "@networkSyncSongsCount": {
+    "description": "Network sync UI text",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "networkSyncItemsProcessed": "{count} procesados",
-  "@networkSyncItemsProcessed": {"description": "Network sync UI text", "placeholders": {"count": {"type": "int"}}},
+  "@networkSyncItemsProcessed": {
+    "description": "Network sync UI text",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "networkSyncModeAutomatic": "Sincronización automática",
   "networkSyncModeFull": "Sincronización completa",
   "networkSyncModeIncremental": "Sincronización incremental",
@@ -13896,27 +13951,27 @@
     }
   },
   "buildFlavorCanary": "nightly — compilación de pruebas",
-  "@buildFlavorCanary":   {
+  "@buildFlavorCanary": {
     "description": "Canary build flavor label in App Info."
   },
   "canaryUpdateAvailable": "Actualización nightly disponible",
-  "@canaryUpdateAvailable":   {
+  "@canaryUpdateAvailable": {
     "description": "GitHub update banner title for canary builds."
   },
   "canaryUpdateSubtitle": "Hay una nueva compilación nightly disponible para pruebas.",
-  "@canaryUpdateSubtitle":   {
+  "@canaryUpdateSubtitle": {
     "description": "Explains that the offered canary build is for testing."
   },
   "downloadCanaryUpdate": "Descargar nightly",
-  "@downloadCanaryUpdate":   {
+  "@downloadCanaryUpdate": {
     "description": "Action label for downloading the canary APK."
   },
   "getCanaryUpdate": "Obtén la compilación nightly más reciente desde GitHub.",
-  "@getCanaryUpdate":   {
+  "@getCanaryUpdate": {
     "description": "Subtitle for downloading the canary APK."
   },
   "flickChecksCanaryChannelFor": "Flick consulta la versión nightly en GitHub cuando tienes conexión",
-  "@flickChecksCanaryChannelFor":   {
+  "@flickChecksCanaryChannelFor": {
     "description": "Describes automatic canary update checks."
   },
   "canaryUpdateDownloading": "Descargando actualización nightly…",
@@ -13991,5 +14046,123 @@
   "scrobblingPaused": "El scrobbling está en pausa",
   "@scrobblingPaused": {
     "description": "Settings copy for startup volume reduction or scrobble submission."
+  },
+  "autoeqProviderOpra": "OPRA",
+  "autoeqProviderSquiglink": "Squiglink",
+  "autoeqOnlinePartialFailure": "Some online providers failed: {arg1}",
+  "autoeqSquiglinkMeasurements": "{arg1} Squiglink measurements. Pick one to fit EQ.",
+  "autoeqFitSheetTitle": "Fit EQ from measurement",
+  "autoeqFlatTarget": "Flat target",
+  "autoeqImportTarget": "Import target",
+  "autoeqFitAction": "Fit EQ",
+  "autoeqFitting": "Fitting...",
+  "autoeqFitResult": "{arg1} bands · residual {arg2} dB RMS · preamp {arg3} dB",
+  "autoeqFitFailed": "Could not fit this measurement.",
+  "autoeqTargetImportFailed": "Could not read that target curve.",
+  "autoeqMeasurementAttribution": "Measurement by {arg1} via {arg2}. Preset generated on this device.",
+  "autoeqOpraAttribution": "OPRA presets by their credited creators via OPRA (Open Profiles for Revealing Audio). OPRA data is licensed CC BY-SA 4.0.",
+  "autoeqOpraOpenProject": "Open OPRA project",
+  "@autoeqProviderOpra": {
+    "description": "OPRA provider label."
+  },
+  "@autoeqProviderSquiglink": {
+    "description": "Squiglink provider label."
+  },
+  "@autoeqOnlinePartialFailure": {
+    "description": "Shown when one online provider fails while others return results.",
+    "placeholders": {
+      "arg1": {
+        "type": "Object"
+      }
+    }
+  },
+  "@autoeqSquiglinkMeasurements": {
+    "description": "Status when Squiglink measurement search returns results.",
+    "placeholders": {
+      "arg1": {
+        "type": "Object"
+      }
+    }
+  },
+  "@autoeqFitSheetTitle": {
+    "description": "Title of the on-device Squiglink PEQ fitting sheet."
+  },
+  "@autoeqFlatTarget": {
+    "description": "Label for the flat target curve used by the PEQ fitter."
+  },
+  "@autoeqImportTarget": {
+    "description": "Button to import a user-supplied target curve file."
+  },
+  "@autoeqFitAction": {
+    "description": "Button that starts parametric EQ fitting."
+  },
+  "@autoeqFitting": {
+    "description": "Progress label while fitting a parametric EQ."
+  },
+  "@autoeqFitResult": {
+    "description": "Summary of a locally fitted parametric EQ.",
+    "placeholders": {
+      "arg1": {
+        "type": "Object"
+      },
+      "arg2": {
+        "type": "Object"
+      },
+      "arg3": {
+        "type": "Object"
+      }
+    }
+  },
+  "@autoeqFitFailed": {
+    "description": "Error when a measurement cannot be loaded or fitted."
+  },
+  "@autoeqTargetImportFailed": {
+    "description": "Error when an imported target curve file is invalid."
+  },
+  "@autoeqMeasurementAttribution": {
+    "description": "Attribution shown on the Squiglink fitting sheet.",
+    "placeholders": {
+      "arg1": {
+        "type": "Object"
+      },
+      "arg2": {
+        "type": "Object"
+      }
+    }
+  },
+  "@autoeqOpraAttribution": {
+    "description": "Required OPRA attribution shown when OPRA presets are shown."
+  },
+  "@autoeqOpraOpenProject": {
+    "description": "Link label to the OPRA GitHub project."
+  },
+  "couldNotEmbedArtwork": "No se pudo incrustar la carátula en el archivo de audio.",
+  "couldNotEmbedArtworkWithReason": "No se pudo incrustar la carátula: {error}",
+  "couldNotRestoreOriginalAudioFile": "No se pudo restaurar el archivo de audio original. El archivo podría estar dañado.",
+  "couldNotVerifyEmbeddedArtwork": "No se pudo verificar la carátula incrustada; se restauró el archivo original.",
+  "fileChangedWhileEmbeddingArtwork": "El archivo de audio cambió mientras se incrustaba la carátula. Inténtalo de nuevo.",
+  "onlyLocalSongsCanEmbedArtwork": "Solo se puede incrustar carátulas en canciones locales.",
+  "onlyFlacAndMp3SupportArtworkEmbedding": "Actualmente la incrustación de carátulas solo es compatible con archivos FLAC y MP3.",
+  "embedInAudioFile": "Incrustar en el archivo de audio",
+  "embedArtworkOnlySong": "La incrustación solo afecta a esta canción.",
+  "embedArtworkOnlineUnavailable": "La carátula en línea no se puede incrustar. Elige una imagen JPEG o PNG local que sea tuya o que tengas permiso para usar.",
+  "embedArtworkConfirmTitle": "¿Incrustar carátula en este archivo?",
+  "embedArtworkConfirmBody": "Flick reemplazará la portada incrustada en este archivo de audio. Se conservarán las demás etiquetas, imágenes y los datos de audio. El archivo original se restaurará si la escritura falla.",
+  "embedArtworkRightsConfirmation": "Soy propietario de esta imagen o tengo permiso para usarla.",
+  "embedArtworkConfirmButton": "Incrustar",
+  "embeddedArtworkFor": "Carátula incrustada en {title}",
+  "@couldNotEmbedArtworkWithReason": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@embeddedArtworkFor": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
   }
 }

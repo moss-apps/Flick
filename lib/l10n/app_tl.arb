@@ -303,7 +303,7 @@
   "appleMusicDataUnavailable": "Hindi makuha ang datos ng Apple Music",
   "appleMusicDataUpdated": "Na-update ang datos ng Apple Music",
   "appleMusicLookupFailedCheckYour": "Hindi matagumpay ang paghahanap sa Apple Music. Suriin ang iyong koneksiyon.",
-  "appleMusicMotionArtOnAlbums": "Apple Music Motion Art sa mga album, kasama ang paggalaw, pag-zoom, banayad na liwanag at makinis na paglipat sa malalaking larawan",
+  "appleMusicMotionArtOnAlbums": "I-play ang mga animated na cover at magdagdag ng banayad na zoom at glow sa static na artwork",
   "appliedAutoeqFor": "Nailapat ang AutoEQ para sa {arg1}",
   "apply": "Ilapat",
   "apply2": "Ilapat ang {arg1}",
@@ -355,7 +355,13 @@
   "audioProcessingBypassed": "Nilaktawan ang mga sinusuportahang processing",
   "audioProcessingResampling": "Aktibo ang resampling",
   "audioProcessingDsdToPcm": "Naka-convert ang DSD sa PCM",
+  "audioProcessingVolumeOnly": "Volume lang",
+  "audioProcessingDspActive": "Aktibo ang DSP",
   "audioProcessingFallback": "Aktibo ang fallback route",
+  "audioPathChecksBitPerfectOff": "Naka-off ang Bit Perfect",
+  "passthroughDisabledBySelectedMode": "Hindi pinagana ng napiling mode",
+  "audioPathExplanationVolumeOnly": "Napili ang Volume lang mode para sa Direct USB. Nalaktawan ang DSP, ngunit sadyang hindi pinagana ang Bit Perfect.",
+  "audioPathExplanationDspActive": "Aktibo ang DSP processing para sa Direct USB, kaya hindi available ang Bit Perfect.",
   "audioProcessingNotReported": "Hindi iniuulat ng route na ito",
   "pcmConversion": "PCM conversion",
   "audioPathChecksIncomplete": "Hindi kumpleto ang mga check ng pag-playback",
@@ -1067,6 +1073,7 @@
   "formatStrategyIsDisabledInBit": "Naka-off ang pagpili ng format sa Bit-perfect (USB DAC) mode dahil kailangang eksaktong tumugma ang sample rate. I-off ang Bit-perfect (USB DAC) upang baguhin ang mga kagustuhan sa format.",
   "formatStrategyIsUnavailableBecauseAudio": "Hindi magamit ang pagpili ng format dahil naka-off ang Format ng tunog sa Mga pagsasaayos.",
   "foundOnline": "Nahanap online ang \"{arg1}\".",
+  "foundOnlineVariants": "Found {arg1} online presets. Pick a variant.",
   "frPkt": "{arg1} fr/pkt",
   "freeOpenSource": "Libre at open source",
   "freq": "Freq",
@@ -3452,17 +3459,17 @@
   "excludedFolderPathUnavailable": "Could not resolve a folder path. Try another folder.",
   "scanIssueAutomaticPermission": "Flick needs access to audio files to find music automatically. Allow audio access, then retry.",
   "batterySaver": "Battery saver",
-    "batterySaverDescription": "Reduces motion and visual effects to save battery. Audio playback and output quality are unchanged.",
-    "batterySaverActiveStatus": "Battery saver is active",
-    "batterySaverInactiveStatus": "Battery saver is off",
-    "batterySaverSystemOn": "Android Battery Saver is on",
-    "batterySaverSystemOff": "Android Battery Saver is off",
-    "batterySaverFollowSystem": "Follow system default",
-    "batterySaverFollowSystemDescription": "Turn on automatically when Android Battery Saver turns on",
-    "batterySaverAlwaysOn": "Always on",
-    "batterySaverAlwaysOnDescription": "Use reduced effects whenever Flick is open",
-    "batterySaverOff": "Off",
-    "batterySaverOffDescription": "Keep all visual effects and animations",
+  "batterySaverDescription": "Reduces motion and visual effects to save battery. Audio playback and output quality are unchanged.",
+  "batterySaverActiveStatus": "Battery saver is active",
+  "batterySaverInactiveStatus": "Battery saver is off",
+  "batterySaverSystemOn": "Android Battery Saver is on",
+  "batterySaverSystemOff": "Android Battery Saver is off",
+  "batterySaverFollowSystem": "Follow system default",
+  "batterySaverFollowSystemDescription": "Turn on automatically when Android Battery Saver turns on",
+  "batterySaverAlwaysOn": "Always on",
+  "batterySaverAlwaysOnDescription": "Use reduced effects whenever Flick is open",
+  "batterySaverOff": "Off",
+  "batterySaverOffDescription": "Keep all visual effects and animations",
   "visualizerDisabledByBatterySaver": "Audio visualizer is off while battery saver is active.",
   "japaneseDraftDescription": "Japanese. Draft copy para sa review ng native speaker.",
   "networkSyncQueued": "Nakapila",
@@ -3494,11 +3501,35 @@
   "networkSyncStageReconciling": "Ina-update ang library",
   "networkSyncStageFinalizing": "Tinatapos",
   "networkSyncProgressCount": "{done} / {total}",
-  "@networkSyncProgressCount": {"description": "Network sync UI text", "placeholders": {"done": {"type": "int"}, "total": {"type": "int"}}},
+  "@networkSyncProgressCount": {
+    "description": "Network sync UI text",
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "networkSyncSongsCount": "{count} kanta",
-  "@networkSyncSongsCount": {"description": "Network sync UI text", "placeholders": {"count": {"type": "int"}}},
+  "@networkSyncSongsCount": {
+    "description": "Network sync UI text",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "networkSyncItemsProcessed": "{count} naproseso",
-  "@networkSyncItemsProcessed": {"description": "Network sync UI text", "placeholders": {"count": {"type": "int"}}},
+  "@networkSyncItemsProcessed": {
+    "description": "Network sync UI text",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "networkSyncModeAutomatic": "Awtomatikong sync",
   "networkSyncModeFull": "Buong sync",
   "networkSyncModeIncremental": "Incremental na sync",
@@ -4017,27 +4048,27 @@
   "usbDacOutputModeApplied": "{mode} enabled for {device}.",
   "usbDacOutputModeFailed": "Could not switch {device} to {mode}. Check the USB diagnostics.",
   "buildFlavorCanary": "nightly — build pang-test",
-  "@buildFlavorCanary":   {
+  "@buildFlavorCanary": {
     "description": "Canary build flavor label in App Info."
   },
   "canaryUpdateAvailable": "May Nightly Update",
-  "@canaryUpdateAvailable":   {
+  "@canaryUpdateAvailable": {
     "description": "GitHub update banner title for canary builds."
   },
   "canaryUpdateSubtitle": "May bagong nightly build na available para sa testing.",
-  "@canaryUpdateSubtitle":   {
+  "@canaryUpdateSubtitle": {
     "description": "Explains that the offered canary build is for testing."
   },
   "downloadCanaryUpdate": "I-download ang Nightly",
-  "@downloadCanaryUpdate":   {
+  "@downloadCanaryUpdate": {
     "description": "Action label for downloading the canary APK."
   },
   "getCanaryUpdate": "Kunin ang pinakabagong nightly build mula sa GitHub.",
-  "@getCanaryUpdate":   {
+  "@getCanaryUpdate": {
     "description": "Subtitle for downloading the canary APK."
   },
   "flickChecksCanaryChannelFor": "Chine-check ng Flick ang nightly release sa GitHub kapag online ka",
-  "@flickChecksCanaryChannelFor":   {
+  "@flickChecksCanaryChannelFor": {
     "description": "Describes automatic canary update checks."
   },
   "canaryUpdateDownloading": "Dina-download ang nightly update…",
@@ -4112,5 +4143,123 @@
   "scrobblingPaused": "Naka-pause ang scrobbling",
   "@scrobblingPaused": {
     "description": "Settings copy for startup volume reduction or scrobble submission."
+  },
+  "autoeqProviderOpra": "OPRA",
+  "autoeqProviderSquiglink": "Squiglink",
+  "autoeqOnlinePartialFailure": "Some online providers failed: {arg1}",
+  "autoeqSquiglinkMeasurements": "{arg1} Squiglink measurements. Pick one to fit EQ.",
+  "autoeqFitSheetTitle": "Fit EQ from measurement",
+  "autoeqFlatTarget": "Flat target",
+  "autoeqImportTarget": "Import target",
+  "autoeqFitAction": "Fit EQ",
+  "autoeqFitting": "Fitting...",
+  "autoeqFitResult": "{arg1} bands · residual {arg2} dB RMS · preamp {arg3} dB",
+  "autoeqFitFailed": "Could not fit this measurement.",
+  "autoeqTargetImportFailed": "Could not read that target curve.",
+  "autoeqMeasurementAttribution": "Measurement by {arg1} via {arg2}. Preset generated on this device.",
+  "autoeqOpraAttribution": "OPRA presets by their credited creators via OPRA (Open Profiles for Revealing Audio). OPRA data is licensed CC BY-SA 4.0.",
+  "autoeqOpraOpenProject": "Open OPRA project",
+  "@autoeqProviderOpra": {
+    "description": "OPRA provider label."
+  },
+  "@autoeqProviderSquiglink": {
+    "description": "Squiglink provider label."
+  },
+  "@autoeqOnlinePartialFailure": {
+    "description": "Shown when one online provider fails while others return results.",
+    "placeholders": {
+      "arg1": {
+        "type": "Object"
+      }
+    }
+  },
+  "@autoeqSquiglinkMeasurements": {
+    "description": "Status when Squiglink measurement search returns results.",
+    "placeholders": {
+      "arg1": {
+        "type": "Object"
+      }
+    }
+  },
+  "@autoeqFitSheetTitle": {
+    "description": "Title of the on-device Squiglink PEQ fitting sheet."
+  },
+  "@autoeqFlatTarget": {
+    "description": "Label for the flat target curve used by the PEQ fitter."
+  },
+  "@autoeqImportTarget": {
+    "description": "Button to import a user-supplied target curve file."
+  },
+  "@autoeqFitAction": {
+    "description": "Button that starts parametric EQ fitting."
+  },
+  "@autoeqFitting": {
+    "description": "Progress label while fitting a parametric EQ."
+  },
+  "@autoeqFitResult": {
+    "description": "Summary of a locally fitted parametric EQ.",
+    "placeholders": {
+      "arg1": {
+        "type": "Object"
+      },
+      "arg2": {
+        "type": "Object"
+      },
+      "arg3": {
+        "type": "Object"
+      }
+    }
+  },
+  "@autoeqFitFailed": {
+    "description": "Error when a measurement cannot be loaded or fitted."
+  },
+  "@autoeqTargetImportFailed": {
+    "description": "Error when an imported target curve file is invalid."
+  },
+  "@autoeqMeasurementAttribution": {
+    "description": "Attribution shown on the Squiglink fitting sheet.",
+    "placeholders": {
+      "arg1": {
+        "type": "Object"
+      },
+      "arg2": {
+        "type": "Object"
+      }
+    }
+  },
+  "@autoeqOpraAttribution": {
+    "description": "Required OPRA attribution shown when OPRA presets are shown."
+  },
+  "@autoeqOpraOpenProject": {
+    "description": "Link label to the OPRA GitHub project."
+  },
+  "couldNotEmbedArtwork": "Hindi ma-embed ang artwork sa audio file.",
+  "couldNotEmbedArtworkWithReason": "Hindi ma-embed ang artwork: {error}",
+  "couldNotRestoreOriginalAudioFile": "Hindi maibalik ang orihinal na audio file. Maaaring nasira ang file.",
+  "couldNotVerifyEmbeddedArtwork": "Hindi ma-verify ang naka-embed na artwork; naibalik ang orihinal na file.",
+  "fileChangedWhileEmbeddingArtwork": "Nagbago ang audio file habang ine-embed ang artwork. Subukan muli.",
+  "onlyLocalSongsCanEmbedArtwork": "Mga lokal na kanta lang ang mabibigyan ng naka-embed na artwork.",
+  "onlyFlacAndMp3SupportArtworkEmbedding": "Kasulukuyang sinusuportahan ang pag-embed ng artwork para sa FLAC at MP3 file lamang.",
+  "embedInAudioFile": "I-embed sa audio file",
+  "embedArtworkOnlySong": "Ang pag-embed ay para lang sa kantang ito.",
+  "embedArtworkOnlineUnavailable": "Hindi ma-e-embed ang online artwork. Pumili ng lokal na JPEG o PNG na pag-aari mo o may pahintulot kang gamitin.",
+  "embedArtworkConfirmTitle": "I-embed ang artwork sa file na ito?",
+  "embedArtworkConfirmBody": "Papalitan ng Flick ang front cover na naka-embed sa audio file na ito. Mananatili ang iba pang tag, larawan, at audio data. Ibabalik ang orihinal na file kung mabigo ang pagsulat.",
+  "embedArtworkRightsConfirmation": "Pag-aari ko ang larawang ito o may pahintulot akong gamitin ito.",
+  "embedArtworkConfirmButton": "I-embed",
+  "embeddedArtworkFor": "Naka-embed na artwork sa {title}",
+  "@couldNotEmbedArtworkWithReason": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@embeddedArtworkFor": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
   }
 }

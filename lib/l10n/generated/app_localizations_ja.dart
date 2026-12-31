@@ -997,7 +997,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get appleMusicMotionArtOnAlbums =>
-      'アルバムの「Apple Music Motion Art」に加え、ヒーロー画像でのパン／ズーム、アンビエントグロー、スムーズなフェード効果';
+      'アニメーション付きカバーを再生し、静止画のアートワークに控えめなズームとグローを適用します';
 
   @override
   String appliedAutoeqFor(Object arg1) {
@@ -1181,7 +1181,27 @@ class AppLocalizationsJa extends AppLocalizations {
   String get audioProcessingDsdToPcm => 'DSD を PCM に変換済み';
 
   @override
+  String get audioProcessingVolumeOnly => '音量のみ';
+
+  @override
+  String get audioProcessingDspActive => 'DSP 有効';
+
+  @override
   String get audioProcessingFallback => 'フォールバック経路が有効';
+
+  @override
+  String get audioPathChecksBitPerfectOff => 'Bit Perfect オフ';
+
+  @override
+  String get passthroughDisabledBySelectedMode => '選択したモードでは無効';
+
+  @override
+  String get audioPathExplanationVolumeOnly =>
+      'ダイレクト USB で音量のみモードが選択されています。DSP はバイパスされますが、Bit Perfect は意図的に無効です。';
+
+  @override
+  String get audioPathExplanationDspActive =>
+      'ダイレクト USB で DSP 処理が有効なため、Bit Perfect は利用できません。';
 
   @override
   String get audioProcessingNotReported => 'この経路では未報告';
@@ -4105,6 +4125,11 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String foundOnline(Object arg1) {
     return 'ネットで「$arg1」を見つけました。';
+  }
+
+  @override
+  String foundOnlineVariants(Object arg1) {
+    return 'Found $arg1 online presets. Pick a variant.';
   }
 
   @override
@@ -11835,4 +11860,113 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get scrobblingPaused => 'スクロブルは一時停止中です';
+
+  @override
+  String get autoeqProviderOpra => 'OPRA';
+
+  @override
+  String get autoeqProviderSquiglink => 'Squiglink';
+
+  @override
+  String autoeqOnlinePartialFailure(Object arg1) {
+    return 'Some online providers failed: $arg1';
+  }
+
+  @override
+  String autoeqSquiglinkMeasurements(Object arg1) {
+    return '$arg1 Squiglink measurements. Pick one to fit EQ.';
+  }
+
+  @override
+  String get autoeqFitSheetTitle => 'Fit EQ from measurement';
+
+  @override
+  String get autoeqFlatTarget => 'Flat target';
+
+  @override
+  String get autoeqImportTarget => 'Import target';
+
+  @override
+  String get autoeqFitAction => 'Fit EQ';
+
+  @override
+  String get autoeqFitting => 'Fitting...';
+
+  @override
+  String autoeqFitResult(Object arg1, Object arg2, Object arg3) {
+    return '$arg1 bands · residual $arg2 dB RMS · preamp $arg3 dB';
+  }
+
+  @override
+  String get autoeqFitFailed => 'Could not fit this measurement.';
+
+  @override
+  String get autoeqTargetImportFailed => 'Could not read that target curve.';
+
+  @override
+  String autoeqMeasurementAttribution(Object arg1, Object arg2) {
+    return 'Measurement by $arg1 via $arg2. Preset generated on this device.';
+  }
+
+  @override
+  String get autoeqOpraAttribution =>
+      'OPRA presets by their credited creators via OPRA (Open Profiles for Revealing Audio). OPRA data is licensed CC BY-SA 4.0.';
+
+  @override
+  String get autoeqOpraOpenProject => 'Open OPRA project';
+
+  @override
+  String get couldNotEmbedArtwork => 'オーディオファイルにアートワークを埋め込めませんでした。';
+
+  @override
+  String couldNotEmbedArtworkWithReason(String error) {
+    return 'アートワークを埋め込めませんでした: $error';
+  }
+
+  @override
+  String get couldNotRestoreOriginalAudioFile =>
+      '元のオーディオファイルを復元できませんでした。ファイルが破損している可能性があります。';
+
+  @override
+  String get couldNotVerifyEmbeddedArtwork =>
+      '埋め込んだアートワークを確認できませんでした。元のファイルを復元しました。';
+
+  @override
+  String get fileChangedWhileEmbeddingArtwork =>
+      'アートワークの埋め込み中にオーディオファイルが変更されました。もう一度お試しください。';
+
+  @override
+  String get onlyLocalSongsCanEmbedArtwork => 'ローカルの曲にのみアートワークを埋め込めます。';
+
+  @override
+  String get onlyFlacAndMp3SupportArtworkEmbedding =>
+      'アートワークの埋め込みは現在 FLAC と MP3 ファイルのみに対応しています。';
+
+  @override
+  String get embedInAudioFile => 'オーディオファイルに埋め込む';
+
+  @override
+  String get embedArtworkOnlySong => '埋め込みはこの曲のみに適用されます。';
+
+  @override
+  String get embedArtworkOnlineUnavailable =>
+      'オンラインのアートワークは埋め込めません。所有しているか使用許可のあるローカルの JPEG または PNG 画像を選択してください。';
+
+  @override
+  String get embedArtworkConfirmTitle => 'このファイルにアートワークを埋め込みますか？';
+
+  @override
+  String get embedArtworkConfirmBody =>
+      'Flick はこのオーディオファイルに埋め込まれたフロントカバーを置き換えます。他のタグ、画像、オーディオデータは保持されます。書き込みに失敗した場合、元のファイルが復元されます。';
+
+  @override
+  String get embedArtworkRightsConfirmation => 'この画像を所有しているか、使用許可があります。';
+
+  @override
+  String get embedArtworkConfirmButton => '埋め込む';
+
+  @override
+  String embeddedArtworkFor(String title) {
+    return '$title にアートワークを埋め込みました';
+  }
 }
