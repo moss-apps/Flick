@@ -1,0 +1,12 @@
+OPRA (Open Profiles for Revealing Audio) data
+================================================
+
+Flick includes parametric EQ profiles from the OPRA project
+(https://github.com/opra-project/OPRA).
+
+The OPRA database is licensed under Creative Commons
+Attribution-ShareAlike 4.0 International (CC BY-SA 4.0).
+The full license text is included in OPRA-LICENSE.txt.
+
+Each preset credits its creator (for example oratory1990) and identifies
+OPRA as the upstream compilation. OPRA is a project of Roon Labs.

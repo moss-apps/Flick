@@ -128,6 +128,9 @@ flutter:
     - assets/icons/svg/shuffle_white.svg
     - assets/autoeq/autoeq_catalog.json
     - assets/autoeq/autoeq_brands.json
+    - assets/autoeq/opra_catalog.json
+    - assets/autoeq/OPRA-NOTICE.txt
+    - assets/autoeq/OPRA-LICENSE.txt
     - assets/fonts/GoogleSansFlex-OFL.txt
     - assets/fonts/NotoSansSC-OFL.txt
     - assets/fonts/NotoSansTagalog-OFL.txt
