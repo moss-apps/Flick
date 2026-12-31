@@ -35,27 +35,27 @@ type StartFn = unsafe extern "C" fn(*mut c_void) -> i32;
 type WriteFn = unsafe extern "C" fn(*mut c_void, *const c_void, usize, bool) -> i64;
 type GetSampleRateFn = unsafe extern "C" fn(*mut c_void) -> i32;
 type SetFn = unsafe extern "C" fn(
-    *mut c_void,        // this
-    i32,                // streamType
-    u32,                // rate
-    u32,                // format
-    u32,                // channelMask
-    usize,              // frameCount
-    u32,                // flags
-    *mut c_void,        // callback_t cbf
-    *mut c_void,        // void* user
-    i32,                // notificationFrames
-    *const c_void,      // const sp<IMemory>* sharedBuffer
-    bool,               // threadCanCallJava
-    i32,                // sessionId
-    i32,                // transferType
-    *const c_void,      // const audio_offload_info_t*
-    u32,                // uid
-    i32,                // pid
-    *const c_void,      // const audio_attributes_t*
-    bool,               // doNotReconnect
-    f32,                // maxRequiredSpeed
-    i32,                // selectedDeviceId
+    *mut c_void,   // this
+    i32,           // streamType
+    u32,           // rate
+    u32,           // format
+    u32,           // channelMask
+    usize,         // frameCount
+    u32,           // flags
+    *mut c_void,   // callback_t cbf
+    *mut c_void,   // void* user
+    i32,           // notificationFrames
+    *const c_void, // const sp<IMemory>* sharedBuffer
+    bool,          // threadCanCallJava
+    i32,           // sessionId
+    i32,           // transferType
+    *const c_void, // const audio_offload_info_t*
+    u32,           // uid
+    i32,           // pid
+    *const c_void, // const audio_attributes_t*
+    bool,          // doNotReconnect
+    f32,           // maxRequiredSpeed
+    i32,           // selectedDeviceId
 ) -> i32;
 
 #[repr(C)]
@@ -208,8 +208,14 @@ impl RawAudioTrack {
     }
 
     fn write_blocking(&mut self, bytes: &[u8]) -> Result<(), String> {
-        let written =
-            unsafe { ((self.api).write)(self.this, bytes.as_ptr() as *const c_void, bytes.len(), true) };
+        let written = unsafe {
+            ((self.api).write)(
+                self.this,
+                bytes.as_ptr() as *const c_void,
+                bytes.len(),
+                true,
+            )
+        };
         if written < 0 {
             self.failed = true;
             Err(format!("AudioTrack write failed ({})", written))
@@ -262,7 +268,14 @@ impl AudioTrackDirectBackend {
         let handle = std::thread::Builder::new()
             .name("at-direct-render".to_string())
             .spawn(move || {
-                audiotrack_render_loop(track, callback_data, event_tx, sample_rate, channels, stop_clone);
+                audiotrack_render_loop(
+                    track,
+                    callback_data,
+                    event_tx,
+                    sample_rate,
+                    channels,
+                    stop_clone,
+                );
             })
             .map_err(|e| format!("Failed to spawn AudioTrack render thread: {}", e))?;
         Ok(Self {

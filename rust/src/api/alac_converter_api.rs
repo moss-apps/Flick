@@ -145,7 +145,11 @@ pub fn alac_seek_frame(session_id: u64, frame: u64) -> anyhow::Result<u64> {
 ///
 /// Returns fewer bytes at end of stream.
 #[frb(sync)]
-pub fn alac_read_pcm(session_id: u64, start_frame: u64, frame_count: u64) -> anyhow::Result<Vec<u8>> {
+pub fn alac_read_pcm(
+    session_id: u64,
+    start_frame: u64,
+    frame_count: u64,
+) -> anyhow::Result<Vec<u8>> {
     let mut manager = SESSION_MANAGER.lock().unwrap();
     let session = manager
         .get_session(session_id)

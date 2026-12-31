@@ -2,6 +2,7 @@ use crate::dev_eprintln;
 
 use crate::audio::commands::AudioEvent;
 use crate::audio::engine::AudioCallbackData;
+use crate::uac2::direct_verification::{DirectFormatFacts, DirectUsbFacts, VerificationReport};
 use crate::uac2::endpoint::{select_explicit_feedback_endpoint, FeedbackEndpointCandidate};
 use crate::uac2::iso_completion_diagnostics::{
     summarize_iso_batch, IsoCompletionDiagnostic, IsoSlotDiagnostic,
@@ -13,9 +14,6 @@ use crate::uac2::iso_packet_validation::{
 use crate::uac2::iso_transport_loss::{
     lost_frame_budget, LossLimits, LossLogGate, LossTracker, UrbLoss,
 };
-use crate::uac2::direct_verification::{
-    DirectFormatFacts, DirectUsbFacts, VerificationReport,
-};
 use crate::uac2::payload_audit_latch::PayloadAuditLatch;
 use crate::uac2::pcm_wire::{
     apply_gain_and_quantize, encode_usb_pcm_slots, linear_pcm_i32_to_i16, DsdTransportMode,
@@ -24,8 +22,9 @@ use crate::uac2::rate_policy::{
     AndroidDirectUsbPlaybackFormat, DirectUsbFormatRequest, DirectUsbPcmPreference,
 };
 use crate::uac2::volume_control::{
-    parse_uac2_volume_ranges, quantize_slider_volume, quantize_volume, read_hardware_volume_snapshot,
-    volume_bounds, volume_slider_floor, AudioControlProtocol, HardwareVolumeSnapshot, VolumeRange,
+    parse_uac2_volume_ranges, quantize_slider_volume, quantize_volume,
+    read_hardware_volume_snapshot, volume_bounds, volume_slider_floor, AudioControlProtocol,
+    HardwareVolumeSnapshot, VolumeRange,
 };
 use crate::uac2::{
     iso_packet_scheduler::{IsoPacketScheduler, IsoQueueGeometry},
@@ -185,11 +184,7 @@ const KNOWN_DSD_QUIRKS: &[DsdQuirk] = &[
 /// Resolve a DSD quirk by merging the legacy table with the unified
 /// `QUIRK_DATABASE`. Returns an owned `DsdQuirk` so callers can read every
 /// field (`big_endian`, `bit_reverse`, `preferred_subslot`) in one shot.
-fn resolve_dsd_quirk(
-    vendor_id: u16,
-    product_id: u16,
-    product_name: &str,
-) -> Option<DsdQuirk> {
+fn resolve_dsd_quirk(vendor_id: u16, product_id: u16, product_name: &str) -> Option<DsdQuirk> {
     for quirk in KNOWN_DSD_QUIRKS {
         if quirk.vendor_id == vendor_id
             && quirk.product_id == product_id
@@ -419,7 +414,9 @@ impl FeatureUnitControl for AndroidDirectUsbDevice {
         data: &mut [u8],
     ) -> std::io::Result<usize> {
         if !self.claimed_interfaces.contains(&(index as u8)) {
-            return Err(std::io::Error::other("AudioControl interface is not claimed"));
+            return Err(std::io::Error::other(
+                "AudioControl interface is not claimed",
+            ));
         }
         let length = u16::try_from(data.len()).map_err(std::io::Error::other)?;
         let transfer = UsbfsControlTransfer {
@@ -527,6 +524,12 @@ pub struct AndroidDirectUsbDebugState {
     pub verification_stage: String,
     /// All failed verification gates, primary reason first.
     pub verification_reasons: Vec<String>,
+    /// Stable coded blockers parallel to `verification_reasons`.
+    pub verification_blockers: Vec<crate::uac2::direct_verification::VerificationBlocker>,
+    /// User-selected Direct USB processing mode: bit_perfect, volume_only, dsp.
+    pub selected_pcm_mode: String,
+    /// Effective PCM path observed at the last USB write.
+    pub effective_pcm_path: Option<String>,
     /// Source-to-wire byte identity is not measured by this path.
     pub source_to_wire_identity: String,
     pub pcm_payload_verified: bool,
@@ -631,7 +634,11 @@ impl UsbIdleResume {
         state.stream_active
             && state.playback_format.is_some_and(|format| {
                 state.active_transport.as_ref().is_some_and(|transport| {
-                    self.matches_transport(format, transport.interface_number, transport.alt_setting)
+                    self.matches_transport(
+                        format,
+                        transport.interface_number,
+                        transport.alt_setting,
+                    )
                 })
             })
     }
@@ -1080,10 +1087,7 @@ impl IsoTransferSlot {
             generation: self.generation,
             pending_at_poll: self.in_flight && completion.is_none(),
             submitted_age_us: self.submitted_at.map(|submitted_at| {
-                submitted_at
-                    .elapsed()
-                    .as_micros()
-                    .min(u128::from(u64::MAX)) as u64
+                submitted_at.elapsed().as_micros().min(u128::from(u64::MAX)) as u64
             }),
             queued_frames: self.queued_frame_count as u64,
             submitted_bytes: self.submitted_bytes,
@@ -1203,12 +1207,10 @@ impl FeedbackTransferSlot {
             1
         };
 
-        let poll_window_ms = ((packet_count as u64)
-            .saturating_mul(endpoint.service_interval_us as u64)
-            / 1_000)
-            .max(1) as u32;
-        let timeout_ms =
-            ANDROID_USB_FEEDBACK_TIMEOUT_MS.max(poll_window_ms.saturating_add(20));
+        let poll_window_ms =
+            ((packet_count as u64).saturating_mul(endpoint.service_interval_us as u64) / 1_000)
+                .max(1) as u32;
+        let timeout_ms = ANDROID_USB_FEEDBACK_TIMEOUT_MS.max(poll_window_ms.saturating_add(20));
 
         let completion = Arc::new(IsoTransferCompletion::new());
         let user_data = Box::new(IsoTransferUserData {
@@ -1817,7 +1819,14 @@ static PCM_SOURCE_BIT_DEPTH: AtomicU32 = AtomicU32::new(0);
 static PCM_SOURCE_RESAMPLED: AtomicBool = AtomicBool::new(false);
 static PCM_SOURCE_REMIXED: AtomicBool = AtomicBool::new(false);
 static PCM_PATH_PASSTHROUGH: AtomicBool = AtomicBool::new(false);
+static PCM_PATH_VOLUME_ONLY: AtomicBool = AtomicBool::new(false);
 static PCM_PATH_UNITY_GAIN: AtomicBool = AtomicBool::new(false);
+static PCM_TUNING_432HZ_ACTIVE: AtomicBool = AtomicBool::new(false);
+static PCM_REPLAYGAIN_ACTIVE: AtomicBool = AtomicBool::new(false);
+static PCM_PITCH_SHIFT_ACTIVE: AtomicBool = AtomicBool::new(false);
+static PCM_EQ_ACTIVE: AtomicBool = AtomicBool::new(false);
+static PCM_CROSSFEED_ACTIVE: AtomicBool = AtomicBool::new(false);
+static PCM_CROSSFADE_ACTIVE: AtomicBool = AtomicBool::new(false);
 
 fn usb_pcm_carrier_exact() -> bool {
     PCM_CARRIER_EXACT.load(Ordering::Acquire)
@@ -1836,7 +1845,14 @@ fn reset_pcm_carrier_state() {
     PCM_SOURCE_RESAMPLED.store(false, Ordering::Release);
     PCM_SOURCE_REMIXED.store(false, Ordering::Release);
     PCM_PATH_PASSTHROUGH.store(false, Ordering::Release);
+    PCM_PATH_VOLUME_ONLY.store(false, Ordering::Release);
     PCM_PATH_UNITY_GAIN.store(false, Ordering::Release);
+    PCM_TUNING_432HZ_ACTIVE.store(false, Ordering::Release);
+    PCM_REPLAYGAIN_ACTIVE.store(false, Ordering::Release);
+    PCM_PITCH_SHIFT_ACTIVE.store(false, Ordering::Release);
+    PCM_EQ_ACTIVE.store(false, Ordering::Release);
+    PCM_CROSSFEED_ACTIVE.store(false, Ordering::Release);
+    PCM_CROSSFADE_ACTIVE.store(false, Ordering::Release);
 }
 
 /// Unconditional diagnostic event: reaches logcat and the user-shareable
@@ -1872,7 +1888,9 @@ fn log_payload_audit_transition(transport: &str, verified: bool, constant_for: O
             "[USB-{transport}] wire payload verified: real audio flowing, not a stuck/dead pipeline"
         ));
     } else {
-        let constant_ms = constant_for.map(|duration| duration.as_millis()).unwrap_or(0);
+        let constant_ms = constant_for
+            .map(|duration| duration.as_millis())
+            .unwrap_or(0);
         log_usb_event(format!(
             "[USB-{transport}] wire payload lost: audit failed for {constant_ms}ms (constant/silent transfer)"
         ));
@@ -1987,7 +2005,9 @@ fn audit_dsd_payload(
                 if marker != 0x05 && marker != 0xFA {
                     return false;
                 }
-                if previous == Some(marker) || frame.chunks_exact(ss).any(|word| word[ss - 1] != marker) {
+                if previous == Some(marker)
+                    || frame.chunks_exact(ss).any(|word| word[ss - 1] != marker)
+                {
                     return false;
                 }
                 previous = Some(marker);
@@ -2126,7 +2146,9 @@ pub(crate) fn with_live_usb_idle_resume<T>(
     start: impl FnOnce() -> Result<T, String>,
 ) -> Result<T, String> {
     let Some(_volume_hold) = ANDROID_DIRECT_HARDWARE_VOLUME_MUTEX.try_lock() else {
-        return Err("USB idle resume could not verify hardware volume while it was changing".into());
+        return Err(
+            "USB idle resume could not verify hardware volume while it was changing".into(),
+        );
     };
     let state = DIRECT_USB_STATE
         .lock()
@@ -2146,7 +2168,9 @@ pub(crate) fn with_live_usb_idle_resume<T>(
             }
         }
         _ => {
-            return Err("USB idle resume could not verify the original hardware volume control".into())
+            return Err(
+                "USB idle resume could not verify the original hardware volume control".into(),
+            )
         }
     }
 
@@ -2154,13 +2178,10 @@ pub(crate) fn with_live_usb_idle_resume<T>(
     if !is_usb_session_active()
         || USB_STOP_REQUESTED.load(Ordering::SeqCst)
         || !owns_usb_idle_resume(ticket)
-        || !DIRECT_USB_STATE
-            .lock()
-            .as_ref()
-            .is_some_and(|current| {
-                current.hardware_volume_generation == state.hardware_volume_generation
-                    && idle.matches_stream(current)
-            })
+        || !DIRECT_USB_STATE.lock().as_ref().is_some_and(|current| {
+            current.hardware_volume_generation == state.hardware_volume_generation
+                && idle.matches_stream(current)
+        })
     {
         return Err("USB idle resume no longer owns the expected DAC".into());
     }
@@ -2184,10 +2205,22 @@ fn idle_resume_requires_no_increase_in_raw_volume_or_unmute() {
         mute_error: None,
     };
     assert!(idle_volume_is_safe(-1000, None, &snapshot(-1000, None)));
-    assert!(idle_volume_is_safe(-1000, Some(true), &snapshot(-1024, Some(true))));
+    assert!(idle_volume_is_safe(
+        -1000,
+        Some(true),
+        &snapshot(-1024, Some(true))
+    ));
     assert!(!idle_volume_is_safe(-1000, None, &snapshot(-999, None)));
-    assert!(!idle_volume_is_safe(-1000, Some(true), &snapshot(-1024, Some(false))));
-    assert!(!idle_volume_is_safe(-1000, Some(false), &snapshot(-1024, None)));
+    assert!(!idle_volume_is_safe(
+        -1000,
+        Some(true),
+        &snapshot(-1024, Some(false))
+    ));
+    assert!(!idle_volume_is_safe(
+        -1000,
+        Some(false),
+        &snapshot(-1024, None)
+    ));
 }
 
 pub(crate) fn with_live_usb_reconnect<T>(
@@ -2326,7 +2359,9 @@ pub fn android_direct_queue_hardware_volume_restore(
     stage_only: bool,
 ) -> Result<(), String> {
     if !volume.is_finite() || !(0.0..=1.0).contains(&volume) {
-        return Err(format!("USB hardware volume restore value out of range: {volume}"));
+        return Err(format!(
+            "USB hardware volume restore value out of range: {volume}"
+        ));
     }
     let _hold = if stage_only {
         ANDROID_DIRECT_HARDWARE_VOLUME_MUTEX
@@ -2343,7 +2378,8 @@ pub fn android_direct_queue_hardware_volume_restore(
         return set_android_usb_hardware_volume_for_state(&state, volume, false);
     }
     let mut guard = DIRECT_USB_STATE.lock();
-    let state = guard.as_mut()
+    let state = guard
+        .as_mut()
         .filter(|current| volume_generation_is_current(current, generation))
         .ok_or_else(|| "USB volume route changed before restore".to_string())?;
     state.pending_hardware_volume_restore = Some(volume);
@@ -2370,7 +2406,9 @@ pub fn set_android_usb_playback_format_pinned(
     };
 
     let sanitized = playback_format.map(sanitize_android_usb_playback_format);
-    let unchanged = state.requested_playback_format.zip(sanitized)
+    let unchanged = state
+        .requested_playback_format
+        .zip(sanitized)
         .is_some_and(|(current, requested)| current.matches_request(requested));
     state.pcm_preference.update(sanitized, pinned);
     if state.stream_active && unchanged {
@@ -2415,7 +2453,10 @@ pub(crate) fn set_android_usb_pcm_passthrough(passthrough: bool) -> bool {
 }
 
 pub(crate) fn android_direct_pcm_passthrough() -> bool {
-    DIRECT_USB_STATE.lock().as_ref().is_some_and(|state| state.pcm_passthrough)
+    DIRECT_USB_STATE
+        .lock()
+        .as_ref()
+        .is_some_and(|state| state.pcm_passthrough)
 }
 
 /// Retain the volume-only Direct USB policy through engine recreation.
@@ -2435,7 +2476,10 @@ pub(crate) fn set_android_usb_volume_only(enabled: bool) -> bool {
 }
 
 pub(crate) fn android_direct_volume_only() -> bool {
-    DIRECT_USB_STATE.lock().as_ref().is_some_and(|state| state.pcm_volume_only)
+    DIRECT_USB_STATE
+        .lock()
+        .as_ref()
+        .is_some_and(|state| state.pcm_volume_only)
 }
 
 pub(crate) fn android_direct_playback_format() -> Option<AndroidDirectUsbPlaybackFormat> {
@@ -2640,6 +2684,33 @@ pub fn android_direct_debug_state() -> AndroidDirectUsbDebugState {
     });
     let verification_stage = report.stage.as_str().to_string();
     let verification_reasons = report.reasons.clone();
+    let verification_blockers = report.blockers.clone();
+    let selected_pcm_mode = if state.pcm_volume_only {
+        "volume_only"
+    } else if state.pcm_passthrough {
+        "bit_perfect"
+    } else {
+        "dsp"
+    }
+    .to_string();
+    let effective_pcm_path = if state.stream_active
+        && state
+            .playback_format
+            .is_some_and(AndroidDirectUsbPlaybackFormat::is_pcm)
+    {
+        Some(
+            if PCM_PATH_PASSTHROUGH.load(Ordering::Acquire) {
+                "passthrough"
+            } else if PCM_PATH_VOLUME_ONLY.load(Ordering::Acquire) {
+                "volume_only"
+            } else {
+                "dsp"
+            }
+            .to_string(),
+        )
+    } else {
+        None
+    };
     let source_to_wire_identity = report.source_to_wire_identity.as_str().to_string();
     log_bit_perfect_transition(bit_perfect_verified, &state);
     let payload_constant_for_ms =
@@ -2660,7 +2731,9 @@ pub fn android_direct_debug_state() -> AndroidDirectUsbDebugState {
         requested_playback_channels: state
             .requested_playback_format
             .map(|format| format.channels),
-        requested_playback_format_pinned: state.pcm_preference.is_pinned_for(state.requested_playback_format),
+        requested_playback_format_pinned: state
+            .pcm_preference
+            .is_pinned_for(state.requested_playback_format),
         device_name: state.device.device_name,
         product_name: Some(state.device.product_name),
         playback_format_sample_rate: state.playback_format.map(|format| format.sample_rate),
@@ -2705,7 +2778,9 @@ pub fn android_direct_debug_state() -> AndroidDirectUsbDebugState {
             DacMode::AdaptiveStreaming => "adaptiveStreaming".to_string(),
         }),
         resampling_active: state.stream_active
-            && state.playback_format.is_some_and(AndroidDirectUsbPlaybackFormat::is_pcm)
+            && state
+                .playback_format
+                .is_some_and(AndroidDirectUsbPlaybackFormat::is_pcm)
             && PCM_SOURCE_RESAMPLED.load(Ordering::Acquire),
         last_error: state.last_error,
         direct_mode_refusal_reason: state.direct_mode_refusal_reason,
@@ -2714,6 +2789,9 @@ pub fn android_direct_debug_state() -> AndroidDirectUsbDebugState {
         bit_perfect_reason,
         verification_stage,
         verification_reasons,
+        verification_blockers,
+        selected_pcm_mode,
+        effective_pcm_path,
         source_to_wire_identity,
         pcm_payload_verified,
         dsd_payload_verified,
@@ -2822,11 +2900,17 @@ fn active_effective_format(
     }
     // Retain the verified PCM fallback for an unchanged request, or when
     // the active stream's only difference is an unsupported PCM rate.
-    let rate_only = active.is_pcm() && requested.is_pcm()
-        && active == AndroidDirectUsbPlaybackFormat { sample_rate: active.sample_rate, ..requested };
+    let rate_only = active.is_pcm()
+        && requested.is_pcm()
+        && active
+            == AndroidDirectUsbPlaybackFormat {
+                sample_rate: active.sample_rate,
+                ..requested
+            };
     let same_request = state.requested_playback_format == Some(requested);
     let unsupported = state.capability_model.as_ref().is_some_and(|model| {
-        !model.alt_settings.is_empty() && !capability_model_supports_playback_format(model, requested)
+        !model.alt_settings.is_empty()
+            && !capability_model_supports_playback_format(model, requested)
     });
     if rate_only && (same_request || unsupported) {
         active
@@ -2881,11 +2965,17 @@ pub(crate) fn negotiate_android_direct_output_sample_rate(
         };
 
         if let Some(ticket) = crate::api::audio_api::armed_usb_idle_resume() {
-            let idle = state.idle_resume.filter(|idle| idle.ticket == ticket
-                && state.lock_requested
-                && state.playback_format == Some(idle.format)
-                && (idle.format.matches_request(requested_format)
-                    || state.requested_playback_format.is_some_and(|staged| staged.matches_request(requested_format))))
+            let idle = state
+                .idle_resume
+                .filter(|idle| {
+                    idle.ticket == ticket
+                        && state.lock_requested
+                        && state.playback_format == Some(idle.format)
+                        && (idle.format.matches_request(requested_format)
+                            || state
+                                .requested_playback_format
+                                .is_some_and(|staged| staged.matches_request(requested_format)))
+                })
                 .ok_or("USB idle resume no longer matches the expected DAC and format")?;
             return Ok(Some(idle.format.sample_rate));
         }
@@ -2895,14 +2985,16 @@ pub(crate) fn negotiate_android_direct_output_sample_rate(
             if effective.is_pcm() && effective.sample_rate != requested_format.sample_rate {
                 log::warn!(
                     "[USB] Requested {} Hz differs from the negotiated {} Hz PCM wire rate",
-                    requested_format.sample_rate, effective.sample_rate,
+                    requested_format.sample_rate,
+                    effective.sample_rate,
                 );
             }
-            state.requested_playback_format = Some(if effective.matches_request(requested_format) {
-                effective
-            } else {
-                requested_format
-            });
+            state.requested_playback_format =
+                Some(if effective.matches_request(requested_format) {
+                    effective
+                } else {
+                    requested_format
+                });
             state.playback_format = Some(effective);
             return Ok(Some(effective.sample_rate));
         }
@@ -3197,7 +3289,8 @@ fn negotiate_android_direct_playback_format(
                 Ok(()) => {
                     dev_eprintln!(
                         "[USB] UAC1 SET_CUR: endpoint=0x{:02x} rate={}Hz",
-                        candidate.endpoint_address, requested_format.sample_rate
+                        candidate.endpoint_address,
+                        requested_format.sample_rate
                     );
                     dac_mode = DacMode::FixedClock;
                     reported_rate = Some(requested_format.sample_rate);
@@ -3209,7 +3302,8 @@ fn negotiate_android_direct_playback_format(
                 Err(e) => {
                     dev_eprintln!(
                         "[USB] UAC1 SET_CUR failed for endpoint=0x{:02x}: {}",
-                        candidate.endpoint_address, e
+                        candidate.endpoint_address,
+                        e
                     );
                     // Defer the verdict: many UAC1 DACs (FiiO BR13) STALL every
                     // SET_CUR encoding while the streaming alt setting is
@@ -3433,7 +3527,8 @@ fn set_software_volume_active(active: bool) {
 fn set_hardware_volume_control(control: Option<AndroidDirectUsbHardwareVolumeControl>) {
     if let Some(state) = DIRECT_USB_STATE.lock().as_mut() {
         state.hardware_volume_control = control;
-        state.hardware_volume_generation = HARDWARE_VOLUME_GENERATION.fetch_add(1, Ordering::Relaxed);
+        state.hardware_volume_generation =
+            HARDWARE_VOLUME_GENERATION.fetch_add(1, Ordering::Relaxed);
         state.hardware_volume_normalized = None;
         state.hardware_mute_active = None;
         if state.hardware_volume_control.is_none() {
@@ -3533,7 +3628,8 @@ fn set_android_usb_engine_state(state: AndroidDirectUsbEngineState, reason: Opti
     if previous != state {
         dev_eprintln!(
             "Android USB direct engine state: {:?} -> {:?}",
-            previous, state
+            previous,
+            state
         );
     }
     dev_eprintln!(
@@ -3611,6 +3707,14 @@ fn direct_usb_facts(
         path_passthrough: PCM_PATH_PASSTHROUGH.load(Ordering::Acquire),
         unity_gain: PCM_PATH_UNITY_GAIN.load(Ordering::Acquire),
         dsd_transport,
+        volume_only_selected: state.pcm_volume_only,
+        dsp_selected: !state.pcm_passthrough && !state.pcm_volume_only,
+        tuning_432hz_active: PCM_TUNING_432HZ_ACTIVE.load(Ordering::Acquire),
+        replaygain_active: PCM_REPLAYGAIN_ACTIVE.load(Ordering::Acquire),
+        pitch_shift_active: PCM_PITCH_SHIFT_ACTIVE.load(Ordering::Acquire),
+        eq_active: PCM_EQ_ACTIVE.load(Ordering::Acquire),
+        crossfeed_active: PCM_CROSSFEED_ACTIVE.load(Ordering::Acquire),
+        crossfade_active: PCM_CROSSFADE_ACTIVE.load(Ordering::Acquire),
     }
 }
 
@@ -3687,7 +3791,8 @@ fn set_stream_active(active: bool) {
             state.hardware_volume_control = None;
             state.hardware_volume_normalized = None;
             state.hardware_mute_active = None;
-            state.hardware_volume_generation = HARDWARE_VOLUME_GENERATION.fetch_add(1, Ordering::Relaxed);
+            state.hardware_volume_generation =
+                HARDWARE_VOLUME_GENERATION.fetch_add(1, Ordering::Relaxed);
         }
     }
 }
@@ -3728,7 +3833,11 @@ impl AndroidDirectUsbClaimedHandle {
         Ok(())
     }
 
-    fn set_alternate_setting(&self, interface_number: u8, alternate_setting: u8) -> Result<(), String> {
+    fn set_alternate_setting(
+        &self,
+        interface_number: u8,
+        alternate_setting: u8,
+    ) -> Result<(), String> {
         self.ensure_interface_claimed(interface_number)?;
         let request = UsbfsSetInterface {
             interface: interface_number.into(),
@@ -3824,24 +3933,42 @@ fn parse_audio_control_topologies(
                 let is_v1 = topology.protocol == AudioControlProtocol::Uac1;
                 match extra.get(2).copied() {
                     Some(1) if is_v1 => {
-                        let header = parser.parse_ac_header_v1(extra).map_err(|e| e.to_string())?;
+                        let header = parser
+                            .parse_ac_header_v1(extra)
+                            .map_err(|e| e.to_string())?;
                         topology.streaming_interfaces = header.ba_interface_nr;
                     }
                     Some(UAC2_INPUT_TERMINAL) => {
-                        let terminal = if is_v1 { parser.parse_input_terminal_v1(extra) }
-                            else { parser.parse_input_terminal(extra) }.map_err(|e| e.to_string())?;
+                        let terminal = if is_v1 {
+                            parser.parse_input_terminal_v1(extra)
+                        } else {
+                            parser.parse_input_terminal(extra)
+                        }
+                        .map_err(|e| e.to_string())?;
                         topology.input_terminals.push(terminal);
                     }
                     Some(UAC2_OUTPUT_TERMINAL) => {
-                        let terminal = if is_v1 { parser.parse_output_terminal_v1(extra) }
-                            else { parser.parse_output_terminal(extra) }.map_err(|e| e.to_string())?;
-                        topology.sources.push((terminal.b_terminal_id, vec![terminal.b_source_id]));
+                        let terminal = if is_v1 {
+                            parser.parse_output_terminal_v1(extra)
+                        } else {
+                            parser.parse_output_terminal(extra)
+                        }
+                        .map_err(|e| e.to_string())?;
+                        topology
+                            .sources
+                            .push((terminal.b_terminal_id, vec![terminal.b_source_id]));
                         topology.output_terminals.push(terminal);
                     }
                     Some(UAC2_FEATURE_UNIT) => {
-                        let unit = if is_v1 { parser.parse_feature_unit_v1(extra) }
-                            else { parser.parse_feature_unit(extra) }.map_err(|e| e.to_string())?;
-                        topology.sources.push((unit.b_unit_id, vec![unit.b_source_id]));
+                        let unit = if is_v1 {
+                            parser.parse_feature_unit_v1(extra)
+                        } else {
+                            parser.parse_feature_unit(extra)
+                        }
+                        .map_err(|e| e.to_string())?;
+                        topology
+                            .sources
+                            .push((unit.b_unit_id, vec![unit.b_source_id]));
                         topology.feature_units.push(unit);
                     }
                     Some(4 | 5) => {
@@ -3851,7 +3978,9 @@ fn parse_audio_control_topologies(
                         }
                         // Do not guess the active branch of a multi-input selector.
                         if extra[2] == 4 || count == 1 {
-                            topology.sources.push((extra[3], extra[5..5 + count].to_vec()));
+                            topology
+                                .sources
+                                .push((extra[3], extra[5..5 + count].to_vec()));
                         }
                     }
                     _ => {}
@@ -4014,8 +4143,7 @@ fn read_feature_unit_volume_range(
         return parse_uac2_volume_ranges(&data[..transferred]);
     }
     Ok(vec![VolumeRange {
-        min:
-        read_feature_unit_i16_control(
+        min: read_feature_unit_i16_control(
             device,
             interface_number,
             feature_unit_id,
@@ -4023,8 +4151,7 @@ fn read_feature_unit_volume_range(
             UAC1_REQUEST_GET_MIN,
             UAC2_FEATURE_UNIT_VOLUME_CONTROL,
         )?,
-        max:
-        read_feature_unit_i16_control(
+        max: read_feature_unit_i16_control(
             device,
             interface_number,
             feature_unit_id,
@@ -4032,8 +4159,7 @@ fn read_feature_unit_volume_range(
             UAC1_REQUEST_GET_MAX,
             UAC2_FEATURE_UNIT_VOLUME_CONTROL,
         )?,
-        resolution:
-        read_feature_unit_i16_control(
+        resolution: read_feature_unit_i16_control(
             device,
             interface_number,
             feature_unit_id,
@@ -4041,7 +4167,8 @@ fn read_feature_unit_volume_range(
             UAC1_REQUEST_GET_RES,
             UAC2_FEATURE_UNIT_VOLUME_CONTROL,
         )?,
-    }.validate()?])
+    }
+    .validate()?])
 }
 
 fn build_hardware_volume_control_from_feature_unit(
@@ -4050,22 +4177,31 @@ fn build_hardware_volume_control_from_feature_unit(
     feature_unit: &crate::uac2::FeatureUnit,
     channels: u16,
 ) -> Result<Option<AndroidDirectUsbHardwareVolumeControl>, String> {
-    let Some(volume_channels) = topology.protocol.volume_channels(&feature_unit.bma_controls, channels)
-        else {
-            return Err(topology
-                .protocol
-                .volume_unavailable_reason(&feature_unit.bma_controls, channels)
-                .unwrap_or("no writable volume on the active USB playback topology")
-                .to_string());
-        };
+    let Some(volume_channels) = topology
+        .protocol
+        .volume_channels(&feature_unit.bma_controls, channels)
+    else {
+        return Err(topology
+            .protocol
+            .volume_unavailable_reason(&feature_unit.bma_controls, channels)
+            .unwrap_or("no writable volume on the active USB playback topology")
+            .to_string());
+    };
     let mut ranges = Vec::new();
     for &channel in &volume_channels {
         let channel_ranges = read_feature_unit_volume_range(
-            device, topology.interface_number, feature_unit.b_unit_id, channel, topology.protocol,
+            device,
+            topology.interface_number,
+            feature_unit.b_unit_id,
+            channel,
+            topology.protocol,
         )?;
-        if ranges.is_empty() { ranges = channel_ranges; }
-        else if ranges != channel_ranges {
-            return Err("per-channel USB volume ranges differ; unified control refused".to_string());
+        if ranges.is_empty() {
+            ranges = channel_ranges;
+        } else if ranges != channel_ranges {
+            return Err(
+                "per-channel USB volume ranges differ; unified control refused".to_string(),
+            );
         }
     }
     let (min_volume_raw, max_volume_raw) = volume_bounds(&ranges);
@@ -4076,8 +4212,15 @@ fn build_hardware_volume_control_from_feature_unit(
         ));
     }
     // Master mute only: muting one channel would not mute playback.
-    let mute_channel = topology.protocol.writable(feature_unit.bma_controls[0], 1).then_some(0);
-    let resolution_raw = ranges.iter().map(|range| range.resolution).min().unwrap_or(0);
+    let mute_channel = topology
+        .protocol
+        .writable(feature_unit.bma_controls[0], 1)
+        .then_some(0);
+    let resolution_raw = ranges
+        .iter()
+        .map(|range| range.resolution)
+        .min()
+        .unwrap_or(0);
     Ok(Some(AndroidDirectUsbHardwareVolumeControl {
         interface_number: topology.interface_number,
         feature_unit_id: feature_unit.b_unit_id,
@@ -4098,15 +4241,18 @@ fn discover_hardware_volume_control_for_terminal(
     channels: u16,
 ) -> Result<Option<AndroidDirectUsbHardwareVolumeControl>, String> {
     // An OUT streaming terminal must be a USB input terminal, not capture.
-    if !topology.input_terminals.iter().any(|terminal|
+    if !topology.input_terminals.iter().any(|terminal| {
         terminal.b_terminal_id == terminal_link && terminal.w_terminal_type == 0x0101
-    ) {
+    }) {
         return Err("active playback terminal is not a USB output input terminal".to_string());
     }
     let mut ancestors = HashSet::new();
-    let mut pending: Vec<u8> = topology.output_terminals.iter()
+    let mut pending: Vec<u8> = topology
+        .output_terminals
+        .iter()
         .filter(|terminal| terminal.w_terminal_type != 0x0101)
-        .map(|terminal| terminal.b_terminal_id).collect();
+        .map(|terminal| terminal.b_terminal_id)
+        .collect();
     while let Some(entity) = pending.pop() {
         if ancestors.insert(entity) {
             for (_, sources) in topology.sources.iter().filter(|(id, _)| *id == entity) {
@@ -4129,8 +4275,13 @@ fn discover_hardware_volume_control_for_terminal(
         {
             if ancestors.contains(&entity_id) {
                 if let Some(control) = build_hardware_volume_control_from_feature_unit(
-                    device, topology, feature_unit, channels,
-                )? { return Ok(Some(control)); }
+                    device,
+                    topology,
+                    feature_unit,
+                    channels,
+                )? {
+                    return Ok(Some(control));
+                }
             }
         }
 
@@ -4150,14 +4301,24 @@ fn discover_android_usb_hardware_volume_control(
     candidate: &AndroidIsoStreamCandidate,
     clock_interface: Option<u8>,
 ) -> Result<Option<AndroidDirectUsbHardwareVolumeControl>, String> {
-    let terminal = candidate.terminal_link.ok_or_else(|| "no playback terminal link for USB volume".to_string())?;
+    let terminal = candidate
+        .terminal_link
+        .ok_or_else(|| "no playback terminal link for USB volume".to_string())?;
     let topologies = parse_audio_control_topologies(descriptors)?;
-    let matches: Vec<_> = topologies.iter().filter(|topology| {
-        clock_interface.map_or(true, |interface| topology.interface_number == interface)
-            && (topology.protocol != AudioControlProtocol::Uac1
-                || topology.streaming_interfaces.contains(&candidate.interface_number))
-            && topology.input_terminals.iter().any(|input| input.b_terminal_id == terminal)
-    }).collect();
+    let matches: Vec<_> = topologies
+        .iter()
+        .filter(|topology| {
+            clock_interface.map_or(true, |interface| topology.interface_number == interface)
+                && (topology.protocol != AudioControlProtocol::Uac1
+                    || topology
+                        .streaming_interfaces
+                        .contains(&candidate.interface_number))
+                && topology
+                    .input_terminals
+                    .iter()
+                    .any(|input| input.b_terminal_id == terminal)
+        })
+        .collect();
     if matches.len() != 1 {
         return Err("USB playback AudioControl topology is missing or ambiguous".to_string());
     }
@@ -4176,14 +4337,31 @@ fn refresh_android_usb_hardware_volume_snapshot(
         let read = read_hardware_volume_snapshot(
             &control.volume_channels,
             &control.ranges,
-            |channel| read_feature_unit_i16_control(
-                device, control.interface_number, control.feature_unit_id, channel,
-                control.protocol.current_request(), UAC2_FEATURE_UNIT_VOLUME_CONTROL,
-            ),
-            || control.mute_channel.map(|channel| read_feature_unit_bool_control(
-                device, control.interface_number, control.feature_unit_id, channel,
-                control.protocol, UAC2_FEATURE_UNIT_MUTE_CONTROL,
-            )).transpose(),
+            |channel| {
+                read_feature_unit_i16_control(
+                    device,
+                    control.interface_number,
+                    control.feature_unit_id,
+                    channel,
+                    control.protocol.current_request(),
+                    UAC2_FEATURE_UNIT_VOLUME_CONTROL,
+                )
+            },
+            || {
+                control
+                    .mute_channel
+                    .map(|channel| {
+                        read_feature_unit_bool_control(
+                            device,
+                            control.interface_number,
+                            control.feature_unit_id,
+                            channel,
+                            control.protocol,
+                            UAC2_FEATURE_UNIT_MUTE_CONTROL,
+                        )
+                    })
+                    .transpose()
+            },
         );
         match read {
             Ok(snapshot) => {
@@ -4279,7 +4457,9 @@ fn apply_android_usb_hardware_volume(
     }
     dev_eprintln!(
         "[VolFlow] min={} max={} res={} -> raw={target_raw}",
-        control.min_volume_raw, control.max_volume_raw, control.resolution_raw
+        control.min_volume_raw,
+        control.max_volume_raw,
+        control.resolution_raw
     );
     // Snapshot every channel before a grouped write, for best-effort rollback.
     let previous = control
@@ -4352,7 +4532,9 @@ fn apply_android_usb_hardware_volume(
     }
 
     if let Some(rollback_error) = rollback_error {
-        return Err(format!("{error}; USB volume rollback failed: {rollback_error}"));
+        return Err(format!(
+            "{error}; USB volume rollback failed: {rollback_error}"
+        ));
     }
     Err(error)
 }
@@ -4397,7 +4579,9 @@ mod feature_unit_control_tests {
             index: u16,
             data: &mut [u8],
         ) -> std::io::Result<usize> {
-            self.requests.borrow_mut().push((request_type, request, value, index));
+            self.requests
+                .borrow_mut()
+                .push((request_type, request, value, index));
             let reading = request_type & USB_DIR_IN != 0;
             let channel = value & 0xff;
             if value & 0xff00 == UAC2_FEATURE_UNIT_MUTE_CONTROL {
@@ -4470,8 +4654,10 @@ mod feature_unit_control_tests {
         };
         assert_eq!(current(AudioControlProtocol::Uac2), Ok(-500));
         assert_eq!(current(AudioControlProtocol::Uac1), Ok(-500));
-        write_feature_unit_i16_control(&dac, 3, 9, 2, UAC2_FEATURE_UNIT_VOLUME_CONTROL, -20).unwrap();
-        write_feature_unit_bool_control(&dac, 3, 9, 0, UAC2_FEATURE_UNIT_MUTE_CONTROL, true).unwrap();
+        write_feature_unit_i16_control(&dac, 3, 9, 2, UAC2_FEATURE_UNIT_VOLUME_CONTROL, -20)
+            .unwrap();
+        write_feature_unit_bool_control(&dac, 3, 9, 0, UAC2_FEATURE_UNIT_MUTE_CONTROL, true)
+            .unwrap();
         assert!(read_feature_unit_bool_control(
             &dac,
             3,
@@ -4497,9 +4683,12 @@ mod feature_unit_control_tests {
     fn grouped_write_restores_both_channels_when_later_set_cur_fails() {
         let dac = FakeDac::new();
         dac.failed_write_channel.set(Some(2));
-        let error = apply_android_usb_hardware_volume(&dac, &stereo_control(), 0, || true)
-            .unwrap_err();
-        assert!(error.contains("SET_CUR") && error.contains("channel=2"), "{error}");
+        let error =
+            apply_android_usb_hardware_volume(&dac, &stereo_control(), 0, || true).unwrap_err();
+        assert!(
+            error.contains("SET_CUR") && error.contains("channel=2"),
+            "{error}"
+        );
         assert_eq!(*dac.volume.borrow(), [-500, -500]);
     }
 
@@ -4507,8 +4696,8 @@ mod feature_unit_control_tests {
     fn grouped_write_rolls_back_when_the_new_level_cannot_be_read() {
         let dac = FakeDac::new();
         dac.readback_failures.set(3);
-        let error = apply_android_usb_hardware_volume(&dac, &stereo_control(), 0, || true)
-            .unwrap_err();
+        let error =
+            apply_android_usb_hardware_volume(&dac, &stereo_control(), 0, || true).unwrap_err();
         assert!(error.contains("USB volume read request"), "{error}");
         assert_eq!(*dac.volume.borrow(), [-500, -500]);
     }
@@ -4519,8 +4708,8 @@ mod feature_unit_control_tests {
             ignore_higher_volume: true,
             ..FakeDac::new()
         };
-        let error = apply_android_usb_hardware_volume(&dac, &stereo_control(), 0, || true)
-            .unwrap_err();
+        let error =
+            apply_android_usb_hardware_volume(&dac, &stereo_control(), 0, || true).unwrap_err();
         assert!(error.contains("volume verification failed"), "{error}");
         assert_eq!(*dac.volume.borrow(), [-500, -500]);
         let writes = dac.requests.borrow().iter().filter(|r| r.0 == 0x21).count();
@@ -4572,12 +4761,16 @@ mod feature_unit_control_tests {
             fail_unmute_readback: true,
             ..FakeDac::new()
         };
-        let error = apply_android_usb_hardware_mute(&dac, &stereo_control(), false, || true)
-            .unwrap_err();
+        let error =
+            apply_android_usb_hardware_mute(&dac, &stereo_control(), false, || true).unwrap_err();
         assert!(error.contains("GET_CUR"), "{error}");
         assert!(dac.muted.get());
         assert_eq!(*dac.volume.borrow(), [-500, -500]);
-        assert!(dac.requests.borrow().iter().all(|request| request.2 == 0x0100));
+        assert!(dac
+            .requests
+            .borrow()
+            .iter()
+            .all(|request| request.2 == 0x0100));
     }
 }
 
@@ -4612,16 +4805,15 @@ fn set_android_usb_hardware_volume_for_state(
     } else {
         quantize_volume(volume, &control.ranges)
     };
-    let (normalized, muted) = apply_android_usb_hardware_volume(
-        &state.device,
-        &control,
-        target_raw,
-        || android_direct_hardware_volume_generation(true) == Some(state.hardware_volume_generation),
-    )
-    .inspect_err(|e| {
-        dev_eprintln!("[VolFlow] SET_CUR failed: {e}");
-        record_hardware_volume_error(state.hardware_volume_generation, e);
-    })?;
+    let (normalized, muted) =
+        apply_android_usb_hardware_volume(&state.device, &control, target_raw, || {
+            android_direct_hardware_volume_generation(true)
+                == Some(state.hardware_volume_generation)
+        })
+        .inspect_err(|e| {
+            dev_eprintln!("[VolFlow] SET_CUR failed: {e}");
+            record_hardware_volume_error(state.hardware_volume_generation, e);
+        })?;
 
     publish_hardware_volume_snapshot(state.hardware_volume_generation, normalized, muted)?;
     if let Some(current) = DIRECT_USB_STATE
@@ -4777,7 +4969,8 @@ fn build_android_usb_capability_model(
                 continue;
             }
 
-            let Some(mut stream_format) = parse_android_streaming_interface_format(&descriptor) else {
+            let Some(mut stream_format) = parse_android_streaming_interface_format(&descriptor)
+            else {
                 continue;
             };
             if stream_format.format_tag == FORMAT_TAG_DSD {
@@ -4991,7 +5184,8 @@ fn ensure_android_usb_idle_lock() -> Result<(), String> {
 
     dev_eprintln!(
         "Android USB direct idle lock using Android claims for '{}' interfaces {:?}",
-        state.device.product_name, claimed_handle.claimed_interfaces
+        state.device.product_name,
+        claimed_handle.claimed_interfaces
     );
 
     *DIRECT_USB_LOCK.lock() = Some(claimed_handle.into_idle_lock());
@@ -5022,7 +5216,9 @@ pub fn create_android_usb_backend(
             break;
         }
         if attempt == 0 {
-            dev_eprintln!("Android USB direct: previous session still active, waiting for cleanup...");
+            dev_eprintln!(
+                "Android USB direct: previous session still active, waiting for cleanup..."
+            );
         }
         thread::sleep(Duration::from_millis(100));
     }
@@ -5249,7 +5445,8 @@ fn create_android_usb_backend_inner(
     };
     dev_eprintln!(
         "[USB] Clock entity for '{}': {}",
-        state.device.product_name, clock_detection_msg
+        state.device.product_name,
+        clock_detection_msg
     );
 
     set_last_error(Some(format!("[clock-diag] {}", clock_detection_msg)));
@@ -5273,7 +5470,9 @@ fn create_android_usb_backend_inner(
         Ok(control) => {
             set_hardware_volume_error(if control.is_none() {
                 Some("no writable volume on the active USB playback topology".to_string())
-            } else { None });
+            } else {
+                None
+            });
             control
         }
         Err(error) => {
@@ -5298,14 +5497,16 @@ fn create_android_usb_backend_inner(
         let (pending_restore, generation) = DIRECT_USB_STATE
             .lock()
             .as_mut()
-            .map(|state| (
-                if idle_ticket.is_none() {
-                    state.pending_hardware_volume_restore.take()
-                } else {
-                    None
-                },
-                state.hardware_volume_generation,
-            ))
+            .map(|state| {
+                (
+                    if idle_ticket.is_none() {
+                        state.pending_hardware_volume_restore.take()
+                    } else {
+                        None
+                    },
+                    state.hardware_volume_generation,
+                )
+            })
             .unwrap_or_default();
         let restore_requested = pending_restore.is_some();
         let snapshot = if let Some(target) = pending_restore {
@@ -5329,7 +5530,9 @@ fn create_android_usb_backend_inner(
                 Err(error) => {
                     // Keep the request for another playback attempt instead of
                     // starting the stream at an unknown (possibly full) level.
-                    if let Some(state) = DIRECT_USB_STATE.lock().as_mut()
+                    if let Some(state) = DIRECT_USB_STATE
+                        .lock()
+                        .as_mut()
                         .filter(|state| state.hardware_volume_generation == generation)
                     {
                         state.pending_hardware_volume_restore = Some(target);
@@ -5482,7 +5685,11 @@ fn create_android_usb_backend_inner(
             set_last_error(Some(error.clone()));
             set_direct_mode_refusal_reason(Some(error.clone()));
             set_android_usb_engine_state(AndroidDirectUsbEngineState::Error, Some(error.clone()));
-            cleanup_claimed_handle(claimed_handle, Some(candidate.interface_number), lock_requested);
+            cleanup_claimed_handle(
+                claimed_handle,
+                Some(candidate.interface_number),
+                lock_requested,
+            );
             return Err(error);
         }
         match state.dac_mode {
@@ -5696,12 +5903,7 @@ fn create_android_usb_backend_inner(
                     clock_verification_passed = true;
                     reported_sample_rate = Some(playback_format.sample_rate);
                     set_dac_mode(DacMode::AdaptiveStreaming);
-                    set_clock_verification(
-                        true,
-                        false,
-                        true,
-                        Some(playback_format.sample_rate),
-                    );
+                    set_clock_verification(true, false, true, Some(playback_format.sample_rate));
                     let message = format!(
                         "[clock-diag] UAC1 SET_CUR {}Hz on endpoint 0x{:02x} failed: {} — tolerable for {:?} endpoint, trusting host-driven rate",
                         playback_format.sample_rate, candidate.endpoint_address, e, candidate.sync_type,
@@ -5895,7 +6097,9 @@ fn create_android_usb_backend_inner(
                 Ok(post_alt_rate) => {
                     dev_eprintln!(
                         "[USB] GET_CUR (post-alt): clock {} reports {}Hz (expected {}Hz)",
-                        clock.clock_id, post_alt_rate, playback_format.sample_rate,
+                        clock.clock_id,
+                        post_alt_rate,
+                        playback_format.sample_rate,
                     );
                     if post_alt_rate != playback_format.sample_rate {
                         dev_eprintln!(
@@ -5948,28 +6152,47 @@ fn create_android_usb_backend_inner(
                     } else if playback_format.dsd_transport != DsdTransportMode::None {
                         reported_sample_rate = Some(post_alt_rate);
                         clock_verification_passed = true;
-                        set_clock_verification(clock_control_attempted, clock_control_succeeded, true, reported_sample_rate);
+                        set_clock_verification(
+                            clock_control_attempted,
+                            clock_control_succeeded,
+                            true,
+                            reported_sample_rate,
+                        );
                     }
                 }
                 Err(error) => {
                     dev_eprintln!(
                         "[USB] GET_CUR (post-alt): failed for clock {}: {}",
-                        clock.clock_id, error,
+                        clock.clock_id,
+                        error,
                     );
                     if playback_format.dsd_transport != DsdTransportMode::None {
                         reported_sample_rate = None;
                         clock_verification_passed = false;
-                        set_clock_verification(clock_control_attempted, clock_control_succeeded, false, None);
+                        set_clock_verification(
+                            clock_control_attempted,
+                            clock_control_succeeded,
+                            false,
+                            None,
+                        );
                     }
                 }
             }
         } // end of else (not skip_clock_validation)
     } else if candidate.is_uac1 && playback_format.dsd_transport != DsdTransportMode::None {
         reported_sample_rate = get_uac1_sampling_frequency(
-            &claimed_handle.handle, candidate.interface_number, candidate.endpoint_address,
-        ).ok();
+            &claimed_handle.handle,
+            candidate.interface_number,
+            candidate.endpoint_address,
+        )
+        .ok();
         clock_verification_passed = reported_sample_rate == Some(playback_format.sample_rate);
-        set_clock_verification(clock_control_attempted, clock_control_succeeded, clock_verification_passed, reported_sample_rate);
+        set_clock_verification(
+            clock_control_attempted,
+            clock_control_succeeded,
+            clock_verification_passed,
+            reported_sample_rate,
+        );
     }
 
     dev_eprintln!(
@@ -6069,7 +6292,10 @@ fn create_android_usb_backend_inner(
                 dev_eprintln!("[USB] {}", refusal);
                 set_last_error(Some(refusal.clone()));
                 set_direct_mode_refusal_reason(Some(refusal.clone()));
-                set_android_usb_engine_state(AndroidDirectUsbEngineState::Error, Some(refusal.clone()));
+                set_android_usb_engine_state(
+                    AndroidDirectUsbEngineState::Error,
+                    Some(refusal.clone()),
+                );
                 cleanup_claimed_handle(
                     claimed_handle,
                     Some(candidate.interface_number),
@@ -6129,7 +6355,11 @@ fn create_android_usb_backend_inner(
     // seconds, then every few seconds) that looks like a transport bug but is
     // really a clock-lock refusal.
     if let Some(clock) = clock {
-        match get_clock_validity(&claimed_handle.handle, clock.interface_number, clock.clock_id) {
+        match get_clock_validity(
+            &claimed_handle.handle,
+            clock.interface_number,
+            clock.clock_id,
+        ) {
             Ok(valid) => {
                 log_info!(
                     "[clock-diag] Clock Validity after switch: clock={} iface={} valid={} rate={}Hz",
@@ -6179,8 +6409,15 @@ fn create_android_usb_backend_inner(
             || candidate.channels != 2
             || !clock_verification_passed)
     {
-        cleanup_claimed_handle(claimed_handle, Some(candidate.interface_number), lock_requested);
-        return Err("App Router requires a verified 48 kHz stereo PCM USB transport (at least 16-bit)".into());
+        cleanup_claimed_handle(
+            claimed_handle,
+            Some(candidate.interface_number),
+            lock_requested,
+        );
+        return Err(
+            "App Router requires a verified 48 kHz stereo PCM USB transport (at least 16-bit)"
+                .into(),
+        );
     }
     set_last_error(None);
     set_direct_mode_refusal_reason(None);
@@ -6208,8 +6445,7 @@ fn create_android_usb_backend_inner(
         .next_transfer_packet_bytes()
         .into_iter()
         .map(|packet_bytes| {
-            (packet_bytes
-                / (candidate.subslot_size as usize * candidate.channels as usize).max(1))
+            (packet_bytes / (candidate.subslot_size as usize * candidate.channels as usize).max(1))
                 as u32
         })
         .collect::<Vec<_>>();
@@ -6471,29 +6707,71 @@ impl UsbPayloadControl {
     }
 
     fn note_pcm_carrier(&self, transport_bit_depth: u8) {
-        let (source_exact, bit_depth, resampled, remixed, passthrough, unity_gain) =
-            match self {
-                Self::Local(callback_data) => (
-                    callback_data.source_carrier_exact(),
-                    callback_data.source_bit_depth().unwrap_or(0),
-                    callback_data.source_resampled(),
-                    callback_data.source_remixed(),
-                    callback_data.is_passthrough(),
-                    callback_data.get_gain() == 1.0,
-                ),
-                Self::AppRouter(_) => (false, 0, false, false, false, false),
-            };
+        struct CarrierFacts {
+            source_exact: bool,
+            bit_depth: u32,
+            resampled: bool,
+            remixed: bool,
+            passthrough: bool,
+            volume_only: bool,
+            unity_gain: bool,
+            tuning_432hz_active: bool,
+            replaygain_active: bool,
+            pitch_shift_active: bool,
+            eq_active: bool,
+            crossfeed_active: bool,
+            crossfade_active: bool,
+        }
+        let facts = match self {
+            Self::Local(callback_data) => CarrierFacts {
+                source_exact: callback_data.source_carrier_exact(),
+                bit_depth: callback_data.source_bit_depth().unwrap_or(0),
+                resampled: callback_data.source_resampled(),
+                remixed: callback_data.source_remixed(),
+                passthrough: callback_data.is_passthrough(),
+                volume_only: callback_data.is_volume_only(),
+                unity_gain: callback_data.get_gain() == 1.0,
+                tuning_432hz_active: callback_data.tuning_432hz_active(),
+                replaygain_active: callback_data.replaygain_forces_dsp(),
+                pitch_shift_active: callback_data.pitch_shift_forces_dsp(),
+                eq_active: callback_data.eq_forces_dsp(),
+                crossfeed_active: callback_data.crossfeed_forces_dsp(),
+                crossfade_active: callback_data.crossfade_forces_dsp(),
+            },
+            Self::AppRouter(_) => CarrierFacts {
+                source_exact: false,
+                bit_depth: 0,
+                resampled: false,
+                remixed: false,
+                passthrough: false,
+                volume_only: false,
+                unity_gain: false,
+                tuning_432hz_active: false,
+                replaygain_active: false,
+                pitch_shift_active: false,
+                eq_active: false,
+                crossfeed_active: false,
+                crossfade_active: false,
+            },
+        };
         let source_depth_fits =
-            bit_depth == 0 || bit_depth <= u32::from(transport_bit_depth.max(1));
+            facts.bit_depth == 0 || facts.bit_depth <= u32::from(transport_bit_depth.max(1));
         PCM_CARRIER_EXACT.store(
-            source_exact && source_depth_fits && passthrough && unity_gain,
+            facts.source_exact && source_depth_fits && facts.passthrough && facts.unity_gain,
             Ordering::Release,
         );
-        PCM_SOURCE_BIT_DEPTH.store(bit_depth, Ordering::Release);
-        PCM_SOURCE_RESAMPLED.store(resampled, Ordering::Release);
-        PCM_SOURCE_REMIXED.store(remixed, Ordering::Release);
-        PCM_PATH_PASSTHROUGH.store(passthrough, Ordering::Release);
-        PCM_PATH_UNITY_GAIN.store(unity_gain, Ordering::Release);
+        PCM_SOURCE_BIT_DEPTH.store(facts.bit_depth, Ordering::Release);
+        PCM_SOURCE_RESAMPLED.store(facts.resampled, Ordering::Release);
+        PCM_SOURCE_REMIXED.store(facts.remixed, Ordering::Release);
+        PCM_PATH_PASSTHROUGH.store(facts.passthrough, Ordering::Release);
+        PCM_PATH_VOLUME_ONLY.store(facts.volume_only, Ordering::Release);
+        PCM_PATH_UNITY_GAIN.store(facts.unity_gain, Ordering::Release);
+        PCM_TUNING_432HZ_ACTIVE.store(facts.tuning_432hz_active, Ordering::Release);
+        PCM_REPLAYGAIN_ACTIVE.store(facts.replaygain_active, Ordering::Release);
+        PCM_PITCH_SHIFT_ACTIVE.store(facts.pitch_shift_active, Ordering::Release);
+        PCM_EQ_ACTIVE.store(facts.eq_active, Ordering::Release);
+        PCM_CROSSFEED_ACTIVE.store(facts.crossfeed_active, Ordering::Release);
+        PCM_CROSSFADE_ACTIVE.store(facts.crossfade_active, Ordering::Release);
     }
 
     fn audits_payload(&self) -> bool {
@@ -6588,8 +6866,12 @@ impl AndroidAppRouterInput {
         let mut guard = ring.lock();
         let pushed = guard.push_samples(&converted);
         if let Some(stats) = self.runtime_stats.lock().as_ref() {
-            stats.buffered_samples.store(guard.len_samples(), Ordering::Relaxed);
-            stats.producer_frames.fetch_add((pushed / channels) as u64, Ordering::Relaxed);
+            stats
+                .buffered_samples
+                .store(guard.len_samples(), Ordering::Relaxed);
+            stats
+                .producer_frames
+                .fetch_add((pushed / channels) as u64, Ordering::Relaxed);
         }
         self.captured_samples
             .fetch_add(aligned as u64, Ordering::Relaxed);
@@ -6773,8 +7055,8 @@ pub fn android_app_router_status_json() -> String {
     let transport_unverified = runtime_stats
         .as_ref()
         .is_some_and(|stats| stats.transport_unverified());
-    let active = APP_ROUTER_ACTIVE.load(Ordering::Acquire)
-        && input.control.active.load(Ordering::Acquire);
+    let active =
+        APP_ROUTER_ACTIVE.load(Ordering::Acquire) && input.control.active.load(Ordering::Acquire);
 
     serde_json::json!({
         "active": active,
@@ -7326,7 +7608,10 @@ fn log_iso_timeout_snapshot(
     loss_tracker: &LossTracker,
 ) {
     let summary = summarize_iso_batch(polled_slots, last_successful_completion_at);
-    let pending_slots = polled_slots.iter().filter(|slot| slot.pending_at_poll).count();
+    let pending_slots = polled_slots
+        .iter()
+        .filter(|slot| slot.pending_at_poll)
+        .count();
     let last_validated_age_ms = summary
         .latest_packet_validated_at
         .map(|completed_at| completed_at.elapsed().as_millis() as u64);
@@ -7370,7 +7655,11 @@ fn log_iso_timeout_snapshot(
             .map(|completion| completion.completed_at.elapsed().as_millis() as u64);
         let packet_validation = match slot.completion {
             Some(completion) if completion.status == LIBUSB_TRANSFER_COMPLETED => {
-                if completion.packets_valid { "valid" } else { "invalid" }
+                if completion.packets_valid {
+                    "valid"
+                } else {
+                    "invalid"
+                }
             }
             _ => "n/a",
         };
@@ -7672,7 +7961,10 @@ fn run_usb_output_loop(
     }
     min_active_slots = min_active_slots.min(active_slots);
 
-    if let Some(slot) = feedback_slot.as_mut().filter(|_| !usb_stop_requested(&stop)) {
+    if let Some(slot) = feedback_slot
+        .as_mut()
+        .filter(|_| !usb_stop_requested(&stop))
+    {
         let endpoint = slot.endpoint;
         match slot.submit(&handle) {
             Ok(()) => {
@@ -7945,11 +8237,8 @@ fn run_usb_output_loop(
                                 Some(format!("Android USB direct transfer failed: {}", error));
                             break;
                         }
-                        submit_gap_us = completed_at
-                            .elapsed()
-                            .as_micros()
-                            .min(u128::from(u64::MAX))
-                            as u64;
+                        submit_gap_us =
+                            completed_at.elapsed().as_micros().min(u128::from(u64::MAX)) as u64;
                         active_slots = active_slots.saturating_add(1);
                         runtime_stats
                             .transfer_queue_depth
@@ -8013,8 +8302,7 @@ fn run_usb_output_loop(
                         stream_started_at.elapsed()
                             >= Duration::from_millis(ANDROID_USB_FEEDBACK_STALE_WARN_MS)
                     } else {
-                        feedback_age_ms
-                            >= ANDROID_USB_FEEDBACK_STALE_WARN_MS as i64
+                        feedback_age_ms >= ANDROID_USB_FEEDBACK_STALE_WARN_MS as i64
                     };
                 if feedback_stale && !feedback_stale_warned {
                     if feedback_counters.reports == 0 {
@@ -8619,7 +8907,9 @@ fn validate_android_usb_claims(
         }
     }
     if !has_control || !has_playback {
-        return Err("USB configuration is missing audio control or playback interfaces".to_string());
+        return Err(
+            "USB configuration is missing audio control or playback interfaces".to_string(),
+        );
     }
     let claimed: HashSet<_> = claimed_handle.claimed_interfaces.iter().copied().collect();
     if claimed != required || claimed.len() != claimed_handle.claimed_interfaces.len() {
@@ -8720,7 +9010,8 @@ fn find_audio_control_clock(
                             let clock_id = extra[index + 3];
                             dev_eprintln!(
                                 "[USB] Clock Source id={} on AC interface {}",
-                                clock_id, ac_iface,
+                                clock_id,
+                                ac_iface,
                             );
                             clock_source_ids.push((clock_id, ac_iface));
                         }
@@ -8762,7 +9053,8 @@ fn find_audio_control_clock(
             if let Some(&(clock_id, iface)) = clock_source_ids.first() {
                 dev_eprintln!(
                     "[USB] Using first Clock Source id={} on AC interface {} (fallback)",
-                    clock_id, iface,
+                    clock_id,
+                    iface,
                 );
                 return Some(AudioControlClock {
                     interface_number: iface,
@@ -9315,13 +9607,18 @@ fn apply_sampling_frequency(
         Ok(current_rate) => {
             dev_eprintln!(
                 "[USB] GET_CUR (pre-SET): clock {} on interface {} reports {}Hz (target={}Hz)",
-                clock_id, interface_number, current_rate, sample_rate,
+                clock_id,
+                interface_number,
+                current_rate,
+                sample_rate,
             );
         }
         Err(error) => {
             dev_eprintln!(
                 "[USB] GET_CUR (pre-SET): failed for clock {} on interface {}: {}",
-                clock_id, interface_number, error,
+                clock_id,
+                interface_number,
+                error,
             );
         }
     }
@@ -9362,7 +9659,9 @@ fn apply_sampling_frequency(
                         Ok(valid) => {
                             dev_eprintln!(
                                 "[USB] Clock Validity: clock {} valid={} (after SET_CUR {}Hz)",
-                                clock_id, valid, sample_rate,
+                                clock_id,
+                                valid,
+                                sample_rate,
                             );
                             Some(valid)
                         }
@@ -9377,14 +9676,18 @@ fn apply_sampling_frequency(
                     if clock_valid == Some(false) {
                         dev_eprintln!(
                             "[USB] Clock {} reports INVALID after SET_CUR {}Hz; retrying",
-                            clock_id, sample_rate,
+                            clock_id,
+                            sample_rate,
                         );
                         thread::sleep(Duration::from_millis(settle_delay_ms));
                         continue;
                     }
                     dev_eprintln!(
                         "[USB] SET_CUR verified: {} Hz on clock {} interface {} after attempt {}",
-                        sample_rate, clock_id, interface_number, attempt,
+                        sample_rate,
+                        clock_id,
+                        interface_number,
+                        attempt,
                     );
                     return AndroidDirectUsbClockApplyOutcome {
                         clock_ok: true,
@@ -9487,7 +9790,9 @@ fn resolve_device_speed(device: &Device<Context>) -> Speed {
     if let Some(inferred) = infer_speed_from_sysfs(bus, addr) {
         dev_eprintln!(
             "[USB] libusb reported Unknown speed; inferred {:?} from sysfs (bus={}, addr={})",
-            inferred, bus, addr
+            inferred,
+            bus,
+            addr
         );
         return inferred;
     }
@@ -9542,9 +9847,7 @@ fn parse_sysfs_speed(raw: &str) -> Option<Speed> {
     }
 }
 
-fn infer_high_speed_from_sample_rates(
-    ranges: &[SamplingFrequencySubrange],
-) -> Option<Speed> {
+fn infer_high_speed_from_sample_rates(ranges: &[SamplingFrequencySubrange]) -> Option<Speed> {
     let max_rate = ranges.iter().map(|r| r.max).max().unwrap_or(0);
     if max_rate > 48_000 {
         dev_eprintln!(
@@ -10266,12 +10569,16 @@ mod dsd_bitperfect_tests {
     fn dop_ring_preserves_phase_through_starvation_and_resume() {
         let mut ring = AndroidDirectUsbPcmRingBuffer::new(9, 2);
         assert_eq!(ring.capacity_samples % 2, 0);
-        assert_eq!(ring.push_samples(&[0xfa112200u32 as i32, 0xfa334400u32 as i32]), 2);
+        assert_eq!(
+            ring.push_samples(&[0xfa112200u32 as i32, 0xfa334400u32 as i32]),
+            2
+        );
         let mut first = [0i32; 6];
         assert!(ring.pop_into_or_pad(&mut first, 2, DsdTransportMode::DoP));
-        assert_eq!(first.map(|s| s as u32), [
-            0x05112200, 0x05334400, 0xfa696900, 0xfa696900, 0x05696900, 0x05696900,
-        ]);
+        assert_eq!(
+            first.map(|s| s as u32),
+            [0x05112200, 0x05334400, 0xfa696900, 0xfa696900, 0x05696900, 0x05696900,]
+        );
         assert_eq!(ring.push_samples(&[0x05556600, 0x05778800, 99]), 2);
         let mut resumed = [0i32; 2];
         assert!(!ring.pop_into_or_pad(&mut resumed, 2, DsdTransportMode::DoP));
@@ -10293,7 +10600,12 @@ mod dsd_bitperfect_tests {
         ];
         assert!(!audit_dsd_payload(&flat, DsdTransportMode::DoP, 4, 2));
         // fewer than 2 words
-        assert!(!audit_dsd_payload(&[0, 0, 0, 0x05], DsdTransportMode::DoP, 4, 2));
+        assert!(!audit_dsd_payload(
+            &[0, 0, 0, 0x05],
+            DsdTransportMode::DoP,
+            4,
+            2
+        ));
     }
 
     #[test]
@@ -10307,8 +10619,18 @@ mod dsd_bitperfect_tests {
 
     #[test]
     fn audit_native_requires_nonzero() {
-        assert!(audit_dsd_payload(&[0x00, 0x55, 0x00], DsdTransportMode::Native, 1, 2));
-        assert!(!audit_dsd_payload(&[0, 0, 0, 0], DsdTransportMode::Native, 1, 2));
+        assert!(audit_dsd_payload(
+            &[0x00, 0x55, 0x00],
+            DsdTransportMode::Native,
+            1,
+            2
+        ));
+        assert!(!audit_dsd_payload(
+            &[0, 0, 0, 0],
+            DsdTransportMode::Native,
+            1,
+            2
+        ));
         assert!(!audit_dsd_payload(&[], DsdTransportMode::Native, 1, 2));
     }
 

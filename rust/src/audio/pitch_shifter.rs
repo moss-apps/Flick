@@ -65,7 +65,10 @@ impl PitchShifter {
         if semitones == self.semitones {
             return;
         }
-        log::info!("[PITCH] set_semitones: {self_semitones} -> {semitones}", self_semitones = self.semitones);
+        log::info!(
+            "[PITCH] set_semitones: {self_semitones} -> {semitones}",
+            self_semitones = self.semitones
+        );
         unsafe {
             st::soundtouch_setPitchSemiTones(self.handle, semitones);
         }
@@ -85,7 +88,10 @@ impl PitchShifter {
             if n % 500 == 0 {
                 log::info!(
                     "[PITCH] bypass(semitones={}, channels={}, self.channels={}) [count={}]",
-                    self.semitones, channels, self.channels, n
+                    self.semitones,
+                    channels,
+                    self.channels,
+                    n
                 );
             }
             return;

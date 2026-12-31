@@ -8,13 +8,13 @@ use crate::dev_eprintln;
 use crate::audio::commands::{AudioCommand, AudioEvent, PlaybackProgress, PlaybackState};
 use crate::audio::convolver::Convolver;
 use crate::audio::crossfader::Crossfader;
+use crate::audio::crossfeed::{Crossfeed, CrossfeedLevel};
 use crate::audio::decoder::{probe_http, DecoderThread};
 use crate::audio::decoder_handle::{detect_file_type, DecoderHandle, FileType};
 #[cfg(target_os = "android")]
 use crate::audio::device::current_device_profile;
 use crate::audio::dsd_engine::DsdDecoderThread;
 use crate::audio::dynamics::DynamicsChain;
-use crate::audio::crossfeed::{Crossfeed, CrossfeedLevel};
 use crate::audio::equalizer::{EqBandSpec, EqParams, Equalizer};
 use crate::audio::fx::SpatialFx;
 #[cfg(target_os = "android")]
@@ -24,20 +24,19 @@ use crate::audio::source::{
     AudioSource, PlaybackRange, SourceIdentity, SourceInfo, SourceProvider,
 };
 use crate::audio::strategy::OutputStrategy;
-use crate::audio::visualizer::{VisualizerFrame, VisualizerTap};
 #[cfg(any(target_os = "android", test))]
 use crate::audio::strategy::TrackInfo;
 #[cfg(target_os = "android")]
 use crate::audio::strategy::{select_strategy_excluded, DeviceCaps};
 #[cfg(target_os = "android")]
 use crate::audio::verifier::OutputVerification;
+use crate::audio::visualizer::{VisualizerFrame, VisualizerTap};
 use crate::audio::wavpack_thread::WavpackDecoderThread;
 #[cfg(all(feature = "uac2", target_os = "android"))]
 use crate::uac2::{
     android_direct_debug_state, android_direct_output_signature, android_direct_pcm_passthrough,
- android_direct_volume_only,
-    android_direct_playback_format, create_android_usb_backend, validate_android_direct_request,
-    DsdTransportMode,
+    android_direct_playback_format, android_direct_volume_only, create_android_usb_backend,
+    validate_android_direct_request, DsdTransportMode,
 };
 
 #[cfg(not(target_os = "android"))]
@@ -593,7 +592,11 @@ impl AudioCallbackData {
         } else if self.dop_wire_silence.load(Ordering::Relaxed) {
             let mut marker_is_fa = self.dop_marker_phase.load(Ordering::Relaxed);
             output.fill(f32::from_bits(0x00696900));
-            crate::audio::dsd_engine::dsd::dop::frame_dop_f32(output, self.channels, &mut marker_is_fa);
+            crate::audio::dsd_engine::dsd::dop::frame_dop_f32(
+                output,
+                self.channels,
+                &mut marker_is_fa,
+            );
             self.dop_marker_phase.store(marker_is_fa, Ordering::Relaxed);
         } else {
             output.fill(0.0);
@@ -602,9 +605,7 @@ impl AudioCallbackData {
 
     /// try_lock for `sources` that yield-retries briefly — a plain miss in
     /// the RT callback would silence a whole DSD chunk = audible pop.
-    pub(crate) fn lock_sources_rt(
-        &self,
-    ) -> Option<parking_lot::MutexGuard<'_, SourceProvider>> {
+    pub(crate) fn lock_sources_rt(&self) -> Option<parking_lot::MutexGuard<'_, SourceProvider>> {
         for attempt in 0..64 {
             if let Some(guard) = self.sources.try_lock() {
                 return Some(guard);
@@ -645,10 +646,7 @@ impl AudioCallbackData {
     /// Callers must hold the `sources` lock so the source cannot be replaced
     /// between selection and publication.
     pub(crate) fn publish_progress_snapshot(&self, sources: &SourceProvider) {
-        let source = progress_source(
-            self.crossfade_active.load(Ordering::Relaxed),
-            sources,
-        );
+        let source = progress_source(self.crossfade_active.load(Ordering::Relaxed), sources);
 
         self.progress_seq.fetch_add(1, Ordering::Relaxed);
         // Publish the odd generation before any payload stores. The reader's
@@ -755,10 +753,8 @@ impl AudioCallbackData {
         match source {
             Some(source) => {
                 self.source_present.store(true, Ordering::Relaxed);
-                self.source_bit_depth.store(
-                    source.info.bits_per_sample.unwrap_or(0),
-                    Ordering::Relaxed,
-                );
+                self.source_bit_depth
+                    .store(source.info.bits_per_sample.unwrap_or(0), Ordering::Relaxed);
                 self.source_resampled
                     .store(source.info.resampled, Ordering::Relaxed);
                 self.source_remixed
@@ -841,7 +837,8 @@ impl AudioCallbackData {
             && frames > 0
             && elapsed.as_nanos() > frames as u128 * 1_000_000_000 / sample_rate as u128
         {
-            self.managed_callback_overruns.fetch_add(1, Ordering::Relaxed);
+            self.managed_callback_overruns
+                .fetch_add(1, Ordering::Relaxed);
         }
     }
 
@@ -890,9 +887,7 @@ impl AudioCallbackData {
                 .then(|| self.managed_xrun_count.load(Ordering::Relaxed)),
             frames_per_burst: self.managed_frames_per_burst.load(Ordering::Relaxed),
             buffer_size_frames: self.managed_buffer_size_frames.load(Ordering::Relaxed),
-            buffer_capacity_frames: self
-                .managed_buffer_capacity_frames
-                .load(Ordering::Relaxed),
+            buffer_capacity_frames: self.managed_buffer_capacity_frames.load(Ordering::Relaxed),
         }
     }
 
@@ -903,7 +898,8 @@ impl AudioCallbackData {
         self.oboe_burst_frames_max
             .fetch_max(frames as u32, Ordering::Relaxed);
         if chunks > 1 {
-            self.oboe_burst_chunked_count.fetch_add(1, Ordering::Relaxed);
+            self.oboe_burst_chunked_count
+                .fetch_add(1, Ordering::Relaxed);
         }
     }
 
@@ -952,7 +948,8 @@ impl AudioCallbackData {
                 Ordering::Relaxed,
             );
         }
-        self.equalizer_update_pending.store(false, Ordering::Release);
+        self.equalizer_update_pending
+            .store(false, Ordering::Release);
     }
 
     #[inline]
@@ -1000,7 +997,8 @@ impl AudioCallbackData {
 
     #[inline]
     pub fn set_replaygain_db(&self, gain_db: f32) {
-        self.replaygain_db.store(gain_db.to_bits(), Ordering::Relaxed);
+        self.replaygain_db
+            .store(gain_db.to_bits(), Ordering::Relaxed);
         self.replaygain_forces_dsp
             .store(gain_db != 0.0, Ordering::Relaxed);
     }
@@ -1158,6 +1156,36 @@ impl AudioCallbackData {
     }
 
     #[inline]
+    pub(crate) fn tuning_432hz_active(&self) -> bool {
+        self.tuning_432hz_enabled.load(Ordering::Relaxed)
+    }
+
+    #[inline]
+    pub(crate) fn replaygain_forces_dsp(&self) -> bool {
+        self.replaygain_forces_dsp.load(Ordering::Relaxed)
+    }
+
+    #[inline]
+    pub(crate) fn pitch_shift_forces_dsp(&self) -> bool {
+        self.pitch_shift_forces_dsp.load(Ordering::Relaxed)
+    }
+
+    #[inline]
+    pub(crate) fn eq_forces_dsp(&self) -> bool {
+        self.eq_forces_dsp.load(Ordering::Relaxed)
+    }
+
+    #[inline]
+    pub(crate) fn crossfeed_forces_dsp(&self) -> bool {
+        self.crossfeed_forces_dsp.load(Ordering::Relaxed)
+    }
+
+    #[inline]
+    pub(crate) fn crossfade_forces_dsp(&self) -> bool {
+        self.crossfade_forces_dsp.load(Ordering::Relaxed)
+    }
+
+    #[inline]
     pub(crate) fn set_pipeline_mode(&self, mode: PipelineMode) {
         self.pipeline_mode.store(mode as u8, Ordering::Relaxed);
     }
@@ -1191,8 +1219,10 @@ impl AudioCallbackData {
         };
         let speed_buffer_size = buffer_size * 3;
 
-        self.dsp_burst_frames_cap
-            .store((buffer_size / self.channels.max(1)).max(1), Ordering::Relaxed);
+        self.dsp_burst_frames_cap.store(
+            (buffer_size / self.channels.max(1)).max(1),
+            Ordering::Relaxed,
+        );
         self.crossfader.lock().rebind_sample_rate(sample_rate);
         self.crossfade_active.store(false, Ordering::Relaxed);
         {
@@ -1492,7 +1522,14 @@ impl AudioEngineHandle {
     }
 
     pub fn set_pipeline_mode_volume_only(&self, volume_only: bool) -> Result<(), String> {
-        self.send_command(AudioCommand::SetVolumeOnly { enabled: volume_only })
+        self.send_command(AudioCommand::SetVolumeOnly {
+            enabled: volume_only,
+        })
+    }
+
+    #[inline]
+    pub fn is_volume_only(&self) -> bool {
+        self.callback_data.is_volume_only()
     }
 
     /// Toggle experimental 432 Hz tuning. Breaks bit-perfect passthrough.
@@ -1758,8 +1795,8 @@ impl AudioEngineHandle {
         self.output_runtime.dsd_source_rate = Some(source_rate);
         self.output_runtime.dsd_effective_mode = Some(effective_mode.to_string());
         self.output_runtime.dsd_wire_rate = Some(self.output_runtime.actual_sample_rate);
-        self.output_runtime.dsd_requested_mode = requested
-            .map(|mode| crate::api::audio_api::dsd_output_mode_label(mode).to_string());
+        self.output_runtime.dsd_requested_mode =
+            requested.map(|mode| crate::api::audio_api::dsd_output_mode_label(mode).to_string());
         self.output_runtime.dsd_fallback_reason = requested.and_then(|mode| {
             crate::api::audio_api::dsd_fallback_reason(
                 mode,
@@ -2152,12 +2189,10 @@ fn build_output_runtime_state(
     } else {
         dsd_source_rate
     };
-    let dsd_effective_mode = dsd_source_rate.map(|_| {
-        match strategy {
-            OutputStrategy::DsdDoP => "dop".to_string(),
-            OutputStrategy::DsdNative | OutputStrategy::UsbDsdNative => "native".to_string(),
-            _ => "pcm".to_string(),
-        }
+    let dsd_effective_mode = dsd_source_rate.map(|_| match strategy {
+        OutputStrategy::DsdDoP => "dop".to_string(),
+        OutputStrategy::DsdNative | OutputStrategy::UsbDsdNative => "native".to_string(),
+        _ => "pcm".to_string(),
     });
     let (dsd_wire_rate, dsd_transport) = if dsd_source_rate.is_some() {
         let wire_rate = verification.actual_rate;
@@ -2382,8 +2417,7 @@ fn update_managed_output(
     if let Some(supervisor) = supervisor.as_mut() {
         // The callback publishes source presence under the sources lock, so the
         // supervisor can read it without contending with the realtime callback.
-        let playback_active =
-            !callback_data.is_paused() && callback_data.has_playback_source();
+        let playback_active = !callback_data.is_paused() && callback_data.has_playback_source();
         supervisor.update(playback_active, shutdown);
     }
 }
@@ -2545,8 +2579,8 @@ pub fn create_audio_engine(
     let device_profile = current_device_profile();
 
     #[cfg(feature = "uac2")]
-    let will_attempt_usb = crate::uac2::android_direct_usb_enabled()
-        && android_direct_debug_state().registered;
+    let will_attempt_usb =
+        crate::uac2::android_direct_usb_enabled() && android_direct_debug_state().registered;
     #[cfg(not(feature = "uac2"))]
     let will_attempt_usb = false;
     #[cfg(feature = "uac2")]
@@ -2592,7 +2626,9 @@ pub fn create_audio_engine(
             _ => 48_000,
         }
     } else {
-        preferred_sample_rate.filter(|&rate| rate > 0).unwrap_or(48_000)
+        preferred_sample_rate
+            .filter(|&rate| rate > 0)
+            .unwrap_or(48_000)
     };
 
     #[cfg(feature = "uac2")]
@@ -2813,7 +2849,9 @@ pub fn create_audio_engine(
                 if desired_strategy == OutputStrategy::UsbDsdNative {
                     let subslot = debug_state.transport_subslot_size.unwrap_or(0);
                     if !matches!(subslot, 1 | 2 | 4) {
-                        return Err("USB native DSD refused: negotiated subslot is invalid".to_string());
+                        return Err(
+                            "USB native DSD refused: negotiated subslot is invalid".to_string()
+                        );
                     }
                     requested_sample_rate = format.dsd_bit_rate / (8 * u32::from(subslot));
                 }
@@ -2832,7 +2870,13 @@ pub fn create_audio_engine(
                     debug_state.clock_verification_passed,
                 );
                 if raw_dsd && !verification.bit_perfect {
-                    return Err(format!("USB DSD refused: {}", verification.reason.as_deref().unwrap_or("carrier/clock not verified")));
+                    return Err(format!(
+                        "USB DSD refused: {}",
+                        verification
+                            .reason
+                            .as_deref()
+                            .unwrap_or("carrier/clock not verified")
+                    ));
                 }
 
                 // ponytail: keep the direct-USB backend even when verification
@@ -2871,7 +2915,8 @@ pub fn create_audio_engine(
                     let fold_down = crate::api::audio_api::current_dsd_source_channels()
                         .is_some_and(|channels| channels > 2);
                     output_runtime.verification_reason = Some(if fold_down {
-                        "Multichannel DSD folded to stereo PCM; DSD passthrough unavailable".to_string()
+                        "Multichannel DSD folded to stereo PCM; DSD passthrough unavailable"
+                            .to_string()
                     } else {
                         "DSD explicitly converted to PCM; DSD passthrough unavailable".to_string()
                     });
@@ -2884,7 +2929,10 @@ pub fn create_audio_engine(
             }
             Ok(None) => {
                 if raw_dsd || usb_dsd_pcm {
-                    return Err("USB DSD output unavailable; refusing Android-managed carrier fallback".to_string());
+                    return Err(
+                        "USB DSD output unavailable; refusing Android-managed carrier fallback"
+                            .to_string(),
+                    );
                 }
                 log::warn!(
                     "[ENGINE] Android direct USB was selected for {} Hz but no backend was created; falling back to Android-managed output",
@@ -2907,7 +2955,10 @@ pub fn create_audio_engine(
                     return Err(error);
                 }
                 if raw_dsd || usb_dsd_pcm {
-                    return Err(format!("USB DSD output refused (no managed fallback): {}", error));
+                    return Err(format!(
+                        "USB DSD output refused (no managed fallback): {}",
+                        error
+                    ));
                 }
                 log::warn!(
                     "[ENGINE] Android direct USB init failed: {}. Falling back to Android-managed output.",
@@ -3078,9 +3129,8 @@ pub fn create_audio_engine(
     let use_managed_fallback = direct_usb_backend.is_none() && dsd_native_backend.is_none();
     #[cfg(not(feature = "uac2"))]
     #[cfg(target_os = "android")]
-    let use_managed_fallback = dsd_native_backend.is_none()
-        && pcm_alsa_backend.is_none()
-        && audiotrack_backend.is_none();
+    let use_managed_fallback =
+        dsd_native_backend.is_none() && pcm_alsa_backend.is_none() && audiotrack_backend.is_none();
     #[cfg(not(feature = "uac2"))]
     #[cfg(not(target_os = "android"))]
     let use_managed_fallback = dsd_native_backend.is_none();
@@ -3203,134 +3253,131 @@ pub fn create_audio_engine(
             // Body stays at original indentation; wrapping it just to re-indent
             // 130 lines would churn the diff.
             let thread_body = std::panic::AssertUnwindSafe(move || {
-            #[cfg(feature = "uac2")]
-            let mut direct_usb_backend = direct_usb_backend;
-            let mut dsd_native_backend = dsd_native_backend;
-            let mut pcm_alsa_backend = pcm_alsa_backend;
-            #[cfg(target_os = "android")]
-            let mut audiotrack_backend = audiotrack_backend;
-            let mut managed_stream = managed_stream;
+                #[cfg(feature = "uac2")]
+                let mut direct_usb_backend = direct_usb_backend;
+                let mut dsd_native_backend = dsd_native_backend;
+                let mut pcm_alsa_backend = pcm_alsa_backend;
+                #[cfg(target_os = "android")]
+                let mut audiotrack_backend = audiotrack_backend;
+                let mut managed_stream = managed_stream;
 
-            #[cfg(feature = "uac2")]
-            if direct_usb_backend.is_some() {
-                command_processing_loop(
-                    command_rx,
-                    finished_rx,
-                    event_tx,
-                    callback_data_for_thread,
-                    state_clone,
-                    decoders_clone,
-                    final_sample_rate,
-                    shutdown_clone,
-                    None,
-                );
+                #[cfg(feature = "uac2")]
+                if direct_usb_backend.is_some() {
+                    command_processing_loop(
+                        command_rx,
+                        finished_rx,
+                        event_tx,
+                        callback_data_for_thread,
+                        state_clone,
+                        decoders_clone,
+                        final_sample_rate,
+                        shutdown_clone,
+                        None,
+                    );
 
-                if let Some(mut backend) = direct_usb_backend.take() {
-                    let _ = backend.stop();
-                }
-                return;
-            }
-
-            #[cfg(target_os = "android")]
-            if dsd_native_backend.is_some() {
-                command_processing_loop(
-                    command_rx,
-                    finished_rx,
-                    event_tx,
-                    callback_data_for_thread,
-                    state_clone,
-                    decoders_clone,
-                    final_sample_rate,
-                    shutdown_clone,
-                    None,
-                );
-
-                if let Some(mut backend) = dsd_native_backend.take() {
-                    backend.stop();
-                }
-                return;
-            }
-            #[cfg(not(target_os = "android"))]
-            let _ = dsd_native_backend;
-
-            #[cfg(target_os = "android")]
-            if audiotrack_backend.is_some() {
-                command_processing_loop(
-                    command_rx,
-                    finished_rx,
-                    event_tx,
-                    callback_data_for_thread,
-                    state_clone,
-                    decoders_clone,
-                    final_sample_rate,
-                    shutdown_clone,
-                    None,
-                );
-
-                if let Some(mut backend) = audiotrack_backend.take() {
-                    backend.stop();
-                }
-                return;
-            }
-
-            #[cfg(target_os = "android")]
-            if pcm_alsa_backend.is_some() {
-                command_processing_loop(
-                    command_rx,
-                    finished_rx,
-                    event_tx,
-                    callback_data_for_thread,
-                    state_clone,
-                    decoders_clone,
-                    final_sample_rate,
-                    shutdown_clone,
-                    None,
-                );
-
-                if let Some(mut backend) = pcm_alsa_backend.take() {
-                    backend.stop();
-                }
-                return;
-            }
-            #[cfg(not(target_os = "android"))]
-            let _ = pcm_alsa_backend;
-
-            let mut supervisor = match managed_stream.take() {
-                Some(stream) => ManagedStreamSupervisor::new(
-                    stream,
-                    Arc::clone(&callback_data_for_thread),
-                    event_tx.clone(),
-                    final_sample_rate,
-                    managed_prefer_exclusive,
-                    managed_use_integer,
-                    audio_api_pref,
-                ),
-                None => {
-                    let _ = event_tx.try_send(AudioEvent::Error {
-                        message: "No Android managed output stream was prepared".to_string(),
-                    });
+                    if let Some(mut backend) = direct_usb_backend.take() {
+                        let _ = backend.stop();
+                    }
                     return;
                 }
-            };
 
-            command_processing_loop(
-                command_rx,
-                finished_rx,
-                event_tx,
-                callback_data_for_thread,
-                state_clone,
-                decoders_clone,
-                final_sample_rate,
-                shutdown_clone,
-                Some(&mut supervisor),
-            );
+                #[cfg(target_os = "android")]
+                if dsd_native_backend.is_some() {
+                    command_processing_loop(
+                        command_rx,
+                        finished_rx,
+                        event_tx,
+                        callback_data_for_thread,
+                        state_clone,
+                        decoders_clone,
+                        final_sample_rate,
+                        shutdown_clone,
+                        None,
+                    );
 
-            supervisor.stop();
+                    if let Some(mut backend) = dsd_native_backend.take() {
+                        backend.stop();
+                    }
+                    return;
+                }
+                #[cfg(not(target_os = "android"))]
+                let _ = dsd_native_backend;
+
+                #[cfg(target_os = "android")]
+                if audiotrack_backend.is_some() {
+                    command_processing_loop(
+                        command_rx,
+                        finished_rx,
+                        event_tx,
+                        callback_data_for_thread,
+                        state_clone,
+                        decoders_clone,
+                        final_sample_rate,
+                        shutdown_clone,
+                        None,
+                    );
+
+                    if let Some(mut backend) = audiotrack_backend.take() {
+                        backend.stop();
+                    }
+                    return;
+                }
+
+                #[cfg(target_os = "android")]
+                if pcm_alsa_backend.is_some() {
+                    command_processing_loop(
+                        command_rx,
+                        finished_rx,
+                        event_tx,
+                        callback_data_for_thread,
+                        state_clone,
+                        decoders_clone,
+                        final_sample_rate,
+                        shutdown_clone,
+                        None,
+                    );
+
+                    if let Some(mut backend) = pcm_alsa_backend.take() {
+                        backend.stop();
+                    }
+                    return;
+                }
+                #[cfg(not(target_os = "android"))]
+                let _ = pcm_alsa_backend;
+
+                let mut supervisor = match managed_stream.take() {
+                    Some(stream) => ManagedStreamSupervisor::new(
+                        stream,
+                        Arc::clone(&callback_data_for_thread),
+                        event_tx.clone(),
+                        final_sample_rate,
+                        managed_prefer_exclusive,
+                        managed_use_integer,
+                        audio_api_pref,
+                    ),
+                    None => {
+                        let _ = event_tx.try_send(AudioEvent::Error {
+                            message: "No Android managed output stream was prepared".to_string(),
+                        });
+                        return;
+                    }
+                };
+
+                command_processing_loop(
+                    command_rx,
+                    finished_rx,
+                    event_tx,
+                    callback_data_for_thread,
+                    state_clone,
+                    decoders_clone,
+                    final_sample_rate,
+                    shutdown_clone,
+                    Some(&mut supervisor),
+                );
+
+                supervisor.stop();
             });
-            report_thread_panic(
-                &event_tx_panic,
-                std::panic::catch_unwind(thread_body),
-            );
+            report_thread_panic(&event_tx_panic, std::panic::catch_unwind(thread_body));
         });
 
     let audio_thread = audio_thread.map_err(|e| format!("Failed to spawn audio thread: {}", e))?;
@@ -3495,8 +3542,7 @@ impl AudioOutputCallback for AndroidOutputCallbackF32 {
             callback_data.dsp_burst_frames_cap(),
             |chunk| audio_callback(chunk, callback_data, event_tx),
             |start, frames, chunk| {
-                for (frame_index, frame) in
-                    audio_data[start..start + frames].iter_mut().enumerate()
+                for (frame_index, frame) in audio_data[start..start + frames].iter_mut().enumerate()
                 {
                     let sample_index = frame_index * ANDROID_DIRECT_CHANNELS;
                     *frame = (chunk[sample_index], chunk[sample_index + 1]);
@@ -3600,8 +3646,7 @@ impl AudioOutputCallback for AndroidOutputCallbackI32 {
             callback_data.dsp_burst_frames_cap(),
             |chunk| audio_callback(chunk, callback_data, event_tx),
             |start, frames, chunk| {
-                for (frame_index, frame) in
-                    audio_data[start..start + frames].iter_mut().enumerate()
+                for (frame_index, frame) in audio_data[start..start + frames].iter_mut().enumerate()
                 {
                     let sample_index = frame_index * ANDROID_DIRECT_CHANNELS;
                     *frame = (
@@ -3716,8 +3761,7 @@ impl AudioOutputCallback for AndroidOutputCallbackI32Pcm {
             callback_data.dsp_burst_frames_cap(),
             |chunk| audio_callback(chunk, callback_data, event_tx),
             |start, frames, chunk| {
-                for (frame_index, frame) in
-                    audio_data[start..start + frames].iter_mut().enumerate()
+                for (frame_index, frame) in audio_data[start..start + frames].iter_mut().enumerate()
                 {
                     let sample_index = frame_index * ANDROID_DIRECT_CHANNELS;
                     *frame = (
@@ -3826,8 +3870,7 @@ impl AudioOutputCallback for AndroidOutputCallbackI16 {
             callback_data.dsp_burst_frames_cap(),
             |chunk| audio_callback(chunk, callback_data, event_tx),
             |start, frames, chunk| {
-                for (frame_index, frame) in
-                    audio_data[start..start + frames].iter_mut().enumerate()
+                for (frame_index, frame) in audio_data[start..start + frames].iter_mut().enumerate()
                 {
                     let sample_index = frame_index * ANDROID_DIRECT_CHANNELS;
                     *frame = (
@@ -4104,37 +4147,42 @@ fn open_android_output_stream(
 
                 match result {
                     Ok(kind) => {
-                        let (actual_rate, actual_api, actual_sharing, actual_format, actual_channels) =
-                            match &kind {
-                                AndroidManagedStreamKind::F32(s) => (
-                                    s.get_sample_rate(),
-                                    s.get_audio_api(),
-                                    s.get_sharing_mode(),
-                                    s.get_format(),
-                                    s.get_channel_count(),
-                                ),
-                                AndroidManagedStreamKind::I32(s) => (
-                                    s.get_sample_rate(),
-                                    s.get_audio_api(),
-                                    s.get_sharing_mode(),
-                                    s.get_format(),
-                                    s.get_channel_count(),
-                                ),
-                                AndroidManagedStreamKind::I32Pcm(s) => (
-                                    s.get_sample_rate(),
-                                    s.get_audio_api(),
-                                    s.get_sharing_mode(),
-                                    s.get_format(),
-                                    s.get_channel_count(),
-                                ),
-                                AndroidManagedStreamKind::I16(s) => (
-                                    s.get_sample_rate(),
-                                    s.get_audio_api(),
-                                    s.get_sharing_mode(),
-                                    s.get_format(),
-                                    s.get_channel_count(),
-                                ),
-                            };
+                        let (
+                            actual_rate,
+                            actual_api,
+                            actual_sharing,
+                            actual_format,
+                            actual_channels,
+                        ) = match &kind {
+                            AndroidManagedStreamKind::F32(s) => (
+                                s.get_sample_rate(),
+                                s.get_audio_api(),
+                                s.get_sharing_mode(),
+                                s.get_format(),
+                                s.get_channel_count(),
+                            ),
+                            AndroidManagedStreamKind::I32(s) => (
+                                s.get_sample_rate(),
+                                s.get_audio_api(),
+                                s.get_sharing_mode(),
+                                s.get_format(),
+                                s.get_channel_count(),
+                            ),
+                            AndroidManagedStreamKind::I32Pcm(s) => (
+                                s.get_sample_rate(),
+                                s.get_audio_api(),
+                                s.get_sharing_mode(),
+                                s.get_format(),
+                                s.get_channel_count(),
+                            ),
+                            AndroidManagedStreamKind::I16(s) => (
+                                s.get_sample_rate(),
+                                s.get_audio_api(),
+                                s.get_sharing_mode(),
+                                s.get_format(),
+                                s.get_channel_count(),
+                            ),
+                        };
 
                         dev_eprintln!(
                         "Android managed output opened '{}' (id {}, type {:?}) requested {} Hz -> actual {} Hz, api {:?}, sharing {:?}, format {:?}, channels {:?}",
@@ -4581,7 +4629,11 @@ fn audio_callback_unpaused(
             data.fill_silence(&mut output[read..]);
         }
         if data.dop_wire_silence.load(Ordering::Relaxed) {
-            crate::audio::dsd_engine::dsd::dop::frame_dop_f32(output, data.channels, &mut marker_is_fa);
+            crate::audio::dsd_engine::dsd::dop::frame_dop_f32(
+                output,
+                data.channels,
+                &mut marker_is_fa,
+            );
             data.dop_marker_phase.store(marker_is_fa, Ordering::Relaxed);
         }
         data.publish_progress_snapshot(&sources);
@@ -4602,7 +4654,7 @@ fn audio_callback_unpaused(
             }
         };
 
-        let (read, old_source) = sources.read(output);
+        let (read, old_source) = sources.read_without_replaygain(output);
         data.note_source_carrier(sources.current());
         if let Some(source) = old_source {
             data.report_track_finished(source, sources.current());
@@ -4666,11 +4718,8 @@ fn audio_callback_unpaused(
         }
     }
 
-    let fading = crossfader
-        .as_ref()
-        .map(|c| c.is_active())
-        .unwrap_or(false)
-        && sources.next().is_some();
+    let fading =
+        crossfader.as_ref().map(|c| c.is_active()).unwrap_or(false) && sources.next().is_some();
 
     if fading {
         let crossfader = crossfader.as_mut().expect("fade requires crossfader state");
@@ -5049,8 +5098,8 @@ fn command_processing_loop(
                         };
                         update_managed_output(&mut supervisor, &callback_data, &shutdown);
                         if has_source {
-                            let _ = event_tx
-                                .try_send(AudioEvent::StateChanged(PlaybackState::Paused));
+                            let _ =
+                                event_tx.try_send(AudioEvent::StateChanged(PlaybackState::Paused));
                         }
                         let _ = completed.try_send(());
                     }
@@ -5060,8 +5109,8 @@ fn command_processing_loop(
                             callback_data.set_paused(false);
                             state.store(PlaybackState::Playing as u8, Ordering::Relaxed);
                             update_managed_output(&mut supervisor, &callback_data, &shutdown);
-                            let _ = event_tx
-                                .try_send(AudioEvent::StateChanged(PlaybackState::Playing));
+                            let _ =
+                                event_tx.try_send(AudioEvent::StateChanged(PlaybackState::Playing));
                         }
                         let _ = completed.try_send(());
                     }
@@ -5074,7 +5123,9 @@ fn command_processing_loop(
                         }
                         callback_data.crossfader.lock().reset();
                         callback_data.pitch_shifter.lock().reset();
-                        callback_data.crossfade_active.store(false, Ordering::Relaxed);
+                        callback_data
+                            .crossfade_active
+                            .store(false, Ordering::Relaxed);
                         state.store(PlaybackState::Stopped as u8, Ordering::Relaxed);
                         update_managed_output(&mut supervisor, &callback_data, &shutdown);
                         let _ = event_tx.try_send(AudioEvent::StateChanged(PlaybackState::Stopped));
@@ -5181,10 +5232,7 @@ fn command_processing_loop(
                     }
                     AudioCommand::SetPitchShift { semitones } => {
                         log::info!("[PITCH] command handler: SetPitchShift({semitones})");
-                        callback_data
-                            .pitch_shifter
-                            .lock()
-                            .set_semitones(semitones);
+                        callback_data.pitch_shifter.lock().set_semitones(semitones);
                         // Pitch shift needs the DSP path (see crossfade).
                         callback_data
                             .pitch_shift_forces_dsp
@@ -5450,9 +5498,7 @@ fn handle_play(
                 log::info!("[repeat-one] replay of current track: clearing queued successor");
                 sources.clear_next();
             } else {
-                log::info!(
-                    "[crossfade] replay of current track: keeping queued successor"
-                );
+                log::info!("[crossfade] replay of current track: keeping queued successor");
                 if callback_data.crossfade_active.load(Ordering::Relaxed)
                     || callback_data.crossfader.lock().is_active()
                 {
@@ -5470,9 +5516,17 @@ fn handle_play(
         }
     }
     callback_data.crossfader.lock().reset();
-    callback_data.crossfade_active.store(false, Ordering::Relaxed);
+    callback_data
+        .crossfade_active
+        .store(false, Ordering::Relaxed);
 
-    match spawn_decoder(path.clone(), sample_rate, callback_data.channels(), None, callback_data) {
+    match spawn_decoder(
+        path.clone(),
+        sample_rate,
+        callback_data.channels(),
+        None,
+        callback_data,
+    ) {
         Ok((source, handle)) => {
             source.set_replaygain_db(callback_data.get_replaygain_db());
             start_playback_source(source, handle, callback_data, state, decoders, event_tx);
@@ -5520,9 +5574,7 @@ fn handle_play_prepared(
                 log::info!("[repeat-one] replay of current track: clearing queued successor");
                 sources.clear_next();
             } else {
-                log::info!(
-                    "[crossfade] replay of current track: keeping queued successor"
-                );
+                log::info!("[crossfade] replay of current track: keeping queued successor");
                 if callback_data.crossfade_active.load(Ordering::Relaxed)
                     || callback_data.crossfader.lock().is_active()
                 {
@@ -5540,7 +5592,9 @@ fn handle_play_prepared(
         }
     }
     callback_data.crossfader.lock().reset();
-    callback_data.crossfade_active.store(false, Ordering::Relaxed);
+    callback_data
+        .crossfade_active
+        .store(false, Ordering::Relaxed);
 
     start_playback_source(
         source,
@@ -5579,8 +5633,12 @@ fn handle_set_repeat_one(
         sources.clear_next();
     }
     crossfader.reset();
-    callback_data.crossfade_active.store(false, Ordering::Relaxed);
-    callback_data.next_ready_reported.store(true, Ordering::Relaxed);
+    callback_data
+        .crossfade_active
+        .store(false, Ordering::Relaxed);
+    callback_data
+        .next_ready_reported
+        .store(true, Ordering::Relaxed);
     callback_data.publish_progress_snapshot(&sources);
     if state.load(Ordering::Relaxed) == PlaybackState::Crossfading as u8 {
         state.store(PlaybackState::Playing as u8, Ordering::Relaxed);
@@ -5596,14 +5654,17 @@ fn handle_queue_next(
     sample_rate: u32,
 ) {
     if callback_data.is_repeat_one() {
-        log::info!(
-            "[repeat-one] ignoring queue request for {}",
-            path.display()
-        );
+        log::info!("[repeat-one] ignoring queue request for {}", path.display());
         return;
     }
 
-    match spawn_decoder(path.clone(), sample_rate, callback_data.channels(), None, callback_data) {
+    match spawn_decoder(
+        path.clone(),
+        sample_rate,
+        callback_data.channels(),
+        None,
+        callback_data,
+    ) {
         Ok((source, handle)) => {
             source.set_replaygain_db(callback_data.get_replaygain_db());
             queue_playback_source(source, handle, callback_data, decoders);
@@ -5797,7 +5858,10 @@ fn maybe_start_auto_crossfade(
     let sources = callback_data.sources.lock();
     let mut crossfader = callback_data.crossfader.lock();
     let configured = crossfader.configured_duration_secs();
-    if !(crossfader.is_enabled() && !crossfader.is_active() && sources.has_next() && configured > 0.0)
+    if !(crossfader.is_enabled()
+        && !crossfader.is_active()
+        && sources.has_next()
+        && configured > 0.0)
     {
         *near_end_logged = false;
         return false;
@@ -5825,9 +5889,8 @@ fn maybe_start_auto_crossfade(
             let next_buffered_secs = sources
                 .next()
                 .map(|next| {
-                    let samples_per_second = (next.info.output_sample_rate as f64
-                        * next.info.channels as f64)
-                        .max(1.0);
+                    let samples_per_second =
+                        (next.info.output_sample_rate as f64 * next.info.channels as f64).max(1.0);
                     next.buffered_samples() as f64 / samples_per_second
                 })
                 .unwrap_or(0.0);
@@ -6115,7 +6178,9 @@ fn handle_seek(
     };
     callback_data.crossfader.lock().reset();
     callback_data.pitch_shifter.lock().reset();
-    callback_data.crossfade_active.store(false, Ordering::Relaxed);
+    callback_data
+        .crossfade_active
+        .store(false, Ordering::Relaxed);
     *callback_data.speed_frac_pos.lock() = 0.0;
 
     // The old current decoder exits on its source's stop signal and is reaped
@@ -6827,7 +6892,11 @@ mod tests {
     fn seek_test_fixtures(tag: &str) -> (PathBuf, PathBuf) {
         let dir = std::env::temp_dir();
         let current = dir.join(format!("flick_{}_{}_current.wav", tag, std::process::id()));
-        let successor = dir.join(format!("flick_{}_{}_successor.wav", tag, std::process::id()));
+        let successor = dir.join(format!(
+            "flick_{}_{}_successor.wav",
+            tag,
+            std::process::id()
+        ));
         write_test_wav(&current, 48_000, 2, 1.0);
         write_test_wav(&successor, 48_000, 2, 1.0);
         (current, successor)
@@ -7004,15 +7073,10 @@ mod tests {
         ));
         assert!(!data.crossfade_active.load(Ordering::Relaxed));
         assert!(!data.crossfader.lock().is_active());
-        assert_eq!(
-            state.load(Ordering::Relaxed),
-            PlaybackState::Playing as u8
-        );
-        assert!(
-            event_rx
-                .try_iter()
-                .all(|event| !matches!(event, AudioEvent::CrossfadeStarted { .. }))
-        );
+        assert_eq!(state.load(Ordering::Relaxed), PlaybackState::Playing as u8);
+        assert!(event_rx
+            .try_iter()
+            .all(|event| !matches!(event, AudioEvent::CrossfadeStarted { .. })));
     }
 
     #[test]
@@ -7761,14 +7825,25 @@ mod tests {
         data.set_pipeline_mode(PipelineMode::VolumeOnly);
         data.set_volume(0.25);
         data.set_432hz_tuning_enabled(true);
-        data.sources.lock().set_current(build_source(&input, 48_000, 2));
+        data.sources
+            .lock()
+            .set_current(build_source(&input, 48_000, 2));
 
         let output = run_callback(&data, input.len());
 
-        assert_eq!(output, input, "DSP and master gain must be bypassed in the callback");
+        assert_eq!(
+            output, input,
+            "DSP and master gain must be bypassed in the callback"
+        );
         assert!(data.is_volume_only());
-        assert!(!data.is_passthrough(), "Volume only must never verify as bit-perfect");
-        assert!(data.get_gain() < 1.0, "writer still owns the single gain stage");
+        assert!(
+            !data.is_passthrough(),
+            "Volume only must never verify as bit-perfect"
+        );
+        assert!(
+            data.get_gain() < 1.0,
+            "writer still owns the single gain stage"
+        );
     }
 
     #[test]
@@ -7892,7 +7967,10 @@ mod tests {
         ] {
             assert_eq!(AudioApiPreference::from_str(pref.as_str()), pref);
         }
-        assert_eq!(AudioApiPreference::from_str("garbage"), AudioApiPreference::Auto);
+        assert_eq!(
+            AudioApiPreference::from_str("garbage"),
+            AudioApiPreference::Auto
+        );
     }
 
     #[cfg(target_os = "android")]
@@ -8060,18 +8138,21 @@ mod tests {
             usize::MAX,
             |chunk| audio_callback(chunk, &chunked, &event_tx),
             |start, frames, chunk| {
-                output[start * ANDROID_DIRECT_CHANNELS
-                    ..(start + frames) * ANDROID_DIRECT_CHANNELS]
+                output[start * ANDROID_DIRECT_CHANNELS..(start + frames) * ANDROID_DIRECT_CHANNELS]
                     .copy_from_slice(&chunk[..frames * ANDROID_DIRECT_CHANNELS]);
             },
         );
 
         assert!(!panicked);
-        assert_eq!(chunks, 3, "10_000 frames must split into 4_096 + 4_096 + 1_808");
+        assert_eq!(
+            chunks, 3,
+            "10_000 frames must split into 4_096 + 4_096 + 1_808"
+        );
         assert_eq!(output, reference_output);
 
         // Markers alternate per frame without restarting at chunk boundaries.
-        let marker = |frame: usize| (output[frame * ANDROID_DIRECT_CHANNELS].to_bits() >> 24) & 0xff;
+        let marker =
+            |frame: usize| (output[frame * ANDROID_DIRECT_CHANNELS].to_bits() >> 24) & 0xff;
         assert_eq!(marker(0), 0x05);
         assert_eq!(marker(1), 0xfa);
         assert_eq!(marker(4_095), 0xfa);
@@ -8206,11 +8287,9 @@ mod tests {
     fn pcm_callback_records_peak_and_clipping_after_volume() {
         let data = build_callback_data(48_000, 2);
         data.set_volume(2.0);
-        data.sources.lock().set_current(build_source(
-            &[0.75, -0.75, 0.125, -0.125],
-            48_000,
-            2,
-        ));
+        data.sources
+            .lock()
+            .set_current(build_source(&[0.75, -0.75, 0.125, -0.125], 48_000, 2));
 
         let output = run_callback(&data, 4);
 
@@ -8310,12 +8389,8 @@ mod tests {
         let (event_tx, _event_rx) = bounded::<AudioEvent>(8);
         let worker = std::thread::spawn(move || {
             let mut near_end_logged = false;
-            let started = maybe_start_auto_crossfade(
-                &thread_data,
-                &state,
-                &event_tx,
-                &mut near_end_logged,
-            );
+            let started =
+                maybe_start_auto_crossfade(&thread_data, &state, &event_tx, &mut near_end_logged);
             let _ = result_tx.try_send(started);
         });
 
@@ -8438,11 +8513,9 @@ mod tests {
     fn progress_polling_during_pcm_render_does_not_contend_with_sources() {
         for sample_rate in [44_100, 48_000, 96_000] {
             let data = Arc::new(build_callback_data(sample_rate, 2));
-            data.sources.lock().set_current(build_source(
-                &vec![0.25; 80_000],
-                sample_rate,
-                2,
-            ));
+            data.sources
+                .lock()
+                .set_current(build_source(&vec![0.25; 80_000], sample_rate, 2));
             let polling_data = Arc::clone(&data);
             let polling = thread::spawn(move || {
                 for _ in 0..10_000 {
@@ -8481,11 +8554,7 @@ mod tests {
         use crate::audio::strategy::{select_strategy_excluded, DeviceCaps, OutputStrategy};
 
         let dsd = DsdRate::Dsd64;
-        let decimated = strategy_track_info(
-            176_400,
-            Some(dsd),
-            Some(DsdOutputMode::PcmDecimation),
-        );
+        let decimated = strategy_track_info(176_400, Some(dsd), Some(DsdOutputMode::PcmDecimation));
         assert!(!decimated.is_dsd);
         assert_eq!(
             select_strategy_excluded(
@@ -8503,18 +8572,8 @@ mod tests {
             "explicit PCM decimation must not select a raw DSD strategy"
         );
         assert!(!strategy_track_info(176_400, None, None).is_dsd);
-        assert!(strategy_track_info(
-            176_400,
-            Some(dsd),
-            Some(DsdOutputMode::Native)
-        )
-        .is_dsd);
-        assert!(strategy_track_info(
-            176_400,
-            Some(dsd),
-            Some(DsdOutputMode::Dop)
-        )
-        .is_dsd);
+        assert!(strategy_track_info(176_400, Some(dsd), Some(DsdOutputMode::Native)).is_dsd);
+        assert!(strategy_track_info(176_400, Some(dsd), Some(DsdOutputMode::Dop)).is_dsd);
         let decimated_again =
             strategy_track_info(176_400, Some(dsd), Some(DsdOutputMode::PcmDecimation));
         assert_eq!(decimated_again.sample_rate, 176_400);

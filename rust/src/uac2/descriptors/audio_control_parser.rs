@@ -58,8 +58,12 @@ impl AudioControlParser {
     fn detect_and_parse_ac_header(&self, data: &[u8]) -> Result<AudioControlDescriptor, Uac2Error> {
         require_len(data, 5)?;
         match read_u16_le(data, 3) {
-            UAC1_BCD_ADC => self.parse_ac_header_v1(data).map(AudioControlDescriptor::HeaderV1),
-            UAC2_BCD_ADC => self.parse_ac_header(data).map(AudioControlDescriptor::HeaderV2),
+            UAC1_BCD_ADC => self
+                .parse_ac_header_v1(data)
+                .map(AudioControlDescriptor::HeaderV1),
+            UAC2_BCD_ADC => self
+                .parse_ac_header(data)
+                .map(AudioControlDescriptor::HeaderV2),
             version => Err(Uac2Error::InvalidDescriptor(format!(
                 "unsupported AudioControl version 0x{version:04x}"
             ))),
@@ -135,7 +139,9 @@ impl AudioControlParser {
     pub fn parse_input_terminal_v1(&self, data: &[u8]) -> Result<InputTerminal, Uac2Error> {
         require_len(data, 12)?;
         if data[1] != USB_DT_CS_INTERFACE || data[2] != UAC_INPUT_TERMINAL {
-            return Err(Uac2Error::InvalidDescriptor("not UAC1 input terminal".to_string()));
+            return Err(Uac2Error::InvalidDescriptor(
+                "not UAC1 input terminal".to_string(),
+            ));
         }
         let terminal = InputTerminal {
             b_terminal_id: data[3],
@@ -153,7 +159,9 @@ impl AudioControlParser {
     pub fn parse_output_terminal_v1(&self, data: &[u8]) -> Result<OutputTerminal, Uac2Error> {
         require_len(data, 9)?;
         if data[1] != USB_DT_CS_INTERFACE || data[2] != UAC_OUTPUT_TERMINAL {
-            return Err(Uac2Error::InvalidDescriptor("not UAC1 output terminal".to_string()));
+            return Err(Uac2Error::InvalidDescriptor(
+                "not UAC1 output terminal".to_string(),
+            ));
         }
         let terminal = OutputTerminal {
             b_terminal_id: data[3],
@@ -169,19 +177,26 @@ impl AudioControlParser {
     pub fn parse_feature_unit_v1(&self, data: &[u8]) -> Result<FeatureUnit, Uac2Error> {
         require_len(data, 7)?;
         if data[1] != USB_DT_CS_INTERFACE || data[2] != UAC_FEATURE_UNIT {
-            return Err(Uac2Error::InvalidDescriptor("not UAC1 feature unit".to_string()));
+            return Err(Uac2Error::InvalidDescriptor(
+                "not UAC1 feature unit".to_string(),
+            ));
         }
         let len = data[0] as usize;
         let size = data[5] as usize;
         if !(1..=4).contains(&size) || len < 7 + size || (len - 7) % size != 0 {
-            return Err(Uac2Error::InvalidDescriptor("invalid UAC1 feature unit length".to_string()));
+            return Err(Uac2Error::InvalidDescriptor(
+                "invalid UAC1 feature unit length".to_string(),
+            ));
         }
         require_len(data, len)?;
-        let bma_controls = data[6..len - 1].chunks_exact(size).map(|bytes| {
-            let mut word = [0u8; 4];
-            word[..size].copy_from_slice(bytes);
-            u32::from_le_bytes(word)
-        }).collect();
+        let bma_controls = data[6..len - 1]
+            .chunks_exact(size)
+            .map(|bytes| {
+                let mut word = [0u8; 4];
+                word[..size].copy_from_slice(bytes);
+                u32::from_le_bytes(word)
+            })
+            .collect();
         let unit = FeatureUnit {
             b_unit_id: data[3],
             b_source_id: data[4],

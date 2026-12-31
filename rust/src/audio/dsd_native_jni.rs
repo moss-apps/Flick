@@ -118,8 +118,12 @@ pub fn dsd_track_class_available() -> bool {
         }
         let available = with_jni_env(|env| {
             let class = find_dsd_class(env)?;
-            let result =
-                env.call_static_method(&class, jni_str!("isEncodingDsdAvailable"), jni_sig!("()Z"), &[])?;
+            let result = env.call_static_method(
+                &class,
+                jni_str!("isEncodingDsdAvailable"),
+                jni_sig!("()Z"),
+                &[],
+            )?;
             Ok(result.z()?)
         })
         .unwrap_or_else(|e| {

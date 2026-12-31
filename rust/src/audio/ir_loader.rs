@@ -73,7 +73,9 @@ pub fn load_ir(path: &Path, target_rate: u32) -> Result<Vec<Vec<f32>>, String> {
     // 3. Deinterleave into per-channel vectors (cap at 2: mono or stereo).
     let out_channels = src_channels.min(2).max(1);
     let frames = resampled.len() / src_channels;
-    let mut per_channel: Vec<Vec<f32>> = (0..out_channels).map(|_| Vec::with_capacity(frames)).collect();
+    let mut per_channel: Vec<Vec<f32>> = (0..out_channels)
+        .map(|_| Vec::with_capacity(frames))
+        .collect();
     for f in 0..frames {
         for ch in 0..out_channels {
             per_channel[ch].push(resampled[f * src_channels + ch]);

@@ -153,7 +153,9 @@ impl DsdFormatDecoder for WavpackDsdDecoder {
             return Err(anyhow!("WavPack DSD checksum/decoder error"));
         }
         if unpacked == 0 {
-            return Err(anyhow!("WavPack DSD ended before its declared sample count"));
+            return Err(anyhow!(
+                "WavPack DSD ended before its declared sample count"
+            ));
         }
         if unpacked > samples_to_read {
             return Err(anyhow!("WavPack DSD returned more samples than requested"));
@@ -195,12 +197,17 @@ impl Drop for WavpackDsdDecoder {
 
 unsafe impl Send for WavpackDsdDecoder {}
 
-fn validate_stream_metadata(rate: u32, channels: i32, byte_samples: i64) -> Result<(u16, u64, u64)> {
+fn validate_stream_metadata(
+    rate: u32,
+    channels: i32,
+    byte_samples: i64,
+) -> Result<(u16, u64, u64)> {
     if rate == 0 || !(1..=32).contains(&channels) || byte_samples < 0 {
         return Err(anyhow!("Invalid or unknown WavPack DSD stream metadata"));
     }
     let byte_samples = byte_samples as u64;
-    let samples = byte_samples.checked_mul(8)
+    let samples = byte_samples
+        .checked_mul(8)
         .ok_or_else(|| anyhow!("WavPack DSD sample count overflow"))?;
     Ok((channels as u16, byte_samples, samples))
 }
@@ -211,7 +218,10 @@ mod tests {
 
     #[test]
     fn validates_native_byte_counts_before_conversion() {
-        assert_eq!(validate_stream_metadata(2_822_400, 2, 3).unwrap(), (2, 3, 24));
+        assert_eq!(
+            validate_stream_metadata(2_822_400, 2, 3).unwrap(),
+            (2, 3, 24)
+        );
         assert!(validate_stream_metadata(2_822_400, 2, -1).is_err());
         assert!(validate_stream_metadata(2_822_400, 65_536, 3).is_err());
         assert!(validate_stream_metadata(0, 2, 3).is_err());

@@ -14,19 +14,20 @@
 //! - `source`: Audio source abstraction for gapless playback
 
 pub mod alac_converter;
+pub mod audiotrack_direct;
 pub mod backend;
 pub mod commands;
 pub mod convolver;
-pub mod crossfeed;
 pub mod crossfader;
+pub mod crossfeed;
 pub mod decoder;
 pub mod decoder_handle;
 pub mod device;
 pub mod dsd_alsa_direct;
 pub mod dsd_engine;
-pub mod dsd_sas_shim;
 pub mod dsd_native_backend;
 pub mod dsd_native_jni;
+pub mod dsd_sas_shim;
 pub mod dynamics;
 pub mod engine;
 pub mod equalizer;
@@ -34,11 +35,10 @@ pub mod fx;
 pub mod http_source;
 pub mod ir_loader;
 pub mod lab;
-pub mod manager;
 #[cfg(any(target_os = "android", test))]
 mod managed_stream_lifecycle;
+pub mod manager;
 pub mod opus_decoder;
-pub mod audiotrack_direct;
 pub mod pitch_shifter;
 pub mod resampler;
 pub mod source;

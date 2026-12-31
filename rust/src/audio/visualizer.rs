@@ -73,8 +73,7 @@ impl VisualizerTap {
         let sample_rate = sample_rate.max(8_000);
         let mut analyzer = self.analyzer.lock();
         let mut state = self.state.lock();
-        *analyzer =
-            VisualizerAnalyzer::new(sample_rate, fft_size_for(sample_rate));
+        *analyzer = VisualizerAnalyzer::new(sample_rate, fft_size_for(sample_rate));
         *state = VisualizerState::new(sample_rate);
     }
 
@@ -117,8 +116,7 @@ impl VisualizerTap {
                 return state.cached_frame.clone();
             }
             let frames = state.history_len.min(state.fft_size);
-            let start =
-                (state.write_pos + state.history.len() - frames) % state.history.len();
+            let start = (state.write_pos + state.history.len() - frames) % state.history.len();
             analyzer.load_window(&state.history, start, frames);
             (state.sample_rate, state.generation)
         };
@@ -256,11 +254,7 @@ impl VisualizerAnalyzer {
     /// Window and transform the samples loaded by [`Self::load_window`].
     /// Runs without the capture lock, so the audio callback is never blocked
     /// by the FFT.
-    fn analyze_loaded(
-        &mut self,
-        sample_rate: u32,
-        sequence: u64,
-    ) -> Option<VisualizerFrame> {
+    fn analyze_loaded(&mut self, sample_rate: u32, sequence: u64) -> Option<VisualizerFrame> {
         if sample_rate != self.sample_rate {
             // Reconfigure is supposed to run before this can happen; rebuild
             // and let the next poll load a correctly sized window.
@@ -281,9 +275,7 @@ impl VisualizerAnalyzer {
         }
 
         let scale = 2.0 / self.window_sum;
-        for (bar, &(start_bin, end_bin)) in
-            self.bars.iter_mut().zip(self.band_ranges.iter())
-        {
+        for (bar, &(start_bin, end_bin)) in self.bars.iter_mut().zip(self.band_ranges.iter()) {
             let mut peak = 0.0f32;
             for bin in start_bin..end_bin {
                 let value = self.spectrum[bin];
@@ -318,11 +310,7 @@ fn hann_window(size: usize) -> Vec<f32> {
         .collect()
 }
 
-fn band_ranges(
-    sample_rate: u32,
-    fft_size: usize,
-    complex_len: usize,
-) -> Vec<(usize, usize)> {
+fn band_ranges(sample_rate: u32, fft_size: usize, complex_len: usize) -> Vec<(usize, usize)> {
     let nyquist = sample_rate as f32 / 2.0;
     let max_freq = MAX_FREQ_HZ.min(nyquist).max(MIN_FREQ_HZ * 1.1);
     let log_span = (max_freq / MIN_FREQ_HZ).ln();
@@ -356,8 +344,7 @@ mod tests {
         let frames = (sample_rate as f32 * seconds) as usize;
         let mut samples = Vec::with_capacity(frames * 2);
         for i in 0..frames {
-            let phase =
-                2.0 * std::f32::consts::PI * frequency * i as f32 / sample_rate as f32;
+            let phase = 2.0 * std::f32::consts::PI * frequency * i as f32 / sample_rate as f32;
             let sample = phase.sin() * 0.8;
             samples.push(sample);
             samples.push(sample);
@@ -403,7 +390,11 @@ mod tests {
             "peak bar {peak}, expected around {expected}: {:?}",
             frame.bars
         );
-        assert!(frame.bars[peak] > 0.4, "sine peak too weak: {:?}", frame.bars);
+        assert!(
+            frame.bars[peak] > 0.4,
+            "sine peak too weak: {:?}",
+            frame.bars
+        );
     }
 
     #[test]
@@ -448,9 +439,7 @@ mod tests {
     fn tap_does_not_modify_audio() {
         let tap = VisualizerTap::new(48_000, 2);
         tap.set_active(true);
-        let samples: Vec<f32> = (0..4096)
-            .map(|i| (i as f32 * 0.01).sin() * 0.5)
-            .collect();
+        let samples: Vec<f32> = (0..4096).map(|i| (i as f32 * 0.01).sin() * 0.5).collect();
         let original = samples.clone();
         tap.push(&samples, 2);
         assert_eq!(samples, original);

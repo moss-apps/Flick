@@ -27,10 +27,11 @@ impl AndroidDirectUsbPlaybackFormat {
     pub(crate) fn matches_request(self, other: Self) -> bool {
         self == other
             || (self.dsd_transport == DsdTransportMode::Native
-                && self == Self {
-                    sample_rate: self.sample_rate,
-                    ..other
-                })
+                && self
+                    == Self {
+                        sample_rate: self.sample_rate,
+                        ..other
+                    })
     }
 }
 
@@ -81,7 +82,11 @@ impl DirectUsbPcmPreference {
                     .or(staged)?;
                 Some(AndroidDirectUsbPlaybackFormat {
                     sample_rate: source_rate.unwrap_or(format.sample_rate).max(8_000),
-                    bit_depth: if format.bit_depth == 1 { 24 } else { format.bit_depth },
+                    bit_depth: if format.bit_depth == 1 {
+                        24
+                    } else {
+                        format.bit_depth
+                    },
                     channels: format.channels,
                     is_dop: false,
                     dsd_transport: DsdTransportMode::None,
@@ -186,14 +191,16 @@ mod tests {
                 let fixed = pcm(fixed_rate, 24);
                 let mut preference = DirectUsbPcmPreference::default();
                 preference.update(Some(fixed), true);
-                let prepared = preference.resolve(DirectUsbFormatRequest::Prepared, Some(fixed), None);
+                let prepared =
+                    preference.resolve(DirectUsbFormatRequest::Prepared, Some(fixed), None);
                 let first = preference.resolve(DirectUsbFormatRequest::Pcm, prepared, Some(96_000));
                 assert_eq!(first, Some(fixed));
                 let next = preference.resolve(DirectUsbFormatRequest::Pcm, first, Some(44_100));
                 assert_eq!(next, first);
 
                 preference.update(Some(raw), false);
-                let prewarmed = preference.resolve(DirectUsbFormatRequest::Prepared, Some(raw), None);
+                let prewarmed =
+                    preference.resolve(DirectUsbFormatRequest::Prepared, Some(raw), None);
                 let dsd = preference.resolve(DirectUsbFormatRequest::Dsd(raw), prewarmed, None);
                 assert_eq!(dsd, Some(raw));
                 assert!(!preference.is_pinned_for(dsd));
@@ -218,9 +225,8 @@ mod tests {
 
     #[test]
     fn requested_rate_wins_when_supported() {
-        let selected = first_supported_rate(96_000, None, [], |rate| {
-            matches!(rate, 48_000 | 96_000)
-        });
+        let selected =
+            first_supported_rate(96_000, None, [], |rate| matches!(rate, 48_000 | 96_000));
         assert_eq!(selected, Some(96_000));
     }
 

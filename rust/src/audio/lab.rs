@@ -42,8 +42,8 @@ pub fn decode_excerpt(
         return Err("unsupported_format".to_string());
     }
 
-    let mut session = ConversionSession::new_from_path(path)
-        .map_err(|e| format!("decode_failed: {e}"))?;
+    let mut session =
+        ConversionSession::new_from_path(path).map_err(|e| format!("decode_failed: {e}"))?;
     let metadata = session.metadata().clone();
     let channels = metadata.channels as usize;
     let sample_rate = metadata.sample_rate;
@@ -171,11 +171,7 @@ pub fn prepare_version(
     Ok(output[..frames_to_keep * LAB_CHANNELS].to_vec())
 }
 
-fn resample_stereo(
-    input: &[f32],
-    input_rate: u32,
-    output_rate: u32,
-) -> Result<Vec<f32>, String> {
+fn resample_stereo(input: &[f32], input_rate: u32, output_rate: u32) -> Result<Vec<f32>, String> {
     let mut resampler =
         AudioResampler::new(input_rate, output_rate, LAB_CHANNELS, RESAMPLE_CHUNK_FRAMES)?;
     let mut output = Vec::with_capacity(
@@ -419,7 +415,11 @@ pub fn apply_lab_eq(samples: &mut [f32], sample_rate: u32, gain_db: f32) -> Resu
 /// Encode and decode a stereo excerpt through Opus at 48 kHz. `bitrate_kbps`
 /// is the encoder target; the returned buffer keeps the original frame count.
 #[cfg(feature = "native_audio")]
-pub fn opus_roundtrip(samples: &[f32], engine_rate: u32, bitrate_kbps: u32) -> Result<Vec<f32>, String> {
+pub fn opus_roundtrip(
+    samples: &[f32],
+    engine_rate: u32,
+    bitrate_kbps: u32,
+) -> Result<Vec<f32>, String> {
     use opus_sys::{Channels, Decoder, Encoder};
     const OPUS_RATE: u32 = 48_000;
     const OPUS_APPLICATION_AUDIO: i32 = 2049;
@@ -527,9 +527,10 @@ fn apply_gain(samples: &mut [f32], gain: f32) {
 }
 
 fn peak_abs(samples: &[f32]) -> f32 {
-    samples
-        .iter()
-        .fold(0.0f32, |peak, &s| if s.abs() > peak { s.abs() } else { peak })
+    samples.iter().fold(
+        0.0f32,
+        |peak, &s| if s.abs() > peak { s.abs() } else { peak },
+    )
 }
 
 // ---------------------------------------------------------------------------
@@ -548,11 +549,7 @@ pub struct LabPlayback {
 }
 
 impl LabPlayback {
-    pub fn new(
-        versions: [Arc<Vec<f32>>; 2],
-        selector: Arc<AtomicU8>,
-        channels: usize,
-    ) -> Self {
+    pub fn new(versions: [Arc<Vec<f32>>; 2], selector: Arc<AtomicU8>, channels: usize) -> Self {
         let active = selector.load(Ordering::Relaxed).min(1) as usize;
         let frames_a = versions[0].len() / channels.max(1);
         let frames_b = versions[1].len() / channels.max(1);
@@ -593,9 +590,7 @@ impl LabPlayback {
             }
             let sample_index = (self.position_frames as usize) * self.channels;
             let out_index = written_frames * self.channels;
-            if self.previous_version != self.active_version
-                && self.ramp_pos < LAB_RAMP_FRAMES
-            {
+            if self.previous_version != self.active_version && self.ramp_pos < LAB_RAMP_FRAMES {
                 let t = (self.ramp_pos as f32 + 1.0) / (LAB_RAMP_FRAMES as f32 + 1.0);
                 let old = &self.versions[self.previous_version];
                 let new = &self.versions[self.active_version];

@@ -9,7 +9,10 @@ pub fn validate_capture_format(rate: u32, depth: u8, channels: u16) -> Result<()
 
 /// Losslessly sign-extend and left-align PCM16 for the USB integer encoder.
 pub fn capture_to_linear_pcm(samples: &[i16]) -> Vec<i32> {
-    samples.iter().map(|sample| i32::from(*sample) << 16).collect()
+    samples
+        .iter()
+        .map(|sample| i32::from(*sample) << 16)
+        .collect()
 }
 
 #[cfg(test)]

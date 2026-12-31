@@ -1,9 +1,9 @@
+use crate::audio::decoder::remix_interleaved_channels;
 use crate::audio::dsd_engine::dsd::{DsdOutputMode, DsdRate};
 use crate::audio::dsd_engine::format::{
     downmix_to_stereo, open_dsd_decoder, DsdBitOrder, DsdChannelConfig, DsdChannelLayout,
     DsdFormatDecoder,
 };
-use crate::audio::decoder::remix_interleaved_channels;
 use crate::audio::dsd_engine::output::DsdOutputRouter;
 use crate::audio::resampler::AudioResampler;
 use crate::audio::source::{AudioSource, SourceInfo, SourceProducer};
@@ -137,8 +137,7 @@ impl DsdDecoderThread {
             let target_sample = (position * decoder.sample_rate() as f64) as u64;
             match output_mode {
                 DsdOutputMode::PcmDecimation | DsdOutputMode::Auto => {
-                    let plan =
-                        output_router.plan_pcm_seek(target_sample, decoder.total_samples());
+                    let plan = output_router.plan_pcm_seek(target_sample, decoder.total_samples());
                     decoder.seek(plan.seek_sample)?;
                     pcm_seek_discard_frames = plan.discard_frames;
                 }
@@ -154,7 +153,10 @@ impl DsdDecoderThread {
             0
         };
 
-        let pcm_decimation = matches!(output_mode, DsdOutputMode::PcmDecimation | DsdOutputMode::Auto);
+        let pcm_decimation = matches!(
+            output_mode,
+            DsdOutputMode::PcmDecimation | DsdOutputMode::Auto
+        );
         let source_info = SourceInfo {
             path: path.clone(),
             range: crate::audio::source::PlaybackRange::default(),
@@ -274,7 +276,9 @@ fn dsd_decode_thread(
 ) -> Result<()> {
     let read_size = match &channel_layout {
         DsdChannelLayout::SequentialBlocks { block_size } => {
-            let aligned = block_size.checked_mul(source_channels).filter(|&size| size > 0);
+            let aligned = block_size
+                .checked_mul(source_channels)
+                .filter(|&size| size > 0);
             let Some(aligned) = aligned else {
                 producer.finish();
                 return Err(anyhow!("Invalid DSD channel block size"));
@@ -282,8 +286,9 @@ fn dsd_decode_thread(
             let chunks = DSD_READ_CHUNK_SIZE.div_ceil(aligned);
             chunks * aligned
         }
-        DsdChannelLayout::Interleaved =>
-            (DSD_READ_CHUNK_SIZE / source_channels).max(1) * source_channels,
+        DsdChannelLayout::Interleaved => {
+            (DSD_READ_CHUNK_SIZE / source_channels).max(1) * source_channels
+        }
     };
 
     let mut dsd_buf = vec![0u8; read_size];
@@ -304,11 +309,17 @@ fn dsd_decode_thread(
         let dir = std::path::Path::new("/storage/6438-6261/flick_dsd_dump");
         let _ = std::fs::create_dir_all(dir);
         dump_raw = OpenOptions::new()
-            .create(true).write(true).truncate(true)
-            .open(dir.join("dsd_raw_full.bin")).ok();
+            .create(true)
+            .write(true)
+            .truncate(true)
+            .open(dir.join("dsd_raw_full.bin"))
+            .ok();
         dump_prod = OpenOptions::new()
-            .create(true).write(true).truncate(true)
-            .open(dir.join("dsd_prod_full.bin")).ok();
+            .create(true)
+            .write(true)
+            .truncate(true)
+            .open(dir.join("dsd_prod_full.bin"))
+            .ok();
         log::info!(
             "[DSD-DECODER] dump capture claimed (raw+prod), read_size={}",
             read_size
@@ -330,7 +341,10 @@ fn dsd_decode_thread(
 
         let bytes_read = match decoder.read_dsd_bytes(&mut dsd_buf) {
             Ok(n) => n,
-            Err(error) => { producer.finish(); return Err(error); }
+            Err(error) => {
+                producer.finish();
+                return Err(error);
+            }
         };
         if bytes_read == 0 {
             break;
@@ -380,11 +394,8 @@ fn dsd_decode_thread(
         }
 
         if pcm_seek_discard_frames > 0 && !output_buf.is_empty() {
-            pcm_seek_discard_frames = discard_pcm_frames(
-                &mut output_buf,
-                source_channels,
-                pcm_seek_discard_frames,
-            );
+            pcm_seek_discard_frames =
+                discard_pcm_frames(&mut output_buf, source_channels, pcm_seek_discard_frames);
         }
 
         if let Some(f) = dump_prod.as_mut() {
@@ -410,11 +421,7 @@ fn dsd_decode_thread(
     if !stop_signal.load(Ordering::Acquire) && !producer.should_stop() {
         output_router.flush(&mut output_buf);
         if pcm_seek_discard_frames > 0 && !output_buf.is_empty() {
-            let _ = discard_pcm_frames(
-                &mut output_buf,
-                source_channels,
-                pcm_seek_discard_frames,
-            );
+            let _ = discard_pcm_frames(&mut output_buf, source_channels, pcm_seek_discard_frames);
         }
         if !output_buf.is_empty() {
             let samples: &[f32] = match pcm_chain.as_mut() {
@@ -644,7 +651,8 @@ impl PcmOutputChain {
             self.remix_buf.truncate(written);
 
             if let Some(resampler) = self.resampler.as_mut() {
-                self.resample_buf.resize(self.remix_buf.len() * 2 + 8192, 0.0);
+                self.resample_buf
+                    .resize(self.remix_buf.len() * 2 + 8192, 0.0);
                 match resampler.process_interleaved(&self.remix_buf, &mut self.resample_buf) {
                     Ok(written) => self.resample_buf.truncate(written),
                     Err(e) => {
@@ -768,17 +776,15 @@ mod tests {
     #[test]
     fn dsd128_pcm_chain_preserves_pitch_at_48k() {
         let tone_hz = 1_000.0;
-        let dsd_bytes = dsd_sine_bytes(
-            tone_hz,
-            DsdRate::Dsd128.sample_rate(),
-            0.25,
-            0.5,
-        );
-        let mut pipeline =
-            DsdDecimationPipeline::new(DsdRate::Dsd128, 176_400, 1, false).unwrap();
+        let dsd_bytes = dsd_sine_bytes(tone_hz, DsdRate::Dsd128.sample_rate(), 0.25, 0.5);
+        let mut pipeline = DsdDecimationPipeline::new(DsdRate::Dsd128, 176_400, 1, false).unwrap();
         let mut pcm = Vec::new();
         pipeline.process_bytes(&dsd_bytes, &[0], &mut pcm).unwrap();
-        assert!(pcm.len() > 8_000, "decimator produced {} samples", pcm.len());
+        assert!(
+            pcm.len() > 8_000,
+            "decimator produced {} samples",
+            pcm.len()
+        );
 
         let mut chain = PcmOutputChain::new(176_400, 48_000, 1, 1, None)
             .expect("resampler setup should succeed")
@@ -793,10 +799,13 @@ mod tests {
             output.extend_from_slice(flushed);
         }
 
-        assert!(output.len() > 4_096, "resampler produced {} samples", output.len());
+        assert!(
+            output.len() > 4_096,
+            "resampler produced {} samples",
+            output.len()
+        );
         let analysis = &output[2_048..];
-        let (measured_hz, magnitude) =
-            detect_tone_frequency(analysis, 48_000, tone_hz, 20.0, 0.5);
+        let (measured_hz, magnitude) = detect_tone_frequency(analysis, 48_000, tone_hz, 20.0, 0.5);
         assert!(
             (measured_hz - tone_hz).abs() < 1.0,
             "tone moved from {tone_hz} Hz to {measured_hz} Hz through the DSD chain"
@@ -809,15 +818,10 @@ mod tests {
 
     #[test]
     fn pcm_chain_folds_down_known_multichannel_layouts() {
-        let mut chain = PcmOutputChain::new(
-            176_400,
-            176_400,
-            6,
-            2,
-            Some(DsdChannelConfig::FivePointOne),
-        )
-        .expect("resampler setup should succeed")
-        .expect("six-to-two needs a chain");
+        let mut chain =
+            PcmOutputChain::new(176_400, 176_400, 6, 2, Some(DsdChannelConfig::FivePointOne))
+                .expect("resampler setup should succeed")
+                .expect("six-to-two needs a chain");
         // FL=1, FR=1, C=1, LFE=0, BL=1, BR=1; normalized to 1.0.
         let output = chain.process(&[1.0, 1.0, 1.0, 0.0, 1.0, 1.0]);
         assert_eq!(output.len(), 2);

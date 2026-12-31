@@ -40,7 +40,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -746702908;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -427727510;
 
 // Section: executor
 
@@ -3017,6 +3017,45 @@ fn wire__crate__api__audio_api__effective_dsd_output_mode_for_rate_impl(
                             api_requested,
                             api_dsd_rate,
                         ))?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__metadata_editor__embed_front_cover_to_temp_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "embed_front_cover_to_temp",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_path = <String>::sse_decode(&mut deserializer);
+            let api_image_bytes = <Vec<u8>>::sse_decode(&mut deserializer);
+            let api_temp_dir = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, String>((move || {
+                    let output_ok = crate::api::metadata_editor::embed_front_cover_to_temp(
+                        api_path,
+                        api_image_bytes,
+                        api_temp_dir,
+                    )?;
                     std::result::Result::Ok(output_ok)
                 })())
             }
@@ -7266,213 +7305,219 @@ fn pde_ffi_dispatcher_primary_impl(
             rust_vec_len,
             data_len,
         ),
-        88 => wire__crate__api__scanner__extract_artist_artwork_impl(
+        88 => wire__crate__api__metadata_editor__embed_front_cover_to_temp_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        89 => wire__crate__api__scanner__extract_embedded_artwork_impl(
+        89 => wire__crate__api__scanner__extract_artist_artwork_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        90 => {
+        90 => wire__crate__api__scanner__extract_embedded_artwork_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        91 => {
             wire__crate__api__scanner__extract_file_metadata_impl(port, ptr, rust_vec_len, data_len)
         }
-        92 => wire__crate__api__simple__init_app_impl(port, ptr, rust_vec_len, data_len),
-        93 => wire__crate__api__lab_api__lab_answer_impl(port, ptr, rust_vec_len, data_len),
-        94 => wire__crate__api__lab_api__lab_dispose_impl(port, ptr, rust_vec_len, data_len),
-        95 => {
+        93 => wire__crate__api__simple__init_app_impl(port, ptr, rust_vec_len, data_len),
+        94 => wire__crate__api__lab_api__lab_answer_impl(port, ptr, rust_vec_len, data_len),
+        95 => wire__crate__api__lab_api__lab_dispose_impl(port, ptr, rust_vec_len, data_len),
+        96 => {
             wire__crate__api__lab_api__lab_finish_preference_impl(port, ptr, rust_vec_len, data_len)
         }
-        98 => wire__crate__api__lab_api__lab_next_trial_impl(port, ptr, rust_vec_len, data_len),
-        99 => wire__crate__api__lab_api__lab_prepare_impl(port, ptr, rust_vec_len, data_len),
-        100 => wire__crate__api__lab_api__lab_prepare_experiment_impl(
+        99 => wire__crate__api__lab_api__lab_next_trial_impl(port, ptr, rust_vec_len, data_len),
+        100 => wire__crate__api__lab_api__lab_prepare_impl(port, ptr, rust_vec_len, data_len),
+        101 => wire__crate__api__lab_api__lab_prepare_experiment_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        101 => {
+        102 => {
             wire__crate__api__lab_api__lab_prepare_versions_impl(port, ptr, rust_vec_len, data_len)
         }
-        102 => wire__crate__api__lab_api__lab_preview_impl(port, ptr, rust_vec_len, data_len),
-        103 => wire__crate__api__lab_api__lab_preview_stop_impl(port, ptr, rust_vec_len, data_len),
-        104 => wire__crate__api__lab_api__lab_replay_impl(port, ptr, rust_vec_len, data_len),
-        105 => wire__crate__api__lab_api__lab_select_impl(port, ptr, rust_vec_len, data_len),
-        106 => wire__crate__api__lab_api__lab_start_impl(port, ptr, rust_vec_len, data_len),
-        107 => {
+        103 => wire__crate__api__lab_api__lab_preview_impl(port, ptr, rust_vec_len, data_len),
+        104 => wire__crate__api__lab_api__lab_preview_stop_impl(port, ptr, rust_vec_len, data_len),
+        105 => wire__crate__api__lab_api__lab_replay_impl(port, ptr, rust_vec_len, data_len),
+        106 => wire__crate__api__lab_api__lab_select_impl(port, ptr, rust_vec_len, data_len),
+        107 => wire__crate__api__lab_api__lab_start_impl(port, ptr, rust_vec_len, data_len),
+        108 => {
             wire__crate__api__lab_api__lab_start_preference_impl(port, ptr, rust_vec_len, data_len)
         }
-        108 => wire__crate__api__audio_api__last_dsd_native_failure_impl(
+        109 => wire__crate__api__audio_api__last_dsd_native_failure_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        109 => wire__crate__api__audio_api__last_volume_impl(port, ptr, rust_vec_len, data_len),
-        110 => wire__crate__api__replaygain__read_replaygain_tags_impl(
+        110 => wire__crate__api__audio_api__last_volume_impl(port, ptr, rust_vec_len, data_len),
+        111 => wire__crate__api__replaygain__read_replaygain_tags_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        111 => wire__crate__api__metadata_editor__read_tags_impl(port, ptr, rust_vec_len, data_len),
-        112 => wire__crate__api__metadata_editor__read_tags_from_bytes_impl(
+        112 => wire__crate__api__metadata_editor__read_tags_impl(port, ptr, rust_vec_len, data_len),
+        113 => wire__crate__api__metadata_editor__read_tags_from_bytes_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        113 => wire__crate__api__logging__register_log_sink_impl(port, ptr, rust_vec_len, data_len),
-        114 => {
+        114 => wire__crate__api__logging__register_log_sink_impl(port, ptr, rust_vec_len, data_len),
+        115 => {
             wire__crate__api__scanner__scan_music_library_impl(port, ptr, rust_vec_len, data_len)
         }
-        115 => wire__crate__api__scanner__scan_root_dir_impl(port, ptr, rust_vec_len, data_len),
-        116 => wire__crate__api__audio_api__set_dsd_source_channels_impl(
+        116 => wire__crate__api__scanner__scan_root_dir_impl(port, ptr, rust_vec_len, data_len),
+        117 => wire__crate__api__audio_api__set_dsd_source_channels_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        117 => {
+        118 => {
             wire__crate__api__audio_api__set_dsd_track_rate_impl(port, ptr, rust_vec_len, data_len)
         }
-        118 => wire__crate__api__audio_api__set_pending_crossfade_impl(
+        119 => wire__crate__api__audio_api__set_pending_crossfade_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        119 => wire__crate__api__audio_api__set_pending_crossfade_curve_impl(
+        120 => wire__crate__api__audio_api__set_pending_crossfade_curve_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        120 => wire__crate__api__audio_api__set_pending_crossfeed_impl(
+        121 => wire__crate__api__audio_api__set_pending_crossfeed_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        121 => wire__crate__api__audio_api__set_pending_equalizer_impl(
+        122 => wire__crate__api__audio_api__set_pending_equalizer_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        122 => {
+        123 => {
             wire__crate__api__audio_api__set_pending_volume_impl(port, ptr, rust_vec_len, data_len)
         }
-        123 => wire__crate__api__smb_api__smb_download_file_impl(port, ptr, rust_vec_len, data_len),
-        124 => {
+        124 => wire__crate__api__smb_api__smb_download_file_impl(port, ptr, rust_vec_len, data_len),
+        125 => {
             wire__crate__api__smb_api__smb_list_directory_impl(port, ptr, rust_vec_len, data_len)
         }
-        125 => wire__crate__api__smb_api__smb_list_share_impl(port, ptr, rust_vec_len, data_len),
-        126 => wire__crate__api__smb_api__smb_list_shares_impl(port, ptr, rust_vec_len, data_len),
-        127 => wire__crate__api__smb_api__smb_ping_impl(port, ptr, rust_vec_len, data_len),
-        128 => wire__crate__api__smb_api__smb_read_file_impl(port, ptr, rust_vec_len, data_len),
-        129 => wire__crate__api__smb_api__smb_read_range_impl(port, ptr, rust_vec_len, data_len),
-        130 => wire__crate__api__audio_api__take_pending_crossfade_impl(
+        126 => wire__crate__api__smb_api__smb_list_share_impl(port, ptr, rust_vec_len, data_len),
+        127 => wire__crate__api__smb_api__smb_list_shares_impl(port, ptr, rust_vec_len, data_len),
+        128 => wire__crate__api__smb_api__smb_ping_impl(port, ptr, rust_vec_len, data_len),
+        129 => wire__crate__api__smb_api__smb_read_file_impl(port, ptr, rust_vec_len, data_len),
+        130 => wire__crate__api__smb_api__smb_read_range_impl(port, ptr, rust_vec_len, data_len),
+        131 => wire__crate__api__audio_api__take_pending_crossfade_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        131 => wire__crate__api__audio_api__take_pending_crossfeed_impl(
+        132 => wire__crate__api__audio_api__take_pending_crossfeed_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        132 => wire__crate__api__audio_api__take_pending_equalizer_impl(
+        133 => wire__crate__api__audio_api__take_pending_equalizer_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        133 => {
+        134 => {
             wire__crate__api__audio_api__take_pending_volume_impl(port, ptr, rust_vec_len, data_len)
         }
-        134 => wire__crate__api__uac2_api__uac2_activate_fallback_impl(
+        135 => wire__crate__api__uac2_api__uac2_activate_fallback_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        135 => wire__crate__api__uac2_api__uac2_attempt_reconnect_impl(
+        136 => wire__crate__api__uac2_api__uac2_attempt_reconnect_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        136 => wire__crate__api__uac2_api__uac2_deactivate_fallback_impl(
+        137 => wire__crate__api__uac2_api__uac2_deactivate_fallback_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        137 => wire__crate__api__uac2_api__uac2_disconnect_impl(port, ptr, rust_vec_len, data_len),
-        140 => wire__crate__api__uac2_api__uac2_get_device_capabilities_impl(
+        138 => wire__crate__api__uac2_api__uac2_disconnect_impl(port, ptr, rust_vec_len, data_len),
+        141 => wire__crate__api__uac2_api__uac2_get_device_capabilities_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        145 => wire__crate__api__uac2_api__uac2_get_volume_range_impl(
+        146 => wire__crate__api__uac2_api__uac2_get_volume_range_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        149 => {
+        150 => {
             wire__crate__api__uac2_api__uac2_select_device_impl(port, ptr, rust_vec_len, data_len)
         }
-        150 => wire__crate__api__uac2_api__uac2_set_auto_reconnect_impl(
+        151 => wire__crate__api__uac2_api__uac2_set_auto_reconnect_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        151 => wire__crate__api__uac2_api__uac2_set_mute_impl(port, ptr, rust_vec_len, data_len),
-        152 => wire__crate__api__uac2_api__uac2_set_sampling_frequency_impl(
+        152 => wire__crate__api__uac2_api__uac2_set_mute_impl(port, ptr, rust_vec_len, data_len),
+        153 => wire__crate__api__uac2_api__uac2_set_sampling_frequency_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        153 => wire__crate__api__uac2_api__uac2_set_volume_impl(port, ptr, rust_vec_len, data_len),
-        154 => {
+        154 => wire__crate__api__uac2_api__uac2_set_volume_impl(port, ptr, rust_vec_len, data_len),
+        155 => {
             wire__crate__api__uac2_api__uac2_start_streaming_impl(port, ptr, rust_vec_len, data_len)
         }
-        155 => {
+        156 => {
             wire__crate__api__uac2_api__uac2_stop_streaming_impl(port, ptr, rust_vec_len, data_len)
         }
-        156 => wire__crate__api__visualizer_api__visualizer_get_bars_impl(
+        157 => wire__crate__api__visualizer_api__visualizer_get_bars_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        157 => wire__crate__api__visualizer_api__visualizer_set_active_impl(
+        158 => wire__crate__api__visualizer_api__visualizer_set_active_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        158 => wire__crate__api__replaygain__write_replaygain_tags_impl(
+        159 => wire__crate__api__replaygain__write_replaygain_tags_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        159 => {
+        160 => {
             wire__crate__api__metadata_editor__write_tags_impl(port, ptr, rust_vec_len, data_len)
         }
-        160 => wire__crate__api__metadata_editor__write_tags_to_temp_impl(
+        161 => wire__crate__api__metadata_editor__write_tags_to_temp_impl(
             port,
             ptr,
             rust_vec_len,
@@ -7627,30 +7672,30 @@ fn pde_ffi_dispatcher_sync_impl(
             rust_vec_len,
             data_len,
         ),
-        91 => wire__crate__api__simple__greet_impl(ptr, rust_vec_len, data_len),
-        96 => wire__crate__api__lab_api__lab_get_progress_impl(ptr, rust_vec_len, data_len),
-        97 => wire__crate__api__lab_api__lab_is_trial_open_impl(ptr, rust_vec_len, data_len),
-        138 => wire__crate__api__uac2_api__uac2_force_release_usb_session_impl(
+        92 => wire__crate__api__simple__greet_impl(ptr, rust_vec_len, data_len),
+        97 => wire__crate__api__lab_api__lab_get_progress_impl(ptr, rust_vec_len, data_len),
+        98 => wire__crate__api__lab_api__lab_is_trial_open_impl(ptr, rust_vec_len, data_len),
+        139 => wire__crate__api__uac2_api__uac2_force_release_usb_session_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        139 => {
+        140 => {
             wire__crate__api__uac2_api__uac2_get_connection_state_impl(ptr, rust_vec_len, data_len)
         }
-        141 => wire__crate__api__uac2_api__uac2_get_fallback_info_impl(ptr, rust_vec_len, data_len),
-        142 => wire__crate__api__uac2_api__uac2_get_mute_impl(ptr, rust_vec_len, data_len),
-        143 => wire__crate__api__uac2_api__uac2_get_sampling_frequency_impl(
+        142 => wire__crate__api__uac2_api__uac2_get_fallback_info_impl(ptr, rust_vec_len, data_len),
+        143 => wire__crate__api__uac2_api__uac2_get_mute_impl(ptr, rust_vec_len, data_len),
+        144 => wire__crate__api__uac2_api__uac2_get_sampling_frequency_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        144 => wire__crate__api__uac2_api__uac2_get_volume_impl(ptr, rust_vec_len, data_len),
-        146 => wire__crate__api__uac2_api__uac2_is_available_impl(ptr, rust_vec_len, data_len),
-        147 => {
+        145 => wire__crate__api__uac2_api__uac2_get_volume_impl(ptr, rust_vec_len, data_len),
+        147 => wire__crate__api__uac2_api__uac2_is_available_impl(ptr, rust_vec_len, data_len),
+        148 => {
             wire__crate__api__uac2_api__uac2_is_usb_session_active_impl(ptr, rust_vec_len, data_len)
         }
-        148 => wire__crate__api__uac2_api__uac2_list_devices_impl(ptr, rust_vec_len, data_len),
+        149 => wire__crate__api__uac2_api__uac2_list_devices_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }

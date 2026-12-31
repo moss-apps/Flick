@@ -114,10 +114,7 @@ fn is_supported_audio_path(path: &Path) -> bool {
     )
 }
 
-fn extract_entries_bounded(
-    entries: &[FileScanEntry],
-    max_workers: u32,
-) -> Vec<AudioFileMetadata> {
+fn extract_entries_bounded(entries: &[FileScanEntry], max_workers: u32) -> Vec<AudioFileMetadata> {
     let workers = max_workers.clamp(1, 8) as usize;
     if workers <= 1 || entries.len() <= 1 {
         return entries
@@ -150,17 +147,13 @@ pub fn scan_root_dir(
     let (files_on_disk, walk_complete) =
         collect_scan_file_entries_with_status(&root_path, &scan_options);
     let total_files = files_on_disk.len() as u32;
-    let (to_process, mut deleted_paths, _) = classify_scan_work(
-        files_on_disk,
-        &known_files,
-        scan_options.force_full_rescan,
-    );
+    let (to_process, mut deleted_paths, _) =
+        classify_scan_work(files_on_disk, &known_files, scan_options.force_full_rescan);
     if !walk_complete {
         deleted_paths.clear();
     }
 
-    let new_or_modified =
-        extract_entries_bounded(&to_process, scan_options.max_workers);
+    let new_or_modified = extract_entries_bounded(&to_process, scan_options.max_workers);
 
     ScanResult {
         new_or_modified,
@@ -176,10 +169,8 @@ pub async fn scan_music_library(
     sink: StreamSink<ScanChunk>,
 ) -> anyhow::Result<()> {
     let aborted = std::cell::Cell::new(false);
-    let (files_on_disk, walk_complete) = collect_scan_file_entries_with_progress(
-        &root_path,
-        &scan_options,
-        |walked| {
+    let (files_on_disk, walk_complete) =
+        collect_scan_file_entries_with_progress(&root_path, &scan_options, |walked| {
             let ok = sink
                 .add(ScanChunk {
                     new_or_modified: Vec::new(),
@@ -194,8 +185,7 @@ pub async fn scan_music_library(
                 aborted.set(true);
             }
             ok
-        },
-    );
+        });
 
     // The stream was cancelled mid-walk (Dart stopped consuming); bail without
     // classifying or sending more chunks.
@@ -204,11 +194,8 @@ pub async fn scan_music_library(
     }
 
     let total_files = files_on_disk.len() as u32;
-    let (to_process, mut deleted_paths, _) = classify_scan_work(
-        files_on_disk,
-        &known_files,
-        scan_options.force_full_rescan,
-    );
+    let (to_process, mut deleted_paths, _) =
+        classify_scan_work(files_on_disk, &known_files, scan_options.force_full_rescan);
     if !walk_complete {
         // A partially readable tree is not authoritative: never report
         // deletions that might just be hidden behind a walk/stat error.
@@ -231,8 +218,7 @@ pub async fn scan_music_library(
     .map_err(|err| anyhow::anyhow!(err.to_string()))?;
 
     for chunk in to_process.chunks(SCAN_BATCH_SIZE) {
-        let new_or_modified =
-            extract_entries_bounded(chunk, scan_options.max_workers);
+        let new_or_modified = extract_entries_bounded(chunk, scan_options.max_workers);
 
         files_processed += chunk.len() as u32;
 
@@ -282,11 +268,8 @@ pub fn check_deleted_paths(
     if !walk_complete {
         return Vec::new();
     }
-    let (_, deleted_paths, _) = classify_scan_work(
-        files_on_disk,
-        &known_files,
-        scan_options.force_full_rescan,
-    );
+    let (_, deleted_paths, _) =
+        classify_scan_work(files_on_disk, &known_files, scan_options.force_full_rescan);
     deleted_paths
 }
 
@@ -616,12 +599,9 @@ fn collect_playlist_file_entries(
     root_path: &str,
     scan_options: &ScanOptions,
 ) -> Vec<FileScanEntry> {
-    collect_file_entries(
-        root_path,
-        scan_options,
-        is_supported_playlist_path,
-        |_| true,
-    )
+    collect_file_entries(root_path, scan_options, is_supported_playlist_path, |_| {
+        true
+    })
     .0
 }
 
@@ -743,9 +723,9 @@ fn classify_scan_work(
     for file in files_on_disk {
         let path = file.path.clone();
         let needs_processing = force_full_rescan
-            || known_files
-                .get(&path)
-                .map_or(true, |known_timestamp| *known_timestamp != file.last_modified);
+            || known_files.get(&path).map_or(true, |known_timestamp| {
+                *known_timestamp != file.last_modified
+            });
 
         found_paths.insert(path);
 
@@ -767,9 +747,7 @@ fn classify_scan_work(
 /// Returns None for anything that isn't a finite float.
 fn parse_rg_db(value: Option<&str>) -> Option<f64> {
     let raw = value?.trim();
-    let id3 = raw.strip_suffix("dB").or_else(|| {
-        raw.strip_suffix(" dB")
-    });
+    let id3 = raw.strip_suffix("dB").or_else(|| raw.strip_suffix(" dB"));
     let number = id3.map(str::trim).unwrap_or(raw);
     number.parse::<f64>().ok().filter(|v| v.is_finite())
 }
@@ -848,8 +826,13 @@ fn extract_lofty_metadata(
     let properties = tagged_file.properties();
     let duration_ms = properties.duration().as_millis().min(u128::from(u64::MAX)) as u64;
     let (rg_track_gain, rg_track_peak, rg_album_gain, rg_album_peak) = lofty_replaygains(tag);
-    let artists = artist_values(tag.into_iter().flat_map(|t| t.get_strings(ItemKey::TrackArtist)));
-    let artist = artist_credit(&artists, || tag.and_then(|t| t.artist().map(|s| s.to_string())));
+    let artists = artist_values(
+        tag.into_iter()
+            .flat_map(|t| t.get_strings(ItemKey::TrackArtist)),
+    );
+    let artist = artist_credit(&artists, || {
+        tag.and_then(|t| t.artist().map(|s| s.to_string()))
+    });
 
     Some(AudioFileMetadata {
         path: entry.path.clone(),
@@ -1027,8 +1010,7 @@ fn extract_dsf_metadata(
     let tag = dsf.id3_tag().as_ref();
     let artists = artist_values(tag.and_then(|t| t.artists()).into_iter().flatten());
     let artist = artist_credit(&artists, || tag.and_then(|t| t.artist().map(str::to_owned)));
-    let (rg_track_gain, rg_track_peak, rg_album_gain, rg_album_peak) =
-        id3_replaygains(tag);
+    let (rg_track_gain, rg_track_peak, rg_album_gain, rg_album_peak) = id3_replaygains(tag);
     Some(AudioFileMetadata {
         path: entry.path.clone(),
         title: tag.and_then(|t| t.title().map(|s| s.to_string())),
@@ -1112,8 +1094,7 @@ fn extract_dff_metadata(
     };
     let artists = artist_values(tag.and_then(|t| t.artists()).into_iter().flatten());
     let artist = artist_credit(&artists, || tag.and_then(|t| t.artist().map(str::to_owned)));
-    let (rg_track_gain, rg_track_peak, rg_album_gain, rg_album_peak) =
-        id3_replaygains(tag);
+    let (rg_track_gain, rg_track_peak, rg_album_gain, rg_album_peak) = id3_replaygains(tag);
     Some(AudioFileMetadata {
         path: entry.path.clone(),
         title: tag.and_then(|t| t.title().map(|s| s.to_string())),
@@ -1235,7 +1216,10 @@ mod tests {
         assert_eq!(tagged.disc_number, Some(2));
         assert_eq!(tagged.disc_total, Some(3));
         assert_eq!(tagged.artists, ["Tyler, The Creator", "Kali Uchis"]);
-        assert_eq!(tagged.artist.as_deref(), Some("Tyler, The Creator, Kali Uchis"));
+        assert_eq!(
+            tagged.artist.as_deref(),
+            Some("Tyler, The Creator, Kali Uchis")
+        );
     }
 
     #[test]
@@ -1409,8 +1393,8 @@ mod tests {
         let path = dir.path().join("track.dff");
         write_bytes(&path, &build_dst_dff_bytes());
 
-        let meta = extract_file_metadata(path.to_string_lossy().to_string())
-            .expect("DST DFF metadata");
+        let meta =
+            extract_file_metadata(path.to_string_lossy().to_string()).expect("DST DFF metadata");
         assert_eq!(meta.sample_rate, Some(2_822_400));
         assert_eq!(meta.duration_ms, Some(13));
         assert_eq!(meta.bit_depth, Some(1));
@@ -1595,13 +1579,9 @@ mod tests {
             max_workers: 2,
         };
         let mut known = HashMap::new();
-        known.insert(
-            root.join("missing.mp3").to_string_lossy().to_string(),
-            123,
-        );
+        known.insert(root.join("missing.mp3").to_string_lossy().to_string(), 123);
 
-        let (entries, complete) =
-            collect_scan_file_entries_with_status(&root_string, &options);
+        let (entries, complete) = collect_scan_file_entries_with_status(&root_string, &options);
         assert!(entries.is_empty());
         assert!(!complete);
         let result = scan_root_dir(root_string.clone(), known.clone(), options.clone());

@@ -17,7 +17,11 @@ const BLOCK_SIZE: usize = 1024 * 1024; // 1 MiB
 fn http_agent(authenticated: bool) -> &'static ureq::Agent {
     static PUBLIC: std::sync::OnceLock<ureq::Agent> = std::sync::OnceLock::new();
     static AUTHENTICATED: std::sync::OnceLock<ureq::Agent> = std::sync::OnceLock::new();
-    let agent = if authenticated { &AUTHENTICATED } else { &PUBLIC };
+    let agent = if authenticated {
+        &AUTHENTICATED
+    } else {
+        &PUBLIC
+    };
     agent.get_or_init(|| {
         ureq::AgentBuilder::new()
             .timeout_connect(Duration::from_secs(10))
@@ -118,21 +122,31 @@ impl HttpMediaSource {
             .header("Content-Range")
             .ok_or_else(|| io::Error::other("HTTP 206 response missing Content-Range"))?
             .to_string();
-        let content_length = resp.header("Content-Length").and_then(|s| s.parse::<u64>().ok());
+        let content_length = resp
+            .header("Content-Length")
+            .and_then(|s| s.parse::<u64>().ok());
         let (range_start, range_end, total) = parse_content_range(&content_range)
             .ok_or_else(|| io::Error::other("HTTP 206 response has invalid Content-Range"))?;
         if range_start != self.pos || range_end < range_start || range_end >= total {
-            return Err(io::Error::other("HTTP 206 response has unexpected Content-Range"));
+            return Err(io::Error::other(
+                "HTTP 206 response has unexpected Content-Range",
+            ));
         }
         let expected = range_end - range_start + 1;
         if expected == 0 || expected > BLOCK_SIZE as u64 {
-            return Err(io::Error::other("HTTP 206 response exceeds range block bound"));
+            return Err(io::Error::other(
+                "HTTP 206 response exceeds range block bound",
+            ));
         }
         if content_length.is_some_and(|length| length != expected) {
-            return Err(io::Error::other("HTTP Content-Length disagrees with Content-Range"));
+            return Err(io::Error::other(
+                "HTTP Content-Length disagrees with Content-Range",
+            ));
         }
         if self.len.is_some_and(|known| known != total) {
-            return Err(io::Error::other("HTTP resource length changed while reading"));
+            return Err(io::Error::other(
+                "HTTP resource length changed while reading",
+            ));
         }
 
         self.buf_start = range_start;
@@ -141,9 +155,7 @@ impl HttpMediaSource {
         // Hard cap the allocation even if a malicious or broken server keeps
         // sending past the declared range. Read one extra byte to detect it.
         let limit = expected.saturating_add(1);
-        resp.into_reader()
-            .take(limit)
-            .read_to_end(&mut self.buf)?;
+        resp.into_reader().take(limit).read_to_end(&mut self.buf)?;
         if self.buf.len() as u64 != expected {
             self.buf.clear();
             return Err(io::Error::new(
@@ -393,7 +405,10 @@ mod tests {
             let error = source.read(&mut [0; 16]).unwrap_err();
             response.join().unwrap();
             assert_eq!(error.to_string(), "HTTP GET failed (status 302)");
-            assert_eq!(target.accept().unwrap_err().kind(), io::ErrorKind::WouldBlock);
+            assert_eq!(
+                target.accept().unwrap_err().kind(),
+                io::ErrorKind::WouldBlock
+            );
         }
     }
 }

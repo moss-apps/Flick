@@ -43,7 +43,15 @@ struct Biquad {
 
 impl Biquad {
     fn new(b: [f64; 3], a: [f64; 2]) -> Self {
-        Self { b0: b[0], b1: b[1], b2: b[2], a1: a[0], a2: a[1], z1: 0.0, z2: 0.0 }
+        Self {
+            b0: b[0],
+            b1: b[1],
+            b2: b[2],
+            a1: a[0],
+            a2: a[1],
+            z1: 0.0,
+            z2: 0.0,
+        }
     }
 
     #[inline]
@@ -74,7 +82,11 @@ fn integrated_loudness(block_msqs: &[f64]) -> Option<f64> {
         return None;
     }
     let abs_gate = 10f64.powf((-70.0 + 0.691) / 10.0);
-    let gated: Vec<f64> = block_msqs.iter().filter(|&&m| m > abs_gate).copied().collect();
+    let gated: Vec<f64> = block_msqs
+        .iter()
+        .filter(|&&m| m > abs_gate)
+        .copied()
+        .collect();
     if gated.is_empty() {
         return None;
     }
@@ -326,7 +338,11 @@ pub fn analyze_audio_file(path: String, peak_buckets: u32) -> Option<AudioAnalys
         Some(dr_vals[..top].iter().sum::<f64>() / top as f64)
     };
 
-    let true_peak_db = if tp > 0.0 { Some(20.0 * tp.log10()) } else { None };
+    let true_peak_db = if tp > 0.0 {
+        Some(20.0 * tp.log10())
+    } else {
+        None
+    };
     let lufs = integrated_loudness(&block_msqs);
     let lra = loudness_range(&block_msqs);
 
