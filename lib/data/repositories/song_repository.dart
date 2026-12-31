@@ -850,6 +850,38 @@ class SongRepository {
     });
   }
 
+  /// Compare-and-set artwork pointer update. Automatic background resolution
+  /// must not overwrite a manual selection made after it started.
+  Future<bool> updateAlbumArtPathIfUnchanged(
+    String filePath, {
+    required String? expectedPath,
+    required String? albumArtPath,
+  }) async {
+    return _isar.writeTxn(() async {
+      final existing = await _isar.songEntitys
+          .filter()
+          .filePathEqualTo(filePath)
+          .findFirst();
+      if (existing == null || existing.albumArtPath != expectedPath) {
+        return false;
+      }
+      if (existing.albumArtPath == albumArtPath) {
+        return true;
+      }
+      existing.albumArtPath = albumArtPath;
+      await _isar.songEntitys.put(existing);
+      return true;
+    });
+  }
+
+  Future<String?> getAlbumArtPath(String filePath) async {
+    final existing = await _isar.songEntitys
+        .filter()
+        .filePathEqualTo(filePath)
+        .findFirst();
+    return existing?.albumArtPath;
+  }
+
   Future<void> updateAlbumArtPaths(
     Iterable<String> filePaths,
     String? albumArtPath,
