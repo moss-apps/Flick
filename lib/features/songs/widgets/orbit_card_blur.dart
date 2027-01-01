@@ -16,7 +16,7 @@ class OrbitCardBlur extends StatefulWidget {
 class _OrbitCardBlurState extends State<OrbitCardBlur> {
   String? _resolvedPath;
   int _request = 0;
-  bool _deferred = false;
+  ArtworkResolverHandle? _deferredHandle;
 
   @override
   void initState() {
@@ -30,8 +30,18 @@ class _OrbitCardBlurState extends State<OrbitCardBlur> {
     if (oldWidget.imagePath != widget.imagePath ||
         oldWidget.audioSourcePath != widget.audioSourcePath) {
       _request++;
+      _deferredHandle?.cancel();
+      _deferredHandle = null;
       _loadArtwork();
     }
+  }
+
+  @override
+  void dispose() {
+    _request++;
+    _deferredHandle?.cancel();
+    _deferredHandle = null;
+    super.dispose();
   }
 
   void _loadArtwork() {
@@ -59,13 +69,10 @@ class _OrbitCardBlurState extends State<OrbitCardBlur> {
       if (resolved == null) {
         if (audioSourcePath == null || audioSourcePath.isEmpty) return;
         if (artworkExtractionPaused) {
-          if (!_deferred) {
-            _deferred = true;
-            enqueueArtworkResolver(() {
-              _deferred = false;
-              if (mounted) _resolveArtwork();
-            });
-          }
+          _deferredHandle ??= enqueueArtworkResolver(() {
+            _deferredHandle = null;
+            if (mounted) _resolveArtwork();
+          });
           return;
         }
         resolved = await OrbitCardBlurArtwork.resolvePath(
