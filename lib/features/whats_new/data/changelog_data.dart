@@ -50,7 +50,7 @@ const List<ChangelogEntry> kChangelogEntries = [
       ChangelogSection(
         title: 'Highlights',
         bullets: [
-          'A top-loading CD player, per-orientation adaptive player layouts, a reworked library scanner with automatic music discovery and resumable progress, selective source-aware browsing, offline downloads and scheduled sync for network libraries, multi-artist support, per-DAC Direct USB output modes, DST-compressed DSDIFF and DSD1024/2048 playback, clearer audio-path reporting, expanded lyrics with karaoke word effects, offline Listening Lab experiments and Flick Insights, offline album-art search, battery and performance improvements, Japanese draft localization, and Flick Nightly builds.',
+          'A top-loading CD player, per-orientation adaptive player layouts, a reworked library scanner with automatic music discovery and resumable progress, selective source-aware browsing, offline downloads and scheduled sync for network libraries, multi-artist support, per-DAC Direct USB output modes with volume-only and DSP diagnostics, DST-compressed DSDIFF and DSD1024/2048 playback, clearer audio-path reporting, OPRA and Squiglink AutoEQ sources with on-device PEQ fitting, artwork embedding in audio files, expanded lyrics with karaoke word effects, offline Listening Lab experiments and Flick Insights, offline album-art search with smoother artwork loading, battery and performance improvements, Japanese draft localization, and Flick Nightly builds.',
         ],
       ),
       ChangelogSection(
@@ -81,6 +81,7 @@ const List<ChangelogEntry> kChangelogEntries = [
           '**Track and disc changes** — track changes on the same disc keep it seated, while album or disc changes run the exchange animation. Carousel swipes are guarded against double exchanges, rapid skips settle cleanly, reduced-motion users get a static seated disc, and the old vinyl preference migrates automatically.',
           '**Renamed throughout** — vinyl is now called CD across the player, settings, and translations, and the disc long-press still opens lyrics.',
           '**Spectrogram inspector** — full-screen spectrogram views log frequency and time with All/L/R channel selection and a draggable crosshair showing time, frequency, and dBFS, plus explanations of how it is measured and what it cannot prove.',
+          '**Independent CD motion** — CD player motion now works independently of the animated album-art setting; unavailable motion-art actions are hidden and the menu accent stays in sync while the hero is hidden.',
         ],
       ),
       ChangelogSection(
@@ -95,6 +96,7 @@ const List<ChangelogEntry> kChangelogEntries = [
           '**Subsonic/Navidrome sync** — album titles and artists come from server album metadata (`name`/`artist`), fixing libraries where every track appeared in one unknown album, with song-tag fallback when album metadata is missing.',
           '**Local playback source checks** — playing a local song probes the actual source and tries raw path, persisted MediaStore URI, fresh MediaStore lookup by exact DATA path, and SAF document under the folder grant, carrying the working URI forward. Missing access or files show an actionable snackbar with a settings shortcut.',
           '**Duplicate cleaner & restored folders** — duplicate keys preserve Unicode combining marks, and missing folder records after a backup restore are recreated when their folders are selected again.',
+          '**Artists source selector** — the library source selector now sits in the Artists section header and sizes itself to its label.',
         ],
       ),
       ChangelogSection(
@@ -129,11 +131,19 @@ const List<ChangelogEntry> kChangelogEntries = [
       ChangelogSection(
         title: 'Audio Path & Bit-Perfect',
         bullets: [
-          '**Your audio path** — HQ/SD quality caps are replaced by a plain-language card explaining the actual route for every playback path, showing file format and DSD rate, processing state (bypassed, resampling, DSD-to-PCM, fallback, or not reported), passed checks, and why verification is incomplete or unavailable.',
+          '**Your audio path** — HQ/SD quality caps are replaced by a plain-language card explaining the actual route for every playback path, showing file format and DSD rate, processing state (bypassed, resampling, DSD-to-PCM, volume-only, DSP-active, fallback, or not reported), passed checks, and why verification is incomplete or unavailable.',
           '**Honest verification evidence** — Direct USB checks cover configuration, format/clock lock, payload health, and transport continuity, and explicitly do not claim source-to-wire byte identity. Stream resampling is reported whenever the decoder or USB path converts rates, and carrier facts such as bit depth, channels, resampling, remixing, and unity gain are shown where known.',
           '**USB rate switching** — rate switching is constrained to formats the DAC supports, with adaptive fallback to decoder resampling when needed, and the audio info label distinguishes verified capabilities from incomplete checks.',
           '**ALAC WAV bit depth fix** — ALAC-to-WAV conversion reads source bit depth from the ALAC magic cookie and produces correctly aligned 16/24/32-bit WAV output; the cache manifest bumps to version 2 and legacy entries are reconverted.',
           '**EQ off by default** — fresh installs start with the equalizer and DSP chain bypassed. Presets and AutoEq still enable processing when applied, and saved settings are preserved across updates.',
+          '**Volume-only and DSP states** — Direct USB volume-only and DSP-active modes explain why Bit Perfect is unavailable. Diagnostics show the selected mode, effective PCM path (`passthrough`, `volume_only`, or `dsp`), and verification blockers; Bit Perfect checks and locks require passthrough with no DSP, resampler, or volume-only stage.',
+        ],
+      ),
+      ChangelogSection(
+        title: 'AutoEQ & Equalizer',
+        bullets: [
+          '**OPRA presets** — online AutoEQ search now includes OPRA (Open Profiles for Revealing Audio) hand-tuned presets, cached with ETag/expiry and validated strictly, plus a reviewed offline oratory1990 bundle. Graphic/octave-band pseudo-PEQ entries and unsupported or out-of-range values are rejected rather than clamped, with OPRA attribution and CC BY-SA 4.0 license details in the sheet and license screen.',
+          '**Squiglink on-device fitting** — an opt-in Squiglink source browses public measurement phone books and downloads raw left/right curves only when selected. Flick averages and normalizes channels, then fits a deterministic parametric EQ preset on-device (up to 10 bands) against a flat or imported target curve, showing band count, residual RMS, and preamp. Saved presets keep creator, source, license, measurement, and target provenance; no raw measurement curves are bundled.',
         ],
       ),
       ChangelogSection(
@@ -170,6 +180,8 @@ const List<ChangelogEntry> kChangelogEntries = [
           '**Bound artwork decoding** — artwork decodes at the smallest size that covers its display rectangle with supersampling, a scaled orbit focus, and bounded peek preloads. Album art is stored untouched in a versioned content-addressed cache, and legacy lossy covers upgrade lazily.',
           '**Album art search rework** — results stream in and can be cancelled, cache immediately, and refresh per provider while keeping the previous image on failure. Results rank exact, edition, and broader matches using song title, track artist, and year, and auto-select only exact matches; editable queries, tapped-cover retention, and inline save progress and errors speed up the flow.',
           '**Provider reliability** — MusicBrainz requests are serialized with per-host 429/503 cooldowns, Deezer escaping and errors are handled, and artwork replacement writes a unique filename atomically with rollback and unreferenced-file cleanup. Video-edition completeness is treated as unknown, and the contributors card spans the full width.',
+          '**Embed artwork in files** — local FLAC and MP3 songs can embed a local JPEG/PNG after confirming ownership or permission. Flick replaces only the front cover, preserves other tags, pictures, and audio data, verifies the write, and restores the original file on failure; embedding affects only that song, and online artwork remains non-embeddable.',
+          '**Smoother artwork & safe updates** — recent artwork validations are cached, deferred resolver handles are cancellable and drain gradually, and sharp Orbit covers are preloaded. Managed artwork cache files are fallback-only, and compare-and-set artwork updates stop stale background writes from overwriting a manual selection.',
         ],
       ),
       ChangelogSection(
@@ -213,6 +225,9 @@ const List<ChangelogEntry> kChangelogEntries = [
           'Added centralized audio output routing, per-DAC Direct USB mode persistence, pinned PCM sample-rate handling, the vendored Oboe Android 17 LE Audio patch, and expanded diagnostics; documented fidelity rules in `docs/audio/playback-fidelity.md`.',
           'Added the Rust Listening Lab backend with BS.1770 loudness matching, guided transforms, sample-accurate switching, ABX state machine, and Opus encoder wrapper; added the bounded artwork decoder, content-addressed artwork cache, streaming album-art search, and karaoke word layout.',
           'Added the CD-01 choreography, spectrogram inspector, portrait aperture geometry, adaptive layout metrics and sizing migrations, player layout profiles, orbit interpolation, TV Listening receiver service and relay tool, Battery Saver bridge, Android playback source probe channel, nightly workflow/update routing, R8/ProGuard rules, ABI-aware release parsing, the guarded `tool/install_release.sh` installer, Rust thin LTO, the vendored Lucide subset, and APK size/performance tooling.',
+          'Added OPRA online provider with ETag/expiry cache and reviewed offline oratory1990 bundle, opt-in Squiglink phone-book/raw-curve fetching with TTL cache, pure-Dart deterministic PEQ fitter, and provenance-aware presets; documented sources in `docs/AUTOEQ_ONLINE_SOURCES.md`.',
+          'Added artwork embedding with verification/rollback, bounded artwork validation caching, gated resolver draining, compare-and-set artwork updates, and content URI size/last-modified fingerprint support.',
+          'Added `tool/prepare_release.py` and `tool/verify_release.py` for release staging, artifact verification, checksum separation, readiness reporting, and private R8/native symbol archival, with tests and ABI-aware updater regression coverage.',
         ],
       ),
     ],
