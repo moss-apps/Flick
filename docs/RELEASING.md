@@ -22,11 +22,11 @@ time:
 
 - the proprietary `android/app/libs/discord_partner_sdk.aar` (gitignored), and
 - a valid positive `discord.application.id` in `android/local.properties` or
-  passed with `-Pdiscord.application.id=...`.
+  passed with `--android-project-arg=discord.application.id=...`.
 
 If either is missing, the build still succeeds without Discord support and
 prints a warning when an ID is set without the AAR. Use
-`-Pdiscord.application.id=0` for local/disabled builds. See
+`--android-project-arg=discord.application.id=0` for local/disabled builds. See
 [`DISCORD_RICH_PRESENCE.md`](DISCORD_RICH_PRESENCE.md) for setup and
 troubleshooting.
 
@@ -45,6 +45,109 @@ signature and package/version compatibility, then installs only with
 `adb install -r`. For `canary` it expects package `com.mossapps.flick.canary`
 (and requires `android/canary-key.properties` for the release build). It never uninstalls, refuses downgrades, and preserves a copy
 of the failed APK plus diagnostics under `build/install-diagnostics/`.
+
+## Automated release preparation
+
+Run the release orchestrator from the repository root:
+
+```bash
+python3 tool/prepare_release.py
+```
+
+It reads the version/build number from `pubspec.yaml`, runs preflight and host
+checks, builds the GitHub `full` APKs and the Play AAB sequentially, verifies
+every artifact, writes checksums and draft release notes, and archives private
+symbols/mappings. It never uploads, creates or moves tags, modifies the rolling
+`canary` release, or installs anything on a device.
+
+Useful subsets:
+
+```bash
+python3 tool/prepare_release.py --preflight   # environment checks only
+python3 tool/prepare_release.py --github-only # GitHub APK build only
+python3 tool/prepare_release.py --play-only   # Play AAB build only
+python3 tool/prepare_release.py --full-matrix # include validation builds
+python3 tool/prepare_release.py --allow-dirty # local-only dirty tree override
+```
+
+`--preflight` cannot be combined with `--github-only`/`--play-only`.
+`--allow-dirty` marks a build as local-only; it never makes a dirty tree
+publishable. Official preparation blocks on a dirty tree, a missing or invalid
+release key, missing Discord SDK/application ID, missing Android SDK/NDK/build
+tools/host commands, insufficient free space, a non-increasing versionCode, or
+failed host checks. A tag that points at another commit is reported as a
+failure in the readiness report (and makes the command exit non-zero) rather
+than being silently rewritten. Release-notes completeness is reported for
+review. Partial channel builds and skipped validation builds remain incomplete
+manual gates.
+
+Staging layout under `build/releases/<version>/`:
+
+```text
+github/flick_<version>-official-arm64-v8a.apk
+github/flick_<version>-official-full-universal.apk
+github/SHA256SUMS              # public: only the two GitHub APKs
+play/flick_<version>-official-play.aab
+reports/build-manifest.json
+reports/verification.json
+reports/checksums.sha256       # private: GitHub APKs + Play AAB
+reports/release-summary.md
+reports/logs/
+notes/github-release.md
+notes/play-release.txt
+validation/...                 # with --full-matrix
+```
+
+`reports/release-summary.md` lists every automated PASS/FAIL row plus manual
+gates, and always ends with `Publish status: NOT READY TO PUBLISH`.
+`reports/build-manifest.json` records the source commit, exact build commands,
+artifact checksums/metadata, signing certificates, and archive location; do not
+publish it. Publishing is still manual:
+
+- **GitHub Releases:** upload the two files in `github/` plus
+  `github/SHA256SUMS` to the pre-release tag. Never upload the Play AAB,
+  validation artifacts, symbols, or mappings.
+- **Google Play:** upload only `play/flick_<version>-official-play.aab` with
+  the version code from `pubspec.yaml`. Do not resubmit All Files Access.
+- **Flick Nightly:** leave the rolling `canary` release and its workflow alone.
+
+Re-run verification without rebuilding:
+
+```bash
+python3 tool/verify_release.py build/releases/<version>/
+python3 tool/verify_release.py build/releases/<version>/ --format json
+```
+
+`tool/verify_release.py` checks package/version, release signature and expected
+certificate, exact ABI set, Rust engine and Flutter/Discord libraries, 16 KB ELF
+alignment, manifest distribution permissions, ZIP integrity,
+updater-compatible filenames, and public/private checksum coverage. It needs
+Android build-tools (`aapt2`, `apksigner`), Java (`jarsigner`, `keytool`), and
+`bundletool` (set `BUNDLETOOL_JAR` or `BUNDLETOOL`, or use a local `.dotnet`
+Android SDK pack containing `tools/bundletool.jar`).
+
+With `--full-matrix`, the orchestrator also builds Play arm64/universal
+validation APKs, a canary arm64 validation APK, and a full arm64 APK with
+Discord disabled, all under `validation/`. These builds are for validation and
+must never be uploaded.
+
+### Private archive
+
+The orchestrator writes private symbols and mappings to
+`~/flick-release-artifacts/<version>/<commit>/` (change the base directory with
+`--artifacts-dir`):
+
+```text
+mapping/<flavor>Release-mapping.txt
+symbols/<abi>/librust_lib_flick_player.so
+symbols/native-debug-symbols/<flavor>Release.zip
+builds/...
+build-manifest.json
+```
+
+Archive from the exact commit and build that produced the artifacts; do not mix
+builds. Keep this directory private and backed up, and never commit map files
+or unstripped native libraries.
 
 ## Google Play
 
@@ -252,9 +355,14 @@ deliberately does **not** set `strip`. Android's packaging step strips the
 libraries placed in the APK; keep the unstripped build outputs so native crash
 stacks can be symbolized:
 
+`tool/prepare_release.py` archives these files automatically under
+`~/flick-release-artifacts/<version>/<commit>/`. The equivalent manual steps
+are:
+
 ```bash
 VERSION=<version>
-ARTIFACTS="$HOME/flick-release-artifacts/$VERSION/symbols"
+COMMIT=$(git rev-parse --short HEAD)
+ARTIFACTS="$HOME/flick-release-artifacts/$VERSION/$COMMIT/symbols"
 mkdir -p "$ARTIFACTS"
 
 # Rust target triple -> APK ABI directory
@@ -288,7 +396,8 @@ mapping per flavor:
 
 ```bash
 VERSION=<version>
-ARTIFACTS="$HOME/flick-release-artifacts/$VERSION"
+COMMIT=$(git rev-parse --short HEAD)
+ARTIFACTS="$HOME/flick-release-artifacts/$VERSION/$COMMIT"
 mkdir -p "$ARTIFACTS/mapping"
 cp build/app/outputs/mapping/fullRelease/mapping.txt \
   "$ARTIFACTS/mapping/fullRelease-mapping.txt"
@@ -326,17 +435,19 @@ Build matrix:
 ```bash
 flutter build apk --release --flavor full --target-platform android-arm64
 flutter build apk --release --flavor full \
-  --target-platform android,android-arm64,android-x64
+  --target-platform android-arm,android-arm64,android-x64
 flutter build apk --release --flavor play --target-platform android-arm64
 flutter build apk --release --flavor play \
-  --target-platform android,android-arm64,android-x64
+  --target-platform android-arm,android-arm64,android-x64
 flutter build appbundle --release --flavor play
 flutter build apk --release --flavor canary --target-platform android-arm64
 ```
 
-Also build at least one release with Discord disabled
-(`-Pdiscord.application.id=0`) when changing packaging, R8 rules, or
-dependencies to confirm the stub path still links and runs.
+Prefer `python3 tool/prepare_release.py --full-matrix` to run this matrix
+sequentially and verify each artifact. Also build at least one release with
+Discord disabled (`--android-project-arg=discord.application.id=0`) when
+changing packaging, R8 rules, or dependencies to confirm the stub path still
+links and runs.
 
 Release smoke gates (device tests are required before publishing a release
 that changes R8 rules, plugins, or native bridges):
