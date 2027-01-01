@@ -210,4 +210,124 @@ void main() {
       expect(third, isNull);
     });
   });
+
+  group('recent artwork validation', () {
+    late Directory tempDir;
+    late Uint8List largePng;
+
+    setUpAll(() {
+      largePng = _largeArtworkPng();
+    });
+
+    setUp(() async {
+      tempDir = await Directory.systemTemp.createTemp(
+        'flick_artwork_validation_',
+      );
+      AlbumArtService.instance.debugArtworkDirectoryOverride = tempDir;
+    });
+
+    tearDown(() async {
+      AlbumArtService.instance.debugArtworkDirectoryOverride = null;
+      if (await tempDir.exists()) {
+        await tempDir.delete(recursive: true);
+      }
+    });
+
+    test(
+      'reuses a recent validation only until explicitly invalidated',
+      () async {
+        final musicDir = Directory('${tempDir.path}/music');
+        await musicDir.create();
+        final audio = File('${musicDir.path}/track.flac');
+        await audio.writeAsBytes([0, 1, 2, 3]);
+        final cover = File('${musicDir.path}/cover.jpg');
+        await cover.writeAsBytes(largePng);
+
+        final first = await AlbumArtService.instance.resolveArtworkPath(
+          audioSourcePath: audio.path,
+        );
+        expect(first, isNotNull);
+        // The widget's next resolve carries the persisted pointer, so warm the
+        // index with the same existingPath it will use.
+        expect(
+          await AlbumArtService.instance.resolveArtworkPath(
+            existingPath: first,
+            audioSourcePath: audio.path,
+          ),
+          first,
+        );
+        expect(
+          AlbumArtService.instance.peekRecentlyResolvedPath(audio.path),
+          first,
+        );
+
+        final secondBytes = Uint8List.fromList(
+          img.encodePng(img.Image(width: 2, height: 2)),
+        );
+        await cover.writeAsBytes(secondBytes);
+
+        final cached = await AlbumArtService.instance.resolveArtworkPath(
+          existingPath: first,
+          audioSourcePath: audio.path,
+          useValidationCache: true,
+        );
+        expect(
+          cached,
+          first,
+          reason: 'display paths must not stat the source every build',
+        );
+
+        AlbumArtService.instance.invalidateRecentArtworkValidation(audio.path);
+        expect(
+          AlbumArtService.instance.peekRecentlyResolvedPath(audio.path),
+          isNull,
+        );
+
+        final refreshed = await AlbumArtService.instance.resolveArtworkPath(
+          existingPath: first,
+          audioSourcePath: audio.path,
+          useValidationCache: true,
+        );
+        expect(refreshed, isNotNull);
+        expect(refreshed, isNot(first));
+        expect(await File(refreshed!).readAsBytes(), secondBytes);
+      },
+    );
+
+    test(
+      'a different existing pointer bypasses the recent validation',
+      () async {
+        final musicDir = Directory('${tempDir.path}/music2');
+        await musicDir.create();
+        final audio = File('${musicDir.path}/track.flac');
+        await audio.writeAsBytes([0, 1, 2, 3]);
+        final cover = File('${musicDir.path}/cover.jpg');
+        await cover.writeAsBytes(largePng);
+
+        final first = await AlbumArtService.instance.resolveArtworkPath(
+          audioSourcePath: audio.path,
+        );
+        expect(first, isNotNull);
+        expect(
+          await AlbumArtService.instance.resolveArtworkPath(
+            existingPath: first,
+            audioSourcePath: audio.path,
+          ),
+          first,
+        );
+        final secondBytes = Uint8List.fromList(
+          img.encodePng(img.Image(width: 2, height: 2)),
+        );
+        await cover.writeAsBytes(secondBytes);
+
+        final resolved = await AlbumArtService.instance.resolveArtworkPath(
+          audioSourcePath: audio.path,
+          useValidationCache: true,
+        );
+        expect(resolved, isNotNull);
+        expect(resolved, isNot(first));
+        expect(await File(resolved!).readAsBytes(), secondBytes);
+      },
+    );
+  });
 }
