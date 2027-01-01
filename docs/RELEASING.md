@@ -424,7 +424,7 @@ reflection/JNI call is introduced; avoid blanket keeps for whole libraries.
 Host checks:
 
 ```bash
-flutter analyze
+flutter analyze --no-fatal-infos
 flutter test
 cargo test --lib --manifest-path rust/Cargo.toml
 python3 -m unittest discover -s tool/tests

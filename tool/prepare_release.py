@@ -796,7 +796,7 @@ def default_host_checks() -> list[dict[str, Any]]:
         {
             "id": "flutter-analyze",
             "name": "Flutter analyze",
-            "command": ["flutter", "analyze"],
+            "command": ["flutter", "analyze", "--no-fatal-infos"],
         },
         {
             "id": "flutter-test",

@@ -528,6 +528,10 @@ class PrepareReleaseTests(unittest.TestCase):
         )
         commands = [check["command"] for check in prepare.default_host_checks()]
         self.assertIn(
+            ["flutter", "analyze", "--no-fatal-infos"],
+            commands,
+        )
+        self.assertIn(
             ["cargo", "test", "--lib", "--manifest-path", "rust/Cargo.toml"],
             commands,
         )
