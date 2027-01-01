@@ -6,9 +6,29 @@ import 'package:flutter/widgets.dart';
 // preload service) can hold the pause without one's release clobbering
 // the other. Flush deferred resolvers only when the count actually hits 0.
 int _artworkExtractionPauses = 0;
-final List<VoidCallback> _pendingArtworkResolvers = <VoidCallback>[];
+final List<ArtworkResolverHandle> _pendingArtworkResolvers = [];
+bool _drainScheduled = false;
+
+/// Release deferred extraction in small groups so a long fling does not
+/// produce a single burst of filesystem/tag work when scrolling stops.
+const int _maxResolversPerDrainTick = 2;
+const Duration _drainInterval = Duration(milliseconds: 16);
 
 bool get artworkExtractionPaused => _artworkExtractionPauses > 0;
+
+/// Cancels a resolver that is still waiting for the artwork gate to reopen.
+class ArtworkResolverHandle {
+  ArtworkResolverHandle._(this._callback);
+
+  final VoidCallback _callback;
+  bool _cancelled = false;
+
+  bool get isCancelled => _cancelled;
+
+  void cancel() {
+    _cancelled = true;
+  }
+}
 
 void pauseArtworkExtraction(bool paused) {
   if (paused) {
@@ -16,17 +36,44 @@ void pauseArtworkExtraction(bool paused) {
     return;
   }
   if (_artworkExtractionPauses > 0) _artworkExtractionPauses--;
-  if (_artworkExtractionPauses == 0) {
-    final resolvers = List<VoidCallback>.of(_pendingArtworkResolvers);
-    _pendingArtworkResolvers.clear();
-    for (final r in resolvers) {
-      r();
-    }
+  if (_artworkExtractionPauses == 0 && _pendingArtworkResolvers.isNotEmpty) {
+    _scheduleDrain();
   }
 }
 
-void enqueueArtworkResolver(VoidCallback cb) {
-  _pendingArtworkResolvers.add(cb);
+ArtworkResolverHandle enqueueArtworkResolver(VoidCallback cb) {
+  final handle = ArtworkResolverHandle._(cb);
+  _pendingArtworkResolvers.add(handle);
+  if (!artworkExtractionPaused) _scheduleDrain();
+  return handle;
+}
+
+void _scheduleDrain() {
+  if (_drainScheduled || _pendingArtworkResolvers.isEmpty) return;
+  if (artworkExtractionPaused) return;
+  _drainScheduled = true;
+  Timer(_drainInterval, _drainPending);
+}
+
+void _drainPending() {
+  _drainScheduled = false;
+  if (artworkExtractionPaused) return;
+
+  var processed = 0;
+  while (_pendingArtworkResolvers.isNotEmpty &&
+      processed < _maxResolversPerDrainTick) {
+    final resolver = _pendingArtworkResolvers.removeAt(0);
+    if (resolver._cancelled) continue;
+    processed++;
+    try {
+      resolver._callback();
+    } catch (_) {
+      // One unavailable cover must not stall the rest of the queue.
+    }
+    if (artworkExtractionPaused) return;
+  }
+
+  if (_pendingArtworkResolvers.isNotEmpty) _scheduleDrain();
 }
 
 /// Mix this onto a screen's [State] and route its [ScrollNotification]s to

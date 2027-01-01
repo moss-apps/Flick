@@ -54,6 +54,14 @@ class AlbumArtService {
   final Map<String, Future<String?>> _inFlightArtistResolutions = {};
   final Map<String, Future<String>> _inFlightCacheWrites = {};
 
+  // Recently validated artwork paths for display callers (image widgets and
+  // Orbit lookahead). Metadata-only index; decoded images stay in Flutter's
+  // ImageCache. This avoids re-running source fingerprint checks during a
+  // burst of mounts while scrolling, and is invalidated after resets/changes.
+  static const int _recentValidationMaxEntries = 512;
+  static const Duration _recentValidationTtl = Duration(seconds: 60);
+  final Map<String, _RecentArtworkValidation> _recentValidations = {};
+
   // Legacy cache path -> upgraded path. Lets tiles that still hold the old DB
   // pointer resolve instantly instead of re-extracting the same cover.
   final Map<String, String> _upgradedLegacyPaths = {};
@@ -193,9 +201,21 @@ class AlbumArtService {
     required String audioSourcePath,
     ExtractionPriority priority = ExtractionPriority.interactive,
     ExtractionCancellationToken? token,
+    bool useValidationCache = false,
   }) async {
     if (audioSourcePath.isEmpty) {
       return null;
+    }
+
+    if (useValidationCache) {
+      final recent = _recentValidations[audioSourcePath];
+      if (recent != null &&
+          recent.existingPath == existingPath &&
+          DateTime.now().difference(recent.validatedAt) <=
+              _recentValidationTtl) {
+        return recent.path;
+      }
+      _recentValidations.remove(audioSourcePath);
     }
 
     final existingUsable = await _isUsableImagePath(existingPath);
@@ -210,7 +230,10 @@ class AlbumArtService {
     var knownStale = false;
     if (existingUsable && !needsUpgrade && existingPath != null) {
       final fresh = await _isCacheEntryFresh(existingPath, audioSourcePath);
-      if (fresh == true) return existingPath;
+      if (fresh == true) {
+        _rememberRecentValidation(audioSourcePath, existingPath, existingPath);
+        return existingPath;
+      }
       // A known-stale source (cover removed or file changed) clears a pointer
       // that no longer resolves. A null result means the source could not be
       // inspected (unmounted card, unavailable provider); keep the last
@@ -222,7 +245,10 @@ class AlbumArtService {
       final upgradeKey = '$existingPath\u0000$audioSourcePath';
       final upgraded = _upgradedLegacyPaths[upgradeKey];
       if (upgraded != null) {
-        if (await _isUsableImagePath(upgraded)) return upgraded;
+        if (await _isUsableImagePath(upgraded)) {
+          _rememberRecentValidation(audioSourcePath, existingPath, upgraded);
+          return upgraded;
+        }
         _upgradedLegacyPaths.remove(upgradeKey);
       }
       final failedAt = _failedLegacyUpgrades[upgradeKey];
@@ -277,9 +303,49 @@ class AlbumArtService {
     });
 
     try {
-      return await future;
+      final resolved = await future;
+      if (resolved == null) {
+        _recentValidations.remove(audioSourcePath);
+      } else {
+        _rememberRecentValidation(audioSourcePath, existingPath, resolved);
+      }
+      return resolved;
     } finally {
       _inFlightResolutions.remove(audioSourcePath);
+    }
+  }
+
+  /// Last validated local artwork path for [audioSourcePath], if recent.
+  /// Display code can use this while expensive revalidation is paused.
+  String? peekRecentlyResolvedPath(String audioSourcePath) {
+    final recent = _recentValidations[audioSourcePath];
+    if (recent == null) return null;
+    if (DateTime.now().difference(recent.validatedAt) > _recentValidationTtl) {
+      _recentValidations.remove(audioSourcePath);
+      return null;
+    }
+    return recent.path;
+  }
+
+  /// Drop a cached validation result after a decode failure, reset, or explicit
+  /// artwork replacement so the next resolution re-checks the source.
+  void invalidateRecentArtworkValidation(String audioSourcePath) {
+    _recentValidations.remove(audioSourcePath);
+  }
+
+  void _rememberRecentValidation(
+    String audioSourcePath,
+    String? existingPath,
+    String path,
+  ) {
+    _recentValidations.remove(audioSourcePath);
+    _recentValidations[audioSourcePath] = _RecentArtworkValidation(
+      existingPath: existingPath,
+      path: path,
+      validatedAt: DateTime.now(),
+    );
+    while (_recentValidations.length > _recentValidationMaxEntries) {
+      _recentValidations.remove(_recentValidations.keys.first);
     }
   }
 
@@ -432,6 +498,7 @@ class AlbumArtService {
   Future<void> clearCache() async {
     _upgradedLegacyPaths.clear();
     _failedLegacyUpgrades.clear();
+    _recentValidations.clear();
     final dir = await _ensureArtworkDir();
     try {
       await for (final entity in dir.list(followLinks: false)) {
@@ -871,6 +938,7 @@ class AlbumArtService {
   /// reset re-reads a replaced `cover.jpg`. SAF rows are not cached here, so
   /// this only matters for filesystem paths.
   void evictFolderCoverCache(String audioSourcePath) {
+    _recentValidations.remove(audioSourcePath);
     if (audioSourcePath.startsWith('content://')) return;
     _folderCoverCache.remove(File(_plainPathOf(audioSourcePath)).parent.path);
   }
@@ -1015,4 +1083,16 @@ class _FolderCoverEntry {
 
   final String fingerprint;
   final Uint8List? bytes;
+}
+
+class _RecentArtworkValidation {
+  const _RecentArtworkValidation({
+    required this.existingPath,
+    required this.path,
+    required this.validatedAt,
+  });
+
+  final String? existingPath;
+  final String path;
+  final DateTime validatedAt;
 }
