@@ -16,11 +16,7 @@ impl DopPacker {
 
     /// `needs_bit_reverse` covers sources stored LSB-first (DSF): the DoP
     /// wire is MSB-first, so bytes must be reversed before packing.
-    pub fn with_bit_reverse(
-        dsd_rate: DsdRate,
-        channels: usize,
-        needs_bit_reverse: bool,
-    ) -> Self {
+    pub fn with_bit_reverse(dsd_rate: DsdRate, channels: usize, needs_bit_reverse: bool) -> Self {
         let dsd_bytes_per_ch = dsd_rate.dsd_bytes_per_channel_per_dop_frame();
         Self {
             dsd_rate,
@@ -66,7 +62,10 @@ impl DopPacker {
         let mut byte_index = 0;
         if !self.pending.is_empty() && bytes_per_channel > 0 {
             for ch in 0..self.channels {
-                let base = channel_offsets.get(ch).copied().unwrap_or(ch * bytes_per_channel);
+                let base = channel_offsets
+                    .get(ch)
+                    .copied()
+                    .unwrap_or(ch * bytes_per_channel);
                 let pair = [self.pending[ch], dsd_bytes[base]];
                 output.push(convert(self.build_dop_word(&pair, 0)));
             }
@@ -91,7 +90,10 @@ impl DopPacker {
         }
         if byte_index < bytes_per_channel {
             for ch in 0..self.channels {
-                let base = channel_offsets.get(ch).copied().unwrap_or(ch * bytes_per_channel);
+                let base = channel_offsets
+                    .get(ch)
+                    .copied()
+                    .unwrap_or(ch * bytes_per_channel);
                 self.pending.push(dsd_bytes[base + byte_index]);
             }
         }
@@ -155,9 +157,15 @@ impl DopPacker {
         if self.pending.is_empty() {
             return;
         }
-        let silence = if self.needs_bit_reverse { 0x69u8.reverse_bits() } else { 0x69 };
+        let silence = if self.needs_bit_reverse {
+            0x69u8.reverse_bits()
+        } else {
+            0x69
+        };
         for ch in 0..self.channels {
-            output.push(f32::from_bits(self.build_dop_word(&[self.pending[ch], silence], 0)));
+            output.push(f32::from_bits(
+                self.build_dop_word(&[self.pending[ch], silence], 0),
+            ));
         }
         self.pending.clear();
         self.advance_marker();
@@ -187,10 +195,16 @@ mod tests {
         packer.pack_to_f32(&[0x12, 0x34], &[0, 1], &mut output);
         assert!(output.is_empty());
         packer.pack_to_f32(&[0x56, 0x78], &[0, 1], &mut output);
-        assert_eq!(output.iter().map(|s| s.to_bits()).collect::<Vec<_>>(), [0x05125600, 0x05347800]);
+        assert_eq!(
+            output.iter().map(|s| s.to_bits()).collect::<Vec<_>>(),
+            [0x05125600, 0x05347800]
+        );
         packer.pack_to_f32(&[0xab, 0xcd], &[0, 1], &mut output);
         packer.flush_to_f32(&mut output);
-        assert_eq!(output.iter().map(|s| s.to_bits()).collect::<Vec<_>>(), [0xfaab6900, 0xfacd6900]);
+        assert_eq!(
+            output.iter().map(|s| s.to_bits()).collect::<Vec<_>>(),
+            [0xfaab6900, 0xfacd6900]
+        );
     }
 
     #[test]
@@ -198,8 +212,10 @@ mod tests {
         let mut phase = false;
         let mut first = [f32::from_bits(0xfa123400); 6];
         frame_dop_f32(&mut first, 2, &mut phase);
-        assert_eq!(first.iter().map(|s| s.to_bits()).collect::<Vec<_>>(),
-            [0x05123400, 0x05123400, 0xfa123400, 0xfa123400, 0x05123400, 0x05123400]);
+        assert_eq!(
+            first.iter().map(|s| s.to_bits()).collect::<Vec<_>>(),
+            [0x05123400, 0x05123400, 0xfa123400, 0xfa123400, 0x05123400, 0x05123400]
+        );
         let mut second = [f32::from_bits(0x05696900); 2];
         frame_dop_f32(&mut second, 2, &mut phase);
         assert_eq!(second[0].to_bits(), 0xfa696900);

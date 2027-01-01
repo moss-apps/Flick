@@ -1844,7 +1844,7 @@ class PlayerService {
   bool get _isGaplessActive =>
       _usingRustBackend &&
       gaplessPlaybackEnabledNotifier.value &&
-      !isBitPerfectModeEnabled &&
+      !isBitPerfectProcessingLocked &&
       loopModeNotifier.value != LoopMode.one;
 
   bool get _isCrossfadeActive =>
@@ -1856,7 +1856,7 @@ class PlayerService {
   bool get _shouldQueueNextTrack =>
       _usingRustBackend &&
       !_usbIdleSuspended &&
-      !isBitPerfectModeEnabled &&
+      !isBitPerfectProcessingLocked &&
       (_isGaplessActive || _isCrossfadeActive);
 
   void _notifyQueueChanged() {
@@ -2235,13 +2235,10 @@ class PlayerService {
       currentSongNotifier.value?.isDsd == true;
 
   void _updateBitPerfectProcessingLocked() {
+    final mode = currentEngineType;
     final locked =
-        switch (currentEngineType) {
-          AudioEngineType.usbDacExperimental => true,
-          AudioEngineType.dapInternalHighRes =>
-            _uac2Service.isDapBitPerfectEnabledSync,
-          _ => false,
-        } ||
+        _isBitPerfectModeEnabledFor(mode) ||
+        _isVolumeOnlyModeEnabledFor(mode) ||
         Uac2PreferencesService.is432HzTuningEnabledSync;
     if (bitPerfectProcessingLockedNotifier.value != locked) {
       bitPerfectProcessingLockedNotifier.value = locked;
@@ -4353,6 +4350,27 @@ class PlayerService {
       directUsbState?['verification_reasons'] ??
           directUsbState?['verificationReasons'],
     );
+    final directUsbSelectedPcmMode = _stringValue(
+      directUsbState?['selected_pcm_mode'] ??
+          directUsbState?['selectedPcmMode'],
+    );
+    final directUsbEffectivePcmPath = _stringValue(
+      directUsbState?['effective_pcm_path'] ??
+          directUsbState?['effectivePcmPath'],
+    );
+    final directUsbRawBlockers =
+        directUsbState?['verification_blockers'] ??
+        directUsbState?['verificationBlockers'];
+    final directUsbProcessingBlockers = directUsbRawBlockers is List
+        ? directUsbRawBlockers
+              .map(
+                (entry) => entry is Map
+                    ? _stringValue(entry['message'] ?? entry['code'])
+                    : _stringValue(entry),
+              )
+              .whereType<String>()
+              .toList(growable: false)
+        : const <String>[];
     final directUsbSourceToWireIdentity = _stringValue(
       directUsbState?['source_to_wire_identity'] ??
           directUsbState?['sourceToWireIdentity'],
@@ -4468,11 +4486,18 @@ class PlayerService {
                   (requestedOutputSampleRate != null &&
                       reportedOutputSampleRate != null &&
                       requestedOutputSampleRate != reportedOutputSampleRate));
+    final directUsbVolumeOnlySelected =
+        isDirectUsbPath &&
+        !usbBitPerfectSelected &&
+        (directUsbSelectedPcmMode == 'volume_only' ||
+            _uac2Service.isVolumeOnlyEnabledSync);
     final dspActive =
         directUsbActive &&
         !rawDsdOutput &&
+        !directUsbVolumeOnlySelected &&
         (directUsbDspActive ??
-            (!usbBitPerfectSelected && !directUsbBitPerfectVerified));
+            (directUsbSelectedPcmMode == 'dsp' ||
+                (!usbBitPerfectSelected && !directUsbBitPerfectVerified)));
     // Passthrough is only truthful when no conversion step is active. The
     // engine-side flag describes its own requested/opened rates and cannot see
     // a decoder resample performed before the engine boundary.
@@ -4516,6 +4541,8 @@ class PlayerService {
         ? managedFormatStrategy
         : usbBitPerfectSelected
         ? 'Bit-perfect'
+        : directUsbVolumeOnlySelected
+        ? 'Volume only'
         : switch (usbFormatPlan?.strategy) {
             DirectUsbOutputStrategy.matchSource => 'Match source',
             DirectUsbOutputStrategy.highestQuality => 'Highest quality',
@@ -4943,6 +4970,9 @@ class PlayerService {
       formatFallbackReason: formatFallbackReason,
       outputFormatPinned: outputFormatPinned,
       dspActive: dspActive,
+      directUsbSelectedMode: directUsbSelectedPcmMode,
+      effectivePcmPath: directUsbEffectivePcmPath,
+      processingBlockers: directUsbProcessingBlockers,
     );
     unawaited(_reconcileVolumeForTier(_determineCurrentTier()));
 
@@ -6798,6 +6828,22 @@ class PlayerService {
         _usbDsdWireForSong(activeSong, playbackMode: playbackMode);
     final bitPerfect = _isBitPerfectModeEnabledFor(playbackMode);
     final volumeOnly = _isVolumeOnlyModeEnabledFor(playbackMode);
+    final restricted =
+        bitPerfect ||
+        volumeOnly ||
+        Uac2PreferencesService.is432HzTuningEnabledSync;
+
+    // Bit-perfect and Volume-only both bypass optional DSP including
+    // ReplayGain. Clear the engine's effective gain before requesting
+    // passthrough so a stale ReplayGain flag cannot keep the DSP path active.
+    if (bitPerfect || volumeOnly) {
+      try {
+        await _rustAudioService.setReplayGain(0.0);
+        await _rustAudioService.setReplayGainDefault(0.0);
+      } catch (e) {
+        _debugLog('[RG] reset to unity failed: $e');
+      }
+    }
 
     _debugLog(
       '[crossfade] policy: engine=${playbackMode.logLabel}, '
@@ -6858,7 +6904,8 @@ class PlayerService {
       await applyVolumePolicy(passthroughActive: !convertedUsbDsd);
       await _rustAudioService.setPlaybackSpeed(1.0);
       await _rustAudioService.setPitchShiftSemitones(0.0);
-    } else if (playbackMode == AudioEngineType.usbDacExperimental) {
+    } else if (playbackMode == AudioEngineType.usbDacExperimental &&
+        volumeOnly) {
       await applyVolumePolicy(passthroughActive: false);
       await _rustAudioService.setPlaybackSpeed(1.0);
       await _rustAudioService.setPitchShiftSemitones(0.0);
@@ -6867,12 +6914,29 @@ class PlayerService {
         durationSecs: _rustAudioService.crossfadeDurationNotifier.value,
       );
     } else {
-      await _rustAudioService.setVolume(
-        _isDucked
-            ? attenuateSoftwareVolume(_currentVolume, _duckVolumeScale)
-            : _currentVolume,
-      );
+      if (playbackMode == AudioEngineType.usbDacExperimental) {
+        await applyVolumePolicy(passthroughActive: false);
+      } else {
+        await _rustAudioService.setVolume(
+          _isDucked
+              ? attenuateSoftwareVolume(_currentVolume, _duckVolumeScale)
+              : _currentVolume,
+        );
+      }
       await _rustAudioService.setPlaybackSpeed(playbackSpeedNotifier.value);
+      await _rustAudioService.setPitchShiftSemitones(
+        restricted ? 0.0 : pitchSemitonesNotifier.value,
+      );
+      if (!restricted && activeSong != null) {
+        try {
+          await _refreshReplayGainForSong(activeSong, pushSpawnDefault: true);
+          await _rustAudioService.setReplayGain(
+            _effectiveReplayGainDb(_replayGainState.gainDb),
+          );
+        } catch (e) {
+          _debugLog('[RG] DSP restore failed: $e');
+        }
+      }
       // Crossfade is suppressed whenever DSP processing is locked out — this
       // includes 432 Hz tuning, where the crossfade mix bypasses speed
       // resampling and would emit audio at the wrong pitch. Repeat One also
@@ -6880,7 +6944,7 @@ class PlayerService {
       // same track is supposed to restart.
       final crossfadeOn =
           loopModeNotifier.value != LoopMode.one &&
-          !isBitPerfectProcessingLocked &&
+          !restricted &&
           _rustAudioService.crossfadeEnabledNotifier.value;
       await _rustAudioService.setCrossfade(
         enabled: crossfadeOn,
@@ -6888,7 +6952,7 @@ class PlayerService {
       );
     }
 
-    if (!isBitPerfectProcessingLocked) {
+    if (!restricted) {
       final curveIndex = await _appPreferencesService.getCrossfadeCurveIndex();
       final curves = <rust_audio.CrossfadeCurveType>[
         rust_audio.CrossfadeCurveType.equalPower,
@@ -6907,11 +6971,9 @@ class PlayerService {
     // just_audio equivalent; it is suppressed whenever DSP is locked out
     // (bit-perfect passthrough, 432 Hz tuning).
     final crossfeedLevel = await _appPreferencesService.getCrossfeedLevel();
-    await _rustAudioService.setCrossfeed(
-      isBitPerfectProcessingLocked ? 0 : crossfeedLevel,
-    );
+    await _rustAudioService.setCrossfeed(restricted ? 0 : crossfeedLevel);
     await _rustAudioService.setPitchShiftSemitones(
-      pitchSemitonesNotifier.value,
+      restricted ? 0.0 : pitchSemitonesNotifier.value,
     );
     _updatePriorityAnchor();
   }
@@ -9597,12 +9659,23 @@ class PlayerService {
     final preampDb = await _appPreferencesService.getReplayGainPreampDb();
     final preventClipping = await _appPreferencesService
         .getReplayGainPreventClipping();
-    return computeReplayGainDbForSong(
-      song,
-      mode: mode,
-      preampDb: preampDb,
-      preventClipping: preventClipping,
+    return _effectiveReplayGainDb(
+      computeReplayGainDbForSong(
+        song,
+        mode: mode,
+        preampDb: preampDb,
+        preventClipping: preventClipping,
+      ),
     );
+  }
+
+  /// ReplayGain is optional processing. Bit Perfect and Volume only require
+  /// source gain to stay at unity; saved preferences remain available to DSP.
+  double _effectiveReplayGainDb(double gainDb) {
+    final bypassed =
+        _isBitPerfectModeEnabledFor(currentEngineType) ||
+        _isVolumeOnlyModeEnabledFor(currentEngineType);
+    return bypassed ? 0.0 : gainDb;
   }
 
   /// Recompute [_replayGainState] from persisted settings for [song]. When
@@ -9635,7 +9708,9 @@ class PlayerService {
         _usingRustBackend &&
         _rustAudioService.isInitialized) {
       try {
-        await _rustAudioService.setReplayGainDefault(_replayGainState.gainDb);
+        await _rustAudioService.setReplayGainDefault(
+          _effectiveReplayGainDb(_replayGainState.gainDb),
+        );
       } catch (e) {
         _debugLog('[RG] default push to engine failed: $e');
       }
@@ -9671,7 +9746,9 @@ class PlayerService {
     if (_usingRustBackend && _rustAudioService.isInitialized) {
       try {
         // Live update: the running source must change with the settings too.
-        await _rustAudioService.setReplayGain(_replayGainState.gainDb);
+        await _rustAudioService.setReplayGain(
+          _effectiveReplayGainDb(_replayGainState.gainDb),
+        );
       } catch (e) {
         _debugLog('[RG] live push to engine failed: $e');
       }

@@ -221,6 +221,26 @@ class UiCustomizationSettingsScreen extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: AppConstants.spacingLg),
+          SettingsSectionHeader(
+            l10n.englishForFilipino.artwork,
+            sectionId: 'artwork',
+          ),
+          SettingsCard(
+            children: [
+              ToggleSetting(
+                icon: LucideIcons.sparkles,
+                title: l10n.englishForFilipino.animatedAlbumArt,
+                subtitle: l10n.appleMusicMotionArtOnAlbums,
+                value: appPreferences.animatedAlbumArt,
+                onChanged: (value) {
+                  ref
+                      .read(appPreferencesProvider.notifier)
+                      .setAnimatedAlbumArt(value);
+                },
+              ),
+            ],
+          ),
+          const SizedBox(height: AppConstants.spacingLg),
           SettingsSectionHeader(l10n.englishForFilipino.detailScreens, sectionId: 'detailScreens'),
           SettingsCard(
             children: [
@@ -245,19 +265,6 @@ class UiCustomizationSettingsScreen extends ConsumerWidget {
                   ref
                       .read(appPreferencesProvider.notifier)
                       .setShowMoreArtists(value);
-                },
-              ),
-              const SettingsDivider(),
-              ToggleSetting(
-                icon: LucideIcons.sparkles,
-                title: l10n.englishForFilipino.animatedAlbumArt,
-                subtitle:
-                    l10n.appleMusicMotionArtOnAlbums,
-                value: appPreferences.animatedAlbumArt,
-                onChanged: (value) {
-                  ref
-                      .read(appPreferencesProvider.notifier)
-                      .setAnimatedAlbumArt(value);
                 },
               ),
               const SettingsDivider(),

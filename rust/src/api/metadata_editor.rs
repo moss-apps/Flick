@@ -1,11 +1,14 @@
 use dsf_meta::DsfFile;
 use lofty::config::{ParseOptions, WriteOptions};
-use lofty::file::AudioFile;
+use lofty::file::{AudioFile, FileType};
+use lofty::picture::{MimeType, Picture, PictureType};
 use lofty::prelude::*;
 use lofty::probe::Probe;
 use lofty::tag::items::Timestamp;
 use serde::{Deserialize, Serialize};
+use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TagWriteResult {
@@ -77,7 +80,10 @@ pub fn read_tags_from_bytes(
         album: tag.and_then(|t| t.album().map(|s| s.to_string())),
         album_artist: tag.and_then(|t| t.get_string(ItemKey::AlbumArtist).map(|s| s.to_string())),
         genre: tag.and_then(|t| t.genre().map(|s| s.to_string())),
-        year: tag.and_then(|t| t.date()).map(|d| d.year as u32).filter(|y| *y > 0),
+        year: tag
+            .and_then(|t| t.date())
+            .map(|d| d.year as u32)
+            .filter(|y| *y > 0),
         track_number: tag.and_then(|t| t.track()),
         disc_number: tag.and_then(|t| t.disk()),
         sample_rate: properties.sample_rate(),
@@ -259,12 +265,358 @@ pub fn write_tags_to_temp(
     // lofty's save_to_path opens the destination read+write WITHOUT create, so
     // the file must already exist. Stage a byte-for-byte copy of the original
     // and rewrite its tags in place.
-    std::fs::copy(&path, &temp_path)
-        .map_err(|e| format!("Failed to stage temp copy: {e}"))?;
+    std::fs::copy(&path, &temp_path).map_err(|e| format!("Failed to stage temp copy: {e}"))?;
 
     tagged_file
         .save_to_path(&temp_path, WriteOptions::default())
         .map_err(|e| format!("Failed to save tags to temp file: {e}"))?;
+
+    Ok(TagWriteResult {
+        success: true,
+        error: None,
+        temp_path: Some(temp_path.to_string_lossy().to_string()),
+    })
+}
+
+const MAX_EMBEDDED_ARTWORK_BYTES: usize = 20 * 1024 * 1024;
+const MAX_EMBEDDED_ARTWORK_DIMENSION: u32 = 16_384;
+static EMBED_TEMP_COUNTER: AtomicU64 = AtomicU64::new(0);
+
+fn embed_failure(message: impl Into<String>) -> Result<TagWriteResult, String> {
+    Ok(TagWriteResult {
+        success: false,
+        error: Some(message.into()),
+        temp_path: None,
+    })
+}
+
+fn png_dimensions(bytes: &[u8]) -> Result<(u32, u32), String> {
+    if bytes.len() < 24 || &bytes[..8] != b"\x89PNG\r\n\x1a\n" || &bytes[12..16] != b"IHDR" {
+        return Err("Invalid PNG image".into());
+    }
+    let width = u32::from_be_bytes(bytes[16..20].try_into().unwrap());
+    let height = u32::from_be_bytes(bytes[20..24].try_into().unwrap());
+    Ok((width, height))
+}
+
+fn jpeg_dimensions(bytes: &[u8]) -> Result<(u32, u32), String> {
+    if bytes.len() < 4 || bytes[0] != 0xff || bytes[1] != 0xd8 {
+        return Err("Invalid JPEG image".into());
+    }
+    let mut offset = 2usize;
+    while offset + 4 <= bytes.len() {
+        if bytes[offset] != 0xff {
+            offset += 1;
+            continue;
+        }
+        while offset < bytes.len() && bytes[offset] == 0xff {
+            offset += 1;
+        }
+        if offset >= bytes.len() {
+            break;
+        }
+        let marker = bytes[offset];
+        offset += 1;
+        if marker == 0xd9 || marker == 0xda {
+            break;
+        }
+        if marker == 0x01 || (0xd0..=0xd7).contains(&marker) {
+            continue;
+        }
+        if offset + 2 > bytes.len() {
+            break;
+        }
+        let length = u16::from_be_bytes([bytes[offset], bytes[offset + 1]]) as usize;
+        if length < 2 || offset + length > bytes.len() {
+            break;
+        }
+        let is_sof = matches!(
+            marker,
+            0xc0 | 0xc1
+                | 0xc2
+                | 0xc3
+                | 0xc5
+                | 0xc6
+                | 0xc7
+                | 0xc9
+                | 0xca
+                | 0xcb
+                | 0xcd
+                | 0xce
+                | 0xcf
+        );
+        if is_sof {
+            if length < 7 {
+                break;
+            }
+            let height = u16::from_be_bytes([bytes[offset + 3], bytes[offset + 4]]) as u32;
+            let width = u16::from_be_bytes([bytes[offset + 5], bytes[offset + 6]]) as u32;
+            return Ok((width, height));
+        }
+        offset += length;
+    }
+    Err("JPEG dimensions could not be read".into())
+}
+
+fn validate_cover_image(bytes: &[u8]) -> Result<MimeType, String> {
+    if bytes.is_empty() || bytes.len() > MAX_EMBEDDED_ARTWORK_BYTES {
+        return Err("Cover image is empty or too large".into());
+    }
+    let (mime, (width, height)) = if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
+        (MimeType::Png, png_dimensions(bytes)?)
+    } else if bytes.starts_with(&[0xff, 0xd8]) {
+        (MimeType::Jpeg, jpeg_dimensions(bytes)?)
+    } else {
+        return Err("Only JPEG and PNG cover images are supported".into());
+    };
+    if width == 0
+        || height == 0
+        || width > MAX_EMBEDDED_ARTWORK_DIMENSION
+        || height > MAX_EMBEDDED_ARTWORK_DIMENSION
+    {
+        return Err("Cover image dimensions are invalid or too large".into());
+    }
+    Ok(mime)
+}
+
+fn hash_reader_range<R: Read>(reader: &mut R, length: u64) -> Result<u64, String> {
+    use std::hash::Hasher;
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    let mut remaining = length;
+    let mut buffer = [0u8; 64 * 1024];
+    while remaining > 0 {
+        let to_read = remaining.min(buffer.len() as u64) as usize;
+        let read = reader
+            .read(&mut buffer[..to_read])
+            .map_err(|e| format!("Failed to read audio data: {e}"))?;
+        if read == 0 {
+            return Err("Unexpected end of audio data".into());
+        }
+        hasher.write(&buffer[..read]);
+        remaining -= read as u64;
+    }
+    Ok(hasher.finish())
+}
+
+/// Hashes the encoded audio payload, excluding the metadata region rewritten by
+/// lofty. This verifies embedding never re-encodes or truncates the audio.
+fn audio_payload_hash(path: &Path, file_type: FileType) -> Result<u64, String> {
+    let mut file = std::fs::File::open(path).map_err(|e| format!("Failed to open audio: {e}"))?;
+    let length = file.metadata().map_err(|e| e.to_string())?.len();
+    match file_type {
+        FileType::Flac => {
+            let mut header = [0u8; 4];
+            file.read_exact(&mut header).map_err(|e| e.to_string())?;
+            if &header != b"fLaC" {
+                return Err("Invalid FLAC header".into());
+            }
+            loop {
+                let mut block = [0u8; 4];
+                file.read_exact(&mut block)
+                    .map_err(|e| format!("Invalid FLAC metadata: {e}"))?;
+                let is_last = block[0] & 0x80 != 0;
+                let size = ((block[1] as u32) << 16) | ((block[2] as u32) << 8) | block[3] as u32;
+                let next = file.stream_position().map_err(|e| e.to_string())? + size as u64;
+                if next > length {
+                    return Err("Invalid FLAC metadata length".into());
+                }
+                file.seek(SeekFrom::Start(next))
+                    .map_err(|e| e.to_string())?;
+                if is_last {
+                    break;
+                }
+            }
+            let audio_start = file.stream_position().map_err(|e| e.to_string())?;
+            hash_reader_range(&mut file, length - audio_start)
+        }
+        FileType::Mpeg => {
+            let mut start = 0u64;
+            let mut header = [0u8; 10];
+            if length >= 10 {
+                file.read_exact(&mut header).map_err(|e| e.to_string())?;
+                if &header[..3] == b"ID3" {
+                    if header[3] == 0xff
+                        || header[4] == 0xff
+                        || header[5] & 0x1f == 0x1f
+                        || header[6..10].iter().any(|b| b & 0x80 != 0)
+                    {
+                        return Err("Invalid ID3v2 header".into());
+                    }
+                    let size = ((header[6] as u64) << 21)
+                        | ((header[7] as u64) << 14)
+                        | ((header[8] as u64) << 7)
+                        | header[9] as u64;
+                    let footer = if header[5] & 0x10 != 0 { 10 } else { 0 };
+                    start = 10 + size + footer;
+                    if start > length {
+                        return Err("Invalid ID3v2 size".into());
+                    }
+                }
+            }
+            file.seek(SeekFrom::Start(start))
+                .map_err(|e| e.to_string())?;
+            hash_reader_range(&mut file, length - start)
+        }
+        _ => Err("Only FLAC and MP3 files support artwork embedding".into()),
+    }
+}
+
+fn embed_tag_snapshot(
+    tag: &lofty::tag::Tag,
+) -> (
+    Vec<(String, String)>,
+    Vec<(PictureType, Option<MimeType>, String, Vec<u8>)>,
+) {
+    let items = tag
+        .items()
+        .map(|item| (format!("{:?}", item.key()), format!("{:?}", item.value())))
+        .collect();
+    let pictures = tag
+        .pictures()
+        .iter()
+        .filter(|picture| picture.pic_type() != PictureType::CoverFront)
+        .map(|picture| {
+            (
+                picture.pic_type(),
+                picture.mime_type().cloned(),
+                picture.description().unwrap_or_default().to_string(),
+                picture.data().to_vec(),
+            )
+        })
+        .collect();
+    (items, pictures)
+}
+
+/// Replaces only the front cover in a FLAC or MP3 file, writing the result to a
+/// unique temporary copy. All other pictures, tags, and audio bytes are
+/// verified unchanged before returning success.
+pub fn embed_front_cover_to_temp(
+    path: String,
+    image_bytes: Vec<u8>,
+    temp_dir: String,
+) -> Result<TagWriteResult, String> {
+    let original_path = Path::new(&path);
+    let extension = original_path
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    if extension != "flac" && extension != "mp3" {
+        return embed_failure("Only FLAC and MP3 files support artwork embedding");
+    }
+    let mime = match validate_cover_image(&image_bytes) {
+        Ok(mime) => mime,
+        Err(message) => return embed_failure(message),
+    };
+
+    let parse_options = ParseOptions::new().read_cover_art(true);
+    let mut tagged_file = match Probe::open(&path) {
+        Ok(probe) => match probe.options(parse_options).guess_file_type() {
+            Ok(probe) => match probe.read() {
+                Ok(file) => file,
+                Err(e) => return embed_failure(format!("Failed to read audio file: {e}")),
+            },
+            Err(e) => return embed_failure(format!("Failed to identify audio file: {e}")),
+        },
+        Err(e) => return embed_failure(format!("Failed to open audio file: {e}")),
+    };
+    let file_type = tagged_file.file_type();
+    if !matches!(file_type, FileType::Flac | FileType::Mpeg) {
+        return embed_failure("Only FLAC and MP3 files support artwork embedding");
+    }
+    let original_audio_hash = audio_payload_hash(original_path, file_type)?;
+
+    if tagged_file.primary_tag().is_none() && tagged_file.first_tag().is_none() {
+        let tag_type = tagged_file.primary_tag_type();
+        tagged_file.insert_tag(lofty::tag::Tag::new(tag_type));
+    }
+    let tag = if tagged_file.primary_tag().is_none() {
+        tagged_file.first_tag_mut()
+    } else {
+        tagged_file.primary_tag_mut()
+    };
+    let tag = match tag {
+        Some(tag) => tag,
+        None => return embed_failure("No writable tag found in audio file"),
+    };
+    let (original_items, original_other_pictures) = embed_tag_snapshot(tag);
+
+    let new_front = Picture::unchecked(image_bytes.clone())
+        .pic_type(PictureType::CoverFront)
+        .mime_type(mime)
+        .build();
+    tag.remove_picture_type(PictureType::CoverFront);
+    tag.push_picture(new_front);
+
+    let file_name = original_path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or("artwork_embed");
+    let unique = EMBED_TEMP_COUNTER.fetch_add(1, Ordering::Relaxed);
+    let temp_path = Path::new(&temp_dir).join(format!(
+        "{}.embed.{}.{}.{}",
+        file_name,
+        std::process::id(),
+        unique,
+        extension
+    ));
+    if let Some(parent) = temp_path.parent() {
+        if let Err(e) = std::fs::create_dir_all(parent) {
+            return embed_failure(format!("Failed to create temp directory: {e}"));
+        }
+    }
+    if let Err(e) = std::fs::copy(original_path, &temp_path) {
+        return embed_failure(format!("Failed to stage temp copy: {e}"));
+    }
+
+    let cleanup = |message: String| -> Result<TagWriteResult, String> {
+        let _ = std::fs::remove_file(&temp_path);
+        embed_failure(message)
+    };
+
+    if let Err(e) = tagged_file.save_to_path(&temp_path, WriteOptions::default()) {
+        return cleanup(format!("Failed to save embedded cover: {e}"));
+    }
+    drop(tagged_file);
+
+    let verify_file = match Probe::open(&temp_path) {
+        Ok(probe) => match probe
+            .options(ParseOptions::new().read_cover_art(true))
+            .read()
+        {
+            Ok(file) => file,
+            Err(e) => return cleanup(format!("Failed to verify embedded cover: {e}")),
+        },
+        Err(e) => return cleanup(format!("Failed to reopen embedded cover temp: {e}")),
+    };
+    let verify_tag = match verify_file
+        .primary_tag()
+        .or_else(|| verify_file.first_tag())
+    {
+        Some(tag) => tag,
+        None => return cleanup("Embedded file lost its metadata tag".into()),
+    };
+    let front_ok = verify_tag
+        .get_picture_type(PictureType::CoverFront)
+        .map(|picture| picture.data() == image_bytes.as_slice())
+        .unwrap_or(false);
+    if !front_ok {
+        return cleanup("Embedded front cover did not verify".into());
+    }
+    let (verified_items, verified_other_pictures) = embed_tag_snapshot(verify_tag);
+    if verified_items != original_items {
+        return cleanup("Embedding would change other metadata tags".into());
+    }
+    if verified_other_pictures != original_other_pictures {
+        return cleanup("Embedding would change other embedded pictures".into());
+    }
+    let verified_audio_hash = match audio_payload_hash(&temp_path, file_type) {
+        Ok(hash) => hash,
+        Err(e) => return cleanup(e),
+    };
+    if verified_audio_hash != original_audio_hash {
+        return cleanup("Embedding would change the encoded audio data".into());
+    }
 
     Ok(TagWriteResult {
         success: true,
@@ -366,9 +718,7 @@ fn apply_tag_fields(
                 let synchronized = fields.lyrics_synchronized.unwrap_or(false);
                 let tag_type = t.tag_type();
                 if synchronized && tag_type == lofty::tag::TagType::Id3v2 {
-                    return Err(
-                        "ID3v2 cannot preserve synchronized lyric timestamps".to_string()
-                    );
+                    return Err("ID3v2 cannot preserve synchronized lyric timestamps".to_string());
                 }
                 // ID3v2 exposes a dedicated USLT frame rather than a generic
                 // lyrics key. Vorbis comments and MP4 store the LRC text as-is.
@@ -916,6 +1266,188 @@ mod tests {
         assert_eq!(tags.copyright.as_deref(), Some("2021 Dsd Label"));
         assert_eq!(tags.label.as_deref(), Some("Dsd Label"));
         assert_eq!(tags.comment.as_deref(), Some("Dsd note"));
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+    fn test_jpeg() -> Vec<u8> {
+        vec![
+            0xff, 0xd8, 0xff, 0xc0, 0x00, 0x11, 0x08, 0x00, 0x01, 0x00, 0x01, 0x03, 0x01, 0x22,
+            0x00, 0x02, 0x11, 0x01, 0x03, 0x11, 0x01, 0xff, 0xd9,
+        ]
+    }
+
+    fn test_png() -> Vec<u8> {
+        let mut bytes = b"\x89PNG\r\n\x1a\n".to_vec();
+        bytes.extend_from_slice(&13u32.to_be_bytes());
+        bytes.extend_from_slice(b"IHDR");
+        bytes.extend_from_slice(&1u32.to_be_bytes());
+        bytes.extend_from_slice(&1u32.to_be_bytes());
+        bytes.extend_from_slice(&[8, 2, 0, 0, 0]);
+        bytes
+    }
+
+    #[test]
+    fn embed_front_cover_preserves_flac_tags_pictures_and_audio() {
+        let dir = std::env::temp_dir().join(format!("flick_embed_flac_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("track.flac");
+        write_minimal_flac(&path, &["TITLE=Keep Me", "ARTIST=Keep Artist"]);
+        let mut with_audio = std::fs::read(&path).unwrap();
+        let audio_marker = b"FLAC_AUDIO_PAYLOAD_1234567890";
+        with_audio.extend_from_slice(audio_marker);
+        std::fs::write(&path, &with_audio).unwrap();
+
+        // Seed a previous front cover plus an unrelated back cover.
+        {
+            let mut file = Probe::open(&path)
+                .unwrap()
+                .options(ParseOptions::new().read_cover_art(true))
+                .read()
+                .unwrap();
+            let tag = file.primary_tag_mut().unwrap();
+            tag.push_picture(
+                Picture::unchecked(test_png())
+                    .pic_type(PictureType::CoverFront)
+                    .mime_type(MimeType::Png)
+                    .build(),
+            );
+            tag.push_picture(
+                Picture::unchecked(vec![1, 2, 3, 4])
+                    .pic_type(PictureType::CoverBack)
+                    .mime_type(MimeType::Png)
+                    .build(),
+            );
+            file.save_to_path(&path, WriteOptions::default()).unwrap();
+        }
+        let original = std::fs::read(&path).unwrap();
+
+        let result = embed_front_cover_to_temp(
+            path.to_string_lossy().to_string(),
+            test_jpeg(),
+            dir.to_string_lossy().to_string(),
+        )
+        .unwrap();
+        assert!(result.success, "embed failed: {:?}", result.error);
+        assert_eq!(std::fs::read(&path).unwrap(), original);
+        let temp = result.temp_path.unwrap();
+        let embedded = std::fs::read(&temp).unwrap();
+        assert!(embedded.ends_with(audio_marker));
+
+        let file = Probe::open(&temp)
+            .unwrap()
+            .options(ParseOptions::new().read_cover_art(true))
+            .read()
+            .unwrap();
+        let tag = file.primary_tag().unwrap();
+        assert_eq!(tag.title().as_deref(), Some("Keep Me"));
+        assert_eq!(tag.artist().as_deref(), Some("Keep Artist"));
+        assert_eq!(
+            tag.get_picture_type(PictureType::CoverFront)
+                .unwrap()
+                .data(),
+            test_jpeg().as_slice()
+        );
+        assert_eq!(
+            tag.get_picture_type(PictureType::CoverBack).unwrap().data(),
+            &[1, 2, 3, 4]
+        );
+        assert_eq!(tag.pictures().len(), 2);
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn embed_front_cover_preserves_mp3_tags_other_pictures_and_audio() {
+        use id3::TagLike;
+        let dir = std::env::temp_dir().join(format!("flick_embed_mp3_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("track.mp3");
+        let mut tag = id3::Tag::new();
+        tag.set_title("Mp3 Keep");
+        let mut bytes = Vec::new();
+        tag.write_to(&mut bytes, id3::Version::Id3v24).unwrap();
+        let mut frame = vec![0u8; 417];
+        frame[..4].copy_from_slice(&[0xff, 0xfb, 0x90, 0x64]);
+        for _ in 0..4 {
+            bytes.extend_from_slice(&frame);
+        }
+        std::fs::write(&path, bytes).unwrap();
+        {
+            let mut file = Probe::open(&path)
+                .unwrap()
+                .options(ParseOptions::new().read_cover_art(true))
+                .read()
+                .unwrap();
+            let tag = file.primary_tag_mut().unwrap();
+            tag.push_picture(
+                Picture::unchecked(vec![9, 8, 7])
+                    .pic_type(PictureType::CoverBack)
+                    .mime_type(MimeType::Png)
+                    .build(),
+            );
+            file.save_to_path(&path, WriteOptions::default()).unwrap();
+        }
+        let original = std::fs::read(&path).unwrap();
+        let result = embed_front_cover_to_temp(
+            path.to_string_lossy().to_string(),
+            test_png(),
+            dir.to_string_lossy().to_string(),
+        )
+        .unwrap();
+        assert!(result.success, "embed failed: {:?}", result.error);
+        assert_eq!(std::fs::read(&path).unwrap(), original);
+        let temp = result.temp_path.unwrap();
+        let embedded = std::fs::read(&temp).unwrap();
+        assert!(embedded
+            .windows(4)
+            .any(|w| w == &[0xff, 0xfb, 0x90, 0x64][..]));
+        let file = Probe::open(&temp)
+            .unwrap()
+            .options(ParseOptions::new().read_cover_art(true))
+            .read()
+            .unwrap();
+        let tag = file.primary_tag().unwrap();
+        assert_eq!(tag.title().as_deref(), Some("Mp3 Keep"));
+        assert_eq!(
+            tag.get_picture_type(PictureType::CoverFront)
+                .unwrap()
+                .data(),
+            test_png().as_slice()
+        );
+        assert_eq!(
+            tag.get_picture_type(PictureType::CoverBack).unwrap().data(),
+            &[9, 8, 7]
+        );
+        assert_eq!(tag.pictures().len(), 2);
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn embed_front_cover_rejects_invalid_image_and_unsupported_format() {
+        let dir = std::env::temp_dir().join(format!("flick_embed_invalid_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let flac = dir.join("track.flac");
+        write_minimal_flac(&flac, &["TITLE=Test"]);
+        let bad = embed_front_cover_to_temp(
+            flac.to_string_lossy().to_string(),
+            vec![1, 2, 3, 4],
+            dir.to_string_lossy().to_string(),
+        )
+        .unwrap();
+        assert!(!bad.success);
+        assert!(bad.temp_path.is_none());
+
+        let ogg = dir.join("track.ogg");
+        std::fs::write(&ogg, b"OggS").unwrap();
+        let unsupported = embed_front_cover_to_temp(
+            ogg.to_string_lossy().to_string(),
+            test_jpeg(),
+            dir.to_string_lossy().to_string(),
+        )
+        .unwrap();
+        assert!(!unsupported.success);
+        assert!(unsupported.error.unwrap().contains("FLAC and MP3"));
 
         let _ = std::fs::remove_dir_all(&dir);
     }

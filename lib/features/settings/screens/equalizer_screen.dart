@@ -102,10 +102,7 @@ class _EqualizerScreenState extends ConsumerState<EqualizerScreen> {
             begin: Offset(beginX, 0),
             end: Offset.zero,
           ).animate(animation),
-          child: FadeTransition(
-            opacity: animation,
-            child: child,
-          ),
+          child: FadeTransition(opacity: animation, child: child),
         );
       },
       child: KeyedSubtree(
@@ -208,10 +205,7 @@ class _EffectsTabBar extends StatelessWidget {
   final int selectedIndex;
   final ValueChanged<int> onSelected;
 
-  const _EffectsTabBar({
-    required this.selectedIndex,
-    required this.onSelected,
-  });
+  const _EffectsTabBar({required this.selectedIndex, required this.onSelected});
 
   @override
   Widget build(BuildContext context) {
@@ -424,9 +418,7 @@ class _LabeledKnob extends StatelessWidget {
           ),
           const SizedBox(height: AppConstants.spacingSm),
           Tooltip(
-            message: enabled
-                ? l10n.doubleTapToReset
-                : l10n.enableEqToEdit,
+            message: enabled ? l10n.doubleTapToReset : l10n.enableEqToEdit,
             child: RotaryKnob(
               value: value,
               min: min,
@@ -479,7 +471,9 @@ class _PresetsSheetState extends ConsumerState<_PresetsSheet> {
   Future<String?> _askForName(BuildContext context, {String? initial}) {
     final result = FlickDialogs.input(
       context,
-      title: initial == null ? l10n.englishForFilipino.savePreset : l10n.englishForFilipino.renamePreset,
+      title: initial == null
+          ? l10n.englishForFilipino.savePreset
+          : l10n.englishForFilipino.renamePreset,
       hintText: l10n.presetName,
       initialValue: initial,
       confirmLabel: l10n.englishForFilipino.save,
@@ -503,6 +497,7 @@ class _PresetsSheetState extends ConsumerState<_PresetsSheet> {
       compressor: s.compressor,
       limiter: s.limiter,
       fx: s.fx,
+      provenance: s.provenance,
     );
   }
 
@@ -522,6 +517,7 @@ class _PresetsSheetState extends ConsumerState<_PresetsSheet> {
           compressor: preset.compressor,
           limiter: preset.limiter,
           fx: preset.fx,
+          provenance: preset.provenance,
         );
     if (mounted) Navigator.of(context).pop();
   }
@@ -529,13 +525,16 @@ class _PresetsSheetState extends ConsumerState<_PresetsSheet> {
   Future<void> _openAutoEqSheet() async {
     final entry = await showAutoEqSearchSheet(context);
     if (entry == null) return;
-    ref.read(equalizerProvider.notifier).applyPreset(
+    ref
+        .read(equalizerProvider.notifier)
+        .applyPreset(
           presetName: entry.displayName,
           enabled: true,
           mode: EqMode.parametric,
           preampDb: entry.preampDb,
           graphicGainsDb: List<double>.filled(10, 0.0, growable: false),
           parametricBands: entry.bands,
+          provenance: entry.provenance,
         );
     if (mounted) {
       Navigator.of(context).pop();
@@ -554,10 +553,9 @@ class _PresetsSheetState extends ConsumerState<_PresetsSheet> {
 
   void _showMessage(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      .showFlickSnackBar(
-        SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
-      );
+    ScaffoldMessenger.of(context).showFlickSnackBar(
+      SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
+    );
   }
 
   Future<void> _importPresetFile() async {
@@ -598,6 +596,7 @@ class _PresetsSheetState extends ConsumerState<_PresetsSheet> {
             compressor: preset.compressor,
             limiter: preset.limiter,
             fx: preset.fx,
+            provenance: preset.provenance,
           );
       if (imported.hasWarnings) {
         await _showImportWarnings(preset.name, imported.warnings);
@@ -625,9 +624,7 @@ class _PresetsSheetState extends ConsumerState<_PresetsSheet> {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
-                l10n.containsValuesOutsideTheSupportedRanges(presetName),
-              ),
+              Text(l10n.containsValuesOutsideTheSupportedRanges(presetName)),
               const SizedBox(height: 12),
               for (final warning in warnings)
                 Padding(
@@ -813,7 +810,9 @@ class _PresetsSheetState extends ConsumerState<_PresetsSheet> {
               for (final p in BuiltInEqPresets.presets) ...[
                 _PresetRow(
                   title: p.name,
-                  subtitle: p.mode == EqMode.graphic ? l10n.graphic : l10n.parametric,
+                  subtitle: p.mode == EqMode.graphic
+                      ? l10n.graphic
+                      : l10n.parametric,
                   onTap: () => _apply(p),
                 ),
                 if (p != BuiltInEqPresets.presets.last) _Divider(),
@@ -1106,7 +1105,9 @@ class _CustomPresetRow extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    preset.mode == EqMode.graphic ? l10n.graphic : l10n.parametric,
+                    preset.mode == EqMode.graphic
+                        ? l10n.graphic
+                        : l10n.parametric,
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       color: context.adaptiveTextTertiary,
                     ),
@@ -1296,10 +1297,7 @@ class _PreampRow extends ConsumerWidget {
         padding: const EdgeInsets.all(AppConstants.spacingMd),
         child: Row(
           children: [
-            _IconTile(
-              icon: LucideIcons.gauge,
-              enabled: enabled && isNonZero,
-            ),
+            _IconTile(icon: LucideIcons.gauge, enabled: enabled && isNonZero),
             const SizedBox(width: AppConstants.spacingMd),
             Expanded(
               child: Column(
@@ -1339,8 +1337,8 @@ class _PreampRow extends ConsumerWidget {
                       enabled: enabled,
                       onChanged: enabled
                           ? (v) => ref
-                              .read(equalizerProvider.notifier)
-                              .setPreamp(v)
+                                .read(equalizerProvider.notifier)
+                                .setPreamp(v)
                           : null,
                     ),
                   ),
@@ -1561,8 +1559,9 @@ class _PreampThumbShape extends SliderComponentShape {
     context.canvas.drawCircle(center, radius, paint);
 
     final borderPaint = Paint()
-      ..color = (sliderTheme.activeTrackColor ?? Colors.white)
-          .withValues(alpha: 0.3)
+      ..color = (sliderTheme.activeTrackColor ?? Colors.white).withValues(
+        alpha: 0.3,
+      )
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2;
 
@@ -1659,9 +1658,7 @@ class _BmtKnobsRow extends ConsumerWidget {
 
     return _GlassCard(
       child: Padding(
-        padding: const EdgeInsets.symmetric(
-          vertical: AppConstants.spacingMd,
-        ),
+        padding: const EdgeInsets.symmetric(vertical: AppConstants.spacingMd),
         child: Column(
           children: [
             Padding(
@@ -1670,10 +1667,7 @@ class _BmtKnobsRow extends ConsumerWidget {
               ),
               child: Row(
                 children: [
-                  _IconTile(
-                    icon: LucideIcons.audioWaveform,
-                    enabled: enabled,
-                  ),
+                  _IconTile(icon: LucideIcons.audioWaveform, enabled: enabled),
                   const SizedBox(width: AppConstants.spacingMd),
                   Expanded(
                     child: Column(
@@ -1681,16 +1675,14 @@ class _BmtKnobsRow extends ConsumerWidget {
                       children: [
                         Text(
                           l10n.englishForFilipino.toneControls,
-                          style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                            color: context.adaptiveTextPrimary,
-                          ),
+                          style: Theme.of(context).textTheme.titleSmall
+                              ?.copyWith(color: context.adaptiveTextPrimary),
                         ),
                         const SizedBox(height: 2),
                         Text(
                           l10n.bassMidTreble,
-                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: context.adaptiveTextTertiary,
-                          ),
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: context.adaptiveTextTertiary),
                         ),
                       ],
                     ),
@@ -1720,8 +1712,7 @@ class _BmtKnobsRow extends ConsumerWidget {
                   min: EqualizerNotifier.gainMinDb,
                   max: EqualizerNotifier.gainMaxDb,
                   onChanged: enabled
-                      ? (v) =>
-                          ref.read(equalizerProvider.notifier).setBassDb(v)
+                      ? (v) => ref.read(equalizerProvider.notifier).setBassDb(v)
                       : null,
                   onReset: () =>
                       ref.read(equalizerProvider.notifier).setBassDb(0.0),
@@ -1735,8 +1726,7 @@ class _BmtKnobsRow extends ConsumerWidget {
                   min: EqualizerNotifier.gainMinDb,
                   max: EqualizerNotifier.gainMaxDb,
                   onChanged: enabled
-                      ? (v) =>
-                          ref.read(equalizerProvider.notifier).setMidDb(v)
+                      ? (v) => ref.read(equalizerProvider.notifier).setMidDb(v)
                       : null,
                   onReset: () =>
                       ref.read(equalizerProvider.notifier).setMidDb(0.0),
@@ -1751,7 +1741,7 @@ class _BmtKnobsRow extends ConsumerWidget {
                   max: EqualizerNotifier.gainMaxDb,
                   onChanged: enabled
                       ? (v) =>
-                          ref.read(equalizerProvider.notifier).setTrebleDb(v)
+                            ref.read(equalizerProvider.notifier).setTrebleDb(v)
                       : null,
                   onReset: () =>
                       ref.read(equalizerProvider.notifier).setTrebleDb(0.0),
@@ -1775,11 +1765,7 @@ double _bottomSpacer(BuildContext context) {
 class _GraphicEqView extends ConsumerWidget {
   final GlobalKey? graphKey;
   final bool compact;
-  const _GraphicEqView({
-    super.key,
-    this.graphKey,
-    this.compact = false,
-  });
+  const _GraphicEqView({super.key, this.graphKey, this.compact = false});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1824,9 +1810,8 @@ class _GraphicEqView extends ConsumerWidget {
             onTap: () {
               Navigator.of(context).push(
                 MaterialPageRoute(
-                  builder: (_) => const InteractiveEqGraphScreen(
-                    mode: EqMode.graphic,
-                  ),
+                  builder: (_) =>
+                      const InteractiveEqGraphScreen(mode: EqMode.graphic),
                 ),
               );
             },
@@ -1839,8 +1824,9 @@ class _GraphicEqView extends ConsumerWidget {
                   _CardHeader(
                     icon: LucideIcons.audioLines,
                     title: l10n.englishForFilipino.curvePreview,
-                    subtitle:
-                        l10n.fixedCenterFrequenciesWithADb(EqualizerNotifier.gainMaxDb.toStringAsFixed(0)),
+                    subtitle: l10n.fixedCenterFrequenciesWithADb(
+                      EqualizerNotifier.gainMaxDb.toStringAsFixed(0),
+                    ),
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -1962,9 +1948,7 @@ class _GraphicBandSlider extends ConsumerWidget {
 
     return RepaintBoundary(
       child: Tooltip(
-        message: enabled
-            ? l10n.doubleTapToResetThisBand
-            : l10n.enableEqToEdit,
+        message: enabled ? l10n.doubleTapToResetThisBand : l10n.enableEqToEdit,
         child: GestureDetector(
           onDoubleTap: enabled
               ? () => ref
@@ -2168,11 +2152,7 @@ class _AnimatedSliderState extends State<_AnimatedSlider>
 class _ParametricEqView extends ConsumerStatefulWidget {
   final GlobalKey? graphKey;
   final bool compact;
-  const _ParametricEqView({
-    super.key,
-    this.graphKey,
-    this.compact = false,
-  });
+  const _ParametricEqView({super.key, this.graphKey, this.compact = false});
 
   @override
   ConsumerState<_ParametricEqView> createState() => _ParametricEqViewState();
@@ -2253,9 +2233,8 @@ class _ParametricEqViewState extends ConsumerState<_ParametricEqView> {
             onTap: () {
               Navigator.of(context).push(
                 MaterialPageRoute(
-                  builder: (_) => const InteractiveEqGraphScreen(
-                    mode: EqMode.parametric,
-                  ),
+                  builder: (_) =>
+                      const InteractiveEqGraphScreen(mode: EqMode.parametric),
                 ),
               );
             },
@@ -2268,8 +2247,9 @@ class _ParametricEqViewState extends ConsumerState<_ParametricEqView> {
                   _CardHeader(
                     icon: LucideIcons.gitBranchPlus,
                     title: l10n.englishForFilipino.curvePreview,
-                    subtitle:
-                        l10n.parametricBandsWithIndependentFrequency(bands.length),
+                    subtitle: l10n.parametricBandsWithIndependentFrequency(
+                      bands.length,
+                    ),
                     trailing: Icon(
                       LucideIcons.maximize2,
                       size: 16,
@@ -2305,8 +2285,7 @@ class _ParametricEqViewState extends ConsumerState<_ParametricEqView> {
                   _CardHeader(
                     icon: LucideIcons.slidersHorizontal,
                     title: l10n.englishForFilipino.bandEditors,
-                    subtitle:
-                        l10n.tapABandToExpandDrag,
+                    subtitle: l10n.tapABandToExpandDrag,
                   ),
                   const SizedBox(height: AppConstants.spacingMd),
                   SizedBox(
@@ -2329,8 +2308,7 @@ class _ParametricEqViewState extends ConsumerState<_ParametricEqView> {
                           enabled: enabled,
                           isSelected: _selectedIndex == i,
                           onTap: () => setState(() {
-                            _selectedIndex =
-                                _selectedIndex == i ? null : i;
+                            _selectedIndex = _selectedIndex == i ? null : i;
                           }),
                           onRemove: bands.length > 1
                               ? () {
@@ -2372,14 +2350,13 @@ class _ParametricEqViewState extends ConsumerState<_ParametricEqView> {
                     ),
                   ),
                   const SizedBox(height: AppConstants.spacingSm),
-                  _ScrollProgressBar(
-                    controller: _bandScrollController,
-                  ),
+                  _ScrollProgressBar(controller: _bandScrollController),
                   AnimatedSize(
                     duration: AppConstants.animationNormal,
                     curve: Curves.easeInOutCubic,
                     alignment: Alignment.topCenter,
-                    child: (_selectedIndex != null &&
+                    child:
+                        (_selectedIndex != null &&
                             _selectedIndex! < bands.length)
                         ? Padding(
                             padding: const EdgeInsets.only(
@@ -2602,8 +2579,8 @@ class _BandDetailPanelState extends ConsumerState<_BandDetailPanel> {
     final toneColor = band.gainDb > 0.1
         ? const Color(0xFFE0B66B)
         : (band.gainDb < -0.1
-            ? const Color(0xFF7AB6D9)
-            : context.adaptiveTextTertiary);
+              ? const Color(0xFF7AB6D9)
+              : context.adaptiveTextTertiary);
 
     return AnimatedContainer(
       duration: AppConstants.animationNormal,
@@ -2612,9 +2589,7 @@ class _BandDetailPanelState extends ConsumerState<_BandDetailPanel> {
       decoration: BoxDecoration(
         color: const Color(0xFF121212),
         borderRadius: BorderRadius.circular(AppConstants.radiusMd),
-        border: Border.all(
-          color: toneColor.withValues(alpha: 0.2),
-        ),
+        border: Border.all(color: toneColor.withValues(alpha: 0.2)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2654,8 +2629,8 @@ class _BandDetailPanelState extends ConsumerState<_BandDetailPanel> {
                 compact: false,
                 onChanged: editable
                     ? (type) => ref
-                        .read(equalizerProvider.notifier)
-                        .setParamBandType(widget.index, type)
+                          .read(equalizerProvider.notifier)
+                          .setParamBandType(widget.index, type)
                     : null,
               ),
               const SizedBox(width: AppConstants.spacingSm),
@@ -2663,8 +2638,8 @@ class _BandDetailPanelState extends ConsumerState<_BandDetailPanel> {
                 value: band.enabled,
                 onChanged: widget.enabled
                     ? (v) => ref
-                        .read(equalizerProvider.notifier)
-                        .setParamBandEnabled(widget.index, v)
+                          .read(equalizerProvider.notifier)
+                          .setParamBandEnabled(widget.index, v)
                     : (_) {},
               ),
             ],
@@ -2684,23 +2659,23 @@ class _BandDetailPanelState extends ConsumerState<_BandDetailPanel> {
                   size: 100,
                   onChanged: editable
                       ? (t) => ref
-                          .read(equalizerProvider.notifier)
-                          .setParamBandFreqHz(widget.index, _tToHz(t))
+                            .read(equalizerProvider.notifier)
+                            .setParamBandFreqHz(widget.index, _tToHz(t))
                       : null,
                   label: l10n.englishForFilipino.freq,
                 ),
                 onTapValue: editable
                     ? () => _showEditor(
-                          context: context,
-                          value: band.frequencyHz,
-                          unit: l10n.hz5,
-                          label: l10n.englishForFilipino.frequency,
-                          min: 20.0,
-                          max: 20000.0,
-                          onSubmitted: (v) => ref
-                              .read(equalizerProvider.notifier)
-                              .setParamBandFreqHz(widget.index, v),
-                        )
+                        context: context,
+                        value: band.frequencyHz,
+                        unit: l10n.hz5,
+                        label: l10n.englishForFilipino.frequency,
+                        min: 20.0,
+                        max: 20000.0,
+                        onSubmitted: (v) => ref
+                            .read(equalizerProvider.notifier)
+                            .setParamBandFreqHz(widget.index, v),
+                      )
                     : null,
               ),
               if (band.type.supportsGain)
@@ -2722,40 +2697,40 @@ class _BandDetailPanelState extends ConsumerState<_BandDetailPanel> {
                     size: 100,
                     onChanged: editable
                         ? (v) => ref
-                            .read(equalizerProvider.notifier)
-                            .setParamBandGainDb(
-                              widget.index,
-                              band.type == ParametricBandType.notch
-                                  ? -v.abs()
-                                  : v,
-                            )
+                              .read(equalizerProvider.notifier)
+                              .setParamBandGainDb(
+                                widget.index,
+                                band.type == ParametricBandType.notch
+                                    ? -v.abs()
+                                    : v,
+                              )
                         : null,
                     label: l10n.englishForFilipino.gain,
                     accentColor: toneColor,
                   ),
                   onTapValue: editable
                       ? () => _showEditor(
-                            context: context,
-                            value: band.type == ParametricBandType.notch
-                                ? band.gainDb.abs()
-                                : band.gainDb,
-                            unit: 'dB',
-                            label: band.type == ParametricBandType.notch
-                                ? l10n.notchDepth
-                                : l10n.gain,
-                            min: band.type == ParametricBandType.notch
-                                ? 0.0
-                                : EqualizerNotifier.gainMinDb,
-                            max: EqualizerNotifier.gainMaxDb,
-                            onSubmitted: (v) => ref
-                                .read(equalizerProvider.notifier)
-                                .setParamBandGainDb(
-                                  widget.index,
-                                  band.type == ParametricBandType.notch
-                                      ? -v.abs()
-                                      : v,
-                                ),
-                          )
+                          context: context,
+                          value: band.type == ParametricBandType.notch
+                              ? band.gainDb.abs()
+                              : band.gainDb,
+                          unit: 'dB',
+                          label: band.type == ParametricBandType.notch
+                              ? l10n.notchDepth
+                              : l10n.gain,
+                          min: band.type == ParametricBandType.notch
+                              ? 0.0
+                              : EqualizerNotifier.gainMinDb,
+                          max: EqualizerNotifier.gainMaxDb,
+                          onSubmitted: (v) => ref
+                              .read(equalizerProvider.notifier)
+                              .setParamBandGainDb(
+                                widget.index,
+                                band.type == ParametricBandType.notch
+                                    ? -v.abs()
+                                    : v,
+                              ),
+                        )
                       : null,
                   accentColor: toneColor,
                 ),
@@ -2769,23 +2744,23 @@ class _BandDetailPanelState extends ConsumerState<_BandDetailPanel> {
                   size: 100,
                   onChanged: editable
                       ? (v) => ref
-                          .read(equalizerProvider.notifier)
-                          .setParamBandQ(widget.index, v)
+                            .read(equalizerProvider.notifier)
+                            .setParamBandQ(widget.index, v)
                       : null,
                   label: band.type.qLabel,
                 ),
                 onTapValue: editable
                     ? () => _showEditor(
-                          context: context,
-                          value: band.q,
-                          unit: 'Q',
-                          label: band.type.qLabel,
-                          min: EqualizerNotifier.qMin,
-                          max: EqualizerNotifier.qMax,
-                          onSubmitted: (v) => ref
-                              .read(equalizerProvider.notifier)
-                              .setParamBandQ(widget.index, v),
-                        )
+                        context: context,
+                        value: band.q,
+                        unit: 'Q',
+                        label: band.type.qLabel,
+                        min: EqualizerNotifier.qMin,
+                        max: EqualizerNotifier.qMax,
+                        onSubmitted: (v) => ref
+                            .read(equalizerProvider.notifier)
+                            .setParamBandQ(widget.index, v),
+                      )
                     : null,
               ),
             ],
@@ -3041,7 +3016,6 @@ class _InlineValueEditorState extends State<_InlineValueEditor> {
   }
 }
 
-
 class _AddBandCard extends ConsumerWidget {
   final bool enabled;
   final VoidCallback? onAdd;
@@ -3130,8 +3104,8 @@ class _ParametricBandEditor extends ConsumerWidget {
     final toneColor = band.gainDb > 0.1
         ? const Color(0xFFE0B66B)
         : (band.gainDb < -0.1
-            ? const Color(0xFF7AB6D9)
-            : context.adaptiveTextTertiary);
+              ? const Color(0xFF7AB6D9)
+              : context.adaptiveTextTertiary);
 
     return SizedBox(
       key: ValueKey('parametric-band-$index'),
@@ -3153,7 +3127,7 @@ class _ParametricBandEditor extends ConsumerWidget {
               color: isSelected
                   ? toneColor.withValues(alpha: 0.6)
                   : band.gainDb.abs() >= 0.1 && editable
-                      ? toneColor.withValues(alpha: 0.35)
+                  ? toneColor.withValues(alpha: 0.35)
                   : context.flickOutlineColor(AppColors.glassBorder),
               width: isSelected ? 2.0 : 1.0,
             ),
@@ -3245,18 +3219,18 @@ class _ParametricBandEditor extends ConsumerWidget {
                     size: 110,
                     onChanged: editable
                         ? (v) => ref
-                            .read(equalizerProvider.notifier)
-                            .setParamBandGainDb(
-                              index,
-                              band.type == ParametricBandType.notch
-                                  ? -v.abs()
-                                  : v,
-                            )
+                              .read(equalizerProvider.notifier)
+                              .setParamBandGainDb(
+                                index,
+                                band.type == ParametricBandType.notch
+                                    ? -v.abs()
+                                    : v,
+                              )
                         : null,
                     onDoubleTap: editable
                         ? () => ref
-                            .read(equalizerProvider.notifier)
-                            .setParamBandGainDb(index, 0.0)
+                              .read(equalizerProvider.notifier)
+                              .setParamBandGainDb(index, 0.0)
                         : null,
                     label: l10n.englishForFilipino.gain,
                     accentColor: toneColor,
@@ -3299,9 +3273,7 @@ class _ParametricBandEditor extends ConsumerWidget {
                   ),
                 ],
                 Icon(
-                  isSelected
-                      ? LucideIcons.chevronUp
-                      : LucideIcons.chevronDown,
+                  isSelected ? LucideIcons.chevronUp : LucideIcons.chevronDown,
                   size: 14,
                   color: context.adaptiveTextTertiary,
                 ),
@@ -3337,7 +3309,9 @@ class _DynamicsSection extends ConsumerWidget {
               icon: compressor.enabled
                   ? LucideIcons.badgeCheck
                   : LucideIcons.circleOff,
-              label: compressor.enabled ? l10n.compressorOn : l10n.compressorOff,
+              label: compressor.enabled
+                  ? l10n.compressorOn
+                  : l10n.compressorOff,
             ),
             _StatPill(
               icon: limiter.enabled
@@ -3378,8 +3352,7 @@ class _DynamicsSection extends ConsumerWidget {
         _DynamicsCard(
           icon: LucideIcons.activity,
           title: l10n.englishForFilipino.compressor,
-          subtitle:
-              l10n.smoothsPeaksAndRaisesBodyBefore,
+          subtitle: l10n.smoothsPeaksAndRaisesBodyBefore,
           active: enabled && compressor.enabled,
           toggleValue: compressor.enabled,
           onToggleChanged: (value) =>
@@ -3393,15 +3366,16 @@ class _DynamicsSection extends ConsumerWidget {
                 _LabeledKnob(
                   icon: LucideIcons.arrowDownWideNarrow,
                   label: l10n.englishForFilipino.threshold,
-                  valueLabel:
-                      l10n.db10(compressor.thresholdDb.toStringAsFixed(1)),
+                  valueLabel: l10n.db10(
+                    compressor.thresholdDb.toStringAsFixed(1),
+                  ),
                   value: compressor.thresholdDb,
                   min: EqualizerNotifier.compressorThresholdMinDb,
                   max: EqualizerNotifier.compressorThresholdMaxDb,
                   onChanged: enabled && compressor.enabled
                       ? (value) => ref
-                          .read(equalizerProvider.notifier)
-                          .setCompressorThresholdDb(value)
+                            .read(equalizerProvider.notifier)
+                            .setCompressorThresholdDb(value)
                       : null,
                 ),
                 _LabeledKnob(
@@ -3413,8 +3387,8 @@ class _DynamicsSection extends ConsumerWidget {
                   max: EqualizerNotifier.compressorRatioMax,
                   onChanged: enabled && compressor.enabled
                       ? (value) => ref
-                          .read(equalizerProvider.notifier)
-                          .setCompressorRatio(value)
+                            .read(equalizerProvider.notifier)
+                            .setCompressorRatio(value)
                       : null,
                 ),
                 _LabeledKnob(
@@ -3426,22 +3400,21 @@ class _DynamicsSection extends ConsumerWidget {
                   max: EqualizerNotifier.compressorAttackMaxMs,
                   onChanged: enabled && compressor.enabled
                       ? (value) => ref
-                          .read(equalizerProvider.notifier)
-                          .setCompressorAttackMs(value)
+                            .read(equalizerProvider.notifier)
+                            .setCompressorAttackMs(value)
                       : null,
                 ),
                 _LabeledKnob(
                   icon: LucideIcons.timerReset,
                   label: l10n.englishForFilipino.release,
-                  valueLabel:
-                      l10n.ms3(compressor.releaseMs.toStringAsFixed(0)),
+                  valueLabel: l10n.ms3(compressor.releaseMs.toStringAsFixed(0)),
                   value: compressor.releaseMs,
                   min: EqualizerNotifier.compressorReleaseMinMs,
                   max: EqualizerNotifier.compressorReleaseMaxMs,
                   onChanged: enabled && compressor.enabled
                       ? (value) => ref
-                          .read(equalizerProvider.notifier)
-                          .setCompressorReleaseMs(value)
+                            .read(equalizerProvider.notifier)
+                            .setCompressorReleaseMs(value)
                       : null,
                 ),
                 _LabeledKnob(
@@ -3454,8 +3427,8 @@ class _DynamicsSection extends ConsumerWidget {
                   max: EqualizerNotifier.gainMaxDb,
                   onChanged: enabled && compressor.enabled
                       ? (value) => ref
-                          .read(equalizerProvider.notifier)
-                          .setCompressorMakeupGainDb(value)
+                            .read(equalizerProvider.notifier)
+                            .setCompressorMakeupGainDb(value)
                       : null,
                 ),
               ],
@@ -3466,8 +3439,7 @@ class _DynamicsSection extends ConsumerWidget {
         _DynamicsCard(
           icon: LucideIcons.shieldCheck,
           title: l10n.englishForFilipino.limiter,
-          subtitle:
-              l10n.addsPreDriveAndCatchesPeaks,
+          subtitle: l10n.addsPreDriveAndCatchesPeaks,
           active: enabled && limiter.enabled,
           toggleValue: limiter.enabled,
           onToggleChanged: (value) =>
@@ -3488,8 +3460,8 @@ class _DynamicsSection extends ConsumerWidget {
                   max: EqualizerNotifier.limiterInputGainMaxDb,
                   onChanged: enabled && limiter.enabled
                       ? (value) => ref
-                          .read(equalizerProvider.notifier)
-                          .setLimiterInputGainDb(value)
+                            .read(equalizerProvider.notifier)
+                            .setLimiterInputGainDb(value)
                       : null,
                 ),
                 _LabeledKnob(
@@ -3501,8 +3473,8 @@ class _DynamicsSection extends ConsumerWidget {
                   max: EqualizerNotifier.limiterCeilingMaxDb,
                   onChanged: enabled && limiter.enabled
                       ? (value) => ref
-                          .read(equalizerProvider.notifier)
-                          .setLimiterCeilingDb(value)
+                            .read(equalizerProvider.notifier)
+                            .setLimiterCeilingDb(value)
                       : null,
                 ),
                 _LabeledKnob(
@@ -3514,8 +3486,8 @@ class _DynamicsSection extends ConsumerWidget {
                   max: EqualizerNotifier.limiterReleaseMaxMs,
                   onChanged: enabled && limiter.enabled
                       ? (value) => ref
-                          .read(equalizerProvider.notifier)
-                          .setLimiterReleaseMs(value)
+                            .read(equalizerProvider.notifier)
+                            .setLimiterReleaseMs(value)
                       : null,
                 ),
               ],
@@ -3589,11 +3561,15 @@ class _CreativeFxSection extends ConsumerWidget {
             ),
             _StatPill(
               icon: LucideIcons.slidersHorizontal,
-              label: l10n.englishForFilipino.balance2(_balanceLabel(fx.balance)),
+              label: l10n.englishForFilipino.balance2(
+                _balanceLabel(fx.balance),
+              ),
             ),
             _StatPill(
               icon: LucideIcons.timer,
-              label: l10n.englishForFilipino.tempoX(fx.tempo.toStringAsFixed(2)),
+              label: l10n.englishForFilipino.tempoX(
+                fx.tempo.toStringAsFixed(2),
+              ),
             ),
             _StatPill(
               icon: LucideIcons.audioLines,
@@ -3623,8 +3599,7 @@ class _CreativeFxSection extends ConsumerWidget {
         _DynamicsCard(
           icon: LucideIcons.sparkles,
           title: l10n.englishForFilipino.spatialTime,
-          subtitle:
-              l10n.balanceTempoDampFilterDelaysSize,
+          subtitle: l10n.balanceTempoDampFilterDelaysSize,
           active: enabled && fx.enabled,
           toggleValue: fx.enabled,
           onToggleChanged: (value) =>
@@ -3644,8 +3619,8 @@ class _CreativeFxSection extends ConsumerWidget {
                   max: EqualizerNotifier.fxBalanceMax,
                   onChanged: editable
                       ? (value) => ref
-                          .read(equalizerProvider.notifier)
-                          .setFxBalance(value)
+                            .read(equalizerProvider.notifier)
+                            .setFxBalance(value)
                       : null,
                 ),
                 _LabeledKnob(
@@ -3657,8 +3632,8 @@ class _CreativeFxSection extends ConsumerWidget {
                   max: EqualizerNotifier.fxTempoMax,
                   onChanged: editable
                       ? (value) => ref
-                          .read(equalizerProvider.notifier)
-                          .setFxTempo(value)
+                            .read(equalizerProvider.notifier)
+                            .setFxTempo(value)
                       : null,
                 ),
                 _LabeledKnob(
@@ -3670,8 +3645,8 @@ class _CreativeFxSection extends ConsumerWidget {
                   max: EqualizerNotifier.fxDampMax,
                   onChanged: editable
                       ? (value) => ref
-                          .read(equalizerProvider.notifier)
-                          .setFxDamp(value)
+                            .read(equalizerProvider.notifier)
+                            .setFxDamp(value)
                       : null,
                 ),
                 _LabeledKnob(
@@ -3683,8 +3658,8 @@ class _CreativeFxSection extends ConsumerWidget {
                   max: 1.0,
                   onChanged: editable
                       ? (value) => ref
-                          .read(equalizerProvider.notifier)
-                          .setFxFilterHz(_tToHz(value))
+                            .read(equalizerProvider.notifier)
+                            .setFxFilterHz(_tToHz(value))
                       : null,
                 ),
                 _LabeledKnob(
@@ -3696,8 +3671,8 @@ class _CreativeFxSection extends ConsumerWidget {
                   max: EqualizerNotifier.fxDelayMaxMs,
                   onChanged: editable
                       ? (value) => ref
-                          .read(equalizerProvider.notifier)
-                          .setFxDelayMs(value)
+                            .read(equalizerProvider.notifier)
+                            .setFxDelayMs(value)
                       : null,
                 ),
                 _LabeledKnob(
@@ -3709,8 +3684,8 @@ class _CreativeFxSection extends ConsumerWidget {
                   max: EqualizerNotifier.fxSizeMax,
                   onChanged: editable
                       ? (value) => ref
-                          .read(equalizerProvider.notifier)
-                          .setFxSize(value)
+                            .read(equalizerProvider.notifier)
+                            .setFxSize(value)
                       : null,
                 ),
                 _LabeledKnob(
@@ -3721,9 +3696,8 @@ class _CreativeFxSection extends ConsumerWidget {
                   min: EqualizerNotifier.fxMixMin,
                   max: EqualizerNotifier.fxMixMax,
                   onChanged: editable
-                      ? (value) => ref
-                          .read(equalizerProvider.notifier)
-                          .setFxMix(value)
+                      ? (value) =>
+                            ref.read(equalizerProvider.notifier).setFxMix(value)
                       : null,
                 ),
                 _LabeledKnob(
@@ -3735,8 +3709,8 @@ class _CreativeFxSection extends ConsumerWidget {
                   max: EqualizerNotifier.fxFeedbackMax,
                   onChanged: editable
                       ? (value) => ref
-                          .read(equalizerProvider.notifier)
-                          .setFxFeedback(value)
+                            .read(equalizerProvider.notifier)
+                            .setFxFeedback(value)
                       : null,
                 ),
                 _LabeledKnob(
@@ -3748,8 +3722,8 @@ class _CreativeFxSection extends ConsumerWidget {
                   max: EqualizerNotifier.fxWidthMax,
                   onChanged: editable
                       ? (value) => ref
-                          .read(equalizerProvider.notifier)
-                          .setFxWidth(value)
+                            .read(equalizerProvider.notifier)
+                            .setFxWidth(value)
                       : null,
                 ),
               ],
@@ -3796,9 +3770,9 @@ class _ConvolverSection extends ConsumerWidget {
       }
     } catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showFlickSnackBar(
-          SnackBar(content: Text(l10n.couldNotLoadIr(e))),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showFlickSnackBar(SnackBar(content: Text(l10n.couldNotLoadIr(e))));
       }
     }
   }
@@ -3822,8 +3796,7 @@ class _ConvolverSection extends ConsumerWidget {
     return _DynamicsCard(
       icon: LucideIcons.audioWaveform,
       title: l10n.englishForFilipino.convolverImpulseResponse,
-      subtitle:
-          l10n.loadAnImpulseResponseForRoom,
+      subtitle: l10n.loadAnImpulseResponseForRoom,
       active: editable,
       toggleValue: convolver.enabled,
       onToggleChanged: (value) =>
@@ -3857,9 +3830,7 @@ class _ConvolverSection extends ConsumerWidget {
             ),
             const SizedBox(width: AppConstants.spacingSm),
             TextButton.icon(
-              onPressed: enabled
-                  ? () => _pickIr(context, ref)
-                  : null,
+              onPressed: enabled ? () => _pickIr(context, ref) : null,
               icon: const Icon(LucideIcons.folderOpen, size: 18),
               label: Text(l10n.loadIr),
               style: TextButton.styleFrom(
@@ -3887,8 +3858,9 @@ class _ConvolverSection extends ConsumerWidget {
             min: EqualizerNotifier.convolverMixMin,
             max: EqualizerNotifier.convolverMixMax,
             onChanged: editable
-                ? (value) =>
-                    ref.read(equalizerProvider.notifier).setConvolverMix(value)
+                ? (value) => ref
+                      .read(equalizerProvider.notifier)
+                      .setConvolverMix(value)
                 : null,
           ),
         ),
@@ -4187,9 +4159,7 @@ class _BandTypeDropdown extends StatelessWidget {
                 child: Text(
                   type.displayName,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: compact ? 10 : null,
-                  ),
+                  style: TextStyle(fontSize: compact ? 10 : null),
                 ),
               ),
           ],

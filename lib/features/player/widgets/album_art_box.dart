@@ -63,7 +63,11 @@ class _AlbumArtBoxState extends ConsumerState<AlbumArtBox>
   static const _secondsPerRotation = 30;
   static const _seekThresholdMs = 1500;
   static const _hapticTickInterval = math.pi / 16;
+  // CD-player motion stays independent from the animated-album-art toggle.
   static final _motionPreference = appPreferencesProvider.select(
+    (p) => p.animationsEnabled,
+  );
+  static final _artworkMotionPreference = appPreferencesProvider.select(
     (p) => p.animatedAlbumArt && p.animationsEnabled,
   );
 
@@ -410,7 +414,11 @@ class _AlbumArtBoxState extends ConsumerState<AlbumArtBox>
     super.dispose();
   }
 
-  Widget _buildArtwork(double size, bool disc) {
+  Widget _buildArtwork(
+    double size,
+    bool disc,
+    bool artworkMotionEnabled,
+  ) {
     final song = _outgoing ?? widget.song;
     final placeholder = disc
         ? const BlankDiscPrint()
@@ -431,7 +439,7 @@ class _AlbumArtBoxState extends ConsumerState<AlbumArtBox>
       errorWidget: placeholder,
       decodeScale: 1.12, // Match AnimatedAlbumArt's fixed decode target.
     );
-    if (disc || !_motionEnabled || !_motionArtAllowed) return staticArt;
+    if (disc || !artworkMotionEnabled || !_motionArtAllowed) return staticArt;
     final album = song.album;
     final albumArtist = song.albumArtist;
     final useAlbum = album != null && album.trim().isNotEmpty;
@@ -458,6 +466,8 @@ class _AlbumArtBoxState extends ConsumerState<AlbumArtBox>
   @override
   Widget build(BuildContext context) {
     final double size = widget.size ?? context.responsive(280.0, 320.0, 360.0);
+    final artworkMotionEnabled =
+        ref.watch(_artworkMotionPreference) && _visible && widget.active;
     return Center(
       child: RawGestureDetector(
         behavior: HitTestBehavior.opaque,
@@ -501,7 +511,7 @@ class _AlbumArtBoxState extends ConsumerState<AlbumArtBox>
             animation: Listenable.merge([_load, _exchange, _outline]),
             builder: (context, _) {
               final disc = widget.cdMode || !_load.isDismissed;
-              final artwork = _buildArtwork(size, disc);
+              final artwork = _buildArtwork(size, disc, artworkMotionEnabled);
               // Undo the shortest arc before the disc becomes a square again.
               final orientation = const Interval(
                 .59,

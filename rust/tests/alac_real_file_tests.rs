@@ -23,7 +23,10 @@ fn check(name: &str, encoded: &Path, reference: &Path, expected_bits: u16) {
     let ref_bytes = fs::read(reference).unwrap();
     let mut session = ConversionSession::new_from_path(encoded).unwrap();
     let meta = session.metadata().clone();
-    assert_eq!(meta.bit_depth, expected_bits, "{name}: unexpected bit depth");
+    assert_eq!(
+        meta.bit_depth, expected_bits,
+        "{name}: unexpected bit depth"
+    );
     let align = meta.channels as usize * (meta.bit_depth / 8) as usize;
     assert!(align > 0, "{name}: bad layout");
     assert_eq!(
@@ -73,11 +76,6 @@ fn real_codec_files() {
         eprintln!("FLICK_REAL_CODEC_DIR not set, skipping");
         return;
     };
-    check(
-        "alac-m4a",
-        &dir.join("alac.m4a"),
-        &dir.join("alac.pcm"),
-        16,
-    );
+    check("alac-m4a", &dir.join("alac.m4a"), &dir.join("alac.pcm"), 16);
     check("aiff", &dir.join("aiff.aiff"), &dir.join("aiff.pcm"), 16);
 }

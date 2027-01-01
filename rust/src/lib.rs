@@ -77,10 +77,8 @@ pub extern "system" fn Java_com_mossapps_flick_AppRouterNative_nativeStatus(
     let status = crate::uac2::android_app_router_status_json();
     #[cfg(not(feature = "uac2"))]
     let status = r#"{"active":false,"error":"USB App Router is unavailable in this build"}"#;
-    env.with_env(|env| -> jni::errors::Result<jstring> {
-        Ok(env.new_string(status)?.into_raw())
-    })
-    .resolve::<jni::errors::ThrowRuntimeExAndDefault>()
+    env.with_env(|env| -> jni::errors::Result<jstring> { Ok(env.new_string(status)?.into_raw()) })
+        .resolve::<jni::errors::ThrowRuntimeExAndDefault>()
 }
 
 #[cfg(target_os = "android")]
@@ -344,10 +342,7 @@ pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeSetRustDirectU
         })
     };
 
-    match crate::uac2::set_android_usb_playback_format_pinned(
-        playback_format,
-        fixed_sample_rate,
-    ) {
+    match crate::uac2::set_android_usb_playback_format_pinned(playback_format, fixed_sample_rate) {
         Ok(()) => true,
         Err(error) => {
             dev_eprintln!(
@@ -605,7 +600,10 @@ pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeVerifyRustDire
             if crate::uac2::android_direct_hardware_volume_generation(true) != Some(generation) {
                 return -1;
             }
-            dev_eprintln!("Failed to read Android direct USB hardware volume: {}", error);
+            dev_eprintln!(
+                "Failed to read Android direct USB hardware volume: {}",
+                error
+            );
             0
         }
     }
@@ -644,6 +642,7 @@ pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeGetRustAudioDe
             && handle.dsd_output_mode()
                 == crate::audio::dsd_engine::dsd::DsdOutputMode::PcmDecimation
             && !handle.is_passthrough()
+            && !handle.is_volume_only()
     });
     let payload = serde_json::json!({
         "engine": engine_state,

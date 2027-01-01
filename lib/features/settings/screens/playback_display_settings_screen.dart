@@ -77,6 +77,7 @@ class PlaybackDisplaySettingsScreen extends ConsumerWidget {
                     ? l10n.motionArtPlaysDuringBitPerfect
                     : l10n.motionArtIsReplacedWhileBit,
                 value: appPrefs.motionArtDuringBitPerfect,
+                enabled: appPrefs.animatedAlbumArt,
                 onChanged: (value) {
                   playerService.setMotionArtDuringBitPerfect(value);
                   ref

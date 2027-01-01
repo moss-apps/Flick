@@ -108,9 +108,13 @@ pub fn downmix_to_stereo(input: &[f32], config: DsdChannelConfig, output: &mut [
         let (left, right, mixed) = match config {
             DsdChannelConfig::Mono => (source[0], source[0], 0),
             DsdChannelConfig::Stereo => (source[0], source[1], 0),
-            DsdChannelConfig::ThreeChannels => (source[0] + M * source[2], source[1] + M * source[2], 1),
+            DsdChannelConfig::ThreeChannels => {
+                (source[0] + M * source[2], source[1] + M * source[2], 1)
+            }
             DsdChannelConfig::Quad => (source[0] + M * source[2], source[1] + M * source[3], 1),
-            DsdChannelConfig::FourChannels => (source[0] + M * source[2], source[1] + M * source[2], 1),
+            DsdChannelConfig::FourChannels => {
+                (source[0] + M * source[2], source[1] + M * source[2], 1)
+            }
             DsdChannelConfig::FiveChannels => (
                 source[0] + M * source[2] + M * source[3],
                 source[1] + M * source[2] + M * source[4],
@@ -188,13 +192,28 @@ mod tests {
 
     #[test]
     fn count_and_type_mappings_cover_standard_layouts() {
-        assert_eq!(DsdChannelConfig::from_count(1), Some(DsdChannelConfig::Mono));
-        assert_eq!(DsdChannelConfig::from_count(2), Some(DsdChannelConfig::Stereo));
-        assert_eq!(DsdChannelConfig::from_count(4), Some(DsdChannelConfig::Quad));
-        assert_eq!(DsdChannelConfig::from_count(6), Some(DsdChannelConfig::FivePointOne));
+        assert_eq!(
+            DsdChannelConfig::from_count(1),
+            Some(DsdChannelConfig::Mono)
+        );
+        assert_eq!(
+            DsdChannelConfig::from_count(2),
+            Some(DsdChannelConfig::Stereo)
+        );
+        assert_eq!(
+            DsdChannelConfig::from_count(4),
+            Some(DsdChannelConfig::Quad)
+        );
+        assert_eq!(
+            DsdChannelConfig::from_count(6),
+            Some(DsdChannelConfig::FivePointOne)
+        );
         assert_eq!(DsdChannelConfig::from_count(7), None);
 
-        assert_eq!(DsdChannelConfig::from_channel_type(4), Some(DsdChannelConfig::Quad));
+        assert_eq!(
+            DsdChannelConfig::from_channel_type(4),
+            Some(DsdChannelConfig::Quad)
+        );
         assert_eq!(
             DsdChannelConfig::from_channel_type(5),
             Some(DsdChannelConfig::FourChannels)
@@ -248,7 +267,10 @@ mod tests {
                 let mut output = vec![0.0f32; 2];
                 downmix_to_stereo(&input, config, &mut output);
                 for sample in output {
-                    assert!(sample.abs() <= 1.0 + 1e-6, "{config:?} full scale overflowed");
+                    assert!(
+                        sample.abs() <= 1.0 + 1e-6,
+                        "{config:?} full scale overflowed"
+                    );
                 }
             }
             // Worst case for phase-aligned overs: all M-weighted lanes inverted.
@@ -259,7 +281,10 @@ mod tests {
             let mut output = vec![0.0f32; 2];
             downmix_to_stereo(&input, config, &mut output);
             for sample in output {
-                assert!(sample.abs() <= 1.0 + 1e-6, "{config:?} phase worst case overflowed");
+                assert!(
+                    sample.abs() <= 1.0 + 1e-6,
+                    "{config:?} phase worst case overflowed"
+                );
             }
         }
     }
@@ -286,7 +311,11 @@ mod tests {
     #[test]
     fn stereo_and_mono_fold_down_stay_exact() {
         let mut stereo_out = [0.0f32; 4];
-        downmix_to_stereo(&[0.25, -0.5, 0.75, -1.0], DsdChannelConfig::Stereo, &mut stereo_out);
+        downmix_to_stereo(
+            &[0.25, -0.5, 0.75, -1.0],
+            DsdChannelConfig::Stereo,
+            &mut stereo_out,
+        );
         assert_eq!(stereo_out, [0.25, -0.5, 0.75, -1.0]);
 
         let mut mono_out = [0.0f32; 2];

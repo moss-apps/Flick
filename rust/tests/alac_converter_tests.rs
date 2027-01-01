@@ -139,7 +139,10 @@ mod alac_converter_tests {
             let mut session = ConversionSession::new_from_path(&path).unwrap();
 
             assert_eq!(session.seek_frame(1000).unwrap(), 1000);
-            assert_eq!(session.read_pcm(1000, 10).unwrap(), expected_bytes(1000, 10));
+            assert_eq!(
+                session.read_pcm(1000, 10).unwrap(),
+                expected_bytes(1000, 10)
+            );
 
             // Later position without a seek keeps decoding forward.
             assert_eq!(session.read_pcm(5000, 4).unwrap(), expected_bytes(5000, 4));

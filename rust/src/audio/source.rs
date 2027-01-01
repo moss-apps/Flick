@@ -92,9 +92,7 @@ impl SourceInfo {
     /// carriers are withheld until a typed integer path exists; unknown depth
     /// keeps the legacy behavior. Resampling and remixing always invalidate.
     pub fn carrier_exact(&self) -> bool {
-        !self.resampled
-            && !self.remixed
-            && self.bits_per_sample.map_or(true, |bits| bits <= 24)
+        !self.resampled && !self.remixed && self.bits_per_sample.map_or(true, |bits| bits <= 24)
     }
 }
 
@@ -220,10 +218,7 @@ impl AudioSource {
     }
 
     /// Build a source backed by pre-decoded Listening Lab buffers.
-    pub fn new_lab(
-        info: SourceInfo,
-        playback: crate::audio::lab::LabPlayback,
-    ) -> Self {
+    pub fn new_lab(info: SourceInfo, playback: crate::audio::lab::LabPlayback) -> Self {
         let (mut source, _producer) = Self::new_with_capacity(info, 1);
         source.lab = Some(playback);
         source
@@ -306,15 +301,18 @@ impl AudioSource {
     /// Set the ReplayGain multiplier (linear). 1.0 = neutral.
     #[inline]
     pub fn set_replaygain_gain(&self, gain: f32) {
-        self.replaygain_gain.store(gain.to_bits(), Ordering::Relaxed);
+        self.replaygain_gain
+            .store(gain.to_bits(), Ordering::Relaxed);
     }
 
     /// Set the ReplayGain value in dB and derive the linear multiplier.
     #[inline]
     pub fn set_replaygain_db(&self, gain_db: f32) {
-        self.replaygain_db.store(gain_db.to_bits(), Ordering::Relaxed);
+        self.replaygain_db
+            .store(gain_db.to_bits(), Ordering::Relaxed);
         let gain = 10.0f32.powf(gain_db / 20.0);
-        self.replaygain_gain.store(gain.to_bits(), Ordering::Relaxed);
+        self.replaygain_gain
+            .store(gain.to_bits(), Ordering::Relaxed);
     }
 
     /// Mark this source as carrying bit-exact payload (native DSD / DoP):
@@ -365,6 +363,16 @@ impl AudioSource {
     /// Number of samples actually read.
     #[inline]
     pub fn read(&mut self, output: &mut [f32]) -> usize {
+        self.read_with_replaygain(output, true)
+    }
+
+    /// Read samples, optionally bypassing ReplayGain multiplication.
+    ///
+    /// Direct USB passthrough and Volume only use `apply_replaygain = false` so
+    /// the USB writer is the only software PCM gain stage and passthrough stays
+    /// sample-exact even if a stale ReplayGain state is still attached.
+    #[inline]
+    pub fn read_with_replaygain(&mut self, output: &mut [f32], apply_replaygain: bool) -> usize {
         if let Some(lab) = self.lab.as_mut() {
             let read = lab.read_into(output);
             if read > 0 {
@@ -379,7 +387,7 @@ impl AudioSource {
 
         if read > 0 {
             self.position.fetch_add(read as u64, Ordering::Relaxed);
-            let gain = if self.bit_exact.load(Ordering::Relaxed) {
+            let gain = if self.bit_exact.load(Ordering::Relaxed) || !apply_replaygain {
                 1.0
             } else {
                 self.replaygain_gain()
@@ -534,8 +542,10 @@ impl SourceProvider {
     pub fn next_has_enough_buffer(&self, min_secs: f64) -> bool {
         if let Some(next) = &self.next {
             let buffered_samples = next.consumer.occupied_len();
-            if next.info.channels == 0 || next.info.output_sample_rate == 0 ||
-                buffered_samples < next.info.channels {
+            if next.info.channels == 0
+                || next.info.output_sample_rate == 0
+                || buffered_samples < next.info.channels
+            {
                 return false;
             }
             // A short, fully decoded source can be shorter than the requested
@@ -627,6 +637,21 @@ impl SourceProvider {
     /// * Whether a track transition occurred
     #[inline]
     pub fn read(&mut self, output: &mut [f32]) -> (usize, Option<AudioSource>) {
+        self.read_with_replaygain(output, true)
+    }
+
+    /// Read current/gapless-next sources with ReplayGain bypassed.
+    #[inline]
+    pub fn read_without_replaygain(&mut self, output: &mut [f32]) -> (usize, Option<AudioSource>) {
+        self.read_with_replaygain(output, false)
+    }
+
+    #[inline]
+    pub fn read_with_replaygain(
+        &mut self,
+        output: &mut [f32],
+        apply_replaygain: bool,
+    ) -> (usize, Option<AudioSource>) {
         if self.current.is_none() {
             // No source - fill with silence
             output.fill(0.0);
@@ -636,7 +661,7 @@ impl SourceProvider {
         // Borrow scope for playing current
         let (read, finished) = {
             let current = self.current.as_mut().unwrap();
-            let read = current.read(output);
+            let read = current.read_with_replaygain(output, apply_replaygain);
             (read, read < output.len() && current.is_finished())
         };
 
@@ -650,7 +675,11 @@ impl SourceProvider {
 
                 let remaining = &mut output[read..];
                 // Read from new current (which was next)
-                let next_read = self.current.as_mut().unwrap().read(remaining);
+                let next_read = self
+                    .current
+                    .as_mut()
+                    .unwrap()
+                    .read_with_replaygain(remaining, apply_replaygain);
 
                 return (read + next_read, old_source);
             } else {
@@ -760,10 +789,26 @@ mod tests {
 
         let mut output = [0.0; 4];
         assert_eq!(source.read(&mut output), 4);
-        assert!((output[0] - 0.8 * expected_gain).abs() < 1e-6, "got {}", output[0]);
-        assert!((output[1] + 0.8 * expected_gain).abs() < 1e-6, "got {}", output[1]);
-        assert!((output[2] - 0.4 * expected_gain).abs() < 1e-6, "got {}", output[2]);
-        assert!((output[3] + 0.4 * expected_gain).abs() < 1e-6, "got {}", output[3]);
+        assert!(
+            (output[0] - 0.8 * expected_gain).abs() < 1e-6,
+            "got {}",
+            output[0]
+        );
+        assert!(
+            (output[1] + 0.8 * expected_gain).abs() < 1e-6,
+            "got {}",
+            output[1]
+        );
+        assert!(
+            (output[2] - 0.4 * expected_gain).abs() < 1e-6,
+            "got {}",
+            output[2]
+        );
+        assert!(
+            (output[3] + 0.4 * expected_gain).abs() < 1e-6,
+            "got {}",
+            output[3]
+        );
     }
 
     #[test]
@@ -789,6 +834,41 @@ mod tests {
         let mut output = [0.0; 4];
         assert_eq!(source.read(&mut output), 4);
         assert_eq!(output, [0.8, -0.8, 0.4, -0.4]);
+    }
+
+    #[test]
+    fn replaygain_bypass_read_keeps_pcm_samples_exact() {
+        let (mut source, mut producer) = AudioSource::new(source_info("track.flac"));
+        source.set_replaygain_db(-6.0);
+
+        assert_eq!(producer.write(&[0.8, -0.8, 0.4, -0.4]), 4);
+        producer.finish();
+
+        let mut output = [0.0; 4];
+        assert_eq!(source.read_with_replaygain(&mut output, false), 4);
+        assert_eq!(output, [0.8, -0.8, 0.4, -0.4]);
+    }
+
+    #[test]
+    fn provider_bypass_keeps_gapless_next_track_exact() {
+        let (mut current, mut current_producer) = AudioSource::new(source_info("current.flac"));
+        let (mut next, mut next_producer) = AudioSource::new(source_info("next.flac"));
+        current.set_replaygain_db(-6.0);
+        next.set_replaygain_db(-6.0);
+        assert_eq!(current_producer.write(&[0.5, -0.5]), 2);
+        assert_eq!(next_producer.write(&[0.25, -0.25]), 2);
+        current_producer.finish();
+        next_producer.finish();
+
+        let mut provider = SourceProvider::new(48_000, 2);
+        provider.set_current(current);
+        provider.queue_next(next);
+        let mut output = [0.0; 4];
+        let (read, old_source) = provider.read_without_replaygain(&mut output);
+
+        assert_eq!(read, 4);
+        assert!(old_source.is_some());
+        assert_eq!(output, [0.5, -0.5, 0.25, -0.25]);
     }
 
     #[test]

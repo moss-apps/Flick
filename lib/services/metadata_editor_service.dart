@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -7,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:flick/data/repositories/song_repository.dart';
 import 'package:flick/models/song.dart';
 import 'package:flick/src/rust/api/metadata_editor.dart' as rust_metadata;
+import 'package:flick/src/rust/api/scanner.dart' as rust_scanner;
 import 'package:flick/l10n/l10n.dart';
 
 /// Outcome of a metadata write attempt.
@@ -48,6 +50,14 @@ typedef MetadataTempTagWriter =
 typedef MetadataPersist =
     Future<void> Function(String path, rust_metadata.TagEditFields fields);
 typedef MetadataTempDirectory = Future<Directory> Function();
+typedef MetadataArtworkEmbedder =
+    Future<rust_metadata.TagWriteResult> Function(
+      String path,
+      List<int> imageBytes,
+      String tempDir,
+    );
+typedef MetadataEmbeddedArtworkReader =
+    Future<List<int>?> Function(String path);
 
 class _StagedContentUri {
   const _StagedContentUri.ok(this.path) : reason = null;
@@ -71,11 +81,17 @@ class MetadataEditorService {
     MetadataTempTagWriter? writeTagFileToTemp,
     MetadataPersist? persistMetadata,
     MetadataTempDirectory? temporaryDirectory,
+    MetadataArtworkEmbedder? embedFrontCoverToTemp,
+    MetadataEmbeddedArtworkReader? readEmbeddedArtwork,
   }) : _readTagFile = readTagFile ?? _readTagsFromRust,
        _writeTagFile = writeTagFile ?? _writeTagsWithRust,
        _writeTagFileToTemp = writeTagFileToTemp ?? _writeTagsToTempWithRust,
        _persistMetadata = persistMetadata ?? _persistToRepository,
-       _temporaryDirectory = temporaryDirectory ?? getTemporaryDirectory;
+       _temporaryDirectory = temporaryDirectory ?? getTemporaryDirectory,
+       _embedFrontCoverToTemp =
+           embedFrontCoverToTemp ?? _embedFrontCoverToTempWithRust,
+       _readEmbeddedArtwork =
+           readEmbeddedArtwork ?? _readEmbeddedArtworkWithRust;
 
   static final MetadataEditorService instance = MetadataEditorService._();
 
@@ -88,6 +104,8 @@ class MetadataEditorService {
     MetadataTempTagWriter? writeTagFileToTemp,
     MetadataPersist? persistMetadata,
     MetadataTempDirectory? temporaryDirectory,
+    MetadataArtworkEmbedder? embedFrontCoverToTemp,
+    MetadataEmbeddedArtworkReader? readEmbeddedArtwork,
   }) {
     return MetadataEditorService._(
       readTagFile: readTagFile,
@@ -95,6 +113,8 @@ class MetadataEditorService {
       writeTagFileToTemp: writeTagFileToTemp,
       persistMetadata: persistMetadata,
       temporaryDirectory: temporaryDirectory,
+      embedFrontCoverToTemp: embedFrontCoverToTemp,
+      readEmbeddedArtwork: readEmbeddedArtwork,
     );
   }
 
@@ -103,6 +123,11 @@ class MetadataEditorService {
   final MetadataTempTagWriter _writeTagFileToTemp;
   final MetadataPersist _persistMetadata;
   final MetadataTempDirectory _temporaryDirectory;
+  final MetadataArtworkEmbedder _embedFrontCoverToTemp;
+  final MetadataEmbeddedArtworkReader _readEmbeddedArtwork;
+
+  final Map<String, Future<void>> _embedLocks = {};
+  int _embedBackupCounter = 0;
 
   static const _channel = MethodChannel('com.mossapps.flick/storage');
 
@@ -124,6 +149,19 @@ class MetadataEditorService {
     tempDir: tempDir,
   );
 
+  static Future<rust_metadata.TagWriteResult> _embedFrontCoverToTempWithRust(
+    String path,
+    List<int> imageBytes,
+    String tempDir,
+  ) => rust_metadata.embedFrontCoverToTemp(
+    path: path,
+    imageBytes: imageBytes,
+    tempDir: tempDir,
+  );
+
+  static Future<List<int>?> _readEmbeddedArtworkWithRust(String path) =>
+      rust_scanner.extractEmbeddedArtwork(path: path);
+
   static Future<void> _persistToRepository(
     String path,
     rust_metadata.TagEditFields fields,
@@ -139,6 +177,385 @@ class MetadataEditorService {
       year: fields.year,
       genre: fields.genre,
     );
+  }
+
+  /// Permanently embeds [imageBytes] as the audio file's front cover.
+  ///
+  /// Only the front cover is replaced: other pictures, tags, and the encoded
+  /// audio payload are verified unchanged by the Rust tagger. The original is
+  /// backed up before replacement and restored if writing or verification
+  /// fails. Only local FLAC and MP3 songs are supported.
+  Future<MetadataWriteResult> embedFrontCover(
+    Song song,
+    Uint8List imageBytes,
+  ) async {
+    if (song.filePath == null || song.filePath!.isEmpty) {
+      return MetadataWriteResult(
+        MetadataWriteOutcome.failed,
+        message: l10n.englishForFilipino.thisSongHasNoFilePath,
+      );
+    }
+    if (song.startOffsetMs != null) {
+      return MetadataWriteResult(
+        MetadataWriteOutcome.failed,
+        message: l10n.englishForFilipino.cueSheetTracksCannotBeEdited,
+      );
+    }
+    if (song.isExternal) {
+      return MetadataWriteResult(
+        MetadataWriteOutcome.failed,
+        message: l10n.englishForFilipino.externalSongsCannotBeEdited,
+      );
+    }
+    final source = song.filePath!;
+    final scheme = Uri.tryParse(source)?.scheme ?? '';
+    if (source.startsWith('http') ||
+        source.contains('://') &&
+            !source.startsWith('content://') &&
+            !source.startsWith('file://')) {
+      return MetadataWriteResult(
+        MetadataWriteOutcome.failed,
+        message: l10n.englishForFilipino.onlyLocalSongsCanEmbedArtwork,
+      );
+    }
+    final extension = _extensionOf(source)?.toLowerCase();
+    if (extension != 'flac' && extension != 'mp3') {
+      return MetadataWriteResult(
+        MetadataWriteOutcome.failed,
+        message: l10n.englishForFilipino.onlyFlacAndMp3SupportArtworkEmbedding,
+      );
+    }
+    if (!_looksLikeEmbeddableImage(imageBytes)) {
+      return MetadataWriteResult(
+        MetadataWriteOutcome.failed,
+        message: l10n.englishForFilipino.selectedFileIsNotASupported,
+      );
+    }
+
+    final lockKey = source;
+    final previous = _embedLocks[lockKey];
+    final completer = Completer<void>();
+    _embedLocks[lockKey] = completer.future;
+    try {
+      if (previous != null) {
+        try {
+          await previous;
+        } catch (_) {}
+      }
+      final path = _plainPath(source);
+      if (path == null) {
+        return await _embedViaContentUri(source, imageBytes);
+      }
+      if (scheme == 'file' && path.startsWith('//')) {
+        // _plainPath already decoded file:// URIs.
+      }
+      return await _embedPlainFile(song, source, path, imageBytes);
+    } finally {
+      completer.complete();
+      if (identical(_embedLocks[lockKey], completer.future)) {
+        _embedLocks.remove(lockKey);
+      }
+    }
+  }
+
+  static bool _looksLikeEmbeddableImage(Uint8List bytes) {
+    if (bytes.length < 24 || bytes.length > 20 * 1024 * 1024) return false;
+    final png =
+        bytes[0] == 0x89 &&
+        bytes[1] == 0x50 &&
+        bytes[2] == 0x4E &&
+        bytes[3] == 0x47 &&
+        bytes[4] == 0x0D &&
+        bytes[5] == 0x0A &&
+        bytes[6] == 0x1A &&
+        bytes[7] == 0x0A;
+    final jpeg = bytes[0] == 0xFF && bytes[1] == 0xD8;
+    return png || jpeg;
+  }
+
+  Future<MetadataWriteResult> _embedViaContentUri(
+    String uri,
+    Uint8List imageBytes,
+  ) async {
+    final staging = await _stageContentUri(uri);
+    final originalPath = staging.path;
+    if (originalPath == null) {
+      return MetadataWriteResult(
+        MetadataWriteOutcome.failed,
+        message: _stageFailureMessage(staging.reason),
+      );
+    }
+
+    String? editedPath;
+    var keepBackup = false;
+    try {
+      final edited = await _embedToTemp(originalPath, imageBytes);
+      if (!edited.success || edited.tempPath == null) {
+        return MetadataWriteResult(
+          MetadataWriteOutcome.failed,
+          message: _embedFailureMessage(edited.error),
+        );
+      }
+      editedPath = edited.tempPath!;
+      final written = await _writeBytesToContentUri(uri, editedPath);
+      if (!written.success) {
+        final restored = await _restoreContentUri(uri, originalPath);
+        keepBackup = !restored;
+        return MetadataWriteResult(
+          MetadataWriteOutcome.failed,
+          message: restored
+              ? _contentWriteFailureMessage(written.reason)
+              : l10n.englishForFilipino.couldNotRestoreOriginalAudioFile,
+        );
+      }
+
+      final verified = await _verifyEmbeddedContentUri(uri, imageBytes);
+      if (!verified) {
+        final restored = await _restoreContentUri(uri, originalPath);
+        keepBackup = !restored;
+        return MetadataWriteResult(
+          MetadataWriteOutcome.failed,
+          message: restored
+              ? l10n.englishForFilipino.couldNotVerifyEmbeddedArtwork
+              : l10n.englishForFilipino.couldNotRestoreOriginalAudioFile,
+        );
+      }
+      return const MetadataWriteResult(MetadataWriteOutcome.verified);
+    } catch (e) {
+      final restored = await _restoreContentUri(uri, originalPath);
+      keepBackup = !restored;
+      return MetadataWriteResult(
+        MetadataWriteOutcome.failed,
+        message: restored
+            ? _unexpectedWriteFailure(e)
+            : l10n.englishForFilipino.couldNotRestoreOriginalAudioFile,
+      );
+    } finally {
+      if (editedPath != null) await _deleteQuietly(editedPath);
+      if (!keepBackup) await _deleteQuietly(originalPath);
+    }
+  }
+
+  Future<MetadataWriteResult> _embedPlainFile(
+    Song song,
+    String source,
+    String path,
+    Uint8List imageBytes,
+  ) async {
+    final original = File(path);
+    final FileStat before;
+    try {
+      before = await original.stat();
+      if (before.type == FileSystemEntityType.notFound) {
+        return MetadataWriteResult(
+          MetadataWriteOutcome.failed,
+          message: l10n.englishForFilipino.fileIsNoLongerAvailable,
+        );
+      }
+    } catch (_) {
+      return MetadataWriteResult(
+        MetadataWriteOutcome.failed,
+        message: l10n.englishForFilipino.fileIsNoLongerAvailable,
+      );
+    }
+
+    final tempDir = await _embedDirectory();
+    if (tempDir == null) {
+      return MetadataWriteResult(
+        MetadataWriteOutcome.failed,
+        message: l10n.englishForFilipino.couldNotEmbedArtwork,
+      );
+    }
+    final backupPath =
+        '${tempDir.path}/backup-${DateTime.now().microsecondsSinceEpoch}-${_embedBackupCounter++}.${_extensionOf(source) ?? 'bin'}';
+    var keepBackup = false;
+    var backupCreated = false;
+    String? editedPath;
+    try {
+      await original.copy(backupPath);
+      backupCreated = true;
+      final afterBackup = await original.stat();
+      if (!_sameFileStat(before, afterBackup)) {
+        return MetadataWriteResult(
+          MetadataWriteOutcome.failed,
+          message: l10n.englishForFilipino.fileChangedWhileEmbeddingArtwork,
+        );
+      }
+
+      final edited = await _embedToTemp(path, imageBytes);
+      if (!edited.success || edited.tempPath == null) {
+        return MetadataWriteResult(
+          MetadataWriteOutcome.failed,
+          message: _embedFailureMessage(edited.error),
+        );
+      }
+      editedPath = edited.tempPath!;
+      final afterEdit = await original.stat();
+      if (!_sameFileStat(before, afterEdit)) {
+        return MetadataWriteResult(
+          MetadataWriteOutcome.failed,
+          message: l10n.englishForFilipino.fileChangedWhileEmbeddingArtwork,
+        );
+      }
+
+      var replaced = await _copyFileDirect(editedPath, path);
+      if (!replaced) {
+        final treeUri = song.folderUri;
+        if (treeUri == null || treeUri.isEmpty) {
+          final restored = await _restorePlainFile(song, path, backupPath);
+          keepBackup = !restored;
+          return MetadataWriteResult(
+            MetadataWriteOutcome.failed,
+            message: restored
+                ? l10n.englishForFilipino.androidBlockedWritingToThisFile
+                : l10n.englishForFilipino.couldNotRestoreOriginalAudioFile,
+          );
+        }
+        replaced = await _writeFileBytesViaSaf(treeUri, path, editedPath);
+      }
+      if (!replaced) {
+        final restored = await _restorePlainFile(song, path, backupPath);
+        keepBackup = !restored;
+        return MetadataWriteResult(
+          MetadataWriteOutcome.failed,
+          message: restored
+              ? l10n.englishForFilipino.androidBlockedWritingToThisFile
+              : l10n.englishForFilipino.couldNotRestoreOriginalAudioFile,
+        );
+      }
+
+      final embedded = await _readEmbeddedArtwork(path);
+      final verified = _bytesEqual(embedded, imageBytes);
+      if (!verified) {
+        final restored = await _restorePlainFile(song, path, backupPath);
+        keepBackup = !restored;
+        return MetadataWriteResult(
+          MetadataWriteOutcome.failed,
+          message: restored
+              ? l10n.englishForFilipino.couldNotVerifyEmbeddedArtwork
+              : l10n.englishForFilipino.couldNotRestoreOriginalAudioFile,
+        );
+      }
+      return const MetadataWriteResult(MetadataWriteOutcome.verified);
+    } catch (e) {
+      if (!backupCreated) {
+        return MetadataWriteResult(
+          MetadataWriteOutcome.failed,
+          message: _unexpectedWriteFailure(e),
+        );
+      }
+      final restored = await _restorePlainFile(song, path, backupPath);
+      keepBackup = !restored;
+      return MetadataWriteResult(
+        MetadataWriteOutcome.failed,
+        message: restored
+            ? _unexpectedWriteFailure(e)
+            : l10n.englishForFilipino.couldNotRestoreOriginalAudioFile,
+      );
+    } finally {
+      if (editedPath != null) await _deleteQuietly(editedPath);
+      if (backupCreated && !keepBackup) await _deleteQuietly(backupPath);
+    }
+  }
+
+  bool _sameFileStat(FileStat a, FileStat b) =>
+      a.type == b.type &&
+      a.size == b.size &&
+      a.modified.millisecondsSinceEpoch == b.modified.millisecondsSinceEpoch;
+
+  Future<Directory?> _embedDirectory() async {
+    try {
+      final cache = await _temporaryDirectory();
+      final dir = Directory('${cache.path}/artwork_embeds');
+      await dir.create(recursive: true);
+      return dir;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<rust_metadata.TagWriteResult> _embedToTemp(
+    String sourcePath,
+    Uint8List imageBytes,
+  ) async {
+    final tempDir = await _embedDirectory();
+    if (tempDir == null) {
+      return const rust_metadata.TagWriteResult(
+        success: false,
+        error: 'Could not create artwork temp directory',
+      );
+    }
+    try {
+      return await _embedFrontCoverToTemp(sourcePath, imageBytes, tempDir.path);
+    } catch (e) {
+      return rust_metadata.TagWriteResult(success: false, error: e.toString());
+    }
+  }
+
+  Future<bool> _copyFileDirect(String fromPath, String toPath) async {
+    IOSink? sink;
+    try {
+      sink = File(toPath).openWrite(mode: FileMode.writeOnly);
+      await sink.addStream(File(fromPath).openRead());
+      await sink.flush();
+      await sink.close();
+      sink = null;
+      return true;
+    } catch (_) {
+      try {
+        await sink?.close();
+      } catch (_) {}
+      return false;
+    }
+  }
+
+  Future<bool> _restorePlainFile(
+    Song song,
+    String path,
+    String backupPath,
+  ) async {
+    if (await _copyFileDirect(backupPath, path)) return true;
+    final treeUri = song.folderUri;
+    if (treeUri == null || treeUri.isEmpty) return false;
+    return _writeFileBytesViaSaf(treeUri, path, backupPath);
+  }
+
+  Future<bool> _restoreContentUri(String uri, String backupPath) async {
+    final result = await _writeBytesToContentUri(uri, backupPath);
+    return result.success;
+  }
+
+  Future<bool> _verifyEmbeddedContentUri(
+    String uri,
+    Uint8List imageBytes,
+  ) async {
+    final staged = await _stageContentUri(uri);
+    final stagedPath = staged.path;
+    if (stagedPath == null) return false;
+    try {
+      final embedded = await _readEmbeddedArtwork(stagedPath);
+      return _bytesEqual(embedded, imageBytes);
+    } catch (_) {
+      return false;
+    } finally {
+      await _deleteQuietly(stagedPath);
+    }
+  }
+
+  bool _bytesEqual(List<int>? a, List<int> b) {
+    if (a == null || a.length != b.length) return false;
+    for (var i = 0; i < b.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
+  String _embedFailureMessage(String? error) {
+    final detail = error?.trim();
+    if (detail == null || detail.isEmpty) {
+      return l10n.englishForFilipino.couldNotEmbedArtwork;
+    }
+    return l10n.englishForFilipino.couldNotEmbedArtworkWithReason(detail);
   }
 
   /// Reads tags from a local path or an Android `content://` document.

@@ -121,7 +121,10 @@ pub fn probe_file(path: &Path) -> Result<ProbeResult, DecoderError> {
 /// path (auth-bearing query string is ignored). No content-based fallback —
 /// reopening an HTTP stream is wasteful and remote URLs carry reliable
 /// extensions.
-pub fn probe_http(url: &str, headers: HashMap<String, String>) -> Result<ProbeResult, DecoderError> {
+pub fn probe_http(
+    url: &str,
+    headers: HashMap<String, String>,
+) -> Result<ProbeResult, DecoderError> {
     let hint_ext = url_hint_ext(url);
     let format_opts = FormatOptions::default();
     let metadata_opts = MetadataOptions::default();
@@ -251,7 +254,11 @@ fn build_probe_result(
         sample_rate,
         channels,
         duration_secs,
-        if is_opus { "OpusDecoder (custom)" } else { "symphonia default" },
+        if is_opus {
+            "OpusDecoder (custom)"
+        } else {
+            "symphonia default"
+        },
     );
 
     let source_info = SourceInfo {
@@ -944,7 +951,8 @@ pub(crate) fn convert_to_interleaved_f32(buffer: &GenericAudioBufferRef, output:
             for frame in 0..frames {
                 for ch in 0..channels {
                     // Convert u8 to f32 (-1.0 to 1.0)
-                    output.push((buf.plane(ch).expect("audio plane")[frame] as f32 - 128.0) / 128.0);
+                    output
+                        .push((buf.plane(ch).expect("audio plane")[frame] as f32 - 128.0) / 128.0);
                 }
             }
         }

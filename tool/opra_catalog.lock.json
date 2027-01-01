@@ -1,0 +1,11 @@
+{
+  "source": "OPRA database_v1.jsonl",
+  "sourceSha256": "789da83e4d5680bd8b3790b067cc3daab06a54768f5018ad0f5f230037a6b17b",
+  "authors": [
+    "oratory1990"
+  ],
+  "entryCount": 1274,
+  "rejectedCount": 68,
+  "catalogSha256": "2feba02e05e4f074d8751b5bf15dc6bb1d1791007eb8f943997d970c9165951e",
+  "filterPolicy": "strict AutoEqProfile validation; exclude graphic/octave-band details; PK/LS/HS only"
+}

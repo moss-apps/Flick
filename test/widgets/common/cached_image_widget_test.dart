@@ -1,10 +1,13 @@
 import 'dart:io';
+import 'dart:ui' as ui;
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flick/widgets/common/artwork_image_provider.dart';
 import 'package:flick/widgets/common/cached_image_widget.dart';
+import 'package:flick/widgets/common/flick_artwork_placeholder.dart';
 import 'package:image/image.dart' as img;
 
 void main() {
@@ -25,6 +28,8 @@ void main() {
   });
 
   Widget host({
+    String? path,
+    String? audioSourcePath,
     double width = 120,
     double height = 80,
     bool useThumbnail = false,
@@ -41,7 +46,8 @@ void main() {
             width: width,
             height: height,
             child: CachedImageWidget(
-              imagePath: imagePath,
+              imagePath: path ?? imagePath,
+              audioSourcePath: audioSourcePath,
               useThumbnail: useThumbnail,
               thumbnailWidth: thumbnailWidth,
               thumbnailHeight: thumbnailHeight,
@@ -56,6 +62,29 @@ void main() {
   BoundedArtworkImage providerOf(WidgetTester tester) {
     final image = tester.widget<Image>(find.byType(Image));
     return image.image as BoundedArtworkImage;
+  }
+
+  Future<void> seedImage(WidgetTester tester, String path) async {
+    final key = BoundedArtworkImage(path: path, maxWidth: 240, maxHeight: 160);
+    final image = await tester.runAsync(() async {
+      final recorder = ui.PictureRecorder();
+      final canvas = ui.Canvas(recorder);
+      canvas.drawRect(
+        const ui.Rect.fromLTWH(0, 0, 4, 2),
+        ui.Paint()..color = const ui.Color(0xFF3366CC),
+      );
+      final picture = recorder.endRecording();
+      final image = await picture.toImage(4, 2);
+      picture.dispose();
+      return image;
+    });
+    PaintingBinding.instance.imageCache.putIfAbsent(
+      key,
+      () => OneFrameImageStreamCompleter(
+        SynchronousFuture(ImageInfo(image: image!)),
+      ),
+    );
+    addTearDown(image!.dispose);
   }
 
   testWidgets('decodes to the layout rectangle scaled by DPR', (tester) async {
@@ -93,4 +122,59 @@ void main() {
     expect(provider.maxWidth, 90);
     expect(provider.maxHeight, 160);
   });
+
+  testWidgets('keeps the current frame while same-song artwork refreshes', (
+    tester,
+  ) async {
+    await seedImage(tester, imagePath);
+    await tester.pumpWidget(host(audioSourcePath: 'song-a.flac'));
+    await tester.pump();
+    expect(find.byType(FlickArtworkPlaceholder), findsNothing);
+    final firstImage = tester.widget<Image>(find.byType(Image)).image;
+
+    final replacement = File('${tempDir.path}/replacement.png');
+    replacement.writeAsBytesSync(
+      Uint8List.fromList(img.encodePng(img.Image(width: 8, height: 4))),
+    );
+    await tester.pumpWidget(
+      host(path: replacement.path, audioSourcePath: 'song-a.flac'),
+    );
+
+    expect(
+      find.byType(FlickArtworkPlaceholder),
+      findsNothing,
+      reason: 'a same-song refresh must not blink back to the placeholder',
+    );
+    final refreshedImage = tester.widget<Image>(find.byType(Image)).image;
+    expect(refreshedImage, isNot(firstImage));
+    await tester.pumpAndSettle();
+    expect(find.byType(FlickArtworkPlaceholder), findsNothing);
+  });
+
+  testWidgets(
+    'does not retain the previous song frame across identity changes',
+    (tester) async {
+      await seedImage(tester, imagePath);
+      await tester.pumpWidget(host(audioSourcePath: 'song-a.flac'));
+      await tester.pump();
+      expect(find.byType(FlickArtworkPlaceholder), findsNothing);
+
+      final next = File('${tempDir.path}/next.png');
+      next.writeAsBytesSync(
+        Uint8List.fromList(img.encodePng(img.Image(width: 8, height: 4))),
+      );
+      await tester.pumpWidget(
+        host(path: next.path, audioSourcePath: 'song-b.flac'),
+      );
+
+      final key = tester.widget<Image>(find.byType(Image)).key;
+      expect((key as ValueKey).value, 'song-b.flac');
+      expect(
+        find.byType(FlickArtworkPlaceholder),
+        findsOneWidget,
+        reason: 'a different song must decode behind its own placeholder',
+      );
+      await tester.pumpAndSettle();
+    },
+  );
 }

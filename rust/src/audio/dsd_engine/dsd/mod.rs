@@ -236,8 +236,7 @@ impl DsdDecimationPipeline {
             *coeff *= norm;
         }
 
-        let group_delay_frames =
-            Self::compute_group_delay_frames(total_decimation, cic_decimation);
+        let group_delay_frames = Self::compute_group_delay_frames(total_decimation, cic_decimation);
         let leading_trim_frames = group_delay_frames.round().max(0.0) as usize;
 
         Ok(Self {
@@ -284,16 +283,15 @@ impl DsdDecimationPipeline {
     /// first FIR output is produced after a complete stage-2 group, which
     /// contributes the `- (total - 1)` term.
     fn compute_group_delay_frames(total_decimation: usize, cic_decimation: usize) -> f64 {
-        let fir_delay_bits =
-            cic_decimation as f64 * (Self::FIXED_FIR_TAPS as f64 - 1.0) / 2.0;
+        let fir_delay_bits = cic_decimation as f64 * (Self::FIXED_FIR_TAPS as f64 - 1.0) / 2.0;
         let cic_delay_bits = Self::CIC_ORDER as f64 * (cic_decimation as f64 - 1.0) / 2.0;
         (fir_delay_bits + cic_delay_bits - (total_decimation as f64 - 1.0))
             / total_decimation as f64
     }
 
     fn filter_warmup_frames(&self) -> usize {
-        let cic_delay_samples = (Self::CIC_ORDER * (self.cic_decimation - 1))
-            .div_ceil(2 * self.cic_decimation);
+        let cic_delay_samples =
+            (Self::CIC_ORDER * (self.cic_decimation - 1)).div_ceil(2 * self.cic_decimation);
         (Self::FIXED_FIR_TAPS + cic_delay_samples).div_ceil(self.stage2_decimation)
     }
 
@@ -328,8 +326,9 @@ impl DsdDecimationPipeline {
     /// same units.
     pub fn plan_pcm_seek(&self, target_sample: u64, total_samples: u64) -> PcmSeekPlan {
         let target = target_sample.min(total_samples);
-        let pre_roll_frames =
-            self.filter_warmup_frames().saturating_sub(self.leading_trim_frames);
+        let pre_roll_frames = self
+            .filter_warmup_frames()
+            .saturating_sub(self.leading_trim_frames);
         let pre_roll_bits = pre_roll_frames as u64 * self.total_decimation as u64;
         let seek_sample = target.saturating_sub(pre_roll_bits) & !7u64;
         let discard_frames = (target - seek_sample) / self.total_decimation as u64;
@@ -439,8 +438,7 @@ impl DsdDecimationPipeline {
 
             let mut cic_idx = 0usize;
             while cic_idx < cic_buffer.len() {
-                let take = (stage2_decimation - pending.len())
-                    .min(cic_buffer.len() - cic_idx);
+                let take = (stage2_decimation - pending.len()).min(cic_buffer.len() - cic_idx);
                 if take == 0 {
                     debug_assert!(false, "stage-2 pending buffer reached a full group");
                     break;
@@ -484,9 +482,7 @@ impl DsdDecimationPipeline {
             .leading_trim_frames
             .saturating_sub(frames_before)
             .min(frames);
-        self.internal_frames = self
-            .internal_frames
-            .saturating_add(frames as u64);
+        self.internal_frames = self.internal_frames.saturating_add(frames as u64);
 
         output.reserve((frames - skip).saturating_mul(self.channels));
         for i in skip..frames {
@@ -837,13 +833,7 @@ mod tests {
             let per_channel = source.len();
 
             let mut single_pipeline = DsdDecimationPipeline::new(rate, target, 1, false).unwrap();
-            let single = process_deinterleaved(
-                &mut single_pipeline,
-                &source,
-                1,
-                0,
-                &[per_channel],
-            );
+            let single = process_deinterleaved(&mut single_pipeline, &source, 1, 0, &[per_channel]);
             assert!(!single.is_empty());
 
             for pattern in patterns {
@@ -864,8 +854,7 @@ mod tests {
 
         let mut single_pipeline =
             DsdDecimationPipeline::new(DsdRate::Dsd128, 176_400, 2, false).unwrap();
-        let single =
-            process_deinterleaved(&mut single_pipeline, &stereo, 2, 0, &[left.len()]);
+        let single = process_deinterleaved(&mut single_pipeline, &stereo, 2, 0, &[left.len()]);
         for pattern in patterns {
             let mut pipeline =
                 DsdDecimationPipeline::new(DsdRate::Dsd128, 176_400, 2, false).unwrap();
@@ -880,8 +869,7 @@ mod tests {
 
     #[test]
     fn output_frame_count_matches_decimation_contract() {
-        let mut pipeline =
-            DsdDecimationPipeline::new(DsdRate::Dsd128, 176_400, 1, false).unwrap();
+        let mut pipeline = DsdDecimationPipeline::new(DsdRate::Dsd128, 176_400, 1, false).unwrap();
         let decimation = pipeline.total_decimation() as u64;
         let trim = pipeline.leading_trim_frames() as u64;
         let chunks = [1usize, 2, 7, 31, 100, 859];
@@ -915,14 +903,12 @@ mod tests {
     #[test]
     fn short_streams_flush_only_available_frames() {
         let trim = {
-            let pipeline =
-                DsdDecimationPipeline::new(DsdRate::Dsd128, 176_400, 1, false).unwrap();
+            let pipeline = DsdDecimationPipeline::new(DsdRate::Dsd128, 176_400, 1, false).unwrap();
             assert_eq!(pipeline.leading_trim_frames(), 31);
             pipeline.leading_trim_frames()
         };
 
-        for (bytes, expected_frames) in [(1usize, 0usize), (4, 1), (124, trim), (128, trim + 1)]
-        {
+        for (bytes, expected_frames) in [(1usize, 0usize), (4, 1), (124, trim), (128, trim + 1)] {
             let mut pipeline =
                 DsdDecimationPipeline::new(DsdRate::Dsd128, 176_400, 1, false).unwrap();
             let mut output = Vec::new();
@@ -945,8 +931,7 @@ mod tests {
 
     #[test]
     fn flush_is_terminal_and_idempotent() {
-        let mut pipeline =
-            DsdDecimationPipeline::new(DsdRate::Dsd128, 176_400, 1, false).unwrap();
+        let mut pipeline = DsdDecimationPipeline::new(DsdRate::Dsd128, 176_400, 1, false).unwrap();
         let mut output = Vec::new();
         pipeline
             .process_bytes(&vec![0xFFu8; 1_000], &[0], &mut output)
@@ -969,8 +954,7 @@ mod tests {
 
     #[test]
     fn leading_trim_aligns_a_step_to_the_source_position() {
-        let pipeline =
-            DsdDecimationPipeline::new(DsdRate::Dsd128, 176_400, 1, false).unwrap();
+        let pipeline = DsdDecimationPipeline::new(DsdRate::Dsd128, 176_400, 1, false).unwrap();
         assert_eq!(pipeline.leading_trim_frames(), 31);
         assert!((pipeline.group_delay_frames() - 31.109375).abs() < 1e-9);
 
@@ -979,15 +963,8 @@ mod tests {
         let mut source = vec![0x00u8; step_bytes + 4_096];
         source[step_bytes..].fill(0xFF);
 
-        let mut pipeline =
-            DsdDecimationPipeline::new(DsdRate::Dsd128, 176_400, 1, false).unwrap();
-        let output = process_deinterleaved(
-            &mut pipeline,
-            &source,
-            1,
-            0,
-            &[source.len()],
-        );
+        let mut pipeline = DsdDecimationPipeline::new(DsdRate::Dsd128, 176_400, 1, false).unwrap();
+        let output = process_deinterleaved(&mut pipeline, &source, 1, 0, &[source.len()]);
         let crossing = output
             .iter()
             .position(|&sample| sample >= 0.0)
@@ -1001,8 +978,7 @@ mod tests {
     #[test]
     fn reset_replays_the_same_output() {
         let source = dsd_sine_bytes(997.0, DsdRate::Dsd128.sample_rate(), 0.005, 0.5);
-        let mut pipeline =
-            DsdDecimationPipeline::new(DsdRate::Dsd128, 176_400, 1, false).unwrap();
+        let mut pipeline = DsdDecimationPipeline::new(DsdRate::Dsd128, 176_400, 1, false).unwrap();
         let mut first = Vec::new();
         pipeline.process_bytes(&source, &[0], &mut first).unwrap();
 
@@ -1023,8 +999,7 @@ mod tests {
         assert!(DsdDecimationPipeline::new(DsdRate::Dsd64, 0, 1, false).is_err());
         assert!(DsdDecimationPipeline::new(DsdRate::Dsd64, 3_000_000, 1, false).is_err());
 
-        let mut pipeline =
-            DsdDecimationPipeline::new(DsdRate::Dsd128, 176_400, 2, false).unwrap();
+        let mut pipeline = DsdDecimationPipeline::new(DsdRate::Dsd128, 176_400, 2, false).unwrap();
         let mut output = Vec::new();
         assert!(pipeline
             .process_bytes(&[0u8; 3], &[0, 1], &mut output)
@@ -1039,8 +1014,7 @@ mod tests {
 
     #[test]
     fn seek_plan_rolls_back_full_filter_history() {
-        let pipeline =
-            DsdDecimationPipeline::new(DsdRate::Dsd128, 176_400, 1, false).unwrap();
+        let pipeline = DsdDecimationPipeline::new(DsdRate::Dsd128, 176_400, 1, false).unwrap();
         assert_eq!(pipeline.leading_trim_frames(), 31);
 
         let plan = pipeline.plan_pcm_seek(1_000_000, 10_000_000);
@@ -1069,13 +1043,7 @@ mod tests {
 
         let mut full_pipeline =
             DsdDecimationPipeline::new(DsdRate::Dsd128, 176_400, 1, false).unwrap();
-        let full = process_deinterleaved(
-            &mut full_pipeline,
-            &source,
-            1,
-            0,
-            &[per_channel],
-        );
+        let full = process_deinterleaved(&mut full_pipeline, &source, 1, 0, &[per_channel]);
 
         let target_frame = 500usize;
         let target_sample = (target_frame * 32) as u64;
@@ -1116,8 +1084,7 @@ mod tests {
 
         let mut msb_pipeline =
             DsdDecimationPipeline::new(DsdRate::Dsd64, 44_100, 1, false).unwrap();
-        let mut lsb_pipeline =
-            DsdDecimationPipeline::new(DsdRate::Dsd64, 44_100, 1, true).unwrap();
+        let mut lsb_pipeline = DsdDecimationPipeline::new(DsdRate::Dsd64, 44_100, 1, true).unwrap();
 
         let mut msb_out = Vec::new();
         let mut lsb_out = Vec::new();
@@ -1135,8 +1102,7 @@ mod tests {
     #[test]
     fn full_scale_bits_decimate_to_full_scale_pcm() {
         let bytes = vec![0xFFu8; 65_536];
-        let mut pipeline =
-            DsdDecimationPipeline::new(DsdRate::Dsd64, 44_100, 1, false).unwrap();
+        let mut pipeline = DsdDecimationPipeline::new(DsdRate::Dsd64, 44_100, 1, false).unwrap();
         let mut output = Vec::new();
         pipeline.process_bytes(&bytes, &[0], &mut output).unwrap();
 
@@ -1148,8 +1114,7 @@ mod tests {
         );
 
         let bytes = vec![0x00u8; 65_536];
-        let mut pipeline =
-            DsdDecimationPipeline::new(DsdRate::Dsd64, 44_100, 1, false).unwrap();
+        let mut pipeline = DsdDecimationPipeline::new(DsdRate::Dsd64, 44_100, 1, false).unwrap();
         let mut output = Vec::new();
         pipeline.process_bytes(&bytes, &[0], &mut output).unwrap();
 
@@ -1165,8 +1130,7 @@ mod tests {
     fn decimation_preserves_tone_frequency_and_level() {
         let tone_hz = 1_000.0;
         let dsd_bytes = dsd_sine_bytes(tone_hz, DsdRate::Dsd64.sample_rate(), 0.25, 0.5);
-        let mut pipeline =
-            DsdDecimationPipeline::new(DsdRate::Dsd64, 44_100, 1, false).unwrap();
+        let mut pipeline = DsdDecimationPipeline::new(DsdRate::Dsd64, 44_100, 1, false).unwrap();
         let mut output = Vec::new();
         pipeline
             .process_bytes(&dsd_bytes, &[0], &mut output)
@@ -1178,8 +1142,7 @@ mod tests {
             output.len()
         );
         let analysis = &output[2_048..];
-        let (measured_hz, magnitude) =
-            detect_tone_frequency(analysis, 44_100, tone_hz, 20.0, 0.5);
+        let (measured_hz, magnitude) = detect_tone_frequency(analysis, 44_100, tone_hz, 20.0, 0.5);
         assert!(
             (measured_hz - tone_hz).abs() < 1.0,
             "tone moved from {tone_hz} Hz to {measured_hz} Hz"
@@ -1199,8 +1162,7 @@ mod tests {
         let mut source = left.clone();
         source.extend_from_slice(&right);
 
-        let mut pipeline =
-            DsdDecimationPipeline::new(DsdRate::Dsd128, 176_400, 2, false).unwrap();
+        let mut pipeline = DsdDecimationPipeline::new(DsdRate::Dsd128, 176_400, 2, false).unwrap();
         let mut output = Vec::new();
         pipeline
             .process_bytes(&source, &[0, left.len()], &mut output)

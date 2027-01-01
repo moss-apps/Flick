@@ -144,14 +144,7 @@ fn biquad_coeffs(spec: EqBandSpec, fs: f32) -> [f32; COEFFS_PER_BAND] {
             -2.0 * cos_w0,
             1.0 - alpha,
         ),
-        EqBandType::BandPass => (
-            alpha,
-            0.0,
-            -alpha,
-            1.0 + alpha,
-            -2.0 * cos_w0,
-            1.0 - alpha,
-        ),
+        EqBandType::BandPass => (alpha, 0.0, -alpha, 1.0 + alpha, -2.0 * cos_w0, 1.0 - alpha),
         EqBandType::Notch => (
             1.0,
             -2.0 * cos_w0,
@@ -162,13 +155,7 @@ fn biquad_coeffs(spec: EqBandSpec, fs: f32) -> [f32; COEFFS_PER_BAND] {
         ),
     };
 
-    [
-        b0 / a0,
-        b1 / a0,
-        b2 / a0,
-        a1 / a0,
-        a2 / a0,
-    ]
+    [b0 / a0, b1 / a0, b2 / a0, a1 / a0, a2 / a0]
 }
 
 /// Per-channel, per-band biquad state: x1, x2, y1, y2.
@@ -195,13 +182,7 @@ impl Equalizer {
 
     /// Prepare parameters at the engine sample rate, then apply them. The
     /// engine prepares these off-thread and uses `apply_params` at a block boundary.
-    pub fn set(
-        &mut self,
-        enabled: bool,
-        preamp_db: f32,
-        specs: &[EqBandSpec],
-        sample_rate: u32,
-    ) {
+    pub fn set(&mut self, enabled: bool, preamp_db: f32, specs: &[EqBandSpec], sample_rate: u32) {
         let next = if enabled {
             EqParams::from_specs(specs, preamp_db, sample_rate)
         } else {
@@ -261,7 +242,11 @@ impl Equalizer {
 }
 
 #[inline]
-fn process_sample_chain(x0: f32, coeffs: &[[f32; COEFFS_PER_BAND]], state: &mut [BandState]) -> f32 {
+fn process_sample_chain(
+    x0: f32,
+    coeffs: &[[f32; COEFFS_PER_BAND]],
+    state: &mut [BandState],
+) -> f32 {
     let mut x = x0;
     for (b, s) in coeffs.iter().zip(state.iter_mut()) {
         let (b0, b1, b2, a1, a2) = (b[0], b[1], b[2], b[3], b[4]);
@@ -410,8 +395,7 @@ mod tests {
         eq.process(&mut buf, 2);
 
         let settled = &buf[(frames / 2) * 2..];
-        let rms =
-            (settled.iter().map(|v| v * v).sum::<f32>() / settled.len() as f32).sqrt();
+        let rms = (settled.iter().map(|v| v * v).sum::<f32>() / settled.len() as f32).sqrt();
         let sine_rms = 1.0 / 2.0f32.sqrt();
         assert!(
             (rms - sine_rms).abs() < 0.05,
@@ -468,9 +452,7 @@ mod tests {
                     // One second, discard the first half for filter settling.
                     let mut signal: Vec<f32> = (0..fs)
                         .map(|n| {
-                            (std::f64::consts::TAU * hz * n as f64 / fs as f64).sin()
-                                as f32
-                                * 0.1
+                            (std::f64::consts::TAU * hz * n as f64 / fs as f64).sin() as f32 * 0.1
                         })
                         .collect();
                     eq.process(&mut signal, 1);

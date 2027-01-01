@@ -52,6 +52,7 @@ class OrbitCardBlurArtwork {
     final path = await AlbumArtService.instance.resolveArtworkPath(
       existingPath: imagePath,
       audioSourcePath: audioSourcePath,
+      useValidationCache: true,
     );
     if (path == null || path.contains('://')) return null;
     _remember(imagePath, audioSourcePath, path);

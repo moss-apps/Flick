@@ -101,11 +101,11 @@ class _AppInfoSettingsScreenState extends ConsumerState<AppInfoSettingsScreen>
   }
 
   String _buildFlavorSubtitle(String flavor) => switch (flavor) {
-        'full' => l10n.buildFlavorFull,
-        'play' => l10n.buildFlavorPlay,
-        'canary' => l10n.buildFlavorCanary,
-        _ => flavor,
-      };
+    'full' => l10n.buildFlavorFull,
+    'play' => l10n.buildFlavorPlay,
+    'canary' => l10n.buildFlavorCanary,
+    _ => flavor,
+  };
 
   Future<void> _checkForUpdatesManually() async {
     await ref.read(updateCheckProvider.notifier).refreshIfOnline(force: true);
@@ -438,9 +438,7 @@ class _AppInfoSettingsScreenState extends ConsumerState<AppInfoSettingsScreen>
                       ),
                       horizontalRuleDecoration: BoxDecoration(
                         border: Border(
-                          top: BorderSide(
-                            color: AppColors.glassBorder,
-                          ),
+                          top: BorderSide(color: AppColors.glassBorder),
                         ),
                       ),
                       blockquote: TextStyle(
@@ -459,10 +457,8 @@ class _AppInfoSettingsScreenState extends ConsumerState<AppInfoSettingsScreen>
                 SizedBox(
                   width: double.infinity,
                   child: TextButton.icon(
-                    onPressed: () => openSettingsExternalLink(
-                      this.context,
-                      notes.url,
-                    ),
+                    onPressed: () =>
+                        openSettingsExternalLink(this.context, notes.url),
                     icon: const Icon(LucideIcons.externalLink),
                     label: Text(l10n.openFullNotes),
                     style: TextButton.styleFrom(
@@ -607,14 +603,21 @@ class _AppInfoSettingsScreenState extends ConsumerState<AppInfoSettingsScreen>
         yield LicenseEntryWithLineBreaks(['Flick'], _flickLicenseText);
         // The Simplified Chinese fallback font ships with the app, so its
         // license has to be surfaced here as well.
-        yield LicenseEntryWithLineBreaks(
-          ['Noto Sans SC'],
-          await rootBundle.loadString('assets/fonts/NotoSansSC-OFL.txt'),
+        yield LicenseEntryWithLineBreaks([
+          'Noto Sans SC',
+        ], await rootBundle.loadString('assets/fonts/NotoSansSC-OFL.txt'));
+        yield LicenseEntryWithLineBreaks([
+          'Noto Sans Tagalog',
+        ], await rootBundle.loadString('assets/fonts/NotoSansTagalog-OFL.txt'));
+        final opraNotice = await rootBundle.loadString(
+          'assets/autoeq/OPRA-NOTICE.txt',
         );
-        yield LicenseEntryWithLineBreaks(
-          ['Noto Sans Tagalog'],
-          await rootBundle.loadString('assets/fonts/NotoSansTagalog-OFL.txt'),
+        final opraLicense = await rootBundle.loadString(
+          'assets/autoeq/OPRA-LICENSE.txt',
         );
+        yield LicenseEntryWithLineBreaks([
+          'OPRA (Open Profiles for Revealing Audio)',
+        ], '$opraNotice\n\n$opraLicense');
       });
     }
     Navigator.of(context).push(
@@ -701,8 +704,7 @@ class _AppInfoSettingsScreenState extends ConsumerState<AppInfoSettingsScreen>
       if (canaryPresentation != null)
         ActionButton(
           icon: canaryPresentation.actionIcon ?? LucideIcons.download,
-          title:
-              canaryPresentation.actionLabel ?? canaryPresentation.message,
+          title: canaryPresentation.actionLabel ?? canaryPresentation.message,
           subtitle: canaryPresentation.actionLabel != null
               ? canaryPresentation.message
               : l10n.version(release.version),
@@ -738,7 +740,8 @@ class _AppInfoSettingsScreenState extends ConsumerState<AppInfoSettingsScreen>
     final updateState = ref.watch(updateCheckProvider);
     final appPreferences = ref.watch(appPreferencesProvider);
     final updateChannel = appPreferences.updateChannel;
-    final canaryUpdateState = updateState.isCanaryBuild &&
+    final canaryUpdateState =
+        updateState.isCanaryBuild &&
             updateState.canaryRelease != null &&
             updateState.canaryRelease!.isDirectInstallable
         ? ref.watch(canaryUpdateProvider)
@@ -747,8 +750,7 @@ class _AppInfoSettingsScreenState extends ConsumerState<AppInfoSettingsScreen>
       if (updateState.isCanaryBuild) ...[
         if (updateState.canaryRelease != null) updateState.canaryRelease!,
       ] else if (!updateState.isPlayStoreBuild) ...[
-        if (updateChannel.includesStable &&
-            updateState.stableRelease != null)
+        if (updateChannel.includesStable && updateState.stableRelease != null)
           updateState.stableRelease!,
         if (updateChannel.includesBeta && updateState.betaRelease != null)
           updateState.betaRelease!,
@@ -761,7 +763,10 @@ class _AppInfoSettingsScreenState extends ConsumerState<AppInfoSettingsScreen>
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SettingsSectionHeader(l10n.englishForFilipino.updates, sectionId: 'updates'),
+          SettingsSectionHeader(
+            l10n.englishForFilipino.updates,
+            sectionId: 'updates',
+          ),
           SettingsCard(
             children: [
               ActionButton(
@@ -845,7 +850,10 @@ class _AppInfoSettingsScreenState extends ConsumerState<AppInfoSettingsScreen>
             ),
           ],
           const SizedBox(height: AppConstants.spacingLg),
-          SettingsSectionHeader(l10n.englishForFilipino.about, sectionId: 'about'),
+          SettingsSectionHeader(
+            l10n.englishForFilipino.about,
+            sectionId: 'about',
+          ),
           SettingsCard(
             children: [
               NavigationSetting(
@@ -927,7 +935,10 @@ class _AppInfoSettingsScreenState extends ConsumerState<AppInfoSettingsScreen>
           ),
           const ContributorsCard(),
           const SizedBox(height: AppConstants.spacingLg),
-          SettingsSectionHeader(l10n.englishForFilipino.support, sectionId: 'support'),
+          SettingsSectionHeader(
+            l10n.englishForFilipino.support,
+            sectionId: 'support',
+          ),
           AnimatedBuilder(
             animation: _donationPulseAnimation,
             builder: (context, child) {

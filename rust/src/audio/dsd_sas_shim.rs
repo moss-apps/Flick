@@ -345,9 +345,8 @@ mod internal {
             return Err("sas create_track returned null (OOM)".to_string());
         }
 
-        let slot = |offset: usize| unsafe {
-            *((obj as *const u8 as *const *mut c_void).add(offset / 8))
-        };
+        let slot =
+            |offset: usize| unsafe { *((obj as *const u8 as *const *mut c_void).add(offset / 8)) };
         // Vtable layout (PLT stubs resolved from the shim binary):
         // [0x00] write, [0x08] soft stop, [0x10] teardown (stop + release
         // track object), [0x18] start, [0x20] flush, [0x28] stopped,
@@ -547,10 +546,7 @@ mod tests {
         set_wire_variant(0);
         let mut out = [0u8; 8];
         pack_wire_frames(&samples, 2, &mut out);
-        assert_eq!(
-            &out,
-            &[0x01, 0x02, 0x03, 0x04, 0x11, 0x12, 0x13, 0x14][..]
-        );
+        assert_eq!(&out, &[0x01, 0x02, 0x03, 0x04, 0x11, 0x12, 0x13, 0x14][..]);
 
         // U16: 4-byte frames, 2 L bytes then 2 R bytes.
         set_wire_grouping(1);
@@ -562,10 +558,7 @@ mod tests {
         set_wire_grouping(2);
         let mut out = [0u8; 8];
         pack_wire_frames(&samples, 2, &mut out);
-        assert_eq!(
-            &out,
-            &[0x01, 0x11, 0x02, 0x12, 0x03, 0x13, 0x04, 0x14][..]
-        );
+        assert_eq!(&out, &[0x01, 0x11, 0x02, 0x12, 0x03, 0x13, 0x04, 0x14][..]);
 
         set_wire_grouping(2);
     }

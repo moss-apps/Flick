@@ -933,7 +933,7 @@
   "@appleMusicLookupFailedCheckYour": {
     "description": "lib/features/albums/widgets/identify_album_sheet.dart:141"
   },
-  "appleMusicMotionArtOnAlbums": "Apple Music Motion Art on albums plus pan/zoom, ambient glow and smooth fade on heroes",
+  "appleMusicMotionArtOnAlbums": "Play animated covers and apply subtle zoom and glow effects to static artwork",
   "@appleMusicMotionArtOnAlbums": {
     "description": "lib/features/settings/screens/ui_customization_settings_screen.dart:168"
   },
@@ -1148,7 +1148,13 @@
   "audioProcessingBypassed": "Supported processing bypassed",
   "audioProcessingResampling": "Resampling active",
   "audioProcessingDsdToPcm": "DSD converted to PCM",
+  "audioProcessingVolumeOnly": "Volume only",
+  "audioProcessingDspActive": "DSP active",
   "audioProcessingFallback": "Fallback route active",
+  "audioPathChecksBitPerfectOff": "Bit Perfect off",
+  "passthroughDisabledBySelectedMode": "Disabled by selected mode",
+  "audioPathExplanationVolumeOnly": "Volume only mode is selected for Direct USB. DSP is bypassed, but Bit Perfect is deliberately disabled.",
+  "audioPathExplanationDspActive": "DSP processing is active for Direct USB, so Bit Perfect is unavailable.",
   "audioProcessingNotReported": "Not reported by this route",
   "pcmConversion": "PCM conversion",
   "audioPathChecksIncomplete": "Playback checks incomplete",
@@ -4889,6 +4895,15 @@
   "foundOnline": "Found \"{arg1}\" online.",
   "@foundOnline": {
     "description": "lib/features/settings/screens/widgets/autoeq_search_sheet.dart:121",
+    "placeholders": {
+      "arg1": {
+        "type": "Object"
+      }
+    }
+  },
+  "foundOnlineVariants": "Found {arg1} online presets. Pick a variant.",
+  "@foundOnlineVariants": {
+    "description": "Inline feedback when AutoEq online lookup returns multiple preset variants.",
     "placeholders": {
       "arg1": {
         "type": "Object"
@@ -13915,40 +13930,48 @@
   "@usbDacOutputModeApplied": {
     "description": "USB DAC output mode selection confirmation",
     "placeholders": {
-      "mode": { "type": "String" },
-      "device": { "type": "String" }
+      "mode": {
+        "type": "String"
+      },
+      "device": {
+        "type": "String"
+      }
     }
   },
   "usbDacOutputModeFailed": "Could not switch {device} to {mode}. Check the USB diagnostics.",
   "@usbDacOutputModeFailed": {
     "description": "USB DAC output mode selection failure",
     "placeholders": {
-      "mode": { "type": "String" },
-      "device": { "type": "String" }
+      "mode": {
+        "type": "String"
+      },
+      "device": {
+        "type": "String"
+      }
     }
   },
   "buildFlavorCanary": "nightly — test build",
-  "@buildFlavorCanary":   {
+  "@buildFlavorCanary": {
     "description": "Canary build flavor label in App Info."
   },
   "canaryUpdateAvailable": "Nightly Update Available",
-  "@canaryUpdateAvailable":   {
+  "@canaryUpdateAvailable": {
     "description": "GitHub update banner title for canary builds."
   },
   "canaryUpdateSubtitle": "A new nightly build is available for testing.",
-  "@canaryUpdateSubtitle":   {
+  "@canaryUpdateSubtitle": {
     "description": "Explains that the offered canary build is for testing."
   },
   "downloadCanaryUpdate": "Download Nightly",
-  "@downloadCanaryUpdate":   {
+  "@downloadCanaryUpdate": {
     "description": "Action label for downloading the canary APK."
   },
   "getCanaryUpdate": "Get the latest nightly build from GitHub.",
-  "@getCanaryUpdate":   {
+  "@getCanaryUpdate": {
     "description": "Subtitle for downloading the canary APK."
   },
   "flickChecksCanaryChannelFor": "Flick checks the nightly release on GitHub whenever you are online",
-  "@flickChecksCanaryChannelFor":   {
+  "@flickChecksCanaryChannelFor": {
     "description": "Describes automatic canary update checks."
   },
   "canaryUpdateDownloading": "Downloading nightly update…",
@@ -14023,5 +14046,123 @@
   "scrobblingPaused": "Scrobbling is paused",
   "@scrobblingPaused": {
     "description": "Settings copy for startup volume reduction or scrobble submission."
+  },
+  "autoeqProviderOpra": "OPRA",
+  "@autoeqProviderOpra": {
+    "description": "OPRA provider label."
+  },
+  "autoeqProviderSquiglink": "Squiglink",
+  "@autoeqProviderSquiglink": {
+    "description": "Squiglink provider label."
+  },
+  "autoeqOnlinePartialFailure": "Some online providers failed: {arg1}",
+  "@autoeqOnlinePartialFailure": {
+    "description": "Shown when one online provider fails while others return results.",
+    "placeholders": {
+      "arg1": {
+        "type": "Object"
+      }
+    }
+  },
+  "autoeqSquiglinkMeasurements": "{arg1} Squiglink measurements. Pick one to fit EQ.",
+  "@autoeqSquiglinkMeasurements": {
+    "description": "Status when Squiglink measurement search returns results.",
+    "placeholders": {
+      "arg1": {
+        "type": "Object"
+      }
+    }
+  },
+  "autoeqFitSheetTitle": "Fit EQ from measurement",
+  "@autoeqFitSheetTitle": {
+    "description": "Title of the on-device Squiglink PEQ fitting sheet."
+  },
+  "autoeqFlatTarget": "Flat target",
+  "@autoeqFlatTarget": {
+    "description": "Label for the flat target curve used by the PEQ fitter."
+  },
+  "autoeqImportTarget": "Import target",
+  "@autoeqImportTarget": {
+    "description": "Button to import a user-supplied target curve file."
+  },
+  "autoeqFitAction": "Fit EQ",
+  "@autoeqFitAction": {
+    "description": "Button that starts parametric EQ fitting."
+  },
+  "autoeqFitting": "Fitting...",
+  "@autoeqFitting": {
+    "description": "Progress label while fitting a parametric EQ."
+  },
+  "autoeqFitResult": "{arg1} bands · residual {arg2} dB RMS · preamp {arg3} dB",
+  "@autoeqFitResult": {
+    "description": "Summary of a locally fitted parametric EQ.",
+    "placeholders": {
+      "arg1": {
+        "type": "Object"
+      },
+      "arg2": {
+        "type": "Object"
+      },
+      "arg3": {
+        "type": "Object"
+      }
+    }
+  },
+  "autoeqFitFailed": "Could not fit this measurement.",
+  "@autoeqFitFailed": {
+    "description": "Error when a measurement cannot be loaded or fitted."
+  },
+  "autoeqTargetImportFailed": "Could not read that target curve.",
+  "@autoeqTargetImportFailed": {
+    "description": "Error when an imported target curve file is invalid."
+  },
+  "autoeqMeasurementAttribution": "Measurement by {arg1} via {arg2}. Preset generated on this device.",
+  "@autoeqMeasurementAttribution": {
+    "description": "Attribution shown on the Squiglink fitting sheet.",
+    "placeholders": {
+      "arg1": {
+        "type": "Object"
+      },
+      "arg2": {
+        "type": "Object"
+      }
+    }
+  },
+  "autoeqOpraAttribution": "OPRA presets by their credited creators via OPRA (Open Profiles for Revealing Audio). OPRA data is licensed CC BY-SA 4.0.",
+  "@autoeqOpraAttribution": {
+    "description": "Required OPRA attribution shown when OPRA presets are shown."
+  },
+  "autoeqOpraOpenProject": "Open OPRA project",
+  "@autoeqOpraOpenProject": {
+    "description": "Link label to the OPRA GitHub project."
+  },
+  "couldNotEmbedArtwork": "Could not embed artwork in the audio file.",
+  "couldNotEmbedArtworkWithReason": "Could not embed artwork: {error}",
+  "@couldNotEmbedArtworkWithReason": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "couldNotRestoreOriginalAudioFile": "Could not restore the original audio file. The file may be damaged.",
+  "couldNotVerifyEmbeddedArtwork": "Could not verify the embedded artwork; the original file was restored.",
+  "fileChangedWhileEmbeddingArtwork": "The audio file changed while embedding artwork. Try again.",
+  "onlyLocalSongsCanEmbedArtwork": "Only local songs can have artwork embedded.",
+  "onlyFlacAndMp3SupportArtworkEmbedding": "Embedding artwork is currently supported for FLAC and MP3 files only.",
+  "embedInAudioFile": "Embed in audio file",
+  "embedArtworkOnlySong": "Embedding affects only this song.",
+  "embedArtworkOnlineUnavailable": "Online artwork can't be embedded. Pick a local JPEG or PNG you own or have permission to use.",
+  "embedArtworkConfirmTitle": "Embed artwork in this file?",
+  "embedArtworkConfirmBody": "Flick will replace the front cover embedded in this audio file. Other tags, pictures, and the audio data are preserved. The original file is restored if the write fails.",
+  "embedArtworkRightsConfirmation": "I own this image or have permission to use it.",
+  "embedArtworkConfirmButton": "Embed",
+  "embeddedArtworkFor": "Embedded artwork in {title}",
+  "@embeddedArtworkFor": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
   }
 }

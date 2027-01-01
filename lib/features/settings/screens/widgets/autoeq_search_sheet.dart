@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
+
 import 'package:flick/core/theme/flick_outline.dart';
 
 import 'package:flick/core/constants/app_constants.dart';
 import 'package:flick/core/theme/adaptive_color_provider.dart';
 import 'package:flick/core/theme/app_colors.dart';
+import 'package:flick/features/settings/screens/widgets/autoeq_fit_sheet.dart';
+import 'package:flick/services/autoeq/squiglink_source.dart';
 import 'package:flick/services/autoeq_catalog_service.dart';
 import 'package:flick/widgets/common/glass_bottom_sheet.dart';
 import 'package:flick/l10n/settings_l10n.dart';
@@ -52,14 +56,20 @@ class _AutoEqSearchSheetState extends State<_AutoEqSearchSheet> {
   List<AutoEqEntry> _all = const [];
   List<String> _brands = const [];
   List<AutoEqSearchResult> _results = const [];
+  List<SquiglinkMeasurement> _squiglinkResults = const [];
   String? _brand;
   AutoEqEntry? _selected;
   bool _loading = true;
   bool _searchingOnline = false;
+  bool _includeOpra = true;
+  bool _includeSquiglink = false;
   String? _onlineStatus;
   _OnlineStatusKind? _onlineStatusKind;
   String _lastQuery = '';
   int _onlineRequest = 0;
+
+  bool get _showsOpra =>
+      _results.any((result) => result.entry.provider == 'OPRA');
 
   @override
   void initState() {
@@ -106,7 +116,22 @@ class _AutoEqSearchSheetState extends State<_AutoEqSearchSheet> {
     _searchingOnline = false;
     _onlineStatus = null;
     _onlineStatusKind = null;
+    _squiglinkResults = const [];
   }
+
+  String _fingerprint(AutoEqEntry entry) => [
+    entry.provider,
+    entry.source,
+    entry.brand,
+    entry.model,
+    entry.rig ?? '',
+    entry.target ?? '',
+    entry.preampDb.toStringAsFixed(3),
+    for (final band in entry.bands)
+      '${band.frequencyHz.toStringAsFixed(2)}:'
+          '${band.gainDb.toStringAsFixed(2)}:'
+          '${band.q.toStringAsFixed(3)}:${band.type.name}',
+  ].join('|');
 
   void _recompute() {
     _results = _service.search(_queryController.text, brand: _brand, limit: 80);
@@ -137,20 +162,9 @@ class _AutoEqSearchSheetState extends State<_AutoEqSearchSheet> {
     FocusScope.of(context).unfocus();
     final query = _queryController.text.trim();
     if (query.isEmpty) return;
-    String brand = _brand ?? '';
-    String model = query;
-    if (brand.isEmpty) {
-      final known = _brands.firstWhere(
-        (b) => query.toLowerCase().startsWith(b.toLowerCase()),
-        orElse: () => '',
-      );
-      if (known.isNotEmpty) {
-        brand = known;
-        model = query.substring(known.length).trim();
-      }
-    } else {
-      model = query;
-    }
+    // The service resolves manufacturer aliases across the full online index,
+    // so a selected chip is a hint and the raw query is passed otherwise.
+    final brand = _brand ?? '';
 
     final request = ++_onlineRequest;
     setState(() {
@@ -159,16 +173,41 @@ class _AutoEqSearchSheetState extends State<_AutoEqSearchSheet> {
       _onlineStatusKind = _OnlineStatusKind.searching;
     });
     try {
-      final entry = await _service.fetchOnline(brand, model);
+      final online = await _service.fetchOnlineAll(
+        brand,
+        query,
+        includeOpra: _includeOpra,
+        includeSquiglink: _includeSquiglink,
+      );
       if (!mounted || request != _onlineRequest) return;
-      if (entry != null) {
+      final entries = online.allEntries;
+      final measurements = online.squiglink;
+      if (entries.isNotEmpty || measurements.isNotEmpty) {
         setState(() {
-          _selected = entry;
+          final ids = entries.map((entry) => entry.id).toSet();
+          final fingerprints = entries.map(_fingerprint).toSet();
+          _selected = entries.length == 1 && measurements.isEmpty
+              ? entries.single
+              : null;
           _results = [
-            AutoEqSearchResult(entry, 999),
-            ..._results.where((result) => result.entry.id != entry.id),
+            for (final entry in entries) AutoEqSearchResult(entry, 999),
+            ..._results.where(
+              (result) =>
+                  !ids.contains(result.entry.id) &&
+                  !fingerprints.contains(_fingerprint(result.entry)),
+            ),
           ];
-          _onlineStatus = l10n.foundOnline(entry.displayName);
+          _squiglinkResults = measurements;
+          var status = entries.isEmpty
+              ? l10n.autoeqSquiglinkMeasurements(measurements.length)
+              : entries.length == 1 && measurements.isEmpty
+              ? l10n.foundOnline(entries.single.displayName)
+              : l10n.foundOnlineVariants(entries.length);
+          if (online.failedProviders.isNotEmpty) {
+            status =
+                '$status ${l10n.autoeqOnlinePartialFailure(online.failedProviders.join(', '))}';
+          }
+          _onlineStatus = status;
           _onlineStatusKind = _OnlineStatusKind.found;
         });
         if (_scrollController.hasClients) _scrollController.jumpTo(0);
@@ -205,23 +244,138 @@ class _AutoEqSearchSheetState extends State<_AutoEqSearchSheet> {
         const SizedBox(height: AppConstants.spacingSm),
         SizedBox(
           height: 38,
-          child: _brands.isEmpty
-              ? const SizedBox.shrink()
-              : ListView(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppConstants.spacingLg,
-                  ),
-                  children: [
-                    _brandChip(context, null, l10n.all),
-                    for (final b in _brands) _brandChip(context, b, b),
-                  ],
-                ),
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppConstants.spacingLg,
+            ),
+            children: [
+              if (_brands.isNotEmpty) ...[
+                _brandChip(context, null, l10n.all),
+                for (final b in _brands) _brandChip(context, b, b),
+                const SizedBox(width: AppConstants.spacingSm),
+              ],
+              _providerChip(
+                context,
+                key: const Key('autoeq-provider-opra'),
+                label: l10n.autoeqProviderOpra,
+                selected: _includeOpra,
+                onTap: () => setState(() {
+                  _includeOpra = !_includeOpra;
+                  _resetOnlineSearch();
+                }),
+              ),
+              _providerChip(
+                context,
+                key: const Key('autoeq-provider-squiglink'),
+                label: l10n.autoeqProviderSquiglink,
+                selected: _includeSquiglink,
+                onTap: () => setState(() {
+                  _includeSquiglink = !_includeSquiglink;
+                  _resetOnlineSearch();
+                }),
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: AppConstants.spacingSm),
         Expanded(child: _buildBody(context)),
+        if (_showsOpra) _buildOpraAttribution(context),
         _buildFooter(context),
       ],
+    );
+  }
+
+  Widget _providerChip(
+    BuildContext context, {
+    required Key key,
+    required String label,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(right: AppConstants.spacingXs),
+      child: GestureDetector(
+        key: key,
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppConstants.spacingMd,
+            vertical: AppConstants.spacingXs,
+          ),
+          decoration: BoxDecoration(
+            color: selected
+                ? AppColors.accent.withValues(alpha: 0.18)
+                : AppColors.glassBackgroundStrong,
+            borderRadius: BorderRadius.circular(AppConstants.radiusRound),
+            border: Border.all(
+              color: selected
+                  ? AppColors.accent
+                  : context.flickOutlineColor(AppColors.glassBorder),
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                selected
+                    ? Icons.check_circle_rounded
+                    : Icons.radio_button_unchecked_rounded,
+                size: 14,
+                color: selected
+                    ? AppColors.accent
+                    : context.adaptiveTextTertiary,
+              ),
+              const SizedBox(width: 4),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: selected
+                      ? AppColors.accent
+                      : context.adaptiveTextSecondary,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildOpraAttribution(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(
+        AppConstants.spacingLg,
+        AppConstants.spacingXs,
+        AppConstants.spacingSm,
+        AppConstants.spacingXs,
+      ),
+      decoration: BoxDecoration(
+        color: AppColors.glassBackground,
+        border: Border(top: BorderSide(color: AppColors.glassBorder, width: 1)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              l10n.autoeqOpraAttribution,
+              style: TextStyle(
+                color: context.adaptiveTextTertiary,
+                fontSize: 10,
+              ),
+            ),
+          ),
+          TextButton(
+            onPressed: () => launchUrl(
+              Uri.parse('https://github.com/opra-project/OPRA'),
+              mode: LaunchMode.externalApplication,
+            ),
+            child: Text(l10n.autoeqOpraOpenProject),
+          ),
+        ],
+      ),
     );
   }
 
@@ -410,7 +564,7 @@ class _AutoEqSearchSheetState extends State<_AutoEqSearchSheet> {
       children: [
         if (_onlineStatus != null) _buildOnlineBanner(context),
         Expanded(
-          child: _results.isEmpty
+          child: _results.isEmpty && _squiglinkResults.isEmpty
               ? _buildEmptyResults(context)
               : Scrollbar(
                   controller: _scrollController,
@@ -420,9 +574,16 @@ class _AutoEqSearchSheetState extends State<_AutoEqSearchSheet> {
                       horizontal: AppConstants.spacingLg,
                       vertical: AppConstants.spacingXs,
                     ),
-                    itemCount: _results.length,
-                    itemBuilder: (context, i) =>
-                        _resultTile(context, _results[i].entry),
+                    itemCount: _results.length + _squiglinkResults.length,
+                    itemBuilder: (context, i) {
+                      if (i < _results.length) {
+                        return _resultTile(context, _results[i].entry);
+                      }
+                      return _squiglinkTile(
+                        context,
+                        _squiglinkResults[i - _results.length],
+                      );
+                    },
                   ),
                 ),
         ),
@@ -560,8 +721,88 @@ class _AutoEqSearchSheetState extends State<_AutoEqSearchSheet> {
     );
   }
 
+  Widget _squiglinkTile(
+    BuildContext context,
+    SquiglinkMeasurement measurement,
+  ) {
+    final metadata = '${measurement.siteName} · ${measurement.databaseType}';
+    return Container(
+      key: ValueKey('autoeq-squiglink-${measurement.id}'),
+      margin: const EdgeInsets.only(bottom: AppConstants.spacingXs),
+      decoration: BoxDecoration(
+        color: AppColors.glassBackground,
+        borderRadius: BorderRadius.circular(AppConstants.radiusMd),
+        border: Border.all(
+          color: context.flickOutlineColor(AppColors.glassBorder),
+        ),
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        borderRadius: BorderRadius.circular(AppConstants.radiusMd),
+        child: ListTile(
+          onTap: () => _openFitSheet(measurement),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: AppConstants.spacingMd,
+            vertical: AppConstants.spacingXs,
+          ),
+          title: Text(
+            measurement.displayName,
+            style: TextStyle(
+              color: context.adaptiveTextPrimary,
+              fontWeight: FontWeight.w600,
+              fontSize: 15,
+            ),
+          ),
+          subtitle: Text(
+            metadata,
+            style: TextStyle(color: context.adaptiveTextTertiary, fontSize: 12),
+          ),
+          trailing: Icon(
+            Icons.tune_rounded,
+            color: context.adaptiveTextSecondary,
+            size: 22,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openFitSheet(SquiglinkMeasurement measurement) async {
+    final entry = await showAutoEqFitSheet(
+      context,
+      source: _service.squiglinkSource,
+      measurement: measurement,
+    );
+    if (!mounted || entry == null) return;
+    setState(() {
+      final fingerprints = _fingerprint(entry);
+      _selected = entry;
+      final withoutDuplicate = _results
+          .where(
+            (result) =>
+                result.entry.id != entry.id &&
+                _fingerprint(result.entry) != fingerprints,
+          )
+          .toList(growable: false);
+      _results = [AutoEqSearchResult(entry, 999), ...withoutDuplicate];
+      _squiglinkResults = _squiglinkResults
+          .where((item) => item.id != measurement.id)
+          .toList(growable: false);
+      _onlineStatus = l10n.foundOnline(entry.displayName);
+      _onlineStatusKind = _OnlineStatusKind.found;
+    });
+    if (_scrollController.hasClients) _scrollController.jumpTo(0);
+  }
+
   Widget _resultTile(BuildContext context, AutoEqEntry entry) {
     final selected = _selected?.id == entry.id;
+    final metadata = [
+      entry.source,
+      if (entry.rig != null && entry.rig!.trim().isNotEmpty) entry.rig!,
+      if (entry.target != null && entry.target!.trim().isNotEmpty)
+        entry.target!,
+      if (entry.provider != 'AutoEq') entry.provider,
+    ].join(' · ');
     return Container(
       margin: const EdgeInsets.only(bottom: AppConstants.spacingXs),
       decoration: BoxDecoration(
@@ -596,7 +837,7 @@ class _AutoEqSearchSheetState extends State<_AutoEqSearchSheet> {
             l10n.bandsPreampDb(
               entry.bands.length,
               entry.preampDb.toStringAsFixed(1),
-              entry.source,
+              metadata,
             ),
             style: TextStyle(color: context.adaptiveTextTertiary, fontSize: 12),
           ),
@@ -619,12 +860,7 @@ class _AutoEqSearchSheetState extends State<_AutoEqSearchSheet> {
         AppConstants.spacingMd,
       ),
       decoration: BoxDecoration(
-        border: Border(
-          top: BorderSide(
-            color: AppColors.glassBorder,
-            width: 1,
-          ),
-        ),
+        border: Border(top: BorderSide(color: AppColors.glassBorder, width: 1)),
       ),
       child: SizedBox(
         width: double.infinity,

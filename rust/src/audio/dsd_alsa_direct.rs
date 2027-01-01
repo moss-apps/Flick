@@ -119,7 +119,7 @@ mod internal {
             FMT_DSD_U16_LE => "DSD_U16_LE",
             FMT_DSD_U32_LE => "DSD_U32_LE",
             FMT_S32_LE => "S32_LE",
-            _ => "?"
+            _ => "?",
         }
     }
 
@@ -201,14 +201,20 @@ mod internal {
             }
         }
         log::info!("[DSD-ALSA] No /dev/snd playback devices found");
-        crate::dev_eprintln!("[DSD-ALSA] No /dev/snd playback devices found — cannot bypass AudioFlinger");
+        crate::dev_eprintln!(
+            "[DSD-ALSA] No /dev/snd playback devices found — cannot bypass AudioFlinger"
+        );
         false
     }
 
     // ── Open + configure ──────────────────────────────────────────────────
 
     pub fn open(byte_rate: u32, channels: usize) -> bool {
-        open_with_formats(byte_rate, channels, &[FMT_DSD_U8, FMT_DSD_U16_LE, FMT_DSD_U32_LE])
+        open_with_formats(
+            byte_rate,
+            channels,
+            &[FMT_DSD_U8, FMT_DSD_U16_LE, FMT_DSD_U32_LE],
+        )
     }
 
     pub fn open_pcm(sample_rate: u32, channels: usize) -> Result<i32, String> {
@@ -269,14 +275,22 @@ mod internal {
         let fd = unsafe { libc::open(cpath.as_ptr(), libc::O_RDWR | libc::O_CLOEXEC) };
         if fd < 0 {
             let err = std::io::Error::last_os_error();
-            return Err(format!("open failed: {} (errno={})", err, err.raw_os_error().unwrap_or(0)));
+            return Err(format!(
+                "open failed: {} (errno={})",
+                err,
+                err.raw_os_error().unwrap_or(0)
+            ));
         }
 
         // HW_REFINE: query what hardware supports, then narrow to DSD.
         let mut params = SndPcmHwParams {
             flags: 0,
             masks: [SndMask { bits: [0; 8] }; 3],
-            intervals: [SndInterval { min: 0, max: 0, flags: 0 }; 12],
+            intervals: [SndInterval {
+                min: 0,
+                max: 0,
+                flags: 0,
+            }; 12],
             rmask: u32::MAX,
             cmask: 0,
             info: 0,
@@ -294,7 +308,13 @@ mod internal {
             interval_wildcard(i);
         }
 
-        let rc = unsafe { libc::ioctl(fd, IOC_HW_REFINE as _, &mut params as *mut _ as *mut libc::c_void) };
+        let rc = unsafe {
+            libc::ioctl(
+                fd,
+                IOC_HW_REFINE as _,
+                &mut params as *mut _ as *mut libc::c_void,
+            )
+        };
         if rc < 0 {
             let err = std::io::Error::last_os_error();
             unsafe { libc::close(fd) };
@@ -359,7 +379,13 @@ mod internal {
         params.cmask = 0;
 
         // HW_PARAMS: apply
-        let rc = unsafe { libc::ioctl(fd, IOC_HW_PARAMS as _, &mut params as *mut _ as *mut libc::c_void) };
+        let rc = unsafe {
+            libc::ioctl(
+                fd,
+                IOC_HW_PARAMS as _,
+                &mut params as *mut _ as *mut libc::c_void,
+            )
+        };
         if rc < 0 {
             let err = std::io::Error::last_os_error();
             unsafe {
@@ -410,7 +436,11 @@ mod internal {
         while offset < data.len() {
             let remaining = &data[offset..];
             let written = unsafe {
-                libc::write(fd, remaining.as_ptr() as *const libc::c_void, remaining.len())
+                libc::write(
+                    fd,
+                    remaining.as_ptr() as *const libc::c_void,
+                    remaining.len(),
+                )
             };
             if written < 0 {
                 let err = std::io::Error::last_os_error();

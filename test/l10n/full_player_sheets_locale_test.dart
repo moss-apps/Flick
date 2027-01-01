@@ -19,6 +19,7 @@ import 'package:flick/features/player/widgets/share/share_bottom_sheet.dart';
 import 'package:flick/l10n/l10n.dart';
 import 'package:flick/models/playlist.dart';
 import 'package:flick/models/song.dart';
+import 'package:flick/providers/app_preferences_provider.dart';
 import 'package:flick/providers/player_provider.dart';
 import 'package:flick/providers/playlist_provider.dart';
 import 'package:flick/services/lyrics_service.dart';
@@ -163,6 +164,7 @@ void main() {
   testWidgets('Taglish full-player three-dot sheet uses English actions', (
     tester,
   ) async {
+    SharedPreferences.setMockInitialValues({'album_animated_art': true});
     _setLargePhone(tester);
     final en = lookupFlickLocalizations(kFallbackLocale);
     final tl = lookupFlickLocalizations(kFilipinoLocale);
@@ -223,6 +225,14 @@ void main() {
       expect(find.text(copy), findsNothing);
     }
     expect(find.text('Original Title'), findsOneWidget);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(SongActionsSheet)),
+    );
+    final preferences = container.read(appPreferencesProvider.notifier);
+    await preferences.loaded;
+    await preferences.setAnimatedAlbumArt(false);
+    await tester.pumpAndSettle();
+    expect(find.text(en.playerMenuRefreshAlbumArt), findsNothing);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });

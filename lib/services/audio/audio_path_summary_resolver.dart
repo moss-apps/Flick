@@ -124,16 +124,24 @@ abstract final class AudioPathSummaryResolver {
       return AudioPathProcessingState.resampling;
     }
 
-    if (checksPassed &&
-        diagnostics.pathManagement ==
-            AudioPathManagement.directUsbExperimental) {
-      return AudioPathProcessingState.bypassed;
+    final isDirectUsb =
+        diagnostics.pathManagement == AudioPathManagement.directUsbExperimental;
+    if (isDirectUsb) {
+      if (diagnostics.volumeOnlySelected ||
+          diagnostics.directUsbSelectedMode == 'volume_only') {
+        return AudioPathProcessingState.volumeOnly;
+      }
+      if (checksPassed) {
+        return AudioPathProcessingState.bypassed;
+      }
+      if (diagnostics.dspActive) {
+        return AudioPathProcessingState.dspActive;
+      }
     }
 
-    final hasFallback =
-        _nonEmpty(diagnostics.fallbackReason) != null ||
-        (!checksPassed && _nonEmpty(diagnostics.verificationReason) != null);
-    if (hasFallback) {
+    // Verification reasons describe why Bit Perfect is not verified; they do
+    // not mean the output route itself fell back to Android-managed audio.
+    if (_nonEmpty(diagnostics.fallbackReason) != null) {
       return AudioPathProcessingState.fallback;
     }
 
@@ -146,6 +154,10 @@ abstract final class AudioPathSummaryResolver {
   }) {
     switch (diagnostics.verificationScope) {
       case BitPerfectEvidenceScope.directUsbConfigurationAndHealth:
+        if (diagnostics.volumeOnlySelected ||
+            diagnostics.directUsbSelectedMode == 'volume_only') {
+          return AudioPathCheckState.directUsbBitPerfectOff;
+        }
         return checksPassed
             ? AudioPathCheckState.directUsbPassed
             : AudioPathCheckState.directUsbIncomplete;
@@ -171,21 +183,26 @@ abstract final class AudioPathSummaryResolver {
         return AudioPathExplanation.dsdToPcm;
       case AudioPathProcessingState.resampling:
         return AudioPathExplanation.resampling;
+      case AudioPathProcessingState.volumeOnly:
+        return AudioPathExplanation.volumeOnly;
+      case AudioPathProcessingState.dspActive:
+        return AudioPathExplanation.dspActive;
       case AudioPathProcessingState.fallback:
+        return AudioPathExplanation.fallback;
       case AudioPathProcessingState.bypassed:
       case AudioPathProcessingState.notReported:
       case AudioPathProcessingState.unknown:
         break;
     }
 
+    if (_nonEmpty(diagnostics.fallbackReason) != null) {
+      return AudioPathExplanation.fallback;
+    }
+
     if (scope == BitPerfectEvidenceScope.directUsbConfigurationAndHealth) {
       return checksPassed
           ? AudioPathExplanation.directUsbPassed
           : AudioPathExplanation.directUsbIncomplete;
-    }
-
-    if (_nonEmpty(diagnostics.fallbackReason) != null) {
-      return AudioPathExplanation.fallback;
     }
 
     if (scope == BitPerfectEvidenceScope.managedConfigurationOnly) {

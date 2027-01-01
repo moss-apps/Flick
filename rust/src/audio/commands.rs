@@ -67,7 +67,9 @@ pub enum AudioCommand {
     /// Set pitch shift in semitones (tempo preserved). 0 = bypass.
     SetPitchShift { semitones: f32 },
     /// Set BS2B crossfeed level (Off/Default/Crossfeed/CrossfeedEasy).
-    SetCrossfeed { level: crate::audio::crossfeed::CrossfeedLevel },
+    SetCrossfeed {
+        level: crate::audio::crossfeed::CrossfeedLevel,
+    },
     /// Configure compressor settings.
     SetCompressor {
         enabled: bool,

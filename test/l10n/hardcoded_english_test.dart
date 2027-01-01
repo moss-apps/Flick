@@ -195,6 +195,18 @@ const Map<String, String> _internalAssertionPaths = <String, String>{
   'lib/services/autoeq_format.dart':
       'strict upstream data diagnostics shared with the dev-only generator; '
       'never rendered by the app; manual user import uses EqPresetFileService',
+  'lib/services/autoeq/opra_source.dart':
+      'network and cache diagnostics are caught by provider isolation; the '
+      'picker shows localized partial-failure and not-found copy',
+  'lib/services/autoeq/squiglink_source.dart':
+      'network and parse diagnostics are caught by provider isolation and the '
+      'fitting sheet, which show localized error copy',
+  'lib/services/autoeq/frequency_curve.dart':
+      'measurement parser diagnostics are caught by the fitting sheet, which '
+      'shows its localized failure message',
+  'lib/services/autoeq/peq_fitter.dart':
+      'generated-profile validation assertions are caught by the fitting sheet, '
+      'which shows its localized failure message',
   'lib/services/alac_converter_service.dart':
       'native session state assertions; failures are logged, the UI shows its '
       'own l10n string',

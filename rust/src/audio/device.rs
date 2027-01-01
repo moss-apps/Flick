@@ -223,30 +223,28 @@ pub fn classify_device(signals: DeviceSignals) -> DeviceProfile {
     // ALSA direct path: DAPs whose HAL doesn't expose ENCODING_DSD may still
     // have a kernel ALSA driver that supports DSD natively. This is what pro
     // players (UAPP, Neutron) use to bypass AudioFlinger entirely.
-    let native_dsd_from_alsa =
-        is_dap && !native_dsd_from_caps && !native_dsd_from_runtime && {
-            let probe = crate::audio::dsd_alsa_direct::dsd_alsa_probe();
-            if probe {
-                log::info!("[DSD-NATIVE] ALSA direct DSD path available for {:?}", kind);
-            }
-            probe
-        };
+    let native_dsd_from_alsa = is_dap && !native_dsd_from_caps && !native_dsd_from_runtime && {
+        let probe = crate::audio::dsd_alsa_direct::dsd_alsa_probe();
+        if probe {
+            log::info!("[DSD-NATIVE] ALSA direct DSD path available for {:?}", kind);
+        }
+        probe
+    };
     // Vendor offload shim: libsmartaudioservice.so (public on DAP firmware)
     // creates framework DSD_NATIVE AudioTracks — the stock player's path and
     // the only native route on SELinux-locked DAPs. Cheap dlopen check.
-    let native_dsd_from_sas =
-        is_dap && !native_dsd_from_caps && !native_dsd_from_runtime && {
-            let available = crate::audio::dsd_sas_shim::probe_available();
-            if available {
-                log::info!(
-                    "[DSD-NATIVE] SAS offload shim available for {:?} (libsmartaudioservice.so)",
-                    kind
-                );
-            } else if let Some(reason) = crate::audio::dsd_sas_shim::probe_unavailable_reason() {
-                log::info!("[DSD-NATIVE] SAS offload shim unavailable: {}", reason);
-            }
-            available
-        };
+    let native_dsd_from_sas = is_dap && !native_dsd_from_caps && !native_dsd_from_runtime && {
+        let available = crate::audio::dsd_sas_shim::probe_available();
+        if available {
+            log::info!(
+                "[DSD-NATIVE] SAS offload shim available for {:?} (libsmartaudioservice.so)",
+                kind
+            );
+        } else if let Some(reason) = crate::audio::dsd_sas_shim::probe_unavailable_reason() {
+            log::info!("[DSD-NATIVE] SAS offload shim unavailable: {}", reason);
+        }
+        available
+    };
     DeviceProfile {
         confirmed_bit_perfect: is_dap,
         kind,
@@ -506,8 +504,8 @@ fn get_phone_type<'local>(
         jni_sig!("()I"),
         &[],
     )
-        .map(|value| value.i().ok())
-        .map_err(|error| format!("TelephonyManager.getPhoneType failed: {}", error))
+    .map(|value| value.i().ok())
+    .map_err(|error| format!("TelephonyManager.getPhoneType failed: {}", error))
 }
 
 #[cfg(target_os = "android")]
@@ -765,7 +763,12 @@ fn audio_device_label(
     }
 
     let rendered = env
-        .call_method(&value, jni_str!("toString"), jni_sig!("()Ljava/lang/String;"), &[])
+        .call_method(
+            &value,
+            jni_str!("toString"),
+            jni_sig!("()Ljava/lang/String;"),
+            &[],
+        )
         .map_err(|error| format!("CharSequence.toString failed: {}", error));
     let Ok(rendered) = rendered else {
         clear_pending_exception(env);

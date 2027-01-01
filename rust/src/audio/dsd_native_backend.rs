@@ -122,22 +122,22 @@ impl DsdNativeBackend {
             channels,
         );
 
-    let flag_handle = Arc::clone(&callback_data);
-    flag_handle.set_dsd_wire_silence(true);
-    let stop = Arc::new(AtomicBool::new(false));
-    let stop_clone = Arc::clone(&stop);
+        let flag_handle = Arc::clone(&callback_data);
+        flag_handle.set_dsd_wire_silence(true);
+        let stop = Arc::new(AtomicBool::new(false));
+        let stop_clone = Arc::clone(&stop);
 
-    let handle = thread::Builder::new()
-        .name("dsd-native-render".to_string())
-        .spawn(move || {
-            let _ = crate::audio::thread_priority::raise_audio_render_priority();
-            dsd_native_render_loop(callback_data, event_tx, sample_rate, channels, stop_clone);
-            super::dsd_alsa_direct::dsd_alsa_close();
-        })
-        .map_err(|e| {
-            flag_handle.set_dsd_wire_silence(false);
-            format!("Failed to spawn DSD render thread: {}", e)
-        })?;
+        let handle = thread::Builder::new()
+            .name("dsd-native-render".to_string())
+            .spawn(move || {
+                let _ = crate::audio::thread_priority::raise_audio_render_priority();
+                dsd_native_render_loop(callback_data, event_tx, sample_rate, channels, stop_clone);
+                super::dsd_alsa_direct::dsd_alsa_close();
+            })
+            .map_err(|e| {
+                flag_handle.set_dsd_wire_silence(false);
+                format!("Failed to spawn DSD render thread: {}", e)
+            })?;
 
         super::dsd_sas_shim::set_active_transport(super::dsd_sas_shim::TRANSPORT_ALSA_DIRECT);
 

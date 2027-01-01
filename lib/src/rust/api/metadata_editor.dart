@@ -6,7 +6,7 @@
 import '../frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `apply_tag_fields`, `id3_text_frame`, `join_tag_values`, `read_dsd_id3_tag`, `read_lyrics`, `tag_read_result_from_id3`
+// These functions are ignored because they are not marked as `pub`: `apply_tag_fields`, `audio_payload_hash`, `embed_failure`, `embed_tag_snapshot`, `hash_reader_range`, `id3_text_frame`, `join_tag_values`, `jpeg_dimensions`, `png_dimensions`, `read_dsd_id3_tag`, `read_lyrics`, `tag_read_result_from_id3`, `validate_cover_image`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `fmt`, `fmt`, `fmt`, `fmt`
 
 /// Parse tags from a bounded byte prefix already fetched from a remote file.
@@ -38,6 +38,19 @@ Future<TagWriteResult> writeTagsToTemp({
 }) => RustLib.instance.api.crateApiMetadataEditorWriteTagsToTemp(
   path: path,
   fields: fields,
+  tempDir: tempDir,
+);
+
+/// Replaces only the front cover in a FLAC or MP3 file, writing the result to a
+/// unique temporary copy. All other pictures, tags, and audio bytes are
+/// verified unchanged before returning success.
+Future<TagWriteResult> embedFrontCoverToTemp({
+  required String path,
+  required List<int> imageBytes,
+  required String tempDir,
+}) => RustLib.instance.api.crateApiMetadataEditorEmbedFrontCoverToTemp(
+  path: path,
+  imageBytes: imageBytes,
   tempDir: tempDir,
 );
 

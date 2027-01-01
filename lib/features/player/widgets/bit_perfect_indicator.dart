@@ -124,7 +124,10 @@ class BitPerfectIndicator extends ConsumerWidget {
 
   static bool isVerified(AudioOutputDiagnostics? diagnostics) =>
       diagnostics?.capabilityFlags.supportsVerifiedBitPerfect == true &&
-      diagnostics?.resamplerActive != true;
+      diagnostics?.resamplerActive != true &&
+      diagnostics?.passthroughAllowed == true &&
+      diagnostics?.dspActive != true &&
+      diagnostics?.volumeOnlySelected != true;
 
   static bool isDirectUsb(AudioOutputDiagnostics? diagnostics) =>
       diagnostics?.pathManagement == AudioPathManagement.directUsbExperimental;
@@ -1040,18 +1043,23 @@ class _AudioInfoBottomSheetState extends ConsumerState<_AudioInfoBottomSheet> {
       // to PCM. That is an expected limitation, not a broken passthrough, so
       // show an informational marker instead of the red blocked icon.
       final isMultichannelDsdFoldDown = d.dsdTransport == 'usb-pcm-folddown';
+      final volumeOnly = d.volumeOnlySelected;
       rows.add(
         _buildRow(
           context,
           label: l10n.passthrough,
-          value: d.passthroughAllowed ? l10n.allowed : l10n.blocked,
+          value: d.passthroughAllowed
+              ? l10n.allowed
+              : volumeOnly
+              ? l10n.passthroughDisabledBySelectedMode
+              : l10n.blocked,
           trailing: d.passthroughAllowed
               ? Icon(
                   Icons.check_circle_rounded,
                   size: 14,
                   color: Colors.green.shade400,
                 )
-              : isMultichannelDsdFoldDown
+              : isMultichannelDsdFoldDown || volumeOnly
               ? Icon(
                   Icons.info_outline_rounded,
                   size: 14,
@@ -1105,11 +1113,20 @@ class _AudioInfoBottomSheetState extends ConsumerState<_AudioInfoBottomSheet> {
       // "Verified" when the overall path is actually verified; otherwise the
       // checks are incomplete, not a fallback route.
       final isBitPerfect =
-          d?.capabilityFlags.supportsVerifiedBitPerfect == true;
+          d?.capabilityFlags.supportsVerifiedBitPerfect == true &&
+          d?.passthroughAllowed == true &&
+          d?.dspActive != true &&
+          d?.volumeOnlySelected != true &&
+          d?.resamplerActive != true;
+      final verificationLabel = isBitPerfect
+          ? l10n.verified
+          : d?.volumeOnlySelected == true
+          ? l10n.audioPathChecksBitPerfectOff
+          : l10n.audioPathChecksIncomplete;
       rows.add(
         _buildRow(
           context,
-          label: isBitPerfect ? l10n.verified : l10n.audioPathChecksIncomplete,
+          label: verificationLabel,
           value: verification,
           trailing: isBitPerfect
               ? null

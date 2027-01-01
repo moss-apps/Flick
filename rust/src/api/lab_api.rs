@@ -114,10 +114,7 @@ fn stop_lab_audio() -> Result<(), String> {
     wait_for_native_completion(completion, "Listening Lab stop")
 }
 
-fn start_lab_audio(
-    prepared: &PreparedLab,
-    selector: Arc<AtomicU8>,
-) -> Result<(), String> {
+fn start_lab_audio(prepared: &PreparedLab, selector: Arc<AtomicU8>) -> Result<(), String> {
     ensure_audio_engine(Some(prepared.sample_rate))?;
     let versions = [
         Arc::clone(&prepared.versions[0]),
@@ -374,8 +371,7 @@ pub fn lab_prepare_experiment(
         let trim = protect_peak(&mut a, &mut b);
         (None, trim, gain_b + trim, false)
     } else {
-        let (target, gain_a, gain_b) =
-            match_loudness(&mut a, &mut b, LAB_CHANNELS, target_rate);
+        let (target, gain_a, gain_b) = match_loudness(&mut a, &mut b, LAB_CHANNELS, target_rate);
         (target, gain_a, gain_b, target.is_some())
     };
     let actual_duration_secs = frames as f64 / target_rate as f64;
@@ -619,7 +615,10 @@ pub fn lab_get_progress() -> LabProgress {
         .map(|p| p.duration_secs)
         .unwrap_or(0.0);
     let (progress, playing) = read_audio_engine(|handle| {
-        (handle.get_progress(), handle.state() == PlaybackState::Playing)
+        (
+            handle.get_progress(),
+            handle.state() == PlaybackState::Playing,
+        )
     })
     .unwrap_or((None, false));
     LabProgress {

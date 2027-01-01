@@ -110,6 +110,20 @@ Filter 4: OFF PK Fc 1000 Hz Gain 4.0 dB Q 0.190
     },
   );
 
+  test('full index accepts trailing source and rig text', () {
+    const index = '''
+# Index
+- [Sennheiser HD 650](./crinacle/GRAS%2043AG-7%20over-ear/Sennheiser%20HD%20650) by crinacle on GRAS 43AG-7
+- [1MORE ComfoBuds Mini](./DHRME/in-ear/1MORE%20ComfoBuds%20Mini) by DHRME
+''';
+    final entries = AutoEqRecommendation.parseIndex(index);
+    expect(entries, hasLength(2));
+    expect(entries.first.source, 'crinacle');
+    expect(entries.first.rig, 'GRAS 43AG-7');
+    expect(entries.last.source, 'DHRME');
+    expect(entries.last.rig, isNull);
+  });
+
   test('index fails explicitly on malformed, duplicate and unsafe paths', () {
     const valid = '- [Brand Model](./Source/over-ear/Brand%20Model)';
     for (final invalid in [

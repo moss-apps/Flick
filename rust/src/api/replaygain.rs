@@ -25,10 +25,7 @@ pub struct ReplayGainTagFields {
 
 /// Write ReplayGain tags to the file's primary (or first) tag.
 /// `None` fields are left untouched so callers can update a subset.
-pub fn write_replaygain_tags(
-    path: String,
-    fields: ReplayGainTagFields,
-) -> Result<(), String> {
+pub fn write_replaygain_tags(path: String, fields: ReplayGainTagFields) -> Result<(), String> {
     let parse_options = ParseOptions::new().read_cover_art(false);
     let mut tagged_file = Probe::open(&path)
         .map_err(|e| format!("Failed to open file: {e}"))?
@@ -75,7 +72,9 @@ pub fn read_replaygain_tags(path: String) -> Option<ReplayGainTagFields> {
         .read()
         .ok()?;
 
-    let tag = tagged_file.primary_tag().or_else(|| tagged_file.first_tag());
+    let tag = tagged_file
+        .primary_tag()
+        .or_else(|| tagged_file.first_tag());
 
     Some(ReplayGainTagFields {
         track_gain_db: tag
@@ -100,10 +99,7 @@ fn parse_db(value: &str) -> Option<f64> {
         .or_else(|| trimmed.strip_suffix("dB"))
         .map(str::trim)
         .unwrap_or(trimmed);
-    without_unit
-        .parse::<f64>()
-        .ok()
-        .filter(|v| v.is_finite())
+    without_unit.parse::<f64>().ok().filter(|v| v.is_finite())
 }
 
 fn parse_peak(value: &str) -> Option<f64> {

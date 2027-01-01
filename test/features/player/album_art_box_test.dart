@@ -2,10 +2,13 @@ import 'dart:async';
 
 import 'package:flick/features/player/widgets/album_art_box.dart';
 import 'package:flick/features/player/widgets/cd_player_view.dart';
+import 'package:flick/features/player/widgets/motion_art_widget.dart';
 import 'package:flick/features/player/widgets/song_stage_carousel.dart';
 import 'package:flick/l10n/l10n.dart';
 import 'package:flick/models/song.dart';
+import 'package:flick/providers/app_preferences_provider.dart';
 import 'package:flick/services/player_service.dart';
+import 'package:flick/widgets/common/animated_album_art.dart';
 import 'package:flick/widgets/common/cached_image_widget.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -99,6 +102,39 @@ double _rotation(WidgetTester tester) => tester
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('animated art defaults off and toggles immediately', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(
+      _harness(song: _song('song-1', album: 'Album'), cdMode: false),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(find.byType(CachedImageWidget), findsOneWidget);
+    expect(find.byType(MotionArtView), findsNothing);
+    expect(find.byType(AnimatedAlbumArt), findsNothing);
+
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(AlbumArtBox)),
+    );
+    final notifier = container.read(appPreferencesProvider.notifier);
+    await notifier.loaded;
+    await notifier.setAnimatedAlbumArt(true);
+    await tester.pump();
+
+    expect(find.byType(MotionArtView), findsOneWidget);
+    expect(find.byType(AnimatedAlbumArt), findsOneWidget);
+
+    await notifier.setAnimatedAlbumArt(false);
+    await tester.pump();
+
+    expect(find.byType(CachedImageWidget), findsOneWidget);
+    expect(find.byType(MotionArtView), findsNothing);
+    expect(find.byType(AnimatedAlbumArt), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 
   testWidgets('long press on artwork invokes the lyrics shortcut', (
     tester,

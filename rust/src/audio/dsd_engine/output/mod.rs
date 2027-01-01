@@ -90,14 +90,12 @@ impl DsdOutputRouter {
         source_bit_order: DsdBitOrder,
     ) -> Result<Self> {
         let pcm_pipeline = match mode {
-            DsdOutputMode::PcmDecimation | DsdOutputMode::Auto => {
-                Some(DsdDecimationPipeline::new(
-                    dsd_rate,
-                    target_rate,
-                    channels,
-                    needs_bit_reversal(source_bit_order),
-                )?)
-            }
+            DsdOutputMode::PcmDecimation | DsdOutputMode::Auto => Some(DsdDecimationPipeline::new(
+                dsd_rate,
+                target_rate,
+                channels,
+                needs_bit_reversal(source_bit_order),
+            )?),
             DsdOutputMode::Dop | DsdOutputMode::Native => None,
         };
 

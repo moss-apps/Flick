@@ -115,13 +115,13 @@ pub(crate) fn dsd_fallback_reason(
         return Some("multichannel_folddown");
     }
     match requested {
-        DsdOutputMode::Dop if effective != "dop" => Some(
-            if excluded_strategies.contains(&OutputStrategy::DsdDoP) {
+        DsdOutputMode::Dop if effective != "dop" => {
+            Some(if excluded_strategies.contains(&OutputStrategy::DsdDoP) {
                 "dop_verification_failed"
             } else {
                 "dop_unavailable"
-            },
-        ),
+            })
+        }
         DsdOutputMode::Native if effective != "native" => Some("native_unavailable"),
         DsdOutputMode::Auto
             if effective == "pcm" && excluded_strategies.contains(&OutputStrategy::DsdDoP) =>
@@ -354,8 +354,7 @@ pub fn set_dsd_track_rate(rate: u32) {
 
 // Why the last native-DSD attempt fell back (SAS offload / ALSA reasons), so
 // diagnostics can say more than "native unavailable".
-static LAST_DSD_NATIVE_FAILURE: Lazy<Mutex<Option<String>>> =
-    Lazy::new(|| Mutex::new(None));
+static LAST_DSD_NATIVE_FAILURE: Lazy<Mutex<Option<String>>> = Lazy::new(|| Mutex::new(None));
 
 pub fn last_dsd_native_failure() -> Option<String> {
     LAST_DSD_NATIVE_FAILURE
@@ -554,7 +553,10 @@ fn resolve_pcm_output_sample_rate(
         return if negotiate_wire {
             crate::uac2::negotiate_android_direct_output_sample_rate(Pcm, preferred_sample_rate)
         } else {
-            Ok(crate::uac2::preview_android_direct_output_sample_rate(Pcm, preferred_sample_rate))
+            Ok(crate::uac2::preview_android_direct_output_sample_rate(
+                Pcm,
+                preferred_sample_rate,
+            ))
         };
     }
 
@@ -607,7 +609,11 @@ fn resolve_dsd_engine_sample_rate(
 ) -> Result<Option<u32>, String> {
     let native = effective_mode == DsdOutputMode::Native;
     if native || effective_mode == DsdOutputMode::Dop {
-        let rate = if native { dsd_rate.byte_rate() } else { dsd_rate.dop_carrier_rate() };
+        let rate = if native {
+            dsd_rate.byte_rate()
+        } else {
+            dsd_rate.dop_carrier_rate()
+        };
         #[cfg(all(feature = "uac2", target_os = "android"))]
         if crate::uac2::android_direct_usb_enabled() {
             use crate::uac2::{
@@ -633,11 +639,15 @@ fn resolve_dsd_engine_sample_rate(
                             format.sample_rate = rate / u32::from(size);
                         }
                     }
-                } else if let Some(depth) = debug.available_alt_settings.iter()
-                    .filter(|alt| alt.format_tag == "PCM"
-                        && alt.channels == source_channels
-                        && matches!(alt.bit_resolution, 24 | 32)
-                        && alt.supports_sample_rate(rate))
+                } else if let Some(depth) = debug
+                    .available_alt_settings
+                    .iter()
+                    .filter(|alt| {
+                        alt.format_tag == "PCM"
+                            && alt.channels == source_channels
+                            && matches!(alt.bit_resolution, 24 | 32)
+                            && alt.supports_sample_rate(rate)
+                    })
                     .map(|alt| alt.bit_resolution)
                     .min()
                 {
@@ -647,7 +657,10 @@ fn resolve_dsd_engine_sample_rate(
                 return if negotiate_wire {
                     crate::uac2::negotiate_android_direct_output_sample_rate(request, Some(rate))
                 } else {
-                    Ok(crate::uac2::preview_android_direct_output_sample_rate(request, Some(rate)))
+                    Ok(crate::uac2::preview_android_direct_output_sample_rate(
+                        request,
+                        Some(rate),
+                    ))
                 };
             }
         }
@@ -692,15 +705,23 @@ fn verify_dsd_engine_rate(
     let required_rate = match mode {
         DsdOutputMode::Native => {
             #[cfg(all(feature = "uac2", target_os = "android"))]
-            if read_audio_engine(|handle| handle.output_runtime().direct_usb_active).unwrap_or(false) {
+            if read_audio_engine(|handle| handle.output_runtime().direct_usb_active)
+                .unwrap_or(false)
+            {
                 let debug = crate::uac2::android_direct_debug_state();
-                let subslot = debug.transport_subslot_size.filter(|&s| matches!(s, 1 | 2 | 4))
+                let subslot = debug
+                    .transport_subslot_size
+                    .filter(|&s| matches!(s, 1 | 2 | 4))
                     .ok_or_else(|| "USB native DSD subslot is not verified".to_string())?;
                 dsd_rate.sample_rate() / (8 * u32::from(subslot))
-            } else { dsd_rate.byte_rate() }
+            } else {
+                dsd_rate.byte_rate()
+            }
             #[cfg(not(all(feature = "uac2", target_os = "android")))]
-            { dsd_rate.byte_rate() }
-        },
+            {
+                dsd_rate.byte_rate()
+            }
+        }
         DsdOutputMode::Dop => dsd_rate.dop_carrier_rate(),
         _ => return Ok(()),
     };
@@ -720,12 +741,17 @@ fn verify_dop_passthrough(engine_rate: u32) -> Result<(), String> {
     let verified = read_audio_engine(|handle| {
         let rt = handle.output_runtime();
         rt.strategy == OutputStrategy::DsdDoP.as_str()
-            && rt.actual_sample_rate == engine_rate && rt.requested_sample_rate == engine_rate
-            && rt.passthrough_allowed && !rt.resampler_active
+            && rt.actual_sample_rate == engine_rate
+            && rt.requested_sample_rate == engine_rate
+            && rt.passthrough_allowed
+            && !rt.resampler_active
             && (!rt.direct_usb_active || rt.direct_usb_verified)
     });
     if verified.unwrap_or(false) {
-        log::info!("[AUDIO] DoP carrier pre-flight OK: wire_rate={}", engine_rate);
+        log::info!(
+            "[AUDIO] DoP carrier pre-flight OK: wire_rate={}",
+            engine_rate
+        );
         return Ok(());
     }
     Err(format!(
@@ -783,9 +809,7 @@ fn negotiate_dsd_playback(
     }
 
     let mut excluded_strategies: Vec<OutputStrategy> = Vec::new();
-    let attempt_engine = |mode: DsdOutputMode,
-                          excluded: &[OutputStrategy]|
-     -> Result<(), String> {
+    let attempt_engine = |mode: DsdOutputMode, excluded: &[OutputStrategy]| -> Result<(), String> {
         let rate = resolve_dsd_engine_sample_rate(dsd_rate, source_channels, mode, true)?;
         ensure_dsd_audio_engine(rate, excluded.to_vec(), mode)
     };
@@ -926,8 +950,9 @@ fn plan_track_engine_config(path: &PathBuf) -> Result<TrackEnginePlan, String> {
                 Some(dsd_rate),
                 Some(decoder.channels()),
             );
-            let sample_rate = resolve_dsd_engine_sample_rate(dsd_rate, decoder.channels(), mode, false)?
-                .unwrap_or(DEFAULT_ENGINE_SAMPLE_RATE);
+            let sample_rate =
+                resolve_dsd_engine_sample_rate(dsd_rate, decoder.channels(), mode, false)?
+                    .unwrap_or(DEFAULT_ENGINE_SAMPLE_RATE);
             Ok(TrackEnginePlan {
                 sample_rate,
                 is_raw: matches!(mode, DsdOutputMode::Dop | DsdOutputMode::Native),
@@ -939,7 +964,8 @@ fn plan_track_engine_config(path: &PathBuf) -> Result<TrackEnginePlan, String> {
             let probe_result = probe_file(path.as_path())
                 .map_err(|error| format!("Failed to probe {}: {}", path.display(), error))?;
             let sample_rate = resolve_track_playback_output_sample_rate(
-                Some(probe_result.source_info.original_sample_rate), false,
+                Some(probe_result.source_info.original_sample_rate),
+                false,
             )?
             .unwrap_or(DEFAULT_ENGINE_SAMPLE_RATE);
             Ok(TrackEnginePlan {
@@ -1343,7 +1369,10 @@ pub fn audio_set_audio_api(preference: AudioApiPreference) {
 /// importing the generated enum mirror.
 #[flutter_rust_bridge::frb(sync)]
 pub fn audio_get_audio_api() -> String {
-    ENGINE_MANAGER.get_audio_api_preference().as_str().to_string()
+    ENGINE_MANAGER
+        .get_audio_api_preference()
+        .as_str()
+        .to_string()
 }
 
 /// Toggle experimental 432 Hz tuning. When enabled the engine leaves bit-perfect
@@ -1514,7 +1543,10 @@ pub(crate) fn engine_debug_json() -> serde_json::Value {
                 .and_then(|state| state.dsd_fallback_reason.clone())),
         );
         if let Some((identity, source)) = &active_source {
-            object.insert("active_source_path".to_string(), serde_json::json!(identity.path));
+            object.insert(
+                "active_source_path".to_string(),
+                serde_json::json!(identity.path),
+            );
             object.insert(
                 "active_source_playback_id".to_string(),
                 serde_json::json!(identity.playback_id),
@@ -1539,8 +1571,14 @@ pub(crate) fn engine_debug_json() -> serde_json::Value {
                 "active_source_source_channels".to_string(),
                 serde_json::json!(source.source_channels),
             );
-            object.insert("active_source_resampled".to_string(), serde_json::json!(source.resampled));
-            object.insert("active_source_remixed".to_string(), serde_json::json!(source.remixed));
+            object.insert(
+                "active_source_resampled".to_string(),
+                serde_json::json!(source.resampled),
+            );
+            object.insert(
+                "active_source_remixed".to_string(),
+                serde_json::json!(source.remixed),
+            );
             object.insert(
                 "active_source_dsd_mode".to_string(),
                 serde_json::json!(source.dsd_mode.map(|mode| match mode {
@@ -1695,14 +1733,14 @@ pub struct AudioProbeFormat {
 }
 
 pub fn audio_probe_format(path: String) -> Result<AudioProbeFormat, String> {
+    use std::fs::File;
+    use std::path::Path;
     use symphonia::core::codecs::audio::CODEC_ID_NULL_AUDIO;
     use symphonia::core::codecs::CodecParameters;
     use symphonia::core::formats::probe::Hint;
     use symphonia::core::formats::FormatOptions;
     use symphonia::core::io::MediaSourceStream;
     use symphonia::core::meta::MetadataOptions;
-    use std::fs::File;
-    use std::path::Path;
 
     let path_obj = Path::new(&path);
     let file = File::open(path_obj).map_err(|e| format!("Failed to open file: {}", e))?;
@@ -1949,8 +1987,7 @@ pub fn audio_play(
                 .ok_or_else(|| format!("Unsupported DSD sample rate: {dsd_sample_rate}"))?;
             set_dsd_track_rate(dsd_sample_rate);
             set_dsd_source_channels(dsd_source_channels);
-            let negotiated =
-                negotiate_dsd_playback(&path, dsd_rate, dsd_source_channels)?;
+            let negotiated = negotiate_dsd_playback(&path, dsd_rate, dsd_source_channels)?;
             let effective_mode = negotiated.effective_mode;
             let (source, thread) = DsdDecoderThread::spawn_with_seek(
                 path,
@@ -1975,9 +2012,13 @@ pub fn audio_play(
             )?)?;
             let (output_sample_rate, output_channels) =
                 with_audio_engine(|handle| Ok((handle.sample_rate(), handle.channels())))?;
-            let (source, handle) =
-                WavpackDecoderThread::spawn_with_seek(path, output_sample_rate, output_channels, position_secs)
-                    .map_err(|e| format!("Failed to decode WavPack: {}", e))?;
+            let (source, handle) = WavpackDecoderThread::spawn_with_seek(
+                path,
+                output_sample_rate,
+                output_channels,
+                position_secs,
+            )
+            .map_err(|e| format!("Failed to decode WavPack: {}", e))?;
             start_guarded_play(|engine| {
                 engine.set_dop_override(false)?;
                 engine.play_prepared(source, handle)
@@ -1989,7 +2030,8 @@ pub fn audio_play(
             let probe_result = probe_file(path.as_path())
                 .map_err(|error| format!("Failed to probe {}: {}", path.display(), error))?;
             ensure_audio_engine(resolve_track_playback_output_sample_rate(
-                Some(probe_result.source_info.original_sample_rate), true,
+                Some(probe_result.source_info.original_sample_rate),
+                true,
             )?)?;
             let (output_sample_rate, output_channels) =
                 with_audio_engine(|handle| Ok((handle.sample_rate(), handle.channels())))?;
@@ -2053,8 +2095,7 @@ pub fn audio_queue_next(
                     .ok_or_else(|| format!("Unsupported DSD sample rate: {dsd_sample_rate}"))?;
                 set_dsd_track_rate(dsd_sample_rate);
                 set_dsd_source_channels(dsd_source_channels);
-                let negotiated =
-                    negotiate_dsd_playback(&path, dsd_rate, dsd_source_channels)?;
+                let negotiated = negotiate_dsd_playback(&path, dsd_rate, dsd_source_channels)?;
                 let effective_mode = negotiated.effective_mode;
                 let (source, thread) = DsdDecoderThread::spawn(
                     path,
@@ -2090,7 +2131,8 @@ pub fn audio_queue_next(
                 let probe_result = probe_file(path.as_path())
                     .map_err(|error| format!("Failed to probe {}: {}", path.display(), error))?;
                 ensure_audio_engine(resolve_track_playback_output_sample_rate(
-                    Some(probe_result.source_info.original_sample_rate), true,
+                    Some(probe_result.source_info.original_sample_rate),
+                    true,
                 )?)?;
                 let (output_sample_rate, output_channels) =
                     with_audio_engine(|handle| Ok((handle.sample_rate(), handle.channels())))?;
@@ -2200,10 +2242,13 @@ pub fn audio_play_from_http(
     }
     .validate()?;
     clear_dsd_track_rate();
-    let probe_result = probe_http(&url, headers)
-        .map_err(|e| format!("Failed to probe HTTP stream: {}", e))?;
+    let probe_result =
+        probe_http(&url, headers).map_err(|e| format!("Failed to probe HTTP stream: {}", e))?;
     let file_rate = probe_result.source_info.original_sample_rate;
-    ensure_audio_engine(resolve_track_playback_output_sample_rate(Some(file_rate), true)?)?;
+    ensure_audio_engine(resolve_track_playback_output_sample_rate(
+        Some(file_rate),
+        true,
+    )?)?;
     let (output_sample_rate, output_channels) =
         with_audio_engine(|handle| Ok((handle.sample_rate(), handle.channels())))?;
     if output_sample_rate != file_rate {
@@ -2249,10 +2294,13 @@ pub fn audio_queue_next_from_http(
             return Ok(());
         }
         clear_dsd_track_rate();
-        let probe_result = probe_http(&url, headers)
-            .map_err(|e| format!("Failed to probe HTTP stream: {}", e))?;
+        let probe_result =
+            probe_http(&url, headers).map_err(|e| format!("Failed to probe HTTP stream: {}", e))?;
         let file_rate = probe_result.source_info.original_sample_rate;
-        ensure_audio_engine(resolve_track_playback_output_sample_rate(Some(file_rate), true)?)?;
+        ensure_audio_engine(resolve_track_playback_output_sample_rate(
+            Some(file_rate),
+            true,
+        )?)?;
         let (output_sample_rate, output_channels) =
             with_audio_engine(|handle| Ok((handle.sample_rate(), handle.channels())))?;
         let (source, decoder_thread) = DecoderThread::spawn_from_probe_result(
@@ -2276,7 +2324,8 @@ pub fn audio_queue_next_from_http(
     let probe_result =
         probe_http(&url, headers).map_err(|e| format!("Failed to probe HTTP stream: {}", e))?;
     let planned_rate = resolve_track_playback_output_sample_rate(
-        Some(probe_result.source_info.original_sample_rate), false,
+        Some(probe_result.source_info.original_sample_rate),
+        false,
     )?
     .unwrap_or(DEFAULT_ENGINE_SAMPLE_RATE);
     let (output_sample_rate, output_channels, engine_is_dsd) = with_audio_engine(|handle| {
@@ -2495,7 +2544,9 @@ pub fn audio_load_ir(path: String) -> Result<(), String> {
 
 /// Drop any loaded IR and disable the convolver.
 pub fn audio_clear_ir() -> Result<(), String> {
-    with_audio_engine(|handle| handle.send_command(crate::audio::commands::AudioCommand::ClearConvolverIr))
+    with_audio_engine(|handle| {
+        handle.send_command(crate::audio::commands::AudioCommand::ClearConvolverIr)
+    })
 }
 
 /// Configure crossfade settings.
@@ -2677,12 +2728,7 @@ mod tests {
             Some("dop_verification_failed")
         );
         assert_eq!(
-            dsd_fallback_reason(
-                DsdOutputMode::Dop,
-                Some("pcm"),
-                Some("pcm"),
-                &[],
-            ),
+            dsd_fallback_reason(DsdOutputMode::Dop, Some("pcm"), Some("pcm"), &[],),
             Some("dop_unavailable")
         );
         assert_eq!(
@@ -2708,12 +2754,7 @@ mod tests {
             Some("multichannel_folddown")
         );
         assert_eq!(
-            dsd_fallback_reason(
-                DsdOutputMode::Auto,
-                Some("pcm"),
-                Some("pcm"),
-                &[],
-            ),
+            dsd_fallback_reason(DsdOutputMode::Auto, Some("pcm"), Some("pcm"), &[],),
             None
         );
     }

@@ -1,11 +1,17 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/services.dart' show AssetBundle, rootBundle;
 import 'package:http/http.dart' as http;
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 
+import 'package:flick/models/eq_provenance.dart';
 import 'package:flick/providers/equalizer_provider.dart';
+import 'package:flick/services/autoeq/opra_source.dart';
+import 'package:flick/services/autoeq/squiglink_source.dart';
 import 'package:flick/services/autoeq_format.dart';
 import 'package:flick/services/eq_preset_service.dart';
 
@@ -30,6 +36,14 @@ class AutoEqEntry {
     this.upstreamRevision,
     this.upstreamSha256,
     this.target,
+    this.provider = 'AutoEq',
+    this.author,
+    this.sourceUrl,
+    this.license,
+    this.details,
+    this.generated = false,
+    this.measurementId,
+    this.targetId,
   });
 
   final String id;
@@ -47,8 +61,27 @@ class AutoEqEntry {
   // Null means upstream did not identify a target unambiguously. Never infer
   // a Harman version from headphone category alone.
   final String? target;
+  final String provider;
+  final String? author;
+  final String? sourceUrl;
+  final String? license;
+  final String? details;
+  final bool generated;
+  final String? measurementId;
+  final String? targetId;
 
   String get displayName => upstreamName ?? '$brand $model';
+
+  EqProvenance get provenance => EqProvenance(
+    provider: provider,
+    author: author ?? source,
+    sourceUrl: sourceUrl,
+    license: license,
+    details: details ?? target,
+    generated: generated,
+    measurementId: measurementId,
+    targetId: targetId,
+  );
 
   factory AutoEqEntry.fromJson(Map<String, dynamic> j) {
     final profile = AutoEqProfile.fromJson(j);
@@ -83,8 +116,53 @@ class AutoEqEntry {
       upstreamRevision: j['c'] as String?,
       upstreamSha256: j['h'] as String?,
       target: j['tg'] as String?,
+      provider: (j['pr'] as String?) ?? 'AutoEq',
+      author: j['a'] as String?,
+      sourceUrl: j['u'] as String?,
+      license: j['l'] as String?,
+      details: j['d'] as String?,
+      generated: (j['gen'] as bool?) ?? false,
+      measurementId: j['mid'] as String?,
+      targetId: j['tid'] as String?,
     );
   }
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'b': brand,
+    'm': model,
+    't': type,
+    's': source,
+    'pa': preampDb,
+    'g': [
+      for (final band in bands)
+        [
+          band.frequencyHz,
+          band.gainDb,
+          band.q,
+          switch (band.type) {
+            ParametricBandType.peaking => 'PK',
+            ParametricBandType.lowShelf => 'LS',
+            ParametricBandType.highShelf => 'HS',
+            _ => throw StateError('Unsupported catalog band type'),
+          },
+        ],
+    ],
+    if (upstreamName != null) 'n': upstreamName,
+    if (rig != null) 'r': rig,
+    if (upstreamPath != null) 'p': upstreamPath,
+    if (upstreamRevision != null) 'c': upstreamRevision,
+    if (upstreamSha256 != null) 'h': upstreamSha256,
+    if (target != null) 'tg': target,
+    if (provider != 'AutoEq') 'pr': provider,
+    if (author != null) 'a': author,
+    if (sourceUrl != null) 'u': sourceUrl,
+    if (license != null) 'l': license,
+    if (details != null) 'd': details,
+    if (generated) 'gen': true,
+    if (measurementId != null) 'mid': measurementId,
+    if (targetId != null) 'tid': targetId,
+  };
 
   EqPreset toEqPreset() => EqPreset(
     id: 'autoeq_$id',
@@ -94,6 +172,7 @@ class AutoEqEntry {
     preampDb: preampDb,
     graphicGainsDb: List<double>.filled(10, 0.0, growable: false),
     parametricBands: List.unmodifiable(bands),
+    provenance: provenance,
   );
 }
 
@@ -103,17 +182,58 @@ class AutoEqSearchResult {
   const AutoEqSearchResult(this.entry, this.score);
 }
 
+/// Combined result of an explicit online search across independent providers.
+class AutoEqOnlineResults {
+  const AutoEqOnlineResults({
+    this.autoEq = const [],
+    this.opra = const [],
+    this.squiglink = const [],
+    this.failedProviders = const [],
+  });
+
+  final List<AutoEqEntry> autoEq;
+  final List<AutoEqEntry> opra;
+  final List<SquiglinkMeasurement> squiglink;
+  final List<String> failedProviders;
+
+  List<AutoEqEntry> get allEntries => [...autoEq, ...opra];
+
+  bool get isEmpty => autoEq.isEmpty && opra.isEmpty && squiglink.isEmpty;
+}
+
 class AutoEqCatalogService {
-  AutoEqCatalogService({AssetBundle? bundle, http.Client? client})
-    : _bundle = bundle ?? rootBundle,
-      _client = client ?? http.Client();
+  AutoEqCatalogService({
+    AssetBundle? bundle,
+    http.Client? client,
+    Directory? cacheDirectory,
+    OpraSource? opraSource,
+    SquiglinkSource? squiglinkSource,
+  }) : _bundle = bundle ?? rootBundle,
+       _client = client ?? http.Client(),
+       _cacheDirectoryOverride = cacheDirectory,
+       _opraSourceOverride = opraSource,
+       _squiglinkSourceOverride = squiglinkSource;
   static final AutoEqCatalogService instance = AutoEqCatalogService();
 
   final AssetBundle _bundle;
   final http.Client _client;
+  final Directory? _cacheDirectoryOverride;
+  final OpraSource? _opraSourceOverride;
+  final SquiglinkSource? _squiglinkSourceOverride;
+  OpraSource? _opraSource;
+  SquiglinkSource? _squiglinkSource;
+
+  OpraSource get opraSource => _opraSource ??=
+      _opraSourceOverride ??
+      OpraSource(client: _client, cacheDirectory: _cacheDirectoryOverride);
+
+  SquiglinkSource get squiglinkSource => _squiglinkSource ??=
+      _squiglinkSourceOverride ??
+      SquiglinkSource(client: _client, cacheDirectory: _cacheDirectoryOverride);
 
   static const _catalogAsset = 'assets/autoeq/autoeq_catalog.json';
   static const _brandsAsset = 'assets/autoeq/autoeq_brands.json';
+  static const _opraCatalogAsset = 'assets/autoeq/opra_catalog.json';
 
   List<AutoEqEntry>? _entriesCache;
   List<String>? _brandsCache;
@@ -121,6 +241,7 @@ class AutoEqCatalogService {
   _OnlineIndex? _onlineIndex;
   static const _repoOwner = 'jaakkopasanen';
   static const _repoName = 'AutoEq';
+  static const _maxOnlineVariants = 20;
 
   /// Pinned to `tool/autoeq_catalog.lock.json`. Fetching raw files at a fixed
   /// commit avoids GitHub's anonymous API rate limit and keeps the index and
@@ -134,7 +255,19 @@ class AutoEqCatalogService {
     final list = jsonDecode(raw) as List;
     final entries = list
         .map((e) => AutoEqEntry.fromJson((e as Map).cast<String, dynamic>()))
-        .toList(growable: false);
+        .toList();
+    try {
+      final opraRaw = await _bundle.loadString(_opraCatalogAsset);
+      final opraList = jsonDecode(opraRaw) as List;
+      entries.addAll(
+        opraList.map(
+          (e) => AutoEqEntry.fromJson((e as Map).cast<String, dynamic>()),
+        ),
+      );
+    } catch (_) {
+      // Optional offline OPRA bundle; existing installs/tests without the
+      // asset still get the AutoEQ catalog.
+    }
     if (entries.map((e) => e.id).toSet().length != entries.length) {
       throw const FormatException('Duplicate AutoEq catalog IDs');
     }
@@ -150,7 +283,7 @@ class AutoEqCatalogService {
   }
 
   static final _separators = RegExp(r'[^\p{L}\p{N}+]', unicode: true);
-  String _norm(String s) => s.toLowerCase().replaceAll(_separators, '');
+  static String _norm(String s) => s.toLowerCase().replaceAll(_separators, '');
 
   /// Substring + token matching. Empty [query] returns everything (optionally
   /// filtered by [brand]). Score ranks exact-model and brand hits higher.
@@ -222,19 +355,27 @@ class AutoEqCatalogService {
   }
 
   /// Fetch a model not in the bundled catalog from the AutoEq repo.
-  /// Uses upstream's recommended index, avoiding GitHub's truncated recursive
-  /// tree and arbitrary source/variant selection. Requests happen only here,
-  /// after the user explicitly chooses online search.
-  /// Returns null for unavailable, ambiguous or unsupported profiles.
-  Future<AutoEqEntry?> fetchOnline(String brand, String model) async {
-    if (_norm(model).isEmpty) return null;
-    final index = await _loadOnlineIndex();
-    if (index == null) return null;
+  /// Searches the recommended and full result indexes at the pinned revision,
+  /// returning every exact variant with recommended entries ranked first.
+  /// Requests happen only here, after the user explicitly chooses online search.
+  /// Returns an empty list for unavailable, ambiguous or unsupported profiles;
+  /// invalid profiles are skipped rather than substituted or clamped.
+  Future<List<AutoEqEntry>> fetchOnline(String brand, String model) =>
+      _fetchOnline(brand, model, throwOnFailure: false);
+
+  Future<List<AutoEqEntry>> _fetchOnline(
+    String brand,
+    String model, {
+    required bool throwOnFailure,
+  }) async {
+    if (_norm(model).isEmpty) return const [];
+    final index = await _loadOnlineIndex(throwOnFailure: throwOnFailure);
+    if (index == null) return const [];
 
     final manufacturers = index.manufacturers;
     final brandNorm = _norm(brand);
     final modelNorm = _norm(model);
-    if (modelNorm.isEmpty) return null;
+    if (modelNorm.isEmpty) return const [];
     // Strip a duplicated brand prefix before trying aliases. A manufacturer's
     // canonical upstream name may add words (Simgot -> Simgot Audio), so match
     // both the user's spelling and the canonical one.
@@ -271,19 +412,101 @@ class AutoEqCatalogService {
       }
     }
 
-    final matches = index.entries.where((e) {
-      if (candidates.contains(_norm(e.name))) return true;
-      try {
-        final (resolvedBrand, resolvedModel) = manufacturers.split(e.name);
-        return candidates.contains(_norm('$resolvedBrand$resolvedModel'));
-      } on FormatException {
-        return false;
+    final matchedDirectories = <String>{};
+    for (final candidate in candidates) {
+      for (final entry in index.byName[candidate] ?? const []) {
+        matchedDirectories.add(entry.directory);
       }
-    }).toList();
-    // Never silently substitute e.g. HD 650 for HD 650 (different earpads).
-    if (matches.length != 1) return null;
-    final match = matches.single;
+    }
+    // Never silently substitute e.g. HD 650 for HD 650 (different earpads):
+    // return every exact variant and let the user choose.
+    final matches = index.entries
+        .where((entry) => matchedDirectories.contains(entry.directory))
+        .take(_maxOnlineVariants)
+        .toList(growable: false);
+    if (matches.isEmpty) return const [];
+    final fetched = await Future.wait(
+      matches.map((match) => _fetchMatch(index, match)),
+    );
+    return List.unmodifiable(fetched.whereType<AutoEqEntry>());
+  }
 
+  /// Run the explicit online search across AutoEQ, OPRA and optionally
+  /// Squiglink. Each provider is isolated so one failure does not hide results
+  /// from the others; failed provider names are returned for a partial-failure
+  /// banner. Never called on startup or while typing.
+  Future<AutoEqOnlineResults> fetchOnlineAll(
+    String brand,
+    String model, {
+    bool includeOpra = true,
+    bool includeSquiglink = false,
+  }) async {
+    final autoEq = <AutoEqEntry>[];
+    final opra = <AutoEqEntry>[];
+    final squiglink = <SquiglinkMeasurement>[];
+    final failed = <String>[];
+    final tasks = <Future<void>>[
+      () async {
+        try {
+          autoEq.addAll(
+            await _fetchOnline(brand, model, throwOnFailure: true),
+          );
+        } catch (_) {
+          failed.add('AutoEq');
+        }
+      }(),
+      if (includeOpra)
+        () async {
+          try {
+            opra.addAll(await opraSource.search(model, brand: brand));
+          } catch (_) {
+            failed.add('OPRA');
+          }
+        }(),
+      if (includeSquiglink)
+        () async {
+          try {
+            squiglink.addAll(
+              await squiglinkSource.searchMeasurements(
+                [
+                  brand.trim(),
+                  model.trim(),
+                ].where((part) => part.isNotEmpty).join(' '),
+              ),
+            );
+          } catch (_) {
+            failed.add('Squiglink');
+          }
+        }(),
+    ];
+    await Future.wait(tasks);
+    return AutoEqOnlineResults(
+      autoEq: List.unmodifiable(autoEq),
+      opra: List.unmodifiable(opra),
+      squiglink: List.unmodifiable(squiglink),
+      failedProviders: List.unmodifiable(failed),
+    );
+  }
+
+  Future<AutoEqEntry?> _fetchMatch(
+    _OnlineIndex index,
+    AutoEqRecommendation match,
+  ) async {
+    final cacheKey = 'presets/${sha256.convert(utf8.encode(match.path))}.txt';
+    final cached = await _readCacheBytes(cacheKey);
+    if (cached != null) {
+      try {
+        final entry = _entryForMatch(
+          index,
+          match,
+          cached,
+          AutoEqProfile.parse(utf8.decode(cached)),
+        );
+        return entry;
+      } catch (_) {
+        // Corrupt cache entry; fetch the pinned upstream file again.
+      }
+    }
     final uri = Uri.https(
       'raw.githubusercontent.com',
       '/$_repoOwner/$_repoName/${index.revision}/${match.path}',
@@ -291,63 +514,226 @@ class AutoEqCatalogService {
     try {
       final resp = await _client.get(uri).timeout(const Duration(seconds: 15));
       if (resp.statusCode != 200) return null;
-      final profile = AutoEqProfile.parse(utf8.decode(resp.bodyBytes));
-      final (resolvedBrand, resolvedModel) = index.manufacturers.split(
-        match.name,
+      final bytes = resp.bodyBytes;
+      final entry = _entryForMatch(
+        index,
+        match,
+        bytes,
+        AutoEqProfile.parse(utf8.decode(bytes)),
       );
-      return AutoEqEntry.fromJson({
-        'id': sha256.convert(utf8.encode(match.path)).toString(),
-        'b': resolvedBrand,
-        'm': resolvedModel,
-        'n': match.name,
-        't': match.type,
-        's': match.source,
-        'r': match.rig,
-        'p': match.path,
-        'c': index.revision,
-        'h': sha256.convert(resp.bodyBytes).toString(),
-        ...profile.toJson(),
-      });
+      await _writeCacheBytes(cacheKey, bytes);
+      return entry;
     } catch (_) {
       return null;
     }
   }
 
-  Future<_OnlineIndex?> _loadOnlineIndex() async {
+  AutoEqEntry _entryForMatch(
+    _OnlineIndex index,
+    AutoEqRecommendation match,
+    List<int> bodyBytes,
+    AutoEqProfile profile,
+  ) {
+    final (resolvedBrand, resolvedModel) = index.manufacturers.split(
+      match.name,
+    );
+    return AutoEqEntry.fromJson({
+      'id': sha256.convert(utf8.encode(match.path)).toString(),
+      'b': resolvedBrand,
+      'm': resolvedModel,
+      'n': match.name,
+      't': match.type,
+      's': match.source,
+      'r': match.rig,
+      'p': match.path,
+      'c': index.revision,
+      'h': sha256.convert(bodyBytes).toString(),
+      ...profile.toJson(),
+    });
+  }
+
+  Future<_OnlineIndex?> _loadOnlineIndex({bool throwOnFailure = false}) async {
     final cached = _onlineIndex;
     if (cached != null) return cached;
-    final revision = upstreamRevision;
     try {
-      final indexUri = Uri.https(
-        'raw.githubusercontent.com',
-        '/$_repoOwner/$_repoName/$revision/results/README.md',
-      );
-      final indexResponse = await _client
-          .get(indexUri)
-          .timeout(const Duration(seconds: 20));
-      if (indexResponse.statusCode != 200) return null;
-      final manufacturersUri = Uri.https(
-        'raw.githubusercontent.com',
-        '/$_repoOwner/$_repoName/$revision/dbtools/manufacturers.tsv',
-      );
-      final manufacturersResponse = await _client
-          .get(manufacturersUri)
-          .timeout(const Duration(seconds: 20));
-      if (manufacturersResponse.statusCode != 200) return null;
+      final results = await Future.wait<Object?>([
+        _loadIndexDocument(
+          remotePath: 'results/README.md',
+          cacheKey: 'recommended_index.md',
+        ),
+        _loadIndexDocument(
+          remotePath: 'results/INDEX.md',
+          cacheKey: 'full_index.md',
+        ),
+        _loadManufacturers(),
+      ]);
+      final recommended = results[0] as List<AutoEqRecommendation>?;
+      final full = results[1] as List<AutoEqRecommendation>?;
+      final manufacturers = results[2] as AutoEqManufacturers?;
+      if (manufacturers == null || (recommended == null && full == null)) {
+        if (throwOnFailure) {
+          throw StateError('AutoEq online index unavailable');
+        }
+        return null;
+      }
+      final seen = <String>{};
+      final entries = <AutoEqRecommendation>[];
+      for (final list in [
+        recommended ?? const <AutoEqRecommendation>[],
+        full ?? const <AutoEqRecommendation>[],
+      ]) {
+        for (final entry in list) {
+          if (seen.add(entry.directory)) entries.add(entry);
+        }
+      }
+      if (entries.isEmpty) {
+        if (throwOnFailure) {
+          throw StateError('AutoEq online index unavailable');
+        }
+        return null;
+      }
       return _onlineIndex = _OnlineIndex(
-        revision,
-        AutoEqRecommendation.parseIndex(utf8.decode(indexResponse.bodyBytes)),
-        AutoEqManufacturers(utf8.decode(manufacturersResponse.bodyBytes)),
+        upstreamRevision,
+        List.unmodifiable(entries),
+        manufacturers,
       );
     } catch (_) {
+      if (throwOnFailure) {
+        throw StateError('AutoEq online index unavailable');
+      }
       return null;
+    }
+  }
+
+  Future<List<AutoEqRecommendation>?> _loadIndexDocument({
+    required String remotePath,
+    required String cacheKey,
+  }) async {
+    final cached = await _readCacheBytes(cacheKey);
+    if (cached != null) {
+      try {
+        return AutoEqRecommendation.parseIndex(utf8.decode(cached));
+      } catch (_) {
+        // Corrupt or stale cache; fall through to the pinned upstream file.
+      }
+    }
+    try {
+      final uri = Uri.https(
+        'raw.githubusercontent.com',
+        '/$_repoOwner/$_repoName/$upstreamRevision/$remotePath',
+      );
+      final resp = await _client.get(uri).timeout(const Duration(seconds: 20));
+      if (resp.statusCode != 200) return null;
+      final entries = AutoEqRecommendation.parseIndex(
+        utf8.decode(resp.bodyBytes),
+      );
+      await _writeCacheBytes(cacheKey, resp.bodyBytes);
+      return entries;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<AutoEqManufacturers?> _loadManufacturers() async {
+    const cacheKey = 'manufacturers.tsv';
+    final cached = await _readCacheBytes(cacheKey);
+    if (cached != null) {
+      try {
+        final text = utf8.decode(cached);
+        if (text.trim().isNotEmpty) return AutoEqManufacturers(text);
+      } catch (_) {
+        // Corrupt cache; refetch below.
+      }
+    }
+    try {
+      final uri = Uri.https(
+        'raw.githubusercontent.com',
+        '/$_repoOwner/$_repoName/$upstreamRevision/dbtools/manufacturers.tsv',
+      );
+      final resp = await _client.get(uri).timeout(const Duration(seconds: 20));
+      if (resp.statusCode != 200) return null;
+      final text = utf8.decode(resp.bodyBytes);
+      if (text.trim().isEmpty) return null;
+      final manufacturers = AutoEqManufacturers(text);
+      await _writeCacheBytes(cacheKey, resp.bodyBytes);
+      return manufacturers;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<Directory?> _cacheRoot() async {
+    Directory? base = _cacheDirectoryOverride;
+    if (base == null) {
+      try {
+        base = await getApplicationCacheDirectory();
+      } catch (_) {
+        return null;
+      }
+    }
+    try {
+      final root = Directory(
+        p.join(base.path, 'autoeq_online', upstreamRevision),
+      );
+      await root.create(recursive: true);
+      return root;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<List<int>?> _readCacheBytes(String relativePath) async {
+    final root = await _cacheRoot();
+    if (root == null) return null;
+    try {
+      final file = File(p.join(root.path, relativePath));
+      if (!await file.exists()) return null;
+      return await file.readAsBytes();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _writeCacheBytes(String relativePath, List<int> bytes) async {
+    final root = await _cacheRoot();
+    if (root == null) return;
+    try {
+      final file = File(p.join(root.path, relativePath));
+      await file.parent.create(recursive: true);
+      await file.writeAsBytes(bytes, flush: true);
+    } catch (_) {
+      // Best effort: an unavailable cache must not fail online search.
     }
   }
 }
 
 class _OnlineIndex {
-  const _OnlineIndex(this.revision, this.entries, this.manufacturers);
+  _OnlineIndex(this.revision, this.entries, this.manufacturers)
+    : byName = _buildByName(entries, manufacturers);
+
   final String revision;
   final List<AutoEqRecommendation> entries;
   final AutoEqManufacturers manufacturers;
+  final Map<String, List<AutoEqRecommendation>> byName;
+
+  static Map<String, List<AutoEqRecommendation>> _buildByName(
+    List<AutoEqRecommendation> entries,
+    AutoEqManufacturers manufacturers,
+  ) {
+    final byName = <String, List<AutoEqRecommendation>>{};
+    for (final entry in entries) {
+      final keys = <String>{AutoEqCatalogService._norm(entry.name)};
+      try {
+        final (brand, model) = manufacturers.split(entry.name);
+        keys.add(AutoEqCatalogService._norm('$brand$model'));
+      } on FormatException {
+        // The raw display name is still searchable.
+      }
+      for (final key in keys) {
+        if (key.isEmpty) continue;
+        byName.putIfAbsent(key, () => []).add(entry);
+      }
+    }
+    return byName;
+  }
 }

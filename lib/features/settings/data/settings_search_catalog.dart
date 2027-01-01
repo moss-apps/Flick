@@ -461,10 +461,15 @@ List<SettingsSearchPage> buildSettingsSearchCatalog({
           ('usbVolumeOnHome', l10n.usbVolumeOnHome),
           ('usbVolumeInSettings', l10n.usbVolumeInSettings),
         ]),
+        _section(
+          'artwork',
+          l10n.artwork,
+          [('animatedAlbumArt', l10n.animatedAlbumArt)],
+          keywords: 'cover motion ken burns zoom glow pan',
+        ),
         _section('detailScreens', l10n.detailScreens, [
           ('moreFromArtist2', l10n.moreFromArtist2),
           ('moreArtists2', l10n.moreArtists2),
-          ('animatedAlbumArt', l10n.animatedAlbumArt),
           ('expandedHeaderArt', l10n.expandedHeaderArt),
           ('centeredHeaderTitle', l10n.centeredHeaderTitle),
         ]),

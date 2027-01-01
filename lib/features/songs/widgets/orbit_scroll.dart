@@ -11,6 +11,7 @@ import 'package:flick/models/song.dart';
 import 'package:flick/features/songs/widgets/song_card.dart';
 import 'package:flick/services/orbit_card_blur_image.dart';
 import 'package:flick/services/orbit_card_blur_preloader.dart';
+import 'package:flick/widgets/common/artwork_image_provider.dart';
 import 'package:flick/widgets/common/cached_image_widget.dart';
 
 class OrbitScrollController {
@@ -160,6 +161,9 @@ class _OrbitScrollState extends State<OrbitScroll>
   double _dragExtent = 90.0;
   int _animationGeneration = 0;
   late final _blurPreloader = OrbitCardBlurPreloader(preload: _precacheBlur);
+  late final _sharpPreloader = OrbitCardBlurPreloader(
+    preload: _precacheSharpArtwork,
+  );
   bool _blurPreloadScheduled = false;
 
   // Cache for transform calculations (bounded)
@@ -239,6 +243,7 @@ class _OrbitScrollState extends State<OrbitScroll>
   void dispose() {
     _animationGeneration++;
     _blurPreloader.dispose();
+    _sharpPreloader.dispose();
     widget.controller?._detach();
     _controller.dispose();
     _scrollOffset.dispose();
@@ -311,6 +316,7 @@ class _OrbitScrollState extends State<OrbitScroll>
         pauseArtworkExtraction(false);
         // Retry lookahead covers that needed extraction during the fling.
         _blurPreloader.clear();
+        _sharpPreloader.clear();
         _scheduleBlurPreload();
       }
     });
@@ -619,24 +625,44 @@ class _OrbitScrollState extends State<OrbitScroll>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _blurPreloadScheduled = false;
       if (!mounted) return;
-      if (widget.scrollDirection != Axis.vertical ||
-          widget.cardBackgroundStyle != OrbitCardBackgroundStyle.blurGradient) {
-        _blurPreloader.clear();
-        return;
-      }
+      final vertical = widget.scrollDirection == Axis.vertical;
+      final cardSize = Size(
+        MediaQuery.sizeOf(context).width * widget.cardWidthRatio,
+        widget.scrollDirection == Axis.horizontal
+            ? (MediaQuery.sizeOf(context).height * 0.8)
+            : 130,
+      );
+      final centerIndex = _scrollOffset.value.round();
       // Match SongCard's unscaled portrait bounds so both consumers resolve to
       // the same ImageCache key; sharp-art resolution remains independent.
-      unawaited(
-        _blurPreloader.update(
-          songs: widget.songs,
-          centerIndex: _scrollOffset.value.round(),
-          visibleItems: widget.visibleItems,
-          cardSize: Size(
-            MediaQuery.sizeOf(context).width * widget.cardWidthRatio,
-            130,
+      if (vertical &&
+          widget.cardBackgroundStyle == OrbitCardBackgroundStyle.blurGradient) {
+        unawaited(
+          _blurPreloader.update(
+            songs: widget.songs,
+            centerIndex: centerIndex,
+            visibleItems: widget.visibleItems,
+            cardSize: cardSize,
           ),
-        ),
-      );
+        );
+      } else {
+        _blurPreloader.clear();
+      }
+      // Sharp covers are preloaded for vertical Orbit cards; horizontal cards
+      // size their cover inside the footer-inset artwork card, so speculative
+      // preload keys would not match the displayed bounds.
+      if (vertical) {
+        unawaited(
+          _sharpPreloader.update(
+            songs: widget.songs,
+            centerIndex: centerIndex,
+            visibleItems: widget.visibleItems,
+            cardSize: cardSize,
+          ),
+        );
+      } else {
+        _sharpPreloader.clear();
+      }
     });
     // The settle timer can request a retry after the final animation frame.
     WidgetsBinding.instance.ensureVisualUpdate();
@@ -663,6 +689,52 @@ class _OrbitScrollState extends State<OrbitScroll>
         audioSourcePath: song.filePath,
       ),
     );
+  }
+
+  Future<void> _precacheSharpArtwork(Song song, Size cardSize) async {
+    var path = await OrbitCardBlurArtwork.resolveLocalPath(
+      imagePath: song.albumArt,
+      audioSourcePath: song.filePath,
+    );
+    if (!mounted) return;
+    if (path == null && !artworkExtractionPaused) {
+      path = await OrbitCardBlurArtwork.resolvePath(
+        imagePath: song.albumArt,
+        audioSourcePath: song.filePath,
+      );
+    }
+    if (!mounted || path == null || path.contains('://')) return;
+
+    final dpr = MediaQuery.maybeDevicePixelRatioOf(context) ?? 1.0;
+    final multiplier = widget.artResolutionMultiplier;
+    final quality = multiplier.isFinite && multiplier > 0
+        ? 0.5 + 0.25 * multiplier
+        : 1.0;
+    final headroom = widget.selectedScale.isFinite && widget.selectedScale > 0
+        ? math.max(1.0, widget.selectedScale)
+        : 1.0;
+    final decodeScale = headroom * quality;
+    final maxWidth = math.max(1, (cardSize.width * dpr * decodeScale).round());
+    final maxHeight = math.max(
+      1,
+      (cardSize.height * dpr * decodeScale).round(),
+    );
+    try {
+      await precacheImage(
+        BoundedArtworkImage(
+          path: path,
+          maxWidth: maxWidth,
+          maxHeight: maxHeight,
+        ),
+        context,
+        onError: (_, _) => OrbitCardBlurArtwork.forget(
+          imagePath: song.albumArt,
+          audioSourcePath: song.filePath,
+        ),
+      );
+    } catch (_) {
+      // One unavailable cover must not block the rest of the window.
+    }
   }
 
   Widget _buildSelectionGlow(double centerX, double centerY, double radius) {

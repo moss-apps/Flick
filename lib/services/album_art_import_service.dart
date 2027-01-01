@@ -11,6 +11,7 @@ import '../core/utils/string_sort_utils.dart';
 import '../data/repositories/song_repository.dart';
 import '../models/song.dart';
 import 'album_art_service.dart';
+import 'metadata_editor_service.dart';
 import 'player_service.dart';
 import 'sources/network_source_service.dart';
 import 'package:flick/l10n/english_l10n.dart';
@@ -353,6 +354,29 @@ class AlbumArtImportService {
       albumArtPath: file.path,
       filePaths: filePaths,
     );
+  }
+
+  /// Permanently embeds [bytes] as the front cover of [song]'s audio file,
+  /// then records the same bytes as that song's Flick artwork. Only local
+  /// FLAC/MP3 songs are eligible; callers must obtain the user's explicit
+  /// confirmation that they have the right to use the image.
+  Future<AlbumArtUpdateResult> applyEmbeddedImageBytesToSong({
+    required Song song,
+    required Uint8List bytes,
+  }) async {
+    if (!_looksLikeImage(bytes)) {
+      throw AlbumArtImportException(l10n.selectedFileIsNotASupported);
+    }
+    final write = await MetadataEditorService.instance.embedFrontCover(
+      song,
+      bytes,
+    );
+    if (!write.verified) {
+      throw AlbumArtImportException(
+        write.message ?? l10n.englishForFilipino.couldNotEmbedArtwork,
+      );
+    }
+    return applyImageBytesToSong(song: song, bytes: bytes);
   }
 
   Future<AlbumArtUpdateResult> removeCustomArtwork(Song song) async {

@@ -1042,7 +1042,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get appleMusicMotionArtOnAlbums =>
-      'Apple Music Motion Art on albums plus pan/zoom, ambient glow and smooth fade on heroes';
+      'Play animated covers and apply subtle zoom and glow effects to static artwork';
 
   @override
   String appliedAutoeqFor(Object arg1) {
@@ -1240,7 +1240,27 @@ class AppLocalizationsEn extends AppLocalizations {
   String get audioProcessingDsdToPcm => 'DSD converted to PCM';
 
   @override
+  String get audioProcessingVolumeOnly => 'Volume only';
+
+  @override
+  String get audioProcessingDspActive => 'DSP active';
+
+  @override
   String get audioProcessingFallback => 'Fallback route active';
+
+  @override
+  String get audioPathChecksBitPerfectOff => 'Bit Perfect off';
+
+  @override
+  String get passthroughDisabledBySelectedMode => 'Disabled by selected mode';
+
+  @override
+  String get audioPathExplanationVolumeOnly =>
+      'Volume only mode is selected for Direct USB. DSP is bypassed, but Bit Perfect is deliberately disabled.';
+
+  @override
+  String get audioPathExplanationDspActive =>
+      'DSP processing is active for Direct USB, so Bit Perfect is unavailable.';
 
   @override
   String get audioProcessingNotReported => 'Not reported by this route';
@@ -4261,6 +4281,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String foundOnline(Object arg1) {
     return 'Found \"$arg1\" online.';
+  }
+
+  @override
+  String foundOnlineVariants(Object arg1) {
+    return 'Found $arg1 online presets. Pick a variant.';
   }
 
   @override
@@ -12408,4 +12433,116 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get scrobblingPaused => 'Scrobbling is paused';
+
+  @override
+  String get autoeqProviderOpra => 'OPRA';
+
+  @override
+  String get autoeqProviderSquiglink => 'Squiglink';
+
+  @override
+  String autoeqOnlinePartialFailure(Object arg1) {
+    return 'Some online providers failed: $arg1';
+  }
+
+  @override
+  String autoeqSquiglinkMeasurements(Object arg1) {
+    return '$arg1 Squiglink measurements. Pick one to fit EQ.';
+  }
+
+  @override
+  String get autoeqFitSheetTitle => 'Fit EQ from measurement';
+
+  @override
+  String get autoeqFlatTarget => 'Flat target';
+
+  @override
+  String get autoeqImportTarget => 'Import target';
+
+  @override
+  String get autoeqFitAction => 'Fit EQ';
+
+  @override
+  String get autoeqFitting => 'Fitting...';
+
+  @override
+  String autoeqFitResult(Object arg1, Object arg2, Object arg3) {
+    return '$arg1 bands · residual $arg2 dB RMS · preamp $arg3 dB';
+  }
+
+  @override
+  String get autoeqFitFailed => 'Could not fit this measurement.';
+
+  @override
+  String get autoeqTargetImportFailed => 'Could not read that target curve.';
+
+  @override
+  String autoeqMeasurementAttribution(Object arg1, Object arg2) {
+    return 'Measurement by $arg1 via $arg2. Preset generated on this device.';
+  }
+
+  @override
+  String get autoeqOpraAttribution =>
+      'OPRA presets by their credited creators via OPRA (Open Profiles for Revealing Audio). OPRA data is licensed CC BY-SA 4.0.';
+
+  @override
+  String get autoeqOpraOpenProject => 'Open OPRA project';
+
+  @override
+  String get couldNotEmbedArtwork =>
+      'Could not embed artwork in the audio file.';
+
+  @override
+  String couldNotEmbedArtworkWithReason(String error) {
+    return 'Could not embed artwork: $error';
+  }
+
+  @override
+  String get couldNotRestoreOriginalAudioFile =>
+      'Could not restore the original audio file. The file may be damaged.';
+
+  @override
+  String get couldNotVerifyEmbeddedArtwork =>
+      'Could not verify the embedded artwork; the original file was restored.';
+
+  @override
+  String get fileChangedWhileEmbeddingArtwork =>
+      'The audio file changed while embedding artwork. Try again.';
+
+  @override
+  String get onlyLocalSongsCanEmbedArtwork =>
+      'Only local songs can have artwork embedded.';
+
+  @override
+  String get onlyFlacAndMp3SupportArtworkEmbedding =>
+      'Embedding artwork is currently supported for FLAC and MP3 files only.';
+
+  @override
+  String get embedInAudioFile => 'Embed in audio file';
+
+  @override
+  String get embedArtworkOnlySong => 'Embedding affects only this song.';
+
+  @override
+  String get embedArtworkOnlineUnavailable =>
+      'Online artwork can\'t be embedded. Pick a local JPEG or PNG you own or have permission to use.';
+
+  @override
+  String get embedArtworkConfirmTitle => 'Embed artwork in this file?';
+
+  @override
+  String get embedArtworkConfirmBody =>
+      'Flick will replace the front cover embedded in this audio file. Other tags, pictures, and the audio data are preserved. The original file is restored if the write fails.';
+
+  @override
+  String get embedArtworkRightsConfirmation =>
+      'I own this image or have permission to use it.';
+
+  @override
+  String get embedArtworkConfirmButton => 'Embed';
+
+  @override
+  String embeddedArtworkFor(String title) {
+    return 'Embedded artwork in $title';
+  }
 }

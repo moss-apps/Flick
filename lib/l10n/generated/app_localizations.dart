@@ -1818,7 +1818,7 @@ abstract class AppLocalizations {
   /// lib/features/settings/screens/ui_customization_settings_screen.dart:168
   ///
   /// In en, this message translates to:
-  /// **'Apple Music Motion Art on albums plus pan/zoom, ambient glow and smooth fade on heroes'**
+  /// **'Play animated covers and apply subtle zoom and glow effects to static artwork'**
   String get appleMusicMotionArtOnAlbums;
 
   /// lib/features/settings/screens/equalizer_screen.dart:497
@@ -2139,11 +2139,47 @@ abstract class AppLocalizations {
   /// **'DSD converted to PCM'**
   String get audioProcessingDsdToPcm;
 
+  /// No description provided for @audioProcessingVolumeOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Volume only'**
+  String get audioProcessingVolumeOnly;
+
+  /// No description provided for @audioProcessingDspActive.
+  ///
+  /// In en, this message translates to:
+  /// **'DSP active'**
+  String get audioProcessingDspActive;
+
   /// No description provided for @audioProcessingFallback.
   ///
   /// In en, this message translates to:
   /// **'Fallback route active'**
   String get audioProcessingFallback;
+
+  /// No description provided for @audioPathChecksBitPerfectOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Bit Perfect off'**
+  String get audioPathChecksBitPerfectOff;
+
+  /// No description provided for @passthroughDisabledBySelectedMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Disabled by selected mode'**
+  String get passthroughDisabledBySelectedMode;
+
+  /// No description provided for @audioPathExplanationVolumeOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Volume only mode is selected for Direct USB. DSP is bypassed, but Bit Perfect is deliberately disabled.'**
+  String get audioPathExplanationVolumeOnly;
+
+  /// No description provided for @audioPathExplanationDspActive.
+  ///
+  /// In en, this message translates to:
+  /// **'DSP processing is active for Direct USB, so Bit Perfect is unavailable.'**
+  String get audioPathExplanationDspActive;
 
   /// No description provided for @audioProcessingNotReported.
   ///
@@ -7292,6 +7328,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Found \"{arg1}\" online.'**
   String foundOnline(Object arg1);
+
+  /// Inline feedback when AutoEq online lookup returns multiple preset variants.
+  ///
+  /// In en, this message translates to:
+  /// **'Found {arg1} online presets. Pick a variant.'**
+  String foundOnlineVariants(Object arg1);
 
   /// lib/features/player/widgets/bit_perfect_indicator.dart:988
   ///
@@ -21071,6 +21113,186 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Scrobbling is paused'**
   String get scrobblingPaused;
+
+  /// OPRA provider label.
+  ///
+  /// In en, this message translates to:
+  /// **'OPRA'**
+  String get autoeqProviderOpra;
+
+  /// Squiglink provider label.
+  ///
+  /// In en, this message translates to:
+  /// **'Squiglink'**
+  String get autoeqProviderSquiglink;
+
+  /// Shown when one online provider fails while others return results.
+  ///
+  /// In en, this message translates to:
+  /// **'Some online providers failed: {arg1}'**
+  String autoeqOnlinePartialFailure(Object arg1);
+
+  /// Status when Squiglink measurement search returns results.
+  ///
+  /// In en, this message translates to:
+  /// **'{arg1} Squiglink measurements. Pick one to fit EQ.'**
+  String autoeqSquiglinkMeasurements(Object arg1);
+
+  /// Title of the on-device Squiglink PEQ fitting sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Fit EQ from measurement'**
+  String get autoeqFitSheetTitle;
+
+  /// Label for the flat target curve used by the PEQ fitter.
+  ///
+  /// In en, this message translates to:
+  /// **'Flat target'**
+  String get autoeqFlatTarget;
+
+  /// Button to import a user-supplied target curve file.
+  ///
+  /// In en, this message translates to:
+  /// **'Import target'**
+  String get autoeqImportTarget;
+
+  /// Button that starts parametric EQ fitting.
+  ///
+  /// In en, this message translates to:
+  /// **'Fit EQ'**
+  String get autoeqFitAction;
+
+  /// Progress label while fitting a parametric EQ.
+  ///
+  /// In en, this message translates to:
+  /// **'Fitting...'**
+  String get autoeqFitting;
+
+  /// Summary of a locally fitted parametric EQ.
+  ///
+  /// In en, this message translates to:
+  /// **'{arg1} bands · residual {arg2} dB RMS · preamp {arg3} dB'**
+  String autoeqFitResult(Object arg1, Object arg2, Object arg3);
+
+  /// Error when a measurement cannot be loaded or fitted.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not fit this measurement.'**
+  String get autoeqFitFailed;
+
+  /// Error when an imported target curve file is invalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not read that target curve.'**
+  String get autoeqTargetImportFailed;
+
+  /// Attribution shown on the Squiglink fitting sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Measurement by {arg1} via {arg2}. Preset generated on this device.'**
+  String autoeqMeasurementAttribution(Object arg1, Object arg2);
+
+  /// Required OPRA attribution shown when OPRA presets are shown.
+  ///
+  /// In en, this message translates to:
+  /// **'OPRA presets by their credited creators via OPRA (Open Profiles for Revealing Audio). OPRA data is licensed CC BY-SA 4.0.'**
+  String get autoeqOpraAttribution;
+
+  /// Link label to the OPRA GitHub project.
+  ///
+  /// In en, this message translates to:
+  /// **'Open OPRA project'**
+  String get autoeqOpraOpenProject;
+
+  /// No description provided for @couldNotEmbedArtwork.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not embed artwork in the audio file.'**
+  String get couldNotEmbedArtwork;
+
+  /// No description provided for @couldNotEmbedArtworkWithReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not embed artwork: {error}'**
+  String couldNotEmbedArtworkWithReason(String error);
+
+  /// No description provided for @couldNotRestoreOriginalAudioFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not restore the original audio file. The file may be damaged.'**
+  String get couldNotRestoreOriginalAudioFile;
+
+  /// No description provided for @couldNotVerifyEmbeddedArtwork.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not verify the embedded artwork; the original file was restored.'**
+  String get couldNotVerifyEmbeddedArtwork;
+
+  /// No description provided for @fileChangedWhileEmbeddingArtwork.
+  ///
+  /// In en, this message translates to:
+  /// **'The audio file changed while embedding artwork. Try again.'**
+  String get fileChangedWhileEmbeddingArtwork;
+
+  /// No description provided for @onlyLocalSongsCanEmbedArtwork.
+  ///
+  /// In en, this message translates to:
+  /// **'Only local songs can have artwork embedded.'**
+  String get onlyLocalSongsCanEmbedArtwork;
+
+  /// No description provided for @onlyFlacAndMp3SupportArtworkEmbedding.
+  ///
+  /// In en, this message translates to:
+  /// **'Embedding artwork is currently supported for FLAC and MP3 files only.'**
+  String get onlyFlacAndMp3SupportArtworkEmbedding;
+
+  /// No description provided for @embedInAudioFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Embed in audio file'**
+  String get embedInAudioFile;
+
+  /// No description provided for @embedArtworkOnlySong.
+  ///
+  /// In en, this message translates to:
+  /// **'Embedding affects only this song.'**
+  String get embedArtworkOnlySong;
+
+  /// No description provided for @embedArtworkOnlineUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Online artwork can\'t be embedded. Pick a local JPEG or PNG you own or have permission to use.'**
+  String get embedArtworkOnlineUnavailable;
+
+  /// No description provided for @embedArtworkConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Embed artwork in this file?'**
+  String get embedArtworkConfirmTitle;
+
+  /// No description provided for @embedArtworkConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Flick will replace the front cover embedded in this audio file. Other tags, pictures, and the audio data are preserved. The original file is restored if the write fails.'**
+  String get embedArtworkConfirmBody;
+
+  /// No description provided for @embedArtworkRightsConfirmation.
+  ///
+  /// In en, this message translates to:
+  /// **'I own this image or have permission to use it.'**
+  String get embedArtworkRightsConfirmation;
+
+  /// No description provided for @embedArtworkConfirmButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Embed'**
+  String get embedArtworkConfirmButton;
+
+  /// No description provided for @embeddedArtworkFor.
+  ///
+  /// In en, this message translates to:
+  /// **'Embedded artwork in {title}'**
+  String embeddedArtworkFor(String title);
 }
 
 class _AppLocalizationsDelegate

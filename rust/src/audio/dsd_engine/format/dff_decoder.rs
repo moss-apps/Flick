@@ -82,7 +82,9 @@ impl DsdFormatDecoder for DffDecoder {
         let remaining_frames = (self.total_samples - self.current_position) / 8;
         let frames = ((buf.len() / channels) as u64).min(remaining_frames);
         let bytes_read = frames as usize * channels;
-        if bytes_read == 0 { return Ok(0); }
+        if bytes_read == 0 {
+            return Ok(0);
+        }
         // read_exact handles short/interrupted FUSE reads. Stop at the declared
         // DSD chunk, never at the physical EOF after trailing metadata.
         self.file.read_exact(&mut buf[..bytes_read])?;
@@ -173,13 +175,17 @@ mod tests {
         assert_eq!(decoder.bit_order(), DsdBitOrder::MsbFirst);
 
         let mut output = [0u8; 32];
-        let read = decoder.read_dsd_bytes(&mut output).expect("read DSD payload");
+        let read = decoder
+            .read_dsd_bytes(&mut output)
+            .expect("read DSD payload");
         assert_eq!(read, payload.len());
         assert_eq!(&output[..read], &payload);
         assert_eq!(decoder.read_dsd_bytes(&mut output).unwrap(), 0);
 
         decoder.seek(16).expect("seek to second frame");
-        let read = decoder.read_dsd_bytes(&mut output).expect("read after seek");
+        let read = decoder
+            .read_dsd_bytes(&mut output)
+            .expect("read after seek");
         assert_eq!(&output[..read], &payload[4..]);
         assert_eq!(decoder.read_dsd_bytes(&mut output).unwrap(), 0);
         assert!(decoder.is_finished());
@@ -209,8 +215,13 @@ mod tests {
         let path = std::env::temp_dir().join(format!("flick_dff_bounds_{}", std::process::id()));
         std::fs::write(&path, [1, 11, 2, 12, 3, 13, 0xff, 0xff]).unwrap();
         let mut decoder = DffDecoder {
-            file: File::open(&path).unwrap(), sample_rate: 2_822_400, channels: 2,
-            total_samples: 24, data_offset: 0, current_position: 0, finished: false,
+            file: File::open(&path).unwrap(),
+            sample_rate: 2_822_400,
+            channels: 2,
+            total_samples: 24,
+            data_offset: 0,
+            current_position: 0,
+            finished: false,
         };
         let mut output = [0u8; 16];
         assert_eq!(decoder.read_dsd_bytes(&mut output).unwrap(), 6);

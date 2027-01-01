@@ -88,33 +88,29 @@ mod volume_control;
 mod tests;
 
 #[cfg(all(feature = "uac2", target_os = "android"))]
-pub(crate) use android_direct::{
-    android_direct_pcm_passthrough, android_direct_volume_only, android_direct_playback_format, capture_usb_idle_resume,
-    forget_usb_idle_resume, has_usb_idle_resume, negotiate_android_direct_output_sample_rate,
-    owns_usb_idle_resume, preview_android_direct_output_sample_rate,
-    set_android_usb_pcm_passthrough, set_android_usb_volume_only, with_live_usb_idle_resume, with_live_usb_reconnect,
-};
-#[cfg(all(feature = "uac2", target_os = "android"))]
-pub use rate_policy::AndroidDirectUsbPlaybackFormat;
-#[cfg(all(feature = "uac2", target_os = "android"))]
-pub(crate) use rate_policy::DirectUsbFormatRequest;
-#[cfg(all(feature = "uac2", target_os = "android"))]
 pub use android_direct::{
-    android_app_router_status_json, is_android_app_router_active, push_android_app_router_pcm,
-    start_android_app_router, stop_android_app_router,
-    android_direct_cached_hardware_mute, android_direct_cached_hardware_volume,
-    android_direct_debug_state, android_direct_hardware_volume_generation,
-    android_direct_hardware_volume_slider_floor, android_direct_has_hardware_volume_control,
-    android_direct_output_signature, android_direct_preferred_sample_rate,
-    android_direct_queue_hardware_volume_restore, android_direct_set_hardware_mute,
-    android_direct_set_hardware_volume,
-    android_direct_usb_enabled, android_direct_verify_hardware_volume_health, clear_android_usb_device,
-    create_android_usb_backend, force_release_usb_session, is_usb_session_active,
-    mark_android_usb_fallback, register_android_usb_device, set_android_direct_usb_enabled,
+    android_app_router_status_json, android_direct_cached_hardware_mute,
+    android_direct_cached_hardware_volume, android_direct_debug_state,
+    android_direct_hardware_volume_generation, android_direct_hardware_volume_slider_floor,
+    android_direct_has_hardware_volume_control, android_direct_output_signature,
+    android_direct_preferred_sample_rate, android_direct_queue_hardware_volume_restore,
+    android_direct_set_hardware_mute, android_direct_set_hardware_volume,
+    android_direct_usb_enabled, android_direct_verify_hardware_volume_health,
+    clear_android_usb_device, create_android_usb_backend, force_release_usb_session,
+    is_android_app_router_active, is_usb_session_active, mark_android_usb_fallback,
+    push_android_app_router_pcm, register_android_usb_device, set_android_direct_usb_enabled,
     set_android_usb_lock_enabled, set_android_usb_playback_format,
-    set_android_usb_playback_format_pinned,
+    set_android_usb_playback_format_pinned, start_android_app_router, stop_android_app_router,
     validate_android_direct_request, wait_for_android_usb_session_stop, AndroidDirectUsbBackend,
     AndroidDirectUsbDebugState, AndroidDirectUsbDevice,
+};
+#[cfg(all(feature = "uac2", target_os = "android"))]
+pub(crate) use android_direct::{
+    android_direct_pcm_passthrough, android_direct_playback_format, android_direct_volume_only,
+    capture_usb_idle_resume, forget_usb_idle_resume, has_usb_idle_resume,
+    negotiate_android_direct_output_sample_rate, owns_usb_idle_resume,
+    preview_android_direct_output_sample_rate, set_android_usb_pcm_passthrough,
+    set_android_usb_volume_only, with_live_usb_idle_resume, with_live_usb_reconnect,
 };
 #[cfg(feature = "uac2")]
 pub use audio_format::{
@@ -181,6 +177,10 @@ pub use logging::{init_logging, LogConfig, LogContext, LogLevel};
 pub use pcm_wire::DsdTransportMode;
 #[cfg(feature = "uac2")]
 pub use quirk::{QuirkDatabase, UsbAudioQuirk, QUIRK_DATABASE};
+#[cfg(all(feature = "uac2", target_os = "android"))]
+pub use rate_policy::AndroidDirectUsbPlaybackFormat;
+#[cfg(all(feature = "uac2", target_os = "android"))]
+pub(crate) use rate_policy::DirectUsbFormatRequest;
 #[cfg(feature = "uac2")]
 pub use registry::{DeviceKey, DeviceRegistry};
 #[cfg(feature = "uac2")]

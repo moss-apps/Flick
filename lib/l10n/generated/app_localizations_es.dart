@@ -1054,7 +1054,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get appleMusicMotionArtOnAlbums =>
-      'Portadas animadas de Apple Music en los álbumes, además de desplazamiento y zoom, brillo ambiental y transiciones suaves en las imágenes destacadas';
+      'Reproduce portadas animadas y aplica un ligero zoom y brillo a la portada estática';
 
   @override
   String appliedAutoeqFor(Object arg1) {
@@ -1252,7 +1252,28 @@ class AppLocalizationsEs extends AppLocalizations {
   String get audioProcessingDsdToPcm => 'DSD convertido a PCM';
 
   @override
+  String get audioProcessingVolumeOnly => 'Solo volumen';
+
+  @override
+  String get audioProcessingDspActive => 'DSP activo';
+
+  @override
   String get audioProcessingFallback => 'Ruta de respaldo activa';
+
+  @override
+  String get audioPathChecksBitPerfectOff => 'Bit Perfect desactivado';
+
+  @override
+  String get passthroughDisabledBySelectedMode =>
+      'Desactivado por el modo seleccionado';
+
+  @override
+  String get audioPathExplanationVolumeOnly =>
+      'Se ha seleccionado el modo Solo volumen para USB directo. El DSP se omite, pero Bit Perfect está deliberadamente desactivado.';
+
+  @override
+  String get audioPathExplanationDspActive =>
+      'El procesamiento DSP está activo para USB directo, por lo que Bit Perfect no está disponible.';
 
   @override
   String get audioProcessingNotReported => 'No lo informa esta ruta';
@@ -4317,6 +4338,11 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String foundOnline(Object arg1) {
     return 'Se encontró «$arg1» en línea.';
+  }
+
+  @override
+  String foundOnlineVariants(Object arg1) {
+    return 'Found $arg1 online presets. Pick a variant.';
   }
 
   @override
@@ -12546,4 +12572,117 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get scrobblingPaused => 'El scrobbling está en pausa';
+
+  @override
+  String get autoeqProviderOpra => 'OPRA';
+
+  @override
+  String get autoeqProviderSquiglink => 'Squiglink';
+
+  @override
+  String autoeqOnlinePartialFailure(Object arg1) {
+    return 'Some online providers failed: $arg1';
+  }
+
+  @override
+  String autoeqSquiglinkMeasurements(Object arg1) {
+    return '$arg1 Squiglink measurements. Pick one to fit EQ.';
+  }
+
+  @override
+  String get autoeqFitSheetTitle => 'Fit EQ from measurement';
+
+  @override
+  String get autoeqFlatTarget => 'Flat target';
+
+  @override
+  String get autoeqImportTarget => 'Import target';
+
+  @override
+  String get autoeqFitAction => 'Fit EQ';
+
+  @override
+  String get autoeqFitting => 'Fitting...';
+
+  @override
+  String autoeqFitResult(Object arg1, Object arg2, Object arg3) {
+    return '$arg1 bands · residual $arg2 dB RMS · preamp $arg3 dB';
+  }
+
+  @override
+  String get autoeqFitFailed => 'Could not fit this measurement.';
+
+  @override
+  String get autoeqTargetImportFailed => 'Could not read that target curve.';
+
+  @override
+  String autoeqMeasurementAttribution(Object arg1, Object arg2) {
+    return 'Measurement by $arg1 via $arg2. Preset generated on this device.';
+  }
+
+  @override
+  String get autoeqOpraAttribution =>
+      'OPRA presets by their credited creators via OPRA (Open Profiles for Revealing Audio). OPRA data is licensed CC BY-SA 4.0.';
+
+  @override
+  String get autoeqOpraOpenProject => 'Open OPRA project';
+
+  @override
+  String get couldNotEmbedArtwork =>
+      'No se pudo incrustar la carátula en el archivo de audio.';
+
+  @override
+  String couldNotEmbedArtworkWithReason(String error) {
+    return 'No se pudo incrustar la carátula: $error';
+  }
+
+  @override
+  String get couldNotRestoreOriginalAudioFile =>
+      'No se pudo restaurar el archivo de audio original. El archivo podría estar dañado.';
+
+  @override
+  String get couldNotVerifyEmbeddedArtwork =>
+      'No se pudo verificar la carátula incrustada; se restauró el archivo original.';
+
+  @override
+  String get fileChangedWhileEmbeddingArtwork =>
+      'El archivo de audio cambió mientras se incrustaba la carátula. Inténtalo de nuevo.';
+
+  @override
+  String get onlyLocalSongsCanEmbedArtwork =>
+      'Solo se puede incrustar carátulas en canciones locales.';
+
+  @override
+  String get onlyFlacAndMp3SupportArtworkEmbedding =>
+      'Actualmente la incrustación de carátulas solo es compatible con archivos FLAC y MP3.';
+
+  @override
+  String get embedInAudioFile => 'Incrustar en el archivo de audio';
+
+  @override
+  String get embedArtworkOnlySong =>
+      'La incrustación solo afecta a esta canción.';
+
+  @override
+  String get embedArtworkOnlineUnavailable =>
+      'La carátula en línea no se puede incrustar. Elige una imagen JPEG o PNG local que sea tuya o que tengas permiso para usar.';
+
+  @override
+  String get embedArtworkConfirmTitle => '¿Incrustar carátula en este archivo?';
+
+  @override
+  String get embedArtworkConfirmBody =>
+      'Flick reemplazará la portada incrustada en este archivo de audio. Se conservarán las demás etiquetas, imágenes y los datos de audio. El archivo original se restaurará si la escritura falla.';
+
+  @override
+  String get embedArtworkRightsConfirmation =>
+      'Soy propietario de esta imagen o tengo permiso para usarla.';
+
+  @override
+  String get embedArtworkConfirmButton => 'Incrustar';
+
+  @override
+  String embeddedArtworkFor(String title) {
+    return 'Carátula incrustada en $title';
+  }
 }

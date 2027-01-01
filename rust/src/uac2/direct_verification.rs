@@ -6,6 +6,7 @@
 //! unmeasured axis.
 
 use crate::uac2::pcm_wire::DsdTransportMode;
+use serde::Serialize;
 
 /// The format facts that matter to direct USB verification.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -35,6 +36,23 @@ pub struct DirectUsbFacts {
     pub path_passthrough: bool,
     pub unity_gain: bool,
     pub dsd_transport: DsdTransportMode,
+    /// The user deliberately selected Volume only. This is a policy choice,
+    /// not evidence that the DSP chain corrupted the samples.
+    pub volume_only_selected: bool,
+    /// The user deliberately selected the Direct USB DSP route.
+    pub dsp_selected: bool,
+    pub tuning_432hz_active: bool,
+    pub replaygain_active: bool,
+    pub pitch_shift_active: bool,
+    pub eq_active: bool,
+    pub crossfeed_active: bool,
+    pub crossfade_active: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct VerificationBlocker {
+    pub code: String,
+    pub message: String,
 }
 
 impl DirectUsbFacts {
@@ -104,89 +122,191 @@ impl DirectUsbFacts {
     /// The first entry is the user-facing `bit_perfect_reason`. This allocates
     /// and should only be called from diagnostics paths.
     pub fn failed_gates(self) -> Vec<String> {
+        self.failed_blockers()
+            .into_iter()
+            .map(|blocker| blocker.message)
+            .collect()
+    }
+
+    /// Same gates as [`Self::failed_gates`], with stable machine-readable codes
+    /// so the UI can explain intentional modes separately from real conflicts.
+    pub fn failed_blockers(self) -> Vec<VerificationBlocker> {
         let mut reasons = Vec::new();
+        let mut push = |code: &str, message: String| {
+            reasons.push(VerificationBlocker {
+                code: code.to_string(),
+                message,
+            });
+        };
 
         if !self.stream_active {
-            reasons.push("direct USB stream is not active".to_string());
+            push(
+                "stream_inactive",
+                "direct USB stream is not active".to_string(),
+            );
             return reasons;
         }
         if self.app_router_active {
-            reasons.push("App Router capture is never bit-perfect eligible".to_string());
+            push(
+                "app_router_active",
+                "App Router capture is never bit-perfect eligible".to_string(),
+            );
             return reasons;
         }
         if self.transport_unverified {
-            reasons.push("transport reported lost or short frames".to_string());
+            push(
+                "transport_unverified",
+                "transport reported lost or short frames".to_string(),
+            );
         }
 
         let Some((requested, effective)) = self.formats() else {
-            reasons.push("playback format not negotiated".to_string());
+            push(
+                "format_not_negotiated",
+                "playback format not negotiated".to_string(),
+            );
             return reasons;
         };
 
         if requested.sample_rate != effective.sample_rate {
-            reasons.push(format!(
-                "resampled {} Hz to {} Hz",
-                requested.sample_rate, effective.sample_rate
-            ));
+            push(
+                "resampled",
+                format!(
+                    "resampled {} Hz to {} Hz",
+                    requested.sample_rate, effective.sample_rate
+                ),
+            );
         }
         if requested.bit_depth != effective.bit_depth {
-            reasons.push(format!(
-                "bit depth converted from {} to {}",
-                requested.bit_depth, effective.bit_depth
-            ));
+            push(
+                "bit_depth_converted",
+                format!(
+                    "bit depth converted from {} to {}",
+                    requested.bit_depth, effective.bit_depth
+                ),
+            );
         }
         if requested.channels != effective.channels {
-            reasons.push(format!(
-                "channel count converted from {} to {}",
-                requested.channels, effective.channels
-            ));
+            push(
+                "channels_converted",
+                format!(
+                    "channel count converted from {} to {}",
+                    requested.channels, effective.channels
+                ),
+            );
         }
         if !self.clock_verified {
-            reasons.push("DAC clock not verified".to_string());
+            push("clock_unverified", "DAC clock not verified".to_string());
         }
 
         match self.dsd_transport {
             DsdTransportMode::None => {
                 if !self.payload_verified {
-                    reasons.push("PCM payload health not verified".to_string());
+                    push(
+                        "pcm_payload_unverified",
+                        "PCM payload health not verified".to_string(),
+                    );
                 }
                 if let Some(bits) = self.source_bit_depth {
                     if bits > 24 {
-                        reasons.push(format!(
-                            "{bits}-bit integer/float carrier is not exact through the f32 path"
-                        ));
+                        push(
+                            "source_bit_depth_not_exact",
+                            format!(
+                                "{bits}-bit integer/float carrier is not exact through the f32 path"
+                            ),
+                        );
                     } else if bits > u32::from(effective.bit_depth) {
-                        reasons.push(format!(
-                            "{bits}-bit source samples are truncated to a {}-bit transport",
-                            effective.bit_depth
-                        ));
+                        push(
+                            "source_truncated",
+                            format!(
+                                "{bits}-bit source samples are truncated to a {}-bit transport",
+                                effective.bit_depth
+                            ),
+                        );
                     }
                 }
                 if self.source_resampled {
-                    reasons.push("source was resampled before USB".to_string());
+                    push(
+                        "source_resampled",
+                        "source was resampled before USB".to_string(),
+                    );
                 }
                 if self.source_remixed {
-                    reasons.push("source channels were remixed before USB".to_string());
+                    push(
+                        "source_remixed",
+                        "source channels were remixed before USB".to_string(),
+                    );
                 }
-                if !self.path_passthrough {
-                    reasons.push("DSP path is active".to_string());
+                let mut processing_blocker = false;
+                if self.volume_only_selected {
+                    push(
+                        "volume_only_selected",
+                        "Volume only mode selected".to_string(),
+                    );
+                    processing_blocker = true;
+                } else if self.dsp_selected {
+                    push("dsp_selected", "DSP mode selected".to_string());
+                    processing_blocker = true;
+                }
+                if self.tuning_432hz_active {
+                    push(
+                        "tuning_432hz_active",
+                        "432 Hz tuning is enabled".to_string(),
+                    );
+                    processing_blocker = true;
+                }
+                if self.replaygain_active {
+                    push("replaygain_active", "ReplayGain is active".to_string());
+                    processing_blocker = true;
+                }
+                if self.pitch_shift_active {
+                    push("pitch_shift_active", "Pitch shifting is active".to_string());
+                    processing_blocker = true;
+                }
+                if self.eq_active {
+                    push("eq_active", "Equalizer is active".to_string());
+                    processing_blocker = true;
+                }
+                if self.crossfeed_active {
+                    push("crossfeed_active", "Crossfeed is active".to_string());
+                    processing_blocker = true;
+                }
+                if self.crossfade_active {
+                    push("crossfade_active", "Crossfade is active".to_string());
+                    processing_blocker = true;
+                }
+                if !self.path_passthrough && !processing_blocker {
+                    push("dsp_path_active", "DSP path is active".to_string());
                 }
                 if !self.unity_gain {
-                    reasons.push("software gain is applied".to_string());
+                    push(
+                        "software_gain_active",
+                        "software gain is applied".to_string(),
+                    );
                 }
                 if !self.pcm_carrier_exact {
-                    reasons.push("source carrier exactness is unverified".to_string());
+                    push(
+                        "pcm_carrier_unverified",
+                        "source carrier exactness is unverified".to_string(),
+                    );
                 }
             }
             DsdTransportMode::DoP | DsdTransportMode::Native => {
                 if !self.payload_verified {
-                    reasons.push("DSD payload audit not verified".to_string());
+                    push(
+                        "dsd_payload_unverified",
+                        "DSD payload audit not verified".to_string(),
+                    );
                 }
             }
         }
 
+        drop(push);
         if reasons.is_empty() && !self.is_healthy() {
-            reasons.push("bit-perfect verification failed".to_string());
+            reasons.push(VerificationBlocker {
+                code: "verification_failed".to_string(),
+                message: "bit-perfect verification failed".to_string(),
+            });
         }
 
         reasons
@@ -236,17 +356,23 @@ pub struct VerificationReport {
     pub stage: VerificationStage,
     pub primary_reason: Option<String>,
     pub reasons: Vec<String>,
+    pub blockers: Vec<VerificationBlocker>,
     pub source_to_wire_identity: SourceToWireIdentity,
 }
 
 impl VerificationReport {
     pub fn evaluate(facts: DirectUsbFacts) -> Self {
-        let reasons = facts.failed_gates();
+        let blockers = facts.failed_blockers();
+        let reasons: Vec<String> = blockers
+            .iter()
+            .map(|blocker| blocker.message.clone())
+            .collect();
         Self {
             healthy: facts.is_healthy(),
             stage: facts.stage(),
             primary_reason: reasons.first().cloned(),
             reasons,
+            blockers,
             source_to_wire_identity: SourceToWireIdentity::NotMeasured,
         }
     }
@@ -280,6 +406,14 @@ mod tests {
             path_passthrough: true,
             unity_gain: true,
             dsd_transport: DsdTransportMode::None,
+            volume_only_selected: false,
+            dsp_selected: false,
+            tuning_432hz_active: false,
+            replaygain_active: false,
+            pitch_shift_active: false,
+            eq_active: false,
+            crossfeed_active: false,
+            crossfade_active: false,
         }
     }
 
@@ -552,6 +686,61 @@ mod tests {
             report.primary_reason.as_deref(),
             Some("DSD payload audit not verified")
         );
+    }
+
+    #[test]
+    fn volume_only_is_ineligible_without_claiming_dsp_or_fallback() {
+        let facts = DirectUsbFacts {
+            path_passthrough: false,
+            volume_only_selected: true,
+            unity_gain: true,
+            pcm_carrier_exact: false,
+            ..pcm_facts()
+        };
+        let report = VerificationReport::evaluate(facts);
+        assert!(!report.healthy);
+        assert_eq!(
+            report.primary_reason.as_deref(),
+            Some("Volume only mode selected")
+        );
+        assert_eq!(report.blockers[0].code, "volume_only_selected");
+        assert!(!report
+            .reasons
+            .iter()
+            .any(|reason| reason == "DSP path is active"));
+    }
+
+    #[test]
+    fn processing_force_flags_report_specific_primary_blocker() {
+        let cases = [
+            ("tuning_432hz_active", "432 Hz tuning is enabled"),
+            ("replaygain_active", "ReplayGain is active"),
+            ("pitch_shift_active", "Pitch shifting is active"),
+            ("eq_active", "Equalizer is active"),
+            ("crossfeed_active", "Crossfeed is active"),
+            ("crossfade_active", "Crossfade is active"),
+        ];
+        for (field, expected) in cases {
+            let mut facts = pcm_facts();
+            facts.path_passthrough = false;
+            facts.pcm_carrier_exact = false;
+            match field {
+                "tuning_432hz_active" => facts.tuning_432hz_active = true,
+                "replaygain_active" => facts.replaygain_active = true,
+                "pitch_shift_active" => facts.pitch_shift_active = true,
+                "eq_active" => facts.eq_active = true,
+                "crossfeed_active" => facts.crossfeed_active = true,
+                "crossfade_active" => facts.crossfade_active = true,
+                _ => unreachable!(),
+            }
+            let report = VerificationReport::evaluate(facts);
+            assert_eq!(report.primary_reason.as_deref(), Some(expected));
+            assert_eq!(report.blockers[0].code, field);
+            assert!(!report
+                .reasons
+                .iter()
+                .any(|reason| reason == "DSP path is active"));
+        }
     }
 
     #[test]

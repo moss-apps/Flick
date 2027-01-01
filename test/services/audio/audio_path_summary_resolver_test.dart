@@ -39,6 +39,7 @@ AudioOutputDiagnostics _diagnostics({
   String? outputDeviceLabel = 'DAC',
   String? routeLabel = 'USB DAC',
   bool dspActive = false,
+  String? directUsbSelectedMode,
 }) {
   final direct = pathManagement == AudioPathManagement.directUsbExperimental;
   final mode = direct
@@ -65,7 +66,11 @@ AudioOutputDiagnostics _diagnostics({
     requestedOutputSampleRate: requestedRate,
     reportedOutputSampleRate: reportedRate,
     resamplerActive: resamplerActive,
-    passthroughAllowed: supportsVerifiedBitPerfect && !resamplerActive,
+    passthroughAllowed:
+        supportsVerifiedBitPerfect &&
+        !resamplerActive &&
+        !dspActive &&
+        directUsbSelectedMode != 'volume_only',
     activeOutputSignature: null,
     verificationReason: verificationReason,
     fallbackReason: fallbackReason,
@@ -80,6 +85,7 @@ AudioOutputDiagnostics _diagnostics({
     dsdTransport: dsdTransport,
     sourceToWireIdentity: sourceToWireIdentity,
     dspActive: dspActive,
+    directUsbSelectedMode: directUsbSelectedMode,
   );
 }
 
@@ -132,11 +138,51 @@ void main() {
         diagnostics: _diagnostics(dspActive: true),
       );
 
-      expect(summary.processing, isNot(AudioPathProcessingState.bypassed));
-      expect(summary.processing, AudioPathProcessingState.notReported);
+      expect(summary.processing, AudioPathProcessingState.dspActive);
       expect(summary.checkState, AudioPathCheckState.directUsbIncomplete);
       expect(summary.checksPassed, isFalse);
+      expect(summary.explanation, AudioPathExplanation.dspActive);
+    });
+
+    test('Volume only is a selected mode, not a fallback route', () {
+      final summary = AudioPathSummaryResolver.resolve(
+        song: _pcmSong,
+        diagnostics: _diagnostics(
+          supportsVerifiedBitPerfect: false,
+          verificationReason: 'Volume only mode selected',
+          directUsbSelectedMode: 'volume_only',
+        ),
+      );
+
+      expect(summary.processing, AudioPathProcessingState.volumeOnly);
+      expect(summary.checkState, AudioPathCheckState.directUsbBitPerfectOff);
+      expect(summary.checksPassed, isFalse);
+      expect(summary.explanation, AudioPathExplanation.volumeOnly);
+      expect(summary.processing, isNot(AudioPathProcessingState.fallback));
+    });
+
+    test('verification reason alone is not route fallback', () {
+      final summary = AudioPathSummaryResolver.resolve(
+        song: _pcmSong,
+        diagnostics: _diagnostics(
+          supportsVerifiedBitPerfect: false,
+          verificationReason: 'DAC clock not verified',
+        ),
+      );
+
+      expect(summary.processing, AudioPathProcessingState.notReported);
+      expect(summary.checkState, AudioPathCheckState.directUsbIncomplete);
       expect(summary.explanation, AudioPathExplanation.directUsbIncomplete);
+
+      final fallback = AudioPathSummaryResolver.resolve(
+        song: _pcmSong,
+        diagnostics: _diagnostics(
+          supportsVerifiedBitPerfect: false,
+          fallbackReason: 'USB direct backend was unavailable',
+        ),
+      );
+      expect(fallback.processing, AudioPathProcessingState.fallback);
+      expect(fallback.explanation, AudioPathExplanation.fallback);
     });
 
     test('resampling is active and the direct USB checks are incomplete', () {

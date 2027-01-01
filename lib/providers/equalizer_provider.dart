@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:flick/models/eq_limits.dart';
+import 'package:flick/models/eq_provenance.dart';
 import 'package:flick/services/eq_response_service.dart';
 import 'package:flick/services/equalizer_service.dart';
 import 'package:flick/l10n/l10n.dart';
@@ -283,8 +284,9 @@ class ConvolverSettings {
       enabled: enabled ?? this.enabled,
       mix: mix ?? this.mix,
       irPath: clearIrPath ? null : (irPath ?? this.irPath),
-      irDisplayName:
-          clearIrDisplayName ? null : (irDisplayName ?? this.irDisplayName),
+      irDisplayName: clearIrDisplayName
+          ? null
+          : (irDisplayName ?? this.irDisplayName),
     );
   }
 
@@ -345,7 +347,8 @@ class ParametricBand {
   };
 
   factory ParametricBand.fromJson(Map<String, dynamic> json) {
-    final typeName = (json['type'] as String?) ?? ParametricBandType.peaking.name;
+    final typeName =
+        (json['type'] as String?) ?? ParametricBandType.peaking.name;
     final type = ParametricBandType.values.firstWhere(
       (t) => t.name == typeName,
       orElse: () => ParametricBandType.peaking,
@@ -412,6 +415,7 @@ class EqualizerState {
   final LimiterSettings limiter;
   final FxSettings fx;
   final ConvolverSettings convolver;
+  final EqProvenance? provenance;
 
   const EqualizerState({
     this.enabled = false,
@@ -427,6 +431,7 @@ class EqualizerState {
     this.limiter = const LimiterSettings(),
     this.fx = const FxSettings(),
     this.convolver = const ConvolverSettings(),
+    this.provenance,
   });
 
   EqualizerState copyWith({
@@ -443,7 +448,9 @@ class EqualizerState {
     LimiterSettings? limiter,
     FxSettings? fx,
     ConvolverSettings? convolver,
+    EqProvenance? provenance,
     bool clearActivePresetName = false,
+    bool clearProvenance = false,
   }) {
     return EqualizerState(
       enabled: enabled ?? this.enabled,
@@ -461,6 +468,9 @@ class EqualizerState {
       limiter: limiter ?? this.limiter,
       fx: fx ?? this.fx,
       convolver: convolver ?? this.convolver,
+      provenance: clearProvenance || clearActivePresetName
+          ? null
+          : (provenance ?? this.provenance),
     );
   }
 
@@ -478,9 +488,36 @@ class EqualizerState {
   ];
 
   static const List<double> defaultParametricFrequenciesHz = <double>[
-    20, 25, 31.5, 40, 50, 63, 80, 100, 125, 160,
-    200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600,
-    2000, 2500, 3150, 4000, 5000, 6300, 8000, 10000, 12500, 16000,
+    20,
+    25,
+    31.5,
+    40,
+    50,
+    63,
+    80,
+    100,
+    125,
+    160,
+    200,
+    250,
+    315,
+    400,
+    500,
+    630,
+    800,
+    1000,
+    1250,
+    1600,
+    2000,
+    2500,
+    3150,
+    4000,
+    5000,
+    6300,
+    8000,
+    10000,
+    12500,
+    16000,
     20000,
   ];
 
@@ -517,6 +554,8 @@ class EqualizerState {
     'limiter': limiter.toJson(),
     'fx': fx.toJson(),
     'convolver': convolver.toJson(),
+    if (provenance != null && !provenance!.isEmpty)
+      'provenance': provenance!.toJson(),
   };
 
   factory EqualizerState.fromJson(Map<String, dynamic> json) {
@@ -570,6 +609,11 @@ class EqualizerState {
       convolver: convolverJson != null
           ? ConvolverSettings.fromJson(convolverJson)
           : const ConvolverSettings(),
+      provenance: json['provenance'] is Map
+          ? EqProvenance.fromJson(
+              (json['provenance'] as Map).cast<String, dynamic>(),
+            )
+          : null,
     );
   }
 }
@@ -1066,8 +1110,7 @@ class EqualizerNotifier extends Notifier<EqualizerState> {
     }
 
     final current = state.parametricBands;
-    final existingFreqs =
-        current.map((b) => b.frequencyHz.round()).toSet();
+    final existingFreqs = current.map((b) => b.frequencyHz.round()).toSet();
 
     // Try to pick the next unused frequency from the default ISO list
     double suggested = 1000.0;
@@ -1111,6 +1154,7 @@ class EqualizerNotifier extends Notifier<EqualizerState> {
     CompressorSettings compressor = const CompressorSettings(),
     LimiterSettings limiter = const LimiterSettings(),
     FxSettings fx = const FxSettings(),
+    EqProvenance? provenance,
   }) {
     state = state.copyWith(
       enabled: enabled,
@@ -1128,6 +1172,8 @@ class EqualizerNotifier extends Notifier<EqualizerState> {
       compressor: compressor,
       limiter: limiter,
       fx: fx,
+      provenance: provenance,
+      clearProvenance: provenance == null,
     );
     ref.read(eqGraphRepaintControllerProvider).bump();
     _syncToAudio();

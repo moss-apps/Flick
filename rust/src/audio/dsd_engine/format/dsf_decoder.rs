@@ -27,13 +27,19 @@ impl DsfDecoder {
         let mut file = File::open(path)?;
         // Android document providers do not always expose a useful stat length.
         // DSF requires seeking anyway; use the actual seekable extent.
-        let actual_size = file.seek(SeekFrom::End(0))
+        let actual_size = file
+            .seek(SeekFrom::End(0))
             .context("Could not determine the seekable DSF file length")?;
         file.seek(SeekFrom::Start(0))?;
         let mut header = [0u8; 28];
-        file.read_exact(&mut header).context("Truncated DSF DSD header (expected 28 bytes)")?;
-        let u32_at = |bytes: &[u8], offset| u32::from_le_bytes(bytes[offset..offset + 4].try_into().unwrap());
-        let u64_at = |bytes: &[u8], offset| u64::from_le_bytes(bytes[offset..offset + 8].try_into().unwrap());
+        file.read_exact(&mut header)
+            .context("Truncated DSF DSD header (expected 28 bytes)")?;
+        let u32_at = |bytes: &[u8], offset| {
+            u32::from_le_bytes(bytes[offset..offset + 4].try_into().unwrap())
+        };
+        let u64_at = |bytes: &[u8], offset| {
+            u64::from_le_bytes(bytes[offset..offset + 8].try_into().unwrap())
+        };
         if &header[..4] != b"DSD " || u64_at(&header, 4) != 28 {
             bail!("Invalid DSF DSD chunk");
         }
@@ -52,7 +58,9 @@ impl DsfDecoder {
             let mut chunk = [0u8; 12];
             file.read_exact(&mut chunk)?;
             let size = u64_at(&chunk, 4);
-            let end = offset.checked_add(size).ok_or_else(|| anyhow!("DSF chunk size overflow"))?;
+            let end = offset
+                .checked_add(size)
+                .ok_or_else(|| anyhow!("DSF chunk size overflow"))?;
             if size < 12 || end > actual_size {
                 bail!("Invalid or truncated DSF chunk: offset={offset}, size={size}, end={end}, actual={actual_size}, declared={file_size}, metadata={metadata_offset}");
             }
@@ -68,14 +76,18 @@ impl DsfDecoder {
                     }
                     fmt = Some(fields);
                 }
-                b"data" => { data = Some((offset + 12, size - 12)); break; }
+                b"data" => {
+                    data = Some((offset + 12, size - 12));
+                    break;
+                }
                 _ => {}
             }
             offset = end;
         }
         let fmt = fmt.ok_or_else(|| anyhow!("DSF format chunk missing"))?;
         let (data_offset, data_size) = data.ok_or_else(|| anyhow!("DSF data chunk missing"))?;
-        let data_end = data_offset.checked_add(data_size)
+        let data_end = data_offset
+            .checked_add(data_size)
             .ok_or_else(|| anyhow!("DSF data boundary overflow"))?;
         if metadata_offset != 0 && metadata_offset < data_end {
             bail!("DSF metadata overlaps the audio chunks: metadata={metadata_offset}, data_start={data_offset}, data_end={data_end}, actual={actual_size}, declared={file_size}");
@@ -86,8 +98,12 @@ impl DsfDecoder {
         let bits_per_sample = u32_at(&fmt, 20);
         let declared_samples = u64_at(&fmt, 24);
         let block_size = u32_at(&fmt, 32);
-        if channel_count == 0 || channel_count > 32 || sample_rate == 0 || block_size == 0
-            || block_size as u64 * channel_count as u64 > 8 * 1024 * 1024 {
+        if channel_count == 0
+            || channel_count > 32
+            || sample_rate == 0
+            || block_size == 0
+            || block_size as u64 * channel_count as u64 > 8 * 1024 * 1024
+        {
             bail!("Invalid DSF channel/rate/block contract");
         }
         let channels = channel_count as u16;
@@ -119,9 +135,11 @@ impl DsfDecoder {
         let block_bytes = block_size as usize * channels as usize;
         let tail_bits = declared_samples % 8;
         let bytes_per_channel = declared_samples.div_ceil(8);
-        let rounded_samples = bytes_per_channel.checked_mul(8)
+        let rounded_samples = bytes_per_channel
+            .checked_mul(8)
             .ok_or_else(|| anyhow!("DSF sample count overflow"))?;
-        let required = bytes_per_channel.div_ceil(block_size as u64)
+        let required = bytes_per_channel
+            .div_ceil(block_size as u64)
             .checked_mul(block_bytes as u64)
             .ok_or_else(|| anyhow!("DSF sample count overflow"))?;
         let total_samples = if required <= data_size {
@@ -131,7 +149,8 @@ impl DsfDecoder {
                 );
             }
             rounded_samples
-        } else if tail_bits != 0 && data_size != 0
+        } else if tail_bits != 0
+            && data_size != 0
             && data_size % block_bytes as u64 == 0
             && data_size / channels as u64 == declared_samples / 8
         {
@@ -243,8 +262,8 @@ impl DsdFormatDecoder for DsfDecoder {
         if buf.len() < channels {
             bail!("DSF output buffer cannot hold a complete channel frame");
         }
-        let frames = ((buf.len() / channels) as u64)
-            .min((self.total_samples - self.current_position) / 8);
+        let frames =
+            ((buf.len() / channels) as u64).min((self.total_samples - self.current_position) / 8);
         let block_bytes = self.block_size as usize * channels;
         let mut written = 0;
         while written < frames as usize {
@@ -274,8 +293,8 @@ impl DsdFormatDecoder for DsfDecoder {
                 // stall the decoder. Read only the requested window per channel.
                 let block_base = self.data_offset + block_index * block_bytes as u64;
                 for channel in 0..channels {
-                    let channel_offset = block_base
-                        + (channel * self.block_size as usize + within) as u64;
+                    let channel_offset =
+                        block_base + (channel * self.block_size as usize + within) as u64;
                     self.file.seek(SeekFrom::Start(channel_offset))?;
                     self.channel_buf.resize(count, 0);
                     self.file.read_exact(&mut self.channel_buf)?;
@@ -355,7 +374,8 @@ mod tests {
     }
 
     fn write_temp(name: &str, bytes: &[u8]) -> std::path::PathBuf {
-        let path = std::env::temp_dir().join(format!("flick_dsf_{}_{}.dsf", name, std::process::id()));
+        let path =
+            std::env::temp_dir().join(format!("flick_dsf_{}_{}.dsf", name, std::process::id()));
         std::fs::File::create(&path)
             .unwrap()
             .write_all(bytes)
@@ -374,7 +394,9 @@ mod tests {
         let _ = std::fs::remove_file(&path);
 
         assert_eq!(read, 8192);
-        let expected: Vec<_> = (0..4096).flat_map(|i| [audio[i], audio[4096 + i]]).collect();
+        let expected: Vec<_> = (0..4096)
+            .flat_map(|i| [audio[i], audio[4096 + i]])
+            .collect();
         assert_eq!(out, expected, "DSF audio must be de-blocked from byte 92");
     }
 
@@ -460,7 +482,10 @@ mod tests {
         let audio = vec![0x69; 8192];
         let original = synthetic_dsf(1, &audio);
         let actual_size = original.len() as u64;
-        for (index, declared) in [0, 92, actual_size - 128, actual_size + 1024].into_iter().enumerate() {
+        for (index, declared) in [0, 92, actual_size - 128, actual_size + 1024]
+            .into_iter()
+            .enumerate()
+        {
             let mut bytes = original.clone();
             put_u64(&mut bytes, 12, declared);
             let path = write_temp(&format!("stale_size_{index}"), &bytes);
@@ -522,8 +547,13 @@ mod tests {
         assert_eq!(decoder.total_samples(), 32_768);
         let mut output = vec![0u8; audio.len()];
         assert_eq!(decoder.read_dsd_bytes(&mut output).unwrap(), audio.len());
-        let expected: Vec<_> = (0..4096).flat_map(|i| [audio[i], audio[4096 + i]]).collect();
-        assert_eq!(output, expected, "the final partial byte must be emitted whole");
+        let expected: Vec<_> = (0..4096)
+            .flat_map(|i| [audio[i], audio[4096 + i]])
+            .collect();
+        assert_eq!(
+            output, expected,
+            "the final partial byte must be emitted whole"
+        );
         assert!(decoder.is_finished());
         std::fs::remove_file(path).unwrap();
     }
@@ -532,7 +562,9 @@ mod tests {
     fn non_byte_aligned_count_just_past_complete_blocks_keeps_stored_audio() {
         let audio: Vec<u8> = (0..8192).map(|i| (i * 11 + i / 4096) as u8).collect();
         let stored_samples = (audio.len() / 2 * 8) as u64;
-        let expected: Vec<_> = (0..4096).flat_map(|i| [audio[i], audio[4096 + i]]).collect();
+        let expected: Vec<_> = (0..4096)
+            .flat_map(|i| [audio[i], audio[4096 + i]])
+            .collect();
         for bit_order in [1, 8] {
             for extra_bits in 1..8 {
                 let mut bytes = synthetic_dsf(bit_order, &audio);
@@ -616,7 +648,9 @@ mod tests {
             put_u64(&mut bytes, 64, (data_size / 2 * 8) as u64 + 1);
             let path = write_temp(&format!("unaligned_incomplete_{data_size}"), &bytes);
             let error = DsfDecoder::open(&path).err().unwrap();
-            assert!(error.to_string().contains("shorter than its declared channel blocks"));
+            assert!(error
+                .to_string()
+                .contains("shorter than its declared channel blocks"));
             std::fs::remove_file(path).unwrap();
         }
     }

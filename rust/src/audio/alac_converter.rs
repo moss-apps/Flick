@@ -57,8 +57,7 @@ pub struct ConversionSession {
 impl ConversionSession {
     /// Create a new conversion session from file bytes
     pub fn new(file_bytes: Vec<u8>) -> Result<Self> {
-        let format_reader =
-            probe_format_reader(|| Ok(Box::new(Cursor::new(file_bytes.clone()))))?;
+        let format_reader = probe_format_reader(|| Ok(Box::new(Cursor::new(file_bytes.clone()))))?;
         Self::from_format_reader(format_reader)
     }
 
@@ -300,8 +299,7 @@ impl ConversionSession {
             Some(tb) if tb.numer.get() > 0 && tb.denom.get() > 0 => {
                 // Sample-accurate integer conversion; f64 seconds can floor a
                 // whole sample low (e.g. 217088 -> 217087 with 1/44100).
-                let scaled =
-                    seeked.actual_ts.get() as u128 * tb.numer.get() as u128 * sr as u128;
+                let scaled = seeked.actual_ts.get() as u128 * tb.numer.get() as u128 * sr as u128;
                 let denom = tb.denom.get() as u128;
                 if scaled % denom == 0 {
                     (scaled / denom) as u64
@@ -329,9 +327,7 @@ impl ConversionSession {
             return Err(anyhow::anyhow!("Invalid audio layout"));
         }
 
-        if self.metadata.duration_samples > 0
-            && start_frame >= self.metadata.duration_samples
-        {
+        if self.metadata.duration_samples > 0 && start_frame >= self.metadata.duration_samples {
             return Ok(Vec::new());
         }
 

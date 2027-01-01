@@ -94,40 +94,82 @@ class CachedImageWidget extends StatefulWidget {
 }
 
 class _CachedImageWidgetState extends State<CachedImageWidget> {
-  // ponytail: cache only confirmed-existing paths to keep fast-scroll stat()
-  // O(1). Misses are NOT cached so async extraction can populate the path
-  // later — caching false would permanently hide art whose file appears
-  // after the first check.
-  static final Set<String> _knownExistingPaths = {};
-
   String? _resolvedImagePath;
-  bool _hasPendingResolve = false;
+  ArtworkResolverHandle? _deferredHandle;
+  int _resolveGeneration = 0;
+  String? _artworkIdentity;
+  // Whether this Image element has painted a real frame. While true, keep the
+  // current frame visible across a same-song artwork refresh so a decode never
+  // replaces a usable cover with the placeholder.
+  bool _hasRenderedImage = false;
   // ponytail: one recovery attempt per failed path — a decode failure means
-  // the cache file is corrupt or was pruned/cleared mid-session, so drop it
-  // from _knownExistingPaths and re-extract instead of failing forever.
+  // the cache file is corrupt or was pruned/cleared mid-session, so re-extract
+  // instead of failing forever.
   final Set<String> _recoveryAttempted = {};
 
   @override
   void initState() {
     super.initState();
-    _resolvedImagePath = _usablePath(widget.imagePath);
+    _artworkIdentity = _identityOf(widget);
+    _resolvedImagePath = _initialImagePath(widget);
     _resolveEmbeddedArtwork();
   }
 
   @override
   void didUpdateWidget(covariant CachedImageWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.imagePath != widget.imagePath ||
+    final newIdentity = _identityOf(widget);
+    final identityChanged = newIdentity != _artworkIdentity;
+    if (identityChanged) {
+      _resolveGeneration++;
+      _cancelDeferredResolution();
+      _recoveryAttempted.clear();
+      _hasRenderedImage = false;
+      _artworkIdentity = newIdentity;
+    }
+    if (identityChanged ||
+        oldWidget.imagePath != widget.imagePath ||
         oldWidget.audioSourcePath != widget.audioSourcePath) {
-      _resolvedImagePath = _usablePath(widget.imagePath);
+      _cancelDeferredResolution();
+      _resolveGeneration++;
+      _resolvedImagePath = _initialImagePath(widget);
       _resolveEmbeddedArtwork();
     }
+  }
+
+  @override
+  void dispose() {
+    _resolveGeneration++;
+    _cancelDeferredResolution();
+    super.dispose();
+  }
+
+  String? _identityOf(CachedImageWidget widget) {
+    final source = widget.audioSourcePath;
+    if (source != null && source.isNotEmpty) return source;
+    return widget.imagePath;
+  }
+
+  String? _initialImagePath(CachedImageWidget widget) {
+    final direct = _usablePath(widget.imagePath);
+    if (direct != null && !AlbumArtService.isManagedArtworkPath(direct)) {
+      return direct;
+    }
+    final source = widget.audioSourcePath;
+    if (source != null && source.isNotEmpty) {
+      final recent = AlbumArtService.instance.peekRecentlyResolvedPath(source);
+      if (recent != null && recent.isNotEmpty) {
+        return recent;
+      }
+    }
+    return direct;
   }
 
   @override
   Widget build(BuildContext context) {
     final imagePath = _resolvedImagePath ?? _usablePath(widget.imagePath);
     if (imagePath == null) {
+      _hasRenderedImage = false;
       return SizedBox(
         width: widget.width,
         height: widget.height,
@@ -135,25 +177,29 @@ class _CachedImageWidgetState extends State<CachedImageWidget> {
       );
     }
 
+    final path = imagePath;
     // The real display rectangle may come from the parent (grid cells, orbit
     // cards, the full player) rather than explicit width/height, so read the
     // constraints instead of assuming the caller sized the bitmap.
     return LayoutBuilder(
       builder: (context, constraints) {
         final target = _decodeTarget(constraints);
-        return imagePath.startsWith('http')
-            ? _buildNetworkImage(imagePath, target)
-            : _buildFileImage(imagePath, target);
+        return path.startsWith('http')
+            ? _buildNetworkImage(path, target)
+            : _buildFileImage(path, target);
       },
     );
   }
 
-  Future<void> _resolveEmbeddedArtwork() async {
+  Future<void> _resolveEmbeddedArtwork({bool forceRefresh = false}) async {
+    final generation = ++_resolveGeneration;
+    final targetAudioSource = widget.audioSourcePath;
+    final targetImagePath = widget.imagePath;
     final directPath = _usablePath(widget.imagePath);
-    // Legacy auto-cache files were lossily re-encoded, so showing them is fine
-    // as a fallback but must not short-circuit the lossless re-extraction.
-    final needsUpgrade = AlbumArtService.isLegacyArtworkPath(directPath);
-    if (directPath != null && !needsUpgrade) {
+    // Managed cache files are only a fallback: the service checks whether the
+    // folder cover or embedded picture changed and upgrades legacy cache files.
+    final isManaged = AlbumArtService.isManagedArtworkPath(directPath);
+    if (directPath != null && !isManaged) {
       if (_resolvedImagePath != directPath && mounted) {
         setState(() {
           _resolvedImagePath = directPath;
@@ -162,15 +208,11 @@ class _CachedImageWidgetState extends State<CachedImageWidget> {
       return;
     }
 
-    final audioSourcePath = widget.audioSourcePath;
+    final audioSourcePath = targetAudioSource;
     if (audioSourcePath == null || audioSourcePath.isEmpty) {
-      // Keep a usable legacy cover on screen when the source is unknown; the
-      // service is the only place that can replace it.
-      if (_resolvedImagePath != null && !needsUpgrade && mounted) {
-        setState(() {
-          _resolvedImagePath = null;
-        });
-      } else if (directPath != null && _resolvedImagePath == null && mounted) {
+      // Keep the cached cover visible as a fallback when the source is
+      // unknown; only the service can validate or upgrade it.
+      if (directPath != null && _resolvedImagePath == null && mounted) {
         setState(() {
           _resolvedImagePath = directPath;
         });
@@ -178,17 +220,27 @@ class _CachedImageWidgetState extends State<CachedImageWidget> {
       return;
     }
 
+    if (forceRefresh) {
+      AlbumArtService.instance.invalidateRecentArtworkValidation(
+        audioSourcePath,
+      );
+    }
+
     if (artworkExtractionPaused) {
-      _enqueueDeferredResolution(audioSourcePath);
+      _enqueueDeferredResolution(audioSourcePath, targetImagePath, generation);
       return;
     }
 
     final resolvedPath = await AlbumArtService.instance.resolveArtworkPath(
-      existingPath: widget.imagePath,
+      existingPath: targetImagePath,
       audioSourcePath: audioSourcePath,
+      useValidationCache: !forceRefresh,
     );
 
-    if (!mounted || audioSourcePath != widget.audioSourcePath) {
+    if (!mounted ||
+        generation != _resolveGeneration ||
+        audioSourcePath != widget.audioSourcePath ||
+        targetImagePath != widget.imagePath) {
       return;
     }
 
@@ -200,37 +252,32 @@ class _CachedImageWidgetState extends State<CachedImageWidget> {
     }
   }
 
-  void _enqueueDeferredResolution(String audioSourcePath) {
-    if (_hasPendingResolve) return;
-    _hasPendingResolve = true;
-    enqueueArtworkResolver(() {
-      _hasPendingResolve = false;
-      if (!mounted || widget.audioSourcePath != audioSourcePath) {
+  void _enqueueDeferredResolution(
+    String audioSourcePath,
+    String? imagePath,
+    int generation,
+  ) {
+    if (_deferredHandle != null) return;
+    _deferredHandle = enqueueArtworkResolver(() {
+      _deferredHandle = null;
+      if (!mounted ||
+          generation != _resolveGeneration ||
+          widget.audioSourcePath != audioSourcePath ||
+          widget.imagePath != imagePath) {
         return;
       }
       _resolveEmbeddedArtwork();
     });
   }
 
+  void _cancelDeferredResolution() {
+    _deferredHandle?.cancel();
+    _deferredHandle = null;
+  }
+
   String? _usablePath(String? path) {
-    if (path == null || path.isEmpty) {
-      return null;
-    }
-
-    if (path.startsWith('http')) {
-      return path;
-    }
-
-    if (_knownExistingPaths.contains(path)) {
-      return path;
-    }
-
-    if (File(path).existsSync()) {
-      _knownExistingPaths.add(path);
-      return path;
-    }
-
-    return null;
+    if (path == null || path.isEmpty) return null;
+    return path;
   }
 
   /// Physical decode box for the current display rectangle.
@@ -268,8 +315,26 @@ class _CachedImageWidgetState extends State<CachedImageWidget> {
     );
   }
 
+  Widget _buildImageFrame(
+    Widget child,
+    int? frame,
+    bool wasSynchronouslyLoaded,
+  ) {
+    if (wasSynchronouslyLoaded || frame != null) {
+      _hasRenderedImage = true;
+      return child;
+    }
+    if (_hasRenderedImage) return child;
+    return SizedBox(
+      width: widget.width,
+      height: widget.height,
+      child: widget.placeholder ?? CachedImageWidget.defaultPlaceholder(),
+    );
+  }
+
   Widget _buildFileImage(String imagePath, ({int? width, int? height}) target) {
     return Image(
+      key: ValueKey(_artworkIdentity),
       image: BoundedArtworkImage(
         path: imagePath,
         maxWidth: target.width,
@@ -278,17 +343,11 @@ class _CachedImageWidgetState extends State<CachedImageWidget> {
       width: widget.width,
       height: widget.height,
       fit: widget.fit,
-      frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
-        if (wasSynchronouslyLoaded || frame != null) {
-          return child;
-        }
-        return SizedBox(
-          width: widget.width,
-          height: widget.height,
-          child: widget.placeholder ?? CachedImageWidget.defaultPlaceholder(),
-        );
-      },
+      gaplessPlayback: true,
+      frameBuilder: (context, child, frame, wasSynchronouslyLoaded) =>
+          _buildImageFrame(child, frame, wasSynchronouslyLoaded),
       errorBuilder: (context, error, stackTrace) {
+        _hasRenderedImage = false;
         _recoverFailedFile(imagePath);
         return SizedBox(
           width: widget.width,
@@ -305,7 +364,10 @@ class _CachedImageWidgetState extends State<CachedImageWidget> {
       return;
     }
     _recoveryAttempted.add(failedPath);
-    _knownExistingPaths.remove(failedPath);
+    final source = widget.audioSourcePath;
+    if (source != null && source.isNotEmpty) {
+      AlbumArtService.instance.invalidateRecentArtworkValidation(source);
+    }
     // Only the service's own cache files may be deleted. A corrupt custom
     // override is user data and must stay put for the user to replace.
     final deleteCachedFile = AlbumArtService.isManagedArtworkPath(failedPath);
@@ -322,7 +384,7 @@ class _CachedImageWidgetState extends State<CachedImageWidget> {
           _resolvedImagePath = null;
         });
       }
-      _resolveEmbeddedArtwork();
+      _resolveEmbeddedArtwork(forceRefresh: true);
     });
   }
 
@@ -331,6 +393,7 @@ class _CachedImageWidgetState extends State<CachedImageWidget> {
     ({int? width, int? height}) target,
   ) {
     return Image(
+      key: ValueKey(_artworkIdentity),
       image: BoundedArtworkImage(
         path: imagePath,
         maxWidth: target.width,
@@ -339,17 +402,11 @@ class _CachedImageWidgetState extends State<CachedImageWidget> {
       width: widget.width,
       height: widget.height,
       fit: widget.fit,
-      frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
-        if (wasSynchronouslyLoaded || frame != null) {
-          return child;
-        }
-        return SizedBox(
-          width: widget.width,
-          height: widget.height,
-          child: widget.placeholder ?? CachedImageWidget.defaultPlaceholder(),
-        );
-      },
+      gaplessPlayback: true,
+      frameBuilder: (context, child, frame, wasSynchronouslyLoaded) =>
+          _buildImageFrame(child, frame, wasSynchronouslyLoaded),
       errorBuilder: (context, error, stackTrace) {
+        _hasRenderedImage = false;
         return SizedBox(
           width: widget.width,
           height: widget.height,
