@@ -238,13 +238,20 @@ class _ArtistsScreenState extends ConsumerState<ArtistsScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 _buildHeader(context),
-                const LibrarySourceSelector(),
                 Expanded(
-                  child: _isLoading
-                      ? _buildLoadingState()
-                      : _artists.isEmpty
-                      ? _buildEmptyState()
-                      : _buildArtistsList(),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _buildArtistsSectionHeader(_filteredArtists.length),
+                      Expanded(
+                        child: _isLoading
+                            ? _buildLoadingState()
+                            : _artists.isEmpty
+                            ? _buildEmptyState()
+                            : _buildArtistsList(),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -260,7 +267,7 @@ class _ArtistsScreenState extends ConsumerState<ArtistsScreen> {
         AppConstants.spacingLg,
         AppConstants.spacingMd,
         AppConstants.spacingLg,
-        AppConstants.spacingLg,
+        AppConstants.spacingSm,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -528,75 +535,82 @@ class _ArtistsScreenState extends ConsumerState<ArtistsScreen> {
     );
   }
 
-  Widget _buildArtistsList() {
-    final filtered = _filteredArtists;
+  Widget _buildArtistsSectionHeader(int count) {
+    final title = _searchQuery.isNotEmpty
+        ? l10n.results(count)
+        : l10n.allArtists;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppConstants.spacingLg,
-            0,
-            AppConstants.spacingLg,
-            AppConstants.spacingMd,
-          ),
-          child: Text(
-            _searchQuery.isNotEmpty
-                ? l10n.results(filtered.length)
-                : l10n.allArtists,
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-              color: context.adaptiveTextSecondary,
-              fontWeight: FontWeight.w700,
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppConstants.spacingLg,
+        0,
+        AppConstants.spacingLg,
+        AppConstants.spacingXs,
+      ),
+      child: Row(
+        children: [
+          const LibrarySourceChip(),
+          const SizedBox(width: AppConstants.spacingSm),
+          Expanded(
+            child: Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.end,
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                color: context.adaptiveTextSecondary,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildArtistsList() {
+    final filtered = _filteredArtists;
+    if (filtered.isEmpty) {
+      return Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              LucideIcons.searchX,
+              size: context.responsiveIcon(48),
+              color: context.adaptiveTextTertiary.withValues(alpha: 0.5),
+            ),
+            const SizedBox(height: AppConstants.spacingMd),
+            Text(
+              l10n.noArtistsMatch(_searchQuery),
+              style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                color: context.adaptiveTextSecondary,
+              ),
+            ),
+          ],
         ),
-        Expanded(
-          child: filtered.isEmpty
-              ? Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        LucideIcons.searchX,
-                        size: context.responsiveIcon(48),
-                        color: context.adaptiveTextTertiary.withValues(
-                          alpha: 0.5,
-                        ),
-                      ),
-                      const SizedBox(height: AppConstants.spacingMd),
-                      Text(
-                        l10n.noArtistsMatch(_searchQuery),
-                        style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                          color: context.adaptiveTextSecondary,
-                        ),
-                      ),
-                    ],
-                  ),
-                )
-              : NotificationListener<ScrollNotification>(
-                  onNotification: (_) => true,
-                  child: ListView.builder(
-                    padding: EdgeInsets.only(
-                      bottom: AppConstants.navBarHeight + 120,
-                    ),
-                    itemCount: filtered.length,
-                    itemBuilder: (context, index) {
-                      final entry = filtered[index];
-                      return _ArtistCard(
-                      artistName: _displayName(entry.key),
-                      songs: entry.value,
-                      artistArt: _getArtistArt(entry.value),
-                      artistArtSourcePath: _getArtworkSourcePath(entry.value),
-                      artRevision: _artistArtRevision,
-                      initials: _getArtistInitials(_displayName(entry.key)),
-                      onTap: () => _openArtistDetail(_displayName(entry.key), entry.value),
-                    );
-                  },
-                  ),
-                ),
-        ),
-      ],
+      );
+    }
+
+    return NotificationListener<ScrollNotification>(
+      onNotification: (_) => true,
+      child: ListView.builder(
+        padding: EdgeInsets.only(bottom: AppConstants.navBarHeight + 120),
+        itemCount: filtered.length,
+        itemBuilder: (context, index) {
+          final entry = filtered[index];
+          return _ArtistCard(
+            artistName: _displayName(entry.key),
+            songs: entry.value,
+            artistArt: _getArtistArt(entry.value),
+            artistArtSourcePath: _getArtworkSourcePath(entry.value),
+            artRevision: _artistArtRevision,
+            initials: _getArtistInitials(_displayName(entry.key)),
+            onTap: () =>
+                _openArtistDetail(_displayName(entry.key), entry.value),
+          );
+        },
+      ),
     );
   }
 }
@@ -694,7 +708,7 @@ class _ArtistCardState extends State<_ArtistCard>
 
     return Padding(
       padding: const EdgeInsets.symmetric(
-        horizontal: AppConstants.spacingMd,
+        horizontal: AppConstants.spacingLg,
         vertical: AppConstants.spacingXs,
       ),
       child: ScaleTransition(
