@@ -547,22 +547,22 @@ class _ArtistsScreenState extends ConsumerState<ArtistsScreen> {
         AppConstants.spacingLg,
         AppConstants.spacingXs,
       ),
-      child: Wrap(
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: AppConstants.spacingSm,
-        runSpacing: AppConstants.spacingXs,
+      child: Row(
         children: [
-          Text(
-            title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-              color: context.adaptiveTextSecondary,
-              fontWeight: FontWeight.w700,
+          const LibrarySourceChip(),
+          const SizedBox(width: AppConstants.spacingSm),
+          Expanded(
+            child: Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.end,
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                color: context.adaptiveTextSecondary,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
-          const LibrarySourceChip(),
         ],
       ),
     );
