@@ -19,11 +19,7 @@
 
 An Android music player with a Rust audio engine. Bit-perfect PCM and native DSD to USB DACs where the source, DSP, and USB path stay exact; hi-res on DAPs; plus a full DSP chain. See [playback fidelity](docs/audio/playback-fidelity.md) for evidence limits.
 
-## Download
-
-- **[Google Play](https://play.google.com/store/apps/details?id=com.mossapps.flick)** — Play Store build (`play` flavor): no All Files Access, no Android Auto, and updates only through Google Play.
-- **[GitHub Releases](https://github.com/moss-apps/Flick/releases)** — full-feature APKs (`full` flavor): arm64-v8a primary and universal fallback, with All Files Access and Android Auto. Stable and beta releases live here; APKs update through GitHub, never Google Play.
-- **[Flick Nightly](https://github.com/moss-apps/Flick/releases/tag/canary)** — rolling arm64 test build of the `canary` flavor. It installs beside regular Flick as `Flick Nightly` (`com.mossapps.flick.canary`) with its own signing key and updates only from the rolling Nightly release.
+Builds at [GitHub Releases](https://github.com/moss-apps/Flick/releases) or the [Play Store](https://play.google.com/store/apps/details?id=com.mossapps.flick).
 
 ## What it does
 
@@ -50,8 +46,7 @@ flutter run --flavor full
 
 Or for release builds: `flutter build apk --flavor full` (GitHub build with
 All Files Access) or `flutter build appbundle --flavor play` (Google Play,
-no All Files Access). To prepare and verify the complete release locally, run
-`python3 tool/prepare_release.py`; see [`docs/RELEASING.md`](docs/RELEASING.md).
+no All Files Access).
 
 ## Docs
 
