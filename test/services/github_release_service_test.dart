@@ -152,6 +152,39 @@ void main() {
       _apk('flick_0.24.0-official-arm64-v8a.apk'),
     ];
 
+    test('selects the prepared 0.25.0-beta.1 GitHub APK names', () {
+      final assets = [
+        _apk('flick_0.25.0-beta.1-official-arm64-v8a.apk'),
+        _apk('flick_0.25.0-beta.1-official-full-universal.apk'),
+      ];
+
+      final arm64 = GitHubReleaseService.selectUpdates(
+        [_release(tag: '0.25.0-beta.1', assets: assets)],
+        '0.24.0',
+        supportedAbis: {'arm64-v8a'},
+      );
+      expect(
+        arm64.beta?.downloadUrl,
+        'https://example.com/flick_0.25.0-beta.1-official-arm64-v8a.apk',
+      );
+
+      for (final abis in [
+        {'armeabi-v7a'},
+        {'x86_64'},
+        <String>{},
+      ]) {
+        final fallback = GitHubReleaseService.selectUpdates(
+          [_release(tag: '0.25.0-beta.1', assets: assets)],
+          '0.24.0',
+          supportedAbis: abis,
+        );
+        expect(
+          fallback.beta?.downloadUrl,
+          'https://example.com/flick_0.25.0-beta.1-official-full-universal.apk',
+        );
+      }
+    });
+
     test('prefers the arm64 APK on arm64 devices regardless of order', () {
       for (final assets in [splitAssets(), splitAssets().reversed.toList()]) {
         final updates = GitHubReleaseService.selectUpdates(
