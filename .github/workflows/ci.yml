@@ -137,5 +137,5 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: APK size reporter tests
+      - name: Python tooling tests
         run: python3 -m unittest discover -s tool/tests -v
