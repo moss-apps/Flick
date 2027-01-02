@@ -14218,5 +14218,30 @@
         "type": "String"
       }
     }
+  },
+  "gridColumns": "Grid columns",
+  "@gridColumns": {
+    "description": "Album grid column preference label."
+  },
+  "gridColumnsAutomaticHint": "Fits the screen width",
+  "@gridColumnsAutomaticHint": {
+    "description": "Subtitle for automatic album grid columns."
+  },
+  "albumGridColumnsValue": "{count, plural, =1{1 column} other{{count} columns}}",
+  "@albumGridColumnsValue": {
+    "description": "Title for an explicit album grid column count.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "songViewGrid": "Song View: Grid",
+  "@songViewGrid": {
+    "description": "Display setting for the individual-song grid browser."
+  },
+  "useTheGridSongsBrowser": "Use the grid songs browser",
+  "@useTheGridSongsBrowser": {
+    "description": "Subtitle for the grid songs browser setting."
   }
 }

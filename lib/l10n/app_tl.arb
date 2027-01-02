@@ -4272,5 +4272,16 @@
         "type": "String"
       }
     }
+  },
+  "gridColumns": "Mga column ng grid",
+  "gridColumnsAutomaticHint": "Umaangkop sa lapad ng screen",
+  "albumGridColumnsValue": "{count, plural, =1{1 column} other{{count} columns}}",
+  "songViewGrid": "Tanaw ng kanta: Grid",
+  "@songViewGrid": {
+    "description": "Display setting for the individual-song grid browser."
+  },
+  "useTheGridSongsBrowser": "Gamitin ang grid na tanaw ng mga kanta",
+  "@useTheGridSongsBrowser": {
+    "description": "Subtitle for the grid songs browser setting."
   }
 }

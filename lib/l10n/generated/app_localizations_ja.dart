@@ -12008,4 +12008,27 @@ class AppLocalizationsJa extends AppLocalizations {
   String embeddedArtworkFor(String title) {
     return '$title にアートワークを埋め込みました';
   }
+
+  @override
+  String get gridColumns => 'グリッドの列数';
+
+  @override
+  String get gridColumnsAutomaticHint => '画面の幅に合わせます';
+
+  @override
+  String albumGridColumnsValue(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 列',
+      one: '1 列',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get songViewGrid => '曲の表示：グリッド';
+
+  @override
+  String get useTheGridSongsBrowser => 'グリッドの曲ブラウザを使用する';
 }

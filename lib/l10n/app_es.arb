@@ -14218,5 +14218,31 @@
         "type": "String"
       }
     }
+  },
+  "gridColumns": "Columnas de la cuadrícula",
+  "gridColumnsAutomaticHint": "Se adapta al ancho de la pantalla",
+  "albumGridColumnsValue": "{count, plural, =1{1 columna} other{{count} columnas}}",
+
+  "@gridColumns": {
+    "description": "Album grid column preference label."
+  },
+  "@gridColumnsAutomaticHint": {
+    "description": "Subtitle for automatic album grid columns."
+  },
+  "@albumGridColumnsValue": {
+    "description": "Title for an explicit album grid column count.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "songViewGrid": "Vista de canciones: cuadrícula",
+  "@songViewGrid": {
+    "description": "Display setting for the individual-song grid browser."
+  },
+  "useTheGridSongsBrowser": "Usar la vista de canciones en cuadrícula",
+  "@useTheGridSongsBrowser": {
+    "description": "Subtitle for the grid songs browser setting."
   }
 }

@@ -11686,4 +11686,27 @@ class AppLocalizationsZh extends AppLocalizations {
   String embeddedArtworkFor(String title) {
     return '$title 已嵌入封面';
   }
+
+  @override
+  String get gridColumns => '网格列数';
+
+  @override
+  String get gridColumnsAutomaticHint => '适应屏幕宽度';
+
+  @override
+  String albumGridColumnsValue(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 列',
+      one: '1 列',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get songViewGrid => '歌曲视图：网格';
+
+  @override
+  String get useTheGridSongsBrowser => '使用网格歌曲浏览器';
 }

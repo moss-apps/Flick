@@ -12725,4 +12725,28 @@ class AppLocalizationsEs extends AppLocalizations {
   String embeddedArtworkFor(String title) {
     return 'Carátula incrustada en $title';
   }
+
+  @override
+  String get gridColumns => 'Columnas de la cuadrícula';
+
+  @override
+  String get gridColumnsAutomaticHint => 'Se adapta al ancho de la pantalla';
+
+  @override
+  String albumGridColumnsValue(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count columnas',
+      one: '1 columna',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get songViewGrid => 'Vista de canciones: cuadrícula';
+
+  @override
+  String get useTheGridSongsBrowser =>
+      'Usar la vista de canciones en cuadrícula';
 }

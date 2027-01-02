@@ -12745,4 +12745,28 @@ class AppLocalizationsFr extends AppLocalizations {
   String embeddedArtworkFor(String title) {
     return 'Pochette intégrée dans $title';
   }
+
+  @override
+  String get gridColumns => 'Colonnes de la grille';
+
+  @override
+  String get gridColumnsAutomaticHint => 'S\'adapte à la largeur de l\'écran';
+
+  @override
+  String albumGridColumnsValue(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count colonnes',
+      one: '1 colonne',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get songViewGrid => 'Affichage des chansons : grille';
+
+  @override
+  String get useTheGridSongsBrowser =>
+      'Utilisez le navigateur de chansons en grille';
 }

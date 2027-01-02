@@ -12585,4 +12585,27 @@ class AppLocalizationsEn extends AppLocalizations {
   String embeddedArtworkFor(String title) {
     return 'Embedded artwork in $title';
   }
+
+  @override
+  String get gridColumns => 'Grid columns';
+
+  @override
+  String get gridColumnsAutomaticHint => 'Fits the screen width';
+
+  @override
+  String albumGridColumnsValue(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count columns',
+      one: '1 column',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get songViewGrid => 'Song View: Grid';
+
+  @override
+  String get useTheGridSongsBrowser => 'Use the grid songs browser';
 }
