@@ -418,23 +418,73 @@ void main() {
   });
 
   test(
-    'replaceRawSongWithCueTracks swaps a raw row for CUE tracks atomically',
+    'a rescan keeps current artwork for unchanged files and keeps overrides',
     () async {
       final (_, _, repository) = await openRepository();
+      final modified = DateTime(2026);
+      const automatic = '/artwork/embedded-artwork:v4:latest';
+      const custom = '/docs/album_art_overrides/custom.cover';
+      const older = '/artwork/embedded-artwork:v3:old';
+
+      SongEntity track(String name, String? artwork) =>
+          entity('/music/$name.flac')
+            ..lastModified = modified
+            ..fileSize = 100
+            ..albumArtPath = artwork;
+
       await repository.upsertSongs([
-        entity('/music/album.flac', title: 'raw'),
+        track('unchanged', automatic)
+          ..artworkSourceKind = 'f'
+          ..artworkSourceFingerprint = 'latest-fingerprint',
+        track('retagged', automatic),
+        track('custom', custom),
+        track('reset', null),
+      ]);
+      final nextDay = modified.add(const Duration(days: 1));
+      final scanned = [
+        track('unchanged', older),
+        track('retagged', older)..lastModified = nextDay,
+        track('custom', older)..lastModified = nextDay,
+        track('reset', older),
+      ];
+      await repository.upsertScannedSongs(scanned);
+
+      final rows = {
+        for (final row in await repository.getSongEntitiesByFilePaths(
+          scanned.map((row) => row.filePath),
+        ))
+          row.filePath: row,
+      };
+      expect(rows['/music/unchanged.flac']?.albumArtPath, automatic);
+      expect(rows['/music/unchanged.flac']?.artworkSourceKind, 'f');
+      expect(
+        rows['/music/unchanged.flac']?.artworkSourceFingerprint,
+        'latest-fingerprint',
+      );
+      expect(rows['/music/custom.flac']?.albumArtPath, custom);
+      expect(rows['/music/retagged.flac']?.albumArtPath, isNull);
+      expect(rows['/music/reset.flac']?.albumArtPath, isNull);
+    },
+    skip: library == null ? 'Isar native test library unavailable' : false,
+  );
+
+  test(
+    'CUE replacement carries current artwork and retains track overrides',
+    () async {
+      final (_, _, repository) = await openRepository();
+      const cover = '/artwork/embedded-artwork:v4:album';
+      const custom = '/docs/album_art_overrides/track.cover';
+      await repository.upsertSongs([
+        entity('/music/album.flac', title: 'raw')..albumArtPath = cover,
+        entity('/music/album.flac', startOffsetMs: 0)..albumArtPath = custom,
       ]);
       final raw = (await repository.getSongEntitiesByFilePaths([
         '/music/album.flac',
-      ])).single;
+      ])).singleWhere((row) => row.startOffsetMs == null);
 
       await repository.replaceRawSongWithCueTracks(raw.id, [
         entity('/music/album.flac', startOffsetMs: 0, title: 'Track 1'),
-        entity(
-          '/music/album.flac',
-          startOffsetMs: 240000,
-          title: 'Track 2',
-        ),
+        entity('/music/album.flac', startOffsetMs: 240000, title: 'Track 2'),
       ]);
 
       final stored = await repository.getSongEntitiesByFilePaths([
@@ -443,6 +493,10 @@ void main() {
       expect(stored, hasLength(2));
       expect(stored.every((row) => row.startOffsetMs != null), isTrue);
       expect(stored.map((row) => row.title).toSet(), {'Track 1', 'Track 2'});
+      expect(
+        {for (final row in stored) row.startOffsetMs: row.albumArtPath},
+        {0: custom, 240000: cover},
+      );
     },
     skip: library == null ? 'Isar native test library unavailable' : false,
   );

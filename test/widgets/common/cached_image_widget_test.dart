@@ -1,6 +1,5 @@
 import 'dart:io';
 import 'dart:ui' as ui;
-import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
@@ -177,4 +176,49 @@ void main() {
       await tester.pumpAndSettle();
     },
   );
+
+  testWidgets('missing managed cache path shows placeholder without decoding', (
+    tester,
+  ) async {
+    final missing = '${tempDir.path}/embedded-artwork:v4:${'a' * 32}';
+    await tester.pumpWidget(
+      MediaQuery(
+        data: const MediaQueryData(size: Size(800, 600), devicePixelRatio: 2.0),
+        child: Directionality(
+          textDirection: TextDirection.ltr,
+          child: SizedBox(
+            width: 120,
+            height: 80,
+            child: CachedImageWidget(imagePath: missing),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.byType(Image), findsNothing);
+    expect(find.byType(FlickArtworkPlaceholder), findsOneWidget);
+  });
+
+  testWidgets('network cover marker is not painted as a file path', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MediaQuery(
+        data: const MediaQueryData(size: Size(800, 600), devicePixelRatio: 2.0),
+        child: Directionality(
+          textDirection: TextDirection.ltr,
+          child: SizedBox(
+            width: 120,
+            height: 80,
+            child: CachedImageWidget(imagePath: 'subsonic-cover://server/123'),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.byType(Image), findsNothing);
+    expect(find.byType(FlickArtworkPlaceholder), findsOneWidget);
+  });
 }

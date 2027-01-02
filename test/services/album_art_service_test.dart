@@ -5,7 +5,9 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flick/data/entities/song_entity.dart';
 import 'package:flick/services/album_art_service.dart';
+import 'package:flick/services/artwork/artwork_cache_preferences.dart';
 import 'package:image/image.dart' as img;
+import 'package:shared_preferences/shared_preferences.dart';
 
 SongEntity _song(String path) => SongEntity()
   ..filePath = path
@@ -32,6 +34,13 @@ Uint8List _largeArtworkPng() {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    ArtworkCachePreferencesService.invalidateCache();
+  });
+
   group('isFolderCoverImageName', () {
     test('accepts the classic cover/folder names', () {
       expect(isFolderCoverImageName('cover.jpg'), isTrue);
@@ -112,7 +121,7 @@ void main() {
       final cachedPath = await AlbumArtService.instance
           .cacheArtworkBytesForTest(largePng);
 
-      expect(cachedPath, contains('embedded-artwork:v3:x:0:'));
+      expect(cachedPath, contains('embedded-artwork:v4:'));
       expect(await File(cachedPath).readAsBytes(), largePng);
     });
 
@@ -187,7 +196,7 @@ void main() {
         audioSourcePath: audio.path,
       );
       expect(first, isNotNull);
-      expect(first, contains('embedded-artwork:v3:f:'));
+      expect(first, contains('embedded-artwork:v4:'));
       expect(await File(first!).readAsBytes(), firstBytes);
 
       final secondBytes = Uint8List.fromList(
@@ -257,7 +266,10 @@ void main() {
           first,
         );
         expect(
-          AlbumArtService.instance.peekRecentlyResolvedPath(audio.path),
+          AlbumArtService.instance.peekRecentlyResolvedPath(
+            audio.path,
+            existingPath: first,
+          ),
           first,
         );
 
@@ -279,7 +291,10 @@ void main() {
 
         AlbumArtService.instance.invalidateRecentArtworkValidation(audio.path);
         expect(
-          AlbumArtService.instance.peekRecentlyResolvedPath(audio.path),
+          AlbumArtService.instance.peekRecentlyResolvedPath(
+            audio.path,
+            existingPath: first,
+          ),
           isNull,
         );
 
