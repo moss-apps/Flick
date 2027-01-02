@@ -12,11 +12,11 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use once_cell::sync::Lazy;
 
-use crate::api::audio_api::{
-    ensure_audio_engine, read_audio_engine, start_guarded_play, wait_for_native_completion,
-    with_audio_engine,
-};
 use crate::audio::commands::PlaybackState;
+use crate::audio::core::engine_access::{
+    ensure_audio_engine, read_audio_engine, wait_for_native_completion, with_audio_engine,
+};
+use crate::audio::core::usb_session::start_guarded_play;
 use crate::audio::decoder::plausible_sample_rate;
 use crate::audio::decoder_handle::DecoderHandle;
 use crate::audio::lab::{
