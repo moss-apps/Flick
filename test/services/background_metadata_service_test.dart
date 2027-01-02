@@ -28,7 +28,7 @@ class _FakeSongRepository implements SongRepository {
   }
 
   @override
-  Future<void> upsertSongs(List<SongEntity> songs) async {
+  Future<void> upsertScannedSongs(List<SongEntity> songs) async {
     upserted.add(List<SongEntity>.from(songs));
   }
 

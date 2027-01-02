@@ -1859,7 +1859,7 @@ fn reset_pcm_carrier_state() {
 /// AppLog sink even with Developer Mode off. Only called on state transitions.
 fn log_usb_event(message: String) {
     log_info!("{}", message);
-    crate::api::logging::forward_to_sink(message);
+    crate::audio::core::logging::forward_to_sink(message);
 }
 
 fn observe_dsd_payload_audit(ok: bool) {
@@ -2964,7 +2964,7 @@ pub(crate) fn negotiate_android_direct_output_sample_rate(
             return Ok(preferred_sample_rate);
         };
 
-        if let Some(ticket) = crate::api::audio_api::armed_usb_idle_resume() {
+        if let Some(ticket) = crate::audio::core::usb_session::armed_usb_idle_resume() {
             let idle = state
                 .idle_resume
                 .filter(|idle| {
@@ -5255,7 +5255,7 @@ fn create_android_usb_backend_inner(
     // App Router sessions never own an idle resume ticket.
     #[cfg(target_os = "android")]
     let idle_ticket = match &source {
-        AndroidUsbSource::Local(_) => crate::api::audio_api::armed_usb_idle_resume(),
+        AndroidUsbSource::Local(_) => crate::audio::core::usb_session::armed_usb_idle_resume(),
         AndroidUsbSource::AppRouter(_) => None,
     };
     #[cfg(not(target_os = "android"))]

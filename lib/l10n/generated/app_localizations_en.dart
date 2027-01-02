@@ -1140,6 +1140,46 @@ class AppLocalizationsEn extends AppLocalizations {
   String get artwork => 'Artwork';
 
   @override
+  String get artworkCacheLimit => 'Artwork Cache Limit';
+
+  @override
+  String artworkCacheLimit2(Object size) {
+    return 'Artwork cache limit: $size';
+  }
+
+  @override
+  String get artworkCacheLimitUnlimited => 'Artwork cache unlimited';
+
+  @override
+  String artworkCachePartialClear(int count) {
+    return 'Could not remove $count artwork files';
+  }
+
+  @override
+  String get artworkCacheSizeUnavailable => 'Size unavailable';
+
+  @override
+  String get artworkLoading => 'Artwork Loading';
+
+  @override
+  String get artworkLoadingFullLibrary => 'Full library';
+
+  @override
+  String get artworkLoadingFullLibrarySubtitle =>
+      'Preload all covers in the background within the cache limit';
+
+  @override
+  String get artworkLoadingSmart => 'Smart';
+
+  @override
+  String get artworkLoadingSmartSubtitle =>
+      'Load covers for visible and playing music only';
+
+  @override
+  String get clearCachedAlbumArtGeneric =>
+      'Cached album art will be removed. Songs and original artwork files are kept.';
+
+  @override
   String get artworkCacheCleared => 'Artwork cache cleared';
 
   @override
@@ -12545,4 +12585,27 @@ class AppLocalizationsEn extends AppLocalizations {
   String embeddedArtworkFor(String title) {
     return 'Embedded artwork in $title';
   }
+
+  @override
+  String get gridColumns => 'Grid columns';
+
+  @override
+  String get gridColumnsAutomaticHint => 'Fits the screen width';
+
+  @override
+  String albumGridColumnsValue(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count columns',
+      one: '1 column',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get songViewGrid => 'Song View: Grid';
+
+  @override
+  String get useTheGridSongsBrowser => 'Use the grid songs browser';
 }

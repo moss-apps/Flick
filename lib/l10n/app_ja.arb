@@ -301,7 +301,7 @@
   "@activeQueue": {
     "description": "lib/features/settings/screens/interface_settings_screen.dart:276"
   },
-  "adaptive": "最適化",
+  "adaptive": "適応型",
   "@adaptive": {
     "description": "lib/features/settings/screens/interface_settings_screen.dart:211"
   },
@@ -585,7 +585,7 @@
   "@albumArtists": {
     "description": "lib/features/search/models/search_category.dart:24"
   },
-  "albumArtwork": "ジャケットワーク",
+  "albumArtwork": "ジャケット",
   "@albumArtwork": {
     "description": "lib/features/settings/screens/library_settings_screen.dart:2190"
   },
@@ -894,6 +894,10 @@
   "@animations": {
     "description": "lib/features/settings/screens/interface_settings_screen.dart:87"
   },
+  "animationsAndHapticFeedback": "アニメーションと触覚フィードバック",
+  "@animationsAndHapticFeedback": {
+    "description": "lib/features/settings/screens/settings_screen.dart:187"
+  },
   "animationsAndHapticFeedbackToggles": "アニメーションとハプティックフィードバックのオン／オフ切り替え。",
   "@animationsAndHapticFeedbackToggles": {
     "description": "lib/features/manual/data/manual_data.dart"
@@ -930,7 +934,7 @@
   "@appleMusicLookupFailedCheckYour": {
     "description": "lib/features/albums/widgets/identify_album_sheet.dart:141"
   },
-  "appleMusicMotionArtOnAlbums": "アルバムの「Apple Music Motion Art」に加え、ヒーロー画像でのパン／ズーム、アンビエントグロー、スムーズなフェード効果",
+  "appleMusicMotionArtOnAlbums": "アニメーション付きカバーを再生し、静止画のアートワークに控えめなズームとグローを適用します",
   "@appleMusicMotionArtOnAlbums": {
     "description": "lib/features/settings/screens/ui_customization_settings_screen.dart:168"
   },
@@ -1051,6 +1055,60 @@
   "@artwork": {
     "description": "lib/features/recap/widgets/replay_card_options.dart:12"
   },
+  "artworkCacheLimit": "アートワークキャッシュの上限",
+  "@artworkCacheLimit": {
+    "description": "lib/features/settings/screens/library_settings_screen.dart"
+  },
+  "artworkCacheLimit2": "アートワークキャッシュの上限: {size}",
+  "@artworkCacheLimit2": {
+    "description": "lib/features/settings/screens/library_settings_screen.dart",
+    "placeholders": {
+      "size": {
+        "type": "Object"
+      }
+    }
+  },
+  "artworkCacheLimitUnlimited": "アートワークキャッシュ無制限",
+  "@artworkCacheLimitUnlimited": {
+    "description": "lib/features/settings/screens/library_settings_screen.dart"
+  },
+  "artworkCachePartialClear": "{count} 件のアートワークファイルを削除できませんでした",
+  "@artworkCachePartialClear": {
+    "description": "lib/features/settings/screens/library_settings_screen.dart",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "artworkCacheSizeUnavailable": "サイズを取得できません",
+  "@artworkCacheSizeUnavailable": {
+    "description": "lib/features/settings/screens/library_settings_screen.dart"
+  },
+  "artworkLoading": "アートワークの読み込み",
+  "@artworkLoading": {
+    "description": "lib/features/settings/screens/library_settings_screen.dart"
+  },
+  "artworkLoadingFullLibrary": "ライブラリ全体",
+  "@artworkLoadingFullLibrary": {
+    "description": "lib/features/settings/screens/library_settings_screen.dart"
+  },
+  "artworkLoadingFullLibrarySubtitle": "キャッシュ上限内でバックグラウンドで全カバーを先読みする",
+  "@artworkLoadingFullLibrarySubtitle": {
+    "description": "lib/features/settings/screens/library_settings_screen.dart"
+  },
+  "artworkLoadingSmart": "スマート",
+  "@artworkLoadingSmart": {
+    "description": "lib/features/settings/screens/library_settings_screen.dart"
+  },
+  "artworkLoadingSmartSubtitle": "表示中および再生中の音楽のカバーのみ読み込む",
+  "@artworkLoadingSmartSubtitle": {
+    "description": "lib/features/settings/screens/library_settings_screen.dart"
+  },
+  "clearCachedAlbumArtGeneric": "キャッシュされたアルバムアートを削除します。曲と元のアートワークファイルは保持されます。",
+  "@clearCachedAlbumArtGeneric": {
+    "description": "lib/features/settings/screens/library_settings_screen.dart"
+  },
   "artworkCacheCleared": "アートワークのキャッシュがクリアされました",
   "@artworkCacheCleared": {
     "description": "lib/features/settings/screens/library_settings_screen.dart:286"
@@ -1104,7 +1162,7 @@
   "@asmrDreams": {
     "description": "lib/models/song.dart:367"
   },
-  "atKhzBit": " {arg1}kHz / {arg2}Bit",
+  "atKhzBit": " {arg1}kHz/{arg2}ビット",
   "@atKhzBit": {
     "description": "lib/widgets/uac2/uac2_connection_manager.dart:88",
     "placeholders": {
@@ -1145,10 +1203,20 @@
   "audioProcessingBypassed": "対応する処理をバイパス済み",
   "audioProcessingResampling": "リサンプリング中",
   "audioProcessingDsdToPcm": "DSD を PCM に変換済み",
+  "audioProcessingVolumeOnly": "音量のみ",
+  "audioProcessingDspActive": "DSP 有効",
   "audioProcessingFallback": "フォールバック経路が有効",
+  "audioPathChecksBitPerfectOff": "Bit Perfect オフ",
+  "passthroughDisabledBySelectedMode": "選択したモードでは無効",
+  "audioPathExplanationVolumeOnly": "ダイレクト USB で音量のみモードが選択されています。DSP はバイパスされますが、Bit Perfect は意図的に無効です。",
+  "audioPathExplanationDspActive": "ダイレクト USB で DSP 処理が有効なため、Bit Perfect は利用できません。",
   "audioProcessingNotReported": "この経路では未報告",
   "pcmConversion": "PCM 変換",
   "audioPathChecksIncomplete": "再生チェックは未完了です",
+  "dsdFallbackDopVerificationFailed": "このルートでは DoP を検証できなかったため、DSD は PCM 変換で継続します",
+  "dsdFallbackDopUnavailable": "このルートでは DoP を利用できないため、DSD は PCM に変換されます",
+  "dsdFallbackNativeUnavailable": "このルートではネイティブ DSD を利用できないため、次に利用可能なモードを使用します",
+  "dsdFallbackMultichannelFolddown": "マルチチャンネル DSD はステレオ PCM に折りたたまれます",
   "audioPathExplanationDirectUsbPassed": "ダイレクト USB 再生がアクティブです。合格したチェックは設定、フォーマット / クロックロック、ペイロードの健全性、伝送の連続性を対象としており、ソースから有線出力までのバイト一致を証明するものではありません。",
   "audioPathExplanationDirectUsbIncomplete": "ダイレクト USB が選択されていますが、すべての再生チェックには合格していません。以下に観測された内容を示します。",
   "audioPathExplanationResampling": "このルートではトラックがリサンプリングされています。リサンプリングは意図的な場合がありますが、このストリームはビットパーフェクトではありません。",
@@ -1204,7 +1272,7 @@
   "@autoFill": {
     "description": "lib/features/player/screens/lyrics_sync_screen.dart:1689"
   },
-  "autoFocusSearch": "自動でキーボードを開く",
+  "autoFocusSearch": "検索時に自動フォーカス",
   "@autoFocusSearch": {
     "description": "lib/features/settings/screens/interface_settings_screen.dart:137"
   },
@@ -1504,7 +1572,7 @@
   "@bigEndianSubslotLsbFirstBit": {
     "description": "lib/features/settings/screens/uac2_preferences_screen.dart:1842"
   },
-  "bit": "{depth} Bit",
+  "bit": "{depth}ビット",
   "@bit": {
     "description": "lib/features/settings/screens/uac2_preferences_screen.dart:1361",
     "placeholders": {
@@ -1513,15 +1581,15 @@
       }
     }
   },
-  "bitDepth": "ビット",
+  "bitDepth": "ビット深度",
   "@bitDepth": {
     "description": "lib/features/player/widgets/bit_perfect_indicator.dart:612"
   },
-  "bitDepth2": "ビット",
+  "bitDepth2": "ビット深度",
   "@bitDepth2": {
     "description": "lib/features/settings/screens/uac2_preferences_screen.dart:1350"
   },
-  "bitDepths": "ビット",
+  "bitDepths": "ビット深度",
   "@bitDepths": {
     "description": "lib/features/settings/screens/uac2_settings_screen.dart:569"
   },
@@ -1620,9 +1688,6 @@
     }
   },
   "bitPerfectVerified": "ビットパーフェクトであることが検証済み",
-  "@bitPerfectVerified": {
-    "description": "lib/features/player/widgets/bit_perfect_indicator.dart:490"
-  },
   "verificationStage": "検証ステージ",
   "evidenceScope": "根拠の範囲",
   "configurationPlusHealth": "設定 + 信号の健全性",
@@ -1635,6 +1700,9 @@
   "verificationStageFormatClockLocked": "フォーマットとクロックがロック済み",
   "verificationStagePayloadHealthy": "ペイロード正常",
   "verificationStageTransportContinuous": "伝送継続中",
+  "@bitPerfectVerified": {
+    "description": "lib/features/player/widgets/bit_perfect_indicator.dart:490"
+  },
   "bitSubslotsLlRrPer": "16ビットサブスロット：1フレームあたりLL|RR",
   "@bitSubslotsLlRrPer": {
     "description": "lib/features/settings/screens/uac2_preferences_screen.dart:1768"
@@ -1671,7 +1739,7 @@
   "@boldSaturatedColorsFromAlbumArt": {
     "description": "lib/models/album_color_mode.dart:39"
   },
-  "boostBeyond100UpTo200": "音量の上限を200%に引き上げます。",
+  "boostBeyond100UpTo200": "100%を超えるブースト（最大200%）",
   "@boostBeyond100UpTo200": {
     "description": "lib/features/settings/screens/audio_settings_screen.dart:121"
   },
@@ -1719,6 +1787,14 @@
   "@browseMore": {
     "description": "lib/features/menu/screens/menu_screen.dart:1033"
   },
+  "browseTheFullControlsGuide": "コントロールガイドの全文を閲覧する",
+  "@browseTheFullControlsGuide": {
+    "description": "lib/features/settings/screens/settings_screen.dart:238"
+  },
+  "browseYourArtistLibrary": "アーティストライブラリを閲覧する",
+  "@browseYourArtistLibrary": {
+    "description": "lib/features/menu/screens/menu_screen.dart:1438"
+  },
   "browseYourArtistsExploreTheirDiscographies": "お気に入りのアーティストを閲覧し、ディスコグラフィーをチェックして、楽曲を再生しましょう。",
   "@browseYourArtistsExploreTheirDiscographies": {
     "description": "lib/features/artists/screens/artists_screen.dart:378"
@@ -1743,7 +1819,7 @@
       }
     }
   },
-  "buildFlavor": "チャネル",
+  "buildFlavor": "ビルド種別",
   "@buildFlavor": {
     "description": "lib/features/settings/screens/app_info_settings_screen.dart:655"
   },
@@ -1845,7 +1921,7 @@
   "@cancel": {
     "description": "lib/features/player/widgets/online_lyrics_search_sheet.dart:1150"
   },
-  "capAt60hzBalancedSmoothnessAnd": "スムーズさと消費電力のバランスをとる",
+  "capAt60hzBalancedSmoothnessAnd": "60Hzに制限 — 滑らかさと消費電力のバランス",
   "@capAt60hzBalancedSmoothnessAnd": {
     "description": "lib/features/settings/screens/interface_settings_screen.dart:224"
   },
@@ -1996,7 +2072,7 @@
       }
     }
   },
-  "checkAgain": "アップデートを再確認する",
+  "checkAgain": "再確認",
   "@checkAgain": {
     "description": "lib/features/settings/screens/app_info_settings_screen.dart:609"
   },
@@ -2237,7 +2313,7 @@
   "@connectASubsonicJellyfinWebdavUpnp": {
     "description": "lib/features/settings/screens/network_sources_screen.dart:199"
   },
-  "connectAUsbDacOrAudio": "USB DAC または オーディオデバイスを接続してください",
+  "connectAUsbDacOrAudio": "USB DAC またはオーディオインターフェースを接続する",
   "@connectAUsbDacOrAudio": {
     "description": "lib/features/settings/screens/uac2_settings_screen.dart:296"
   },
@@ -3096,6 +3172,10 @@
   "@create": {
     "description": "lib/features/playlists/screens/playlists_screen.dart:403"
   },
+  "createACollection": "コレクションを作成する",
+  "@createACollection": {
+    "description": "lib/features/menu/screens/menu_screen.dart:1448"
+  },
   "createACustomPreset": "カスタムプリセットを作成する",
   "@createACustomPreset": {
     "description": "lib/features/settings/screens/equalizer_screen.dart:738"
@@ -3280,7 +3360,7 @@
   "@custom": {
     "description": "lib/features/settings/screens/equalizer_screen.dart:782"
   },
-  "customFormat": "カスタム",
+  "customFormat": "カスタムフォーマット",
   "@customFormat": {
     "description": "lib/features/settings/screens/uac2_preferences_screen.dart:266"
   },
@@ -3303,6 +3383,10 @@
   "customizeBottomBar": "ボトムバーのカスタマイズ",
   "@customizeBottomBar": {
     "description": "lib/widgets/navigation/flick_nav_bar.dart:463"
+  },
+  "customizeHomeScreenWidgets": "ホーム画面のウィジェットをカスタマイズする",
+  "@customizeHomeScreenWidgets": {
+    "description": "lib/features/settings/screens/settings_screen.dart:223"
   },
   "customizeOrbital": "Orbitalをカスタマイズする",
   "@customizeOrbital": {
@@ -3747,6 +3831,10 @@
   "@disconnect": {
     "description": "lib/features/settings/widgets/lastfm_settings_tile.dart:253"
   },
+  "disconnectBehaviorAndCodecInfo": "切断時の動作とコーデック情報",
+  "@disconnectBehaviorAndCodecInfo": {
+    "description": "lib/features/settings/screens/settings_screen.dart:148"
+  },
   "disconnectFrom": "{arg1} との接続を切断する",
   "@disconnectFrom": {
     "description": "lib/features/settings/screens/casting_settings_screen.dart:113",
@@ -3795,6 +3883,10 @@
   "dlnaUpnp": "DLNA / UPnP",
   "@dlnaUpnp": {
     "description": "lib/features/settings/screens/casting_settings_screen.dart:45"
+  },
+  "dlnaUpnpAndChromecastReceivers": "DLNA、UPnP、Chromecast対応レシーバー",
+  "@dlnaUpnpAndChromecastReceivers": {
+    "description": "lib/features/settings/screens/settings_screen.dart:160"
   },
   "donTShowAgainToday": "今日はもう表示しない",
   "@donTShowAgainToday": {
@@ -3992,7 +4084,7 @@
   "@emptyLine": {
     "description": "lib/features/player/screens/lyrics_sync_screen.dart:1143"
   },
-  "emptyTheLibraryFilesOnDisk": "ライブラリを空にします。ファイルは保持されます。",
+  "emptyTheLibraryFilesOnDisk": "ライブラリを空にします。ディスク上のファイルは保持されます。",
   "@emptyTheLibraryFilesOnDisk": {
     "description": "lib/features/settings/screens/library_settings_screen.dart:2184"
   },
@@ -4004,7 +4096,7 @@
   "@enable432HzTuning": {
     "description": "lib/features/settings/screens/uac2_preferences_screen.dart:1584"
   },
-  "enableAnimatedTransitionsAndEffects": "アニメーションを有効にする",
+  "enableAnimatedTransitionsAndEffects": "アニメーションのトランジションとエフェクトを有効にする",
   "@enableAnimatedTransitionsAndEffects": {
     "description": "lib/features/settings/screens/interface_settings_screen.dart:88"
   },
@@ -4587,7 +4679,7 @@
   "@filter": {
     "description": "lib/features/settings/screens/equalizer_screen.dart:3602"
   },
-  "filterByFormat": "形式",
+  "filterByFormat": "形式で絞り込む",
   "@filterByFormat": {
     "description": "lib/features/songs/screens/songs_screen.dart:2894"
   },
@@ -4607,7 +4699,7 @@
   "@findAndCleanUpDuplicateSongs": {
     "description": "lib/features/settings/screens/duplicate_cleaner_screen.dart:395"
   },
-  "findAndRemoveDuplicateSongs": "重複している曲を削除する",
+  "findAndRemoveDuplicateSongs": "重複している曲を見つけて削除する",
   "@findAndRemoveDuplicateSongs": {
     "description": "lib/features/settings/screens/library_settings_screen.dart:2148"
   },
@@ -4701,7 +4793,7 @@
   "@flickPlayerDoesNotCollectStore": {
     "description": "lib/features/settings/screens/privacy_policy_screen.dart:36"
   },
-  "flickPreview": "『Flick』予告編",
+  "flickPreview": "Flick プレビュー",
   "@flickPreview": {
     "description": "lib/features/player/widgets/player_layout_sheet.dart:930"
   },
@@ -4790,6 +4882,10 @@
       }
     }
   },
+  "foldersScanningAndDuplicates": "フォルダ、スキャン、および重複ファイル",
+  "@foldersScanningAndDuplicates": {
+    "description": "lib/features/settings/screens/settings_screen.dart:84"
+  },
   "foldersShownPerPage": "1ページあたりのフォルダ表示数",
   "@foldersShownPerPage": {
     "description": "lib/features/folders/screens/folders_screen.dart:2267"
@@ -4826,7 +4922,7 @@
   "@formatControlsAreDisabledTheEngine": {
     "description": "lib/features/settings/screens/uac2_preferences_screen.dart:218"
   },
-  "formatStrategy": "フォーマット",
+  "formatStrategy": "フォーマット方式",
   "@formatStrategy": {
     "description": "lib/features/settings/screens/uac2_preferences_screen.dart:233"
   },
@@ -4845,6 +4941,15 @@
   "foundOnline": "ネットで「{arg1}」を見つけました。",
   "@foundOnline": {
     "description": "lib/features/settings/screens/widgets/autoeq_search_sheet.dart:121",
+    "placeholders": {
+      "arg1": {
+        "type": "Object"
+      }
+    }
+  },
+  "foundOnlineVariants": "Found {arg1} online presets. Pick a variant.",
+  "@foundOnlineVariants": {
+    "description": "Inline feedback when AutoEq online lookup returns multiple preset variants.",
     "placeholders": {
       "arg1": {
         "type": "Object"
@@ -4956,6 +5061,10 @@
   "gaplessPlayback": "ギャップレス再生",
   "@gaplessPlayback": {
     "description": "lib/features/settings/screens/playback_display_settings_screen.dart:272"
+  },
+  "gaplessViewModeAndAppearance": "ギャップレス、表示モード、および外観",
+  "@gaplessViewModeAndAppearance": {
+    "description": "lib/features/settings/screens/settings_screen.dart:104"
   },
   "gb": "{arg1} GB",
   "@gb": {
@@ -5079,7 +5188,7 @@
       }
     }
   },
-  "hapticFeedback": "フィードバック",
+  "hapticFeedback": "ハプティックフィードバック",
   "@hapticFeedback": {
     "description": "lib/features/settings/screens/interface_settings_screen.dart:100"
   },
@@ -5548,7 +5657,7 @@
   "@justNow": {
     "description": "lib/features/recently_added/screens/recently_added_screen.dart:491"
   },
-  "karaokeEffect": "カラオケモード",
+  "karaokeEffect": "カラオケ効果",
   "@karaokeEffect": {
     "description": "lib/features/settings/screens/lyrics_settings_screen.dart:43"
   },
@@ -5593,9 +5702,13 @@
   "@keepPlayingOnQuit": {
     "description": "lib/features/settings/screens/playback_display_settings_screen.dart:35"
   },
-  "keepRelativeLevelsInsideEachAlbum": "アルバム単位で音量をノーマライズする",
+  "keepRelativeLevelsInsideEachAlbum": "各アルバム内の相対的な音量を維持する",
   "@keepRelativeLevelsInsideEachAlbum": {
     "description": "lib/features/settings/screens/audio_settings_screen.dart:206"
+  },
+  "keepTheSessionMovingOrHead": "セッションをスムーズに進めるか、すぐにプレーヤーの画面に戻ってください。",
+  "@keepTheSessionMovingOrHead": {
+    "description": "lib/features/menu/screens/menu_screen.dart:1313"
   },
   "keepYourReplay": "リプレイは手元に残しておいてください。",
   "@keepYourReplay": {
@@ -5790,6 +5903,10 @@
   "@lastFmConnected2": {
     "description": "lib/features/settings/widgets/lastfm_settings_tile.dart:97"
   },
+  "lastFmListenbrainzScrobbling": "Last.fm および ListenBrainz のスクロブ機能",
+  "@lastFmListenbrainzScrobbling": {
+    "description": "lib/features/settings/screens/settings_screen.dart:211"
+  },
   "lastFmScrobbling": "Last.fmのスクロブ機能",
   "@lastFmScrobbling": {
     "description": "lib/features/settings/screens/privacy_policy_screen.dart:59"
@@ -5825,6 +5942,10 @@
   "layoutMode": "レイアウトモード",
   "@layoutMode": {
     "description": "lib/features/settings/screens/player_layout_settings_screen.dart:98"
+  },
+  "layoutModeSizingAndQuickActions": "レイアウトモード、サイズ調整、クイックアクション",
+  "@layoutModeSizingAndQuickActions": {
+    "description": "lib/features/settings/screens/settings_screen.dart:126"
   },
   "layoutPreviewSongTitle": "Midnight City",
   "@layoutPreviewSongTitle": {
@@ -5955,6 +6076,10 @@
         "type": "Object"
       }
     }
+  },
+  "likedSongsLiveHere": "ライブで気に入った曲はここにあります",
+  "@likedSongsLiveHere": {
+    "description": "lib/features/menu/screens/menu_screen.dart:1410"
   },
   "likesAndReplaysBlendedTogether": "「いいね」と「再生」が融合した",
   "@likesAndReplaysBlendedTogether": {
@@ -6340,6 +6465,10 @@
   "@showRomanizationUnderKoreanAnd": {
     "description": "lib/features/settings/screens/lyrics_settings_screen.dart"
   },
+  "lyricsSavingBehavior": "歌詞の保存に関する動作",
+  "@lyricsSavingBehavior": {
+    "description": "lib/features/settings/screens/settings_screen.dart:172"
+  },
   "lyricsSyncHelp": "歌詞同期のヘルプ",
   "@lyricsSyncHelp": {
     "description": "lib/features/player/screens/lyrics_sync_screen.dart:647"
@@ -6379,7 +6508,7 @@
       }
     }
   },
-  "madeForYou": "Made for you",
+  "madeForYou": "あなたへのおすすめ",
   "@madeForYou": {
     "description": "lib/features/menu/screens/menu_screen.dart:844"
   },
@@ -6495,6 +6624,7 @@
   "recognizeMultipleArtists": "複数のアーティストを認識",
   "recognizeMultipleArtistsSubtitle": "コラボレーションをクレジットされた各アーティストの下にグループ化します。ファイルとタグは変更されません。",
   "artistSeparators": "アーティスト区切り文字",
+  "artistSeparatorsSubtitle": "1 つのクレジットを複数のアーティストに分割する区切り文字を選択します。",
   "separatorSemicolon": "セミコロン（;）",
   "separatorComma": "カンマ（,）",
   "separatorFeaturing": "Featuring（feat. / ft.）",
@@ -6506,13 +6636,14 @@
   "addCustomSeparator": "カスタム区切り文字を追加",
   "customSeparatorHint": "区切り文字を入力",
   "noCustomSeparators": "カスタム区切り文字はありません",
-  "artistNameExceptions": "アーティストの例外",
-  "artistNameExceptionsSubtitle": "区切り文字を含んでいても 1 つの名前として扱うアーティスト",
-  "addArtistNameException": "アーティストを追加",
+  "artistNameExceptions": "アーティスト名の例外",
+  "artistNameExceptionsSubtitle": "区切り文字を含んでいても 1 つの名前として扱うアーティスト名。",
+  "addArtistNameException": "アーティスト名を追加",
   "artistNameExceptionHint": "例：Tyler, The Creator",
   "noArtistNameExceptions": "例外はありません",
   "multiArtistLibraryOnly": "これらの設定は Flick がライブラリをグループ化する方法だけを変更します。オーディオファイルは変更されません。",
   "resetMultiArtistSettings": "デフォルトにリセット",
+  "resetMultiArtistSettingsSubtitle": "セミコロンによるグループ化を復元し、カスタム区切り文字と例外をクリアします。",
   "resetMultiArtistSettingsMessage": "これはアーティストのグループ化設定だけをリセットします。ライブラリとオーディオファイルは変更されません。",
   "metropolitan": "メトロポリタン",
   "@metropolitan": {
@@ -6933,7 +7064,7 @@
   "@network": {
     "description": "lib/models/playback_context.dart:16"
   },
-  "networkSources": "ネットワークからストリーミング",
+  "networkSources": "ネットワークソース",
   "@networkSources": {
     "description": "lib/features/settings/screens/network_sources_screen.dart:136"
   },
@@ -6992,6 +7123,10 @@
   "no": "いいえ",
   "@no": {
     "description": "lib/features/settings/screens/logs_screen.dart:220"
+  },
+  "noAchievementsYetKeepListening": "まだ実績はありません — 引き続き聴き続けてください",
+  "@noAchievementsYetKeepListening": {
+    "description": "lib/features/settings/screens/settings_screen.dart:254"
   },
   "noAlbumDataYet": "アルバム情報はまだありません",
   "@noAlbumDataYet": {
@@ -7225,7 +7360,7 @@
   "@none": {
     "description": "lib/features/settings/screens/equalizer_screen.dart:3769"
   },
-  "normalizeEachTrackToMatchLoudness": "各曲の音量をノーマライズする",
+  "normalizeEachTrackToMatchLoudness": "各トラックのラウドネスが一致するようにノーマライズする",
   "@normalizeEachTrackToMatchLoudness": {
     "description": "lib/features/settings/screens/audio_settings_screen.dart:198"
   },
@@ -8321,7 +8456,7 @@
   "@refreshAppleMusic": {
     "description": "lib/features/albums/screens/album_detail_screen.dart:365"
   },
-  "refreshDevices": "更新",
+  "refreshDevices": "デバイスを更新",
   "@refreshDevices": {
     "description": "lib/features/settings/screens/uac2_settings_screen.dart:443"
   },
@@ -8706,7 +8841,7 @@
   "@playerLayoutsReset": {
     "description": "lib/features/settings/screens/player_layout_settings_screen.dart"
   },
-  "resolution": "詳細",
+  "resolution": "解像度",
   "@resolution": {
     "description": "lib/features/player/widgets/bit_perfect_indicator.dart:560"
   },
@@ -9216,6 +9351,10 @@
   "@searchOnline2": {
     "description": "lib/features/settings/screens/widgets/autoeq_search_sheet.dart:414"
   },
+  "searchOnlineCreateYourOwnSynced": "オンラインで検索したり、独自の同期歌詞を作成したり、既存のファイルをインポートしたりできます。",
+  "@searchOnlineCreateYourOwnSynced": {
+    "description": "lib/features/player/widgets/inline_lyrics_panel.dart:424"
+  },
   "searchOnlineLyrics": "オンラインで歌詞を検索",
   "@searchOnlineLyrics": {
     "description": "lib/features/player/widgets/online_lyrics_search_sheet.dart:277"
@@ -9575,6 +9714,10 @@
   "showMoreArtByFadingOnly": "ヘッダーの下部のみをフェードさせ、本文の内容を下にずらすことで、より多くの作品を表示する",
   "@showMoreArtByFadingOnly": {
     "description": "lib/features/settings/screens/ui_customization_settings_screen.dart:181"
+  },
+  "showOrHideHomeScreenSections": "ホーム画面のセクションを表示または非表示にする",
+  "@showOrHideHomeScreenSections": {
+    "description": "lib/features/settings/screens/settings_screen.dart:199"
   },
   "showOrbitPath": "軌道経路を表示",
   "@showOrbitPath": {
@@ -10533,6 +10676,10 @@
   "@streaming": {
     "description": "lib/features/settings/screens/uac2_settings_screen.dart:907"
   },
+  "streamingFromQueue": "キューからのストリーミング",
+  "@streamingFromQueue": {
+    "description": "lib/features/menu/screens/menu_screen.dart:1359"
+  },
   "stretchNonSquareArt": "伸縮性のある非正方形のアート作品",
   "@stretchNonSquareArt": {
     "description": "lib/features/settings/screens/library_settings_screen.dart:2195"
@@ -10561,6 +10708,10 @@
   "subsonic": "亜音速",
   "@subsonic": {
     "description": "lib/features/settings/screens/network_server_edit_screen.dart:57"
+  },
+  "subsonicServersSyncAndStreaming": "Subsonicサーバー、同期、およびストリーミング",
+  "@subsonicServersSyncAndStreaming": {
+    "description": "lib/features/settings/screens/settings_screen.dart:94"
   },
   "subtle": "繊細な",
   "@subtle": {
@@ -10726,6 +10877,10 @@
   "@tapAllOrEnableAChip": {
     "description": "lib/features/search/screens/search_screen.dart:324"
   },
+  "tapChipsToFilterCategories": "チップをタップしてカテゴリを絞り込む",
+  "@tapChipsToFilterCategories": {
+    "description": "lib/features/search/screens/search_screen.dart:258"
+  },
   "tapEditTextTopRight": "1. 「テキストを編集」（右上）をタップし、歌詞を貼り付けます。1行につき1行ずつ入力してください。\n2. 曲を再生します。\n3. 「行」リストから現在の行を選択します。\n4. その行が聞こえたら、「スタンプ＆次へ」をタップします。\n5. 完了したら保存します。",
   "@tapEditTextTopRight": {
     "description": "lib/features/player/screens/lyrics_sync_screen.dart:661"
@@ -10801,7 +10956,7 @@
   "@theAppDoesNotKnowinglyCollect": {
     "description": "lib/features/settings/screens/privacy_policy_screen.dart:81"
   },
-  "theAppQueriesPublicApisMusicbrainz": "このアプリは、ジャケット、メタデータ、歌詞を取得するために、公開API（MusicBrainz/Cover Art Archive、iTunes/Apple Music、Deezer、およびLRCLib）にアクセスします。検索にはローカルの音楽メタデータが使用され、ダウンロードされたコンテンツはローカルにキャッシュされます。",
+  "theAppQueriesPublicApisMusicbrainz": "このアプリは、ジャケット、メタデータ、歌詞を取得するために、公開API（MusicBrainz/Cover Art Archive、iTunes/Apple Music、Deezer、LRCLib、lyrics.ovh、Better Lyrics）にアクセスします。検索にはローカルの音楽メタデータが使用され、ダウンロードされたコンテンツはローカルにキャッシュされます。",
   "@theAppQueriesPublicApisMusicbrainz": {
     "description": "lib/features/settings/screens/privacy_policy_screen.dart:66"
   },
@@ -11226,6 +11381,10 @@
   "@u8ByteInterleavedRecommendedDefault": {
     "description": "lib/features/settings/screens/uac2_preferences_screen.dart:1758"
   },
+  "uac2AndEqualizer": "UAC2とイコライザー",
+  "@uac2AndEqualizer": {
+    "description": "lib/features/settings/screens/settings_screen.dart:138"
+  },
   "uac2IsNotAvailableOnThis": "このプラットフォームでは UAC2 を利用できません",
   "@uac2IsNotAvailableOnThis": {
     "description": "lib/features/settings/screens/uac2_settings_screen.dart:189"
@@ -11376,11 +11535,11 @@
   "@unsavedChanges": {
     "description": "lib/features/player/screens/lyrics_sync_screen.dart:586"
   },
-  "upNext": "次",
+  "upNext": "次の曲",
   "@upNext": {
     "description": "lib/features/queue/screens/queue_screen.dart:141"
   },
-  "upcomingSong": "{count} 曲",
+  "upcomingSong": "再生予定の {count} 曲",
   "@upcomingSong": {
     "description": "lib/features/queue/screens/queue_screen.dart:419",
     "placeholders": {
@@ -11488,6 +11647,10 @@
   "@updates": {
     "description": "lib/features/settings/screens/app_info_settings_screen.dart:602"
   },
+  "updatesAboutAndSupport": "最新情報、サイトについて、サポート",
+  "@updatesAboutAndSupport": {
+    "description": "lib/features/settings/screens/settings_screen.dart:267"
+  },
   "upload": "アップロード",
   "@upload": {
     "description": "lib/features/settings/screens/logs_screen.dart:132"
@@ -11549,6 +11712,23 @@
   "usbAudioUac2": "USBオーディオ (UAC2)",
   "@usbAudioUac2": {
     "description": "lib/features/settings/screens/audio_settings_screen.dart:49"
+  },
+  "usbBufferDelay": "USBバッファ遅延",
+  "@usbBufferDelay": {
+    "description": "lib/features/player/widgets/bit_perfect_indicator.dart"
+  },
+  "usbBufferDelayEstimate": "≈ {ms} ms",
+  "@usbBufferDelayEstimate": {
+    "description": "lib/features/player/widgets/bit_perfect_indicator.dart",
+    "placeholders": {
+      "ms": {
+        "type": "int"
+      }
+    }
+  },
+  "usbBufferDelayNote": "Flick の USB バッファにキューイングされた音声の推定値です。Android の処理、USB 転送、DAC の遅延は含みません。",
+  "@usbBufferDelayNote": {
+    "description": "lib/features/player/widgets/bit_perfect_indicator.dart"
   },
   "usbDacAutoBitPerfectOffers": "USB DACの「オート・ビットパーフェクト」機能にはリセット機能があります。",
   "@usbDacAutoBitPerfectOffers": {
@@ -11630,7 +11810,7 @@
   "@useTheDefaultMonochromeTheme": {
     "description": "lib/models/album_color_mode.dart:33"
   },
-  "useTheHighestFixedOutputRate": "DAC の最大性能を使用する",
+  "useTheHighestFixedOutputRate": "利用可能な最も高い固定出力レートとビット深度を使用する",
   "@useTheHighestFixedOutputRate": {
     "description": "lib/features/settings/screens/uac2_preferences_screen.dart:1241"
   },
@@ -12035,6 +12215,10 @@
       }
     }
   },
+  "wrapAroundAndQueueBehavior": "ラップアラウンドとキューの挙動",
+  "@wrapAroundAndQueueBehavior": {
+    "description": "lib/features/settings/screens/settings_screen.dart:116"
+  },
   "wrapAroundQueue": "ラップアラウンド・キュー",
   "@wrapAroundQueue": {
     "description": "lib/features/settings/screens/queue_settings_screen.dart:48"
@@ -12143,6 +12327,10 @@
   "@yourHeaviestRotationRightNow": {
     "description": "lib/features/menu/screens/menu_screen.dart:1749"
   },
+  "yourLatestLibraryScans": "最新のライブラリのスキャン結果",
+  "@yourLatestLibraryScans": {
+    "description": "lib/features/menu/screens/menu_screen.dart:1429"
+  },
   "yourLibrary": "ライブラリ",
   "@yourLibrary": {
     "description": "lib/features/songs/screens/songs_screen.dart:1883"
@@ -12206,6 +12394,10 @@
   "yourScrobblingHistoryWillRemainOn": "スロボリングの履歴はLast.fmに残りますが、Flickからのスロボリング送信は停止されます。",
   "@yourScrobblingHistoryWillRemainOn": {
     "description": "lib/features/settings/widgets/lastfm_settings_tile.dart:198"
+  },
+  "yourSessionHistory": "セッション履歴",
+  "@yourSessionHistory": {
+    "description": "lib/features/menu/screens/menu_screen.dart:1420"
   },
   "yourWeeklyRecapAppearsOnceYou": "今週の再生を開始すると、週間まとめが表示されます。",
   "@yourWeeklyRecapAppearsOnceYou": {
@@ -12695,7 +12887,7 @@
   "@showOutlineBorders": {
     "description": "lib/features/settings/screens/interface_settings_screen.dart"
   },
-  "showOutlineBordersDescription": "枠線を表示する",
+  "showOutlineBordersDescription": "カード、バー、コントロールの周囲に枠線を引く",
   "@showOutlineBordersDescription": {
     "description": "lib/features/settings/screens/interface_settings_screen.dart"
   },
@@ -12917,6 +13109,7 @@
   "smoothWordByWord": "スムーズな単語ごと表示",
   "smoothWordByWordDescription": "歌われるにつれて、単語ごとに滑らかにハイライトされます。",
   "flickInsights": "Flick インサイト",
+  "flickInsightsSubtitle": "分かりやすいオーディオ解説をオフラインで利用できます。",
   "insightsIntro": "よくあるオーディオの疑問を、根拠に基づいて短く解説します。ここにある内容はすべてオフラインで動作し、スコアも中断もありません。自分の耳で判断するためのヒントとしてお使いください。",
   "insightShortAnswer": "短い答え",
   "insightHowItWorks": "仕組み",
@@ -12973,6 +13166,7 @@
   "insightLoudnessPractice": "フォーマット、デバイス、EQ 設定を比較する前に、耳やメーターで音量を揃え、素早く切り替えてください。日常の試聴で役立つならリプレイゲインや音量正規化を使って構いませんが、それがオーディオ経路の処理状態ではなくゲインを変えるものであることを知っておいてください。全体の音量は快適に保ちましょう。",
   "insightLoudnessEvidence": "音量測定と正規化は ITU-R BS.1770 と EBU R128 で標準化されており、知覚音量と番組音量の測り方を定義しています。試聴研究はレベル差が好みを偏らせることを一貫して示しており、レベルの揃ったブラインド比較がオーディオ評価の標準的な手法です。",
   "listeningLab": "リスニングラボ",
+  "labSubtitle": "デバイス内の音楽を使った制御された試聴実験を行い、公平な解説を読めます。",
   "labIntro": "ライブラリから曲を選び、制御された違いを聞き分けてみましょう。Flick は 2 つのバージョンを同じ出力レートで準備し、同じサンプル位置で切り替えるため、比較の公平性を保ちます。",
   "labFileA": "バージョン A",
   "labFileB": "バージョン B",
@@ -13172,10 +13366,10 @@
   "batterySaverSystemOff": "Android のバッテリーセーバーはオフです",
   "batterySaverFollowSystem": "システム設定に従う",
   "batterySaverFollowSystemDescription": "Android のバッテリーセーバーがオンになったら自動的にオンにします",
-  "batterySaverAlwaysOn": "オン",
+  "batterySaverAlwaysOn": "常にオン",
   "batterySaverAlwaysOnDescription": "Flick を開いている間はエフェクトを減らします",
   "batterySaverOff": "オフ",
-  "batterySaverOffDescription": "すべての視覚効果をオンします",
+  "batterySaverOffDescription": "すべての視覚効果とアニメーションを有効にします",
   "visualizerDisabledByBatterySaver": "バッテリーセーバーが有効な間、オーディオビジュアライザーはオフです。",
   "japaneseDraftDescription": "日本語。翻訳草案はネイティブスピーカーによる校閲待ちです。",
   "@japaneseDraftDescription": {
@@ -13408,6 +13602,7 @@
   },
   "restoreFolderAccess": "フォルダへのアクセスを復元",
   "scanMetadataProgress": "メタデータ {processed}/{total} ファイル",
+  "scanCueTracksFound": "{count} 個の CUE トラック",
   "@scanMetadataProgress": {
     "placeholders": {
       "processed": {
@@ -13418,7 +13613,6 @@
       }
     }
   },
-  "scanCueTracksFound": "{count} 個の CUE トラック",
   "@scanCueTracksFound": {
     "placeholders": {
       "count": {
@@ -13755,23 +13949,21 @@
     }
   },
   "matchSource": "曲に合わせる",
-  "matchSourceFormatDescription": "DAC が対応していれば曲の形式で再生する",
+  "matchSourceFormatDescription": "DAC が対応していれば曲のサンプルレートとビット深度をそのまま使います",
   "usbDacChooseOutputTitle": "USB DAC が接続されました",
   "usbDacChooseOutputMessage": "{device} でどのように再生しますか？",
-  "@usbDacChooseOutputMessage": {
-    "description": "USB DAC output choice prompt",
-    "placeholders": {
-      "device": {
-        "type": "String"
-      }
-    }
-  },
   "usbDacAndroidShared": "Android オーディオ（共有ミキサー）",
   "usbDacAndroidSharedSubtitle": "Android の USB オーディオ経路とシステム音量を使用します。",
   "usbDacDirectDsp": "DSP 付きダイレクト USB",
   "usbDacDirectDspSubtitle": "Flick が EQ・DSP・ソフトウェア音量で DAC を直接制御します。ビットパーフェクトはオフです。",
-  "usbDacDirectBitPerfect": "ダイレクト（ビットパーフェクト）",
+  "usbDacDirectBitPerfect": "ダイレクト USB（ビットパーフェクト）",
   "usbDacDirectBitPerfectSubtitle": "Android のミキシングと DSP を回避し、最もクリーンな経路で再生します。",
+  "usbDacDirectVolumeOnly": "ダイレクト USB — 音量のみ",
+  "usbDacDirectVolumeOnlySubtitle": "対応している場合は元のサンプルレートを維持し、Android のミックスとエフェクトを回避して音量調整を有効にします。ビットパーフェクトはオフです。",
+  "disabledInVolumeOnlyUsbDac": "音量のみモードでは無効です（元のサンプルレートを維持）",
+  "enableSoftwareVolume": "ソフトウェア音量を有効にする",
+  "enableSoftwareVolumeTitle": "ソフトウェア音量を使用しますか？",
+  "enableSoftwareVolumeMessage": "音量のみモードはビットパーフェクトをオフにし、ソフトウェアで減衰を適用するため音声サンプルが変化します。DAC が対応している場合、Flick は元のサンプルレートを維持します。",
   "sourceFormat": "ソース形式",
   "requestedOutputFormat": "要求形式",
   "negotiatedUsbFormat": "ネゴシエートされた USB 形式",
@@ -13781,6 +13973,15 @@
   "dspProcessingActive": "DSP 処理が有効",
   "bitPerfectProcessingBypassed": "ビットパーフェクト経路 · DSP バイパス",
   "usbDacOutputModeApplied": "{device} で {mode} を有効にしました。",
+  "usbDacOutputModeFailed": "{device} を {mode} に切り替えられませんでした。USB 診断を確認してください。",
+  "@usbDacChooseOutputMessage": {
+    "description": "USB DAC output choice prompt",
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
   "@usbDacOutputModeApplied": {
     "description": "USB DAC output mode selection confirmation",
     "placeholders": {
@@ -13792,7 +13993,6 @@
       }
     }
   },
-  "usbDacOutputModeFailed": "{device} を {mode} に切り替えられませんでした。USB 診断を確認してください。",
   "@usbDacOutputModeFailed": {
     "description": "USB DAC output mode selection failure",
     "placeholders": {
@@ -13827,5 +14027,222 @@
   "flickChecksCanaryChannelFor": "Flick はオンライン時に GitHub の nightly リリースを確認します",
   "@flickChecksCanaryChannelFor": {
     "description": "Describes automatic canary update checks."
+  },
+  "canaryUpdateDownloading": "nightly アップデートをダウンロード中…",
+  "@canaryUpdateDownloading": {
+    "description": "Shown while the canary APK is downloading."
+  },
+  "canaryUpdateDownloadingPercent": "nightly アップデートをダウンロード中… {percent}%",
+  "@canaryUpdateDownloadingPercent": {
+    "description": "Shown while the canary APK is downloading with a percentage.",
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "canaryUpdateVerifying": "nightly アップデートを確認中…",
+  "@canaryUpdateVerifying": {
+    "description": "Shown while the downloaded canary APK is being verified."
+  },
+  "canaryUpdateVerificationFailed": "ダウンロードしたアップデートを検証できませんでした。",
+  "@canaryUpdateVerificationFailed": {
+    "description": "Shown when the canary APK checksum or signature is invalid."
+  },
+  "canaryUpdatePermissionRequired": "Flick Nightly にインストールを許可してから、Flick に戻って続行してください。",
+  "@canaryUpdatePermissionRequired": {
+    "description": "Shown when Android needs the unknown-apps install permission."
+  },
+  "canaryUpdateAllowInstalls": "インストールを許可",
+  "@canaryUpdateAllowInstalls": {
+    "description": "Button that opens the install unknown apps permission screen."
+  },
+  "canaryUpdateInstalling": "システムのインストーラーでアップデートを確認してください。",
+  "@canaryUpdateInstalling": {
+    "description": "Shown after the system package installer session starts."
+  },
+  "canaryUpdateFailed": "nightly アップデートをインストールできませんでした。",
+  "@canaryUpdateFailed": {
+    "description": "Generic failure message for the canary in-app updater."
+  },
+  "canaryUpdateCanceled": "nightly アップデートをキャンセルしました。",
+  "@canaryUpdateCanceled": {
+    "description": "Shown when the user cancels the system installer prompt."
+  },
+  "canaryUpdateInstalled": "nightly アップデートをインストールしました。",
+  "@canaryUpdateInstalled": {
+    "description": "Shown when the package installer reports success."
+  },
+  "reduceVolumeOnStartup": "起動時に音量を下げる",
+  "@reduceVolumeOnStartup": {
+    "description": "Settings copy for startup volume reduction or scrobble submission."
+  },
+  "reduceVolumeOnStartupSubtitle": "ヘッドフォンを接続した状態で Flick を起動したとき、再生音量を安全なレベルまで下げます。新しい接続では常に下げます。",
+  "@reduceVolumeOnStartupSubtitle": {
+    "description": "Settings copy for startup volume reduction or scrobble submission."
+  },
+  "scrobbleToLastFm": "Last.fm にスクロブル",
+  "@scrobbleToLastFm": {
+    "description": "Settings copy for startup volume reduction or scrobble submission."
+  },
+  "scrobbleToLastFmSubtitle": "接続中かつこの設定がオンの場合のみ再生履歴を送信します。オフにすると未送信分は破棄されます。",
+  "@scrobbleToLastFmSubtitle": {
+    "description": "Settings copy for startup volume reduction or scrobble submission."
+  },
+  "scrobbleToListenBrainz": "ListenBrainz にスクロブル",
+  "@scrobbleToListenBrainz": {
+    "description": "Settings copy for startup volume reduction or scrobble submission."
+  },
+  "scrobbleToListenBrainzSubtitle": "接続中かつこの設定がオンの場合のみ再生履歴を送信します。オフにすると未送信分は破棄されます。",
+  "@scrobbleToListenBrainzSubtitle": {
+    "description": "Settings copy for startup volume reduction or scrobble submission."
+  },
+  "scrobblingPaused": "スクロブルは一時停止中です",
+  "@scrobblingPaused": {
+    "description": "Settings copy for startup volume reduction or scrobble submission."
+  },
+  "autoeqProviderOpra": "OPRA",
+  "autoeqProviderSquiglink": "Squiglink",
+  "autoeqOnlinePartialFailure": "Some online providers failed: {arg1}",
+  "autoeqSquiglinkMeasurements": "{arg1} Squiglink measurements. Pick one to fit EQ.",
+  "autoeqFitSheetTitle": "Fit EQ from measurement",
+  "autoeqFlatTarget": "Flat target",
+  "autoeqImportTarget": "Import target",
+  "autoeqFitAction": "Fit EQ",
+  "autoeqFitting": "Fitting...",
+  "autoeqFitResult": "{arg1} bands · residual {arg2} dB RMS · preamp {arg3} dB",
+  "autoeqFitFailed": "Could not fit this measurement.",
+  "autoeqTargetImportFailed": "Could not read that target curve.",
+  "autoeqMeasurementAttribution": "Measurement by {arg1} via {arg2}. Preset generated on this device.",
+  "autoeqOpraAttribution": "OPRA presets by their credited creators via OPRA (Open Profiles for Revealing Audio). OPRA data is licensed CC BY-SA 4.0.",
+  "autoeqOpraOpenProject": "Open OPRA project",
+  "@autoeqProviderOpra": {
+    "description": "OPRA provider label."
+  },
+  "@autoeqProviderSquiglink": {
+    "description": "Squiglink provider label."
+  },
+  "@autoeqOnlinePartialFailure": {
+    "description": "Shown when one online provider fails while others return results.",
+    "placeholders": {
+      "arg1": {
+        "type": "Object"
+      }
+    }
+  },
+  "@autoeqSquiglinkMeasurements": {
+    "description": "Status when Squiglink measurement search returns results.",
+    "placeholders": {
+      "arg1": {
+        "type": "Object"
+      }
+    }
+  },
+  "@autoeqFitSheetTitle": {
+    "description": "Title of the on-device Squiglink PEQ fitting sheet."
+  },
+  "@autoeqFlatTarget": {
+    "description": "Label for the flat target curve used by the PEQ fitter."
+  },
+  "@autoeqImportTarget": {
+    "description": "Button to import a user-supplied target curve file."
+  },
+  "@autoeqFitAction": {
+    "description": "Button that starts parametric EQ fitting."
+  },
+  "@autoeqFitting": {
+    "description": "Progress label while fitting a parametric EQ."
+  },
+  "@autoeqFitResult": {
+    "description": "Summary of a locally fitted parametric EQ.",
+    "placeholders": {
+      "arg1": {
+        "type": "Object"
+      },
+      "arg2": {
+        "type": "Object"
+      },
+      "arg3": {
+        "type": "Object"
+      }
+    }
+  },
+  "@autoeqFitFailed": {
+    "description": "Error when a measurement cannot be loaded or fitted."
+  },
+  "@autoeqTargetImportFailed": {
+    "description": "Error when an imported target curve file is invalid."
+  },
+  "@autoeqMeasurementAttribution": {
+    "description": "Attribution shown on the Squiglink fitting sheet.",
+    "placeholders": {
+      "arg1": {
+        "type": "Object"
+      },
+      "arg2": {
+        "type": "Object"
+      }
+    }
+  },
+  "@autoeqOpraAttribution": {
+    "description": "Required OPRA attribution shown when OPRA presets are shown."
+  },
+  "@autoeqOpraOpenProject": {
+    "description": "Link label to the OPRA GitHub project."
+  },
+  "couldNotEmbedArtwork": "オーディオファイルにアートワークを埋め込めませんでした。",
+  "couldNotEmbedArtworkWithReason": "アートワークを埋め込めませんでした: {error}",
+  "couldNotRestoreOriginalAudioFile": "元のオーディオファイルを復元できませんでした。ファイルが破損している可能性があります。",
+  "couldNotVerifyEmbeddedArtwork": "埋め込んだアートワークを確認できませんでした。元のファイルを復元しました。",
+  "fileChangedWhileEmbeddingArtwork": "アートワークの埋め込み中にオーディオファイルが変更されました。もう一度お試しください。",
+  "onlyLocalSongsCanEmbedArtwork": "ローカルの曲にのみアートワークを埋め込めます。",
+  "onlyFlacAndMp3SupportArtworkEmbedding": "アートワークの埋め込みは現在 FLAC と MP3 ファイルのみに対応しています。",
+  "embedInAudioFile": "オーディオファイルに埋め込む",
+  "embedArtworkOnlySong": "埋め込みはこの曲のみに適用されます。",
+  "embedArtworkOnlineUnavailable": "オンラインのアートワークは埋め込めません。所有しているか使用許可のあるローカルの JPEG または PNG 画像を選択してください。",
+  "embedArtworkConfirmTitle": "このファイルにアートワークを埋め込みますか？",
+  "embedArtworkConfirmBody": "Flick はこのオーディオファイルに埋め込まれたフロントカバーを置き換えます。他のタグ、画像、オーディオデータは保持されます。書き込みに失敗した場合、元のファイルが復元されます。",
+  "embedArtworkRightsConfirmation": "この画像を所有しているか、使用許可があります。",
+  "embedArtworkConfirmButton": "埋め込む",
+  "embeddedArtworkFor": "{title} にアートワークを埋め込みました",
+  "@couldNotEmbedArtworkWithReason": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@embeddedArtworkFor": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "gridColumns": "グリッドの列数",
+  "gridColumnsAutomaticHint": "画面の幅に合わせます",
+  "albumGridColumnsValue": "{count, plural, =1{1 列} other{{count} 列}}",
+
+  "@gridColumns": {
+    "description": "Album grid column preference label."
+  },
+  "@gridColumnsAutomaticHint": {
+    "description": "Subtitle for automatic album grid columns."
+  },
+  "@albumGridColumnsValue": {
+    "description": "Title for an explicit album grid column count.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "songViewGrid": "曲の表示：グリッド",
+  "@songViewGrid": {
+    "description": "Display setting for the individual-song grid browser."
+  },
+  "useTheGridSongsBrowser": "グリッドの曲ブラウザを使用する",
+  "@useTheGridSongsBrowser": {
+    "description": "Subtitle for the grid songs browser setting."
   }
 }

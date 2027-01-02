@@ -46,7 +46,8 @@ extension AdvanceListOrderL10n on AdvanceListOrder {
   };
 
   String get description => switch (this) {
-    AdvanceListOrder.alphabetical => l10n.advanceToTheNextCategoryAlphabetically,
+    AdvanceListOrder.alphabetical =>
+      l10n.advanceToTheNextCategoryAlphabetically,
     AdvanceListOrder.dateAdded => l10n.advanceToTheNextMostRecently,
     AdvanceListOrder.random => l10n.advanceToARandomCategory,
   };
@@ -242,6 +243,7 @@ extension SongViewModeL10n on SongViewMode {
   String get menuLabel => switch (this) {
     SongViewMode.orbit => l10n.orbital,
     SongViewMode.list => l10n.list,
+    SongViewMode.grid => l10n.gridView,
   };
 }
 

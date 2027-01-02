@@ -5,12 +5,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flick/core/constants/app_constants.dart';
+import 'package:flick/core/utils/album_grid_layout.dart';
 import 'package:flick/models/artwork_double_tap_mode.dart';
 import 'package:flick/models/song_view_mode.dart';
 import 'package:flick/providers/providers.dart';
 import 'package:flick/services/player_service.dart';
 import 'package:flick/features/settings/widgets/settings_widgets.dart';
 import 'package:flick/features/settings/screens/orbit_settings_screen.dart';
+import 'package:flick/widgets/common/album_grid_columns_sheet.dart';
 import 'package:flick/l10n/settings_l10n.dart';
 
 class PlaybackDisplaySettingsScreen extends ConsumerWidget {
@@ -36,7 +38,10 @@ class PlaybackDisplaySettingsScreen extends ConsumerWidget {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SettingsSectionHeader(l10n.englishForFilipino.playback, sectionId: 'playback'),
+          SettingsSectionHeader(
+            l10n.englishForFilipino.playback,
+            sectionId: 'playback',
+          ),
           SettingsCard(
             children: [
               _GaplessPlaybackTile(playerService: playerService),
@@ -145,7 +150,10 @@ class PlaybackDisplaySettingsScreen extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: AppConstants.spacingLg),
-          SettingsSectionHeader(l10n.englishForFilipino.display, sectionId: 'display'),
+          SettingsSectionHeader(
+            l10n.englishForFilipino.display,
+            sectionId: 'display',
+          ),
           SettingsCard(
             children: [
               SelectionSetting(
@@ -171,6 +179,18 @@ class PlaybackDisplaySettingsScreen extends ConsumerWidget {
                       .setMode(SongViewMode.list);
                 },
               ),
+              const SettingsDivider(),
+              SelectionSetting(
+                icon: LucideIcons.layoutGrid,
+                title: l10n.englishForFilipino.songViewGrid,
+                subtitle: l10n.useTheGridSongsBrowser,
+                selected: songsViewMode == SongViewMode.grid,
+                onTap: () {
+                  ref
+                      .read(songsViewModeProvider.notifier)
+                      .setMode(SongViewMode.grid);
+                },
+              ),
               if (songsViewMode == SongViewMode.orbit) ...[
                 const SettingsDivider(),
                 NavigationSetting(
@@ -183,6 +203,36 @@ class PlaybackDisplaySettingsScreen extends ConsumerWidget {
                         builder: (_) => const OrbitSettingsScreen(),
                       ),
                     );
+                  },
+                ),
+              ],
+              if (songsViewMode == SongViewMode.grid) ...[
+                const SettingsDivider(),
+                NavigationSetting(
+                  icon: LucideIcons.columns3,
+                  title: l10n.englishForFilipino.gridColumns,
+                  subtitle:
+                      AlbumGridLayout.sanitizePreference(
+                            appPrefs.songGridColumns,
+                          ) ==
+                          AlbumGridLayout.automaticColumns
+                      ? l10n.englishForFilipino.automatic
+                      : l10n.englishForFilipino.albumGridColumnsValue(
+                          AlbumGridLayout.sanitizePreference(
+                            appPrefs.songGridColumns,
+                          ),
+                        ),
+                  onTap: () async {
+                    final selected = await showSongGridColumnsSheet(
+                      context: context,
+                      selectedColumns: ref
+                          .read(appPreferencesProvider)
+                          .songGridColumns,
+                    );
+                    if (selected == null || !context.mounted) return;
+                    await ref
+                        .read(appPreferencesProvider.notifier)
+                        .setSongGridColumns(selected);
                   },
                 ),
               ],
@@ -216,8 +266,7 @@ class PlaybackDisplaySettingsScreen extends ConsumerWidget {
               SliderSetting(
                 icon: LucideIcons.maximize,
                 title: l10n.englishForFilipino.immersiveFullViewTimer,
-                subtitle:
-                    l10n.autoShowTheSpotifyStyleImmersive,
+                subtitle: l10n.autoShowTheSpotifyStyleImmersive,
                 value: appPrefs.immersiveAutoFullViewSeconds.toDouble(),
                 displayValue: appPrefs.immersiveAutoFullViewSeconds == 0
                     ? l10n.off
@@ -234,7 +283,10 @@ class PlaybackDisplaySettingsScreen extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: AppConstants.spacingLg),
-          SettingsSectionHeader(l10n.englishForFilipino.fastIndexScrolling, sectionId: 'fastIndexScrolling'),
+          SettingsSectionHeader(
+            l10n.englishForFilipino.fastIndexScrolling,
+            sectionId: 'fastIndexScrolling',
+          ),
           SettingsCard(
             children: [
               ToggleSetting(
@@ -344,11 +396,7 @@ Future<void> _onFloatingPlayerToggled(
       final granted = await playerService.requestFloatingPlayerPermission();
       if (!granted) {
         messenger.showFlickSnackBar(
-          SnackBar(
-            content: Text(
-              l10n.overlayPermissionIsRequiredToShow,
-            ),
-          ),
+          SnackBar(content: Text(l10n.overlayPermissionIsRequiredToShow)),
         );
         return;
       }

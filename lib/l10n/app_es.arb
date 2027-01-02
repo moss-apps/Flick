@@ -1054,6 +1054,60 @@
   "@artwork": {
     "description": "lib/features/recap/widgets/replay_card_options.dart:12"
   },
+  "artworkCacheLimit": "Límite de caché de portadas",
+  "@artworkCacheLimit": {
+    "description": "lib/features/settings/screens/library_settings_screen.dart"
+  },
+  "artworkCacheLimit2": "Límite de caché de portadas: {size}",
+  "@artworkCacheLimit2": {
+    "description": "lib/features/settings/screens/library_settings_screen.dart",
+    "placeholders": {
+      "size": {
+        "type": "Object"
+      }
+    }
+  },
+  "artworkCacheLimitUnlimited": "Caché de portadas ilimitada",
+  "@artworkCacheLimitUnlimited": {
+    "description": "lib/features/settings/screens/library_settings_screen.dart"
+  },
+  "artworkCachePartialClear": "No se pudieron eliminar {count} archivos de portadas",
+  "@artworkCachePartialClear": {
+    "description": "lib/features/settings/screens/library_settings_screen.dart",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "artworkCacheSizeUnavailable": "Tamaño no disponible",
+  "@artworkCacheSizeUnavailable": {
+    "description": "lib/features/settings/screens/library_settings_screen.dart"
+  },
+  "artworkLoading": "Carga de portadas",
+  "@artworkLoading": {
+    "description": "lib/features/settings/screens/library_settings_screen.dart"
+  },
+  "artworkLoadingFullLibrary": "Biblioteca completa",
+  "@artworkLoadingFullLibrary": {
+    "description": "lib/features/settings/screens/library_settings_screen.dart"
+  },
+  "artworkLoadingFullLibrarySubtitle": "Precargar todas las portadas en segundo plano dentro del límite de caché",
+  "@artworkLoadingFullLibrarySubtitle": {
+    "description": "lib/features/settings/screens/library_settings_screen.dart"
+  },
+  "artworkLoadingSmart": "Inteligente",
+  "@artworkLoadingSmart": {
+    "description": "lib/features/settings/screens/library_settings_screen.dart"
+  },
+  "artworkLoadingSmartSubtitle": "Cargar portadas solo para la música visible y en reproducción",
+  "@artworkLoadingSmartSubtitle": {
+    "description": "lib/features/settings/screens/library_settings_screen.dart"
+  },
+  "clearCachedAlbumArtGeneric": "Se eliminarán las portadas en caché. Las canciones y los archivos originales se conservan.",
+  "@clearCachedAlbumArtGeneric": {
+    "description": "lib/features/settings/screens/library_settings_screen.dart"
+  },
   "artworkCacheCleared": "Se vació la caché de portadas",
   "@artworkCacheCleared": {
     "description": "lib/features/settings/screens/library_settings_screen.dart:286"
@@ -14164,5 +14218,31 @@
         "type": "String"
       }
     }
+  },
+  "gridColumns": "Columnas de la cuadrícula",
+  "gridColumnsAutomaticHint": "Se adapta al ancho de la pantalla",
+  "albumGridColumnsValue": "{count, plural, =1{1 columna} other{{count} columnas}}",
+
+  "@gridColumns": {
+    "description": "Album grid column preference label."
+  },
+  "@gridColumnsAutomaticHint": {
+    "description": "Subtitle for automatic album grid columns."
+  },
+  "@albumGridColumnsValue": {
+    "description": "Title for an explicit album grid column count.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "songViewGrid": "Vista de canciones: cuadrícula",
+  "@songViewGrid": {
+    "description": "Display setting for the individual-song grid browser."
+  },
+  "useTheGridSongsBrowser": "Usar la vista de canciones en cuadrícula",
+  "@useTheGridSongsBrowser": {
+    "description": "Subtitle for the grid songs browser setting."
   }
 }

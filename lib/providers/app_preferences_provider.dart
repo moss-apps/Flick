@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:flick/core/utils/album_grid_layout.dart';
 import 'package:flick/services/app_preferences_service.dart';
 import 'package:flick/models/player_action_button.dart';
 import 'package:flick/models/player_layout_profile.dart';
@@ -32,7 +33,14 @@ class AppPreferencesNotifier extends Notifier<AppPreferences> {
     if (ref.mounted) {
       _savedProfiles = preferences.playerLayoutProfiles;
       _preferencesLoaded = true;
-      state = preferences;
+      state = preferences.copyWith(
+        albumGridColumns: AlbumGridLayout.sanitizePreference(
+          preferences.albumGridColumns,
+        ),
+        songGridColumns: AlbumGridLayout.sanitizePreference(
+          preferences.songGridColumns,
+        ),
+      );
     }
   }
 
@@ -816,6 +824,22 @@ class AppPreferencesNotifier extends Notifier<AppPreferences> {
     if (state.folderGridPageSize == value) return;
     state = state.copyWith(folderGridPageSize: value);
     await ref.read(appPreferencesServiceProvider).setFolderGridPageSize(value);
+  }
+
+  Future<void> setAlbumGridColumns(int value) async {
+    final sanitized = AlbumGridLayout.sanitizePreference(value);
+    if (state.albumGridColumns == sanitized) return;
+    state = state.copyWith(albumGridColumns: sanitized);
+    await ref
+        .read(appPreferencesServiceProvider)
+        .setAlbumGridColumns(sanitized);
+  }
+
+  Future<void> setSongGridColumns(int value) async {
+    final sanitized = AlbumGridLayout.sanitizePreference(value);
+    if (state.songGridColumns == sanitized) return;
+    state = state.copyWith(songGridColumns: sanitized);
+    await ref.read(appPreferencesServiceProvider).setSongGridColumns(sanitized);
   }
 
   Future<void> setLastSeenChangelogVersion(String? value) async {

@@ -1065,10 +1065,22 @@ class _PlaylistTile extends ConsumerWidget {
       final playlistSongs = songsState.songs
           .where((s) => ids.contains(s.id))
           .toList();
+      final artSources = <String, String>{};
+      for (final song in playlistSongs) {
+        final art = song.albumArt;
+        final source = song.filePath;
+        if (art != null &&
+            art.isNotEmpty &&
+            source != null &&
+            source.isNotEmpty) {
+          artSources.putIfAbsent(art, () => source);
+        }
+      }
       final arts = playlistSongs
           .map((s) => s.albumArt)
           .where((a) => a != null && a.isNotEmpty)
           .cast<String>()
+          .toSet()
           .take(4)
           .toList();
       if (arts.isEmpty) {
@@ -1092,6 +1104,7 @@ class _PlaylistTile extends ConsumerWidget {
             height: 48,
             child: CachedImageWidget(
               imagePath: arts[0],
+              audioSourcePath: artSources[arts[0]],
               fit: BoxFit.cover,
               placeholder: Container(color: AppColors.surfaceLight),
               errorWidget: Container(color: AppColors.surfaceLight),
@@ -1110,6 +1123,7 @@ class _PlaylistTile extends ConsumerWidget {
               children: arts.take(4).map((path) {
                 return CachedImageWidget(
                   imagePath: path,
+                  audioSourcePath: artSources[path],
                   fit: BoxFit.cover,
                   placeholder: Container(color: AppColors.surfaceLight),
                   errorWidget: Container(color: AppColors.surfaceLight),

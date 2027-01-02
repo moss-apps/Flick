@@ -1152,6 +1152,46 @@ class AppLocalizationsEs extends AppLocalizations {
   String get artwork => 'Ilustración';
 
   @override
+  String get artworkCacheLimit => 'Límite de caché de portadas';
+
+  @override
+  String artworkCacheLimit2(Object size) {
+    return 'Límite de caché de portadas: $size';
+  }
+
+  @override
+  String get artworkCacheLimitUnlimited => 'Caché de portadas ilimitada';
+
+  @override
+  String artworkCachePartialClear(int count) {
+    return 'No se pudieron eliminar $count archivos de portadas';
+  }
+
+  @override
+  String get artworkCacheSizeUnavailable => 'Tamaño no disponible';
+
+  @override
+  String get artworkLoading => 'Carga de portadas';
+
+  @override
+  String get artworkLoadingFullLibrary => 'Biblioteca completa';
+
+  @override
+  String get artworkLoadingFullLibrarySubtitle =>
+      'Precargar todas las portadas en segundo plano dentro del límite de caché';
+
+  @override
+  String get artworkLoadingSmart => 'Inteligente';
+
+  @override
+  String get artworkLoadingSmartSubtitle =>
+      'Cargar portadas solo para la música visible y en reproducción';
+
+  @override
+  String get clearCachedAlbumArtGeneric =>
+      'Se eliminarán las portadas en caché. Las canciones y los archivos originales se conservan.';
+
+  @override
   String get artworkCacheCleared => 'Se vació la caché de portadas';
 
   @override
@@ -12685,4 +12725,28 @@ class AppLocalizationsEs extends AppLocalizations {
   String embeddedArtworkFor(String title) {
     return 'Carátula incrustada en $title';
   }
+
+  @override
+  String get gridColumns => 'Columnas de la cuadrícula';
+
+  @override
+  String get gridColumnsAutomaticHint => 'Se adapta al ancho de la pantalla';
+
+  @override
+  String albumGridColumnsValue(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count columnas',
+      one: '1 columna',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get songViewGrid => 'Vista de canciones: cuadrícula';
+
+  @override
+  String get useTheGridSongsBrowser =>
+      'Usar la vista de canciones en cuadrícula';
 }

@@ -8,6 +8,8 @@ class ArtistRepository {
 
   ArtistRepository({Isar? isar}) : _isar = isar ?? Database.instance;
 
+  Isar get isar => _isar;
+
   /// Look up an artist record by name (case-insensitive).
   Future<ArtistEntity?> getByName(String name) async {
     if (name.isEmpty) return null;
@@ -27,50 +29,81 @@ class ArtistRepository {
     String? source,
     DateTime? checkedAt,
   }) async {
-    if (name.isEmpty) return;
-    await _isar.writeTxn(() async {
-      final existing = await _isar.artistEntitys
-          .filter()
-          .nameEqualTo(name, caseSensitive: false)
-          .findFirst();
+    await _setArt(name, artPath, source: source, checkedAt: checkedAt);
+  }
 
-      if (existing != null) {
-        final pathChanged = existing.artPath != artPath;
-        final sourceChanged = source != null && existing.artSource != source;
-        final checkedChanged =
-            checkedAt != null && existing.artCheckedAt != checkedAt;
-        if (!pathChanged && !sourceChanged && !checkedChanged) return;
+  Future<bool> setArtIfUnchanged(
+    String name,
+    String? artPath, {
+    required ArtistEntity? expected,
+    required bool Function() isCurrent,
+    required DateTime checkedAt,
+    String? source,
+    String? audioSourcePath,
+  }) => _setArt(
+    name,
+    artPath,
+    source: source,
+    checkedAt: checkedAt,
+    audioSourcePath: audioSourcePath,
+    canSave: (current) =>
+        isCurrent() &&
+        current?.id == expected?.id &&
+        current?.artPath == expected?.artPath &&
+        current?.artSource == expected?.artSource &&
+        current?.artCheckedAt == expected?.artCheckedAt &&
+        current?.artworkAudioSourcePath == expected?.artworkAudioSourcePath,
+  );
 
-        if (pathChanged) {
-          existing.artPath = artPath;
-          // A missing file is no longer a usable fallback; drop its stale
-          // provenance unless the caller is explicitly assigning a new one.
-          if (artPath == null && source == null) existing.artSource = null;
-        }
-        if (source != null) existing.artSource = source;
-        if (checkedAt != null) existing.artCheckedAt = checkedAt;
-        await _isar.artistEntitys.put(existing);
-        return;
+  Future<bool> _setArt(
+    String name,
+    String? artPath, {
+    String? source,
+    DateTime? checkedAt,
+    String? audioSourcePath,
+    bool Function(ArtistEntity?)? canSave,
+  }) {
+    if (name.isEmpty) return Future.value(false);
+    return _isar.writeTxn(() async {
+      final existing = await getByName(name);
+      if (canSave != null && !canSave(existing)) return false;
+      final entity = existing ?? (ArtistEntity()..name = name);
+      final pathChanged = entity.artPath != artPath;
+      final nextSource = source ?? (artPath == null ? null : entity.artSource);
+      final nextAudioPath = nextSource != ArtistArtSource.embeddedArtist
+          ? null
+          : audioSourcePath ??
+                (pathChanged ? null : entity.artworkAudioSourcePath);
+      final nextCheckedAt = checkedAt ?? entity.artCheckedAt;
+      if (existing != null &&
+          !pathChanged &&
+          entity.artSource == nextSource &&
+          entity.artworkAudioSourcePath == nextAudioPath &&
+          entity.artCheckedAt == nextCheckedAt) {
+        return true;
       }
-
-      final entity = ArtistEntity()
-        ..name = name
+      entity
         ..artPath = artPath
-        ..artSource = source
-        ..artCheckedAt = checkedAt;
+        ..artSource = nextSource
+        ..artCheckedAt = nextCheckedAt
+        ..artworkAudioSourcePath = nextAudioPath;
       await _isar.artistEntitys.put(entity);
+      return true;
     });
   }
+
+  Future<List<ArtistEntity>> findEmbeddedArtistsByArtPath(String artPath) =>
+      _isar.artistEntitys
+          .filter()
+          .artPathEqualTo(artPath)
+          .artSourceEqualTo(ArtistArtSource.embeddedArtist)
+          .findAll();
 
   /// Artwork paths still referenced by artist records. The artwork cache uses
   /// this so embedded portraits are not pruned as unreferenced files.
   Future<Set<String>> getReferencedArtPaths() async {
-    final entities = await _isar.artistEntitys.where().findAll();
-    return entities
-        .map((entity) => entity.artPath)
-        .whereType<String>()
-        .where((path) => path.isNotEmpty)
-        .toSet();
+    final paths = await _isar.artistEntitys.where().artPathProperty().findAll();
+    return paths.whereType<String>().where((path) => path.isNotEmpty).toSet();
   }
 
   Future<void> clearArt(String name) async {
@@ -84,6 +117,7 @@ class ArtistRepository {
       existing.artPath = null;
       existing.artSource = null;
       existing.artCheckedAt = null;
+      existing.artworkAudioSourcePath = null;
       await _isar.artistEntitys.put(existing);
     });
   }

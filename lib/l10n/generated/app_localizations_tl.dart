@@ -1149,6 +1149,47 @@ class AppLocalizationsTl extends AppLocalizations {
   String get artwork => 'Larawan';
 
   @override
+  String get artworkCacheLimit => 'Limitasyon ng Artwork Cache';
+
+  @override
+  String artworkCacheLimit2(Object size) {
+    return 'Limitasyon ng artwork cache: $size';
+  }
+
+  @override
+  String get artworkCacheLimitUnlimited =>
+      'Walang limitasyon ang artwork cache';
+
+  @override
+  String artworkCachePartialClear(int count) {
+    return 'Hindi matanggal ang $count artwork file';
+  }
+
+  @override
+  String get artworkCacheSizeUnavailable => 'Hindi available ang laki';
+
+  @override
+  String get artworkLoading => 'Pag-load ng Artwork';
+
+  @override
+  String get artworkLoadingFullLibrary => 'Buong library';
+
+  @override
+  String get artworkLoadingFullLibrarySubtitle =>
+      'I-preload ang lahat ng cover sa background sa loob ng limitasyon ng cache';
+
+  @override
+  String get artworkLoadingSmart => 'Matalino';
+
+  @override
+  String get artworkLoadingSmartSubtitle =>
+      'I-load lamang ang mga cover para sa nakikita at tumutugtog na musika';
+
+  @override
+  String get clearCachedAlbumArtGeneric =>
+      'Aalisin ang mga naka-cache na album art. Mananatili ang mga kanta at orihinal na artwork file.';
+
+  @override
   String get artworkCacheCleared => 'Nabura ang cache ng larawan';
 
   @override
@@ -12672,6 +12713,29 @@ class AppLocalizationsTl extends AppLocalizations {
   String embeddedArtworkFor(String title) {
     return 'Naka-embed na artwork sa $title';
   }
+
+  @override
+  String get gridColumns => 'Mga column ng grid';
+
+  @override
+  String get gridColumnsAutomaticHint => 'Umaangkop sa lapad ng screen';
+
+  @override
+  String albumGridColumnsValue(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count columns',
+      one: '1 column',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get songViewGrid => 'Tanaw ng kanta: Grid';
+
+  @override
+  String get useTheGridSongsBrowser => 'Gamitin ang grid na tanaw ng mga kanta';
 }
 
 /// The translations for Tagalog, using the Tagalog Baybayin Alibata script (`tl_Tglg`).

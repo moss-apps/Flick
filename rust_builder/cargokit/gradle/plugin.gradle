@@ -4,6 +4,7 @@
 import java.nio.file.Paths
 import javax.inject.Inject
 import org.apache.tools.ant.taskdefs.condition.Os
+import org.gradle.api.file.DirectoryProperty
 import org.gradle.process.ExecOperations
 
 CargoKitPlugin.file = buildscript.sourceFile
@@ -26,8 +27,8 @@ abstract class CargoKitBuildTask extends DefaultTask {
     @Input
     String buildDir
 
-    @Input
-    String outputDir
+    @OutputDirectory
+    abstract DirectoryProperty getOutputDir()
 
     @Input
     String ndkVersion
@@ -78,7 +79,7 @@ abstract class CargoKitBuildTask extends DefaultTask {
             environment "CARGOKIT_MANIFEST_DIR", manifestDir
             environment "CARGOKIT_CONFIGURATION", buildMode
             environment "CARGOKIT_TARGET_TEMP_DIR", buildDir
-            environment "CARGOKIT_OUTPUT_DIR", outputDir
+            environment "CARGOKIT_OUTPUT_DIR", outputDir.get().asFile.absolutePath
             environment "CARGOKIT_NDK_VERSION", ndkVersion
             environment "CARGOKIT_SDK_DIR", sdkDirectory
             environment "CARGOKIT_COMPILE_SDK_VERSION", compileSdkVersion
@@ -123,19 +124,11 @@ class CargoKitPlugin implements Plugin<Project> {
             return;
         }
 
-        def cargoBuildDir = "${project.buildDir}/build"
-
-        // Determine if the project is an application or library
-        def isApplication = plugin.project.plugins.hasPlugin('com.android.application')
-        def variants = isApplication ? plugin.project.android.applicationVariants : plugin.project.android.libraryVariants
-
-        variants.all { variant ->
-
-            final buildType = variant.buildType.name
-
-            def cargoOutputDir = "${project.buildDir}/jniLibs/${buildType}";
-            def jniLibs = project.android.sourceSets.maybeCreate(buildType).jniLibs;
-            jniLibs.srcDir(new File(cargoOutputDir))
+        def cargoBuildDir = project.layout.buildDirectory.dir("build")
+        def appAndroid = plugin.project.android
+        def components = project.androidComponents
+        components.onVariants(components.selector().all()) { variant ->
+            final buildType = variant.buildType
 
             def platforms = com.flutter.gradle.FlutterPluginUtils.getTargetPlatforms(project).collect()
 
@@ -145,40 +138,25 @@ class CargoKitPlugin implements Plugin<Project> {
                 platforms.add("android-x64")
             }
 
-            // The task name depends on plugin properties, which are not available
-            // at this point
-            project.getGradle().afterProject {
-                def taskName = "cargokitCargoBuild${project.cargokit.libname.capitalize()}${buildType.capitalize()}";
-
-                if (project.tasks.findByName(taskName)) {
-                    return
-                }
-
-                if (plugin.project.android.ndkVersion == null) {
-                    throw new GradleException("Please set 'android.ndkVersion' in 'app/build.gradle'.")
-                }
-
-                def task = project.tasks.create(taskName, CargoKitBuildTask.class) {
-                    buildMode = variant.buildType.name
-                    buildDir = cargoBuildDir
-                    outputDir = cargoOutputDir
-                    ndkVersion = plugin.project.android.ndkVersion
-                    sdkDirectory = plugin.project.android.sdkDirectory
-                    minSdkVersion = plugin.project.android.defaultConfig.minSdkVersion.apiLevel as int
-                    compileSdkVersion = plugin.project.android.compileSdk
-                    targetPlatforms = platforms
-                    pluginFile = CargoKitPlugin.file
-                }
-                def onTask = { newTask ->
-                    if (newTask.name == "merge${buildType.capitalize()}NativeLibs") {
-                        newTask.dependsOn task
-                        // Fix gradle 7.4.2 not picking up JNI library changes
-                        newTask.outputs.upToDateWhen { false }
-                    }
-                }
-                project.tasks.each onTask
-                project.tasks.whenTaskAdded onTask
+            if (appAndroid.ndkVersion == null) {
+                throw new GradleException("Please set 'android.ndkVersion' in 'app/build.gradle'.")
             }
+
+            def taskName = "cargokitCargoBuild${project.cargokit.libname.capitalize()}${variant.name.capitalize()}"
+            def task = project.tasks.register(taskName, CargoKitBuildTask.class) {
+                buildMode = buildType
+                buildDir = cargoBuildDir.get().asFile.absolutePath
+                ndkVersion = appAndroid.ndkVersion
+                sdkDirectory = appAndroid.sdkDirectory
+                minSdkVersion = appAndroid.defaultConfig.minSdkVersion.apiLevel as int
+                compileSdkVersion = appAndroid.compileSdk
+                targetPlatforms = platforms
+                pluginFile = CargoKitPlugin.file
+                // Cargo checks its own inputs and reuses its build cache.
+                outputs.upToDateWhen { false }
+            }
+            // The JNI merge must wait until CargoKit has finished copying the libraries.
+            variant.sources.jniLibs.addGeneratedSourceDirectory(task) { it.outputDir }
         }
     }
 }

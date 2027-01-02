@@ -99,7 +99,7 @@ class _Songs implements SongRepository {
   Future<int> getSongCount() async => rows.length;
 
   @override
-  Future<void> upsertSongs(List<SongEntity> entities) async {
+  Future<void> upsertScannedSongs(List<SongEntity> entities) async {
     for (final entity in entities) {
       for (final song in rows.values) {
         if (song.filePath == entity.filePath &&

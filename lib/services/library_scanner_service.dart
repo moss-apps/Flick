@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import '../core/constants/metadata_constants.dart';
 import '../core/constants/metadata_inspection.dart';
+import '../core/utils/artwork_path_utils.dart';
 import '../core/utils/audio_metadata_utils.dart';
 import '../data/database.dart';
 import '../data/repositories/song_repository.dart';
@@ -20,7 +21,6 @@ import '../services/fingerprint_cache_service.dart';
 import '../services/uac2_preferences_service.dart';
 import '../services/audio_preload_service.dart';
 import '../services/album_art_service.dart';
-import '../services/album_art_import_service.dart';
 import '../services/apple_music/apple_music_settings.dart';
 import '../services/apple_music/auto_metadata_enricher.dart';
 import '../services/artwork_backfill_tracker.dart';
@@ -931,6 +931,7 @@ class LibraryScannerService {
     );
     _activeBaselineTraces.add(scanBaseline);
     final artworkBackfillToken = _artworkBackfill.begin(scanKey);
+    final artworkCacheGeneration = AlbumArtService.instance.cacheGeneration;
     try {
       await _ensureDeviceProfile();
       if (_isAndroid) {
@@ -1163,6 +1164,7 @@ class LibraryScannerService {
               songs,
               priority: ExtractionPriority.maintenance,
               token: backgroundToken,
+              expectedCacheGeneration: artworkCacheGeneration,
               onProgress: (completed, total) => _artworkBackfill.setProgress(
                 scanKey,
                 artworkBackfillToken,
@@ -1227,6 +1229,7 @@ class LibraryScannerService {
     );
     _activeBaselineTraces.add(scanBaseline);
     final artworkBackfillToken = _artworkBackfill.begin(scanKey);
+    final artworkCacheGeneration = AlbumArtService.instance.cacheGeneration;
     final releaseStorageContext = _scheduler.beginStorageContext(
       ScanStorageClass.internal,
     );
@@ -1316,6 +1319,7 @@ class LibraryScannerService {
               songs,
               priority: ExtractionPriority.maintenance,
               token: backgroundToken,
+              expectedCacheGeneration: artworkCacheGeneration,
               onProgress: (completed, total) => _artworkBackfill.setProgress(
                 scanKey,
                 artworkBackfillToken,
@@ -1740,7 +1744,7 @@ class LibraryScannerService {
         }
         if (migratedRows.isNotEmpty) {
           final migrateStopwatch = Stopwatch()..start();
-          await _songRepository.upsertSongs(migratedRows);
+          await _songRepository.upsertScannedSongs(migratedRows);
           baseline?.recordStage(
             'dbWrite',
             migrateStopwatch.elapsed,
@@ -1757,7 +1761,7 @@ class LibraryScannerService {
         );
         if (folderPathBackfill.isNotEmpty) {
           final backfillStopwatch = Stopwatch()..start();
-          await _songRepository.upsertSongs(folderPathBackfill);
+          await _songRepository.upsertScannedSongs(folderPathBackfill);
           baseline?.recordStage(
             'dbWrite',
             backfillStopwatch.elapsed,
@@ -1913,6 +1917,20 @@ class LibraryScannerService {
               ),
               fileSize: discovery.fileSize,
             )
+            ..artworkSourceKind = _carriedArtworkSourceKind(
+              existing,
+              lastModified: DateTime.fromMillisecondsSinceEpoch(
+                discovery.lastModified,
+              ),
+              fileSize: discovery.fileSize,
+            )
+            ..artworkSourceFingerprint = _carriedArtworkSourceFingerprint(
+              existing,
+              lastModified: DateTime.fromMillisecondsSinceEpoch(
+                discovery.lastModified,
+              ),
+              fileSize: discovery.fileSize,
+            )
             ..bitrate = file.bitrate != null
                 ? AudioMetadataUtils.bitrateFromBitsPerSecond(
                     int.tryParse(file.bitrate!),
@@ -2008,7 +2026,7 @@ class LibraryScannerService {
         }
         if (pageBatch.isNotEmpty) {
           final writeStopwatch = Stopwatch()..start();
-          await _songRepository.upsertSongs(pageBatch);
+          await _songRepository.upsertScannedSongs(pageBatch);
           _logScanTiming(
             displayName,
             'MediaStore page upsert (${pageBatch.length})',
@@ -2482,7 +2500,7 @@ class LibraryScannerService {
       if (_isCancelled || token.isCancelled) break;
       if (updateBatch.isNotEmpty) {
         final writeStopwatch = Stopwatch()..start();
-        await _songRepository.upsertSongs(updateBatch);
+        await _songRepository.upsertScannedSongs(updateBatch);
         baseline?.recordStage(
           'dbWrite',
           writeStopwatch.elapsed,
@@ -2710,7 +2728,7 @@ class LibraryScannerService {
     }
     if (entitiesToUpsert.isNotEmpty) {
       final writeStopwatch = Stopwatch()..start();
-      await _songRepository.upsertSongs(entitiesToUpsert);
+      await _songRepository.upsertScannedSongs(entitiesToUpsert);
       baseline?.recordStage(
         'dbWrite',
         writeStopwatch.elapsed,
@@ -2787,7 +2805,7 @@ class LibraryScannerService {
     );
     if (newBatch.isEmpty) return 0;
     final writeStopwatch = Stopwatch()..start();
-    await _songRepository.upsertSongs(newBatch);
+    await _songRepository.upsertScannedSongs(newBatch);
     baseline?.recordStage(
       'dbWrite',
       writeStopwatch.elapsed,
@@ -3051,7 +3069,7 @@ class LibraryScannerService {
       }
       if (updateBatch.isNotEmpty) {
         final writeStopwatch = Stopwatch()..start();
-        await _songRepository.upsertSongs(updateBatch);
+        await _songRepository.upsertScannedSongs(updateBatch);
         baseline?.recordStage(
           'dbWrite',
           writeStopwatch.elapsed,
@@ -3232,7 +3250,7 @@ class LibraryScannerService {
     );
     if (migratedRows.isNotEmpty) {
       final writeStopwatch = Stopwatch()..start();
-      await _songRepository.upsertSongs(migratedRows);
+      await _songRepository.upsertScannedSongs(migratedRows);
       baseline?.recordStage(
         'dbWrite',
         writeStopwatch.elapsed,
@@ -3267,7 +3285,7 @@ class LibraryScannerService {
     );
     if (folderPathBackfill.isNotEmpty) {
       final writeStopwatch = Stopwatch()..start();
-      await _songRepository.upsertSongs(folderPathBackfill);
+      await _songRepository.upsertScannedSongs(folderPathBackfill);
       baseline?.recordStage(
         'dbWrite',
         writeStopwatch.elapsed,
@@ -3433,7 +3451,7 @@ class LibraryScannerService {
     }
     if (indexedUpdates.isNotEmpty) {
       final writeStopwatch = Stopwatch()..start();
-      await _songRepository.upsertSongs(indexedUpdates);
+      await _songRepository.upsertScannedSongs(indexedUpdates);
       baseline?.recordStage(
         'dbWrite',
         writeStopwatch.elapsed,
@@ -3817,6 +3835,20 @@ class LibraryScannerService {
             ),
             fileSize: basic.size,
           )
+          ..artworkSourceKind = _carriedArtworkSourceKind(
+            existing,
+            lastModified: DateTime.fromMillisecondsSinceEpoch(
+              basic.lastModified,
+            ),
+            fileSize: basic.size,
+          )
+          ..artworkSourceFingerprint = _carriedArtworkSourceFingerprint(
+            existing,
+            lastModified: DateTime.fromMillisecondsSinceEpoch(
+              basic.lastModified,
+            ),
+            fileSize: basic.size,
+          )
           ..bitrate = parsedMetaBitrate != null && parsedMetaBitrate > 0
               ? AudioMetadataUtils.bitrateFromBitsPerSecond(parsedMetaBitrate)
               : prior?.bitrate
@@ -3920,7 +3952,7 @@ class LibraryScannerService {
 
       if (batch.isNotEmpty) {
         final writeStopwatch = Stopwatch()..start();
-        await _songRepository.upsertSongs(batch);
+        await _songRepository.upsertScannedSongs(batch);
         baseline?.recordStage(
           'dbWrite',
           writeStopwatch.elapsed,
@@ -4158,7 +4190,7 @@ class LibraryScannerService {
     );
     if (folderPathBackfill.isNotEmpty) {
       final writeStopwatch = Stopwatch()..start();
-      await _songRepository.upsertSongs(folderPathBackfill);
+      await _songRepository.upsertScannedSongs(folderPathBackfill);
       baseline?.recordStage(
         'dbWrite',
         writeStopwatch.elapsed,
@@ -4295,6 +4327,20 @@ class LibraryScannerService {
               ),
               fileSize: metadata.fileSize.toInt(),
             )
+            ..artworkSourceKind = _carriedArtworkSourceKind(
+              existing,
+              lastModified: DateTime.fromMillisecondsSinceEpoch(
+                metadata.lastModified,
+              ),
+              fileSize: metadata.fileSize.toInt(),
+            )
+            ..artworkSourceFingerprint = _carriedArtworkSourceFingerprint(
+              existing,
+              lastModified: DateTime.fromMillisecondsSinceEpoch(
+                metadata.lastModified,
+              ),
+              fileSize: metadata.fileSize.toInt(),
+            )
             ..bitrate = AudioMetadataUtils.normalizeStoredBitrateKbps(
               metadata.bitrate,
               sampleRate: metadata.sampleRate,
@@ -4333,7 +4379,7 @@ class LibraryScannerService {
 
         if (migratedRows.isNotEmpty) {
           final writeStopwatch = Stopwatch()..start();
-          await _songRepository.upsertSongs(migratedRows);
+          await _songRepository.upsertScannedSongs(migratedRows);
           baseline?.recordStage(
             'dbWrite',
             writeStopwatch.elapsed,
@@ -4353,7 +4399,7 @@ class LibraryScannerService {
 
         if (batch.isNotEmpty) {
           final writeStopwatch = Stopwatch()..start();
-          await _songRepository.upsertSongs(batch);
+          await _songRepository.upsertScannedSongs(batch);
           baseline?.recordStage(
             'dbWrite',
             writeStopwatch.elapsed,
@@ -4603,7 +4649,7 @@ class LibraryScannerService {
                     entities,
                   );
                 } else {
-                  await _songRepository.upsertSongs(entities);
+                  await _songRepository.upsertScannedSongs(entities);
                 }
                 baseline?.recordStage(
                   'dbWrite',
@@ -4645,7 +4691,7 @@ class LibraryScannerService {
             }
             if (logUpdates.isNotEmpty) {
               final writeStopwatch = Stopwatch()..start();
-              await _songRepository.upsertSongs(logUpdates);
+              await _songRepository.upsertScannedSongs(logUpdates);
               baseline?.recordStage(
                 'dbWrite',
                 writeStopwatch.elapsed,
@@ -6303,24 +6349,51 @@ class LibraryScannerService {
     song.hasLocalEdits = true;
   }
 
-  /// Whether an existing artwork pointer can safely move to a rebuilt row.
-  /// User-picked overrides always survive; auto-resolved art only while the
-  /// source file is unchanged, so a re-tagged file drops the pointer and the
-  /// post-scan backfill re-derives its cover from the current tags.
-  @visibleForTesting
-  static bool canCarryArtworkPointer({
-    required String? albumArtPath,
-    required bool isCustom,
-    required DateTime? existingLastModified,
-    required int? existingFileSize,
+  String? _carriedArtworkSourceKind(
+    SongEntity? existing, {
     required DateTime? lastModified,
     required int? fileSize,
   }) {
-    if (albumArtPath == null || albumArtPath.isEmpty) return false;
-    if (isCustom) return true;
-    final sameTimestamp = existingLastModified == lastModified;
-    final sameSize = fileSize == null || existingFileSize == fileSize;
-    return sameTimestamp && sameSize;
+    return _carriedArtworkSourceMetadata(
+      existing,
+      lastModified: lastModified,
+      fileSize: fileSize,
+    ).kind;
+  }
+
+  String? _carriedArtworkSourceFingerprint(
+    SongEntity? existing, {
+    required DateTime? lastModified,
+    required int? fileSize,
+  }) {
+    return _carriedArtworkSourceMetadata(
+      existing,
+      lastModified: lastModified,
+      fileSize: fileSize,
+    ).fingerprint;
+  }
+
+  ({String? kind, String? fingerprint}) _carriedArtworkSourceMetadata(
+    SongEntity? existing, {
+    required DateTime? lastModified,
+    required int? fileSize,
+  }) {
+    final path = existing?.albumArtPath;
+    if (existing == null || path == null || path.isEmpty) {
+      return (kind: null, fingerprint: null);
+    }
+    final carried = canCarryArtworkPointer(
+      albumArtPath: path,
+      existingLastModified: existing.lastModified,
+      existingFileSize: existing.fileSize,
+      lastModified: lastModified,
+      fileSize: fileSize,
+    );
+    if (!carried) return (kind: null, fingerprint: null);
+    return (
+      kind: existing.artworkSourceKind,
+      fingerprint: existing.artworkSourceFingerprint,
+    );
   }
 
   String? _carriedArtworkPath(
@@ -6332,7 +6405,6 @@ class LibraryScannerService {
     if (existing == null || path == null || path.isEmpty) return null;
     final carried = canCarryArtworkPointer(
       albumArtPath: path,
-      isCustom: AlbumArtImportService.instance.isCustomArtworkPath(path),
       existingLastModified: existing.lastModified,
       existingFileSize: existing.fileSize,
       lastModified: lastModified,
@@ -6459,6 +6531,16 @@ class LibraryScannerService {
             ? meta.size
             : rawTrack?.fileSize ?? existing?.fileSize ?? 0
         ..albumArtPath = _carriedArtworkPath(
+          existing,
+          lastModified: lastModified,
+          fileSize: meta?.size,
+        )
+        ..artworkSourceKind = _carriedArtworkSourceKind(
+          existing,
+          lastModified: lastModified,
+          fileSize: meta?.size,
+        )
+        ..artworkSourceFingerprint = _carriedArtworkSourceFingerprint(
           existing,
           lastModified: lastModified,
           fileSize: meta?.size,

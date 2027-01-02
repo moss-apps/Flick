@@ -1152,6 +1152,46 @@ class AppLocalizationsFr extends AppLocalizations {
   String get artwork => 'Pochette';
 
   @override
+  String get artworkCacheLimit => 'Limite du cache des pochettes';
+
+  @override
+  String artworkCacheLimit2(Object size) {
+    return 'Limite du cache des pochettes : $size';
+  }
+
+  @override
+  String get artworkCacheLimitUnlimited => 'Cache des pochettes illimité';
+
+  @override
+  String artworkCachePartialClear(int count) {
+    return 'Impossible de supprimer $count fichiers de pochettes';
+  }
+
+  @override
+  String get artworkCacheSizeUnavailable => 'Taille indisponible';
+
+  @override
+  String get artworkLoading => 'Chargement des pochettes';
+
+  @override
+  String get artworkLoadingFullLibrary => 'Bibliothèque complète';
+
+  @override
+  String get artworkLoadingFullLibrarySubtitle =>
+      'Précharger toutes les pochettes en arrière-plan dans la limite du cache';
+
+  @override
+  String get artworkLoadingSmart => 'Intelligent';
+
+  @override
+  String get artworkLoadingSmartSubtitle =>
+      'Charger les pochettes uniquement pour la musique visible et en cours de lecture';
+
+  @override
+  String get clearCachedAlbumArtGeneric =>
+      'Les pochettes en cache seront supprimées. Les morceaux et fichiers originaux sont conservés.';
+
+  @override
   String get artworkCacheCleared => 'Cache des illustrations vidé';
 
   @override
@@ -12705,4 +12745,28 @@ class AppLocalizationsFr extends AppLocalizations {
   String embeddedArtworkFor(String title) {
     return 'Pochette intégrée dans $title';
   }
+
+  @override
+  String get gridColumns => 'Colonnes de la grille';
+
+  @override
+  String get gridColumnsAutomaticHint => 'S\'adapte à la largeur de l\'écran';
+
+  @override
+  String albumGridColumnsValue(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count colonnes',
+      one: '1 colonne',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get songViewGrid => 'Affichage des chansons : grille';
+
+  @override
+  String get useTheGridSongsBrowser =>
+      'Utilisez le navigateur de chansons en grille';
 }

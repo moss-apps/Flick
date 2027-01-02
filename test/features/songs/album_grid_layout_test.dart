@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:flick/core/constants/app_constants.dart';
 import 'package:flick/core/theme/app_theme.dart';
+import 'package:flick/core/utils/album_grid_layout.dart';
 import 'package:flick/features/songs/screens/songs_screen.dart';
 import 'package:flick/l10n/l10n.dart';
 import 'package:flick/models/song.dart';
@@ -12,6 +13,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 final _songs = [
@@ -105,11 +107,10 @@ void _expectMetadataFits(WidgetTester tester, int columns, double width) {
   final delegate =
       grid.gridDelegate as SliverGridDelegateWithFixedCrossAxisCount;
   expect(delegate.crossAxisCount, columns);
-  final artworkWidth =
-      (width -
-          AppConstants.spacingLg * 2 -
-          AppConstants.spacingMd * (columns - 1)) /
-      columns;
+  final artworkWidth = AlbumGridLayout.cardWidth(
+    availableWidth: width,
+    columns: columns,
+  );
 
   for (final song in _songs) {
     final titleFinder = find.text(song.album!);
@@ -221,8 +222,66 @@ void main() {
         await _pumpGrid(tester, width: 396, textScale: scale);
         await _pinchToColumns(tester, columns);
         _expectMetadataFits(tester, columns, 396);
+        final prefs = await SharedPreferences.getInstance();
+        expect(prefs.getInt('album_grid_columns'), columns);
         await _snapshot(tester, '396dp_${scale}x_${columns}columns');
       });
     }
   }
+
+  testWidgets('saved explicit columns are used on launch', (tester) async {
+    SharedPreferences.setMockInitialValues({'album_grid_columns': 3});
+    await _pumpGrid(tester, width: 396, textScale: 1.5);
+    _expectMetadataFits(tester, 3, 396);
+  });
+
+  testWidgets('saved automatic columns adapt to available width', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({'album_grid_columns': 0});
+    await _pumpGrid(tester, width: 396, textScale: 1.0);
+    _expectMetadataFits(tester, 2, 396);
+  });
+
+  testWidgets('overflow menu picks grid columns and persists them', (
+    tester,
+  ) async {
+    await _pumpGrid(tester, width: 396, textScale: 1.0);
+    await tester.tap(find.byIcon(LucideIcons.ellipsisVertical));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Grid columns'));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('album_grid_columns_option_0')),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const ValueKey('album_grid_columns_option_3')));
+    await tester.pumpAndSettle();
+    _expectMetadataFits(tester, 3, 396);
+    var prefs = await SharedPreferences.getInstance();
+    expect(prefs.getInt('album_grid_columns'), 3);
+
+    await tester.tap(find.byIcon(LucideIcons.ellipsisVertical));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Grid columns'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('album_grid_columns_option_0')));
+    await tester.pumpAndSettle();
+    _expectMetadataFits(tester, 2, 396);
+    prefs = await SharedPreferences.getInstance();
+    expect(prefs.getInt('album_grid_columns'), 0);
+  });
+
+  testWidgets('grid columns action is hidden in album list view', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      'songs_album_view_mode_list': true,
+    });
+    await _pumpGrid(tester, width: 396, textScale: 1.0);
+    await tester.tap(find.byIcon(LucideIcons.ellipsisVertical));
+    await tester.pumpAndSettle();
+    expect(find.text('Grid columns'), findsNothing);
+    expect(find.text('View as grid'), findsOneWidget);
+  });
 }

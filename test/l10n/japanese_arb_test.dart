@@ -56,7 +56,7 @@ void main() {
 
   test('library terminology uses the music-library sense', () {
     expect(japanese.library, 'ライブラリ');
-    expect(japanese.yourLibrary, 'あなたのライブラリ');
+    expect(japanese.yourLibrary, 'ライブラリ');
     expect(japanese.searchYourLibrary, 'ライブラリを検索');
     for (final message in ja.values.whereType<String>()) {
       expect(message, isNot(contains('図書館')));
@@ -117,7 +117,7 @@ void main() {
     );
     expect(
       japanese.weLlKeepTheBestQuality(2),
-      '各グループで最高品質のバージョン（アルバムアートがあるもの、次にビットレートが最も高いもの）を保持し、2個のコピーを削除します。ディスク上のファイルは削除されません。',
+      '各グループで最高品質のバージョン（ジャケットがあるもの、次にビットレートが最も高いもの）を保持し、2個のコピーを削除します。ディスク上のファイルは削除されません。',
     );
     expect(
       japanese.weLlKeepYourCheckedVersion(1, 2),

@@ -325,6 +325,17 @@
   "artists2": "{arg1} kumanta",
   "artistsInRotation": "Mga kumantang pinakikinggan",
   "artwork": "Larawan",
+  "artworkCacheLimit": "Limitasyon ng Artwork Cache",
+  "artworkCacheLimit2": "Limitasyon ng artwork cache: {size}",
+  "artworkCacheLimitUnlimited": "Walang limitasyon ang artwork cache",
+  "artworkCachePartialClear": "Hindi matanggal ang {count} artwork file",
+  "artworkCacheSizeUnavailable": "Hindi available ang laki",
+  "artworkLoading": "Pag-load ng Artwork",
+  "artworkLoadingFullLibrary": "Buong library",
+  "artworkLoadingFullLibrarySubtitle": "I-preload ang lahat ng cover sa background sa loob ng limitasyon ng cache",
+  "artworkLoadingSmart": "Matalino",
+  "artworkLoadingSmartSubtitle": "I-load lamang ang mga cover para sa nakikita at tumutugtog na musika",
+  "clearCachedAlbumArtGeneric": "Aalisin ang mga naka-cache na album art. Mananatili ang mga kanta at orihinal na artwork file.",
   "artworkCacheCleared": "Nabura ang cache ng larawan",
   "artworkCard": "Card ng larawan",
   "fluidBackground": "Fluid na background",
@@ -4261,5 +4272,16 @@
         "type": "String"
       }
     }
+  },
+  "gridColumns": "Mga column ng grid",
+  "gridColumnsAutomaticHint": "Umaangkop sa lapad ng screen",
+  "albumGridColumnsValue": "{count, plural, =1{1 column} other{{count} columns}}",
+  "songViewGrid": "Tanaw ng kanta: Grid",
+  "@songViewGrid": {
+    "description": "Display setting for the individual-song grid browser."
+  },
+  "useTheGridSongsBrowser": "Gamitin ang grid na tanaw ng mga kanta",
+  "@useTheGridSongsBrowser": {
+    "description": "Subtitle for the grid songs browser setting."
   }
 }

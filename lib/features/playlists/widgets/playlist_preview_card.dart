@@ -119,6 +119,7 @@ class PlaylistPreviewCard extends StatelessWidget {
                       'playlist-artwork-${preview.playlist.id}',
                     ),
                     artPaths: preview.coverArtPaths,
+                    audioSources: preview.coverArtSources,
                     height: artworkHeight,
                   ),
                   Positioned(
@@ -212,11 +213,13 @@ class PlaylistPreviewCard extends StatelessWidget {
 
 class _PlaylistArtworkGrid extends StatelessWidget {
   final List<String> artPaths;
+  final Map<String, String> audioSources;
   final double height;
 
   const _PlaylistArtworkGrid({
     super.key,
     required this.artPaths,
+    required this.audioSources,
     required this.height,
   });
 
@@ -249,6 +252,7 @@ class _PlaylistArtworkGrid extends StatelessWidget {
             : artPaths.length == 1
             ? CachedImageWidget(
                 imagePath: artPaths.first,
+                audioSourcePath: audioSources[artPaths.first],
                 fit: BoxFit.cover,
                 useThumbnail: true,
                 thumbnailWidth: 260,
@@ -269,8 +273,10 @@ class _PlaylistArtworkGrid extends StatelessWidget {
                 ),
                 itemCount: artPaths.length.clamp(0, 4),
                 itemBuilder: (context, index) {
+                  final path = artPaths[index];
                   return CachedImageWidget(
-                    imagePath: artPaths[index],
+                    imagePath: path,
+                    audioSourcePath: audioSources[path],
                     fit: BoxFit.cover,
                     useThumbnail: true,
                     thumbnailWidth: 140,
@@ -287,6 +293,7 @@ class PlaylistPreview {
   final Playlist playlist;
   final String? coverArtPath;
   final List<String> coverArtPaths;
+  final Map<String, String> coverArtSources;
   final String subtitle;
   final int songCount;
   final DateTime updatedAt;
@@ -295,6 +302,7 @@ class PlaylistPreview {
     required this.playlist,
     required this.coverArtPath,
     required this.coverArtPaths,
+    required this.coverArtSources,
     required this.subtitle,
     required this.songCount,
     required this.updatedAt,
@@ -310,6 +318,19 @@ class PlaylistPreview {
         .whereType<Song>()
         .toList();
     final coverPath = playlist.coverPath;
+    final coverArtSources = <String, String>{};
+    if (coverPath == null) {
+      for (final song in songs) {
+        final art = song.albumArt;
+        final source = song.filePath;
+        if (art != null &&
+            art.isNotEmpty &&
+            source != null &&
+            source.isNotEmpty) {
+          coverArtSources.putIfAbsent(art, () => source);
+        }
+      }
+    }
 
     return PlaylistPreview._(
       playlist: playlist,
@@ -323,6 +344,7 @@ class PlaylistPreview {
                 .toSet()
                 .take(4)
                 .toList(),
+      coverArtSources: coverArtSources,
       subtitle: _subtitle(songs, l10n),
       songCount: songs.length,
       updatedAt: playlist.updatedAt ?? playlist.createdAt,
