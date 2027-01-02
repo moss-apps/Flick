@@ -18342,6 +18342,30 @@ abstract class AppLocalizations {
   /// **'Double-tap the left or right third to change tracks, or the center to toggle the CD player.'**
   String get artworkDoubleTapNavigateDescription;
 
+  /// No description provided for @artworkDoubleTapSeek5.
+  ///
+  /// In en, this message translates to:
+  /// **'Seek 5 seconds'**
+  String get artworkDoubleTapSeek5;
+
+  /// No description provided for @artworkDoubleTapSeek5Description.
+  ///
+  /// In en, this message translates to:
+  /// **'Double-tap the left or right third, or the margin beside the album art, to rewind or forward 5 seconds. Double-tap the center to toggle the CD player.'**
+  String get artworkDoubleTapSeek5Description;
+
+  /// No description provided for @artworkDoubleTapSeek10.
+  ///
+  /// In en, this message translates to:
+  /// **'Seek 10 seconds'**
+  String get artworkDoubleTapSeek10;
+
+  /// No description provided for @artworkDoubleTapSeek10Description.
+  ///
+  /// In en, this message translates to:
+  /// **'Double-tap the left or right third, or the margin beside the album art, to rewind or forward 10 seconds. Double-tap the center to toggle the CD player.'**
+  String get artworkDoubleTapSeek10Description;
+
   /// No description provided for @progressiveSweep.
   ///
   /// In en, this message translates to:

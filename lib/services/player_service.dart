@@ -93,6 +93,18 @@ typedef _VolumeRoute = ({
   int? hardwareGeneration,
 });
 
+@visibleForTesting
+Duration resolveRelativeSeekTarget({
+  required Duration position,
+  required Duration delta,
+  required Duration duration,
+}) {
+  final maxMs = duration > Duration.zero ? duration.inMilliseconds : 0x7FFFFFFF;
+  return Duration(
+    milliseconds: (position + delta).inMilliseconds.clamp(0, maxMs),
+  );
+}
+
 typedef _DacVolumeKeyChange = ({int revision, bool relative});
 
 typedef _HardwareVolumeRequest = ({
@@ -903,6 +915,8 @@ class PlayerService {
   final ValueNotifier<int> trackRestartNotifier = ValueNotifier(0);
   final ValueNotifier<Duration> positionNotifier = ValueNotifier(Duration.zero);
   final ValueNotifier<Duration> durationNotifier = ValueNotifier(Duration.zero);
+  String? _relativeSeekSongId;
+  Duration? _relativeSeekTarget;
   final ValueNotifier<Duration> bufferedPositionNotifier = ValueNotifier(
     Duration.zero,
   );
@@ -2416,9 +2430,7 @@ class PlayerService {
   Future<void> clearRememberedUsbDacOutputMode() async {
     final device = _uac2Service.currentDeviceStatus?.device;
     if (device != null) {
-      await _preferencesService.clearUsbDacOutputMode(
-        _usbDacPromptKey(device),
-      );
+      await _preferencesService.clearUsbDacOutputMode(_usbDacPromptKey(device));
     } else {
       await _preferencesService.clearUsbDacOutputModes();
     }
@@ -8947,6 +8959,38 @@ class PlayerService {
 
   Future<void> seek(Duration position) =>
       _enqueuePlaybackRequest(() => _seekInternal(position));
+
+  /// Seek by [delta] from the current playback position. Rapid calls accumulate
+  /// and coalesce into the queued seek, clamped to the current track bounds.
+  Future<void> seekRelative(Duration delta) {
+    final song = currentSongNotifier.value;
+    if (song == null) return Future<void>.value();
+    if (_relativeSeekSongId != song.id) {
+      _relativeSeekSongId = song.id;
+      _relativeSeekTarget = null;
+    }
+    final duration = durationNotifier.value > Duration.zero
+        ? durationNotifier.value
+        : song.duration;
+    final target = resolveRelativeSeekTarget(
+      position: _relativeSeekTarget ?? positionNotifier.value,
+      delta: delta,
+      duration: duration,
+    );
+    _relativeSeekTarget = target;
+    if (positionNotifier.value != target) {
+      positionNotifier.value = target;
+    }
+    return _enqueuePlaybackRequest(() async {
+      if (currentSongNotifier.value?.id != song.id) return;
+      final pending = _relativeSeekTarget;
+      if (pending == null) return;
+      await _seekInternal(pending);
+      if (_relativeSeekTarget == pending) {
+        _relativeSeekTarget = null;
+      }
+    });
+  }
 
   Future<void> _seekInternal(Duration position) async {
     if (_castingService.isActive) {

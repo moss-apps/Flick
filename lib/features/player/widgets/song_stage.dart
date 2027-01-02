@@ -15,6 +15,7 @@ import 'package:flick/services/lyrics_service.dart';
 import 'package:flick/services/player_service.dart';
 import 'package:flick/features/player/widgets/adaptive_player_layout.dart';
 import 'package:flick/features/player/widgets/album_art_box.dart';
+import 'package:flick/features/player/widgets/artwork_gesture_region.dart';
 import 'package:flick/features/player/widgets/bit_perfect_capsule.dart';
 import 'package:flick/features/player/widgets/bit_perfect_indicator.dart';
 import 'package:flick/features/player/widgets/compact_player_info_layout.dart';
@@ -280,9 +281,12 @@ class SongStage extends ConsumerWidget {
                 child: Transform.translate(
                   offset: Offset(0, appliedOffset),
                   child: SizedBox(
-                    width: artworkSize,
+                    width: constraints.maxWidth,
                     height: artworkSize,
-                    child: _buildArtworkBox(artworkSize),
+                    child: _buildArtworkBox(
+                      artworkSize,
+                      gestureWidth: constraints.maxWidth,
+                    ),
                   ),
                 ),
               ),
@@ -919,7 +923,11 @@ class SongStage extends ConsumerWidget {
   // Artwork card
   // ---------------------------------------------------------------------------
 
-  Widget _buildArtworkBox(double size, {double? cornerRadius}) {
+  Widget _buildArtworkBox(
+    double size, {
+    double? cornerRadius,
+    double? gestureWidth,
+  }) {
     final showFrame = layoutProfile?.showFrame ?? artworkCardShowFrame;
     return visualizationMode
         ? VisualizerArtBox(
@@ -932,20 +940,27 @@ class SongStage extends ConsumerWidget {
             showFrame: showFrame,
             cornerRadius: cornerRadius,
           )
-        : AlbumArtBox(
-            song: song,
+        : ArtworkGestureRegion(
             size: size,
-            playerService: playerService,
-            onRotationEnabledChanged: onRotationEnabledChanged,
-            cdMode: cdMode,
-            onCdChanged: onCdChanged,
+            gestureWidth: gestureWidth,
             active: active,
-            showFrame: showFrame,
-            cornerRadius: cornerRadius,
-            onLongPress: active ? onArtworkLongPress : null,
-            onDoubleTapPrevious: active ? onArtworkDoubleTapPrevious : null,
-            onDoubleTapNext: active ? onArtworkDoubleTapNext : null,
-            motionArtEnabled: motionArtEnabled,
+            playerService: playerService,
+            builder: (feedbackController) => AlbumArtBox(
+              song: song,
+              size: size,
+              playerService: playerService,
+              onRotationEnabledChanged: onRotationEnabledChanged,
+              cdMode: cdMode,
+              onCdChanged: onCdChanged,
+              active: active,
+              showFrame: showFrame,
+              cornerRadius: cornerRadius,
+              onLongPress: active ? onArtworkLongPress : null,
+              onDoubleTapPrevious: active ? onArtworkDoubleTapPrevious : null,
+              onDoubleTapNext: active ? onArtworkDoubleTapNext : null,
+              motionArtEnabled: motionArtEnabled,
+              seekFeedbackController: feedbackController,
+            ),
           );
   }
 
@@ -1288,13 +1303,15 @@ class SongStage extends ConsumerWidget {
           padding: EdgeInsets.only(top: top),
           child: Align(
             alignment: Alignment(0, alignment.clamp(-1.0, 1.0)),
-            child: SizedBox.square(
-              dimension: extent,
+            child: SizedBox(
+              width: constraints.maxWidth,
+              height: extent,
               child: _buildArtworkBox(
                 extent,
                 cornerRadius: fitToPane
                     ? null
                     : (extent * 0.045).clamp(10.0, 14.0),
+                gestureWidth: constraints.maxWidth,
               ),
             ),
           ),
@@ -1434,27 +1451,36 @@ class SongStage extends ConsumerWidget {
         }
 
         final cornerRadius = (artSize * 0.045).clamp(10.0, 14.0).toDouble();
+        final contentWidth = math.max(artSize, constraints.maxWidth);
         final content = SizedBox(
-          width: artSize,
+          width: contentWidth,
           child: Column(
             mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Transform.translate(
                 offset: Offset(0, artOffset),
-                child: SizedBox.square(
-                  dimension: artSize,
-                  child: _buildArtworkBox(artSize, cornerRadius: cornerRadius),
+                child: SizedBox(
+                  width: contentWidth,
+                  height: artSize,
+                  child: _buildArtworkBox(
+                    artSize,
+                    cornerRadius: cornerRadius,
+                    gestureWidth: contentWidth,
+                  ),
                 ),
               ),
               if (hasMeta) ...[
                 SizedBox(height: gap),
                 Transform.translate(
                   offset: Offset(0, textOffset),
-                  child: _buildGalleryIdentity(
-                    context,
-                    profile,
-                    showAlbumRow: showAlbumRow,
+                  child: SizedBox(
+                    width: artSize,
+                    child: _buildGalleryIdentity(
+                      context,
+                      profile,
+                      showAlbumRow: showAlbumRow,
+                    ),
                   ),
                 ),
               ],
@@ -1702,12 +1728,20 @@ class SongStage extends ConsumerWidget {
                                             0,
                                             artworkCardArtworkOffset,
                                           ),
-                                          child: OverflowBox(
-                                            maxWidth: artworkSize,
-                                            maxHeight: artworkSize,
-                                            child: _buildArtworkBox(
-                                              artworkSize,
-                                            ),
+                                          child: LayoutBuilder(
+                                            builder: (context, constraints) {
+                                              final width =
+                                                  constraints.maxWidth;
+                                              return OverflowBox(
+                                                minWidth: width,
+                                                maxWidth: width,
+                                                maxHeight: artworkSize,
+                                                child: _buildArtworkBox(
+                                                  artworkSize,
+                                                  gestureWidth: width,
+                                                ),
+                                              );
+                                            },
                                           ),
                                         ),
                                       ),

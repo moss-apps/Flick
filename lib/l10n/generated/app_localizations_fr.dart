@@ -10975,6 +10975,20 @@ class AppLocalizationsFr extends AppLocalizations {
       'Touchez deux fois le tiers gauche ou droit pour changer de morceau, ou le centre pour afficher ou masquer le lecteur CD.';
 
   @override
+  String get artworkDoubleTapSeek5 => 'Avancer ou reculer de 5 secondes';
+
+  @override
+  String get artworkDoubleTapSeek5Description =>
+      'Touchez deux fois le tiers gauche ou droit, ou la marge à côté de la pochette, pour reculer ou avancer de 5 secondes. Touchez deux fois le centre pour afficher ou masquer le lecteur CD.';
+
+  @override
+  String get artworkDoubleTapSeek10 => 'Avancer ou reculer de 10 secondes';
+
+  @override
+  String get artworkDoubleTapSeek10Description =>
+      'Touchez deux fois le tiers gauche ou droit, ou la marge à côté de la pochette, pour reculer ou avancer de 10 secondes. Touchez deux fois le centre pour afficher ou masquer le lecteur CD.';
+
+  @override
   String get progressiveSweep => 'Balayage progressif';
 
   @override

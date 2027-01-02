@@ -10845,6 +10845,20 @@ class AppLocalizationsEn extends AppLocalizations {
       'Double-tap the left or right third to change tracks, or the center to toggle the CD player.';
 
   @override
+  String get artworkDoubleTapSeek5 => 'Seek 5 seconds';
+
+  @override
+  String get artworkDoubleTapSeek5Description =>
+      'Double-tap the left or right third, or the margin beside the album art, to rewind or forward 5 seconds. Double-tap the center to toggle the CD player.';
+
+  @override
+  String get artworkDoubleTapSeek10 => 'Seek 10 seconds';
+
+  @override
+  String get artworkDoubleTapSeek10Description =>
+      'Double-tap the left or right third, or the margin beside the album art, to rewind or forward 10 seconds. Double-tap the center to toggle the CD player.';
+
+  @override
   String get progressiveSweep => 'Progressive sweep';
 
   @override
