@@ -214,6 +214,21 @@ const SongEntitySchema = CollectionSchema(
       type: IsarType.long,
     ),
     r'year': PropertySchema(id: 48, name: r'year', type: IsarType.long),
+    r'zArtworkSourceFingerprint': PropertySchema(
+      id: 49,
+      name: r'zArtworkSourceFingerprint',
+      type: IsarType.string,
+    ),
+    r'zArtworkSourceKind': PropertySchema(
+      id: 50,
+      name: r'zArtworkSourceKind',
+      type: IsarType.string,
+    ),
+    r'zCachedNetworkArtworkPath': PropertySchema(
+      id: 51,
+      name: r'zCachedNetworkArtworkPath',
+      type: IsarType.string,
+    ),
   },
 
   estimateSize: _songEntityEstimateSize,
@@ -504,6 +519,24 @@ int _songEntityEstimateSize(
     }
   }
   bytesCount += 3 + object.title.length * 3;
+  {
+    final value = object.artworkSourceFingerprint;
+    if (value != null) {
+      bytesCount += 3 + value.length * 3;
+    }
+  }
+  {
+    final value = object.artworkSourceKind;
+    if (value != null) {
+      bytesCount += 3 + value.length * 3;
+    }
+  }
+  {
+    final value = object.cachedNetworkArtworkPath;
+    if (value != null) {
+      bytesCount += 3 + value.length * 3;
+    }
+  }
   return bytesCount;
 }
 
@@ -562,6 +595,9 @@ void _songEntitySerialize(
   writer.writeLong(offsets[46], object.trackNumber);
   writer.writeLong(offsets[47], object.trackTotal);
   writer.writeLong(offsets[48], object.year);
+  writer.writeString(offsets[49], object.artworkSourceFingerprint);
+  writer.writeString(offsets[50], object.artworkSourceKind);
+  writer.writeString(offsets[51], object.cachedNetworkArtworkPath);
 }
 
 SongEntity _songEntityDeserialize(
@@ -621,6 +657,9 @@ SongEntity _songEntityDeserialize(
   object.trackNumber = reader.readLongOrNull(offsets[46]);
   object.trackTotal = reader.readLongOrNull(offsets[47]);
   object.year = reader.readLongOrNull(offsets[48]);
+  object.artworkSourceFingerprint = reader.readStringOrNull(offsets[49]);
+  object.artworkSourceKind = reader.readStringOrNull(offsets[50]);
+  object.cachedNetworkArtworkPath = reader.readStringOrNull(offsets[51]);
   return object;
 }
 
@@ -729,6 +768,12 @@ P _songEntityDeserializeProp<P>(
       return (reader.readLongOrNull(offset)) as P;
     case 48:
       return (reader.readLongOrNull(offset)) as P;
+    case 49:
+      return (reader.readStringOrNull(offset)) as P;
+    case 50:
+      return (reader.readStringOrNull(offset)) as P;
+    case 51:
+      return (reader.readStringOrNull(offset)) as P;
     default:
       throw IsarError('Unknown property with id $propertyId');
   }
@@ -7372,6 +7417,501 @@ extension SongEntityQueryFilter
       );
     });
   }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  artworkSourceFingerprintIsNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        const FilterCondition.isNull(property: r'zArtworkSourceFingerprint'),
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  artworkSourceFingerprintIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        const FilterCondition.isNotNull(property: r'zArtworkSourceFingerprint'),
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  artworkSourceFingerprintEqualTo(String? value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(
+          property: r'zArtworkSourceFingerprint',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  artworkSourceFingerprintGreaterThan(
+    String? value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'zArtworkSourceFingerprint',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  artworkSourceFingerprintLessThan(
+    String? value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'zArtworkSourceFingerprint',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  artworkSourceFingerprintBetween(
+    String? lower,
+    String? upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'zArtworkSourceFingerprint',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  artworkSourceFingerprintStartsWith(
+    String value, {
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.startsWith(
+          property: r'zArtworkSourceFingerprint',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  artworkSourceFingerprintEndsWith(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.endsWith(
+          property: r'zArtworkSourceFingerprint',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  artworkSourceFingerprintContains(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.contains(
+          property: r'zArtworkSourceFingerprint',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  artworkSourceFingerprintMatches(String pattern, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.matches(
+          property: r'zArtworkSourceFingerprint',
+          wildcard: pattern,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  artworkSourceFingerprintIsEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(
+          property: r'zArtworkSourceFingerprint',
+          value: '',
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  artworkSourceFingerprintIsNotEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          property: r'zArtworkSourceFingerprint',
+          value: '',
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  artworkSourceKindIsNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        const FilterCondition.isNull(property: r'zArtworkSourceKind'),
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  artworkSourceKindIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        const FilterCondition.isNotNull(property: r'zArtworkSourceKind'),
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  artworkSourceKindEqualTo(String? value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(
+          property: r'zArtworkSourceKind',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  artworkSourceKindGreaterThan(
+    String? value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'zArtworkSourceKind',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  artworkSourceKindLessThan(
+    String? value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'zArtworkSourceKind',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  artworkSourceKindBetween(
+    String? lower,
+    String? upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'zArtworkSourceKind',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  artworkSourceKindStartsWith(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.startsWith(
+          property: r'zArtworkSourceKind',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  artworkSourceKindEndsWith(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.endsWith(
+          property: r'zArtworkSourceKind',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  artworkSourceKindContains(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.contains(
+          property: r'zArtworkSourceKind',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  artworkSourceKindMatches(String pattern, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.matches(
+          property: r'zArtworkSourceKind',
+          wildcard: pattern,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  artworkSourceKindIsEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'zArtworkSourceKind', value: ''),
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  artworkSourceKindIsNotEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(property: r'zArtworkSourceKind', value: ''),
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  cachedNetworkArtworkPathIsNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        const FilterCondition.isNull(property: r'zCachedNetworkArtworkPath'),
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  cachedNetworkArtworkPathIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        const FilterCondition.isNotNull(property: r'zCachedNetworkArtworkPath'),
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  cachedNetworkArtworkPathEqualTo(String? value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(
+          property: r'zCachedNetworkArtworkPath',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  cachedNetworkArtworkPathGreaterThan(
+    String? value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'zCachedNetworkArtworkPath',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  cachedNetworkArtworkPathLessThan(
+    String? value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'zCachedNetworkArtworkPath',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  cachedNetworkArtworkPathBetween(
+    String? lower,
+    String? upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'zCachedNetworkArtworkPath',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  cachedNetworkArtworkPathStartsWith(
+    String value, {
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.startsWith(
+          property: r'zCachedNetworkArtworkPath',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  cachedNetworkArtworkPathEndsWith(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.endsWith(
+          property: r'zCachedNetworkArtworkPath',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  cachedNetworkArtworkPathContains(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.contains(
+          property: r'zCachedNetworkArtworkPath',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  cachedNetworkArtworkPathMatches(String pattern, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.matches(
+          property: r'zCachedNetworkArtworkPath',
+          wildcard: pattern,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  cachedNetworkArtworkPathIsEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(
+          property: r'zCachedNetworkArtworkPath',
+          value: '',
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterFilterCondition>
+  cachedNetworkArtworkPathIsNotEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          property: r'zCachedNetworkArtworkPath',
+          value: '',
+        ),
+      );
+    });
+  }
 }
 
 extension SongEntityQueryObject
@@ -7968,6 +8508,47 @@ extension SongEntityQuerySortBy
   QueryBuilder<SongEntity, SongEntity, QAfterSortBy> sortByYearDesc() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'year', Sort.desc);
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterSortBy>
+  sortByArtworkSourceFingerprint() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'zArtworkSourceFingerprint', Sort.asc);
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterSortBy>
+  sortByArtworkSourceFingerprintDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'zArtworkSourceFingerprint', Sort.desc);
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterSortBy> sortByArtworkSourceKind() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'zArtworkSourceKind', Sort.asc);
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterSortBy>
+  sortByArtworkSourceKindDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'zArtworkSourceKind', Sort.desc);
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterSortBy>
+  sortByCachedNetworkArtworkPath() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'zCachedNetworkArtworkPath', Sort.asc);
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterSortBy>
+  sortByCachedNetworkArtworkPathDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'zCachedNetworkArtworkPath', Sort.desc);
     });
   }
 }
@@ -8574,6 +9155,47 @@ extension SongEntityQuerySortThenBy
       return query.addSortBy(r'year', Sort.desc);
     });
   }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterSortBy>
+  thenByArtworkSourceFingerprint() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'zArtworkSourceFingerprint', Sort.asc);
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterSortBy>
+  thenByArtworkSourceFingerprintDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'zArtworkSourceFingerprint', Sort.desc);
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterSortBy> thenByArtworkSourceKind() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'zArtworkSourceKind', Sort.asc);
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterSortBy>
+  thenByArtworkSourceKindDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'zArtworkSourceKind', Sort.desc);
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterSortBy>
+  thenByCachedNetworkArtworkPath() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'zCachedNetworkArtworkPath', Sort.asc);
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QAfterSortBy>
+  thenByCachedNetworkArtworkPathDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'zCachedNetworkArtworkPath', Sort.desc);
+    });
+  }
 }
 
 extension SongEntityQueryWhereDistinct
@@ -8929,6 +9551,37 @@ extension SongEntityQueryWhereDistinct
       return query.addDistinctBy(r'year');
     });
   }
+
+  QueryBuilder<SongEntity, SongEntity, QDistinct>
+  distinctByArtworkSourceFingerprint({bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(
+        r'zArtworkSourceFingerprint',
+        caseSensitive: caseSensitive,
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QDistinct> distinctByArtworkSourceKind({
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(
+        r'zArtworkSourceKind',
+        caseSensitive: caseSensitive,
+      );
+    });
+  }
+
+  QueryBuilder<SongEntity, SongEntity, QDistinct>
+  distinctByCachedNetworkArtworkPath({bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(
+        r'zCachedNetworkArtworkPath',
+        caseSensitive: caseSensitive,
+      );
+    });
+  }
 }
 
 extension SongEntityQueryProperty
@@ -9242,6 +9895,27 @@ extension SongEntityQueryProperty
   QueryBuilder<SongEntity, int?, QQueryOperations> yearProperty() {
     return QueryBuilder.apply(this, (query) {
       return query.addPropertyName(r'year');
+    });
+  }
+
+  QueryBuilder<SongEntity, String?, QQueryOperations>
+  artworkSourceFingerprintProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'zArtworkSourceFingerprint');
+    });
+  }
+
+  QueryBuilder<SongEntity, String?, QQueryOperations>
+  artworkSourceKindProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'zArtworkSourceKind');
+    });
+  }
+
+  QueryBuilder<SongEntity, String?, QQueryOperations>
+  cachedNetworkArtworkPathProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'zCachedNetworkArtworkPath');
     });
   }
 }

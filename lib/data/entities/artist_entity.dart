@@ -2,6 +2,14 @@ import 'package:isar_community/isar.dart';
 
 part 'artist_entity.g.dart';
 
+/// Provenance values stored in [ArtistEntity.artSource].
+class ArtistArtSource {
+  static const embeddedArtist = 'embeddedArtist';
+  static const appleMusic = 'appleMusic';
+  static const albumCover = 'albumCover';
+  static const custom = 'custom';
+}
+
 /// Database entity for caching per-artist metadata.
 @collection
 class ArtistEntity {
@@ -27,4 +35,8 @@ class ArtistEntity {
   /// every track of an artist on each page open when the tags have no portrait.
   @Name('zArtCheckedAt')
   DateTime? artCheckedAt;
+
+  /// Track from which the embedded portrait can be recovered after eviction.
+  @Name('zArtworkAudioSourcePath')
+  String? artworkAudioSourcePath;
 }
