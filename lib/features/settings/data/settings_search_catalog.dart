@@ -117,7 +117,8 @@ List<SettingsSearchPage> buildSettingsSearchCatalog({
         ]),
         _section('albumArtwork', l10n.albumArtwork, [
           ('stretchNonSquareArt', l10n.stretchNonSquareArt),
-        ]),
+          ('gridColumns', l10n.gridColumns),
+        ], keywords: 'grid columns album layout automatic artwork'),
         _section('metadata', l10n.metadata, [
           ('multiArtistSupport', l10n.multiArtistSupport),
           ('fixMissingMetadata', l10n.fixMissingMetadata),
@@ -199,13 +200,20 @@ List<SettingsSearchPage> buildSettingsSearchCatalog({
           keywords:
               'album art artwork double tap CD player disc previous next track gesture',
         ),
-        _section('display', l10n.display, [
-          ('songViewOrbital', l10n.songViewOrbital),
-          ('songViewList', l10n.songViewList),
-          ('bottomBarAlwaysVisible', l10n.bottomBarAlwaysVisible),
-          ('floatingIsland', l10n.floatingIsland),
-          ('immersiveFullViewTimer', l10n.immersiveFullViewTimer),
-        ], keywords: 'top island floating mini player pill overlay'),
+        _section(
+          'display',
+          l10n.display,
+          [
+            ('songViewOrbital', l10n.songViewOrbital),
+            ('songViewList', l10n.songViewList),
+            ('songViewGrid', l10n.songViewGrid),
+            ('gridColumns', l10n.gridColumns),
+            ('bottomBarAlwaysVisible', l10n.bottomBarAlwaysVisible),
+            ('floatingIsland', l10n.floatingIsland),
+            ('immersiveFullViewTimer', l10n.immersiveFullViewTimer),
+          ],
+          keywords: 'top island floating mini player pill overlay grid columns',
+        ),
         _section('fastIndexScrolling', l10n.fastIndexScrolling, [
           ('fastIndexScrolling', l10n.fastIndexScrolling),
           ('autoHideTimeout', l10n.autoHideTimeout),
@@ -463,12 +471,9 @@ List<SettingsSearchPage> buildSettingsSearchCatalog({
           ('usbVolumeOnHome', l10n.usbVolumeOnHome),
           ('usbVolumeInSettings', l10n.usbVolumeInSettings),
         ]),
-        _section(
-          'artwork',
-          l10n.artwork,
-          [('animatedAlbumArt', l10n.animatedAlbumArt)],
-          keywords: 'cover motion ken burns zoom glow pan',
-        ),
+        _section('artwork', l10n.artwork, [
+          ('animatedAlbumArt', l10n.animatedAlbumArt),
+        ], keywords: 'cover motion ken burns zoom glow pan'),
         _section('detailScreens', l10n.detailScreens, [
           ('moreFromArtist2', l10n.moreFromArtist2),
           ('moreArtists2', l10n.moreArtists2),

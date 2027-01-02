@@ -13,6 +13,7 @@ import 'package:flick/core/theme/adaptive_color_provider.dart';
 import 'package:flick/core/theme/app_colors.dart';
 import 'package:flick/core/constants/app_constants.dart';
 import 'package:flick/core/utils/responsive.dart';
+import 'package:flick/core/utils/album_grid_layout.dart';
 import 'package:flick/data/entities/folder_entity.dart';
 import 'package:flick/data/repositories/folder_repository.dart';
 import 'package:flick/data/repositories/song_repository.dart';
@@ -37,6 +38,7 @@ import 'package:flick/services/library_scan_preferences_service.dart';
 import 'package:flick/services/library_scanner_service.dart';
 import 'package:flick/services/music_folder_service.dart';
 import 'package:flick/services/permission_service.dart';
+import 'package:flick/widgets/common/album_grid_columns_sheet.dart';
 import 'package:flick/widgets/common/glass_bottom_sheet.dart';
 import 'package:flick/widgets/common/music_folder_import_panel.dart';
 import 'package:flick/widgets/common/scan_progress_dashboard.dart';
@@ -395,6 +397,26 @@ class _LibrarySettingsScreenState extends ConsumerState<LibrarySettingsScreen>
           ? l10n.artworkCacheLimitUnlimited
           : l10n.artworkCacheLimit2(_formatBytes(bytes)),
     );
+  }
+
+  String _albumGridColumnsLabel(int columns) {
+    final settingsL10n = l10n.englishForFilipino;
+    final sanitized = AlbumGridLayout.sanitizePreference(columns);
+    if (sanitized == AlbumGridLayout.automaticColumns) {
+      return settingsL10n.automatic;
+    }
+    return settingsL10n.albumGridColumnsValue(sanitized);
+  }
+
+  Future<void> _showAlbumGridColumnsSheet() async {
+    final selected = await showAlbumGridColumnsSheet(
+      context: context,
+      selectedColumns: ref.read(appPreferencesProvider).albumGridColumns,
+    );
+    if (selected == null || !mounted) return;
+    await ref
+        .read(appPreferencesProvider.notifier)
+        .setAlbumGridColumns(selected);
   }
 
   void _showArtworkCacheCapSheet() {
@@ -2444,6 +2466,15 @@ class _LibrarySettingsScreenState extends ConsumerState<LibrarySettingsScreen>
                       .read(appPreferencesProvider.notifier)
                       .setAlbumsStretchArtwork(value);
                 },
+              ),
+              const SettingsDivider(),
+              NavigationSetting(
+                icon: LucideIcons.layoutGrid,
+                title: l10n.englishForFilipino.gridColumns,
+                subtitle: _albumGridColumnsLabel(
+                  appPreferences.albumGridColumns,
+                ),
+                onTap: _showAlbumGridColumnsSheet,
               ),
             ],
           ),
