@@ -1054,6 +1054,60 @@
   "@artwork": {
     "description": "lib/features/recap/widgets/replay_card_options.dart:12"
   },
+  "artworkCacheLimit": "アートワークキャッシュの上限",
+  "@artworkCacheLimit": {
+    "description": "lib/features/settings/screens/library_settings_screen.dart"
+  },
+  "artworkCacheLimit2": "アートワークキャッシュの上限: {size}",
+  "@artworkCacheLimit2": {
+    "description": "lib/features/settings/screens/library_settings_screen.dart",
+    "placeholders": {
+      "size": {
+        "type": "Object"
+      }
+    }
+  },
+  "artworkCacheLimitUnlimited": "アートワークキャッシュ無制限",
+  "@artworkCacheLimitUnlimited": {
+    "description": "lib/features/settings/screens/library_settings_screen.dart"
+  },
+  "artworkCachePartialClear": "{count} 件のアートワークファイルを削除できませんでした",
+  "@artworkCachePartialClear": {
+    "description": "lib/features/settings/screens/library_settings_screen.dart",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "artworkCacheSizeUnavailable": "サイズを取得できません",
+  "@artworkCacheSizeUnavailable": {
+    "description": "lib/features/settings/screens/library_settings_screen.dart"
+  },
+  "artworkLoading": "アートワークの読み込み",
+  "@artworkLoading": {
+    "description": "lib/features/settings/screens/library_settings_screen.dart"
+  },
+  "artworkLoadingFullLibrary": "ライブラリ全体",
+  "@artworkLoadingFullLibrary": {
+    "description": "lib/features/settings/screens/library_settings_screen.dart"
+  },
+  "artworkLoadingFullLibrarySubtitle": "キャッシュ上限内でバックグラウンドで全カバーを先読みする",
+  "@artworkLoadingFullLibrarySubtitle": {
+    "description": "lib/features/settings/screens/library_settings_screen.dart"
+  },
+  "artworkLoadingSmart": "スマート",
+  "@artworkLoadingSmart": {
+    "description": "lib/features/settings/screens/library_settings_screen.dart"
+  },
+  "artworkLoadingSmartSubtitle": "表示中および再生中の音楽のカバーのみ読み込む",
+  "@artworkLoadingSmartSubtitle": {
+    "description": "lib/features/settings/screens/library_settings_screen.dart"
+  },
+  "clearCachedAlbumArtGeneric": "キャッシュされたアルバムアートを削除します。曲と元のアートワークファイルは保持されます。",
+  "@clearCachedAlbumArtGeneric": {
+    "description": "lib/features/settings/screens/library_settings_screen.dart"
+  },
   "artworkCacheCleared": "アートワークのキャッシュがクリアされました",
   "@artworkCacheCleared": {
     "description": "lib/features/settings/screens/library_settings_screen.dart:286"

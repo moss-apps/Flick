@@ -1055,6 +1055,60 @@
   "@artwork": {
     "description": "lib/features/recap/widgets/replay_card_options.dart:12"
   },
+  "artworkCacheLimit": "Limite du cache des pochettes",
+  "@artworkCacheLimit": {
+    "description": "lib/features/settings/screens/library_settings_screen.dart"
+  },
+  "artworkCacheLimit2": "Limite du cache des pochettes : {size}",
+  "@artworkCacheLimit2": {
+    "description": "lib/features/settings/screens/library_settings_screen.dart",
+    "placeholders": {
+      "size": {
+        "type": "Object"
+      }
+    }
+  },
+  "artworkCacheLimitUnlimited": "Cache des pochettes illimité",
+  "@artworkCacheLimitUnlimited": {
+    "description": "lib/features/settings/screens/library_settings_screen.dart"
+  },
+  "artworkCachePartialClear": "Impossible de supprimer {count} fichiers de pochettes",
+  "@artworkCachePartialClear": {
+    "description": "lib/features/settings/screens/library_settings_screen.dart",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "artworkCacheSizeUnavailable": "Taille indisponible",
+  "@artworkCacheSizeUnavailable": {
+    "description": "lib/features/settings/screens/library_settings_screen.dart"
+  },
+  "artworkLoading": "Chargement des pochettes",
+  "@artworkLoading": {
+    "description": "lib/features/settings/screens/library_settings_screen.dart"
+  },
+  "artworkLoadingFullLibrary": "Bibliothèque complète",
+  "@artworkLoadingFullLibrary": {
+    "description": "lib/features/settings/screens/library_settings_screen.dart"
+  },
+  "artworkLoadingFullLibrarySubtitle": "Précharger toutes les pochettes en arrière-plan dans la limite du cache",
+  "@artworkLoadingFullLibrarySubtitle": {
+    "description": "lib/features/settings/screens/library_settings_screen.dart"
+  },
+  "artworkLoadingSmart": "Intelligent",
+  "@artworkLoadingSmart": {
+    "description": "lib/features/settings/screens/library_settings_screen.dart"
+  },
+  "artworkLoadingSmartSubtitle": "Charger les pochettes uniquement pour la musique visible et en cours de lecture",
+  "@artworkLoadingSmartSubtitle": {
+    "description": "lib/features/settings/screens/library_settings_screen.dart"
+  },
+  "clearCachedAlbumArtGeneric": "Les pochettes en cache seront supprimées. Les morceaux et fichiers originaux sont conservés.",
+  "@clearCachedAlbumArtGeneric": {
+    "description": "lib/features/settings/screens/library_settings_screen.dart"
+  },
   "artworkCacheCleared": "Cache des illustrations vidé",
   "@artworkCacheCleared": {
     "description": "lib/features/settings/screens/library_settings_screen.dart:286"
