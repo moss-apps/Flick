@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flick/src/rust/frb_generated.dart';
 import 'package:flick/app/app.dart';
 import 'package:flick/data/database.dart';
+import 'package:flick/services/album_art_service.dart';
 import 'package:flick/services/album_color_mode_preference_service.dart';
 import 'package:flick/services/artist_name_parser.dart';
 import 'package:flick/services/artist_separation_preferences_service.dart';
@@ -261,6 +262,11 @@ Future<void> _bootstrapAppAfterFirstFrame() async {
   unawaited(
     runPlaybackCacheMaintenance().catchError(
       (Object e) => devLog('Playback cache maintenance failed: $e'),
+    ),
+  );
+  unawaited(
+    AlbumArtService.instance.runStartupMaintenance().catchError(
+      (Object e) => devLog('Artwork cache maintenance failed: $e'),
     ),
   );
 }
