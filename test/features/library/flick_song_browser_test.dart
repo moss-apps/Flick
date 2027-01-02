@@ -12,6 +12,7 @@ import 'package:flick/features/library/widgets/flick_song_list_tile.dart';
 import 'package:flick/features/settings/screens/network_server_browse_screen.dart';
 import 'package:flick/features/songs/widgets/song_card.dart';
 import 'package:flick/features/songs/widgets/song_fast_index_overlay.dart';
+import 'package:flick/features/songs/widgets/song_grid_tile.dart';
 import 'package:flick/l10n/l10n.dart';
 import 'package:flick/models/library_source.dart';
 import 'package:flick/models/song.dart';
@@ -243,6 +244,75 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(played.length, greaterThan(1));
+  });
+
+  testWidgets('shared browser renders individual-song grid and plays taps', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(430, 900);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    final played = <Song>[];
+    await tester.pumpWidget(
+      _host(
+        mode: SongViewMode.grid,
+        child: FlickSongBrowser(
+          entries: [
+            for (final song in _songs) FlickSongBrowserEntry(song: song),
+          ],
+          onPlay: (song, songs, index) async => played.add(song),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.byType(FlickSongGridTile), findsNWidgets(3));
+    expect(find.byType(FlickSongListTile), findsNothing);
+    final grid = tester.widget<GridView>(find.byType(GridView));
+    final delegate =
+        grid.gridDelegate as SliverGridDelegateWithFixedCrossAxisCount;
+    expect(delegate.crossAxisCount, 3);
+
+    await tester.tap(find.text('Alpha'));
+    await tester.pump();
+    expect(played.map((song) => song.id), ['song-1']);
+  });
+
+  testWidgets('grid mode honors remote entry icons, selection and trailing', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(430, 900);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    var toggled = 0;
+    await tester.pumpWidget(
+      _host(
+        mode: SongViewMode.grid,
+        child: FlickSongBrowser(
+          entries: [
+            FlickSongBrowserEntry(
+              song: _songs.first,
+              subtitle: 'Remote folder',
+              leadingIcon: Icons.folder,
+              selectable: true,
+              onToggleSelection: () => toggled++,
+              trailing: Checkbox(value: false, onChanged: (_) {}),
+            ),
+          ],
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.byType(FlickSongGridTile), findsOneWidget);
+    expect(find.byIcon(Icons.folder), findsOneWidget);
+    expect(find.text('Remote folder'), findsOneWidget);
+    expect(find.byType(Checkbox), findsOneWidget);
+    await tester.longPress(find.byType(FlickSongGridTile));
+    await tester.pump();
+    expect(toggled, 1);
   });
 
   testWidgets('unsynced remote entries browse/select without playback', (
