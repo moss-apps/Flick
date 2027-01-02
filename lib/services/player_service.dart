@@ -1918,6 +1918,7 @@ class PlayerService {
   void syncAlbumArtPaths({
     required Iterable<String> filePaths,
     required String? albumArtPath,
+    Set<String?>? previousPaths,
   }) {
     final targetPaths = filePaths.where((path) => path.isNotEmpty).toSet();
     if (targetPaths.isEmpty) {
@@ -1929,12 +1930,26 @@ class PlayerService {
       if (path == null || !targetPaths.contains(path)) {
         return song;
       }
-      if (song.albumArt == albumArtPath) {
+      if (song.albumArt == albumArtPath ||
+          (previousPaths != null && !previousPaths.contains(song.albumArt))) {
         return song;
       }
       return _copySongWithAlbumArt(song, albumArtPath);
     }
 
+    _syncArtwork(syncSong);
+  }
+
+  /// Refresh only paths that changed during the cache namespace migration.
+  void syncMigratedAlbumArtPaths(Map<String, String> replacements) {
+    if (replacements.isEmpty) return;
+    _syncArtwork((song) {
+      final path = replacements[song.albumArt];
+      return path == null ? song : _copySongWithAlbumArt(song, path);
+    });
+  }
+
+  void _syncArtwork(Song Function(Song) syncSong) {
     var queueChanged = false;
 
     for (var i = 0; i < _playlist.length; i++) {

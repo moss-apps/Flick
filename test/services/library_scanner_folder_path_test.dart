@@ -43,7 +43,7 @@ class _RecordingSongRepository implements SongRepository {
   }
 
   @override
-  Future<void> upsertSongs(List<SongEntity> entities) async {
+  Future<void> upsertScannedSongs(List<SongEntity> entities) async {
     updatedIds.addAll(entities.map((song) => song.id));
   }
 

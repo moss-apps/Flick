@@ -1084,6 +1084,45 @@ class AppLocalizationsJa extends AppLocalizations {
   String get artwork => 'アートワーク';
 
   @override
+  String get artworkCacheLimit => 'アートワークキャッシュの上限';
+
+  @override
+  String artworkCacheLimit2(Object size) {
+    return 'アートワークキャッシュの上限: $size';
+  }
+
+  @override
+  String get artworkCacheLimitUnlimited => 'アートワークキャッシュ無制限';
+
+  @override
+  String artworkCachePartialClear(int count) {
+    return '$count 件のアートワークファイルを削除できませんでした';
+  }
+
+  @override
+  String get artworkCacheSizeUnavailable => 'サイズを取得できません';
+
+  @override
+  String get artworkLoading => 'アートワークの読み込み';
+
+  @override
+  String get artworkLoadingFullLibrary => 'ライブラリ全体';
+
+  @override
+  String get artworkLoadingFullLibrarySubtitle =>
+      'キャッシュ上限内でバックグラウンドで全カバーを先読みする';
+
+  @override
+  String get artworkLoadingSmart => 'スマート';
+
+  @override
+  String get artworkLoadingSmartSubtitle => '表示中および再生中の音楽のカバーのみ読み込む';
+
+  @override
+  String get clearCachedAlbumArtGeneric =>
+      'キャッシュされたアルバムアートを削除します。曲と元のアートワークファイルは保持されます。';
+
+  @override
   String get artworkCacheCleared => 'アートワークのキャッシュがクリアされました';
 
   @override

@@ -184,4 +184,23 @@ class SongEntity {
   /// listing with the same revision must not overwrite those tags with
   /// path-derived placeholders.
   String? remoteMetadataRevision;
+
+  /// How managed artwork referenced by [albumArtPath] was obtained: 'e'
+  /// (embedded), 'f' (folder cover), 'n' (network), or 'x' (other). Kept
+  /// separate from the content-addressed filename so identical images share
+  /// one file without losing per-song freshness information.
+  ///
+  /// The Isar name sorts after existing properties so legacy property ids stay
+  /// stable when these fields are added to an existing database.
+  @Name('zArtworkSourceKind')
+  String? artworkSourceKind;
+
+  /// Digest of the source fingerprint that produced [albumArtPath]. Compared
+  /// with the current source to detect replaced folder covers or audio files.
+  @Name('zArtworkSourceFingerprint')
+  String? artworkSourceFingerprint;
+
+  /// Resolved file for a protocol cover marker in [albumArtPath].
+  @Name('zCachedNetworkArtworkPath')
+  String? cachedNetworkArtworkPath;
 }

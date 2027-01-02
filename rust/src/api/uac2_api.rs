@@ -7,15 +7,7 @@
 #[cfg(feature = "uac2")]
 use crate::uac2;
 
-#[derive(Debug, Clone)]
-pub struct Uac2DeviceInfo {
-    pub vendor_id: u16,
-    pub product_id: u16,
-    pub serial: Option<String>,
-    pub product_name: String,
-    pub manufacturer: String,
-    pub device_name: Option<String>,
-}
+pub use crate::audio::core::uac2_types::Uac2DeviceInfo;
 
 #[derive(Debug, Clone)]
 pub struct Uac2DeviceCapabilities {

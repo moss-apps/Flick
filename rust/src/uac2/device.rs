@@ -1,6 +1,6 @@
 //! UAC 2.0 device structure and management.
 
-use crate::api::uac2_api::Uac2DeviceInfo;
+use crate::audio::core::uac2_types::Uac2DeviceInfo;
 use crate::uac2::capabilities::{CapabilityDetector, DeviceCapabilities};
 use crate::uac2::error::Uac2Error;
 use rusb::{Device, DeviceHandle, UsbContext};

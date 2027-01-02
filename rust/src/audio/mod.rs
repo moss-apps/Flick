@@ -18,6 +18,7 @@ pub mod audiotrack_direct;
 pub mod backend;
 pub mod commands;
 pub mod convolver;
+pub mod core;
 pub mod crossfader;
 pub mod crossfeed;
 pub mod decoder;

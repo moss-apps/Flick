@@ -1,16 +1,15 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:flick/services/library_scanner_service.dart';
+import 'package:flick/core/utils/artwork_path_utils.dart';
 
 void main() {
-  group('LibraryScannerService.canCarryArtworkPointer', () {
+  group('canCarryArtworkPointer', () {
     final timestamp = DateTime.fromMillisecondsSinceEpoch(1700000000000);
 
     test('drops a missing or empty pointer', () {
       expect(
-        LibraryScannerService.canCarryArtworkPointer(
+        canCarryArtworkPointer(
           albumArtPath: null,
-          isCustom: false,
           existingLastModified: timestamp,
           existingFileSize: 100,
           lastModified: timestamp,
@@ -19,9 +18,8 @@ void main() {
         isFalse,
       );
       expect(
-        LibraryScannerService.canCarryArtworkPointer(
+        canCarryArtworkPointer(
           albumArtPath: '',
-          isCustom: false,
           existingLastModified: timestamp,
           existingFileSize: 100,
           lastModified: timestamp,
@@ -33,9 +31,8 @@ void main() {
 
     test('keeps custom artwork even when the file changed', () {
       expect(
-        LibraryScannerService.canCarryArtworkPointer(
+        canCarryArtworkPointer(
           albumArtPath: '/docs/album_art_overrides/abc.cover',
-          isCustom: true,
           existingLastModified: timestamp,
           existingFileSize: 100,
           lastModified: timestamp.add(const Duration(days: 1)),
@@ -47,9 +44,8 @@ void main() {
 
     test('keeps auto artwork while timestamp and size match', () {
       expect(
-        LibraryScannerService.canCarryArtworkPointer(
+        canCarryArtworkPointer(
           albumArtPath: '/artwork/embedded-artwork:abc',
-          isCustom: false,
           existingLastModified: timestamp,
           existingFileSize: 100,
           lastModified: timestamp,
@@ -61,9 +57,8 @@ void main() {
 
     test('drops auto artwork when the timestamp changes', () {
       expect(
-        LibraryScannerService.canCarryArtworkPointer(
+        canCarryArtworkPointer(
           albumArtPath: '/artwork/embedded-artwork:abc',
-          isCustom: false,
           existingLastModified: timestamp,
           existingFileSize: 100,
           lastModified: timestamp.add(const Duration(seconds: 1)),
@@ -75,9 +70,8 @@ void main() {
 
     test('drops auto artwork when the size changes', () {
       expect(
-        LibraryScannerService.canCarryArtworkPointer(
+        canCarryArtworkPointer(
           albumArtPath: '/artwork/embedded-artwork:abc',
-          isCustom: false,
           existingLastModified: timestamp,
           existingFileSize: 100,
           lastModified: timestamp,
@@ -89,9 +83,8 @@ void main() {
 
     test('keeps auto artwork when the new size is unknown', () {
       expect(
-        LibraryScannerService.canCarryArtworkPointer(
+        canCarryArtworkPointer(
           albumArtPath: '/artwork/embedded-artwork:abc',
-          isCustom: false,
           existingLastModified: timestamp,
           existingFileSize: 100,
           lastModified: timestamp,

@@ -7,6 +7,7 @@ import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
+import '../core/utils/artwork_path_utils.dart';
 import '../core/utils/string_sort_utils.dart';
 import '../data/repositories/song_repository.dart';
 import '../models/song.dart';
@@ -69,7 +70,6 @@ class AlbumArtImportService {
       _client = client ?? http.Client();
 
   static final AlbumArtImportService instance = AlbumArtImportService();
-  static const String _customArtworkDirectoryName = 'album_art_overrides';
   static const Duration _requestTimeout = Duration(seconds: 12);
   static const String _musicBrainzHost = 'musicbrainz.org';
   static const String _coverArtHost = 'coverartarchive.org';
@@ -81,14 +81,7 @@ class AlbumArtImportService {
   final _cooldowns = <String, DateTime>{};
   DateTime? _nextMusicBrainzRequest;
 
-  bool isCustomArtworkPath(String? path) {
-    if (path == null || path.isEmpty) {
-      return false;
-    }
-
-    final normalized = path.replaceAll('\\', '/');
-    return normalized.contains('/$_customArtworkDirectoryName/');
-  }
+  bool isCustomArtworkPath(String? path) => isAlbumArtworkOverridePath(path);
 
   /// Emit a warm snapshot synchronously, then publish each successful lookup.
   /// A failed refresh must never replace known results with a negative entry.
@@ -941,7 +934,7 @@ class AlbumArtImportService {
   ) async {
     final documentsDirectory = await getApplicationDocumentsDirectory();
     final artworkDirectory = Directory(
-      '${documentsDirectory.path}${Platform.pathSeparator}$_customArtworkDirectoryName',
+      '${documentsDirectory.path}${Platform.pathSeparator}$albumArtworkOverridesDirectoryName',
     );
     if (!await artworkDirectory.exists()) {
       await artworkDirectory.create(recursive: true);

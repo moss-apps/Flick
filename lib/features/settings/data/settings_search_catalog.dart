@@ -109,6 +109,8 @@ List<SettingsSearchPage> buildSettingsSearchCatalog({
         ),
         _section('storage', l10n.storage, [
           ('clearArtworkCache2', l10n.clearArtworkCache2),
+          ('artworkCacheLimit', l10n.artworkCacheLimit),
+          ('artworkLoading', l10n.artworkLoading),
           ('playbackCacheLimit', l10n.playbackCacheLimit),
           ('clearConvertedAudio', l10n.clearConvertedAudio),
           ('removeAllSongs2', l10n.removeAllSongs2),

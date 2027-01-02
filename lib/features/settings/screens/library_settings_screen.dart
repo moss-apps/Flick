@@ -26,6 +26,8 @@ import 'package:flick/services/album_art_service.dart';
 import 'package:flick/services/alac_converter_service.dart';
 import 'package:flick/services/android_audio_device_service.dart';
 import 'package:flick/services/artwork_backfill_tracker.dart';
+import 'package:flick/services/artwork/artwork_cache_preferences.dart';
+import 'package:flick/services/artwork/artwork_disk_store.dart';
 import 'package:flick/services/audio_preload_service.dart';
 import 'package:flick/services/playback_cache_preferences_service.dart';
 import 'package:flick/services/replaygain_scan_service.dart';
@@ -77,7 +79,11 @@ class _LibrarySettingsScreenState extends ConsumerState<LibrarySettingsScreen>
   bool _isXiaomiDevice = false;
   bool _scanSettingsExpanded = false;
   bool _libraryExpanded = false;
-  int _artworkCacheBytes = -1;
+  final ArtworkCachePreferencesService _artworkCachePreferences =
+      ArtworkCachePreferencesService();
+  ArtworkDiskUsage? _artworkCacheUsage;
+  int _artworkCacheCapBytes = kArtworkCacheDefaultMaxBytes;
+  ArtworkLoadingMode _artworkLoadingMode = ArtworkLoadingMode.smart;
   bool _isClearingCache = false;
   int _wavCacheBytes = -1;
   bool _isClearingWavCache = false;
@@ -98,7 +104,11 @@ class _LibrarySettingsScreenState extends ConsumerState<LibrarySettingsScreen>
     _loadRecoveryCheckpoint();
     _syncFoldersToDatabase();
     _loadAndroidDeviceNotices();
-    _refreshCacheSize();
+    final artwork = AlbumArtService.instance;
+    _artworkCacheUsage = artwork.cacheUsage.value;
+    artwork.cacheUsage.addListener(_onArtworkUsageChanged);
+    unawaited(artwork.refreshCacheUsage());
+    _loadArtworkCacheSettings();
     _refreshWavCacheSize();
     _loadCacheCap();
     ScanSessionController.instance.session.addListener(_sessionChanged);
@@ -115,6 +125,7 @@ class _LibrarySettingsScreenState extends ConsumerState<LibrarySettingsScreen>
 
   @override
   void dispose() {
+    AlbumArtService.instance.cacheUsage.removeListener(_onArtworkUsageChanged);
     ScanSessionController.instance.session.removeListener(_sessionChanged);
     WidgetsBinding.instance.removeObserver(this);
     _scanProgressNotifier.dispose();
@@ -277,15 +288,44 @@ class _LibrarySettingsScreenState extends ConsumerState<LibrarySettingsScreen>
     );
   }
 
-  Future<void> _refreshCacheSize() async {
-    final bytes = await AlbumArtService.instance.getCacheSize();
-    if (mounted) setState(() => _artworkCacheBytes = bytes);
+  void _onArtworkUsageChanged() {
+    final usage = AlbumArtService.instance.cacheUsage.value;
+    if (usage == null || !mounted) return;
+    setState(() => _artworkCacheUsage = usage);
+  }
+
+  Future<void> _loadArtworkCacheSettings() async {
+    final cap = await _artworkCachePreferences.getMaxCacheBytes();
+    final mode = await _artworkCachePreferences.getLoadingMode();
+    if (!mounted) return;
+    setState(() {
+      _artworkCacheCapBytes = cap;
+      _artworkLoadingMode = mode;
+    });
   }
 
   String get _cacheSizeLabel {
     if (_isClearingCache) return l10n.clearing;
-    if (_artworkCacheBytes < 0) return l10n.calculatingSize;
-    return l10n.using(_formatBytes(_artworkCacheBytes));
+    final usage = _artworkCacheUsage;
+    if (usage == null) return l10n.calculatingSize;
+    if (!usage.isReliable) return l10n.artworkCacheSizeUnavailable;
+    return l10n.using(_formatBytes(usage.bytes));
+  }
+
+  String _artworkCapLabel(int bytes) {
+    if (bytes == kArtworkCacheUnlimited) {
+      return l10n.artworkCacheLimitUnlimited;
+    }
+    for (final (label, presetBytes) in kArtworkCacheCapPresets) {
+      if (presetBytes == bytes) return label;
+    }
+    return _formatBytes(bytes);
+  }
+
+  String get _artworkLoadingLabel {
+    return _artworkLoadingMode == ArtworkLoadingMode.smart
+        ? l10n.artworkLoadingSmart
+        : l10n.artworkLoadingFullLibrary;
   }
 
   String _formatBytes(int bytes) {
@@ -301,31 +341,222 @@ class _LibrarySettingsScreenState extends ConsumerState<LibrarySettingsScreen>
   }
 
   void _confirmClearArtworkCache() {
+    if (_isClearingCache) return;
     unawaited(
       FlickDialogs.confirm(
         context,
         title: l10n.englishForFilipino.clearArtworkCache,
-        message: l10n.cachedAlbumArtWillBeRemoved(
-          _formatBytes(_artworkCacheBytes),
-        ),
+        message: _artworkCacheUsage?.isReliable == true
+            ? l10n.cachedAlbumArtWillBeRemoved(
+                _formatBytes(_artworkCacheUsage!.bytes),
+              )
+            : l10n.clearCachedAlbumArtGeneric,
         confirmLabel: l10n.englishForFilipino.clear,
       ).then((confirmed) {
-        if (confirmed) _clearArtworkCache();
+        if (confirmed && mounted) unawaited(_clearArtworkCache());
       }),
     );
   }
 
   Future<void> _clearArtworkCache() async {
+    if (_isClearingCache) return;
     setState(() => _isClearingCache = true);
     try {
-      await AlbumArtService.instance.clearCache();
-      await _refreshCacheSize();
-      if (mounted) _showToast(l10n.artworkCacheCleared);
+      final result = await AlbumArtService.instance.clearCache();
+      if (!mounted) return;
+      if (result.hasFailures) {
+        _showToast(l10n.artworkCachePartialClear(result.failedNames.length));
+      } else {
+        _showToast(l10n.artworkCacheCleared);
+      }
     } catch (e) {
       if (mounted) _showToast(l10n.failedToClearCache(e));
     } finally {
       if (mounted) setState(() => _isClearingCache = false);
     }
+  }
+
+  Future<void> _setArtworkCacheCap(int bytes) async {
+    final saved = await _artworkCachePreferences.setMaxCacheBytes(bytes);
+    if (!mounted) return;
+    if (!saved) {
+      _showToast(l10n.failedToSave);
+      return;
+    }
+    setState(() => _artworkCacheCapBytes = bytes);
+    try {
+      await AlbumArtService.instance.runCacheMaintenance();
+    } catch (_) {
+      await AlbumArtService.instance.refreshCacheUsage();
+    }
+    if (!mounted || _artworkCacheCapBytes != bytes) return;
+    _showToast(
+      bytes == kArtworkCacheUnlimited
+          ? l10n.artworkCacheLimitUnlimited
+          : l10n.artworkCacheLimit2(_formatBytes(bytes)),
+    );
+  }
+
+  void _showArtworkCacheCapSheet() {
+    GlassBottomSheet.show(
+      context: context,
+      title: l10n.englishForFilipino.artworkCacheLimit,
+      isDismissible: true,
+      enableDrag: true,
+      maxHeightRatio: 0.5,
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const SizedBox(height: AppConstants.spacingSm),
+          for (final (_, bytes) in kArtworkCacheCapPresets)
+            _buildArtworkCapOption(bytes),
+          const SizedBox(height: AppConstants.spacingLg),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildArtworkCapOption(int bytes) {
+    final selected = _artworkCacheCapBytes == bytes;
+    return InkWell(
+      borderRadius: BorderRadius.circular(AppConstants.radiusMd),
+      onTap: () {
+        Navigator.of(context).pop();
+        unawaited(_setArtworkCacheCap(bytes));
+      },
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppConstants.spacingMd,
+          vertical: AppConstants.spacingMd,
+        ),
+        child: Row(
+          children: [
+            Icon(
+              LucideIcons.image,
+              size: context.responsiveIcon(AppConstants.iconSizeSm),
+              color: selected ? AppColors.accent : context.adaptiveTextTertiary,
+            ),
+            const SizedBox(width: AppConstants.spacingMd),
+            Expanded(
+              child: Text(
+                _artworkCapLabel(bytes),
+                style: TextStyle(
+                  color: selected
+                      ? AppColors.accent
+                      : context.adaptiveTextPrimary,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                ),
+              ),
+            ),
+            if (selected)
+              Icon(
+                LucideIcons.check,
+                size: context.responsiveIcon(AppConstants.iconSizeSm),
+                color: AppColors.accent,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _setArtworkLoadingMode(ArtworkLoadingMode mode) async {
+    final saved = await _artworkCachePreferences.setLoadingMode(mode);
+    if (!mounted) return;
+    if (!saved) {
+      _showToast(l10n.failedToSave);
+      return;
+    }
+    setState(() => _artworkLoadingMode = mode);
+  }
+
+  void _showArtworkLoadingSheet() {
+    GlassBottomSheet.show(
+      context: context,
+      title: l10n.englishForFilipino.artworkLoading,
+      isDismissible: true,
+      enableDrag: true,
+      maxHeightRatio: 0.5,
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const SizedBox(height: AppConstants.spacingSm),
+          _buildArtworkLoadingOption(
+            ArtworkLoadingMode.smart,
+            l10n.artworkLoadingSmart,
+            l10n.artworkLoadingSmartSubtitle,
+          ),
+          _buildArtworkLoadingOption(
+            ArtworkLoadingMode.fullLibrary,
+            l10n.artworkLoadingFullLibrary,
+            l10n.artworkLoadingFullLibrarySubtitle,
+          ),
+          const SizedBox(height: AppConstants.spacingLg),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildArtworkLoadingOption(
+    ArtworkLoadingMode mode,
+    String title,
+    String subtitle,
+  ) {
+    final selected = _artworkLoadingMode == mode;
+    return InkWell(
+      borderRadius: BorderRadius.circular(AppConstants.radiusMd),
+      onTap: () {
+        Navigator.of(context).pop();
+        unawaited(_setArtworkLoadingMode(mode));
+      },
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppConstants.spacingMd,
+          vertical: AppConstants.spacingMd,
+        ),
+        child: Row(
+          children: [
+            Icon(
+              mode == ArtworkLoadingMode.smart
+                  ? LucideIcons.sparkles
+                  : LucideIcons.library,
+              size: context.responsiveIcon(AppConstants.iconSizeSm),
+              color: selected ? AppColors.accent : context.adaptiveTextTertiary,
+            ),
+            const SizedBox(width: AppConstants.spacingMd),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: TextStyle(
+                      color: selected
+                          ? AppColors.accent
+                          : context.adaptiveTextPrimary,
+                      fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: context.adaptiveTextTertiary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (selected)
+              Icon(
+                LucideIcons.check,
+                size: context.responsiveIcon(AppConstants.iconSizeSm),
+                color: AppColors.accent,
+              ),
+          ],
+        ),
+      ),
+    );
   }
 
   Future<void> _refreshWavCacheSize() async {
@@ -2158,6 +2389,20 @@ class _LibrarySettingsScreenState extends ConsumerState<LibrarySettingsScreen>
                 title: l10n.englishForFilipino.clearArtworkCache2,
                 subtitle: _cacheSizeLabel,
                 onTap: _isClearingCache ? null : _confirmClearArtworkCache,
+              ),
+              const SettingsDivider(),
+              ActionButton(
+                icon: LucideIcons.hardDrive,
+                title: l10n.englishForFilipino.artworkCacheLimit,
+                subtitle: _artworkCapLabel(_artworkCacheCapBytes),
+                onTap: _showArtworkCacheCapSheet,
+              ),
+              const SettingsDivider(),
+              ActionButton(
+                icon: LucideIcons.sparkles,
+                title: l10n.englishForFilipino.artworkLoading,
+                subtitle: _artworkLoadingLabel,
+                onTap: _showArtworkLoadingSheet,
               ),
               const SettingsDivider(),
               ActionButton(

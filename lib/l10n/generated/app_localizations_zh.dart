@@ -1039,6 +1039,43 @@ class AppLocalizationsZh extends AppLocalizations {
   String get artwork => '封面';
 
   @override
+  String get artworkCacheLimit => '封面缓存上限';
+
+  @override
+  String artworkCacheLimit2(Object size) {
+    return '封面缓存上限：$size';
+  }
+
+  @override
+  String get artworkCacheLimitUnlimited => '封面缓存无限制';
+
+  @override
+  String artworkCachePartialClear(int count) {
+    return '无法删除 $count 个封面文件';
+  }
+
+  @override
+  String get artworkCacheSizeUnavailable => '无法获取大小';
+
+  @override
+  String get artworkLoading => '封面加载';
+
+  @override
+  String get artworkLoadingFullLibrary => '整个音乐库';
+
+  @override
+  String get artworkLoadingFullLibrarySubtitle => '在缓存上限内后台预加载所有封面';
+
+  @override
+  String get artworkLoadingSmart => '智能';
+
+  @override
+  String get artworkLoadingSmartSubtitle => '仅加载可见和正在播放的音乐封面';
+
+  @override
+  String get clearCachedAlbumArtGeneric => '将移除缓存的专辑封面。歌曲和原始封面文件会保留。';
+
+  @override
   String get artworkCacheCleared => '封面缓存已清除';
 
   @override

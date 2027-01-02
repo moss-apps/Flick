@@ -1,7 +1,9 @@
 import 'package:isar_community/isar.dart';
 
+import '../../core/utils/artwork_path_utils.dart';
 import '../../core/utils/audio_metadata_utils.dart';
 import '../../core/utils/string_sort_utils.dart';
+import '../../services/artist_name_parser.dart';
 import '../database.dart';
 import '../../services/offline_download_repository.dart';
 import '../../models/library_source.dart';
@@ -378,7 +380,18 @@ class SongRepository {
   }
 
   /// Add multiple songs in a batch.
-  Future<void> upsertSongs(List<SongEntity> entities) async {
+  Future<void> upsertSongs(List<SongEntity> entities) =>
+      _upsertSongs(entities, fromLocalScan: false);
+
+  /// Save scan or metadata results without replaying older artwork pointers
+  /// over artwork changes made while metadata was being read.
+  Future<void> upsertScannedSongs(List<SongEntity> entities) =>
+      _upsertSongs(entities, fromLocalScan: true);
+
+  Future<void> _upsertSongs(
+    List<SongEntity> entities, {
+    required bool fromLocalScan,
+  }) async {
     if (entities.isEmpty) return;
     final unique = _dedupeByCompositeKey(entities);
 
@@ -408,12 +421,33 @@ class SongRepository {
             toPut.add(merged);
             continue;
           }
+          if (fromLocalScan &&
+              existing.sourceType == null &&
+              entity.sourceType == null) {
+            _carryLatestArtwork(existing, entity);
+          }
           entity.id = existing.id;
         }
         toPut.add(entity);
       }
       await _isar.songEntitys.putAll(toPut);
     });
+  }
+
+  void _carryLatestArtwork(SongEntity existing, SongEntity scanned) {
+    final carry = canCarryArtworkPointer(
+      albumArtPath: existing.albumArtPath,
+      existingLastModified: existing.lastModified,
+      existingFileSize: existing.fileSize,
+      lastModified: scanned.lastModified,
+      fileSize: scanned.fileSize,
+    );
+    scanned
+      ..albumArtPath = carry ? existing.albumArtPath : null
+      ..artworkSourceKind = carry ? existing.artworkSourceKind : null
+      ..artworkSourceFingerprint = carry
+          ? existing.artworkSourceFingerprint
+          : null;
   }
 
   /// Atomically replaces a raw audio row with its CUE-derived track rows.
@@ -426,13 +460,19 @@ class SongRepository {
   ) async {
     final unique = _dedupeByCompositeKey(entities);
     await _isar.writeTxn(() async {
+      final raw = unique.isEmpty ? null : await _isar.songEntitys.get(rawId);
       await _isar.songEntitys.delete(rawId);
       if (unique.isEmpty) return;
       final existingByKey = await _findExistingByCompositeKey(unique);
       for (final entity in unique) {
         final existing = existingByKey[(entity.filePath, entity.startOffsetMs)];
         if (existing != null) {
+          _carryLatestArtwork(existing, entity);
           entity.id = existing.id;
+        } else if (raw != null &&
+            raw.filePath == entity.filePath &&
+            entity.albumArtPath == null) {
+          _carryLatestArtwork(raw, entity);
         }
       }
       await _isar.songEntitys.putAll(unique);
@@ -486,6 +526,12 @@ class SongRepository {
         (existing.fileSize != null &&
             listing.fileSize != null &&
             existing.fileSize != listing.fileSize);
+
+    if (changed ||
+        (listing.albumArtPath != null &&
+            listing.albumArtPath != existing.albumArtPath)) {
+      existing.cachedNetworkArtworkPath = null;
+    }
 
     if (changed) {
       existing
@@ -841,45 +887,155 @@ class SongRepository {
         return;
       }
 
-      if (existing.albumArtPath == albumArtPath) {
+      if (existing.albumArtPath == albumArtPath &&
+          existing.artworkSourceKind == null &&
+          existing.artworkSourceFingerprint == null &&
+          existing.cachedNetworkArtworkPath == null) {
         return;
       }
 
       existing.albumArtPath = albumArtPath;
+      existing.artworkSourceKind = null;
+      existing.artworkSourceFingerprint = null;
+      existing.cachedNetworkArtworkPath = null;
       await _isar.songEntitys.put(existing);
     });
   }
 
   /// Compare-and-set artwork pointer update. Automatic background resolution
   /// must not overwrite a manual selection made after it started.
-  Future<bool> updateAlbumArtPathIfUnchanged(
+  ///
+  /// Writes every matching CUE row, preserving siblings whose pointer differs.
+  /// A file played outside the library has no row to update.
+  Future<({bool applied, String? path})> updateAlbumArtPathIfUnchanged(
     String filePath, {
     required String? expectedPath,
     required String? albumArtPath,
+    String? sourceKind,
+    String? sourceFingerprint,
+    required bool Function() isCurrent,
   }) async {
     return _isar.writeTxn(() async {
-      final existing = await _isar.songEntitys
-          .filter()
-          .filePathEqualTo(filePath)
-          .findFirst();
-      if (existing == null || existing.albumArtPath != expectedPath) {
+      final rows = await _isar.songEntitys
+          .where()
+          .filePathEqualToAnyStartOffsetMs(filePath)
+          .findAll();
+      if (!isCurrent()) return (applied: false, path: null);
+      if (rows.isEmpty) return (applied: true, path: albumArtPath);
+
+      final matching = rows.where((row) => row.albumArtPath == expectedPath);
+      if (matching.isEmpty) {
+        final current = rows.first.albumArtPath;
+        return (
+          applied: false,
+          path: rows.every((row) => row.albumArtPath == current)
+              ? current
+              : null,
+        );
+      }
+      final updated = <SongEntity>[];
+      for (final row in matching) {
+        if (row.albumArtPath == albumArtPath &&
+            row.artworkSourceKind == sourceKind &&
+            row.artworkSourceFingerprint == sourceFingerprint) {
+          continue;
+        }
+        row
+          ..albumArtPath = albumArtPath
+          ..artworkSourceKind = sourceKind
+          ..artworkSourceFingerprint = sourceFingerprint;
+        updated.add(row);
+      }
+      if (updated.isNotEmpty) await _isar.songEntitys.putAll(updated);
+      return (applied: true, path: albumArtPath);
+    });
+  }
+
+  Future<SongEntity?> getSongForNetworkArtwork(String filePath) =>
+      _isar.songEntitys.getByFilePathStartOffsetMs(filePath, null);
+
+  /// The marker is still the source of truth. A fetch for an older marker or
+  /// content revision cannot populate the replacement listing's cache slot.
+  Future<bool> saveNetworkArtwork(
+    SongEntity expected,
+    String cachedPath, {
+    required bool Function() isCurrent,
+  }) {
+    return _isar.writeTxn(() async {
+      final row = await _isar.songEntitys.get(expected.id);
+      if (row == null ||
+          row.filePath != expected.filePath ||
+          row.albumArtPath != expected.albumArtPath ||
+          row.lastModified != expected.lastModified ||
+          row.fileSize != expected.fileSize ||
+          row.remoteMetadataRevision != expected.remoteMetadataRevision ||
+          row.cachedNetworkArtworkPath != expected.cachedNetworkArtworkPath ||
+          !isCurrent()) {
         return false;
       }
-      if (existing.albumArtPath == albumArtPath) {
-        return true;
+      if (row.cachedNetworkArtworkPath != cachedPath) {
+        row.cachedNetworkArtworkPath = cachedPath;
+        await _isar.songEntitys.put(row);
       }
-      existing.albumArtPath = albumArtPath;
-      await _isar.songEntitys.put(existing);
       return true;
     });
   }
 
-  Future<String?> getAlbumArtPath(String filePath) async {
+  /// Stored validation metadata for the artwork pointer on [filePath].
+  /// Returns null when no row (or no source metadata) exists.
+  Future<({String? kind, String? fingerprint})?> getArtworkSourceMetadata(
+    String filePath,
+    String artworkPath,
+  ) async {
     final existing = await _isar.songEntitys
+        .where()
+        .filePathEqualToAnyStartOffsetMs(filePath)
         .filter()
-        .filePathEqualTo(filePath)
+        .albumArtPathEqualTo(artworkPath)
         .findFirst();
-    return existing?.albumArtPath;
+    if (existing == null) return null;
+    return (
+      kind: existing.artworkSourceKind,
+      fingerprint: existing.artworkSourceFingerprint,
+    );
+  }
+
+  /// A shared cover may be recoverable from more than one source.
+  Future<Set<String>> findAudioSourcePathsForArtworkPath(
+    String artworkPath,
+  ) async {
+    final paths = await _isar.songEntitys
+        .filter()
+        .albumArtPathEqualTo(artworkPath)
+        .or()
+        .cachedNetworkArtworkPathEqualTo(artworkPath)
+        .filePathProperty()
+        .findAll();
+    return paths.where((path) => path.isNotEmpty).toSet();
+  }
+
+  /// Compatibility fallback for artist portraits cached before the originating
+  /// track was recorded.
+  Future<Set<String>> findLocalArtworkSourcesForArtist(String artist) async {
+    final candidates = await _isar.songEntitys
+        .filter()
+        .sourceTypeIsNull()
+        .group(
+          (query) => query
+              .artistContains(artist, caseSensitive: false)
+              .or()
+              .nativeArtistsElementEqualTo(artist, caseSensitive: false),
+        )
+        .findAll();
+    final name = artist.toLowerCase();
+    return {
+      for (final row in candidates)
+        if (ArtistNameParser.resolve(
+          artist: row.artist,
+          nativeArtists: row.nativeArtists ?? const [],
+        ).any((candidate) => candidate.toLowerCase() == name))
+          row.filePath,
+    };
   }
 
   Future<void> updateAlbumArtPaths(
@@ -897,11 +1053,18 @@ class SongRepository {
             .filter()
             .filePathEqualTo(filePath)
             .findFirst();
-        if (existing == null || existing.albumArtPath == albumArtPath) {
+        if (existing == null ||
+            (existing.albumArtPath == albumArtPath &&
+                existing.artworkSourceKind == null &&
+                existing.artworkSourceFingerprint == null &&
+                existing.cachedNetworkArtworkPath == null)) {
           continue;
         }
 
         existing.albumArtPath = albumArtPath;
+        existing.artworkSourceKind = null;
+        existing.artworkSourceFingerprint = null;
+        existing.cachedNetworkArtworkPath = null;
         await _isar.songEntitys.put(existing);
       }
     });
@@ -920,6 +1083,9 @@ class SongRepository {
         final old = entry.albumArtPath;
         if (old != null) previous.add(old);
         entry.albumArtPath = artwork;
+        entry.artworkSourceKind = null;
+        entry.artworkSourceFingerprint = null;
+        entry.cachedNetworkArtworkPath = null;
         await _isar.songEntitys.put(entry);
       }
       return previous;
@@ -931,7 +1097,16 @@ class SongRepository {
         .where()
         .albumArtPathProperty()
         .findAll();
-    return paths.whereType<String>().where((p) => p.isNotEmpty).toSet();
+    final networkPaths = await _isar.songEntitys
+        .where()
+        .cachedNetworkArtworkPathProperty()
+        .findAll();
+    return {
+      for (final path in paths)
+        if (path != null && path.isNotEmpty) path,
+      for (final path in networkPaths)
+        if (path != null && path.isNotEmpty) path,
+    };
   }
 
   Future<void> updateSongMetadata(

@@ -1959,6 +1959,72 @@ abstract class AppLocalizations {
   /// **'Artwork'**
   String get artwork;
 
+  /// lib/features/settings/screens/library_settings_screen.dart
+  ///
+  /// In en, this message translates to:
+  /// **'Artwork Cache Limit'**
+  String get artworkCacheLimit;
+
+  /// lib/features/settings/screens/library_settings_screen.dart
+  ///
+  /// In en, this message translates to:
+  /// **'Artwork cache limit: {size}'**
+  String artworkCacheLimit2(Object size);
+
+  /// lib/features/settings/screens/library_settings_screen.dart
+  ///
+  /// In en, this message translates to:
+  /// **'Artwork cache unlimited'**
+  String get artworkCacheLimitUnlimited;
+
+  /// lib/features/settings/screens/library_settings_screen.dart
+  ///
+  /// In en, this message translates to:
+  /// **'Could not remove {count} artwork files'**
+  String artworkCachePartialClear(int count);
+
+  /// lib/features/settings/screens/library_settings_screen.dart
+  ///
+  /// In en, this message translates to:
+  /// **'Size unavailable'**
+  String get artworkCacheSizeUnavailable;
+
+  /// lib/features/settings/screens/library_settings_screen.dart
+  ///
+  /// In en, this message translates to:
+  /// **'Artwork Loading'**
+  String get artworkLoading;
+
+  /// lib/features/settings/screens/library_settings_screen.dart
+  ///
+  /// In en, this message translates to:
+  /// **'Full library'**
+  String get artworkLoadingFullLibrary;
+
+  /// lib/features/settings/screens/library_settings_screen.dart
+  ///
+  /// In en, this message translates to:
+  /// **'Preload all covers in the background within the cache limit'**
+  String get artworkLoadingFullLibrarySubtitle;
+
+  /// lib/features/settings/screens/library_settings_screen.dart
+  ///
+  /// In en, this message translates to:
+  /// **'Smart'**
+  String get artworkLoadingSmart;
+
+  /// lib/features/settings/screens/library_settings_screen.dart
+  ///
+  /// In en, this message translates to:
+  /// **'Load covers for visible and playing music only'**
+  String get artworkLoadingSmartSubtitle;
+
+  /// lib/features/settings/screens/library_settings_screen.dart
+  ///
+  /// In en, this message translates to:
+  /// **'Cached album art will be removed. Songs and original artwork files are kept.'**
+  String get clearCachedAlbumArtGeneric;
+
   /// lib/features/settings/screens/library_settings_screen.dart:286
   ///
   /// In en, this message translates to:

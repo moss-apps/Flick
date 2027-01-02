@@ -1152,6 +1152,46 @@ class AppLocalizationsEs extends AppLocalizations {
   String get artwork => 'Ilustración';
 
   @override
+  String get artworkCacheLimit => 'Límite de caché de portadas';
+
+  @override
+  String artworkCacheLimit2(Object size) {
+    return 'Límite de caché de portadas: $size';
+  }
+
+  @override
+  String get artworkCacheLimitUnlimited => 'Caché de portadas ilimitada';
+
+  @override
+  String artworkCachePartialClear(int count) {
+    return 'No se pudieron eliminar $count archivos de portadas';
+  }
+
+  @override
+  String get artworkCacheSizeUnavailable => 'Tamaño no disponible';
+
+  @override
+  String get artworkLoading => 'Carga de portadas';
+
+  @override
+  String get artworkLoadingFullLibrary => 'Biblioteca completa';
+
+  @override
+  String get artworkLoadingFullLibrarySubtitle =>
+      'Precargar todas las portadas en segundo plano dentro del límite de caché';
+
+  @override
+  String get artworkLoadingSmart => 'Inteligente';
+
+  @override
+  String get artworkLoadingSmartSubtitle =>
+      'Cargar portadas solo para la música visible y en reproducción';
+
+  @override
+  String get clearCachedAlbumArtGeneric =>
+      'Se eliminarán las portadas en caché. Las canciones y los archivos originales se conservan.';
+
+  @override
   String get artworkCacheCleared => 'Se vació la caché de portadas';
 
   @override

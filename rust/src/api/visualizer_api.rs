@@ -3,7 +3,7 @@
 //! This is a pull API: Dart polls only while a visualizer is visible, so the
 //! engine never runs an FFT or wakes a thread for an off-screen widget.
 
-use crate::api::audio_api::{read_audio_engine, with_audio_engine};
+use crate::audio::core::engine_access::{read_audio_engine, with_audio_engine};
 
 /// One analyzed frame from the Rust PCM tap.
 #[derive(Debug, Clone)]
