@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flick/features/player/widgets/album_art_box.dart';
+import 'package:flick/features/player/widgets/artwork_gesture_region.dart';
 import 'package:flick/features/player/widgets/cd_player_view.dart';
 import 'package:flick/features/player/widgets/motion_art_widget.dart';
 import 'package:flick/features/player/widgets/song_stage_carousel.dart';
@@ -25,7 +26,9 @@ class _Player extends Fake implements PlayerService {
 
   bool seeking = false;
   int seekCalls = 0;
+  int relativeSeekCalls = 0;
   Duration? lastSeek;
+  Duration? lastRelativeSeek;
   Completer<void>? seekGate;
 
   @override
@@ -37,6 +40,13 @@ class _Player extends Fake implements PlayerService {
     seekCalls++;
     lastSeek = position;
     return seekGate?.future ?? Future<void>.value();
+  }
+
+  @override
+  Future<void> seekRelative(Duration delta) {
+    relativeSeekCalls++;
+    lastRelativeSeek = delta;
+    return Future<void>.value();
   }
 }
 
@@ -60,6 +70,7 @@ Widget _harness({
   bool disableAnimations = false,
   VoidCallback? onDoubleTapPrevious,
   VoidCallback? onDoubleTapNext,
+  double? gestureWidth,
 }) {
   return ProviderScope(
     child: MaterialApp(
@@ -69,18 +80,25 @@ Widget _harness({
       home: Scaffold(
         body: MediaQuery(
           data: MediaQueryData(disableAnimations: disableAnimations),
-          child: AlbumArtBox(
-            song: song,
+          child: ArtworkGestureRegion(
             size: 240,
-            showFrame: false,
-            motionArtEnabled: false,
+            gestureWidth: gestureWidth,
             active: active,
-            cdMode: cdMode,
-            onCdChanged: onCdChanged,
             playerService: player,
-            onRotationEnabledChanged: onRotationEnabledChanged,
-            onDoubleTapPrevious: onDoubleTapPrevious,
-            onDoubleTapNext: onDoubleTapNext,
+            builder: (feedbackController) => AlbumArtBox(
+              song: song,
+              size: 240,
+              showFrame: false,
+              motionArtEnabled: false,
+              active: active,
+              cdMode: cdMode,
+              onCdChanged: onCdChanged,
+              playerService: player,
+              onRotationEnabledChanged: onRotationEnabledChanged,
+              onDoubleTapPrevious: onDoubleTapPrevious,
+              onDoubleTapNext: onDoubleTapNext,
+              seekFeedbackController: feedbackController,
+            ),
           ),
         ),
       ),
@@ -280,6 +298,138 @@ void main() {
       expect(cdRequests, 1);
     },
   );
+
+  testWidgets(
+    'seek modes double-tap artwork margins and thirds, center toggles CD',
+    (tester) async {
+      for (final (mode, expected) in [
+        ('seek_5_seconds', const Duration(seconds: 5)),
+        ('seek_10_seconds', const Duration(seconds: 10)),
+      ]) {
+        SharedPreferences.setMockInitialValues({
+          'artwork_double_tap_mode': mode,
+        });
+        final player = _Player();
+        var cdRequests = 0;
+
+        await tester.pumpWidget(
+          _harness(
+            song: _song('song-1'),
+            cdMode: false,
+            player: player,
+            gestureWidth: 400,
+            onCdChanged: (_) => cdRequests++,
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+
+        final art = tester.getRect(find.byType(CdPlayerTransition));
+        final row = Rect.fromCenter(
+          center: art.center,
+          width: 400,
+          height: art.height,
+        );
+        Future<void> doubleTapAt(Offset point) async {
+          await tester.tapAt(point);
+          await tester.pump(const Duration(milliseconds: 40));
+          await tester.tapAt(point);
+          await tester.pump(const Duration(milliseconds: 40));
+        }
+
+        // Far left margin, outside the cover's square.
+        await doubleTapAt(Offset(row.left + 8, row.center.dy));
+        expect(player.relativeSeekCalls, 1);
+        expect(player.lastRelativeSeek, -expected);
+        expect(cdRequests, 0);
+
+        // Far right margin.
+        await doubleTapAt(Offset(row.right - 8, row.center.dy));
+        expect(player.relativeSeekCalls, 2);
+        expect(player.lastRelativeSeek, expected);
+
+        // Left third of the cover itself.
+        await doubleTapAt(
+          Offset(art.center.dx - art.width * 0.35, art.center.dy),
+        );
+        expect(player.relativeSeekCalls, 3);
+        expect(player.lastRelativeSeek, -expected);
+
+        // Center toggles the CD view instead of seeking.
+        await doubleTapAt(art.center);
+        expect(player.relativeSeekCalls, 3);
+        expect(cdRequests, 1);
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pumpWidget(const SizedBox.shrink());
+      }
+    },
+  );
+
+  testWidgets('repeated seek double-taps accumulate visual feedback', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      'artwork_double_tap_mode': 'seek_10_seconds',
+    });
+    final player = _Player();
+    await tester.pumpWidget(
+      _harness(
+        song: _song('song-1'),
+        cdMode: false,
+        player: player,
+        gestureWidth: 400,
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+    final art = tester.getRect(find.byType(CdPlayerTransition));
+    final point = Offset(art.center.dx + 200 - 8, art.center.dy);
+
+    Future<void> doubleTap() async {
+      await tester.tapAt(point);
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tapAt(point);
+      await tester.pump(const Duration(milliseconds: 400));
+    }
+
+    await doubleTap();
+    await doubleTap();
+    expect(player.relativeSeekCalls, 2);
+    expect(player.lastRelativeSeek, const Duration(seconds: 10));
+    expect(find.text('20s'), findsOneWidget);
+
+    await tester.pump(const Duration(milliseconds: 950));
+    expect(find.text('20s'), findsNothing);
+  });
+
+  testWidgets('toggle mode leaves expanded artwork margins inert', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    var cdRequests = 0;
+    var previous = 0;
+    var next = 0;
+
+    await tester.pumpWidget(
+      _harness(
+        song: _song('song-1'),
+        cdMode: false,
+        gestureWidth: 400,
+        onCdChanged: (_) => cdRequests++,
+        onDoubleTapPrevious: () => previous++,
+        onDoubleTapNext: () => next++,
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+    final art = tester.getRect(find.byType(AlbumArtBox));
+    final point = Offset(art.left - 8, art.center.dy);
+    await tester.tapAt(point);
+    await tester.pump(const Duration(milliseconds: 40));
+    await tester.tapAt(point);
+    await tester.pump(const Duration(milliseconds: 40));
+
+    expect(cdRequests, 0);
+    expect(previous, 0);
+    expect(next, 0);
+  });
 
   testWidgets('one bounded cover decode target through loading and ejection', (
     tester,

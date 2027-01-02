@@ -423,6 +423,33 @@ void main() {
         restored.read(appPreferencesProvider).artworkDoubleTapMode,
         'navigate_tracks',
       );
+
+      await notifier.setArtworkDoubleTapMode('seek_5_seconds');
+      expect(
+        container.read(appPreferencesProvider).artworkDoubleTapMode,
+        'seek_5_seconds',
+      );
+
+      final seekRestored = ProviderContainer();
+      addTearDown(seekRestored.dispose);
+      await seekRestored.read(appPreferencesProvider.notifier).loaded;
+      expect(
+        seekRestored.read(appPreferencesProvider).artworkDoubleTapMode,
+        'seek_5_seconds',
+      );
+
+      await notifier.setArtworkDoubleTapMode('seek_10_seconds');
+      expect(
+        container.read(appPreferencesProvider).artworkDoubleTapMode,
+        'seek_10_seconds',
+      );
+      final seek10Restored = ProviderContainer();
+      addTearDown(seek10Restored.dispose);
+      await seek10Restored.read(appPreferencesProvider.notifier).loaded;
+      expect(
+        seek10Restored.read(appPreferencesProvider).artworkDoubleTapMode,
+        'seek_10_seconds',
+      );
     },
   );
 
