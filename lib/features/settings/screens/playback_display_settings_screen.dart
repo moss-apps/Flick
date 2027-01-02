@@ -147,6 +147,38 @@ class PlaybackDisplaySettingsScreen extends ConsumerWidget {
                       );
                 },
               ),
+              const SettingsDivider(),
+              SelectionSetting(
+                icon: LucideIcons.rewind,
+                title: l10n.englishForFilipino.artworkDoubleTapSeek5,
+                subtitle:
+                    l10n.englishForFilipino.artworkDoubleTapSeek5Description,
+                selected:
+                    artworkDoubleTapMode == ArtworkDoubleTapMode.seek5Seconds,
+                onTap: () {
+                  ref
+                      .read(appPreferencesProvider.notifier)
+                      .setArtworkDoubleTapMode(
+                        ArtworkDoubleTapMode.seek5Seconds.storageValue,
+                      );
+                },
+              ),
+              const SettingsDivider(),
+              SelectionSetting(
+                icon: LucideIcons.fastForward,
+                title: l10n.englishForFilipino.artworkDoubleTapSeek10,
+                subtitle:
+                    l10n.englishForFilipino.artworkDoubleTapSeek10Description,
+                selected:
+                    artworkDoubleTapMode == ArtworkDoubleTapMode.seek10Seconds,
+                onTap: () {
+                  ref
+                      .read(appPreferencesProvider.notifier)
+                      .setArtworkDoubleTapMode(
+                        ArtworkDoubleTapMode.seek10Seconds.storageValue,
+                      );
+                },
+              ),
             ],
           ),
           const SizedBox(height: AppConstants.spacingLg),

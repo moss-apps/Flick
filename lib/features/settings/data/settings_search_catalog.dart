@@ -196,9 +196,11 @@ List<SettingsSearchPage> buildSettingsSearchCatalog({
           [
             ('artworkDoubleTapToggleCd', l10n.artworkDoubleTapToggleCd),
             ('artworkDoubleTapNavigate', l10n.artworkDoubleTapNavigate),
+            ('artworkDoubleTapSeek5', l10n.artworkDoubleTapSeek5),
+            ('artworkDoubleTapSeek10', l10n.artworkDoubleTapSeek10),
           ],
           keywords:
-              'album art artwork double tap CD player disc previous next track gesture',
+              'album art artwork double tap CD player disc previous next track seek rewind forward seconds gesture',
         ),
         _section(
           'display',

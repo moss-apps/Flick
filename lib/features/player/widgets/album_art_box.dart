@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flick/core/rendering/adaptive_rendering_scope.dart';
 import 'package:flick/core/utils/app_haptics.dart';
 import 'package:flick/core/utils/responsive.dart';
+import 'package:flick/features/player/widgets/artwork_gesture_region.dart';
 import 'package:flick/features/player/widgets/cd_player_view.dart';
 import 'package:flick/features/player/widgets/motion_art_widget.dart';
 import 'package:flick/features/player/widgets/song_stage_carousel.dart';
@@ -36,6 +37,10 @@ class AlbumArtBox extends ConsumerStatefulWidget {
   final bool motionArtEnabled;
   final bool active;
 
+  /// Shared feedback state supplied by [ArtworkGestureRegion]. When null the
+  /// artwork renders and owns its feedback overlay.
+  final ArtworkSeekFeedbackController? seekFeedbackController;
+
   const AlbumArtBox({
     super.key,
     required this.song,
@@ -51,6 +56,7 @@ class AlbumArtBox extends ConsumerStatefulWidget {
     this.onDoubleTapNext,
     this.motionArtEnabled = true,
     this.active = true,
+    this.seekFeedbackController,
   });
 
   @override
@@ -88,7 +94,7 @@ class _AlbumArtBoxState extends ConsumerState<AlbumArtBox>
     vsync: this,
     duration: const Duration(milliseconds: 600),
   );
-
+  final _localSeekFeedbackController = ArtworkSeekFeedbackController();
   bool _visible = false;
   bool _motionEnabled = false;
   bool _motionArtAllowed = true;
@@ -172,7 +178,10 @@ class _AlbumArtBoxState extends ConsumerState<AlbumArtBox>
       _releaseSeek(oldWidget);
       // A gapless handoff can publish the new title before the clock resets.
       // The first position on the new track isn't a backwards seek.
-      if (songChanged) _lastPosition = null;
+      if (songChanged) {
+        _lastPosition = null;
+        (widget.seekFeedbackController ?? _localSeekFeedbackController).clear();
+      }
       _seek.value = 0;
     }
     if (serviceChanged) {
@@ -276,11 +285,17 @@ class _AlbumArtBoxState extends ConsumerState<AlbumArtBox>
   }
 
   void _handleDoubleTap() {
+    if (!widget.active) return;
     final mode = ArtworkDoubleTapMode.fromStorage(
       ref.read(appPreferencesProvider).artworkDoubleTapMode,
     );
-    if (mode == ArtworkDoubleTapMode.navigateTracks &&
-        (_tapFraction < 1 / 3 || _tapFraction > 2 / 3)) {
+    final seekInterval = mode.seekInterval;
+    final onOuterThird = _tapFraction < 1 / 3 || _tapFraction > 2 / 3;
+    if (seekInterval != null && onOuterThird) {
+      _seekRelative(seekInterval, direction: _tapFraction < .5 ? -1 : 1);
+      return;
+    }
+    if (mode == ArtworkDoubleTapMode.navigateTracks && onOuterThird) {
       final navigate = _tapFraction < .5
           ? widget.onDoubleTapPrevious
           : widget.onDoubleTapNext;
@@ -292,6 +307,19 @@ class _AlbumArtBoxState extends ConsumerState<AlbumArtBox>
     }
     AppHaptics.confirm();
     widget.onCdChanged?.call(!widget.cdMode);
+  }
+
+  void _seekRelative(Duration interval, {required int direction}) {
+    if (_dragging || _committingSeek) return;
+    final service = widget.playerService;
+    if (service == null) return;
+    final seconds = interval.inSeconds;
+    AppHaptics.confirm();
+    unawaited(service.seekRelative(Duration(seconds: direction * seconds)));
+    (widget.seekFeedbackController ?? _localSeekFeedbackController).record(
+      direction,
+      seconds,
+    );
   }
 
   void _handleSingleTap() {
@@ -406,6 +434,7 @@ class _AlbumArtBoxState extends ConsumerState<AlbumArtBox>
   void dispose() {
     _releaseSeek(widget);
     _unlisten(widget.playerService);
+    _localSeekFeedbackController.dispose();
     _outline.dispose();
     _seek.dispose();
     _spin.dispose();
@@ -414,11 +443,7 @@ class _AlbumArtBoxState extends ConsumerState<AlbumArtBox>
     super.dispose();
   }
 
-  Widget _buildArtwork(
-    double size,
-    bool disc,
-    bool artworkMotionEnabled,
-  ) {
+  Widget _buildArtwork(double size, bool disc, bool artworkMotionEnabled) {
     final song = _outgoing ?? widget.song;
     final placeholder = disc
         ? const BlankDiscPrint()
@@ -507,54 +532,70 @@ class _AlbumArtBoxState extends ConsumerState<AlbumArtBox>
         },
         child: SizedBox.square(
           dimension: size,
-          child: AnimatedBuilder(
-            animation: Listenable.merge([_load, _exchange, _outline]),
-            builder: (context, _) {
-              final disc = widget.cdMode || !_load.isDismissed;
-              final artwork = _buildArtwork(size, disc, artworkMotionEnabled);
-              // Undo the shortest arc before the disc becomes a square again.
-              final orientation = const Interval(
-                .59,
-                .83,
-                curve: Curves.easeInOut,
-              ).transform(_load.value);
-              return Stack(
-                fit: StackFit.expand,
-                children: [
-                  CdPlayerTransition(
-                    size: size,
-                    showFrame: widget.showFrame,
-                    cornerRadius: widget.cornerRadius,
-                    load: _load.value,
-                    exchange: _exchange.value,
-                    artwork: !disc
-                        ? artwork
-                        : RepaintBoundary(
-                            child: AnimatedBuilder(
-                              animation: Listenable.merge([_spin, _seek]),
-                              child: artwork,
-                              builder: (context, child) {
-                                final angle =
-                                    (_spin.value + _seek.value + math.pi) %
-                                        _turn -
-                                    math.pi;
-                                return Transform.rotate(
-                                  angle: angle * orientation,
-                                  child: child,
-                                );
-                              },
-                            ),
-                          ),
-                  ),
-                  if (_outline.value > 0)
-                    IgnorePointer(
-                      child: CustomPaint(
-                        painter: _SeekReadyHalo(_outline.value),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              AnimatedBuilder(
+                animation: Listenable.merge([_load, _exchange, _outline]),
+                builder: (context, _) {
+                  final disc = widget.cdMode || !_load.isDismissed;
+                  final artwork = _buildArtwork(
+                    size,
+                    disc,
+                    artworkMotionEnabled,
+                  );
+                  // Undo the shortest arc before the disc becomes a square again.
+                  final orientation = const Interval(
+                    .59,
+                    .83,
+                    curve: Curves.easeInOut,
+                  ).transform(_load.value);
+                  return Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      CdPlayerTransition(
+                        size: size,
+                        showFrame: widget.showFrame,
+                        cornerRadius: widget.cornerRadius,
+                        load: _load.value,
+                        exchange: _exchange.value,
+                        artwork: !disc
+                            ? artwork
+                            : RepaintBoundary(
+                                child: AnimatedBuilder(
+                                  animation: Listenable.merge([_spin, _seek]),
+                                  child: artwork,
+                                  builder: (context, child) {
+                                    final angle =
+                                        (_spin.value + _seek.value + math.pi) %
+                                            _turn -
+                                        math.pi;
+                                    return Transform.rotate(
+                                      angle: angle * orientation,
+                                      child: child,
+                                    );
+                                  },
+                                ),
+                              ),
                       ),
-                    ),
-                ],
-              );
-            },
+                      if (_outline.value > 0)
+                        IgnorePointer(
+                          child: CustomPaint(
+                            painter: _SeekReadyHalo(_outline.value),
+                          ),
+                        ),
+                    ],
+                  );
+                },
+              ),
+              if (widget.seekFeedbackController == null)
+                Positioned.fill(
+                  child: ArtworkSeekFeedback(
+                    controller: _localSeekFeedbackController,
+                    size: size,
+                  ),
+                ),
+            ],
           ),
         ),
       ),
