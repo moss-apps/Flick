@@ -84,6 +84,8 @@ class AppPreferences {
   final bool albumsStretchArtwork;
   final bool animatedAlbumArt;
   final int folderGridPageSize;
+  final int albumGridColumns;
+  final int songGridColumns;
   final String? lastSeenChangelogVersion;
   final bool bottomBarAutoCollapseEnabled;
   final int bottomBarAutoCollapseSeconds;
@@ -233,6 +235,8 @@ class AppPreferences {
     this.albumsStretchArtwork = false,
     this.animatedAlbumArt = false,
     this.folderGridPageSize = 8,
+    this.albumGridColumns = 0,
+    this.songGridColumns = 3,
     this.lastSeenChangelogVersion,
     this.bottomBarAutoCollapseEnabled = false,
     this.bottomBarAutoCollapseSeconds = 5,
@@ -429,6 +433,8 @@ class AppPreferences {
     bool? albumsStretchArtwork,
     bool? animatedAlbumArt,
     int? folderGridPageSize,
+    int? albumGridColumns,
+    int? songGridColumns,
     String? lastSeenChangelogVersion,
     bool? bottomBarAutoCollapseEnabled,
     int? bottomBarAutoCollapseSeconds,
@@ -605,6 +611,8 @@ class AppPreferences {
       albumsStretchArtwork: albumsStretchArtwork ?? this.albumsStretchArtwork,
       animatedAlbumArt: animatedAlbumArt ?? this.animatedAlbumArt,
       folderGridPageSize: folderGridPageSize ?? this.folderGridPageSize,
+      albumGridColumns: albumGridColumns ?? this.albumGridColumns,
+      songGridColumns: songGridColumns ?? this.songGridColumns,
       lastSeenChangelogVersion:
           lastSeenChangelogVersion ?? this.lastSeenChangelogVersion,
       bottomBarAutoCollapseEnabled:
@@ -791,6 +799,8 @@ class AppPreferencesService {
   static const _albumsStretchArtworkKey = 'albums_stretch_artwork';
   static const _animatedAlbumArtKey = 'album_animated_art';
   static const _folderGridPageSizeKey = 'folder_grid_page_size';
+  static const _albumGridColumnsKey = 'album_grid_columns';
+  static const _songGridColumnsKey = 'song_grid_columns';
   static const _lastSeenChangelogVersionKey = 'last_seen_changelog_version';
 
   /// UI language. A locale tag such as 'zh_CN', or 'system' to follow the device.
@@ -1002,6 +1012,8 @@ class AppPreferencesService {
       albumsStretchArtwork: prefs.getBool(_albumsStretchArtworkKey) ?? false,
       animatedAlbumArt: prefs.getBool(_animatedAlbumArtKey) ?? false,
       folderGridPageSize: prefs.getInt(_folderGridPageSizeKey) ?? 8,
+      albumGridColumns: prefs.getInt(_albumGridColumnsKey) ?? 0,
+      songGridColumns: prefs.getInt(_songGridColumnsKey) ?? 3,
       lastSeenChangelogVersion: prefs.getString(_lastSeenChangelogVersionKey),
       bottomBarAutoCollapseEnabled:
           prefs.getBool(_bottomBarAutoCollapseEnabledKey) ?? false,
@@ -1913,6 +1925,26 @@ class AppPreferencesService {
   Future<void> setFolderGridPageSize(int value) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt(_folderGridPageSizeKey, value);
+  }
+
+  Future<int> getAlbumGridColumns() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getInt(_albumGridColumnsKey) ?? 0;
+  }
+
+  Future<void> setAlbumGridColumns(int value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(_albumGridColumnsKey, value);
+  }
+
+  Future<int> getSongGridColumns() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getInt(_songGridColumnsKey) ?? 3;
+  }
+
+  Future<void> setSongGridColumns(int value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(_songGridColumnsKey, value);
   }
 
   Future<String?> getLastSeenChangelogVersion() async {
