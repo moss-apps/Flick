@@ -4253,5 +4253,16 @@
         "type": "String"
       }
     }
+  },
+  "gridColumns": "网格列数",
+  "gridColumnsAutomaticHint": "适应屏幕宽度",
+  "albumGridColumnsValue": "{count, plural, =1{1 列} other{{count} 列}}",
+  "songViewGrid": "歌曲视图：网格",
+  "@songViewGrid": {
+    "description": "Display setting for the individual-song grid browser."
+  },
+  "useTheGridSongsBrowser": "使用网格歌曲浏览器",
+  "@useTheGridSongsBrowser": {
+    "description": "Subtitle for the grid songs browser setting."
   }
 }

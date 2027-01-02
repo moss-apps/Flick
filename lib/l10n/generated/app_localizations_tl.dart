@@ -12713,6 +12713,29 @@ class AppLocalizationsTl extends AppLocalizations {
   String embeddedArtworkFor(String title) {
     return 'Naka-embed na artwork sa $title';
   }
+
+  @override
+  String get gridColumns => 'Mga column ng grid';
+
+  @override
+  String get gridColumnsAutomaticHint => 'Umaangkop sa lapad ng screen';
+
+  @override
+  String albumGridColumnsValue(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count columns',
+      one: '1 column',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get songViewGrid => 'Tanaw ng kanta: Grid';
+
+  @override
+  String get useTheGridSongsBrowser => 'Gamitin ang grid na tanaw ng mga kanta';
 }
 
 /// The translations for Tagalog, using the Tagalog Baybayin Alibata script (`tl_Tglg`).

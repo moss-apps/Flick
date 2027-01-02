@@ -7,13 +7,13 @@ import 'package:flick/widgets/common/flick_dialog.dart';
 import 'package:flick/widgets/common/flick_snackbar.dart';
 import 'package:flutter/material.dart';
 import 'package:flick/core/theme/flick_outline.dart';
-import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flick/core/theme/app_colors.dart';
 import 'package:flick/core/theme/adaptive_color_provider.dart';
 import 'package:flick/core/constants/app_constants.dart';
 import 'package:flick/core/utils/adaptive_layout.dart';
+import 'package:flick/core/utils/album_grid_layout.dart';
 import 'package:flick/core/utils/app_haptics.dart';
 import 'package:flick/core/utils/responsive.dart';
 import 'package:flick/core/utils/navigation_helper.dart';
@@ -22,6 +22,7 @@ import 'package:flick/models/song.dart';
 import 'package:flick/models/song_view_mode.dart';
 import 'package:flick/features/songs/widgets/orbit_scroll.dart';
 import 'package:flick/features/songs/widgets/song_fast_index_overlay.dart';
+import 'package:flick/features/songs/widgets/song_grid_tile.dart';
 import 'package:flick/features/songs/widgets/song_actions_bottom_sheet.dart';
 import 'package:flick/features/songs/widgets/sort_filter_bottom_sheet.dart';
 import 'package:flick/features/onboarding/tutorial_targets.dart';
@@ -39,6 +40,7 @@ import 'package:flick/widgets/common/glass_search_bar.dart';
 import 'package:flick/widgets/common/cached_image_widget.dart';
 import 'package:flick/widgets/common/flick_artwork_placeholder.dart';
 import 'package:flick/widgets/common/offline_download_badge.dart';
+import 'package:flick/widgets/common/album_grid_columns_sheet.dart';
 import 'package:flick/widgets/common/glass_bottom_sheet.dart';
 import 'package:flick/widgets/common/surface_icon_button.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -49,10 +51,7 @@ import 'package:flick/widgets/common/music_folder_import_panel.dart';
 
 enum _AlbumGridSortOption { name, artist, tracks, year }
 
-enum _AlbumOverflowAction { viewMode, albumOptions, sortFilter }
-
-/// Gap between the album title and artist lines in the grid card.
-const double _albumCardLineGap = 2.0;
+enum _AlbumOverflowAction { viewMode, gridColumns, albumOptions, sortFilter }
 
 /// Main songs screen with orbital scrolling.
 class SongsScreen extends ConsumerStatefulWidget {
@@ -74,21 +73,13 @@ class SongsScreen extends ConsumerStatefulWidget {
   ConsumerState<SongsScreen> createState() => _SongsScreenState();
 }
 
-class _SongsScreenState extends ConsumerState<SongsScreen>
-    with SingleTickerProviderStateMixin {
+class _SongsScreenState extends ConsumerState<SongsScreen> {
   static const double _listItemExtent = 80;
-
-  static const int _defaultAlbumGridPageSize = 8;
-  static const int _minAlbumGridPageSize = 1;
-  static const int _maxAlbumGridPageSize = 30;
-  static const double _minAlbumGridScale = 0.5;
-  static const double _maxAlbumGridScale = 3.0;
-  static const int _minAlbumGridColumns = 1;
-  static const int _maxAlbumGridColumns = 4;
 
   int _selectedIndex = 0;
   final TextEditingController _searchController = TextEditingController();
   final ScrollController _listScrollController = ScrollController();
+  final ScrollController _gridScrollController = ScrollController();
   final ScrollController _albumGridScrollController = ScrollController();
   final OrbitScrollController _orbitScrollController = OrbitScrollController();
   String _searchQuery = '';
@@ -99,20 +90,27 @@ class _SongsScreenState extends ConsumerState<SongsScreen>
   bool _alignedCurrentSongAfterLoad = false;
   Timer? _fastIndexTimer;
   bool _fastIndexVisible = true;
-  int _visibleAlbumCount = _defaultAlbumGridPageSize;
+  int _visibleAlbumCount = AlbumGridLayout.defaultPageSize;
   int _totalAlbumCount = 0;
   String _albumPaginationSignature = '';
+  int? _albumPaginationColumns;
   bool _wasInAlbumMode = false;
   bool _selectionMode = false;
   final Set<String> _selectedIds = {};
   _AlbumGridSortOption _albumSortOption = _AlbumGridSortOption.name;
   bool _albumIsListView = false;
-  double _albumGridScale = 1.0;
-  double _albumGridTargetScale = 1.0;
-  Ticker? _albumGridTicker;
   final Map<int, Offset> _albumGridPointers = {};
   double? _albumGridPinchStartDistance;
-  double _albumGridPinchStartScale = 1.0;
+  int? _albumGridPinchStartColumns;
+  int? _albumGridPinchColumns;
+  double _albumGridAvailableWidth = 0;
+  final Map<int, Offset> _songGridPointers = {};
+  double? _songGridPinchStartDistance;
+  int? _songGridPinchStartColumns;
+  int? _songGridPinchColumns;
+  double _songGridAvailableWidth = 0;
+  int _songGridColumns = 3;
+  double _songGridTileHeight = 0;
 
   @override
   void initState() {
@@ -124,6 +122,7 @@ class _SongsScreenState extends ConsumerState<SongsScreen>
       _syncInterfaceToCurrentSong(next);
     });
     _listScrollController.addListener(_onListScroll);
+    _gridScrollController.addListener(_onGridScroll);
     _albumGridScrollController.addListener(_onAlbumGridScroll);
     _loadAlbumSortOption();
     _loadAlbumViewMode();
@@ -133,12 +132,13 @@ class _SongsScreenState extends ConsumerState<SongsScreen>
   void dispose() {
     _currentSongSubscription.close();
     _listScrollController.removeListener(_onListScroll);
+    _gridScrollController.removeListener(_onGridScroll);
     _albumGridScrollController.removeListener(_onAlbumGridScroll);
     _listScrollController.dispose();
+    _gridScrollController.dispose();
     _albumGridScrollController.dispose();
     _searchController.dispose();
     _fastIndexTimer?.cancel();
-    _albumGridTicker?.dispose();
     super.dispose();
   }
 
@@ -148,7 +148,7 @@ class _SongsScreenState extends ConsumerState<SongsScreen>
     final viewMode = ref.watch(songsViewModeProvider);
     final navBarVisible = ref.watch(navBarVisibleProvider);
     final reserveSideMiniPlayer =
-        viewMode != SongViewMode.list &&
+        viewMode == SongViewMode.orbit &&
         songsAsync.value?.sortOption != SongSortOption.album &&
         AdaptiveLayout.useCompactLandscapeMiniPlayer(
           MediaQuery.sizeOf(context),
@@ -402,14 +402,20 @@ class _SongsScreenState extends ConsumerState<SongsScreen>
   ) {
     final landscape = AdaptiveLayout.isWide(MediaQuery.sizeOf(context));
     final overlayRailVisible = prefs.fastIndexEnabled && _fastIndexVisible;
-    final content = viewMode == SongViewMode.list
-        ? _buildListView(songs, prefs.swipeActionsEnabled, overlayRailVisible)
-        : _buildOrbitView(
-            songs,
-            prefs,
-            orbitSideOverflow,
-            landscape: landscape,
-          );
+    final content = switch (viewMode) {
+      SongViewMode.list => _buildListView(
+        songs,
+        prefs.swipeActionsEnabled,
+        overlayRailVisible,
+      ),
+      SongViewMode.grid => _buildGridView(songs, prefs, overlayRailVisible),
+      SongViewMode.orbit => _buildOrbitView(
+        songs,
+        prefs,
+        orbitSideOverflow,
+        landscape: landscape,
+      ),
+    };
 
     if (tokenToIndexMap.isEmpty) {
       return content;
@@ -441,7 +447,9 @@ class _SongsScreenState extends ConsumerState<SongsScreen>
         prefs.orbitPortraitOnRight;
     final railSideInset = overlayRailVisible ? AppConstants.spacingSm : -40.0;
     final railTopInset = AppConstants.spacingSm;
-    final railBottomInset = viewMode == SongViewMode.list && isBottomBarVisible
+    final railBottomInset =
+        (viewMode == SongViewMode.list || viewMode == SongViewMode.grid) &&
+            isBottomBarVisible
         ? AppConstants.navBarHeight + 90 + AppConstants.spacingSm
         : AppConstants.spacingSm;
 
@@ -653,6 +661,119 @@ class _SongsScreenState extends ConsumerState<SongsScreen>
     );
   }
 
+  Widget _buildGridView(
+    List<Song> songs,
+    AppPreferences prefs,
+    bool overlayRailVisible,
+  ) {
+    final rightGutter = overlayRailVisible
+        ? AppConstants.spacingXl + 30 - AppConstants.spacingLg
+        : 0.0;
+    return AnimatedPadding(
+      duration: AppConstants.animationNormal,
+      curve: Curves.easeOutCubic,
+      padding: EdgeInsets.only(right: max(0, rightGutter)),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final availableWidth = constraints.maxWidth;
+          _songGridAvailableWidth = availableWidth;
+          final columns =
+              _songGridPinchColumns ??
+              AlbumGridLayout.resolveColumns(
+                prefs.songGridColumns,
+                availableWidth,
+              );
+          final spacing = AlbumGridLayout.crossAxisSpacing(columns);
+          final cardWidth = AlbumGridLayout.cardWidth(
+            availableWidth: availableWidth,
+            columns: columns,
+          );
+          final textSectionHeight = AlbumGridLayout.textSectionHeight(context);
+          final tileHeight = cardWidth + textSectionHeight;
+          final rowExtent = tileHeight + AppConstants.spacingLg;
+          _songGridColumns = columns;
+          _songGridTileHeight = tileHeight;
+
+          final rowCount = songs.isEmpty
+              ? 0
+              : (songs.length + columns - 1) ~/ columns;
+          final needsScroll = rowCount * rowExtent > constraints.maxHeight;
+          final bottomPadding = needsScroll
+              ? AppConstants.navBarHeight + 120
+              : AppConstants.navBarHeight + AppConstants.spacingLg;
+
+          return RawGestureDetector(
+            behavior: HitTestBehavior.translucent,
+            gestures: {
+              _PinchGestureRecognizer:
+                  GestureRecognizerFactoryWithHandlers<_PinchGestureRecognizer>(
+                    () => _PinchGestureRecognizer(),
+                    (instance) {
+                      instance.onPointerDown = _onSongGridPointerDown;
+                      instance.onPointerMove = _onSongGridPointerMove;
+                      instance.onPointerUp = _onSongGridPointerEnd;
+                    },
+                  ),
+            },
+            child: GridView.builder(
+              controller: _gridScrollController,
+              addAutomaticKeepAlives: false,
+              padding: EdgeInsets.fromLTRB(
+                AppConstants.spacingLg,
+                0,
+                AppConstants.spacingLg,
+                bottomPadding,
+              ),
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: columns,
+                mainAxisExtent: tileHeight,
+                crossAxisSpacing: spacing,
+                mainAxisSpacing: AppConstants.spacingLg,
+              ),
+              itemCount: songs.length,
+              itemBuilder: (context, index) {
+                if (index >= songs.length) return const SizedBox.shrink();
+                final song = songs[index];
+                final isSelected = index == _selectedIndex;
+                final isMultiSelected = _selectedIds.contains(song.id);
+                return FlickSongGridTile(
+                  key: ValueKey(song.id),
+                  song: song,
+                  cardWidth: cardWidth,
+                  isSelected: isSelected,
+                  isSelectionMode: _selectionMode,
+                  isMultiSelected: isMultiSelected,
+                  onTap: () async {
+                    if (_selectionMode) {
+                      _toggleSelection(song.id);
+                      return;
+                    }
+                    setState(() {
+                      _selectedIndex = index;
+                    });
+                    _syncSelectedTokenForIndex(songs, index);
+                    await _playSongAndOpenPlayer(songs: songs, index: index);
+                  },
+                  onLongPress: () {
+                    if (_selectionMode) {
+                      _toggleSelection(song.id);
+                    } else {
+                      SongActionsBottomSheet.show(
+                        context,
+                        song,
+                        onSelect: () => _enterSelectionMode(song.id),
+                      );
+                    }
+                  },
+                );
+              },
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   List<AlbumGroup> _sortedAlbumGroups(List<AlbumGroup> albums) {
     final sorted = List<AlbumGroup>.from(albums);
     switch (_albumSortOption) {
@@ -676,40 +797,40 @@ class _SongsScreenState extends ConsumerState<SongsScreen>
 
   Widget _buildAlbumGridView(List<AlbumGroup> albums) {
     final sortedAlbums = _sortedAlbumGroups(albums);
-    _syncAlbumPagination(sortedAlbums);
+    final appPreferences = ref.watch(appPreferencesProvider);
 
     if (_albumIsListView) {
+      _syncAlbumPagination(sortedAlbums);
       return _buildAlbumListView(sortedAlbums);
     }
-
-    final visibleCount = min(_visibleAlbumCount, sortedAlbums.length);
-    final visibleAlbums = sortedAlbums
-        .take(visibleCount)
-        .toList(growable: false);
-    final hasMore = visibleCount < sortedAlbums.length;
 
     return LayoutBuilder(
       builder: (context, constraints) {
         final availableWidth = constraints.maxWidth;
-        final baseColumns = context.gridColumns(
-          compact: 2,
-          phone: 2,
-          tablet: 3,
-        );
-        final columns = (baseColumns * _albumGridScale).round().clamp(
-          _minAlbumGridColumns,
-          _maxAlbumGridColumns,
-        );
+        _albumGridAvailableWidth = availableWidth;
+        final columns =
+            _albumGridPinchColumns ??
+            AlbumGridLayout.resolveColumns(
+              appPreferences.albumGridColumns,
+              availableWidth,
+            );
+        _syncAlbumPagination(sortedAlbums, columns: columns);
 
-        // The GridView's horizontal padding lives inside `availableWidth`, so
-        // subtract it before deriving the tile width.
-        final contentWidth = availableWidth - (AppConstants.spacingLg * 2);
-        final totalSpacing = AppConstants.spacingMd * (columns - 1);
-        final itemWidth = (contentWidth - totalSpacing) / columns;
+        final pageSize = _effectiveAlbumPageSize(columns);
+        final visibleCount = min(_visibleAlbumCount, sortedAlbums.length);
+        final visibleAlbums = sortedAlbums
+            .take(visibleCount)
+            .toList(growable: false);
+        final hasMore = visibleCount < sortedAlbums.length;
+        final spacing = AlbumGridLayout.crossAxisSpacing(columns);
+        final itemWidth = AlbumGridLayout.cardWidth(
+          availableWidth: availableWidth,
+          columns: columns,
+        );
 
         // Measure the metadata block instead of assuming a fixed height, so
         // larger system font scales get a taller tile rather than clipped text.
-        final textSectionHeight = _albumGridTextSectionHeight(context);
+        final textSectionHeight = AlbumGridLayout.textSectionHeight(context);
         final tileHeight = itemWidth + textSectionHeight;
 
         return RawGestureDetector(
@@ -748,26 +869,17 @@ class _SongsScreenState extends ConsumerState<SongsScreen>
                       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                         crossAxisCount: columns,
                         mainAxisExtent: tileHeight,
-                        crossAxisSpacing: AppConstants.spacingMd,
+                        crossAxisSpacing: spacing,
                         mainAxisSpacing: AppConstants.spacingLg,
                       ),
                       itemCount: visibleAlbums.length,
                       itemBuilder: (context, index) {
                         final album = visibleAlbums[index];
-                        final pinchDelta = (1.0 - _albumGridScale).clamp(
-                          -1.0,
-                          1.0,
-                        );
                         return RepaintBoundary(
-                          child: Transform.scale(
-                            scale: 1.0 + pinchDelta * 0.04,
-                            child: _AlbumCard(
-                              album: album,
-                              stretchArtwork: ref
-                                  .watch(appPreferencesProvider)
-                                  .albumsStretchArtwork,
-                              onTap: () => _openAlbumDetail(album),
-                            ),
+                          child: _AlbumCard(
+                            album: album,
+                            stretchArtwork: appPreferences.albumsStretchArtwork,
+                            onTap: () => _openAlbumDetail(album),
                           ),
                         );
                       },
@@ -776,7 +888,7 @@ class _SongsScreenState extends ConsumerState<SongsScreen>
                 ),
               ),
               SliverToBoxAdapter(
-                child: hasMore || visibleCount > _getAlbumPageSize()
+                child: hasMore || visibleCount > pageSize
                     ? Padding(
                         padding: const EdgeInsets.fromLTRB(
                           AppConstants.spacingLg,
@@ -787,8 +899,7 @@ class _SongsScreenState extends ConsumerState<SongsScreen>
                         child: _AlbumLoadMoreIndicator(
                           visibleCount: visibleCount,
                           totalCount: sortedAlbums.length,
-                          isComplete:
-                              !hasMore && visibleCount > _getAlbumPageSize(),
+                          isComplete: !hasMore && visibleCount > pageSize,
                           onLoadMore: hasMore ? _loadMoreAlbums : null,
                         ),
                       )
@@ -804,46 +915,8 @@ class _SongsScreenState extends ConsumerState<SongsScreen>
     );
   }
 
-  /// Height of the two-line metadata block below each album artwork.
-  ///
-  /// Measured with the active text theme and text scaler instead of a fixed
-  /// value so tiles grow with the system font size and nothing gets clipped.
-  double _albumGridTextSectionHeight(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    final textScaler = MediaQuery.textScalerOf(context);
-    final textDirection = Directionality.of(context);
-
-    final title = TextPainter(
-      text: TextSpan(
-        text: 'Ag',
-        style: textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
-      ),
-      textDirection: textDirection,
-      textScaler: textScaler,
-      maxLines: 1,
-    )..layout();
-    final artist = TextPainter(
-      text: TextSpan(text: 'Ag', style: textTheme.bodySmall),
-      textDirection: textDirection,
-      textScaler: textScaler,
-      maxLines: 1,
-    )..layout();
-
-    // Leave a little slack for fractional font metrics at non-integer scales.
-    final height =
-        AppConstants.spacingMd +
-        title.height +
-        _albumCardLineGap +
-        artist.height +
-        AppConstants.spacingSm +
-        2;
-
-    title.dispose();
-    artist.dispose();
-    return height;
-  }
-
   Widget _buildAlbumListView(List<AlbumGroup> albums) {
+    final pageSize = _getAlbumPageSize();
     final visibleCount = min(_visibleAlbumCount, albums.length);
     final visibleAlbums = albums.take(visibleCount).toList(growable: false);
     final hasMore = visibleCount < albums.length;
@@ -859,7 +932,7 @@ class _SongsScreenState extends ConsumerState<SongsScreen>
       itemCount: visibleAlbums.length + 1,
       itemBuilder: (context, index) {
         if (index == visibleAlbums.length) {
-          if (!(hasMore || visibleCount > _getAlbumPageSize())) {
+          if (!(hasMore || visibleCount > pageSize)) {
             return const SizedBox.shrink();
           }
           return Padding(
@@ -867,7 +940,7 @@ class _SongsScreenState extends ConsumerState<SongsScreen>
             child: _AlbumLoadMoreIndicator(
               visibleCount: visibleCount,
               totalCount: albums.length,
-              isComplete: !hasMore && visibleCount > _getAlbumPageSize(),
+              isComplete: !hasMore && visibleCount > pageSize,
               onLoadMore: hasMore ? _loadMoreAlbums : null,
             ),
           );
@@ -924,11 +997,17 @@ class _SongsScreenState extends ConsumerState<SongsScreen>
     return ref
         .read(appPreferencesProvider)
         .folderGridPageSize
-        .clamp(_minAlbumGridPageSize, _maxAlbumGridPageSize)
+        .clamp(AlbumGridLayout.minPageSize, AlbumGridLayout.maxPageSize)
         .toInt();
   }
 
-  void _syncAlbumPagination(List<AlbumGroup> albums) {
+  int _effectiveAlbumPageSize(int? columns) {
+    final basePageSize = _getAlbumPageSize();
+    if (columns == null) return basePageSize;
+    return AlbumGridLayout.effectivePageSize(basePageSize, columns);
+  }
+
+  void _syncAlbumPagination(List<AlbumGroup> albums, {int? columns}) {
     final totalSongCount = albums.fold<int>(
       0,
       (sum, album) => sum + album.songs.length,
@@ -936,11 +1015,14 @@ class _SongsScreenState extends ConsumerState<SongsScreen>
     final signature =
         '$_searchQuery|${albums.length}|$totalSongCount|${albums.isNotEmpty ? albums.first.key : ''}|${albums.isNotEmpty ? albums.last.key : ''}';
 
+    final pageSize = _effectiveAlbumPageSize(columns);
+    final columnsChanged = _albumPaginationColumns != columns;
     _totalAlbumCount = albums.length;
+    _albumPaginationColumns = columns;
 
     if (_albumPaginationSignature != signature) {
       _albumPaginationSignature = signature;
-      _visibleAlbumCount = min(_getAlbumPageSize(), albums.length);
+      _visibleAlbumCount = min(pageSize, albums.length);
 
       if (_albumGridScrollController.hasClients) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -951,10 +1033,17 @@ class _SongsScreenState extends ConsumerState<SongsScreen>
       return;
     }
 
+    if (columnsChanged && columns != null && _visibleAlbumCount > 0) {
+      _visibleAlbumCount = min(
+        AlbumGridLayout.roundUpToRow(_visibleAlbumCount, columns),
+        albums.length,
+      );
+    }
+
     if (_visibleAlbumCount > albums.length) {
       _visibleAlbumCount = albums.length;
     } else if (_visibleAlbumCount == 0 && albums.isNotEmpty) {
-      _visibleAlbumCount = min(_getAlbumPageSize(), albums.length);
+      _visibleAlbumCount = min(pageSize, albums.length);
     }
   }
 
@@ -1115,6 +1204,10 @@ class _SongsScreenState extends ConsumerState<SongsScreen>
       _jumpInList(targetIndex, animate);
       return;
     }
+    if (viewMode == SongViewMode.grid) {
+      _jumpInGrid(targetIndex, animate);
+      return;
+    }
 
     _orbitScrollController.jumpToIndex(targetIndex, animate: animate);
   }
@@ -1136,6 +1229,30 @@ class _SongsScreenState extends ConsumerState<SongsScreen>
       );
     } else {
       _listScrollController.jumpTo(clampedOffset);
+    }
+  }
+
+  void _jumpInGrid(int targetIndex, bool animate) {
+    if (!_gridScrollController.hasClients) return;
+    final columns = _songGridColumns.clamp(
+      AlbumGridLayout.minColumns,
+      AlbumGridLayout.maxColumns,
+    );
+    final row = targetIndex ~/ columns;
+    final extent = _songGridTileHeight + AppConstants.spacingLg;
+    final targetOffset = row * extent;
+    final clampedOffset = targetOffset.clamp(
+      0.0,
+      _gridScrollController.position.maxScrollExtent,
+    );
+    if (animate && AppConstants.animationNormal != Duration.zero) {
+      _gridScrollController.animateTo(
+        clampedOffset,
+        duration: AppConstants.animationNormal,
+        curve: Curves.easeOutCubic,
+      );
+    } else {
+      _gridScrollController.jumpTo(clampedOffset);
     }
   }
 
@@ -1175,6 +1292,10 @@ class _SongsScreenState extends ConsumerState<SongsScreen>
       final viewMode = ref.read(songsViewModeProvider);
       if (viewMode == SongViewMode.list) {
         _jumpInList(targetIndex, animate);
+        return;
+      }
+      if (viewMode == SongViewMode.grid) {
+        _jumpInGrid(targetIndex, animate);
         return;
       }
 
@@ -1236,6 +1357,10 @@ class _SongsScreenState extends ConsumerState<SongsScreen>
     _showFastIndexOverlay();
   }
 
+  void _onGridScroll() {
+    _showFastIndexOverlay();
+  }
+
   void _onAlbumGridScroll() {}
 
   void _onAlbumGridPointerDown(PointerDownEvent event) {
@@ -1253,8 +1378,8 @@ class _SongsScreenState extends ConsumerState<SongsScreen>
     _albumGridPointers.remove(event.pointer);
     if (_albumGridPointers.length < 2) {
       _albumGridPinchStartDistance = null;
+      _commitAlbumGridPinch();
     }
-    _syncAlbumGridPinch();
   }
 
   void _syncAlbumGridPinch() {
@@ -1265,38 +1390,128 @@ class _SongsScreenState extends ConsumerState<SongsScreen>
 
     if (_albumGridPinchStartDistance == null) {
       _albumGridPinchStartDistance = distance;
-      _albumGridPinchStartScale = _albumGridTargetScale;
+      final configured = ref.read(appPreferencesProvider).albumGridColumns;
+      _albumGridPinchStartColumns = AlbumGridLayout.resolveColumns(
+        configured,
+        _albumGridAvailableWidth,
+      );
       return;
     }
 
+    final startColumns = _albumGridPinchStartColumns;
+    if (startColumns == null) return;
     final ratio = distance / _albumGridPinchStartDistance!;
-    final newScale = (_albumGridPinchStartScale / ratio).clamp(
-      _minAlbumGridScale,
-      _maxAlbumGridScale,
+    final newColumns = (startColumns / ratio).round().clamp(
+      AlbumGridLayout.minColumns,
+      AlbumGridLayout.maxColumns,
     );
-    if ((newScale - _albumGridTargetScale).abs() > 0.001) {
-      setState(() {
-        _albumGridTargetScale = newScale;
-      });
+    final currentColumns = _albumGridPinchColumns ?? startColumns;
+    if (newColumns == currentColumns) return;
+
+    setState(() {
+      _albumGridPinchColumns = newColumns == startColumns ? null : newColumns;
+    });
+  }
+
+  void _commitAlbumGridPinch() {
+    final startColumns = _albumGridPinchStartColumns;
+    final pinchColumns = _albumGridPinchColumns;
+    _albumGridPinchStartColumns = null;
+    _albumGridPinchStartDistance = null;
+    if (pinchColumns != null) {
+      setState(() => _albumGridPinchColumns = null);
     }
-    _ensureAlbumGridTicker();
-  }
-
-  void _ensureAlbumGridTicker() {
-    _albumGridTicker ??= createTicker(_onAlbumGridTick)..start();
-  }
-
-  void _onAlbumGridTick(Duration elapsed) {
-    final diff = _albumGridTargetScale - _albumGridScale;
-    if (diff.abs() < 0.001) {
-      _albumGridTicker?.stop();
-      _albumGridTicker?.dispose();
-      _albumGridTicker = null;
+    if (startColumns == null ||
+        pinchColumns == null ||
+        pinchColumns == startColumns) {
       return;
     }
+    unawaited(
+      ref
+          .read(appPreferencesProvider.notifier)
+          .setAlbumGridColumns(pinchColumns),
+    );
+  }
+
+  void _onSongGridPointerDown(PointerDownEvent event) {
+    _songGridPointers[event.pointer] = event.position;
+    _syncSongGridPinch();
+  }
+
+  void _onSongGridPointerMove(PointerMoveEvent event) {
+    if (!_songGridPointers.containsKey(event.pointer)) return;
+    _songGridPointers[event.pointer] = event.position;
+    _syncSongGridPinch();
+  }
+
+  void _onSongGridPointerEnd(PointerEvent event) {
+    _songGridPointers.remove(event.pointer);
+    if (_songGridPointers.length < 2) {
+      _songGridPinchStartDistance = null;
+      _commitSongGridPinch();
+    }
+  }
+
+  void _syncSongGridPinch() {
+    if (_songGridPointers.length != 2) return;
+    final positions = _songGridPointers.values.toList();
+    final distance = (positions[0] - positions[1]).distance;
+    if (distance <= 0) return;
+
+    if (_songGridPinchStartDistance == null) {
+      _songGridPinchStartDistance = distance;
+      final configured = ref.read(appPreferencesProvider).songGridColumns;
+      _songGridPinchStartColumns = AlbumGridLayout.resolveColumns(
+        configured,
+        _songGridAvailableWidth,
+      );
+      return;
+    }
+
+    final startColumns = _songGridPinchStartColumns;
+    if (startColumns == null) return;
+    final ratio = distance / _songGridPinchStartDistance!;
+    final newColumns = (startColumns / ratio).round().clamp(
+      AlbumGridLayout.minColumns,
+      AlbumGridLayout.maxColumns,
+    );
+    final currentColumns = _songGridPinchColumns ?? startColumns;
+    if (newColumns == currentColumns) return;
+
     setState(() {
-      _albumGridScale += diff * 0.35;
+      _songGridPinchColumns = newColumns == startColumns ? null : newColumns;
     });
+  }
+
+  void _commitSongGridPinch() {
+    final startColumns = _songGridPinchStartColumns;
+    final pinchColumns = _songGridPinchColumns;
+    _songGridPinchStartColumns = null;
+    _songGridPinchStartDistance = null;
+    if (pinchColumns != null) {
+      setState(() => _songGridPinchColumns = null);
+    }
+    if (startColumns == null ||
+        pinchColumns == null ||
+        pinchColumns == startColumns) {
+      return;
+    }
+    unawaited(
+      ref
+          .read(appPreferencesProvider.notifier)
+          .setSongGridColumns(pinchColumns),
+    );
+  }
+
+  Future<void> _showSongGridColumnsPicker() async {
+    final selected = await showSongGridColumnsSheet(
+      context: context,
+      selectedColumns: ref.read(appPreferencesProvider).songGridColumns,
+    );
+    if (selected == null || !mounted) return;
+    await ref
+        .read(appPreferencesProvider.notifier)
+        .setSongGridColumns(selected);
   }
 
   Future<void> _loadAlbumSortOption() async {
@@ -1347,7 +1562,7 @@ class _SongsScreenState extends ConsumerState<SongsScreen>
 
     setState(() {
       _visibleAlbumCount = min(
-        _visibleAlbumCount + _getAlbumPageSize(),
+        _visibleAlbumCount + _effectiveAlbumPageSize(_albumPaginationColumns),
         _totalAlbumCount,
       );
     });
@@ -1966,6 +2181,7 @@ class _SongsScreenState extends ConsumerState<SongsScreen>
   }
 
   Widget _buildHeader(AsyncValue<SongsState> songsAsync) {
+    final songsViewMode = ref.watch(songsViewModeProvider);
     final songCount = songsAsync.value?.songs.length ?? 0;
     final currentSort =
         songsAsync.value?.sortOption ?? SongSortOption.albumArtist;
@@ -2038,6 +2254,17 @@ class _SongsScreenState extends ConsumerState<SongsScreen>
                   icon: LucideIcons.shuffle,
                   onTap: () => _shufflePlayFromLibrary(songsAsync),
                 ),
+                if (songsViewMode == SongViewMode.grid) ...[
+                  SizedBox(width: buttonGap),
+                  Tooltip(
+                    message: l10n.englishForFilipino.gridColumns,
+                    child: _buildHeaderIconButton(
+                      context: context,
+                      icon: LucideIcons.columns3,
+                      onTap: () => unawaited(_showSongGridColumnsPicker()),
+                    ),
+                  ),
+                ],
                 SizedBox(width: buttonGap),
                 TutorialTargetAnchor(
                   target: TutorialTarget.songsSortButton,
@@ -2095,6 +2322,8 @@ class _SongsScreenState extends ConsumerState<SongsScreen>
           switch (action) {
             case _AlbumOverflowAction.viewMode:
               _setAlbumViewMode(!_albumIsListView);
+            case _AlbumOverflowAction.gridColumns:
+              unawaited(_showAlbumGridColumnsPicker());
             case _AlbumOverflowAction.albumOptions:
               _showAlbumFilterPopup(context, currentFilter);
             case _AlbumOverflowAction.sortFilter:
@@ -2111,6 +2340,14 @@ class _SongsScreenState extends ConsumerState<SongsScreen>
               label: _albumIsListView ? l10n.viewAsGrid : l10n.viewAsList,
             ),
           ),
+          if (!_albumIsListView)
+            PopupMenuItem(
+              value: _AlbumOverflowAction.gridColumns,
+              child: _overflowMenuRow(
+                icon: LucideIcons.layoutGrid,
+                label: l10n.gridColumns,
+              ),
+            ),
           PopupMenuItem(
             value: _AlbumOverflowAction.albumOptions,
             child: _overflowMenuRow(
@@ -2216,6 +2453,17 @@ class _SongsScreenState extends ConsumerState<SongsScreen>
       iconColor: iconColor,
       compact: context.isCompact,
     );
+  }
+
+  Future<void> _showAlbumGridColumnsPicker() async {
+    final selected = await showAlbumGridColumnsSheet(
+      context: context,
+      selectedColumns: ref.read(appPreferencesProvider).albumGridColumns,
+    );
+    if (selected == null || !mounted) return;
+    await ref
+        .read(appPreferencesProvider.notifier)
+        .setAlbumGridColumns(selected);
   }
 
   void _showAlbumFilterPopup(
@@ -2860,7 +3108,7 @@ class _AlbumCardState extends State<_AlbumCard>
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
-        const SizedBox(height: _albumCardLineGap),
+        const SizedBox(height: AlbumGridLayout.lineGap),
         Text(
           widget.album.albumArtist,
           style: Theme.of(

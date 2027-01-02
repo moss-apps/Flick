@@ -21359,6 +21359,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Embedded artwork in {title}'**
   String embeddedArtworkFor(String title);
+
+  /// Album grid column preference label.
+  ///
+  /// In en, this message translates to:
+  /// **'Grid columns'**
+  String get gridColumns;
+
+  /// Subtitle for automatic album grid columns.
+  ///
+  /// In en, this message translates to:
+  /// **'Fits the screen width'**
+  String get gridColumnsAutomaticHint;
+
+  /// Title for an explicit album grid column count.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 column} other{{count} columns}}'**
+  String albumGridColumnsValue(int count);
+
+  /// Display setting for the individual-song grid browser.
+  ///
+  /// In en, this message translates to:
+  /// **'Song View: Grid'**
+  String get songViewGrid;
+
+  /// Subtitle for the grid songs browser setting.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the grid songs browser'**
+  String get useTheGridSongsBrowser;
 }
 
 class _AppLocalizationsDelegate

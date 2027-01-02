@@ -1,10 +1,12 @@
 import 'dart:async';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../../core/utils/adaptive_layout.dart';
+import '../../../core/utils/album_grid_layout.dart';
 import '../../../core/utils/dev_log.dart';
 import '../../../l10n/l10n.dart';
 import '../../../models/orbit_card_background_style.dart';
@@ -17,6 +19,7 @@ import '../../../widgets/common/flick_snackbar.dart';
 import '../../songs/widgets/orbit_scroll.dart';
 import '../../songs/widgets/song_actions_bottom_sheet.dart';
 import '../../songs/widgets/song_fast_index_overlay.dart';
+import '../../songs/widgets/song_grid_tile.dart';
 import 'flick_song_list_tile.dart';
 
 /// One row/card in [FlickSongBrowser].
@@ -91,14 +94,23 @@ class _FlickSongBrowserState extends ConsumerState<FlickSongBrowser> {
   int _selectedIndex = 0;
   String _selectedFastToken = 'A';
   final ScrollController _listScrollController = ScrollController();
+  final ScrollController _gridScrollController = ScrollController();
   final OrbitScrollController _orbitScrollController = OrbitScrollController();
   Timer? _fastIndexTimer;
   bool _fastIndexVisible = true;
+  final Map<int, Offset> _songGridPointers = {};
+  double? _songGridPinchStartDistance;
+  int? _songGridPinchStartColumns;
+  int? _songGridPinchColumns;
+  double _songGridAvailableWidth = 0;
+  int _songGridColumns = 3;
+  double _songGridTileHeight = 0;
 
   @override
   void initState() {
     super.initState();
     _listScrollController.addListener(_onListScroll);
+    _gridScrollController.addListener(_onGridScroll);
   }
 
   static bool _isAppend(
@@ -131,12 +143,17 @@ class _FlickSongBrowserState extends ConsumerState<FlickSongBrowser> {
     if (_listScrollController.hasClients) {
       _listScrollController.jumpTo(0);
     }
+    if (_gridScrollController.hasClients) {
+      _gridScrollController.jumpTo(0);
+    }
   }
 
   @override
   void dispose() {
     _listScrollController.removeListener(_onListScroll);
+    _gridScrollController.removeListener(_onGridScroll);
     _listScrollController.dispose();
+    _gridScrollController.dispose();
     _fastIndexTimer?.cancel();
     super.dispose();
   }
@@ -161,7 +178,7 @@ class _FlickSongBrowserState extends ConsumerState<FlickSongBrowser> {
     final landscape = AdaptiveLayout.isWide(MediaQuery.sizeOf(context));
     final safePadding = MediaQuery.paddingOf(context);
     final reserveSideMiniPlayer =
-        viewMode != SongViewMode.list &&
+        viewMode == SongViewMode.orbit &&
         AdaptiveLayout.useCompactLandscapeMiniPlayer(
           MediaQuery.sizeOf(context),
         );
@@ -175,15 +192,21 @@ class _FlickSongBrowserState extends ConsumerState<FlickSongBrowser> {
     );
     final overlayRailVisible = prefs.fastIndexEnabled && _fastIndexVisible;
     final tokenToIndexMap = _buildFastIndexMap(songs);
-    final content = viewMode == SongViewMode.list
-        ? _buildListView(entries, prefs.swipeActionsEnabled, overlayRailVisible)
-        : _buildOrbitView(
-            entries,
-            songs,
-            prefs,
-            orbitSideOverflow,
-            landscape: landscape,
-          );
+    final content = switch (viewMode) {
+      SongViewMode.list => _buildListView(
+        entries,
+        prefs.swipeActionsEnabled,
+        overlayRailVisible,
+      ),
+      SongViewMode.grid => _buildGridView(entries, prefs, overlayRailVisible),
+      SongViewMode.orbit => _buildOrbitView(
+        entries,
+        songs,
+        prefs,
+        orbitSideOverflow,
+        landscape: landscape,
+      ),
+    };
 
     if (tokenToIndexMap.isEmpty) return content;
 
@@ -233,6 +256,93 @@ class _FlickSongBrowserState extends ConsumerState<FlickSongBrowser> {
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildGridView(
+    List<FlickSongBrowserEntry> entries,
+    AppPreferences prefs,
+    bool overlayRailVisible,
+  ) {
+    final rightGutter = overlayRailVisible
+        ? AppConstants.spacingXl + 30 - AppConstants.spacingLg
+        : 0.0;
+    return AnimatedPadding(
+      duration: AppConstants.animationNormal,
+      curve: Curves.easeOutCubic,
+      padding: EdgeInsets.only(right: rightGutter < 0 ? 0 : rightGutter),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final availableWidth = constraints.maxWidth;
+          _songGridAvailableWidth = availableWidth;
+          final columns =
+              _songGridPinchColumns ??
+              AlbumGridLayout.resolveColumns(
+                prefs.songGridColumns,
+                availableWidth,
+              );
+          final spacing = AlbumGridLayout.crossAxisSpacing(columns);
+          final cardWidth = AlbumGridLayout.cardWidth(
+            availableWidth: availableWidth,
+            columns: columns,
+          );
+          final textSectionHeight = AlbumGridLayout.textSectionHeight(context);
+          final tileHeight = cardWidth + textSectionHeight;
+          _songGridColumns = columns;
+          _songGridTileHeight = tileHeight;
+
+          return RawGestureDetector(
+            behavior: HitTestBehavior.translucent,
+            gestures: {
+              _PinchGestureRecognizer:
+                  GestureRecognizerFactoryWithHandlers<_PinchGestureRecognizer>(
+                    () => _PinchGestureRecognizer(),
+                    (instance) {
+                      instance.onPointerDown = _onSongGridPointerDown;
+                      instance.onPointerMove = _onSongGridPointerMove;
+                      instance.onPointerUp = _onSongGridPointerEnd;
+                    },
+                  ),
+            },
+            child: GridView.builder(
+              controller: _gridScrollController,
+              addAutomaticKeepAlives: false,
+              padding: EdgeInsets.fromLTRB(
+                AppConstants.spacingLg,
+                widget.listTopPadding,
+                AppConstants.spacingLg,
+                widget.listBottomPadding,
+              ),
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: columns,
+                mainAxisExtent: tileHeight,
+                crossAxisSpacing: spacing,
+                mainAxisSpacing: AppConstants.spacingLg,
+              ),
+              itemCount: entries.length,
+              itemBuilder: (context, index) {
+                final entry = entries[index];
+                final song = entry.song;
+                return FlickSongGridTile(
+                  key: ValueKey(song.id),
+                  song: song,
+                  cardWidth: cardWidth,
+                  isSelected: index == _selectedIndex,
+                  isSelectionMode: false,
+                  isMultiSelected: entry.selected,
+                  subtitle: entry.subtitle,
+                  leadingIcon: entry.leadingIcon,
+                  trailing: entry.trailing,
+                  onTap: () async {
+                    _activateEntry(entry, _songs, index);
+                  },
+                  onLongPress: () => _handleLongPress(entry, _songs),
+                );
+              },
+            ),
+          );
+        },
+      ),
     );
   }
 
@@ -585,6 +695,10 @@ class _FlickSongBrowserState extends ConsumerState<FlickSongBrowser> {
       _jumpInList(targetIndex, animate);
       return;
     }
+    if (viewMode == SongViewMode.grid) {
+      _jumpInGrid(targetIndex, animate);
+      return;
+    }
     _orbitScrollController.jumpToIndex(targetIndex, animate: animate);
   }
 
@@ -605,6 +719,104 @@ class _FlickSongBrowserState extends ConsumerState<FlickSongBrowser> {
     } else {
       _listScrollController.jumpTo(clampedOffset);
     }
+  }
+
+  void _jumpInGrid(int targetIndex, bool animate) {
+    if (!_gridScrollController.hasClients) return;
+    final columns = _songGridColumns.clamp(
+      AlbumGridLayout.minColumns,
+      AlbumGridLayout.maxColumns,
+    );
+    final row = targetIndex ~/ columns;
+    final extent = _songGridTileHeight + AppConstants.spacingLg;
+    final targetOffset = widget.listTopPadding + row * extent;
+    final clampedOffset = targetOffset.clamp(
+      0.0,
+      _gridScrollController.position.maxScrollExtent,
+    );
+    if (animate && AppConstants.animationNormal != Duration.zero) {
+      _gridScrollController.animateTo(
+        clampedOffset,
+        duration: AppConstants.animationNormal,
+        curve: Curves.easeOutCubic,
+      );
+    } else {
+      _gridScrollController.jumpTo(clampedOffset);
+    }
+  }
+
+  void _onSongGridPointerDown(PointerDownEvent event) {
+    _songGridPointers[event.pointer] = event.position;
+    _syncSongGridPinch();
+  }
+
+  void _onSongGridPointerMove(PointerMoveEvent event) {
+    if (!_songGridPointers.containsKey(event.pointer)) return;
+    _songGridPointers[event.pointer] = event.position;
+    _syncSongGridPinch();
+  }
+
+  void _onSongGridPointerEnd(PointerEvent event) {
+    _songGridPointers.remove(event.pointer);
+    if (_songGridPointers.length < 2) {
+      _songGridPinchStartDistance = null;
+      _commitSongGridPinch();
+    }
+  }
+
+  void _syncSongGridPinch() {
+    if (_songGridPointers.length != 2) return;
+    final positions = _songGridPointers.values.toList();
+    final distance = (positions[0] - positions[1]).distance;
+    if (distance <= 0) return;
+
+    if (_songGridPinchStartDistance == null) {
+      _songGridPinchStartDistance = distance;
+      final configured = ref.read(appPreferencesProvider).songGridColumns;
+      _songGridPinchStartColumns = AlbumGridLayout.resolveColumns(
+        configured,
+        _songGridAvailableWidth,
+      );
+      return;
+    }
+
+    final startColumns = _songGridPinchStartColumns;
+    if (startColumns == null) return;
+    final ratio = distance / _songGridPinchStartDistance!;
+    final newColumns = (startColumns / ratio).round().clamp(
+      AlbumGridLayout.minColumns,
+      AlbumGridLayout.maxColumns,
+    );
+    final currentColumns = _songGridPinchColumns ?? startColumns;
+    if (newColumns == currentColumns) return;
+
+    setState(() {
+      _songGridPinchColumns = newColumns == startColumns ? null : newColumns;
+    });
+  }
+
+  void _commitSongGridPinch() {
+    final startColumns = _songGridPinchStartColumns;
+    final pinchColumns = _songGridPinchColumns;
+    _songGridPinchStartColumns = null;
+    _songGridPinchStartDistance = null;
+    if (pinchColumns != null) {
+      setState(() => _songGridPinchColumns = null);
+    }
+    if (startColumns == null ||
+        pinchColumns == null ||
+        pinchColumns == startColumns) {
+      return;
+    }
+    unawaited(
+      ref
+          .read(appPreferencesProvider.notifier)
+          .setSongGridColumns(pinchColumns),
+    );
+  }
+
+  void _onGridScroll() {
+    _showFastIndexOverlay();
   }
 
   void _showFastIndexOverlay() {
@@ -628,4 +840,50 @@ class _FlickSongBrowserState extends ConsumerState<FlickSongBrowser> {
   void _onListScroll() {
     _showFastIndexOverlay();
   }
+}
+
+class _PinchGestureRecognizer extends OneSequenceGestureRecognizer {
+  _PinchGestureRecognizer();
+
+  void Function(PointerDownEvent event)? onPointerDown;
+  void Function(PointerMoveEvent event)? onPointerMove;
+  void Function(PointerEvent event)? onPointerUp;
+
+  final Map<int, Offset> _pointers = {};
+  bool _pinchAccepted = false;
+
+  @override
+  void addAllowedPointer(PointerDownEvent event) {
+    startTrackingPointer(event.pointer);
+    _pointers[event.pointer] = event.position;
+    onPointerDown?.call(event);
+    if (_pointers.length >= 2 && !_pinchAccepted) {
+      _pinchAccepted = true;
+      resolve(GestureDisposition.accepted);
+    }
+  }
+
+  @override
+  void handleEvent(PointerEvent event) {
+    if (event is PointerMoveEvent) {
+      _pointers[event.pointer] = event.position;
+      onPointerMove?.call(event);
+    }
+    if (event is PointerUpEvent || event is PointerCancelEvent) {
+      _pointers.remove(event.pointer);
+      onPointerUp?.call(event);
+      stopTrackingPointer(event.pointer);
+      if (_pointers.isEmpty) {
+        _pinchAccepted = false;
+      }
+    }
+  }
+
+  @override
+  void didStopTrackingLastPointer(int pointer) {
+    _pinchAccepted = false;
+  }
+
+  @override
+  String get debugDescription => '_PinchGestureRecognizer';
 }

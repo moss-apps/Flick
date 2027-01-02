@@ -1,5 +1,5 @@
 /// Song library display mode used across Songs UI and persistence.
-enum SongViewMode { orbit, list }
+enum SongViewMode { orbit, list, grid }
 
 extension SongViewModeX on SongViewMode {
   String get storageValue {
@@ -8,6 +8,8 @@ extension SongViewModeX on SongViewMode {
         return 'orbit';
       case SongViewMode.list:
         return 'list';
+      case SongViewMode.grid:
+        return 'grid';
     }
   }
 
@@ -15,6 +17,8 @@ extension SongViewModeX on SongViewMode {
     switch (value) {
       case 'list':
         return SongViewMode.list;
+      case 'grid':
+        return SongViewMode.grid;
       case 'orbit':
       default:
         return SongViewMode.orbit;

@@ -9,6 +9,7 @@ import 'package:flick/core/theme/app_colors.dart';
 import 'package:flick/core/theme/adaptive_color_provider.dart';
 import 'package:flick/core/constants/app_constants.dart';
 import 'package:flick/core/utils/responsive.dart';
+import 'package:flick/core/utils/album_grid_layout.dart';
 import 'package:flick/core/utils/navigation_helper.dart';
 import 'package:flick/core/utils/string_sort_utils.dart';
 import 'package:flick/models/album_completeness.dart';
@@ -481,79 +482,78 @@ class _AlbumsScreenState extends ConsumerState<AlbumsScreen> {
   }
 
   Widget _buildAlbumsGrid() {
-    final screenWidth = MediaQuery.sizeOf(context).width;
-    final columns = context.gridColumns(
-      compact: 2,
-      phone: 2,
-      tablet: 3,
-    );
-    // ponytail: compute aspect per device. A fixed aspect clipped the
-    // artist line on narrow cards because the square artwork (1.0 of
-    // width) leaves only (1/aspect - 1) * width for the text block,
-    // which is a ~70px fixed cost regardless of card width.
-    final cardWidth =
-        (screenWidth -
-            AppConstants.spacingLg * 2 -
-            AppConstants.spacingMd * (columns - 1)) /
-        columns;
-    const textBudget = 72.0;
-    final aspectRatio = cardWidth / (cardWidth + textBudget);
+    final appPreferences = ref.watch(appPreferencesProvider);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final availableWidth = constraints.maxWidth;
+        final columns = AlbumGridLayout.resolveColumns(
+          appPreferences.albumGridColumns,
+          availableWidth,
+        );
+        final cardWidth = AlbumGridLayout.cardWidth(
+          availableWidth: availableWidth,
+          columns: columns,
+        );
+        // Measure the metadata block instead of assuming a fixed height, so
+        // larger system font scales get a taller tile rather than clipped text.
+        final tileHeight =
+            cardWidth + AlbumGridLayout.textSectionHeight(context);
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppConstants.spacingLg,
-            0,
-            AppConstants.spacingLg,
-            AppConstants.spacingMd,
-          ),
-          child: Text(
-            l10n.collection,
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-              color: context.adaptiveTextSecondary,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ),
-        Expanded(
-          child: NotificationListener<ScrollNotification>(
-            onNotification: (_) => true,
-            child: GridView.builder(
-              padding: EdgeInsets.only(
-                left: AppConstants.spacingLg,
-                right: AppConstants.spacingLg,
-                bottom: AppConstants.navBarHeight + 120,
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppConstants.spacingLg,
+                0,
+                AppConstants.spacingLg,
+                AppConstants.spacingMd,
               ),
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: columns,
-                childAspectRatio: aspectRatio,
-                crossAxisSpacing: AppConstants.spacingMd,
-                mainAxisSpacing: AppConstants.spacingLg,
+              child: Text(
+                l10n.collection,
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  color: context.adaptiveTextSecondary,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
-              itemCount: _sortedAlbums.length,
-              itemBuilder: (context, index) {
-                final album = _sortedAlbums[index];
-                return _AlbumCard(
-                  albumName: album.albumName,
-                  albumArtist: album.albumArtist,
-                  songs: album.songs,
-                  albumArt: _getAlbumArt(album.songs),
-                  albumArtSourcePath: _getArtworkSourcePath(album.songs),
-                  stretchArtwork: ref
-                      .watch(appPreferencesProvider)
-                      .albumsStretchArtwork,
-                  showCompletenessBadge: ref
-                      .watch(appPreferencesProvider)
-                      .albumCompletenessBadgeEnabled,
-                  onTap: () => _openAlbumDetail(album),
-                );
-              },
             ),
-          ),
-        ),
-      ],
+            Expanded(
+              child: NotificationListener<ScrollNotification>(
+                onNotification: (_) => true,
+                child: GridView.builder(
+                  padding: EdgeInsets.only(
+                    left: AppConstants.spacingLg,
+                    right: AppConstants.spacingLg,
+                    bottom: AppConstants.navBarHeight + 120,
+                  ),
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: columns,
+                    mainAxisExtent: tileHeight,
+                    crossAxisSpacing: AlbumGridLayout.crossAxisSpacing(columns),
+                    mainAxisSpacing: AppConstants.spacingLg,
+                  ),
+                  itemCount: _sortedAlbums.length,
+                  itemBuilder: (context, index) {
+                    final album = _sortedAlbums[index];
+                    return _AlbumCard(
+                      albumName: album.albumName,
+                      albumArtist: album.albumArtist,
+                      songs: album.songs,
+                      albumArt: _getAlbumArt(album.songs),
+                      albumArtSourcePath: _getArtworkSourcePath(album.songs),
+                      stretchArtwork: appPreferences.albumsStretchArtwork,
+                      showCompletenessBadge:
+                          appPreferences.albumCompletenessBadgeEnabled,
+                      cardWidth: cardWidth,
+                      onTap: () => _openAlbumDetail(album),
+                    );
+                  },
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }
@@ -566,6 +566,7 @@ class _AlbumCard extends StatefulWidget {
   final String? albumArtSourcePath;
   final bool stretchArtwork;
   final bool showCompletenessBadge;
+  final double cardWidth;
   final VoidCallback onTap;
 
   const _AlbumCard({
@@ -576,6 +577,7 @@ class _AlbumCard extends StatefulWidget {
     required this.albumArtSourcePath,
     required this.stretchArtwork,
     required this.showCompletenessBadge,
+    required this.cardWidth,
     required this.onTap,
   });
 
@@ -615,7 +617,7 @@ class _AlbumCardState extends State<_AlbumCard>
   @override
   Widget build(BuildContext context) {
     final devicePixelRatio = MediaQuery.of(context).devicePixelRatio;
-    final cardWidth = context.scaleSize(AppConstants.cardWidthMd);
+    final cardWidth = widget.cardWidth;
     final artworkTargetWidth = (cardWidth * devicePixelRatio).round();
     // Both values are physical pixels. The shared artwork provider preserves
     // the source aspect ratio, so supplying a square target no longer forces

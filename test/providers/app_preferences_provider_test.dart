@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:flick/core/utils/album_grid_layout.dart';
 import 'package:flick/models/player_action_button.dart';
 import 'package:flick/models/player_layout_profile.dart';
 import 'package:flick/models/player_screen_mode.dart';
@@ -805,6 +806,90 @@ void main() {
       expect(prefs.getBool('album_completeness_badge_enabled'), isFalse);
     },
   );
+
+  test('album grid columns default to automatic and persist', () async {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    expect(
+      container.read(appPreferencesProvider).albumGridColumns,
+      AlbumGridLayout.automaticColumns,
+    );
+    await pumpEventQueue();
+    expect(
+      container.read(appPreferencesProvider).albumGridColumns,
+      AlbumGridLayout.automaticColumns,
+    );
+
+    await container
+        .read(appPreferencesProvider.notifier)
+        .setAlbumGridColumns(3);
+    expect(container.read(appPreferencesProvider).albumGridColumns, 3);
+
+    final restored = ProviderContainer();
+    addTearDown(restored.dispose);
+    restored.read(appPreferencesProvider);
+    await pumpEventQueue();
+    expect(restored.read(appPreferencesProvider).albumGridColumns, 3);
+
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getInt('album_grid_columns'), 3);
+  });
+
+  test('album grid columns sanitize invalid values', () async {
+    SharedPreferences.setMockInitialValues({'album_grid_columns': 99});
+    final restored = ProviderContainer();
+    addTearDown(restored.dispose);
+    restored.read(appPreferencesProvider);
+    await pumpEventQueue();
+    expect(restored.read(appPreferencesProvider).albumGridColumns, 4);
+
+    await restored
+        .read(appPreferencesProvider.notifier)
+        .setAlbumGridColumns(-3);
+    expect(restored.read(appPreferencesProvider).albumGridColumns, 0);
+
+    await restored.read(appPreferencesProvider.notifier).setAlbumGridColumns(7);
+    expect(restored.read(appPreferencesProvider).albumGridColumns, 4);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getInt('album_grid_columns'), 4);
+  });
+
+  test('song grid columns default to three and persist', () async {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    expect(container.read(appPreferencesProvider).songGridColumns, 3);
+    await pumpEventQueue();
+    expect(container.read(appPreferencesProvider).songGridColumns, 3);
+
+    await container.read(appPreferencesProvider.notifier).setSongGridColumns(4);
+    expect(container.read(appPreferencesProvider).songGridColumns, 4);
+
+    final restored = ProviderContainer();
+    addTearDown(restored.dispose);
+    restored.read(appPreferencesProvider);
+    await pumpEventQueue();
+    expect(restored.read(appPreferencesProvider).songGridColumns, 4);
+
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getInt('song_grid_columns'), 4);
+  });
+
+  test('song grid columns sanitize invalid values', () async {
+    SharedPreferences.setMockInitialValues({'song_grid_columns': 99});
+    final restored = ProviderContainer();
+    addTearDown(restored.dispose);
+    restored.read(appPreferencesProvider);
+    await pumpEventQueue();
+    expect(restored.read(appPreferencesProvider).songGridColumns, 4);
+
+    await restored.read(appPreferencesProvider.notifier).setSongGridColumns(-3);
+    expect(restored.read(appPreferencesProvider).songGridColumns, 0);
+
+    await restored.read(appPreferencesProvider.notifier).setSongGridColumns(7);
+    expect(restored.read(appPreferencesProvider).songGridColumns, 4);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getInt('song_grid_columns'), 4);
+  });
 
   test(
     'startup volume reduction and scrobble switches default on and persist',
