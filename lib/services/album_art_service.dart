@@ -4,13 +4,16 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
-import 'package:path_provider/path_provider.dart';
 
 import '../core/utils/dev_log.dart';
 import '../data/database.dart';
 import '../data/repositories/artist_repository.dart';
 import '../data/repositories/song_repository.dart';
 import '../src/rust/api/scanner.dart' as rust_scanner;
+import 'artwork/artwork_cache_maintenance.dart';
+import 'artwork/artwork_cache_migration.dart';
+import 'artwork/artwork_cache_preferences.dart';
+import 'artwork/artwork_disk_store.dart';
 import 'music_folder_service.dart';
 import 'player_service.dart';
 import 'scanner/extraction_scheduler.dart';
@@ -21,38 +24,63 @@ class AlbumArtService {
 
   static final AlbumArtService instance = AlbumArtService._();
 
-  // ponytail: artwork lives in the app *support* dir (durable) instead of
-  // flutter_cache_manager's cache dir (OS-evictable). A DB pointer at a file
-  // the OS had evicted was the root cause of art vanishing on reopen. The
-  // prune below only ever deletes files no song points at, so stored art is
-  // permanent; orphan files stay bounded by the 30-day age + 500-entry cap.
-  static const Duration _artworkStalePeriod = Duration(days: 30);
-  static const int _artworkMaxEntries = 500;
-  static const Duration _pruneInterval = Duration(hours: 6);
-
-  // Versioned cache namespace. Version 1 (`embedded-artwork:<md5>`) stored a
-  // 1000px nearest-neighbor JPEG re-encode; version 2 stores the extracted
-  // bytes untouched and lets the renderer decode at display size. Bump the
-  // prefix for any future change that makes old cache files unusable.
-  static const String _legacyCacheKeyPrefix = 'embedded-artwork:';
-  static const String _cacheKeyPrefix = 'embedded-artwork:v3:';
-
   /// Re-attempt a failed legacy upgrade after this delay (e.g. an SD card was
   /// remounted) without retrying on every widget mount in between.
   static const Duration _legacyUpgradeRetryDelay = Duration(minutes: 30);
-
-  Directory? _artworkDir;
-  DateTime _lastPrune = DateTime.fromMillisecondsSinceEpoch(0);
 
   // Lazy so constructing the singleton (or resolving for skipped songs) does
   // not require an initialized database.
   late final SongRepository _songRepository = SongRepository();
   late final ArtistRepository _artistRepository = ArtistRepository();
+  late final ArtworkDiskStore _diskStore = ArtworkDiskStore();
+  final ArtworkCachePreferencesService _cachePreferences =
+      ArtworkCachePreferencesService();
   final MusicFolderService _musicFolderService = MusicFolderService();
   final ExtractionScheduler _scheduler = ExtractionScheduler.instance;
-  final Map<String, Future<String?>> _inFlightResolutions = {};
-  final Map<String, Future<String?>> _inFlightArtistResolutions = {};
-  final Map<String, Future<String>> _inFlightCacheWrites = {};
+  final Map<
+    (String, String?, ExtractionCancellationToken?, String?),
+    Future<String?>
+  >
+  _inFlightResolutions = {};
+  final Map<(String, bool), Future<String?>> _inFlightPathRecoveries = {};
+  // Standalone files (outside the library) don't have a row for this metadata.
+  final Map<(String, String), ({String kind, String fingerprint})>
+  _standaloneMetadata = {};
+  final Map<String, int> _displayedArtworkReferences = {};
+  final Map<String, int> _writingArtworkReferences = {};
+  int _usageRevision = 0;
+  Future<void>? _startupMigration;
+
+  int get cacheGeneration => _diskStore.clearGeneration;
+
+  /// Latest measured cache usage for live settings updates. Null until a
+  /// measurement completes; check [ArtworkDiskUsage.isReliable] before showing
+  /// an exact size.
+  final ValueNotifier<ArtworkDiskUsage?> cacheUsage = ValueNotifier(null);
+
+  late final ArtworkCacheMaintenance _maintenance = ArtworkCacheMaintenance(
+    store: _diskStore,
+    referencedProvider: _referencedArtworkPaths,
+    protectedProvider: _protectedArtworkPaths,
+    isProtected: _isArtworkProtected,
+    beforeEviction: () => _startupMigration ??= _runMigration(),
+    onUsage: (usage) {
+      _usageRevision++;
+      cacheUsage.value = usage;
+    },
+    onEvicted: () {
+      // Evicted shared paths must not be served from validation/recent-path
+      // caches; on-demand display re-resolves and rebuilds them.
+      _recentValidations.clear();
+    },
+  );
+
+  late final ArtworkCacheMigration _migration = ArtworkCacheMigration(
+    store: _diskStore,
+    songRepository: _songRepository,
+    artistRepository: _artistRepository,
+    isProtected: _isArtworkProtected,
+  );
 
   // Recently validated artwork paths for display callers (image widgets and
   // Orbit lookahead). Metadata-only index; decoded images stay in Flutter's
@@ -62,72 +90,84 @@ class AlbumArtService {
   static const Duration _recentValidationTtl = Duration(seconds: 60);
   final Map<String, _RecentArtworkValidation> _recentValidations = {};
 
-  // Legacy cache path -> upgraded path. Lets tiles that still hold the old DB
-  // pointer resolve instantly instead of re-extracting the same cover.
-  final Map<String, String> _upgradedLegacyPaths = {};
-  final Map<String, DateTime> _failedLegacyUpgrades = {};
+  final Map<(String, String), DateTime> _failedLegacyUpgrades = {};
 
   // ponytail: album tracks share one folder cover; cache the raw bytes so a
   // 20-track album reads cover.jpg once, not 20 times.
   final Map<String, _FolderCoverEntry> _folderCoverCache = {};
 
-  /// Points the cache at [dir] and skips the next prune. Test-only: avoids
-  /// platform channels and the database when verifying byte preservation.
+  /// Points the cache at [dir]. Test-only: avoids platform channels and the
+  /// database when verifying byte preservation.
   @visibleForTesting
   set debugArtworkDirectoryOverride(Directory? dir) {
-    _artworkDir = dir;
-    _lastPrune = DateTime.now();
+    _diskStore.debugDirectoryOverride = dir;
+    _maintenance.cancelScheduled();
+    _startupMigration = null;
+    _inFlightResolutions.clear();
+    _inFlightPathRecoveries.clear();
+    _failedLegacyUpgrades.clear();
+    _recentValidations.clear();
+    _standaloneMetadata.clear();
+    _folderCoverCache.clear();
+    _displayedArtworkReferences.clear();
+    _writingArtworkReferences.clear();
+    _usageRevision++;
+    cacheUsage.value = null;
   }
 
   @visibleForTesting
-  Future<String> cacheArtworkBytesForTest(Uint8List raw) {
-    return _cacheArtworkBytes(raw);
-  }
-
-  static String _cacheKeyNameOf(String path) {
-    final normalized = path.replaceAll('\\', '/');
-    final slash = normalized.lastIndexOf('/');
-    return slash < 0 ? normalized : normalized.substring(slash + 1);
+  Future<String> cacheArtworkBytesForTest(Uint8List raw) async {
+    return (await _writeAndPublish(
+      raw,
+      cacheGeneration,
+      (path) async => path,
+    ))!;
   }
 
   /// True for any auto-extracted artwork file this service owns. Custom
   /// overrides and network markers deliberately do not match. Accepts both the
   /// absolute cache-file path stored in the DB and bare legacy cache keys.
-  static bool isManagedArtworkPath(String? path) {
+  static bool isManagedArtworkPath(String? path) =>
+      ArtworkDiskStore.isManagedPath(path);
+
+  /// Protocol cover markers (e.g. `subsonic-cover://...`) stored in the DB are
+  /// inputs to the cache, not displayable image files.
+  static bool isNetworkCoverPath(String? path) {
     if (path == null || path.isEmpty) return false;
-    final name = _cacheKeyNameOf(path);
-    return name.startsWith(_legacyCacheKeyPrefix) ||
-        name.startsWith(_cacheKeyPrefix);
+    final scheme = Uri.tryParse(path)?.scheme;
+    return scheme != null && scheme.endsWith('-cover');
   }
 
-  /// True for artwork written by an older cache version. These remain usable
-  /// as fallbacks but should be re-extracted from the source when possible.
-  static bool isLegacyArtworkPath(String? path) {
-    if (path == null || path.isEmpty) return false;
-    final name = _cacheKeyNameOf(path);
-    return name.startsWith(_legacyCacheKeyPrefix) &&
-        !name.startsWith(_cacheKeyPrefix);
-  }
-
-  String? _fingerprintFromCacheKey(String? path) {
-    if (path == null) return null;
-    final name = _cacheKeyNameOf(path);
-    if (!name.startsWith(_cacheKeyPrefix)) return null;
-    final parts = name.substring(_cacheKeyPrefix.length).split(':');
-    if (parts.length != 3) return null;
-    return '${parts[0]}:${parts[1]}';
-  }
-
-  String? _kindFromCacheKey(String? path) {
-    if (path == null) return null;
-    final name = _cacheKeyNameOf(path);
-    if (!name.startsWith(_cacheKeyPrefix)) return null;
-    final parts = name.substring(_cacheKeyPrefix.length).split(':');
-    if (parts.length != 3) return null;
-    return parts[0];
-  }
+  /// True for artwork written by an older lossy cache version (v1/v2). These
+  /// remain usable as fallbacks but should be re-extracted when possible.
+  static bool isLegacyArtworkPath(String? path) =>
+      ArtworkDiskStore.isLossyLegacyPath(path);
 
   static String _md5Hex(List<int> bytes) => md5.convert(bytes).toString();
+
+  Future<({String? kind, String? fingerprint})> _sourceMetadataFor(
+    String audioSourcePath,
+    String existingPath, {
+    String? sourceKind,
+    String? sourceFingerprint,
+  }) async {
+    if (sourceKind != null && sourceFingerprint != null) {
+      return (kind: sourceKind, fingerprint: sourceFingerprint);
+    }
+    final parsed = ArtworkDiskStore.parseV3Key(existingPath);
+    if (parsed != null) {
+      return (kind: parsed.kind, fingerprint: parsed.fingerprint);
+    }
+    try {
+      final stored = await _songRepository.getArtworkSourceMetadata(
+        audioSourcePath,
+        existingPath,
+      );
+      if (stored != null) return stored;
+    } catch (_) {}
+    return _standaloneMetadata[(audioSourcePath, existingPath)] ??
+        (kind: null, fingerprint: null);
+  }
 
   Future<String?> _audioFileFingerprint(String audioSourcePath) async {
     if (audioSourcePath.startsWith('content://')) {
@@ -164,21 +204,21 @@ class AlbumArtService {
     }
   }
 
-  /// Whether the existing v3 cache entry still matches its source. Returns
-  /// null when the source cannot be inspected (unmounted card, unavailable
-  /// provider) so callers retain the last usable artwork instead of clearing.
+  /// Whether the managed cache entry still matches its source. Returns null
+  /// when no source metadata exists or the source cannot be inspected (unmounted
+  /// card, unavailable provider) so callers retain the last usable artwork
+  /// instead of clearing.
   Future<bool?> _isCacheEntryFresh(
-    String? existingPath,
-    String audioSourcePath,
-  ) async {
-    final kind = _kindFromCacheKey(existingPath);
-    final stored = _fingerprintFromCacheKey(existingPath);
-    if (kind == null || stored == null) return null;
+    String audioSourcePath, {
+    required String? kind,
+    required String? storedFingerprint,
+  }) async {
+    if (kind == null || storedFingerprint == null) return null;
     if (kind == 'x' || kind == 'n') return true;
     if (kind == 'e') {
       final current = await _audioFileFingerprint(audioSourcePath);
       if (current == null) return null;
-      return stored == 'e:${_md5Hex(utf8.encode(current))}';
+      return storedFingerprint == _md5Hex(utf8.encode(current));
     }
     if (kind == 'f') {
       String? current;
@@ -191,7 +231,7 @@ class AlbumArtService {
         current = await _folderFileFingerprint(plain, null) ?? 'missing';
       }
       if (current == null) return null;
-      return stored == 'f:${_md5Hex(utf8.encode(current))}';
+      return storedFingerprint == _md5Hex(utf8.encode(current));
     }
     return false;
   }
@@ -199,132 +239,268 @@ class AlbumArtService {
   Future<String?> resolveArtworkPath({
     String? existingPath,
     required String audioSourcePath,
+    String? sourceKind,
+    String? sourceFingerprint,
     ExtractionPriority priority = ExtractionPriority.interactive,
     ExtractionCancellationToken? token,
     bool useValidationCache = false,
+    int? expectedCacheGeneration,
+  }) => _resolveArtwork(
+    existingPath: existingPath,
+    audioSourcePath: audioSourcePath,
+    sourceKind: sourceKind,
+    sourceFingerprint: sourceFingerprint,
+    priority: priority,
+    token: token,
+    useValidationCache: useValidationCache,
+    generation: expectedCacheGeneration ?? cacheGeneration,
+  );
+
+  Future<String?> _resolveArtwork({
+    required String? existingPath,
+    required String audioSourcePath,
+    required int generation,
+    String? sourceKind,
+    String? sourceFingerprint,
+    ExtractionPriority priority = ExtractionPriority.interactive,
+    ExtractionCancellationToken? token,
+    bool useValidationCache = false,
+    String? failedPath,
   }) async {
-    if (audioSourcePath.isEmpty) {
-      return null;
-    }
-
-    if (useValidationCache) {
-      final recent = _recentValidations[audioSourcePath];
-      if (recent != null &&
-          recent.existingPath == existingPath &&
-          DateTime.now().difference(recent.validatedAt) <=
-              _recentValidationTtl) {
-        return recent.path;
+    bool isCurrent() =>
+        generation == cacheGeneration && token?.isCancelled != true;
+    if (audioSourcePath.isEmpty || !isCurrent()) return null;
+    final uri = Uri.tryParse(audioSourcePath);
+    final isNetwork = uri != null && isSupportedNetworkProtocol(uri.scheme);
+    if (useValidationCache && !isNetwork && failedPath == null) {
+      final recent = peekRecentlyResolvedPath(
+        audioSourcePath,
+        existingPath: existingPath,
+      );
+      if (recent != null && await _isUsableImagePath(recent) && isCurrent()) {
+        unawaited(_diskStore.touch(recent));
+        return recent;
       }
-      _recentValidations.remove(audioSourcePath);
     }
 
-    final existingUsable = await _isUsableImagePath(existingPath);
-    final needsUpgrade = isLegacyArtworkPath(existingPath);
-    final isManaged = isManagedArtworkPath(existingPath);
-    // Manual overrides and network images are authoritative. Managed cache
-    // entries need validation because their source (folder cover or embedded
-    // art) may have been replaced or removed since extraction.
-    if (existingUsable && !isManaged) {
-      return existingPath;
-    }
-    var knownStale = false;
-    if (existingUsable && !needsUpgrade && existingPath != null) {
-      final fresh = await _isCacheEntryFresh(existingPath, audioSourcePath);
-      if (fresh == true) {
-        _rememberRecentValidation(audioSourcePath, existingPath, existingPath);
-        return existingPath;
-      }
-      // A known-stale source (cover removed or file changed) clears a pointer
-      // that no longer resolves. A null result means the source could not be
-      // inspected (unmounted card, unavailable provider); keep the last
-      // usable artwork as a fallback in that case.
-      knownStale = fresh == false;
-    }
-
-    if (needsUpgrade && existingPath != null) {
-      final upgradeKey = '$existingPath\u0000$audioSourcePath';
-      final upgraded = _upgradedLegacyPaths[upgradeKey];
-      if (upgraded != null) {
-        if (await _isUsableImagePath(upgraded)) {
-          _rememberRecentValidation(audioSourcePath, existingPath, upgraded);
-          return upgraded;
+    if (!isCurrent()) return null;
+    final key = (audioSourcePath, existingPath, token, failedPath);
+    final future = _inFlightResolutions.putIfAbsent(
+      key,
+      () => isNetwork
+          ? _resolveNetworkArtwork(
+              audioSourcePath,
+              uri,
+              existingPath: existingPath,
+              failedPath: failedPath,
+              generation: generation,
+              isCurrent: isCurrent,
+            )
+          : _resolveLocalArtwork(
+              audioSourcePath,
+              existingPath: existingPath,
+              failedPath: failedPath,
+              sourceKind: sourceKind,
+              sourceFingerprint: sourceFingerprint,
+              priority: priority,
+              token: token,
+              generation: generation,
+              isCurrent: isCurrent,
+            ),
+    );
+    try {
+      final resolved = await future;
+      if (!isCurrent()) return null;
+      if (!isNetwork) {
+        if (resolved != null) {
+          _rememberRecentValidation(audioSourcePath, existingPath, resolved);
+        } else if (_recentValidations[audioSourcePath]?.existingPath ==
+            existingPath) {
+          _recentValidations.remove(audioSourcePath);
         }
-        _upgradedLegacyPaths.remove(upgradeKey);
       }
-      final failedAt = _failedLegacyUpgrades[upgradeKey];
+      if (resolved != null) unawaited(_diskStore.touch(resolved));
+      return resolved;
+    } finally {
+      if (identical(_inFlightResolutions[key], future)) {
+        _inFlightResolutions.remove(key);
+      }
+    }
+  }
+
+  Future<String?> _resolveLocalArtwork(
+    String audioSourcePath, {
+    required String? existingPath,
+    required String? failedPath,
+    required String? sourceKind,
+    required String? sourceFingerprint,
+    required ExtractionPriority priority,
+    required ExtractionCancellationToken? token,
+    required int generation,
+    required bool Function() isCurrent,
+  }) async {
+    final managed = isManagedArtworkPath(existingPath);
+    final usable =
+        existingPath != failedPath && await _isUsableImagePath(existingPath);
+    if (!isCurrent()) return null;
+    if (usable && !managed) return existingPath;
+
+    var knownStale = false;
+    if (managed && existingPath != null) {
+      final metadata = await _sourceMetadataFor(
+        audioSourcePath,
+        existingPath,
+        sourceKind: sourceKind,
+        sourceFingerprint: sourceFingerprint,
+      );
+      final fresh = await _isCacheEntryFresh(
+        audioSourcePath,
+        kind: metadata.kind,
+        storedFingerprint: metadata.fingerprint,
+      );
+      if (!isCurrent()) return null;
+      if (usable && fresh == true) return existingPath;
+      knownStale = fresh == false;
+      if (!knownStale && !usable) {
+        final alias = await _migratedPath(existingPath);
+        if (alias != null &&
+            alias != failedPath &&
+            await _isUsableImagePath(alias) &&
+            isCurrent()) {
+          return alias;
+        }
+      }
+    }
+
+    final legacy = isLegacyArtworkPath(existingPath);
+    final legacyKey = (audioSourcePath, existingPath ?? '');
+    if (legacy && usable) {
+      final failedAt = _failedLegacyUpgrades[legacyKey];
       if (failedAt != null &&
           DateTime.now().difference(failedAt) < _legacyUpgradeRetryDelay) {
         return existingPath;
       }
     }
-
-    final future = _inFlightResolutions.putIfAbsent(audioSourcePath, () async {
-      final source = await _loadArtworkSource(
-        audioSourcePath,
-        existingPath: existingPath,
-        priority: priority,
-        token: token,
-      );
-      if (source == null) {
-        if (existingUsable && !knownStale) {
-          // Keep showing the old cover when the source is unavailable (removed
-          // SD card, offline network, staging refusal). Only a genuine miss
-          // with no fallback clears the stored pointer.
-          if (needsUpgrade && existingPath != null) {
-            _failedLegacyUpgrades['$existingPath\u0000$audioSourcePath'] =
-                DateTime.now();
-          }
-          return existingPath;
+    if (!isCurrent()) return null;
+    final source = await _loadArtworkSource(
+      audioSourcePath,
+      priority: priority,
+      token: token,
+    );
+    if (!isCurrent()) return null;
+    if (source == null) {
+      if (!knownStale && managed) {
+        // An unavailable source must not discard a recoverable pointer.
+        if (legacy && usable) {
+          _putRecent(_failedLegacyUpgrades, legacyKey, DateTime.now());
         }
-        return await _persistArtworkPath(
-          audioSourcePath,
-          null,
-          expectedPath: existingPath,
-        );
+        return usable ? existingPath : null;
       }
-
-      final cachedPath = await _cacheArtworkSource(source);
-      if (needsUpgrade && existingPath != null) {
-        _upgradedLegacyPaths['$existingPath\u0000$audioSourcePath'] =
-            cachedPath;
-        _failedLegacyUpgrades.remove('$existingPath\u0000$audioSourcePath');
-      }
-      final persisted = await _persistArtworkPath(
+      if (existingPath == null) return null;
+      return _persistLocalArtwork(
         audioSourcePath,
-        cachedPath,
+        null,
         expectedPath: existingPath,
+        isCurrent: isCurrent,
       );
-      if (persisted != null &&
-          persisted != cachedPath &&
-          await _isUsableImagePath(persisted)) {
-        return persisted;
-      }
-      return persisted;
-    });
-
-    try {
-      final resolved = await future;
-      if (resolved == null) {
-        _recentValidations.remove(audioSourcePath);
-      } else {
-        _rememberRecentValidation(audioSourcePath, existingPath, resolved);
-      }
-      return resolved;
-    } finally {
-      _inFlightResolutions.remove(audioSourcePath);
     }
+    _failedLegacyUpgrades.remove(legacyKey);
+    return _writeAndPublish(
+      source.bytes,
+      generation,
+      (path) => _persistLocalArtwork(
+        audioSourcePath,
+        path,
+        expectedPath: existingPath,
+        sourceKind: source.kind,
+        sourceFingerprint: _md5Hex(utf8.encode(source.fingerprint)),
+        isCurrent: isCurrent,
+      ),
+      isCurrent: isCurrent,
+    );
+  }
+
+  Future<String?> _resolveNetworkArtwork(
+    String audioPath,
+    Uri uri, {
+    required String? existingPath,
+    required String? failedPath,
+    required int generation,
+    required bool Function() isCurrent,
+  }) async {
+    final row = await _songRepository.getSongForNetworkArtwork(audioPath);
+    if (!isCurrent()) return null;
+    final marker = row == null ? existingPath : row.albumArtPath;
+    if (marker == null || marker.isEmpty) return null;
+    final service = networkSourceServiceFor(uri.scheme);
+    if (!marker.startsWith(service.coverScheme)) {
+      return !isManagedArtworkPath(marker) && await _isUsableImagePath(marker)
+          ? marker
+          : null;
+    }
+
+    final previousPath = row?.cachedNetworkArtworkPath;
+    void sync(String path) => _syncPlaybackArtwork(audioPath, path, {
+      marker,
+      ?previousPath,
+      if (isManagedArtworkPath(existingPath)) existingPath,
+    });
+    if (previousPath != null &&
+        previousPath != failedPath &&
+        await _isUsableImagePath(previousPath) &&
+        isCurrent()) {
+      sync(previousPath);
+      return previousPath;
+    }
+
+    if (!isCurrent()) return null;
+    final serverId = int.tryParse(uri.host);
+    if (serverId == null) return null;
+    final server = await Database.networkServers.get(serverId);
+    if (server == null || !isCurrent()) return null;
+    final coverId = marker.substring(service.coverScheme.length);
+    if (coverId.isEmpty) return null;
+    final Uint8List bytes;
+    try {
+      bytes = Uint8List.fromList(await service.getCoverArt(server, coverId));
+    } catch (_) {
+      return null;
+    }
+    if (!isCurrent() || !_isValidArtworkBytes(bytes)) return null;
+    return _writeAndPublish(bytes, generation, (path) async {
+      if (row != null &&
+          !await _songRepository.saveNetworkArtwork(
+            row,
+            path,
+            isCurrent: isCurrent,
+          )) {
+        final current = await _songRepository.getSongForNetworkArtwork(
+          audioPath,
+        );
+        final currentPath = current?.cachedNetworkArtworkPath;
+        return isCurrent() && await _isUsableImagePath(currentPath)
+            ? currentPath
+            : null;
+      }
+      if (!isCurrent()) return null;
+      sync(path);
+      return path;
+    }, isCurrent: isCurrent);
   }
 
   /// Last validated local artwork path for [audioSourcePath], if recent.
   /// Display code can use this while expensive revalidation is paused.
-  String? peekRecentlyResolvedPath(String audioSourcePath) {
+  String? peekRecentlyResolvedPath(
+    String audioSourcePath, {
+    String? existingPath,
+  }) {
     final recent = _recentValidations[audioSourcePath];
     if (recent == null) return null;
     if (DateTime.now().difference(recent.validatedAt) > _recentValidationTtl) {
       _recentValidations.remove(audioSourcePath);
       return null;
     }
-    return recent.path;
+    return recent.existingPath == existingPath ? recent.path : null;
   }
 
   /// Drop a cached validation result after a decode failure, reset, or explicit
@@ -338,14 +514,22 @@ class AlbumArtService {
     String? existingPath,
     String path,
   ) {
-    _recentValidations.remove(audioSourcePath);
-    _recentValidations[audioSourcePath] = _RecentArtworkValidation(
-      existingPath: existingPath,
-      path: path,
-      validatedAt: DateTime.now(),
+    _putRecent(
+      _recentValidations,
+      audioSourcePath,
+      _RecentArtworkValidation(
+        existingPath: existingPath,
+        path: path,
+        validatedAt: DateTime.now(),
+      ),
     );
-    while (_recentValidations.length > _recentValidationMaxEntries) {
-      _recentValidations.remove(_recentValidations.keys.first);
+  }
+
+  void _putRecent<K, V>(Map<K, V> entries, K key, V value) {
+    entries.remove(key);
+    entries[key] = value;
+    while (entries.length > _recentValidationMaxEntries) {
+      entries.remove(entries.keys.first);
     }
   }
 
@@ -353,89 +537,88 @@ class AlbumArtService {
   /// Only ID3/APE picture types 7, 8 and 10 qualify; album covers and folder
   /// images are intentionally not used here.
   Future<String?> resolveArtistArtworkPath({
+    required String artistName,
+    required ArtistEntity? expected,
     required String audioSourcePath,
     ExtractionPriority priority = ExtractionPriority.interactive,
-    ExtractionCancellationToken? token,
+    int? expectedCacheGeneration,
+    String? requiredDigest,
   }) async {
-    if (audioSourcePath.isEmpty) return null;
-
-    final future = _inFlightArtistResolutions.putIfAbsent(
+    final generation = expectedCacheGeneration ?? cacheGeneration;
+    bool isCurrent() => generation == cacheGeneration;
+    if (audioSourcePath.isEmpty || !isCurrent()) return null;
+    final raw = await _loadArtistArtworkBytes(
       audioSourcePath,
-      () async {
-        final raw = await _loadArtistArtworkBytes(
-          audioSourcePath,
-          priority: priority,
-          token: token,
-        );
-        if (raw == null || raw.isEmpty) return null;
-        return _cacheArtworkBytes(raw);
-      },
+      priority: priority,
     );
+    if (raw == null || !_isValidArtworkBytes(raw) || !isCurrent()) return null;
+    if (requiredDigest != null && _md5Hex(raw) != requiredDigest) {
+      return null;
+    }
+    return _writeAndPublish(raw, generation, (path) async {
+      final saved = await _artistRepository.setArtIfUnchanged(
+        artistName,
+        path,
+        expected: expected,
+        isCurrent: isCurrent,
+        source: ArtistArtSource.embeddedArtist,
+        audioSourcePath: audioSourcePath,
+        checkedAt: DateTime.now(),
+      );
+      return saved ? path : null;
+    }, isCurrent: isCurrent);
+  }
 
+  /// Keep the canonical file pinned from before the write until its new
+  /// reference has been published. Maintenance may be using an older DB view.
+  Future<String?> _writeAndPublish(
+    Uint8List raw,
+    int generation,
+    Future<String?> Function(String) publish, {
+    bool Function()? isCurrent,
+  }) async {
+    bool canPublish() =>
+        generation == cacheGeneration && (isCurrent?.call() ?? true);
+    if (!canPublish()) return null;
+    final digest = _md5Hex(raw);
+    final path = await _diskStore.pathForDigest(digest);
+    if (!canPublish()) return null;
+    _writingArtworkReferences[path] =
+        (_writingArtworkReferences[path] ?? 0) + 1;
+    _maintenance.protectDuringPass(path);
     try {
-      return await future;
+      final written = await _diskStore.store(
+        raw,
+        digest: digest,
+        expectedGeneration: generation,
+      );
+      if (!canPublish()) return null;
+      final published = await publish(written);
+      return canPublish() ? published : null;
+    } on ArtworkWriteCancelledException {
+      return null;
     } finally {
-      _inFlightArtistResolutions.remove(audioSourcePath);
-    }
-  }
-
-  /// Store the extracted bytes untouched. The extension is irrelevant:
-  /// Flutter's image decoder sniffs magic bytes, and content-addressing keeps
-  /// lookup O(1) while deduplicating album tracks that share one picture.
-  Future<String> _cacheArtworkBytes(
-    Uint8List raw, {
-    String kind = 'x',
-    String fingerprint = '0',
-  }) {
-    final cacheKey = _cacheKey(raw, kind: kind, fingerprint: fingerprint);
-    final inFlight = _inFlightCacheWrites[cacheKey];
-    if (inFlight != null) return inFlight;
-
-    final future = _writeArtworkBytes(cacheKey, raw);
-    _inFlightCacheWrites[cacheKey] = future;
-    // Callers still receive the original error; this chain only clears the
-    // bookkeeping entry so a failed write does not stick around forever.
-    unawaited(
-      future.then<void>(
-        (_) => _inFlightCacheWrites.remove(cacheKey),
-        onError: (Object _) => _inFlightCacheWrites.remove(cacheKey),
-      ),
-    );
-    return future;
-  }
-
-  Future<String> _cacheArtworkSource(_ArtworkSource source) {
-    return _cacheArtworkBytes(
-      source.bytes,
-      kind: source.kind,
-      fingerprint: _md5Hex(utf8.encode(source.fingerprint)),
-    );
-  }
-
-  Future<String> _writeArtworkBytes(String cacheKey, Uint8List raw) async {
-    final dir = await _ensureArtworkDir();
-    final cachedFile = File('${dir.path}/$cacheKey');
-    if (!await _isUsableImagePath(cachedFile.path)) {
-      // Write-then-rename keeps a half-written cover from ever being visible
-      // or lingering as a usable cache entry after an interrupted write.
-      final temp = File('${dir.path}/.tmp-$cacheKey');
-      try {
-        await temp.writeAsBytes(raw, flush: true);
-        await temp.rename(cachedFile.path);
-      } finally {
-        try {
-          if (await temp.exists()) await temp.delete();
-        } catch (_) {}
+      final next = (_writingArtworkReferences[path] ?? 0) - 1;
+      if (next <= 0) {
+        _writingArtworkReferences.remove(path);
+        if (generation == cacheGeneration) _maintenance.protectionReleased();
+      } else {
+        _writingArtworkReferences[path] = next;
       }
+      if (generation == cacheGeneration) _maintenance.schedule();
     }
-    unawaited(_pruneIfNeeded(dir));
-    return cachedFile.path;
   }
 
   /// Resolves artwork for [songs] that have no usable pointer yet. Safe to
   /// run detached after a scan: already-resolved songs short-circuit on the
   /// [resolveArtworkPath] existence check, network songs are skipped (their
   /// covers resolve lazily via the marker).
+  ///
+  /// In [ArtworkLoadingMode.smart], background extraction is skipped entirely
+  /// and visible/playing tiles resolve on demand. In full-library mode,
+  /// never-extracted songs are backfilled; evicted pointers are left for
+  /// on-demand recovery so unchanged scans do not re-extract and evict in a
+  /// loop.
   ///
   /// [onProgress] reports `(completed, total)` after every song, including
   /// skipped and failed ones, so callers can show a deterministic count.
@@ -444,29 +627,41 @@ class AlbumArtService {
     void Function(int completed, int total)? onProgress,
     ExtractionPriority priority = ExtractionPriority.maintenance,
     ExtractionCancellationToken? token,
+    int? expectedCacheGeneration,
   }) async {
+    final generation = expectedCacheGeneration ?? cacheGeneration;
     final total = songs.length;
     var completed = 0;
     onProgress?.call(completed, total);
+    final loadingMode = await _cachePreferences.getLoadingMode();
     for (final song in songs) {
-      if (token?.isCancelled == true) break;
+      if (token?.isCancelled == true || generation != cacheGeneration) break;
       try {
         final path = song.filePath;
         if (path.isEmpty) continue;
         final scheme = Uri.tryParse(path)?.scheme;
         if (isSupportedNetworkProtocol(scheme)) continue;
+        if (loadingMode == ArtworkLoadingMode.smart) continue;
         // Legacy lossy cache files are upgraded when the cover is actually
         // displayed, not during a whole-library backfill: SAF extraction may
         // stage each file and this pass is detached from user-visible work.
         if (isLegacyArtworkPath(song.albumArtPath)) continue;
+        // An evicted v4 pointer is intentionally left for on-demand recovery.
+        if (ArtworkDiskStore.isV4Path(song.albumArtPath) &&
+            !await _isUsableImagePath(song.albumArtPath)) {
+          continue;
+        }
         // One unreadable/corrupt file must not abort artwork backfill for the
         // rest of the folder.
         try {
           await resolveArtworkPath(
             existingPath: song.albumArtPath,
             audioSourcePath: path,
+            sourceKind: song.artworkSourceKind,
+            sourceFingerprint: song.artworkSourceFingerprint,
             priority: priority,
             token: token,
+            expectedCacheGeneration: generation,
           );
         } on ExtractionCancelledException {
           break;
@@ -481,82 +676,260 @@ class AlbumArtService {
     }
   }
 
-  Future<int> getCacheSize() async {
-    final dir = await _ensureArtworkDir();
-    var total = 0;
-    try {
-      await for (final entity in dir.list(
-        recursive: false,
-        followLinks: false,
-      )) {
-        if (entity is File) total += await entity.length();
-      }
-    } catch (_) {}
-    return total;
+  Future<ArtworkDiskUsage> refreshCacheUsage() async {
+    final generation = cacheGeneration;
+    final revision = ++_usageRevision;
+    final usage = await _diskStore.measure();
+    if (generation == cacheGeneration && revision == _usageRevision) {
+      cacheUsage.value = usage;
+    }
+    return usage;
   }
 
-  Future<void> clearCache() async {
-    _upgradedLegacyPaths.clear();
+  /// Legacy numeric accessor: -1 when measurement was partial so callers do
+  /// not present a false exact size.
+  Future<int> getCacheSize() async {
+    final usage = await refreshCacheUsage();
+    return usage.isReliable ? usage.bytes : -1;
+  }
+
+  /// Removes managed cache files. DB pointers are deliberately retained so
+  /// mounts recover art on demand. In-flight writes that began before this
+  /// call are discarded rather than repopulating the cleared cache.
+  Future<ArtworkClearResult> clearCache() async {
+    final clearing = _diskStore.clear();
+    _maintenance.cancelScheduled();
+    _inFlightResolutions.clear();
+    _inFlightPathRecoveries.clear();
     _failedLegacyUpgrades.clear();
     _recentValidations.clear();
-    final dir = await _ensureArtworkDir();
+    _folderCoverCache.clear();
     try {
-      await for (final entity in dir.list(followLinks: false)) {
-        if (entity is File) await entity.delete();
-      }
-    } catch (_) {}
-  }
-
-  Future<Directory> _ensureArtworkDir() async {
-    final cached = _artworkDir;
-    if (cached != null) return cached;
-    final support = await getApplicationSupportDirectory();
-    final artwork = Directory('${support.path}/artwork');
-    if (!await artwork.exists()) {
-      await artwork.create(recursive: true);
+      return await clearing;
+    } finally {
+      await refreshCacheUsage();
     }
-    _artworkDir = artwork;
-    return artwork;
   }
 
-  // ponytail: throttled best-effort prune — files still referenced by a song
-  // in the DB never get deleted (art must persist); orphans beyond
-  // _artworkMaxEntries or older than _artworkStalePeriod go.
-  Future<void> _pruneIfNeeded(Directory dir) async {
-    final now = DateTime.now();
-    if (now.difference(_lastPrune) < _pruneInterval) return;
-    _lastPrune = now;
-
+  /// Re-extracts and atomically rewrites a managed cache entry that failed to
+  /// decode. Content-addressed files may be shared by many songs, so this
+  /// repairs the canonical file instead of deleting it out from under other
+  /// displays. Only callers that resolved [failedPath] as cache output should
+  /// use this path; custom artwork is never touched.
+  Future<String?> recoverManagedArtworkAfterDecodeFailure({
+    required String failedPath,
+    required String audioSourcePath,
+    required String? existingPath,
+  }) async {
+    invalidateRecentArtworkValidation(audioSourcePath);
+    if (!isManagedArtworkPath(failedPath) || audioSourcePath.isEmpty) {
+      return null;
+    }
     try {
-      final referenced = await _songRepository.getReferencedAlbumArtPaths();
-      referenced.addAll(await _artistRepository.getReferencedArtPaths());
+      return await _resolveArtwork(
+        audioSourcePath: audioSourcePath,
+        existingPath: existingPath,
+        failedPath: failedPath,
+        generation: cacheGeneration,
+      );
+    } catch (error) {
+      devLog('Artwork decode recovery failed for $audioSourcePath: $error');
+      return null;
+    }
+  }
 
-      final files = <({File file, DateTime modified})>[];
-      await for (final entity in dir.list(followLinks: false)) {
-        if (entity is! File) continue;
-        final stat = await entity.stat();
-        files.add((file: entity, modified: stat.modified));
+  Future<void> _runMigration() async {
+    final generation = cacheGeneration;
+    try {
+      final migration = await _migration.run();
+      if (generation == cacheGeneration && migration.migratedRows > 0) {
+        _recentValidations.clear();
+        PlayerService().syncMigratedAlbumArtPaths(migration.replacements);
       }
-      files.sort((a, b) => b.modified.compareTo(a.modified));
+    } catch (error) {
+      devLog('Artwork cache migration failed: $error');
+    }
+  }
 
-      final staleCut = now.subtract(_artworkStalePeriod);
-      var kept = 0;
-      for (final entry in files) {
-        final beyondCap = kept >= _artworkMaxEntries;
-        final isStale = entry.modified.isBefore(staleCut);
-        if (!referenced.contains(entry.file.path) && (beyondCap || isStale)) {
-          try {
-            await entry.file.delete();
-          } catch (_) {}
-        } else {
-          kept++;
+  /// Runs the initial migration and trim after the first frame.
+  Future<void> runStartupMaintenance() async {
+    try {
+      await runCacheMaintenance();
+    } catch (error) {
+      devLog('Artwork cache maintenance failed: $error');
+    }
+  }
+
+  Future<ArtworkCacheRunResult> runCacheMaintenance({int? limitBytes}) =>
+      _maintenance.runNow(limitBytes: limitBytes);
+
+  Future<String?> _migratedPath(String path) async {
+    final key = ArtworkDiskStore.parseV3Key(path);
+    if (key == null) return null;
+    final canonical = await _diskStore.pathForDigest(key.digest);
+    return path ==
+            '${File(canonical).parent.path}/${ArtworkDiskStore.nameOf(path)}'
+        ? canonical
+        : null;
+  }
+
+  /// A path-only preview can recover the exact image even when it has no song
+  /// or artist information of its own. Never substitute a different cover
+  /// just because one of the original references has since changed.
+  Future<String?> resolveManagedArtworkPath(
+    String path, {
+    bool repair = false,
+  }) async {
+    if (!isManagedArtworkPath(path)) return null;
+    final generation = cacheGeneration;
+    if (!repair && await _isUsableImagePath(path)) {
+      return generation == cacheGeneration ? path : null;
+    }
+    if (generation != cacheGeneration) return null;
+    final key = (path, repair);
+    final future = _inFlightPathRecoveries.putIfAbsent(
+      key,
+      () => _recoverPath(path, repair, generation),
+    );
+    try {
+      final resolved = await future;
+      return generation == cacheGeneration ? resolved : null;
+    } catch (error) {
+      devLog('Could not recover artwork at $path: $error');
+      return null;
+    } finally {
+      if (identical(_inFlightPathRecoveries[key], future)) {
+        _inFlightPathRecoveries.remove(key);
+      }
+    }
+  }
+
+  Future<String?> _recoverPath(String path, bool repair, int generation) async {
+    final alias = await _migratedPath(path);
+    if (alias != null && await _isUsableImagePath(alias)) return alias;
+    final digest =
+        ArtworkDiskStore.v4DigestOf(path) ??
+        ArtworkDiskStore.parseV3Key(path)?.digest;
+    for (final reference in {path, ?alias}) {
+      if (generation != cacheGeneration) return null;
+      final resolved = await _recoverReferencedArtwork(
+        reference,
+        failedPath: repair && reference == path ? path : null,
+        digest: digest,
+        generation: generation,
+      );
+      if (resolved != null) return resolved;
+    }
+    return null;
+  }
+
+  Future<String?> _recoverReferencedArtwork(
+    String reference, {
+    required String? failedPath,
+    required String? digest,
+    required int generation,
+  }) async {
+    final sources = await _songRepository.findAudioSourcePathsForArtworkPath(
+      reference,
+    );
+    for (final source in sources) {
+      if (generation != cacheGeneration) return null;
+      try {
+        final resolved = await _resolveArtwork(
+          audioSourcePath: source,
+          existingPath: reference,
+          failedPath: failedPath,
+          generation: generation,
+        );
+        if (resolved != null &&
+            (resolved == reference ||
+                (digest != null &&
+                    ArtworkDiskStore.v4DigestOf(resolved) == digest) ||
+                (digest == null && isLegacyArtworkPath(reference)))) {
+          return resolved;
+        }
+      } catch (error) {
+        devLog('Album artwork recovery failed for $source: $error');
+      }
+    }
+
+    final artists = await _artistRepository.findEmbeddedArtistsByArtPath(
+      reference,
+    );
+    for (final artist in artists) {
+      if (generation != cacheGeneration) return null;
+      final origin = artist.artworkAudioSourcePath;
+      final candidates = origin == null
+          ? await _songRepository.findLocalArtworkSourcesForArtist(artist.name)
+          : {origin};
+      for (final source in candidates) {
+        if (generation != cacheGeneration) return null;
+        try {
+          final resolved = await resolveArtistArtworkPath(
+            artistName: artist.name,
+            expected: artist,
+            audioSourcePath: source,
+            expectedCacheGeneration: generation,
+            requiredDigest: digest,
+          );
+          if (resolved != null) return resolved;
+        } catch (error) {
+          devLog('Artist artwork recovery failed for $source: $error');
         }
       }
-    } catch (_) {}
+    }
+    return null;
+  }
+
+  /// Pin an image while it is painted so maintenance does not evict it.
+  void trackArtworkDisplay(String? path) {
+    if (!isManagedArtworkPath(path)) return;
+    final key = path!;
+    _displayedArtworkReferences[key] =
+        (_displayedArtworkReferences[key] ?? 0) + 1;
+    unawaited(_diskStore.touch(key));
+  }
+
+  void untrackArtworkDisplay(String? path) {
+    if (!isManagedArtworkPath(path)) return;
+    final key = path!;
+    final next = (_displayedArtworkReferences[key] ?? 0) - 1;
+    if (next <= 0) {
+      _displayedArtworkReferences.remove(key);
+      _maintenance.protectionReleased();
+    } else {
+      _displayedArtworkReferences[key] = next;
+    }
+  }
+
+  Set<String> _protectedArtworkPaths() {
+    final protected = <String>{
+      ..._displayedArtworkReferences.keys,
+      ..._writingArtworkReferences.keys,
+    };
+    if (Database.isOpen) {
+      final current = PlayerService().currentSongNotifier.value?.albumArt;
+      if (current != null && isManagedArtworkPath(current)) {
+        protected.add(current);
+      }
+    }
+    return protected;
+  }
+
+  bool _isArtworkProtected(String path) =>
+      _displayedArtworkReferences.containsKey(path) ||
+      _writingArtworkReferences.containsKey(path) ||
+      (Database.isOpen &&
+          PlayerService().currentSongNotifier.value?.albumArt == path);
+
+  Future<Set<String>> _referencedArtworkPaths() async {
+    final referenced = await _songRepository.getReferencedAlbumArtPaths();
+    referenced.addAll(await _artistRepository.getReferencedArtPaths());
+    return referenced;
   }
 
   Future<bool> _isUsableImagePath(String? path) async {
-    if (path == null || path.isEmpty) {
+    if (path == null || path.isEmpty || isNetworkCoverPath(path)) {
       return false;
     }
 
@@ -567,10 +940,6 @@ class AlbumArtService {
     return File(path).exists();
   }
 
-  /// Fetch raw artwork bytes. Network songs resolve through their protocol
-  /// service's cover endpoint using the `<proto>-cover://<marker>` stored in
-  /// the entity's albumArtPath. Local songs try embedded art first, then fall
-  /// back to a nearby folder cover (`cover.jpg`, `folder.png`, …).
   Future<T> _scheduledExtraction<T>({
     required ExtractionWorkType type,
     required ExtractionPriority priority,
@@ -602,39 +971,9 @@ class AlbumArtService {
 
   Future<_ArtworkSource?> _loadArtworkSource(
     String audioSourcePath, {
-    String? existingPath,
     required ExtractionPriority priority,
     ExtractionCancellationToken? token,
   }) async {
-    final uri = Uri.tryParse(audioSourcePath);
-    if (uri != null && isSupportedNetworkProtocol(uri.scheme)) {
-      final service = networkSourceServiceFor(uri.scheme);
-      final marker =
-          existingPath != null && existingPath.startsWith(service.coverScheme)
-          ? existingPath.substring(service.coverScheme.length)
-          : null;
-      if (marker == null || marker.isEmpty) return null;
-
-      final serverId = int.tryParse(uri.host);
-      if (serverId == null) return null;
-      final server = await Database.networkServers.get(serverId);
-      if (server == null) return null;
-
-      try {
-        final bytes = Uint8List.fromList(
-          await service.getCoverArt(server, marker),
-        );
-        if (!_isValidArtworkBytes(bytes)) return null;
-        return _ArtworkSource(
-          bytes: bytes,
-          kind: 'n',
-          fingerprint: audioSourcePath,
-        );
-      } catch (_) {
-        return null;
-      }
-    }
-
     final embedded = await _loadEmbeddedArtworkBytes(
       audioSourcePath,
       priority: priority,
@@ -984,53 +1323,60 @@ class AlbumArtService {
     return path.substring(dot + 1).toLowerCase();
   }
 
-  Future<String?> _persistArtworkPath(
+  Future<String?> _persistLocalArtwork(
     String audioSourcePath,
     String? albumArtPath, {
-    String? expectedPath,
+    required String? expectedPath,
+    String? sourceKind,
+    String? sourceFingerprint,
+    required bool Function() isCurrent,
   }) async {
-    try {
-      // Network songs keep their cover-art marker in the DB so a cache
-      // eviction can always re-resolve; only the in-memory playlist is
-      // updated with the resolved local path.
-      final isNetwork = isSupportedNetworkProtocol(
-        Uri.tryParse(audioSourcePath)?.scheme,
+    if (!isCurrent()) return null;
+    if (Database.isOpen) {
+      final saved = await _songRepository.updateAlbumArtPathIfUnchanged(
+        audioSourcePath,
+        expectedPath: expectedPath,
+        albumArtPath: albumArtPath,
+        sourceKind: sourceKind,
+        sourceFingerprint: sourceFingerprint,
+        isCurrent: isCurrent,
       );
-      if (!isNetwork) {
-        final saved = await _songRepository.updateAlbumArtPathIfUnchanged(
-          audioSourcePath,
-          expectedPath: expectedPath,
-          albumArtPath: albumArtPath,
-        );
-        if (!saved) {
-          // A manual selection (or another resolver) won the race. Never
-          // overwrite it with this stale automatic result.
-          final current = await _songRepository.getAlbumArtPath(
-            audioSourcePath,
-          );
-          if (current != null) return current;
-          return null;
-        }
+      if (!saved.applied) {
+        return isCurrent() && await _isUsableImagePath(saved.path)
+            ? saved.path
+            : null;
       }
-      if (albumArtPath != null) {
-        PlayerService().syncAlbumArtPaths(
-          filePaths: [audioSourcePath],
-          albumArtPath: albumArtPath,
-        );
-      }
-    } catch (_) {
-      // Best-effort cache persistence should not break rendering.
     }
+    if (!isCurrent()) return null;
+    if (albumArtPath != null &&
+        sourceKind != null &&
+        sourceFingerprint != null) {
+      _putRecent(
+        _standaloneMetadata,
+        (audioSourcePath, albumArtPath),
+        (kind: sourceKind, fingerprint: sourceFingerprint),
+      );
+    }
+    _syncPlaybackArtwork(audioSourcePath, albumArtPath, {expectedPath});
     return albumArtPath;
   }
 
-  String _cacheKey(
-    Uint8List bytes, {
-    String kind = 'x',
-    String fingerprint = '0',
-  }) {
-    final digest = md5.convert(bytes);
-    return '$_cacheKeyPrefix$kind:$fingerprint:$digest';
+  void _syncPlaybackArtwork(
+    String audioSourcePath,
+    String? albumArtPath,
+    Set<String?> previousPaths,
+  ) {
+    if (!Database.isOpen) return;
+    final player = PlayerService();
+    final previousArtwork = player.currentSongNotifier.value?.albumArt;
+    player.syncAlbumArtPaths(
+      filePaths: [audioSourcePath],
+      albumArtPath: albumArtPath,
+      previousPaths: previousPaths,
+    );
+    if (previousArtwork != player.currentSongNotifier.value?.albumArt) {
+      _maintenance.protectionReleased();
+    }
   }
 }
 

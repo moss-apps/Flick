@@ -3,18 +3,14 @@ import 'dart:collection';
 import 'dart:io';
 
 import '../core/utils/dev_log.dart';
+import '../data/entities/artist_entity.dart';
 import '../data/repositories/artist_repository.dart';
 import '../models/song.dart';
 import 'album_art_service.dart';
+import 'artwork/artwork_disk_store.dart';
 import 'sources/network_source_service.dart';
 
-/// Provenance values stored in [ArtistEntity.artSource].
-class ArtistArtSource {
-  static const embeddedArtist = 'embeddedArtist';
-  static const appleMusic = 'appleMusic';
-  static const albumCover = 'albumCover';
-  static const custom = 'custom';
-}
+export '../data/entities/artist_entity.dart' show ArtistArtSource;
 
 /// Resolves artist pictures, preferring explicitly tagged embedded portraits
 /// over album covers and online fallbacks.
@@ -32,7 +28,7 @@ class ArtistArtworkService {
   static const int _maxConcurrentSearches = 2;
 
   late final ArtistRepository _artistRepository = ArtistRepository();
-  final Map<String, Future<String?>> _inFlight = {};
+  final Map<(String, bool, int), Future<String?>> _inFlight = {};
   final Queue<Completer<void>> _searchQueue = Queue();
   int _activeSearches = 0;
 
@@ -49,7 +45,8 @@ class ArtistArtworkService {
   }) async {
     if (artistName.isEmpty) return null;
 
-    final key = '${artistName.toLowerCase()}|$thorough';
+    final generation = AlbumArtService.instance.cacheGeneration;
+    final key = (artistName.toLowerCase(), thorough, generation);
     final pending = _inFlight[key];
     if (pending != null) return pending;
 
@@ -58,6 +55,7 @@ class ArtistArtworkService {
           artistName: artistName,
           songs: songs,
           thorough: thorough,
+          generation: generation,
         ).catchError((Object error) {
           devLog('Artist artwork resolution failed for $artistName: $error');
           return null;
@@ -74,14 +72,19 @@ class ArtistArtworkService {
     required String artistName,
     required List<Song> songs,
     required bool thorough,
+    required int generation,
   }) async {
+    bool isCurrent() => generation == AlbumArtService.instance.cacheGeneration;
     final record = await _artistRepository.getByName(artistName);
     final artPath = record?.artPath;
     final source = record?.artSource;
-    final hasArt =
-        artPath != null &&
-        artPath.isNotEmpty &&
-        (artPath.startsWith('http') || await File(artPath).exists());
+    final hasArt = await _hasArtwork(artPath);
+    if (!isCurrent()) return null;
+    // An evicted managed cache file is not authoritative even when its source
+    // is embeddedArtist; re-resolve on demand instead of waiting for the
+    // weekly retry window or dropping the artwork.
+    final managedMissing =
+        !hasArt && AlbumArtService.isManagedArtworkPath(artPath);
 
     if (hasArt &&
         (source == ArtistArtSource.embeddedArtist ||
@@ -91,60 +94,87 @@ class ArtistArtworkService {
     }
 
     final checkedAt = record?.artCheckedAt;
-    if (checkedAt != null &&
+    if (!managedMissing &&
+        checkedAt != null &&
         DateTime.now().difference(checkedAt) < _retryAfter) {
       return hasArt ? artPath : null;
     }
 
+    final recoveringEmbedded =
+        managedMissing && source == ArtistArtSource.embeddedArtist;
+    final origin = record?.artworkAudioSourcePath;
+    final digest = recoveringEmbedded && origin == null && artPath != null
+        ? ArtworkDiskStore.v4DigestOf(artPath) ??
+              ArtworkDiskStore.parseV3Key(artPath)?.digest
+        : null;
     final resolved = await _withSearchSlot(
-      () => _findEmbeddedArtistArt(songs, thorough: thorough),
-    );
-    if (resolved != null && resolved.isNotEmpty) {
-      await _artistRepository.setArt(
+      () => _findEmbeddedArtistArt(
         artistName,
-        resolved,
-        source: ArtistArtSource.embeddedArtist,
-        checkedAt: DateTime.now(),
-      );
-      return resolved;
-    }
+        record,
+        songs,
+        thorough: thorough || digest != null,
+        generation: generation,
+        requiredDigest: digest,
+      ),
+    );
+    if (!isCurrent()) return null;
+    if (resolved != null) return resolved;
 
-    if (thorough) {
+    if (thorough && !managedMissing) {
       // Remember the miss so the next page open does not parse every tag again.
       // The existing path/source is preserved as the album-cover fallback.
-      await _artistRepository.setArt(
+      final saved = await _artistRepository.setArtIfUnchanged(
         artistName,
         hasArt ? artPath : null,
+        expected: record,
+        isCurrent: isCurrent,
         checkedAt: DateTime.now(),
       );
+      if (saved) return isCurrent() && hasArt ? artPath : null;
     }
-    return hasArt ? artPath : null;
+    // Keep missing managed pointers recoverable, and honor any concurrent
+    // artwork selection made while the tags were being read.
+    final current = await _artistRepository.getByName(artistName);
+    final currentPath = current?.artPath;
+    return await _hasArtwork(currentPath) && isCurrent() ? currentPath : null;
   }
 
+  Future<bool> _hasArtwork(String? path) async =>
+      path != null &&
+      path.isNotEmpty &&
+      (path.startsWith('http') || await File(path).exists());
+
   Future<String?> _findEmbeddedArtistArt(
+    String artistName,
+    ArtistEntity? record,
     List<Song> songs, {
     required bool thorough,
+    required int generation,
+    required String? requiredDigest,
   }) async {
-    final candidates = <String>[];
-    final seenPaths = <String>{};
+    final origin = record?.artworkAudioSourcePath;
+    final candidates = <String>{?origin};
 
     for (final song in songs) {
       final path = song.filePath;
       if (path == null || path.isEmpty) continue;
-      if (!seenPaths.add(path)) continue;
 
       final scheme = Uri.tryParse(path)?.scheme;
       if (isSupportedNetworkProtocol(scheme)) continue;
 
-      candidates.add(path);
       // List tiles stay cheap; the detail page does the exhaustive pass.
-      if (!thorough) break;
+      if (candidates.add(path) && !thorough) break;
     }
 
     for (final path in candidates) {
+      if (generation != AlbumArtService.instance.cacheGeneration) break;
       try {
         final art = await AlbumArtService.instance.resolveArtistArtworkPath(
+          artistName: artistName,
+          expected: record,
           audioSourcePath: path,
+          expectedCacheGeneration: generation,
+          requiredDigest: requiredDigest,
         );
         if (art != null && art.isNotEmpty) return art;
       } catch (error) {

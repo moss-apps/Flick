@@ -388,7 +388,7 @@ class BackgroundMetadataService {
         if (updateBatch.isNotEmpty) {
           try {
             final chunkStopwatch = Stopwatch()..start();
-            await _songRepository.upsertSongs(updateBatch);
+            await _songRepository.upsertScannedSongs(updateBatch);
             _logTiming(
               'batch $chunkIndex (${batch.length} songs, '
               '${updateBatch.length} updated)',

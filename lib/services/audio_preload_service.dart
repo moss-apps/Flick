@@ -9,6 +9,7 @@ import '../data/entities/song_audio_cache_entity.dart';
 import '../data/repositories/song_repository.dart';
 import '../src/rust/api/audio_analysis.dart';
 import 'album_art_service.dart';
+import 'artwork/artwork_cache_preferences.dart';
 import 'artwork_gate.dart';
 import 'scanner/extraction_scheduler.dart';
 
@@ -201,6 +202,7 @@ class AudioPreloadService {
       return;
     }
 
+    final artworkCacheGeneration = _albumArtService.cacheGeneration;
     // Take over from any running auto pass before touching shared state.
     _cancelRequested = true;
     _autoCancelToken?.cancel();
@@ -264,6 +266,7 @@ class AudioPreloadService {
           chunk,
           priority: ExtractionPriority.maintenance,
           token: manualToken,
+          artworkCacheGeneration: artworkCacheGeneration,
         );
         if (_cancelRequested || manualToken.isCancelled) break;
 
@@ -304,6 +307,7 @@ class AudioPreloadService {
   /// the release is guaranteed even on cancel — an orphaned pause previously
   /// froze artwork extraction for the rest of the session.
   Future<void> _drainAutoQueue(ExtractionCancellationToken token) async {
+    final artworkCacheGeneration = _albumArtService.cacheGeneration;
     pauseArtworkExtraction(true);
     try {
       while (_pending.isNotEmpty) {
@@ -317,6 +321,7 @@ class AudioPreloadService {
           chunk,
           priority: ExtractionPriority.automatic,
           token: token,
+          artworkCacheGeneration: artworkCacheGeneration,
         );
 
         // Stop landed while this chunk decoded; don't publish its counters.
@@ -357,6 +362,7 @@ class AudioPreloadService {
     List<SongEntity> chunk, {
     required ExtractionPriority priority,
     required ExtractionCancellationToken token,
+    required int artworkCacheGeneration,
   }) {
     final signal = _cancelSignal;
     final work = Future.wait(
@@ -365,6 +371,7 @@ class AudioPreloadService {
           s,
           priority: priority,
           token: token,
+          artworkCacheGeneration: artworkCacheGeneration,
         ).then((_) => true).catchError((_) => false),
       ),
     );
@@ -426,6 +433,7 @@ class AudioPreloadService {
     SongEntity song, {
     required ExtractionPriority priority,
     required ExtractionCancellationToken token,
+    required int artworkCacheGeneration,
   }) async {
     if (_cancelRequested || token.isCancelled) return;
 
@@ -470,14 +478,23 @@ class AudioPreloadService {
 
     // Resolve cover art (reuses AlbumArtService's full caching pipeline).
     // The decode permit has already been released, so this nested artwork
-    // request cannot deadlock with the shared scheduler.
+    // request cannot deadlock with the shared scheduler. Smart loading skips
+    // background artwork extraction and leaves covers to visible tiles.
     if (song.albumArtPath == null || song.albumArtPath!.isEmpty) {
-      await _albumArtService.resolveArtworkPath(
-        existingPath: song.albumArtPath,
-        audioSourcePath: path,
-        priority: priority,
-        token: token,
-      );
+      final loadingMode = await ArtworkCachePreferencesService()
+          .getLoadingMode();
+      if (_cancelRequested || token.isCancelled) return;
+      if (loadingMode == ArtworkLoadingMode.fullLibrary) {
+        await _albumArtService.resolveArtworkPath(
+          existingPath: song.albumArtPath,
+          audioSourcePath: path,
+          sourceKind: song.artworkSourceKind,
+          sourceFingerprint: song.artworkSourceFingerprint,
+          priority: priority,
+          token: token,
+          expectedCacheGeneration: artworkCacheGeneration,
+        );
+      }
     }
   }
 }
