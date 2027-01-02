@@ -1,30 +1,33 @@
+#[cfg(feature = "flutter_adapter")]
 pub mod api;
 
 // Audio engine is now available on all platforms including Android (using CPAL with Oboe backend)
 pub mod audio;
+#[cfg(feature = "library_scan")]
 pub mod library_scan;
 
 /// Custom UAC 2.0 USB Audio (DAC/AMP detection and direct playback paths).
 /// Real implementation is gated by the `uac2` feature.
 pub mod uac2;
 
+#[cfg(feature = "flutter_adapter")]
 mod frb_generated;
 
-#[cfg(target_os = "android")]
+#[cfg(all(target_os = "android", feature = "flutter_adapter"))]
 use std::{ffi::c_void, sync::OnceLock};
 
-#[cfg(target_os = "android")]
+#[cfg(all(target_os = "android", feature = "flutter_adapter"))]
 use jni::{
     objects::{Global, JClass, JIntArray, JObject, JShortArray, JString},
     sys::{jboolean, jdouble, jint, jlong, jstring},
     JNIEnv, JavaVM,
 };
 
-#[cfg(target_os = "android")]
+#[cfg(all(target_os = "android", feature = "flutter_adapter"))]
 static ANDROID_APP_CONTEXT: OnceLock<Global<JObject<'static>>> = OnceLock::new();
 
 // App Router is intentionally JNI-only: Dart never handles the captured audio.
-#[cfg(target_os = "android")]
+#[cfg(all(target_os = "android", feature = "flutter_adapter"))]
 #[no_mangle]
 pub extern "system" fn Java_com_mossapps_flick_AppRouterNative_nativeStart(
     mut env: JNIEnv<'_>,
@@ -43,7 +46,7 @@ pub extern "system" fn Java_com_mossapps_flick_AppRouterNative_nativeStart(
     .resolve::<jni::errors::ThrowRuntimeExAndDefault>()
 }
 
-#[cfg(target_os = "android")]
+#[cfg(all(target_os = "android", feature = "flutter_adapter"))]
 #[no_mangle]
 pub extern "system" fn Java_com_mossapps_flick_AppRouterNative_nativePushPcm(
     mut env: JNIEnv<'_>,
@@ -67,7 +70,7 @@ pub extern "system" fn Java_com_mossapps_flick_AppRouterNative_nativePushPcm(
     .resolve::<jni::errors::ThrowRuntimeExAndDefault>()
 }
 
-#[cfg(target_os = "android")]
+#[cfg(all(target_os = "android", feature = "flutter_adapter"))]
 #[no_mangle]
 pub extern "system" fn Java_com_mossapps_flick_AppRouterNative_nativeStatus(
     mut env: JNIEnv<'_>,
@@ -81,7 +84,7 @@ pub extern "system" fn Java_com_mossapps_flick_AppRouterNative_nativeStatus(
         .resolve::<jni::errors::ThrowRuntimeExAndDefault>()
 }
 
-#[cfg(target_os = "android")]
+#[cfg(all(target_os = "android", feature = "flutter_adapter"))]
 #[no_mangle]
 pub extern "system" fn Java_com_mossapps_flick_AppRouterNative_nativeStop(
     _env: JNIEnv<'_>,
@@ -117,12 +120,12 @@ macro_rules! dev_eprintln {
             // ponytail: route through android_logger (tag "RustUSB") so devLogs
             // reach `adb logcat`. Raw eprintln/stderr is invisible on Android.
             log::info!("{}", __msg);
-            crate::api::logging::forward_to_sink(__msg);
+            crate::audio::core::logging::forward_to_sink(__msg);
         }
     };
 }
 
-#[cfg(target_os = "android")]
+#[cfg(all(target_os = "android", feature = "flutter_adapter"))]
 fn initialize_android_app_context<'local>(
     env: &mut jni::Env<'local>,
     context: &JObject<'local>,
@@ -151,7 +154,7 @@ fn initialize_android_app_context<'local>(
     }
 }
 
-#[cfg(target_os = "android")]
+#[cfg(all(target_os = "android", feature = "flutter_adapter"))]
 #[no_mangle]
 pub extern "system" fn JNI_OnLoad(_vm: JavaVM, _reserved: *mut c_void) -> jni::sys::jint {
     android_logger::init_once(
@@ -178,7 +181,7 @@ pub extern "system" fn JNI_OnLoad(_vm: JavaVM, _reserved: *mut c_void) -> jni::s
 /// FRB installs its own `android_logger` during `RustLib.init` and clobbers
 /// the max level, silencing our logs after boot. Call at audio API entry
 /// points to keep debug builds logging for the whole session.
-#[cfg(target_os = "android")]
+#[cfg(all(target_os = "android", feature = "flutter_adapter"))]
 pub fn assert_android_debug_logging() {
     if cfg!(debug_assertions) {
         log::set_max_level(log::LevelFilter::Debug);
@@ -188,7 +191,7 @@ pub fn assert_android_debug_logging() {
 #[cfg(not(target_os = "android"))]
 pub fn assert_android_debug_logging() {}
 
-#[cfg(target_os = "android")]
+#[cfg(all(target_os = "android", feature = "flutter_adapter"))]
 #[no_mangle]
 pub extern "system" fn Java_com_mossapps_flick_FlickEngine_nativeInitRustAndroidContext<'local>(
     mut env: JNIEnv<'local>,
@@ -225,7 +228,7 @@ pub extern "system" fn Java_com_mossapps_flick_FlickEngine_nativeInitRustAndroid
     true
 }
 
-#[cfg(all(target_os = "android", feature = "uac2"))]
+#[cfg(all(target_os = "android", feature = "uac2", feature = "flutter_adapter"))]
 #[no_mangle]
 pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeRegisterRustDirectUsbDevice(
     mut env: JNIEnv<'_>,
@@ -291,7 +294,11 @@ pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeRegisterRustDi
     .resolve::<jni::errors::ThrowRuntimeExAndDefault>()
 }
 
-#[cfg(all(target_os = "android", not(feature = "uac2")))]
+#[cfg(all(
+    target_os = "android",
+    not(feature = "uac2"),
+    feature = "flutter_adapter"
+))]
 #[no_mangle]
 pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeRegisterRustDirectUsbDevice(
     _env: JNIEnv<'_>,
@@ -306,7 +313,7 @@ pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeRegisterRustDi
     false
 }
 
-#[cfg(all(target_os = "android", feature = "uac2"))]
+#[cfg(all(target_os = "android", feature = "uac2", feature = "flutter_adapter"))]
 #[no_mangle]
 pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeSetRustDirectUsbPlaybackFormat(
     _env: JNIEnv<'_>,
@@ -354,7 +361,11 @@ pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeSetRustDirectU
     }
 }
 
-#[cfg(all(target_os = "android", not(feature = "uac2")))]
+#[cfg(all(
+    target_os = "android",
+    not(feature = "uac2"),
+    feature = "flutter_adapter"
+))]
 #[no_mangle]
 pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeSetRustDirectUsbPlaybackFormat(
     _env: JNIEnv<'_>,
@@ -369,7 +380,7 @@ pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeSetRustDirectU
     false
 }
 
-#[cfg(all(target_os = "android", feature = "uac2"))]
+#[cfg(all(target_os = "android", feature = "uac2", feature = "flutter_adapter"))]
 #[no_mangle]
 pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeSetRustDirectUsbLockEnabled(
     _env: JNIEnv<'_>,
@@ -385,7 +396,7 @@ pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeSetRustDirectU
     }
 }
 
-#[cfg(all(target_os = "android", feature = "uac2"))]
+#[cfg(all(target_os = "android", feature = "uac2", feature = "flutter_adapter"))]
 #[no_mangle]
 pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeHasRustDirectUsbHardwareVolume(
     _env: JNIEnv<'_>,
@@ -398,7 +409,11 @@ pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeHasRustDirectU
     }
 }
 
-#[cfg(all(target_os = "android", not(feature = "uac2")))]
+#[cfg(all(
+    target_os = "android",
+    not(feature = "uac2"),
+    feature = "flutter_adapter"
+))]
 #[no_mangle]
 pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeHasRustDirectUsbHardwareVolume(
     _env: JNIEnv<'_>,
@@ -407,7 +422,7 @@ pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeHasRustDirectU
     false
 }
 
-#[cfg(all(target_os = "android", feature = "uac2"))]
+#[cfg(all(target_os = "android", feature = "uac2", feature = "flutter_adapter"))]
 #[no_mangle]
 pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeGetRustDirectUsbHardwareVolume(
     _env: JNIEnv<'_>,
@@ -416,7 +431,11 @@ pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeGetRustDirectU
     crate::uac2::android_direct_cached_hardware_volume().unwrap_or(f64::NAN)
 }
 
-#[cfg(all(target_os = "android", not(feature = "uac2")))]
+#[cfg(all(
+    target_os = "android",
+    not(feature = "uac2"),
+    feature = "flutter_adapter"
+))]
 #[no_mangle]
 pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeGetRustDirectUsbHardwareVolume(
     _env: JNIEnv<'_>,
@@ -425,7 +444,7 @@ pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeGetRustDirectU
     f64::NAN
 }
 
-#[cfg(all(target_os = "android", feature = "uac2"))]
+#[cfg(all(target_os = "android", feature = "uac2", feature = "flutter_adapter"))]
 #[no_mangle]
 pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeGetRustDirectUsbHardwareVolumeGeneration(
     _env: JNIEnv<'_>,
@@ -436,7 +455,11 @@ pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeGetRustDirectU
         .map_or(-1, |generation| generation as jlong)
 }
 
-#[cfg(all(target_os = "android", not(feature = "uac2")))]
+#[cfg(all(
+    target_os = "android",
+    not(feature = "uac2"),
+    feature = "flutter_adapter"
+))]
 #[no_mangle]
 pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeGetRustDirectUsbHardwareVolumeGeneration(
     _env: JNIEnv<'_>,
@@ -446,7 +469,7 @@ pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeGetRustDirectU
     -1
 }
 
-#[cfg(all(target_os = "android", feature = "uac2"))]
+#[cfg(all(target_os = "android", feature = "uac2", feature = "flutter_adapter"))]
 #[no_mangle]
 pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeGetRustDirectUsbHardwareVolumeSliderFloor(
     _env: JNIEnv<'_>,
@@ -456,7 +479,11 @@ pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeGetRustDirectU
     crate::uac2::android_direct_hardware_volume_slider_floor(generation as u64).unwrap_or(f64::NAN)
 }
 
-#[cfg(all(target_os = "android", not(feature = "uac2")))]
+#[cfg(all(
+    target_os = "android",
+    not(feature = "uac2"),
+    feature = "flutter_adapter"
+))]
 #[no_mangle]
 pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeGetRustDirectUsbHardwareVolumeSliderFloor(
     _env: JNIEnv<'_>,
@@ -466,7 +493,7 @@ pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeGetRustDirectU
     f64::NAN
 }
 
-#[cfg(all(target_os = "android", feature = "uac2"))]
+#[cfg(all(target_os = "android", feature = "uac2", feature = "flutter_adapter"))]
 #[no_mangle]
 pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeSetRustDirectUsbHardwareVolume(
     _env: JNIEnv<'_>,
@@ -487,7 +514,11 @@ pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeSetRustDirectU
     }
 }
 
-#[cfg(all(target_os = "android", not(feature = "uac2")))]
+#[cfg(all(
+    target_os = "android",
+    not(feature = "uac2"),
+    feature = "flutter_adapter"
+))]
 #[no_mangle]
 pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeSetRustDirectUsbHardwareVolume(
     _env: JNIEnv<'_>,
@@ -499,7 +530,7 @@ pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeSetRustDirectU
     false
 }
 
-#[cfg(all(target_os = "android", feature = "uac2"))]
+#[cfg(all(target_os = "android", feature = "uac2", feature = "flutter_adapter"))]
 #[no_mangle]
 pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeQueueRustDirectUsbHardwareVolumeRestore(
     _env: JNIEnv<'_>,
@@ -524,7 +555,11 @@ pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeQueueRustDirec
     }
 }
 
-#[cfg(all(target_os = "android", not(feature = "uac2")))]
+#[cfg(all(
+    target_os = "android",
+    not(feature = "uac2"),
+    feature = "flutter_adapter"
+))]
 #[no_mangle]
 pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeQueueRustDirectUsbHardwareVolumeRestore(
     _env: JNIEnv<'_>,
@@ -536,7 +571,7 @@ pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeQueueRustDirec
     false
 }
 
-#[cfg(all(target_os = "android", feature = "uac2"))]
+#[cfg(all(target_os = "android", feature = "uac2", feature = "flutter_adapter"))]
 #[no_mangle]
 pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeGetRustDirectUsbHardwareMute(
     _env: JNIEnv<'_>,
@@ -549,7 +584,11 @@ pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeGetRustDirectU
     }
 }
 
-#[cfg(all(target_os = "android", not(feature = "uac2")))]
+#[cfg(all(
+    target_os = "android",
+    not(feature = "uac2"),
+    feature = "flutter_adapter"
+))]
 #[no_mangle]
 pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeGetRustDirectUsbHardwareMute(
     _env: JNIEnv<'_>,
@@ -558,7 +597,7 @@ pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeGetRustDirectU
     -1
 }
 
-#[cfg(all(target_os = "android", feature = "uac2"))]
+#[cfg(all(target_os = "android", feature = "uac2", feature = "flutter_adapter"))]
 #[no_mangle]
 pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeSetRustDirectUsbHardwareMute(
     _env: JNIEnv<'_>,
@@ -575,7 +614,11 @@ pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeSetRustDirectU
     }
 }
 
-#[cfg(all(target_os = "android", not(feature = "uac2")))]
+#[cfg(all(
+    target_os = "android",
+    not(feature = "uac2"),
+    feature = "flutter_adapter"
+))]
 #[no_mangle]
 pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeSetRustDirectUsbHardwareMute(
     _env: JNIEnv<'_>,
@@ -586,7 +629,7 @@ pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeSetRustDirectU
     false
 }
 
-#[cfg(all(target_os = "android", feature = "uac2"))]
+#[cfg(all(target_os = "android", feature = "uac2", feature = "flutter_adapter"))]
 #[no_mangle]
 pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeVerifyRustDirectUsbHardwareVolumeHealth(
     _env: JNIEnv<'_>,
@@ -609,7 +652,11 @@ pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeVerifyRustDire
     }
 }
 
-#[cfg(all(target_os = "android", not(feature = "uac2")))]
+#[cfg(all(
+    target_os = "android",
+    not(feature = "uac2"),
+    feature = "flutter_adapter"
+))]
 #[no_mangle]
 pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeVerifyRustDirectUsbHardwareVolumeHealth(
     _env: JNIEnv<'_>,
@@ -619,7 +666,11 @@ pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeVerifyRustDire
     -1
 }
 
-#[cfg(all(target_os = "android", not(feature = "uac2")))]
+#[cfg(all(
+    target_os = "android",
+    not(feature = "uac2"),
+    feature = "flutter_adapter"
+))]
 #[no_mangle]
 pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeSetRustDirectUsbLockEnabled(
     _env: JNIEnv<'_>,
@@ -629,7 +680,7 @@ pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeSetRustDirectU
     false
 }
 
-#[cfg(all(target_os = "android", feature = "uac2"))]
+#[cfg(all(target_os = "android", feature = "uac2", feature = "flutter_adapter"))]
 #[no_mangle]
 pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeGetRustAudioDebugStateJson(
     mut env: JNIEnv<'_>,
@@ -662,7 +713,11 @@ pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeGetRustAudioDe
     .resolve::<jni::errors::ThrowRuntimeExAndDefault>()
 }
 
-#[cfg(all(target_os = "android", not(feature = "uac2")))]
+#[cfg(all(
+    target_os = "android",
+    not(feature = "uac2"),
+    feature = "flutter_adapter"
+))]
 #[no_mangle]
 pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeGetRustAudioDebugStateJson(
     mut env: JNIEnv<'_>,
@@ -689,7 +744,7 @@ pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeGetRustAudioDe
     .resolve::<jni::errors::ThrowRuntimeExAndDefault>()
 }
 
-#[cfg(all(target_os = "android", feature = "uac2"))]
+#[cfg(all(target_os = "android", feature = "uac2", feature = "flutter_adapter"))]
 #[no_mangle]
 pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeClearRustDirectUsbPlayback(
     _env: JNIEnv<'_>,
@@ -699,7 +754,7 @@ pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeClearRustDirec
     true
 }
 
-#[cfg(all(target_os = "android", feature = "uac2"))]
+#[cfg(all(target_os = "android", feature = "uac2", feature = "flutter_adapter"))]
 #[no_mangle]
 pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeWaitRustDirectUsbSessionStopped(
     _env: JNIEnv<'_>,
@@ -711,7 +766,7 @@ pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeWaitRustDirect
     )) as jboolean
 }
 
-#[cfg(target_os = "android")]
+#[cfg(all(target_os = "android", feature = "flutter_adapter"))]
 #[no_mangle]
 pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeSetRustDirectUsbReconnectTarget(
     mut env: JNIEnv<'_>,
@@ -739,7 +794,7 @@ pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeSetRustDirectU
     .resolve::<jni::errors::ThrowRuntimeExAndDefault>()
 }
 
-#[cfg(all(target_os = "android", feature = "uac2"))]
+#[cfg(all(target_os = "android", feature = "uac2", feature = "flutter_adapter"))]
 #[no_mangle]
 pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeIsRustDirectUsbSessionActive(
     _env: JNIEnv<'_>,
@@ -748,7 +803,7 @@ pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeIsRustDirectUs
     crate::uac2::is_usb_session_active() as jboolean
 }
 
-#[cfg(all(target_os = "android", feature = "uac2"))]
+#[cfg(all(target_os = "android", feature = "uac2", feature = "flutter_adapter"))]
 #[no_mangle]
 pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeMarkRustDirectUsbFallback(
     mut env: JNIEnv<'_>,
@@ -767,7 +822,11 @@ pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeMarkRustDirect
     true
 }
 
-#[cfg(all(target_os = "android", not(feature = "uac2")))]
+#[cfg(all(
+    target_os = "android",
+    not(feature = "uac2"),
+    feature = "flutter_adapter"
+))]
 #[no_mangle]
 pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeMarkRustDirectUsbFallback(
     _env: JNIEnv<'_>,
@@ -777,7 +836,11 @@ pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeMarkRustDirect
     false
 }
 
-#[cfg(all(target_os = "android", not(feature = "uac2")))]
+#[cfg(all(
+    target_os = "android",
+    not(feature = "uac2"),
+    feature = "flutter_adapter"
+))]
 #[no_mangle]
 pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeClearRustDirectUsbPlayback(
     _env: JNIEnv<'_>,
@@ -786,7 +849,11 @@ pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeClearRustDirec
     false
 }
 
-#[cfg(all(target_os = "android", not(feature = "uac2")))]
+#[cfg(all(
+    target_os = "android",
+    not(feature = "uac2"),
+    feature = "flutter_adapter"
+))]
 #[no_mangle]
 pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeWaitRustDirectUsbSessionStopped(
     _env: JNIEnv<'_>,
@@ -796,7 +863,11 @@ pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeWaitRustDirect
     true
 }
 
-#[cfg(all(target_os = "android", not(feature = "uac2")))]
+#[cfg(all(
+    target_os = "android",
+    not(feature = "uac2"),
+    feature = "flutter_adapter"
+))]
 #[no_mangle]
 pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeIsRustDirectUsbSessionActive(
     _env: JNIEnv<'_>,
@@ -805,7 +876,7 @@ pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeIsRustDirectUs
     false
 }
 
-#[cfg(target_os = "android")]
+#[cfg(all(target_os = "android", feature = "flutter_adapter"))]
 #[no_mangle]
 pub extern "system" fn Java_com_mossapps_flick_MainActivity_nativeSetRustDeveloperMode(
     _env: JNIEnv<'_>,

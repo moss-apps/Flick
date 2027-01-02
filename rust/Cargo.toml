@@ -7,14 +7,18 @@ edition = "2021"
 crate-type = ["cdylib", "staticlib", "rlib"]
 
 [features]
-default = ["native_audio", "uac2"]
+default = ["native_audio", "uac2", "flutter_adapter", "library_scan"]
 # Enable native audio engine (now enabled on Android with CPAL/Oboe)
 native_audio = ["cpal", "symphonia", "rubato", "ringbuf", "crossbeam-channel", "wavpack-sys", "opus-sys", "soundtouch-sys", "ureq"]
 # Custom UAC 2.0 USB Audio (host-side DAC/AMP support)
 uac2 = ["rusb", "libusb1-sys"]
+# Flutter Rust Bridge adapter and Android JNI glue for the Flick app
+flutter_adapter = ["dep:flutter_rust_bridge"]
+# MediaStore/SAF library scanning (app adapter)
+library_scan = []
 
 [dependencies]
-flutter_rust_bridge = "=2.13.0"
+flutter_rust_bridge = { version = "=2.13.0", optional = true }
 lofty = "0.25.4"
 dsf-meta = "0.3.0"
 dff-meta = "0.2.0"
