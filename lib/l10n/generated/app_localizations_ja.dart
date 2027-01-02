@@ -239,7 +239,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get tourLibrary => 'ライブラリツール';
 
   @override
-  String get tourPlayer => 'プレイヤーとキュー';
+  String get tourPlayer => 'プレーヤーとキュー';
 
   @override
   String get tourAppearance => 'Flickを自分だけのものにしよう';
@@ -258,7 +258,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get tourWelcomeBody =>
-      '曲を選んで再生し、プレイヤーと出会おう。実際の操作を試すことも、試さずにそのまま続けることも、いつでも終了することもできます。';
+      '曲を選んで再生し、プレーヤーと出会おう。実際の操作を試すことも、試さずにそのまま続けることも、いつでも終了することもできます。';
 
   @override
   String get tourAddBody =>
@@ -304,18 +304,18 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get tourQueueBody =>
-      'フルプレイヤーから「キューを開く」を選択すると、次に再生される曲を確認できます。このボタンの位置はレイアウトによって異なります。曲の順番を変更したり削除したりすることなく、確認することができます。';
+      'フルプレーヤーから「キューを開く」を選択すると、次に再生される曲を確認できます。このボタンの位置はレイアウトによって異なります。曲の順番を変更したり削除したりすることなく、確認することができます。';
 
   @override
   String get tourLyricsBody =>
-      'レイアウトに歌詞表示機能が含まれている場合は、フルプレイヤーで歌詞を表示してください。すべての曲で歌詞が利用可能なわけではありません。コントロールや歌詞が表示されない場合は、そのまま進めるか、マニュアルをお読みください。';
+      'レイアウトに歌詞表示機能が含まれている場合は、フルプレーヤーで歌詞を表示してください。すべての曲で歌詞が利用可能なわけではありません。コントロールや歌詞が表示されない場合は、そのまま進めるか、マニュアルをお読みください。';
 
   @override
   String get tourNavBody =>
       'ナビゲーションバーを長押ししてカスタマイズするか、下の「ナビゲーション設定」を開いてください。タブの内容や順序はご自身で選択してください。このガイドによって変更されることはありません。';
 
   @override
-  String get tourPlayerLayoutTitle => 'あなたにぴったりのプレイヤー';
+  String get tourPlayerLayoutTitle => 'あなたにぴったりのプレーヤー';
 
   @override
   String get tourLayoutBody =>
@@ -589,12 +589,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String addSongsToPlaylist(Object arg1) {
-    return '$arg1の曲をプレイリストに追加する';
+    return '$arg1 曲をプレイリストに追加する';
   }
 
   @override
   String addSongsToPlaylist2(Object arg1) {
-    return '$arg1の曲をプレイリストに追加';
+    return '$arg1 曲をプレイリストに追加';
   }
 
   @override
@@ -620,22 +620,22 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String addedSongsTo(Object arg1, Object arg2) {
-    return '$arg1の曲を「$arg2」に追加しました';
+    return '$arg1 曲を「$arg2」に追加しました';
   }
 
   @override
   String addedSongsTo2(Object arg1, Object playlistName) {
-    return '$arg1の曲を$playlistNameに追加しました';
+    return '$arg1 曲を$playlistNameに追加しました';
   }
 
   @override
   String addedSongsToFavorites(Object arg1) {
-    return '$arg1の曲を「お気に入り」に追加しました';
+    return '$arg1 曲を「お気に入り」に追加しました';
   }
 
   @override
   String addedSongsToFavorites3(Object arg1) {
-    return '$arg1の曲を「お気に入り」に追加しました';
+    return '$arg1 曲を「お気に入り」に追加しました';
   }
 
   @override
@@ -725,22 +725,22 @@ class AppLocalizationsJa extends AppLocalizations {
   String get album => 'アルバム';
 
   @override
-  String get albumArt => 'アルバムアート';
+  String get albumArt => 'ジャケット';
 
   @override
-  String get albumArt2 => 'アルバムアート';
+  String get albumArt2 => 'ジャケット';
 
   @override
-  String get albumArtImport => 'アルバムアートのインポート';
+  String get albumArtImport => 'ジャケットのインポート';
 
   @override
-  String get albumArtist => 'アルバムのアーティスト';
+  String get albumArtist => 'アルバムアーティスト';
 
   @override
-  String get albumArtists => 'アルバムのアーティスト';
+  String get albumArtists => 'アルバムアーティスト';
 
   @override
-  String get albumArtwork => 'アルバムアートワーク';
+  String get albumArtwork => 'ジャケット';
 
   @override
   String get albumColors => 'アルバム『Colors』';
@@ -813,12 +813,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String albums2(Object arg1) {
-    return '$arg1アルバム';
+    return '$arg1 アルバム';
   }
 
   @override
   String albums3(Object _totalAlbums) {
-    return '$_totalAlbumsアルバム';
+    return '$_totalAlbums アルバム';
   }
 
   @override
@@ -830,17 +830,17 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String albumsSongs(Object arg1, Object arg2) {
-    return '$arg1アルバム • $arg2楽曲';
+    return '$arg1 アルバム • $arg2 曲';
   }
 
   @override
   String get alignLyricTextToTheCenter => '歌詞のテキストを中央揃えにする';
 
   @override
-  String get alignLyricTextToTheLeft => '歌詞のテキストを左端に揃える';
+  String get alignLyricTextToTheLeft => '歌詞のテキストを左揃えにする';
 
   @override
-  String get alignLyricTextToTheRight => '歌詞のテキストを右端に揃える';
+  String get alignLyricTextToTheRight => '歌詞のテキストを右揃えにする';
 
   @override
   String get all => 'すべて';
@@ -907,13 +907,13 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get analyzeLoudnessAndWriteReplaygainTags =>
-      'すべての楽曲のラウドネスを分析し、ReplayGainタグを書き込む';
+      'すべての楽曲の音量を分析し、ReplayGainタグを書き込む';
 
   @override
   String get analyzingAudio => '音声の分析';
 
   @override
-  String get analyzingLoudness => 'ラウドネスの分析';
+  String get analyzingLoudness => '音量の分析';
 
   @override
   String get andArtwork => ' およびイラスト';
@@ -952,7 +952,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get androidUsbRoute => 'AndroidのUSB接続方法';
 
   @override
-  String get animatedAlbumArt => 'アニメーション付きアルバムアート';
+  String get animatedAlbumArt => 'アニメーション付きジャケット';
 
   @override
   String get animationStyle => 'アニメーションのスタイル';
@@ -1074,7 +1074,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String artists2(Object arg1) {
-    return '$arg1のアーティスト';
+    return '$arg1 アーティスト';
   }
 
   @override
@@ -1153,7 +1153,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get installDiffuseSubtitle =>
-      '両方のプレイヤーレイアウトで、Diffuseの流体レンダラーが利用可能になります';
+      '両方のプレーヤーレイアウトで、Diffuseの流体レンダラーが利用可能になります';
 
   @override
   String artworkLookupFailed(int status) {
@@ -1326,7 +1326,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get authenticationResponseMissingToken => '認証応答にトークンが含まれていない';
 
   @override
-  String get auto => '自動車';
+  String get auto => '自動';
 
   @override
   String get autoAdvance => '自動送り';
@@ -1345,7 +1345,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get autoFill => '自動入力';
 
   @override
-  String get autoFocusSearch => 'オートフォーカス検索';
+  String get autoFocusSearch => '検索時に自動フォーカス';
 
   @override
   String get autoFullView => '自動フルビュー';
@@ -1390,7 +1390,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get albumCompletenessBadge => 'アルバムの完全性バッジ';
 
   @override
-  String get albumCompletenessBadgeDescription => 'アルバムアートの右下に状態アイコンを表示する';
+  String get albumCompletenessBadgeDescription => 'ジャケットの右下に状態アイコンを表示する';
 
   @override
   String get automaticUpdateChecks => '自動更新チェック';
@@ -1441,7 +1441,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get blackGradientHint => '漆黒のスクリームが、クラシックな雰囲気を保っています。';
 
   @override
-  String get albumArtColorGradient => 'アルバムアートの色';
+  String get albumArtColorGradient => 'ジャケットの色';
 
   @override
   String get albumArtColorGradientHint => '表紙から抽出した色を使って、カードに色を塗ってください。';
@@ -1522,7 +1522,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get bars => 'バー';
 
   @override
-  String get baseAlbumArtSizeForEach => '各楽曲カードの基本アルバムアートサイズ';
+  String get baseAlbumArtSizeForEach => '各楽曲カードの基本ジャケットサイズ';
 
   @override
   String get bass => 'ベース';
@@ -1780,7 +1780,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get buildFlavor => '風味を引き出す';
+  String get buildFlavor => 'ビルド種別';
 
   @override
   String get buildFlavorFull => 'フル — 直接ダウンロード版';
@@ -1816,11 +1816,11 @@ class AppLocalizationsJa extends AppLocalizations {
   String get byteInterleavedLrlrStream => 'バイトインターリーブ：LRLRストリーム';
 
   @override
-  String get cacheWaveformsAndLoudnessForAll => 'すべての楽曲の波形とラウドネスをキャッシュする';
+  String get cacheWaveformsAndLoudnessForAll => 'すべての楽曲の波形と音量をキャッシュする';
 
   @override
   String cachedAlbumArtWillBeRemoved(Object arg1) {
-    return 'キャッシュされたアルバムアート（$arg1）は削除されます。閲覧中にアートワークは自動的に再読み込みされます。';
+    return 'キャッシュされたジャケット（$arg1）は削除されます。閲覧中にアートワークは自動的に再読み込みされます。';
   }
 
   @override
@@ -1852,7 +1852,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get cancel => 'キャンセル';
 
   @override
-  String get capAt60hzBalancedSmoothnessAnd => '60Hzに制限 — 滑らかさとバッテリー寿命のバランス';
+  String get capAt60hzBalancedSmoothnessAnd => '60Hzに制限 — 滑らかさと消費電力のバランス';
 
   @override
   String capMs(Object arg1) {
@@ -1878,7 +1878,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get cast => 'キャスト';
 
   @override
-  String get casting => 'キャスティング';
+  String get casting => 'キャスト';
 
   @override
   String get castingTapToManage => 'キャスティング — タップして管理';
@@ -1900,7 +1900,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get ceiling => '天井';
 
   @override
-  String get center => 'センター';
+  String get center => '中央';
 
   @override
   String get centerTheTitleAndInfoIn => '詳細ヘッダー内のタイトルと情報を中央揃えにする';
@@ -1951,7 +1951,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get checkAgain => 'もう一度確認してください';
+  String get checkAgain => '再確認';
 
   @override
   String get checkTheVersionsYouWantTo =>
@@ -2091,7 +2091,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get comment => 'コメント';
 
   @override
-  String get compatibility => '互換性';
+  String get compatibility => '互換性重視';
 
   @override
   String get compatibleWithPowerampEq => 'PowerampのEQに対応';
@@ -2184,7 +2184,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get connectionManagement => '接続管理';
 
   @override
-  String get connectionNotices => '接続に関するお知らせ';
+  String get connectionNotices => 'ネットワーク接続に関する通知';
 
   @override
   String get connectionNoticesDescription => 'オフラインおよびオンライン復帰の通知を表示する';
@@ -2481,7 +2481,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get generateAShareCardWith =>
-      'アルバムアートとトラック情報を記載したシェアカードを作成するか、ファイルを直接共有してください。';
+      'ジャケットとトラック情報を記載したシェアカードを作成するか、ファイルを直接共有してください。';
 
   @override
   String get gestures => 'ジェスチャー';
@@ -2508,7 +2508,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get inTheFullPlayerTap =>
-      'フルプレイヤーで、ビジュアライザーのアイコンをタップして、オンまたはオフに切り替えます。';
+      'フルプレーヤーで、ビジュアライザーのアイコンをタップして、オンまたはオフに切り替えます。';
 
   @override
   String get interface => 'インターフェース';
@@ -2537,7 +2537,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get longPressYourHomeScreen =>
-      'ホーム画面を長押し → 「ウィジェットを追加」 → 「フリック」を選択します。サイズを選んで、ホーム画面にドロップしてください。';
+      'ホーム画面を長押し → 「ウィジェットを追加」 → 「Flick」を選択します。サイズを選んで、ホーム画面にドロップしてください。';
 
   @override
   String get manageScanFoldersTriggerRescans =>
@@ -2596,14 +2596,14 @@ class AppLocalizationsJa extends AppLocalizations {
   String get openTheActionsSheetFor => '曲のアクションシートを開くか、ナビゲーションバーをカスタマイズします。';
 
   @override
-  String get openTheFullPlayer => 'フルスクリーンプレイヤーを開く';
+  String get openTheFullPlayer => 'フルスクリーンプレーヤーを開く';
 
   @override
   String get openTheQueueFromThe =>
-      'フルプレイヤーからキューを開きます。現在再生中のトラックがハイライト表示され、その後に再生されるトラックが下に一覧表示されます。';
+      'フルプレーヤーからキューを開きます。現在再生中のトラックがハイライト表示され、その後に再生されるトラックが下に一覧表示されます。';
 
   @override
-  String get openingTheFullPlayer => 'フルプレイヤーを開く';
+  String get openingTheFullPlayer => 'フルプレーヤーを開く';
 
   @override
   String get opensTheActionsSheetPlay =>
@@ -2617,7 +2617,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get playTheWholeAlbumShuffle =>
-      'アルバム全体を再生したり、シャッフル再生したり、個別の曲を選んだりできます。上部にはアルバムアート、リリース年、アーティスト名が表示されます。';
+      'アルバム全体を再生したり、シャッフル再生したり、個別の曲を選んだりできます。上部にはジャケット、リリース年、アーティスト名が表示されます。';
 
   @override
   String get playing => '再生中';
@@ -2727,7 +2727,7 @@ class AppLocalizationsJa extends AppLocalizations {
       '「シャッフル」をタップすると、再生順をランダムに切り替えることができます。「リピート」をタップすると、オフ → すべて → 1曲の順に切り替わります。いずれかを長押しすると、詳細設定が表示されます。';
 
   @override
-  String get tapTheAlbumArtTo => 'アルバムアートをタップすると、ジャケット表示と回転するレコードの表示が切り替わります。';
+  String get tapTheAlbumArtTo => 'ジャケットをタップすると、ジャケット表示と回転するレコードの表示が切り替わります。';
 
   @override
   String get tapTheButtonToCreate =>
@@ -2745,11 +2745,11 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get tapTheHeartOnA =>
-      '曲のハートマークをタップすると（フルプレイヤーまたは長押しメニュー内）、その曲をお気に入りに登録できます。';
+      '曲のハートマークをタップすると（フルプレーヤーまたは長押しメニュー内）、その曲をお気に入りに登録できます。';
 
   @override
   String get tapTheLyricsIconIn =>
-      'フルプレイヤーで歌詞アイコンをタップしてください。同期されている歌詞は自動的にスクロールしてハイライト表示され、同期されていない歌詞はプレーンテキストとして表示されます。';
+      'フルプレーヤーで歌詞アイコンをタップしてください。同期されている歌詞は自動的にスクロールしてハイライト表示され、同期されていない歌詞はプレーンテキストとして表示されます。';
 
   @override
   String get tapTheLyricsIconTo =>
@@ -2757,7 +2757,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get tapTheMiniPlayerThe =>
-      'ミニプレーヤーをタップしてください。フルサイズプレーヤーが表示され、アルバムアート、波形表示のシークバー、およびすべての再生コントロールが表示されます。';
+      'ミニプレーヤーをタップしてください。フルサイズプレーヤーが表示され、ジャケット、波形表示のシークバー、およびすべての再生コントロールが表示されます。';
 
   @override
   String get tapTheQueueIconTo =>
@@ -2769,11 +2769,11 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get tapToHideControlsFor =>
-      'タップすると、コントロールが非表示になり、アルバムアートのみのすっきりとした表示になります。もう一度タップすると、コントロールが再び表示されます。';
+      'タップすると、コントロールが非表示になり、ジャケットのみのすっきりとした表示になります。もう一度タップすると、コントロールが再び表示されます。';
 
   @override
   String get theLeftAndRightAction =>
-      'トランスポート行の上にある左右のアクションボタンは、「設定」→「プレイヤーレイアウト」→「クイックアクション」でカスタマイズできます。';
+      'トランスポート行の上にある左右のアクションボタンは、「設定」→「プレーヤーレイアウト」→「クイックアクション」でカスタマイズできます。';
 
   @override
   String get theMiniPlayerSitsAbove =>
@@ -2972,7 +2972,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get currentSongPreviewOnly => '現在再生中の曲・試聴のみ';
+  String get currentSongPreviewOnly => '再生中の曲・試聴のみ';
 
   @override
   String get currentStreak => '現在の連勝記録';
@@ -2999,7 +2999,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get custom => 'カスタム';
 
   @override
-  String get customFormat => 'カスタム書式';
+  String get customFormat => 'カスタムフォーマット';
 
   @override
   String get customFormatForcesPlaybackToThe =>
@@ -3047,7 +3047,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get daily => '毎日';
+  String get daily => '日';
 
   @override
   String get damp => '湿気';
@@ -3077,16 +3077,16 @@ class AppLocalizationsJa extends AppLocalizations {
   String get dateAddedOldest => '追加日（古い順）';
 
   @override
-  String get dayStreak => '連続日数';
+  String get dayStreak => '連続記録';
 
   @override
-  String get dayStreak2 => '連続日数';
+  String get dayStreak2 => '連続記録';
 
   @override
-  String get dayStreak3 => '連続日数';
+  String get dayStreak3 => '連続記録';
 
   @override
-  String get dayStreaks => '連続日数';
+  String get dayStreaks => '連続記録';
 
   @override
   String dayUnit(int count) {
@@ -3144,7 +3144,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get decodeSongsAfterScanningToCache =>
-      'スキャン後に楽曲をデコードし、波形のピーク値とラウドネス指標をキャッシュに保存する';
+      'スキャン後に楽曲をデコードし、波形のピーク値と音量指標をキャッシュに保存する';
 
   @override
   String get deepEarth => '地球深部';
@@ -3164,7 +3164,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get defaultAndroidPlayerPlaysEverything =>
-      'Androidの標準プレイヤー — あらゆるファイルを確実に再生します。ほとんどのリスナーにとって最も安全な選択肢です。';
+      'Androidの標準プレーヤー — あらゆるファイルを確実に再生します。ほとんどのリスナーにとって最も安全な選択肢です。';
 
   @override
   String get defaultLabel => 'デフォルト';
@@ -3209,7 +3209,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String deleteSongs(Object arg1) {
-    return '$arg1の曲を削除しますか？';
+    return '$arg1 曲を削除しますか？';
   }
 
   @override
@@ -3227,7 +3227,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String deletedSongs(Object arg1) {
-    return '$arg1の曲を削除しました';
+    return '$arg1 曲を削除しました';
   }
 
   @override
@@ -3300,10 +3300,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get directUsbExperimental => 'USBダイレクト実験';
 
   @override
-  String get disableBatteryOptimization => 'バッテリー最適化を無効にする';
+  String get disableBatteryOptimization => 'バッテリーの最適化を無効にする';
 
   @override
-  String get disableBatteryOptimizationRecommended => 'バッテリー最適化を無効にする（推奨）';
+  String get disableBatteryOptimizationRecommended => 'バッテリーの最適化を無効にする（推奨）';
 
   @override
   String get disabled => '無効';
@@ -3476,7 +3476,7 @@ class AppLocalizationsJa extends AppLocalizations {
       '推奨される選択項目を用いて重複を削除しました。';
 
   @override
-  String get duration => '所要時間';
+  String get duration => '時間';
 
   @override
   String get durationMatch => '試合時間';
@@ -3535,7 +3535,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get enableAnimatedTransitionsAndEffects =>
-      'アニメーションによるトランジションとエフェクトを有効にする';
+      'アニメーションのトランジションとエフェクトを有効にする';
 
   @override
   String get enableEqToEdit => 'EQを有効にして編集する';
@@ -3737,11 +3737,11 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String exportedSongsTo(Object arg1, Object arg2) {
-    return '$arg1の曲を「$arg2」にエクスポートしました。';
+    return '$arg1 曲を「$arg2」にエクスポートしました。';
   }
 
   @override
-  String get extendedVolume => '拡張ボリューム';
+  String get extendedVolume => '音量ブースト';
 
   @override
   String get externalLabel => '外部';
@@ -3773,7 +3773,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String failedToDownloadAlbumArt(int status) {
-    return 'アルバムアートのダウンロードに失敗しました（HTTP $status）。';
+    return 'ジャケットのダウンロードに失敗しました（HTTP $status）。';
   }
 
   @override
@@ -3791,7 +3791,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String failedToOpenBatteryOptimizationSettings(Object e) {
-    return 'バッテリー最適化の設定を開くことができませんでした：$e';
+    return 'バッテリーの最適化の設定を開くことができませんでした：$e';
   }
 
   @override
@@ -3809,7 +3809,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String failedToReadBatteryOptimizationStatus(String? error) {
-    return 'バッテリー最適化の状態を読み取れませんでした：$error';
+    return 'バッテリーの最適化の状態を読み取れませんでした：$error';
   }
 
   @override
@@ -3829,7 +3829,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String failedToRequestBatteryOptimizationBypass(String? error) {
-    return 'バッテリー最適化のバイパス要求に失敗しました：$error';
+    return 'バッテリーの最適化のバイパス要求に失敗しました：$error';
   }
 
   @override
@@ -3847,7 +3847,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get failedToSaveTheRecapImage => '要約画像をギャラリーに保存できませんでした。';
 
   @override
-  String get failedToSearchAlbumArtOnline => 'オンラインでのアルバムアートの検索に失敗しました。';
+  String get failedToSearchAlbumArtOnline => 'オンラインでのジャケットの検索に失敗しました。';
 
   @override
   String get failedToStartStreaming => 'ストリーミングの開始に失敗しました';
@@ -3862,7 +3862,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get failedToWriteTagsToTheFile => 'ファイルへのタグの書き込みに失敗しました。';
 
   @override
-  String get faintHueShiftFromAlbumArt => 'アルバムアートとはわずかに色合いが異なります。';
+  String get faintHueShiftFromAlbumArt => 'ジャケットとはわずかに色合いが異なります。';
 
   @override
   String get fallback => 'フォールバック';
@@ -4022,7 +4022,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get flatResponse => 'フラットな応答特性';
 
   @override
-  String get flick => 'フリック';
+  String get flick => 'Flick';
 
   @override
   String get flickCanAttemptToPreferA =>
@@ -4041,7 +4041,7 @@ class AppLocalizationsJa extends AppLocalizations {
       'Flickは、予算ゼロのたった1人によって開発・運営されています。チームも、資金も、広告もありません。';
 
   @override
-  String get flickLogs => 'フリックのログ';
+  String get flickLogs => 'Flickのログ';
 
   @override
   String get flickNoLongerHasPermissionToEditThisFile =>
@@ -4055,10 +4055,10 @@ class AppLocalizationsJa extends AppLocalizations {
       'Flick Playerはアカウントを必要とせず、個人情報、利用状況の分析データ、クラッシュレポート、広告識別子などを収集することはありません。また、お客様のデータを販売したり、ライブラリや再生履歴を当社のサーバーに送信したりすることもありません。オプションの連携機能では、有効にしたサービスに直接データが送信されます。詳細は以下のセクションをご覧ください。';
 
   @override
-  String get flickPreview => '『フリック』予告編';
+  String get flickPreview => 'Flick プレビュー';
 
   @override
-  String get flickReplay => 'フリックリプレイ';
+  String get flickReplay => 'Flickリプレイ';
 
   @override
   String get flickScansForPlayStoreUpdates =>
@@ -4147,7 +4147,7 @@ class AppLocalizationsJa extends AppLocalizations {
       '書式設定の制御は無効になっています。エンジンはデフォルトの書式を使用します。';
 
   @override
-  String get formatStrategy => 'フォーマット戦略';
+  String get formatStrategy => 'フォーマット方式';
 
   @override
   String get formatStrategyAndCustomFormatControls =>
@@ -4200,7 +4200,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get fromSquareCornersToARounded => '角ばった形状から丸みを帯びたバーへ';
 
   @override
-  String get fullBleedAlbumArtWithThe => '最新のシネマティックな雰囲気を醸し出す、フルブリードのアルバムアート。';
+  String get fullBleedAlbumArtWithThe => '最新のシネマティックな雰囲気を醸し出す、フルブリードのジャケット。';
 
   @override
   String get fullLibrary => 'ライブラリ全体';
@@ -4209,7 +4209,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get fullLibraryAccess => 'ライブラリの全コンテンツへのアクセス';
 
   @override
-  String get fullPlayer => 'フルプレイヤー';
+  String get fullPlayer => 'フルプレーヤー';
 
   @override
   String get fullScan => '全画面スキャン';
@@ -5229,7 +5229,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get romanizeLyrics => '歌詞のローマ字表記';
 
   @override
-  String get showRomanizationUnderKoreanAnd => '韓国語、日本語、中国語の歌詞の下に音程を表示する。';
+  String get showRomanizationUnderKoreanAnd => '韓国語、日本語、中国語の歌詞の下にローマ字表記を表示する。';
 
   @override
   String get lyricsSavingBehavior => '歌詞の保存に関する動作';
@@ -5259,7 +5259,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get madeForYou => 'あなたのために作られた';
+  String get madeForYou => 'あなたへのおすすめ';
 
   @override
   String get makeup => 'メイク';
@@ -5308,7 +5308,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get maximumAudioQuality => '最高の音質';
 
   @override
-  String get maximumSmoothnessUsesMoreBattery => '滑らかさが最大 — バッテリー消費量が増える';
+  String get maximumSmoothnessUsesMoreBattery => '操作感がスムーズになりますが、消費電力が増加します。';
 
   @override
   String get may => '5月';
@@ -5509,7 +5509,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get mono => 'モノ';
 
   @override
-  String get monthly => '月次';
+  String get monthly => '月';
 
   @override
   String get more => 'もっと見る';
@@ -5520,7 +5520,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get moreActions => 'その他の操作';
+  String get moreActions => 'その他';
 
   @override
   String get moreArtists => 'その他のアーティスト';
@@ -5698,7 +5698,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get network => 'ネットワーク';
 
   @override
-  String get networkSources => 'ネットワーク情報源';
+  String get networkSources => 'ネットワークソース';
 
   @override
   String neutral(Object amount) {
@@ -5770,7 +5770,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get noChangelogNotesForThisVersion => 'このバージョンに関する変更履歴はまだありません。';
 
   @override
-  String get noCustomAlbumArtIsSet => 'まだカスタムアルバムアートは設定されていません。';
+  String get noCustomAlbumArtIsSet => 'まだカスタムジャケットは設定されていません。';
 
   @override
   String get noCustomPresetsYet => 'まだカスタムプリセットはありません。';
@@ -5807,7 +5807,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get noLyricsFoundOnlineForThis => 'この曲の歌詞はオンラインで見つかりませんでした。';
 
   @override
-  String get noLyricsYet => 'まだ歌詞はありません';
+  String get noLyricsYet => '歌詞がありません';
 
   @override
   String get noMatchFound => '該当する結果が見つかりませんでした';
@@ -5893,13 +5893,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get noUpcomingQueueItemsYet => 'まだ予定されているキュー項目はありません。';
 
   @override
-  String get noUpdateAvailable => '更新情報はありません';
+  String get noUpdateAvailable => 'アップデートはありません';
 
   @override
   String get noUrbData => 'URBデータなし';
 
   @override
-  String get noUsbAudioDevicesFound => 'USBオーディオデバイスが検出されませんでした';
+  String get noUsbAudioDevicesFound => 'USBオーディオデバイスが見つかりません';
 
   @override
   String get noWordTimingYetAutoFill =>
@@ -5959,10 +5959,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get now => 'さて';
 
   @override
-  String get nowPlaying => '現在再生中';
+  String get nowPlaying => '再生中';
 
   @override
-  String get nowPlaying2 => '現在再生中';
+  String get nowPlaying2 => '再生中';
 
   @override
   String get numberOnArt => 'アートにまつわる数字';
@@ -6005,7 +6005,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get onboardingPlaybackBody =>
-      '任意の曲をタップすると、\n波形シークバー、\nイコライザー、歌詞、そして\nアルバムアートのビジュアルが\n表示されるフルプレイヤーが起動します。';
+      '任意の曲をタップすると、\n波形シークバー、\nイコライザー、歌詞、そして\nジャケットのビジュアルが\n表示されるフルプレーヤーが起動します。';
 
   @override
   String get onboardingPlaybackTitle => 'リッチ\n再生';
@@ -6053,7 +6053,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get openInPlayStore => 'Playストアで開く';
 
   @override
-  String get openLibrary => 'オープン・ライブラリー';
+  String get openLibrary => 'ライブラリを開く';
 
   @override
   String get openListenbrainzOrgSettings => 'listenbrainz.org/settings を開く';
@@ -6355,7 +6355,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get playbackModeWillUpdateAfterThe => '再生モードは、次のルートまたは再生の更新後に更新されます。';
 
   @override
-  String get playbackPath => '再生パス';
+  String get playbackPath => '再生経路';
 
   @override
   String get playbackPausesWhenABluetoothAudio =>
@@ -6397,7 +6397,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get lyricsPlacement => '歌詞を置き換える対象';
 
   @override
-  String get lyricsOnAlbumArt => 'アルバムアート';
+  String get lyricsOnAlbumArt => 'ジャケット';
 
   @override
   String get lyricsOnSongInfo => '曲情報';
@@ -6409,7 +6409,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get playerPaneRight => '右';
 
   @override
-  String get playerLayout => 'プレイヤーの配置';
+  String get playerLayout => 'プレーヤーの配置';
 
   @override
   String get playerMenuAddToPlaylist => 'プレイリストに追加';
@@ -6424,7 +6424,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get playerMenuRefreshAlbumArt => 'リフレッシュ・モーション・アート';
 
   @override
-  String get playerMenuSetAlbumArt => 'アルバムアートを設定する';
+  String get playerMenuSetAlbumArt => 'ジャケットを設定する';
 
   @override
   String get playerMenuShare => 'シェア';
@@ -6592,7 +6592,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get progress => '進捗状況';
 
   @override
-  String get progressBar => '進行状況バー';
+  String get progressBar => 'プログレスバー';
 
   @override
   String get protocol => 'プロトコル';
@@ -6686,13 +6686,13 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get recentlyAdded => '最近追加されたもの';
+  String get recentlyAdded => '最近追加された曲';
 
   @override
   String get recentlyAddedTracksWaitingForMore => '最近追加された曲で、もっと聴く機会を待っているもの。';
 
   @override
-  String get recentlyPlayed => '最近プレイしたゲーム';
+  String get recentlyPlayed => '最近再生した曲';
 
   @override
   String get recommended => 'おすすめ';
@@ -6726,7 +6726,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get refreshAppleMusic => 'Apple Music を更新する';
 
   @override
-  String get refreshDevices => 'デバイスの更新';
+  String get refreshDevices => 'デバイスを更新';
 
   @override
   String get refreshDevices2 => 'デバイスを更新する';
@@ -6830,12 +6830,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String removedCustomAlbumArtFor(Object arg1) {
-    return '「$arg1」のカスタムアルバムアートを取り除きました。';
+    return '「$arg1」のカスタムジャケットを取り除きました。';
   }
 
   @override
   String removedCustomAlbumArtFor2(Object arg1) {
-    return '「$arg1」のカスタムアルバムアートを取り除きました。';
+    return '「$arg1」のカスタムジャケットを取り除きました。';
   }
 
   @override
@@ -6863,12 +6863,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String removedSongsFromFavorites(Object arg1) {
-    return 'お気に入りから$arg1の曲を削除しました';
+    return 'お気に入りから$arg1 曲を削除しました';
   }
 
   @override
   String removedSongsFromLibrary(Object arg1) {
-    return 'ライブラリから$arg1の曲を削除しました';
+    return 'ライブラリから$arg1 曲を削除しました';
   }
 
   @override
@@ -6996,7 +6996,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get playerLayoutsReset => 'プレーヤーレイアウトをデフォルトにリセットしました';
 
   @override
-  String get resolution => '決議';
+  String get resolution => '解像度';
 
   @override
   String get resonance => '共鳴';
@@ -7049,7 +7049,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get reviewBeforeYouClean => '掃除をする前に確認してください';
 
   @override
-  String get right => 'そう';
+  String get right => '右';
 
   @override
   String get rightBottom => '右（下）';
@@ -7073,7 +7073,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get rotationSeek => '回転シーク';
 
   @override
-  String get roundedAlbumArtCardWithA => '背景がぼかされた、丸みを帯びたアルバムアートカード。';
+  String get roundedAlbumArtCardWithA => '背景がぼかされた、丸みを帯びたジャケットカード。';
 
   @override
   String get route => 'ルート';
@@ -7087,10 +7087,10 @@ class AppLocalizationsJa extends AppLocalizations {
       'BluetoothをFlickのハイクオリティエンジン経由でルーティングします';
 
   @override
-  String get runAnotherPlayStoreUpdateScan => '今すぐPlayストアの更新スキャンをもう一度実行してください';
+  String get runAnotherPlayStoreUpdateScan => '今すぐ更新を再確認する';
 
   @override
-  String get runAnotherUpdateScanRightNow => '今すぐもう一度更新スキャンを実行してください';
+  String get runAnotherUpdateScanRightNow => '今すぐ更新を再確認する';
 
   @override
   String get rustViaOboe => 'Flickのハイクオリティエンジン';
@@ -7400,7 +7400,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get searchTheManual => 'マニュアルを検索...';
 
   @override
-  String get searchSettings => '検索設定…';
+  String get searchSettings => '設定を検索…';
 
   @override
   String get searchYourLibrary => 'ライブラリを検索';
@@ -7452,7 +7452,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String selected(Object count) {
-    return '$countが選択されました';
+    return '$count 曲が選択されました';
   }
 
   @override
@@ -7551,7 +7551,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get session => 'セッション';
 
   @override
-  String get setAlbumArt => 'アルバムアートを設定する';
+  String get setAlbumArt => 'ジャケットを設定する';
 
   @override
   String get setCover => 'セットの表紙';
@@ -8105,12 +8105,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String songs12(Object arg1) {
-    return '$arg1の曲';
+    return '$arg1 曲';
   }
 
   @override
   String songs13(Object count) {
-    return '$countの曲';
+    return '$count 曲';
   }
 
   @override
@@ -8118,42 +8118,42 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String songs15(Object arg1) {
-    return '$arg1の曲';
+    return '$arg1 曲';
   }
 
   @override
   String songs2(Object songCount) {
-    return '$songCountの曲';
+    return '$songCount 曲';
   }
 
   @override
   String songs3(Object arg1) {
-    return '$arg1の曲';
+    return '$arg1 曲';
   }
 
   @override
   String songs4(Object _totalSongs) {
-    return '$_totalSongsの曲';
+    return '$_totalSongs 曲';
   }
 
   @override
   String songs5(Object arg1) {
-    return '$arg1の曲';
+    return '$arg1 曲';
   }
 
   @override
   String songs9(Object arg1) {
-    return '$arg1の曲';
+    return '$arg1 曲';
   }
 
   @override
   String songsAlbums(Object arg1, Object uniqueAlbums) {
-    return '$arg1 楽曲 • $uniqueAlbums アルバム';
+    return '$arg1 曲 • $uniqueAlbums アルバム';
   }
 
   @override
   String songsAlbums2(Object arg1, Object albumCount) {
-    return '$arg1 楽曲 · $albumCount アルバム';
+    return '$arg1 曲 · $albumCount アルバム';
   }
 
   @override
@@ -8184,7 +8184,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String songsU2022Albums(Object arg1, Object uniqueAlbums) {
-    return '$arg1 楽曲 • $uniqueAlbums アルバム';
+    return '$arg1 曲 • $uniqueAlbums アルバム';
   }
 
   @override
@@ -8396,10 +8396,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get supportDevelopmentOnKoFi => 'Ko-fiでの開発を支援する';
 
   @override
-  String get supportFlick => 'Flickを応援しよう';
+  String get supportFlick => 'Flickを応援する';
 
   @override
-  String get supportFlickOnKoFi => 'Ko-fiでFlickを応援しよう';
+  String get supportFlickOnKoFi => 'Ko-fiでFlickを応援する';
 
   @override
   String get surfaceShading => 'サーフェスのシェーディング';
@@ -8561,7 +8561,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get theAppQueriesPublicApisMusicbrainz =>
-      'このアプリは、アルバムアート、メタデータ、歌詞を取得するために、公開API（MusicBrainz/Cover Art Archive、iTunes/Apple Music、Deezer、およびLRCLib）にアクセスします。検索にはローカルの音楽メタデータが使用され、ダウンロードされたコンテンツはローカルにキャッシュされます。';
+      'このアプリは、ジャケット、メタデータ、歌詞を取得するために、公開API（MusicBrainz/Cover Art Archive、iTunes/Apple Music、Deezer、LRCLib、lyrics.ovh、Better Lyrics）にアクセスします。検索にはローカルの音楽メタデータが使用され、ダウンロードされたコンテンツはローカルにキャッシュされます。';
 
   @override
   String get theAudioEngineDeterminesHowYour =>
@@ -8710,7 +8710,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get trackChannels => 'トラックチャンネル';
 
   @override
-  String get trackConsecutiveListeningDaysAndShow => '連続再生日数を追跡し、ポップアップを表示する';
+  String get trackConsecutiveListeningDaysAndShow => '連続再生を記録し、ポップアップを表示する';
 
   @override
   String get trackCount => '収録曲数';
@@ -8883,7 +8883,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get unableToOpenAllFilesAccess => '「すべてのファイル」のアクセス設定を開けません';
 
   @override
-  String get unableToOpenBatteryOptimizationSettings => 'バッテリー最適化の設定を開けません';
+  String get unableToOpenBatteryOptimizationSettings => 'バッテリーの最適化の設定を開けません';
 
   @override
   String unavailable(Object featureName) {
@@ -8957,11 +8957,11 @@ class AppLocalizationsJa extends AppLocalizations {
   String get unsavedChanges => '保存されていない変更';
 
   @override
-  String get upNext => '次は';
+  String get upNext => '次の曲';
 
   @override
   String upcomingSong(int count) {
-    return '再生予定の$count曲';
+    return '再生予定の $count 曲';
   }
 
   @override
@@ -9022,12 +9022,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String updatedAlbumArtFor(Object arg1) {
-    return '「$arg1」のアルバムアートを更新しました。';
+    return '「$arg1」のジャケットを更新しました。';
   }
 
   @override
   String updatedAlbumArtFor2(Object arg1) {
-    return '「$arg1」のアルバムアートを更新しました。';
+    return '「$arg1」のジャケットを更新しました。';
   }
 
   @override
@@ -9122,15 +9122,14 @@ class AppLocalizationsJa extends AppLocalizations {
   String get usbVolumeOnHome => 'ホーム画面のUSBボリューム';
 
   @override
-  String get useAFixed48khz16bitOutput =>
-      '互換性を高めるため、出力は48kHz/16ビットの固定設定にしてください';
+  String get useAFixed48khz16bitOutput => '互換性を優先するため、出力は48kHz/16ビットに固定する';
 
   @override
   String get useAaudioDirectlyLowestLatencyOn =>
       'AAudioを直接使用してください。Android 8.1以降では、レイテンシーが最小限に抑えられます。';
 
   @override
-  String get useAlbumArtAsBackground => 'アルバムアートを背景として使用する';
+  String get useAlbumArtAsBackground => 'ジャケットを背景として使用する';
 
   @override
   String get useAutoSource => '「自動ソース」を使用する';
@@ -9159,7 +9158,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get useTheDefaultMonochromeTheme => 'デフォルトのモノクロテーマを使用します。';
 
   @override
-  String get useTheHighestFixedOutputRate => '利用可能な最高値の固定出力レートとビット深度を使用する';
+  String get useTheHighestFixedOutputRate => '利用可能な最も高い固定出力レートとビット深度を使用する';
 
   @override
   String get useTheLegacyOpenslEsBackend =>
@@ -9344,7 +9343,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get visuals => 'ビジュアル';
 
   @override
-  String get volume => '巻数';
+  String get volume => '音量';
 
   @override
   String get volumeControl => '音量調節';
@@ -9410,7 +9409,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String weLlKeepTheBestQuality(int count) {
-    return '各グループで最高品質のバージョン（アルバムアートがあるもの、次にビットレートが最も高いもの）を保持し、$count個のコピーを削除します。ディスク上のファイルは削除されません。';
+    return '各グループで最高品質のバージョン（ジャケットがあるもの、次にビットレートが最も高いもの）を保持し、$count個のコピーを削除します。ディスク上のファイルは削除されません。';
   }
 
   @override
@@ -9422,7 +9421,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get webdav => 'WebDAV';
 
   @override
-  String get weekly => '週刊';
+  String get weekly => '週';
 
   @override
   String get welcomeBackLetSStartA => 'お帰りなさい。さあ、連勝を始めましょう。';
@@ -9548,7 +9547,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get releaseYear => 'リリース年';
 
   @override
-  String get yearly => '年次';
+  String get yearly => '年';
 
   @override
   String get yesterday => '昨日';
@@ -9597,7 +9596,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get yourLatestLibraryScans => '最新のライブラリのスキャン結果';
 
   @override
-  String get yourLibrary => 'あなたのライブラリ';
+  String get yourLibrary => 'ライブラリ';
 
   @override
   String get yourLibraryAtAGlance => 'ライブラリの概要';
@@ -9645,7 +9644,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get yourNextFavoriteNisWaiting => '次に気に入る一品が\nあなたを待っています。';
 
   @override
-  String get yourPlaylists => 'あなたのプレイリスト';
+  String get yourPlaylists => 'プレイリスト';
 
   @override
   String get yourScrobblingHistoryWillRemainOn =>
@@ -9701,7 +9700,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get analyzeTrackDescription =>
-      'ソースファイルからレベル、ラウドネス、スペクトルを測定します。再生内容やタグは変更されません。';
+      'ソースファイルからレベル、音量、スペクトルを測定します。再生内容やタグは変更されません。';
 
   @override
   String get audioAnalysisAnalyzing => '分析中…';
@@ -9758,7 +9757,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get audioAnalysisLevelsSection => 'レベル';
 
   @override
-  String get audioAnalysisLoudnessSection => 'ラウドネス';
+  String get audioAnalysisLoudnessSection => '音量';
 
   @override
   String get audioAnalysisSilenceSection => '沈黙';
@@ -9791,10 +9790,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get audioAnalysisSideMid => 'サイド／ミッド';
 
   @override
-  String get audioAnalysisIntegratedLoudness => '統合ラウドネス';
+  String get audioAnalysisIntegratedLoudness => '統合音量';
 
   @override
-  String get audioAnalysisLoudnessRange => 'ラウドネス範囲';
+  String get audioAnalysisLoudnessRange => '音量範囲';
 
   @override
   String get audioAnalysisTruePeak => '真のピーク';
@@ -10007,7 +10006,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get discordPresenceHowItWorksBody =>
-      'このデバイスにDiscordのAndroidアプリをインストールしてログインしてください。楽曲を再生してから、この機能をオンにしてください。Discordのプロフィール画面に、楽曲名、アーティスト名、アルバム名、アルバムアート、経過時間が表示されます。一時停止または停止すると、表示が消えます。';
+      'このデバイスにDiscordのAndroidアプリをインストールしてログインしてください。楽曲を再生してから、この機能をオンにしてください。Discordのプロフィール画面に、楽曲名、アーティスト名、アルバム名、ジャケット、経過時間が表示されます。一時停止または停止すると、表示が消えます。';
 
   @override
   String get discordPresencePrivacyHeading => 'プライバシー';
@@ -10029,10 +10028,10 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get integrationsDiscordBody =>
-      '再生中は、FlickがDiscordに現在の曲、アーティスト、アルバム、アルバムアート、およびリアルタイムの経過時間を送信します。アルバムアートがデバイス上にのみ保存されている場合、Flickは公開されているApple iTunes Search APIでアルバムを検索します。この機能をオンにするまでは、何も送信されません。';
+      '再生中は、FlickがDiscordに現在の曲、アーティスト、アルバム、ジャケット、およびリアルタイムの経過時間を送信します。ジャケットがデバイス上にのみ保存されている場合、Flickは公開されているApple iTunes Search APIでアルバムを検索します。この機能をオンにするまでは、何も送信されません。';
 
   @override
-  String get showOutlineBorders => 'アウトラインの枠線を表示する';
+  String get showOutlineBorders => '外枠を表示する';
 
   @override
   String get showOutlineBordersDescription => 'カード、バー、コントロールの周囲に枠線を引く';
@@ -10079,7 +10078,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get hearingSafetyGotIt => '了解しました';
 
   @override
-  String get usbDacCompatibility => 'USB DAC 互換性';
+  String get usbDacCompatibility => 'USB DAC の互換性';
 
   @override
   String get usbDacCompatibilitySubtitle => 'ユーザーが Flick でテストした DAC を確認';
@@ -10324,14 +10323,14 @@ class AppLocalizationsJa extends AppLocalizations {
   String get artworkDoubleTapToggleCd => 'CD プレーヤーを切り替える';
 
   @override
-  String get artworkDoubleTapToggleCdDescription => 'アルバムアートのどこでもダブルタップします。';
+  String get artworkDoubleTapToggleCdDescription => 'ジャケットのどこでもダブルタップします。';
 
   @override
   String get artworkDoubleTapNavigate => '前 / 次のトラック';
 
   @override
   String get artworkDoubleTapNavigateDescription =>
-      'アルバムアートの左または右の 3 分の 1 をダブルタップするとトラックを変更し、中央をダブルタップすると CD プレーヤーを切り替えます。';
+      'ジャケットの左または右の 3 分の 1 をダブルタップするとトラックを変更し、中央をダブルタップすると CD プレーヤーを切り替えます。';
 
   @override
   String get progressiveSweep => 'プログレッシブスイープ';
@@ -10437,7 +10436,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get insightSampleRatesPractice =>
-      '経路が対応している場合はソースのレートを維持するか、利便性のために出力をデバイスに合わせてください。不必要なレート変換の往復は避けましょう。レートを比較するときはまずラウドネスを揃え、ファイルが実際に異なるマスターかどうかも確認してください。';
+      '経路が対応している場合はソースのレートを維持するか、利便性のために出力をデバイスに合わせてください。不必要なレート変換の往復は避けましょう。レートを比較するときはまず音量を揃え、ファイルが実際に異なるマスターかどうかも確認してください。';
 
   @override
   String get insightSampleRatesEvidence =>
@@ -10539,23 +10538,23 @@ class AppLocalizationsJa extends AppLocalizations {
       'フォーマットとそのノイズシェーピングの動作は数学的に文書化されています。比較ではマスター、変換、フィルターを考慮する必要があります。すべての DAC が DSD をネイティブに扱うわけではなく、DSD から PCM への変換は欠陥ではなく通常の互換性対応です。';
 
   @override
-  String get insightLoudnessTitle => 'ラウドネスの偏り';
+  String get insightLoudnessTitle => '音量の偏り';
 
   @override
   String get insightLoudnessShort =>
-      '最初は大きい音の方がよく聞こえるのが普通で、2 つの録音がそれ以外は似ていても同じです。ラウドネスを揃えることが、比較を公平にし聴力を守る最も簡単な方法です。';
+      '最初は大きい音の方がよく聞こえるのが普通で、2 つの録音がそれ以外は似ていても同じです。音量を揃えることが、比較を公平にし聴力を守る最も簡単な方法です。';
 
   @override
   String get insightLoudnessHow =>
-      '人間の聴覚は周波数やレベルに対して均等に敏感ではなく、耳の応答はラウドネスによって変化します。小さなレベル差がディテールの明瞭さや低音の増加として知覚されることがあり、そのためレベルを揃えない比較では大きい方へ偏りがちです。';
+      '人間の聴覚は周波数やレベルに対して均等に敏感ではなく、耳の応答は音量によって変化します。小さなレベル差がディテールの明瞭さや低音の増加として知覚されることがあり、そのためレベルを揃えない比較では大きい方へ偏りがちです。';
 
   @override
   String get insightLoudnessPractice =>
-      'フォーマット、デバイス、EQ 設定を比較する前に、耳やメーターでラウドネスを揃え、素早く切り替えてください。日常の試聴で役立つならリプレイゲインやラウドネス正規化を使って構いませんが、それがオーディオ経路の処理状態ではなくゲインを変えるものであることを知っておいてください。全体の音量は快適に保ちましょう。';
+      'フォーマット、デバイス、EQ 設定を比較する前に、耳やメーターで音量を揃え、素早く切り替えてください。日常の試聴で役立つならリプレイゲインや音量正規化を使って構いませんが、それがオーディオ経路の処理状態ではなくゲインを変えるものであることを知っておいてください。全体の音量は快適に保ちましょう。';
 
   @override
   String get insightLoudnessEvidence =>
-      'ラウドネス測定と正規化は ITU-R BS.1770 と EBU R128 で標準化されており、知覚ラウドネスと番組ラウドネスの測り方を定義しています。試聴研究はレベル差が好みを偏らせることを一貫して示しており、レベルの揃ったブラインド比較がオーディオ評価の標準的な手法です。';
+      '音量測定と正規化は ITU-R BS.1770 と EBU R128 で標準化されており、知覚音量と番組音量の測り方を定義しています。試聴研究はレベル差が好みを偏らせることを一貫して示しており、レベルの揃ったブラインド比較がオーディオ評価の標準的な手法です。';
 
   @override
   String get listeningLab => 'リスニングラボ';
@@ -10588,7 +10587,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get labPrepare => '比較を準備';
 
   @override
-  String get labPreparing => 'デコードしてラウドネスを揃えています…';
+  String get labPreparing => 'デコードして音量を揃えています…';
 
   @override
   String get labStartTest => 'ABX テストを開始';
@@ -10752,7 +10751,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get labExperimentEqDesc => 'オリジナルと、控えめなローシェルフブーストを比較します。';
 
   @override
-  String get labExperimentLoudness => 'ラウドネスの偏り';
+  String get labExperimentLoudness => '音量の偏り';
 
   @override
   String get labExperimentLoudnessDesc => '一方のバージョンを小さくして、どちらを好むか確認します。';
@@ -10838,7 +10837,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String labPreferenceReveal(int db) {
-    return '公平性のため、A がオリジナルで、B は意図的に $db dB 下げられていました。大きい音の方が最初はよく聞こえるため、ラウドネスを揃えることが大切です。';
+    return '公平性のため、A がオリジナルで、B は意図的に $db dB 下げられていました。大きい音の方が最初はよく聞こえるため、音量を揃えることが大切です。';
   }
 
   @override
@@ -10852,12 +10851,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String labLoudnessMatched(String lufs) {
-    return '両方のバージョンを同じラウドネス（約 $lufs LUFS）に揃えました。';
+    return '両方のバージョンを同じ音量（約 $lufs LUFS）に揃えました。';
   }
 
   @override
   String labLoudnessBiasInfo(int db) {
-    return 'この実験ではラウドネスを揃えていません。B は意図的に $db dB 小さくしています。';
+    return 'この実験では音量を揃えていません。B は意図的に $db dB 小さくしています。';
   }
 
   @override
@@ -10951,13 +10950,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get batterySaverAlwaysOn => '常にオン';
 
   @override
-  String get batterySaverAlwaysOnDescription => 'Flick を開いている間は常にエフェクトを軽減します';
+  String get batterySaverAlwaysOnDescription => 'Flick を開いている間はエフェクトを減らします';
 
   @override
   String get batterySaverOff => 'オフ';
 
   @override
-  String get batterySaverOffDescription => 'すべての視覚効果とアニメーションを保持します';
+  String get batterySaverOffDescription => 'すべての視覚効果とアニメーションを有効にします';
 
   @override
   String get visualizerDisabledByBatterySaver =>
@@ -11235,7 +11234,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get librarySource => 'ソース';
 
   @override
-  String get librarySourceAllMusic => 'すべての音楽';
+  String get librarySourceAllMusic => 'すべて';
 
   @override
   String get librarySourceOnDevice => 'このデバイス上';
@@ -11630,7 +11629,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get networkSyncHistoryDuration => '所要時間';
+  String get networkSyncHistoryDuration => '時間';
 
   @override
   String networkSyncHistoryDurationValue(int seconds) {
@@ -11735,7 +11734,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get matchSource => 'ソースに合わせる';
+  String get matchSource => '曲に合わせる';
 
   @override
   String get matchSourceFormatDescription =>
@@ -11764,7 +11763,7 @@ class AppLocalizationsJa extends AppLocalizations {
       'Flick が EQ・DSP・ソフトウェア音量で DAC を直接制御します。ビットパーフェクトはオフです。';
 
   @override
-  String get usbDacDirectBitPerfect => 'ダイレクト USB ビットパーフェクト';
+  String get usbDacDirectBitPerfect => 'ダイレクト USB（ビットパーフェクト）';
 
   @override
   String get usbDacDirectBitPerfectSubtitle =>
