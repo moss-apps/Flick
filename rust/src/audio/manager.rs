@@ -1,3 +1,4 @@
+use crate::audio::core::state::PlaybackSettings;
 use crate::audio::engine::{
     create_audio_engine, desired_output_signature_for_dsd_mode, AudioApiPreference,
     AudioEngineHandle, TUNING_432HZ_ENABLED,
@@ -133,6 +134,7 @@ pub struct EngineManager {
     runtime: OnceLock<Runtime>,
     init_gate: AsyncMutex<()>,
     state: Mutex<EngineManagerState>,
+    playback: PlaybackSettings,
 }
 
 impl EngineManager {
@@ -141,7 +143,12 @@ impl EngineManager {
             runtime: OnceLock::new(),
             init_gate: AsyncMutex::new(()),
             state: Mutex::new(EngineManagerState::default()),
+            playback: PlaybackSettings::new(),
         }
+    }
+
+    pub fn playback_settings(&self) -> &PlaybackSettings {
+        &self.playback
     }
 
     fn runtime(&self) -> &Runtime {
@@ -452,27 +459,27 @@ impl EngineManager {
 
         let mut state = self.state.lock();
         state.install_rust_handle(new_handle)?;
-        if let Some(volume) = crate::api::audio_api::take_pending_volume()
-            .or_else(|| Some(crate::api::audio_api::last_volume()))
+        if let Some(volume) = self
+            .playback
+            .take_pending_volume()
+            .or_else(|| Some(self.playback.last_volume()))
         {
             if let Some(handle) = state.rust_handle.as_ref() {
                 let _ = handle.set_volume(volume);
             }
         }
-        if let Some((enabled, duration_secs, curve)) =
-            crate::api::audio_api::take_pending_crossfade()
-        {
+        if let Some((enabled, duration_secs, curve)) = self.playback.take_pending_crossfade() {
             if let Some(handle) = state.rust_handle.as_ref() {
                 let _ = handle.set_crossfade(enabled, duration_secs);
                 let _ = handle.set_crossfade_curve(curve);
             }
         }
-        if let Some((enabled, preamp_db, specs)) = crate::api::audio_api::take_pending_equalizer() {
+        if let Some((enabled, preamp_db, specs)) = self.playback.take_pending_equalizer() {
             if let Some(handle) = state.rust_handle.as_ref() {
                 let _ = handle.set_equalizer(enabled, preamp_db, specs);
             }
         }
-        if let Some(level) = crate::api::audio_api::take_pending_crossfeed() {
+        if let Some(level) = self.playback.take_pending_crossfeed() {
             if let Some(handle) = state.rust_handle.as_ref() {
                 let _ =
                     handle.set_crossfeed(crate::audio::crossfeed::CrossfeedLevel::from_u8(level));

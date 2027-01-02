@@ -1781,7 +1781,7 @@ impl AudioEngineHandle {
                 }),
             _ => {
                 if self.output_runtime.direct_usb_active
-                    && crate::api::audio_api::current_dsd_source_channels()
+                    && crate::audio::core::dsd_context::current_dsd_source_channels()
                         .is_some_and(|channels| channels > 2)
                 {
                     "usb-pcm-folddown".to_string()
@@ -1795,10 +1795,10 @@ impl AudioEngineHandle {
         self.output_runtime.dsd_source_rate = Some(source_rate);
         self.output_runtime.dsd_effective_mode = Some(effective_mode.to_string());
         self.output_runtime.dsd_wire_rate = Some(self.output_runtime.actual_sample_rate);
-        self.output_runtime.dsd_requested_mode =
-            requested.map(|mode| crate::api::audio_api::dsd_output_mode_label(mode).to_string());
+        self.output_runtime.dsd_requested_mode = requested
+            .map(|mode| crate::audio::core::dsd_context::dsd_output_mode_label(mode).to_string());
         self.output_runtime.dsd_fallback_reason = requested.and_then(|mode| {
-            crate::api::audio_api::dsd_fallback_reason(
+            crate::audio::core::dsd_context::dsd_fallback_reason(
                 mode,
                 Some(effective_mode),
                 Some(&transport),
@@ -2048,9 +2048,9 @@ pub(crate) const ANDROID_DIRECT_SCRATCH_FRAMES: usize =
 
 #[cfg(target_os = "android")]
 pub fn desired_output_signature(preferred_sample_rate: Option<u32>) -> String {
-    let mode = crate::api::audio_api::current_dsd_track_rate().map(|_| {
-        crate::api::audio_api::effective_dsd_output_mode(
-            crate::api::audio_api::current_dsd_output_mode(),
+    let mode = crate::audio::core::dsd_context::current_dsd_track_rate().map(|_| {
+        crate::audio::core::dsd_context::effective_dsd_output_mode(
+            crate::audio::core::dsd_context::current_dsd_output_mode(),
         )
     });
     desired_output_signature_for_dsd_mode(preferred_sample_rate, mode)
@@ -2071,13 +2071,13 @@ pub fn desired_output_signature_for_dsd_mode(
 
     let dsd_suffix = match resolved_dsd_mode {
         Some(crate::audio::dsd_engine::dsd::DsdOutputMode::Native) => {
-            crate::api::audio_api::current_dsd_track_rate()
+            crate::audio::core::dsd_context::current_dsd_track_rate()
                 .and_then(crate::audio::dsd_engine::dsd::DsdRate::from_sample_rate)
                 .map(|rate| format!(":dsd-native:{}", rate.byte_rate()))
                 .unwrap_or_default()
         }
         Some(crate::audio::dsd_engine::dsd::DsdOutputMode::Dop) => {
-            crate::api::audio_api::current_dsd_track_rate()
+            crate::audio::core::dsd_context::current_dsd_track_rate()
                 .and_then(crate::audio::dsd_engine::dsd::DsdRate::from_sample_rate)
                 .map(|rate| format!(":dsd-dop:{}", rate.dop_carrier_rate()))
                 .unwrap_or_default()
@@ -2094,10 +2094,10 @@ pub fn desired_output_signature_for_dsd_mode(
 
 #[cfg(all(target_os = "android", feature = "uac2"))]
 fn direct_usb_decimated_dsd_rate() -> Option<u32> {
-    let rate = crate::api::audio_api::current_dsd_track_rate()?;
+    let rate = crate::audio::core::dsd_context::current_dsd_track_rate()?;
     if android_direct_playback_format().is_some_and(|format| format.is_pcm())
-        && crate::api::audio_api::effective_dsd_output_mode(
-            crate::api::audio_api::current_dsd_output_mode(),
+        && crate::audio::core::dsd_context::effective_dsd_output_mode(
+            crate::audio::core::dsd_context::current_dsd_output_mode(),
         ) == crate::audio::dsd_engine::dsd::DsdOutputMode::PcmDecimation
     {
         Some(rate)
@@ -2176,7 +2176,7 @@ fn build_output_runtime_state(
     direct_usb_verified: bool,
     excluded_strategies: &[OutputStrategy],
 ) -> AudioOutputRuntimeState {
-    let dsd_source_rate = crate::api::audio_api::current_dsd_track_rate();
+    let dsd_source_rate = crate::audio::core::dsd_context::current_dsd_track_rate();
     #[cfg(feature = "uac2")]
     let dsd_source_rate = if direct_usb_active {
         match strategy {
@@ -2225,7 +2225,7 @@ fn build_output_runtime_state(
                 }
             }
             OutputStrategy::UsbDirect
-                if crate::api::audio_api::current_dsd_source_channels()
+                if crate::audio::core::dsd_context::current_dsd_source_channels()
                     .is_some_and(|channels| channels > 2) =>
             {
                 "usb-pcm-folddown".to_string()
@@ -2237,10 +2237,11 @@ fn build_output_runtime_state(
     } else {
         (None, None)
     };
-    let requested_mode = crate::api::audio_api::current_dsd_output_mode();
-    let dsd_requested_mode = dsd_source_rate
-        .map(|_| crate::api::audio_api::dsd_output_mode_label(requested_mode).to_string());
-    let dsd_fallback_reason = crate::api::audio_api::dsd_fallback_reason(
+    let requested_mode = crate::audio::core::dsd_context::current_dsd_output_mode();
+    let dsd_requested_mode = dsd_source_rate.map(|_| {
+        crate::audio::core::dsd_context::dsd_output_mode_label(requested_mode).to_string()
+    });
+    let dsd_fallback_reason = crate::audio::core::dsd_context::dsd_fallback_reason(
         requested_mode,
         dsd_effective_mode.as_deref(),
         dsd_transport.as_deref(),
@@ -2596,7 +2597,7 @@ pub fn create_audio_engine(
     // DSD transport clocks are exempt from the PCM plausibility ceiling only
     // while a DSD track is active: DSD1024 native bytes and DSD2048 DoP
     // carriers are above 3.528 MHz but are not bogus PCM headers.
-    let active_dsd_rate = crate::api::audio_api::current_dsd_track_rate()
+    let active_dsd_rate = crate::audio::core::dsd_context::current_dsd_track_rate()
         .and_then(crate::audio::dsd_engine::dsd::DsdRate::from_sample_rate);
     let preferred_sample_rate = preferred_sample_rate.filter(|rate| {
         #[cfg(feature = "uac2")]
@@ -2620,7 +2621,7 @@ pub fn create_audio_engine(
         && device_profile.as_ref().is_some_and(|p| p.is_dap())
         && !will_attempt_usb;
     let mut requested_sample_rate = if dap_force_dsp {
-        let dsd_active = crate::api::audio_api::current_dsd_track_rate().is_some();
+        let dsd_active = crate::audio::core::dsd_context::current_dsd_track_rate().is_some();
         match preferred_sample_rate.filter(|&r| r > 0) {
             Some(rate) if dsd_active && rate > 48_000 => rate,
             _ => 48_000,
@@ -2912,7 +2913,7 @@ pub fn create_audio_engine(
                 );
                 if usb_dsd_pcm {
                     output_runtime.passthrough_allowed = false;
-                    let fold_down = crate::api::audio_api::current_dsd_source_channels()
+                    let fold_down = crate::audio::core::dsd_context::current_dsd_source_channels()
                         .is_some_and(|channels| channels > 2);
                     output_runtime.verification_reason = Some(if fold_down {
                         "Multichannel DSD folded to stereo PCM; DSD passthrough unavailable"
@@ -2989,7 +2990,7 @@ pub fn create_audio_engine(
                     requested_sample_rate,
                     backend.transport_name()
                 );
-                crate::api::audio_api::clear_dsd_native_failure();
+                crate::audio::core::dsd_context::clear_dsd_native_failure();
                 final_sample_rate = requested_sample_rate;
                 callback_data.reconfigure_sample_rate(final_sample_rate);
                 callback_data.set_pipeline_mode(PipelineMode::Dop);
