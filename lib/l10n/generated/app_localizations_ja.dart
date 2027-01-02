@@ -10333,6 +10333,20 @@ class AppLocalizationsJa extends AppLocalizations {
       'ジャケットの左または右の 3 分の 1 をダブルタップするとトラックを変更し、中央をダブルタップすると CD プレーヤーを切り替えます。';
 
   @override
+  String get artworkDoubleTapSeek5 => '5 秒シーク';
+
+  @override
+  String get artworkDoubleTapSeek5Description =>
+      'ジャケットの左または右の 3 分の 1、またはジャケット横の余白をダブルタップすると、5 秒戻るか進みます。中央をダブルタップすると CD プレーヤーを切り替えます。';
+
+  @override
+  String get artworkDoubleTapSeek10 => '10 秒シーク';
+
+  @override
+  String get artworkDoubleTapSeek10Description =>
+      'ジャケットの左または右の 3 分の 1、またはジャケット横の余白をダブルタップすると、10 秒戻るか進みます。中央をダブルタップすると CD プレーヤーを切り替えます。';
+
+  @override
   String get progressiveSweep => 'プログレッシブスイープ';
 
   @override

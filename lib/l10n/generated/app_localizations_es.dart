@@ -10964,6 +10964,20 @@ class AppLocalizationsEs extends AppLocalizations {
       'Toca dos veces el tercio izquierdo o derecho para cambiar de pista, o el centro para mostrar u ocultar el reproductor de CD.';
 
   @override
+  String get artworkDoubleTapSeek5 => 'Avanzar o retroceder 5 segundos';
+
+  @override
+  String get artworkDoubleTapSeek5Description =>
+      'Toca dos veces el tercio izquierdo o derecho, o el margen junto a la portada, para retroceder o avanzar 5 segundos. Toca dos veces el centro para mostrar u ocultar el reproductor de CD.';
+
+  @override
+  String get artworkDoubleTapSeek10 => 'Avanzar o retroceder 10 segundos';
+
+  @override
+  String get artworkDoubleTapSeek10Description =>
+      'Toca dos veces el tercio izquierdo o derecho, o el margen junto a la portada, para retroceder o avanzar 10 segundos. Toca dos veces el centro para mostrar u ocultar el reproductor de CD.';
+
+  @override
   String get progressiveSweep => 'Barrido progresivo';
 
   @override

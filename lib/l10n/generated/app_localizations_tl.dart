@@ -10960,6 +10960,20 @@ class AppLocalizationsTl extends AppLocalizations {
       'I-double tap ang kaliwa o kanang ikatlong bahagi para magpalit ng kanta, o ang gitna para ipakita o itago ang CD player.';
 
   @override
+  String get artworkDoubleTapSeek5 => 'I-seek ng 5 segundo';
+
+  @override
+  String get artworkDoubleTapSeek5Description =>
+      'I-double tap ang kaliwa o kanang ikatlong bahagi, o ang gilid sa tabi ng album art, para umurong o sumulong ng 5 segundo. I-double tap ang gitna para ipakita o itago ang CD player.';
+
+  @override
+  String get artworkDoubleTapSeek10 => 'I-seek ng 10 segundo';
+
+  @override
+  String get artworkDoubleTapSeek10Description =>
+      'I-double tap ang kaliwa o kanang ikatlong bahagi, o ang gilid sa tabi ng album art, para umurong o sumulong ng 10 segundo. I-double tap ang gitna para ipakita o itago ang CD player.';
+
+  @override
   String get progressiveSweep => 'Progressive sweep';
 
   @override

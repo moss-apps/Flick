@@ -10046,6 +10046,20 @@ class AppLocalizationsZh extends AppLocalizations {
       '双击左侧或右侧三分之一区域可切换曲目，双击中央可切换 CD 播放器。';
 
   @override
+  String get artworkDoubleTapSeek5 => '快进或快退 5 秒';
+
+  @override
+  String get artworkDoubleTapSeek5Description =>
+      '双击左侧或右侧三分之一区域，或专辑封面旁的留白处，可快退或快进 5 秒。双击中央可切换 CD 播放器。';
+
+  @override
+  String get artworkDoubleTapSeek10 => '快进或快退 10 秒';
+
+  @override
+  String get artworkDoubleTapSeek10Description =>
+      '双击左侧或右侧三分之一区域，或专辑封面旁的留白处，可快退或快进 10 秒。双击中央可切换 CD 播放器。';
+
+  @override
   String get progressiveSweep => '渐进扫过';
 
   @override
